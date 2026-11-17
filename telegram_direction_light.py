@@ -92,7 +92,17 @@ def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
 
 
 def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
-    """Put the current confirmed market direction light before the first message line."""
+    """Normalize Telegram title lights using the shared SnowBall color contract.
+
+    Directional alerts:
+      - first light: current confirmed market direction
+      - second light: candidate/event direction or state
+      - terminal/observation-only states: yellow second light
+
+    Operational exceptions:
+      - [SESSION] lifecycle: blue + white
+      - regular-session statistics and daily summaries: blue
+    """
     text = str(message or "")
     if not text:
         return text
@@ -100,90 +110,144 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     normalized = normalize_telegram_direction(direction)
     icon = _DIRECTION_LIGHTS[normalized]
     lines = text.splitlines()
+    if not lines:
+        return text
 
-    # Session lifecycle notices describe operations, not market direction.
-    # Normalize every ACTIVE/START/END title in the message (including both
-    # sides of a session transition) to blue + white, regardless of direction.
+    # Session lifecycle messages are operational, not market-direction alerts.
+    # Normalize every SESSION title in a combined transition to blue + white.
     session_header_pattern = re.compile(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,2}"
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
         r"(?:ACTIVE|START|END)\b.*)$",
         re.IGNORECASE,
     )
-    session_notice_found = False
     for index, line in enumerate(lines):
         session_header = session_header_pattern.match(line.lstrip())
         if session_header:
             lines[index] = f"🔵 ⚪ {session_header.group('body')}"
-            session_notice_found = True
-    if session_notice_found:
+
+    # Statistics / daily report headings are also operational notices.
+    # Preserve the chart/report emoji after the fixed blue operational light.
+    report_header_pattern = re.compile(
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+)*"
+        r"(?P<decoration>(?:📊|📈|📉|🧮|✅|⚠️)[ \t]+)?"
+        r"(?P<body>\[(?:USA[ \t]+정규장[ \t]+통계|"
+        r"당일[ \t]+누적[ \t]+실현수익률|당일[ \t]+가상매매[ \t]+집계)\].*)$",
+        re.IGNORECASE,
+    )
+    for index, line in enumerate(lines):
+        report_header = report_header_pattern.match(line.lstrip())
+        if report_header:
+            decoration = report_header.group("decoration") or ""
+            lines[index] = f"🔵 {decoration}{report_header.group('body')}"
+
+    first_line = lines[0].lstrip()
+
+    # Fixed operational headers must not inherit the market direction.
+    if session_header_pattern.match(first_line) or report_header_pattern.match(first_line):
         return "\n".join(lines)
 
-    first_line = lines[0] if lines else ""
-
-    # [매매] headers carry their own second light: the destination direction.
-    # The function argument remains the first light (current active direction).
-    first_line = first_line.lstrip()
-
-    # Rapid-move recovery is a neutralized guard state, so it uses a fixed blue
-    # marker instead of inheriting the current market-direction light.
+    # A recovered rapid-move guard is a neutralized event:
+    # first light = current market direction; second light = yellow recovery state.
     rapid_recovery = re.match(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+)?(?P<body>✅[ \t]+\[RAPID MOVE GUARD\].*정상화.*)$",
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,3}"
+        r"(?P<body>✅[ \t]+\[RAPID MOVE GUARD\].*정상화.*)$",
         first_line,
         flags=re.IGNORECASE,
     )
     if rapid_recovery:
-        lines[0] = f"🔵 {rapid_recovery.group('body')}"
+        lines[0] = f"{icon} 🟡 {rapid_recovery.group('body')}"
         return "\n".join(lines)
 
-    # Active rapid-move alerts carry two independent lights: current trend,
-    # then the direction of the price shock. Keep the second light unchanged.
+    # Active rapid-move alerts use the second light for the shock direction.
     rapid_guard_header_two = re.match(
-        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+\[RAPID MOVE GUARD\]\s*(?:USA|KOR)\b",
+        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+"
+        r"\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b",
         first_line,
     )
     if rapid_guard_header_two:
-        if rapid_guard_header_two.group("current") == icon:
-            return text
-        lines[0] = f"{icon} {first_line[rapid_guard_header_two.end('current') + 1:]}"
+        lines[0] = (
+            f"{icon} {rapid_guard_header_two.group('rapid')} "
+            f"{first_line[rapid_guard_header_two.end():].lstrip()}"
+        )
         return "\n".join(lines)
 
+    # EMA candidate lifecycle: active candidates keep their green/red candidate light.
+    # Invalidated, expired, cancelled, closed, or withdrawn candidates are yellow.
+    candidate_header = re.match(
+        r"^(?P<lights>(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){1,4})"
+        r"(?P<body>\[(?:USA|KOR)[ \t]+"
+        r"(?:EMA5/EMA20\b|(?:상승|하락)[ \t]+후보\b).*)$",
+        first_line,
+        flags=re.IGNORECASE,
+    )
+    if candidate_header:
+        lights = re.findall(r"🔵|🟢|🔴|🟡|⚪", candidate_header.group("lights"))
+        body = candidate_header.group("body")
+        terminal_candidate = re.search(
+            r"(?:후보[ \t]*(?:무효화|만료|취소|종료|철회|해제|중단)|"
+            r"candidate[ \t]*(?:invalidated|expired|cancelled|canceled|terminated|withdrawn))",
+            body,
+            flags=re.IGNORECASE,
+        )
+        candidate_light = "🟡" if terminal_candidate else (lights[-1] if len(lights) > 1 else lights[0])
+        lines[0] = f"{icon} {candidate_light} {body}"
+        return "\n".join(lines)
+
+    # CHoCH / structure observations are observations, not direction changes.
+    # They always use a yellow second light.
+    observation_header = re.match(
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,4}"
+        r"(?P<body>(?:📌[ \t]+)?\[[^\]]+\].*)$",
+        first_line,
+    )
+    if observation_header and re.search(
+        r"(?:CHoCH[^\]]*구조[ \t]*관찰|BOS/CHoCH STRUCTURE OBSERVATION|구조[ \t]*관찰)",
+        observation_header.group("body"),
+        flags=re.IGNORECASE,
+    ):
+        lines[0] = f"{icon} 🟡 {observation_header.group('body')}"
+        return "\n".join(lines)
+
+    # Trade alerts carry a separate destination/trade-direction light.
     trade_header_two = re.match(
-        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<target>🟢|🔴|🟡|⚪)[ \t]+\[매매\]\s*(?:USA|KOR)\b",
+        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+"
+        r"(?P<target>🟢|🔴|🟡|⚪)[ \t]+"
+        r"\[매매\][ \t]*(?:USA|KOR)\b",
         first_line,
     )
     if trade_header_two:
-        if trade_header_two.group("current") == icon:
-            return text
-        lines[0] = f"{icon} {first_line[trade_header_two.end('current') + 1:]}"
+        lines[0] = (
+            f"{icon} {trade_header_two.group('target')} "
+            f"{first_line[trade_header_two.end():].lstrip()}"
+        )
         return "\n".join(lines)
+
     trade_header_one = re.match(
-        r"^(?P<target>🟢|🔴|🟡|⚪)[ \t]+\[매매\]\s*(?:USA|KOR)\b",
+        r"^(?P<target>🟢|🔴|🟡|⚪)[ \t]+"
+        r"\[매매\][ \t]*(?:USA|KOR)\b",
         first_line,
     )
     if trade_header_one:
         lines[0] = f"{icon} {first_line}"
         return "\n".join(lines)
 
-    # EMA candidate lifecycle notices carry the second light in their title.
-    # Always prepend the active final direction, even when both colors match.
-    candidate_header_pattern = (
-        r"^(?:🟢|🔴|🟡|⚪)[ \t]+\[(?:USA|KOR)\s+"
-        r"(?:EMA5/EMA20\b|(?:상승|하락)\s+후보\b)"
-    )
-    candidate_title = re.match(candidate_header_pattern, first_line, flags=re.IGNORECASE)
-    two_light_title = re.match(
-        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?:🟢|🔴|🟡|⚪)[ \t]+\[(?:USA|KOR)\s+"
-        r"(?:EMA5/EMA20\b|(?:상승|하락)\s+후보\b)",
+    # Repair any other two-light title consistently: first is current market,
+    # second is the event/candidate state. This also prevents duplicate prefixes.
+    two_light_header = re.match(
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){2,4}(?P<body>.+)$",
         first_line,
-        flags=re.IGNORECASE,
     )
-    if two_light_title and two_light_title.group("current") == icon:
-        return text
-    if candidate_title:
-        lines[0] = f"{icon} {first_line}"
+    if two_light_header:
+        lights = re.findall(r"🔵|🟢|🔴|🟡|⚪", first_line[:two_light_header.start("body")])
+        lines[0] = f"{icon} {lights[-1]} {two_light_header.group('body')}"
         return "\n".join(lines)
+
+    # Single-light headers already matching the current direction need no prefix.
     if first_line.startswith(f"{icon} ["):
-        return text
+        lines[0] = first_line
+        return "\n".join(lines)
+
+    # Otherwise keep the message-specific light as the second marker.
     lines[0] = f"{icon} {first_line}"
     return "\n".join(lines)
