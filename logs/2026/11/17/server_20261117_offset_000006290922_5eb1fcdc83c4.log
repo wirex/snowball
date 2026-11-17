@@ -1,0 +1,6271 @@
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162005 direction=🔴 BEARISH close=48.6300 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:06:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 6
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:15] ⏳ [EMA520 WARMUP] USA 완료봉 6/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:06:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:20] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:06:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:50] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:06:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:06:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162006 direction=🔴 BEARISH close=48.6900 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:07:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 7
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:17] ⏳ [EMA520 WARMUP] USA 완료봉 7/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:07:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:23] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:07:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:54] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:07:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:07:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162007 direction=🔴 BEARISH close=48.9900 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:08:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 8
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:17] ⏳ [EMA520 WARMUP] USA 완료봉 8/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:08:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:26] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:08:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:08:56] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:08:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162008 direction=🔴 BEARISH close=49.1800 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:09:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:10] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-17 10:09:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 9
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:19] ⏳ [EMA520 WARMUP] USA 완료봉 9/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:09:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:28] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:09:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:45] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🔴 BEARISH(OBSERVATION_ONLY) | SOXX=🔴 BEARISH(CONTEXT) | NQ=5분 단기 | VIX=5·15분 동반 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-17 10:09:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:55] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:57] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 10
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:09:59] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:10:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162009 direction=🔴 BEARISH close=49.1300 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:10:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:19] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=11 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:10:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:23] 🧭 [NQ SOXL RISK] FUTURES_WATCH | NQ=-4.12% | 5m=-0.10% 15m=-0.08% | age=10.4분 전 | blocked=False | NQ -0.30% 이하 + 완료 5분봉 약세; 경고만 적용
+[2026-11-17 10:10:23] ⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 | prefix=👀 [FUTURES WATCH] USA
+[2026-11-17 10:10:24] ⏳ [EMA520 WARMUP] USA 완료봉 10/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:10:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:30] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:10:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:55] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:57] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:10:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162010 direction=🔴 BEARISH close=48.9700 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:11:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:01] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:11:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 11
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:22] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=12 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:11:22] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:12
+[2026-11-17 10:11:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:26] 🧭 [NQ SOXL RISK] NORMAL | NQ=-4.15% | 5m=-0.05% 15m=-0.03% | age=11.4분 전 | blocked=False | NQ 위험 기준 미충족
+[2026-11-17 10:11:28] ⏳ [EMA520 WARMUP] USA 완료봉 11/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:11:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:32] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:11:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:11:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162011 direction=🔴 BEARISH close=49.1100 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:12:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:04] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:12:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 12
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:27] 🧭 [NQ SOXL RISK] FUTURES_WATCH | NQ=-4.13% | 5m=-0.10% 15m=-0.07% | age=12.5분 전 | blocked=False | NQ -0.30% 이하 + 완료 5분봉 약세; 경고만 적용
+[2026-11-17 10:12:27] ⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 | prefix=👀 [FUTURES WATCH] USA
+[2026-11-17 10:12:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:33] ⏳ [EMA520 WARMUP] USA 완료봉 12/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:12:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:35] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:12:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:55] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:57] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:12:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162012 direction=🔴 BEARISH close=49.5800 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:13:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 13
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:06] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:13:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:34] ⏳ [EMA520 WARMUP] USA 완료봉 13/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:13:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:39] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:13:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:13:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162013 direction=🔴 BEARISH close=49.6000 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:14:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 14
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:10] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:14:12] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-17 10:14:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:32] 🧭 [NQ SOXL RISK] NORMAL | NQ=-4.07% | 5m=-0.03% 15m=+0.00% | age=14.5분 전 | blocked=False | NQ 위험 기준 미충족
+[2026-11-17 10:14:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:36] ⏳ [EMA520 WARMUP] USA 완료봉 14/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:14:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:43] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:14:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:54] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🔴 BEARISH(OBSERVATION_ONLY) | SOXX=🔴 BEARISH(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=5·15분 동반 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-17 10:14:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:14:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162014 direction=🔴 BEARISH close=49.8200 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:15:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 15
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:15] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:15:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:25] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=16 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:15:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:38] 🛡️ [USA MACRO STALL] level=DATA_UNAVAILABLE | ZN=F price=105.41 CL=F price=85.33 | ^TNX yield=+5.12% | NQ 5/15m=+0.03%/+0.12% SOXX 15m=+0.00% | block_all=False block_bullish=False | SOXX/NQ 최신 5·15분 변화 확인 불가; 데이터 미확인만으로 진입 차단 안 함
+[2026-11-17 10:15:38] ⏳ [EMA520 WARMUP] USA 완료봉 15/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:15:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:46] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:15:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:15:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162015 direction=🔴 BEARISH close=49.4600 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:16:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 16
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:17] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:16:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:41] ⏳ [EMA520 WARMUP] USA 완료봉 16/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:16:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:48] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:16:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:16:59] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=17 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:16:59] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:17
+[2026-11-17 10:16:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 17
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162016 direction=🔴 BEARISH close=49.9100 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:17:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:19] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:17:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:44] ⏳ [EMA520 WARMUP] USA 완료봉 17/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:17:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:51] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:17:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:17:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162017 direction=🔴 BEARISH close=50.0500 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:18:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 18
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:22] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:18:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:46] ⏳ [EMA520 WARMUP] USA 완료봉 18/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:18:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:54] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:18:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:18:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162018 direction=🔴 BEARISH close=50.0000 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:19:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 19
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:13] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-17 10:19:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:26] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:19:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:49] ⏳ [EMA520 WARMUP] USA 완료봉 19/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:19:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:19:56] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:19:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 20
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162019 direction=🔴 BEARISH close=50.0300 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:20:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:03] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🔴 BEARISH(OBSERVATION_ONLY) | SOXX=🔴 BEARISH(CONTEXT) | NQ=5·15분 동반 | VIX=5·15분 동반 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-17 10:20:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:28] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:20:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:34] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=21 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:20:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:51] ⏳ [EMA520 WARMUP] USA 완료봉 20/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:20:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:55] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:57] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:20:59] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:21:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162020 direction=🔴 BEARISH close=50.0800 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:21:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 21
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:31] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:21:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:54] ⏳ [EMA520 WARMUP] USA 완료봉 21/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:21:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:21:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162021 direction=🔴 BEARISH close=49.8400 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:22:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:02] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:22:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 22
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:34] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:22:36] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:38] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=23 | source_timezone=America/New_York | session=DAY
+[2026-11-17 10:22:38] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:23
+[2026-11-17 10:22:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:56] ⏳ [EMA520 WARMUP] USA 완료봉 22/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:22:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:22:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 23
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162022 direction=🔴 BEARISH close=49.5300 REFERENCE=NA trigger=EMA520_WARMUP_WAIT
+[2026-11-17 10:23:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:06] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:23:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:38] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-17 10:23:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:55] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:23:59] ⏳ [EMA520 WARMUP] USA 완료봉 23/24 — 데이터 확보 전 방향전환·신규진입 보류 | 최근 방향=🔴 BEARISH
+[2026-11-17 10:23:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:24:02] 📈 [EMA520_CROSS] USA bar=202611162023 close=49.3400 EMA5=49.6455 EMA10=49.6600 EMA20=49.4283 gap5/20=+0.439% close/EMA20=-0.179% EMA20_slope(3)=+0.095% cross20=- cross5/10=🔴 BEARISH candidate=🔴 BEARISH:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS adaptive_fast=NOT_APPLICABLE:None/10 rvol=NA impulse1m=None impulse3m=None breakout5=False recent_flips=0 ema20_trend=🟢 BULLISH ema20_slope(20)=2.458699199967418 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=0.3873024782747647 usa_bearish_early=N usa_bearish_slope5=0.3873024782747647 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=NA long_slope=NA
+[2026-11-17 10:24:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611162023 direction=🔴 BEARISH close=49.3400 REFERENCE=49.4283 trigger=EMA520_WAIT_CROSS
+[2026-11-17 10:24:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 24
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (EMA520_CROSS)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• BOS/CHoCH 관리 이벤트 대기
+• 1분봉 데이터 부족 — 마지막 BOS 방향 유지
+[2026-11-17 10:24:02] 🚀 [시작 방향]
+• 확인 시각: 2026-11-17 10:24:02 KST
+• 시장일: 2026-11-16
+• 이전 방향: 🟢 BULLISH
+• 최종 방향: 🔴 BEARISH (하락)
+• 확정 엔진: EMA5/EMA20 완료 1분봉 | BOS 관리 이벤트=HOLD
+• 방향 기준: EMA5/EMA20 KIS 완료 1분봉의 확정 상태
+• EMA 상태: EMA5/20 이격 +0.439% | EMA20 단기 기울기 +0.095% | EMA20 장기 기울기 +2.459%
+• 전환 확인: FAST 반전 평가 대상이 아닌 기본 EMA 방향 상태
+• 구조 관찰: 5분봉 BOS/CHoCH 확정 이벤트 대기
