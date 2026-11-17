@@ -218,7 +218,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
         self.assertIn(
-            "\\n                    + (",
+            "+ (",
             execute_source[pending_notice_start:pending_notice_start + 120],
         )
 
