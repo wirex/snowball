@@ -2018,7 +2018,7 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
 
     주의:
     - 매매 방향/주문 로직에는 전혀 관여하지 않는다.
-    - 향후 K200F/KOSPI200/USDKRW Regime 분석을 위한 관측 전용 로그다.
+    - KODEX 완료봉 흐름, KOSPI200 현물, USDKRW의 전환 시점 참고값만 기록한다.
     - 가능한 값만 기록하고, 데이터가 없으면 None으로 남긴다.
     """
     try:
@@ -2451,7 +2451,6 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
         "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[LOCAL_AI QUOTA]",
         "[LOCAL_AI AI]", "[Local AI/Local AI 결과]", "[LOCAL_AI]", "[LOCAL_AI 장전]",
         "[USA LOCAL_AI ENTRY GATE]", "[USA LOCAL_AI 최종확인]",
-        "[KOR 장중 방향 괴리", "[KOR 포지션 위험 경고]", "[KOR DIVERGENCE]",
         "[MARKET CLOSE]", "[SERVER START]", "[STARTUP STATUS]",
     )
     _background_only = any(
