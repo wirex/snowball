@@ -14,6 +14,8 @@
 - Removed the Telegram `/ai` command and help entries.
 - Removed manual Local AI assessment, Naver briefing processing, AI-only Yahoo indicator builders, AI trade-review persistence, and the display-only USA macro-context monitor.
 - Removed obsolete KOR timing / Local AI quota / premarket-AI configuration and state.
+- Removed the unused premarket signal / strength / hold fields and non-consumed Local-AI retry snapshots; the session-time helper now only manages holiday notices and once-per-session notification resets.
+- Renamed the premarket cleanup marker to session-notice reset state and retained only its deduplication role.
 
 ## Preserved
 
