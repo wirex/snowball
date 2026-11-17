@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.01** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. Before a new EMA direction is established or reversed, a symmetric 3-vote structure check uses the latest three confirmed 5-minute swing highs (two adjacent HH/LH comparisons) plus the completed close relative to the most recent confirmed swing high or low. A 2-of-3 majority must agree with the EMA candidate when sufficient swing history exists; otherwise the previous direction is retained. KOR and USA use the same rule. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Automatic pre-open Local AI scheduling is disabled; KOR premarket market-data snapshots continue, while `/ai` remains a manual action. State restoration now independently restores the saved AI status direction without blocking market-direction state recovery. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.18.02** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. Before a new EMA direction is established or reversed, a symmetric 3-vote structure check uses the latest three confirmed 5-minute swing highs (two adjacent HH/LH comparisons) plus the completed close relative to the most recent confirmed swing high or low. A 2-of-3 majority must agree with the EMA candidate when sufficient swing history exists; otherwise the previous direction is retained. KOR and USA use the same rule. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Automatic pre-open Local AI scheduling is disabled; KOR premarket market-data snapshots continue, while `/ai` remains a manual action. State restoration now independently restores the saved AI status direction without blocking market-direction state recovery. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
 
@@ -24,7 +24,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.01
+## Current Trading Engine — Version 11.18.02
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -47,4 +47,9 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.01**
+**11.18.02**
+
+
+### Telegram operational-header colors — Version 11.18.02
+
+For [SESSION] lifecycle messages and regular-session / daily statistics reports, the first marker now reflects the relevant market's confirmed direction when available: 🟢 BULLISH, 🔴 BEARISH, or 🟡 NEUTRAL. 🔵 is used only when that market's direction is unknown. The second marker remains ⚪ for SESSION lifecycle notices, while report headings retain their 📊 / report decoration. These are presentation-only changes and do not alter trade decisions or order handling.
