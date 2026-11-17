@@ -448,11 +448,6 @@ def build_ema_candidate_story_message(
     icon = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
     # The first light is the active final direction; the second is the provisional candidate.
     current_direction = str(data.get("final_direction") or "NEUTRAL").upper()
-    current_icon = (
-        "🟢" if current_direction == "BULLISH"
-        else "🔴" if current_direction == "BEARISH"
-        else "🟡"
-    )
     event_types = [str(item.get("type") or "").upper() for item in items]
 
     def _confirmed_entry_opinion():
@@ -557,10 +552,10 @@ def build_ema_candidate_story_message(
         title = f"{icon} [{mode} {word} 후보 약화]"
         intro = "EMA 정렬 또는 단기 기울기가 약해져 아직 확정하기 어렵습니다."
     elif "INVALIDATED" in event_types:
-        title = f"{current_icon} [{mode} {word} 후보 무효화]"
+        title = f"🟡 [{mode} {word} 후보 무효화]"
         intro = f"기존 {word} 후보를 유지할 근거가 사라졌습니다."
     elif "EXPIRED" in event_types:
-        title = f"⚪ [{mode} {word} 후보 만료]"
+        title = f"🟡 [{mode} {word} 후보 만료]"
         intro = f"{word} 후보가 정해진 관찰 기간 안에 다음 조건으로 진행하지 못해 종료됐습니다."
     else:
         title = f"{icon} [{mode} {word} 후보 관찰]"
