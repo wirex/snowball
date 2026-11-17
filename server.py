@@ -26851,7 +26851,7 @@ def data_thread():
                             _bos_exit_notice = (
                                 f"🟠 📌 [5분 반대 BOS 전량청산 신호] {mode}\n"
                                 f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
-                                f"• 근거: 완료 5분봉 {_choch_observation_word if '_choch_observation_word' in locals() else ('상승' if _bos_direction_for_entry == 'BULLISH' else '하락')} BOS 확정\n"
+                                f"• 근거: 완료 5분봉 {'상승' if _bos_direction_for_entry == 'BULLISH' else '하락'} BOS 확정\n"
                                 f"• 기존 1분 EMA 방향: {quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} 유지\n"
                                 "• 조치: 전략 관리 보유분 전량 매도만 요청, 반대 ETF 신규매수 없음\n"
                                 "• 보호: 수동 보호 종목은 자동청산 대상에서 제외"
@@ -26891,10 +26891,19 @@ def data_thread():
                             _last_order_no_for_bos_exit = str(
                                 _last_order_result_for_bos_exit.get("order_no") or ""
                             ).strip()
+                            _last_order_ticker_for_bos_exit = str(
+                                _last_order_result_for_bos_exit.get("ticker") or ""
+                            ).upper().strip()
+                            _managed_bos_exit_tickers = (
+                                {str(USA_LEV).upper(), str(USA_INV).upper()}
+                                if mode == "USA"
+                                else {str(KOR_LEV).upper(), str(KOR_INV).upper()}
+                            )
                             _bos_exit_pending_order = bool(
                                 _last_order_side_for_bos_exit == "SELL"
                                 and _last_order_status_for_bos_exit == "PENDING"
                                 and _last_order_no_for_bos_exit
+                                and _last_order_ticker_for_bos_exit in _managed_bos_exit_tickers
                             )
                             if is_observation_mode():
                                 log_event_keepalive(
@@ -26902,6 +26911,19 @@ def data_thread():
                                     f"🟡 [BOS EXIT SIGNAL ONLY] {mode} AUTO OFF — "
                                     "실제 매도 주문 없음, /auto on 후 재평가",
                                     interval_sec=120,
+                                )
+                            elif not is_regular_auto_trade_session(
+                                mode, "SELL", now_kst=_as_kst_datetime()
+                            ):
+                                _bos_exit_pending["retry_after"] = max(
+                                    _bos_exit_retry_after, time.time() + 60.0
+                                )
+                                _bos_exit_pending["last_status"] = "SESSION_ORDER_TIME"
+                                log_event_keepalive(
+                                    f"BOS_EXIT_SESSION_WAIT_{mode}",
+                                    f"⏳ [BOS EXIT SESSION WAIT] {mode} "
+                                    "현재 매도 가능 시간이 아님 — 허용 세션에서 재시도",
+                                    interval_sec=60,
                                 )
                             elif _bos_exit_pending_order:
                                 _bos_exit_pending["retry_after"] = max(
