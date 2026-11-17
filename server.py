@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.02
+# Version: 11.18.03
+# 11.18.03: Remove K200F collection/API, futures-versus-ETF divergence alerts, and K200F-only switch / manual-AI inputs.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
 # 11.18.01: Normalize Telegram market/candidate lights and terminal candidate yellow.
 # 11.17.05: Fix pending sell Telegram string concatenation warning; keep CHoCH warning-only and opposite BOS exit-only.
@@ -458,7 +459,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.02"
+VERSION = "11.18.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -551,13 +552,6 @@ TRADING_STATUS = {
 LAST_TRADING_STATUS_LOG_TS = 0.0
 TRADING_STATUS_LOG_INTERVAL_SEC = 30.0
 
-# 10.05.02: SWITCH Regime 분석용 장중 시장환경 샘플 버퍼.
-# 60초마다 K200F / KOSPI200 현물 / USDKRW를 저장한다.
-KOR_REGIME_SNAPSHOT_HISTORY = []
-KOR_REGIME_SNAPSHOT_LAST_TS = 0.0
-KOR_REGIME_SNAPSHOT_INTERVAL_SEC = 60.0
-KOR_REGIME_SNAPSHOT_MAX = 240
-
 # 10.05.03: 실제 KOR SWITCH 이후 사후 성과 관측 상태.
 # 매매/주문에는 전혀 관여하지 않으며, 실제 SWITCH마다
 # 목표 종목의 1/3/5/10/15/30분 수익률과 MAE/MFE를 수집한다.
@@ -565,12 +559,6 @@ KOR_SWITCH_POST_OBSERVATIONS = []
 KOR_SWITCH_POST_OBSERVATION_MAX = 20
 KOR_SWITCH_POST_MILESTONES_MIN = (1, 3, 5, 10, 15, 30)
 
-KOR_DIVERGENCE_HISTORY = []
-KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
-KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
-KOR_DIVERGENCE_ACTIVE = ""
-KOR_DIVERGENCE_RISK_LAST_ALERT_TS = 0.0
-KOR_DIVERGENCE_RISK_ACTIVE = False
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
 
 # EARLY REVERSAL 2.0. 정의가 없으면 반전 감지가 매 루프 예외로 죽는다.
@@ -791,17 +779,6 @@ KIS_LAST_REQUEST_TS = 0.0
 
 # 락
 KIS_API_LOCK = threading.Lock()
-K200F_CACHE_LOCK = threading.Lock()
-K200F_CACHE = None
-K200F_CACHE_TS = 0.0
-K200F_CACHE_TTL_SEC = 5.0
-K200F_FETCH_IN_PROGRESS = False
-# 10.26.01: Live futures window history, independent of premarket snapshot collection.
-K200F_LIVE_HISTORY = []
-K200F_LIVE_HISTORY_DATE = ""
-K200F_LIVE_HISTORY_LOCK = threading.Lock()
-K200F_LIVE_SAMPLE_INTERVAL_SEC = 20.0
-K200F_LIVE_HISTORY_MAX = 1200
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
@@ -1278,8 +1255,6 @@ LIVE_CONFIG = {
     "KOR_TIMING_ENABLED": True,
     "KOR_TIMING_CONFIRM_BARS": 2,
     "KOR_TIMING_MAX_WAIT_SEC": 600,
-    "KOR_TIMING_K200F_MIN_PCT": 0.05,
-    "KOR_TIMING_K200F_MIN_MOMENTUM_MATCH": 2,
     "KOR_TIMING_SEMICON_MIN_SCORE": 0.15,
     "KOR_TIMING_SEMICON_MIN_DATA": 6,
     "KOR_TIMING_SOXX_REQUIRE_MATCH": True,
@@ -1362,27 +1337,7 @@ LIVE_CONFIG = {
     "_KOR_LOCAL_AI_CANDIDATE_PRIORITY_REVIEW_KEY": "",
     "_KOR_LOCAL_AI_REVERSAL_GUARD": {},
 
-    # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
-    # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
-    # 최근 10분 변화율이 유의미하게 반대 방향이면 Telegram 1회 알림
-    "KOR_DIVERGENCE_MONITOR_ENABLED": True,
-    "KOR_DIVERGENCE_MONITOR_END_KST": "1030",
-    "KOR_DIVERGENCE_SNAPSHOT_INTERVAL_SEC": 300,
-    "KOR_DIVERGENCE_WINDOW_MINUTES": 10,
-    "KOR_DIVERGENCE_FUTURES_MIN_PCT": 0.25,
-    "KOR_DIVERGENCE_ETF_MIN_PCT": 0.05,
-    "KOR_DIVERGENCE_ALERT_COOLDOWN_SEC": 1200,
-    "KOR_DIVERGENCE_RESET_SEC": 600,
-    # 1차 괴리 후 K200 선물 방향반전 + ETF 확인 시 🔴 위험 경고
-    "KOR_DIVERGENCE_RISK_ESCALATE_ENABLED": True,
-    "KOR_DIVERGENCE_RISK_PERSIST_MINUTES": 10,
-    "KOR_DIVERGENCE_RISK_FUTURES_REVERSAL_MIN_PCT": 0.20,
-    "KOR_DIVERGENCE_RISK_ETF_CONFIRM_MIN_PCT": 0.15,
-    "KOR_DIVERGENCE_RISK_ALERT_COOLDOWN_SEC": 1200,
-    "KOR_DIVERGENCE_RISK_LAST_ALERT_TS": 0.0,
-    "KOR_DIVERGENCE_RISK_ACTIVE": False,
-    "KOR_DIVERGENCE_LAST_ALERT_TS": 0.0,
-    "KOR_DIVERGENCE_ACTIVE": "",
+
 }
 
 # 잔고 캐시
@@ -1918,97 +1873,6 @@ def append_backtest_event(event_type: str, **fields):
         except Exception:
             pass
 
-def _collect_kor_regime_snapshot(force=False):
-    """국장 Regime 분석용 K200F/KOSPI200/USDKRW 60초 샘플을 저장한다.
-
-    관측 전용이며 매매 방향이나 주문에는 영향을 주지 않는다.
-    """
-    global KOR_REGIME_SNAPSHOT_LAST_TS
-    try:
-        now_ts = time.time()
-        if not force and now_ts - KOR_REGIME_SNAPSHOT_LAST_TS < KOR_REGIME_SNAPSHOT_INTERVAL_SEC:
-            return None
-
-        k200f = None
-        try:
-            k200f = fetch_k200_futures_quote()
-        except Exception:
-            k200f = None
-
-        spot_ctx = {}
-        try:
-            spot_ctx = fetch_yahoo_intraday_window_changes("^KS200", ()) or {}
-        except Exception:
-            spot_ctx = {}
-
-        fx_ctx = {}
-        try:
-            fx_ctx = fetch_yahoo_intraday_window_changes("KRW=X", ()) or {}
-        except Exception:
-            fx_ctx = {}
-
-        if not k200f and not spot_ctx and not fx_ctx:
-            return None
-
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        row = {
-            "ts": now_ts,
-            "kst": now_kst.isoformat(timespec="seconds"),
-            "session_date": now_kst.strftime("%Y-%m-%d"),
-            "k200f": float(k200f.get("price") or 0.0) if k200f else None,
-            "k200f_source": (
-                f"{k200f.get('session','')}/{k200f.get('market_div','')}"
-                if k200f else None
-            ),
-            "k200f_quote_time": k200f.get("quote_time") if k200f else None,
-            "k200f_quote_date": k200f.get("quote_date") if k200f else None,
-            "kospi200_spot": float(spot_ctx.get("current") or 0.0) if spot_ctx.get("current") else None,
-            "kospi200_spot_ts": spot_ctx.get("timestamp"),
-            "usdk_rw": float(fx_ctx.get("current") or 0.0) if fx_ctx.get("current") else None,
-            "usdk_rw_ts": fx_ctx.get("timestamp"),
-        }
-        KOR_REGIME_SNAPSHOT_HISTORY.append(row)
-        if len(KOR_REGIME_SNAPSHOT_HISTORY) > KOR_REGIME_SNAPSHOT_MAX:
-            del KOR_REGIME_SNAPSHOT_HISTORY[:-KOR_REGIME_SNAPSHOT_MAX]
-        KOR_REGIME_SNAPSHOT_LAST_TS = now_ts
-        append_backtest_event("REGIME_SNAPSHOT", market="KOR", **row)
-        return row
-    except Exception as e:
-        log_to_file(f"⚠️ [REGIME SNAPSHOT] KOR 기록 실패: {type(e).__name__}: {e}")
-        return None
-
-
-def _find_regime_base_snapshot(minutes=5, now_ts=None):
-    """최근 SNAPSHOT 중 목표 시각에 가장 가까운 과거 샘플을 찾는다."""
-    try:
-        now_ts = float(now_ts or time.time())
-        target = now_ts - float(minutes) * 60.0
-        best = None
-        best_dist = None
-        for row in KOR_REGIME_SNAPSHOT_HISTORY:
-            ts = float(row.get("ts", 0.0) or 0.0)
-            if ts <= 0 or ts > target:
-                continue
-            dist = target - ts
-            if dist <= 120.0 and (best_dist is None or dist < best_dist):
-                best = row
-                best_dist = dist
-        return best
-    except Exception:
-        return None
-
-
-def _snapshot_change(current, base):
-    try:
-        current = float(current)
-        base = float(base)
-        if current <= 0 or base <= 0:
-            return None
-        return (current / base - 1.0) * 100.0
-    except Exception:
-        return None
-
-
 def _start_kor_switch_post_observation(old_dir, target_dir, switch_ts=None):
     """실제 KOR SWITCH 직후 성과를 관측하기 위한 비거래 상태를 생성한다."""
     try:
@@ -2229,52 +2093,17 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
         except Exception:
             trend_efficiency_15m = None
 
-        k200f_price = None
-        k200f_prev = None
-        k200f_5m = None
-        k200f_basis_pct = None
         kospi200_spot_5m = None
-        k200f_spot_5m_diff_pp = None
-        k200f_source = None
-        k200f_quote_time = None
-        k200f_quote_date = None
-        k200f_5m_base_ts = None
         kospi200_spot_ts = None
         usdk_rw_ts = None
 
         if mode == "KOR":
             try:
-                k200f = fetch_k200_futures_quote()
-                if k200f:
-                    k200f_price = float(k200f.get("price") or 0.0) or None
-                    k200f_prev = float(k200f.get("prev") or 0.0) or None
-                    k200f_source = f"{k200f.get('session','')}/{k200f.get('market_div','')}"
-                    k200f_quote_time = k200f.get("quote_time")
-                    k200f_quote_date = k200f.get("quote_date")
-            except Exception as e:
-                log_to_file(f"⚠️ [SWITCH AUDIT] K200F 조회 실패: {type(e).__name__}: {e}")
-
-            try:
-                base_item = _find_regime_base_snapshot(5)
-                if k200f_price is not None and base_item:
-                    base_k200 = float(base_item.get("k200f") or 0.0)
-                    if base_k200 > 0:
-                        k200f_5m = _snapshot_change(k200f_price, base_k200)
-                        k200f_5m_base_ts = base_item.get("kst") or base_item.get("ts")
-            except Exception:
-                k200f_5m = None
-
-            try:
                 spot_ctx = fetch_yahoo_intraday_window_changes("^KS200", (5,))
-                spot = float(spot_ctx.get("current") or 0.0) if spot_ctx else 0.0
                 if spot_ctx:
                     kospi200_spot_ts = spot_ctx.get("timestamp")
-                if spot > 0 and k200f_price is not None:
-                    k200f_basis_pct = (k200f_price / spot - 1.0) * 100.0
-                if spot_ctx and spot_ctx.get("change_5m_pct") is not None:
-                    kospi200_spot_5m = float(spot_ctx.get("change_5m_pct"))
-                if k200f_5m is not None and kospi200_spot_5m is not None:
-                    k200f_spot_5m_diff_pp = k200f_5m - kospi200_spot_5m
+                    if spot_ctx.get("change_5m_pct") is not None:
+                        kospi200_spot_5m = float(spot_ctx.get("change_5m_pct"))
             except Exception:
                 pass
 
@@ -2291,10 +2120,6 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
         except Exception:
             pass
 
-        divergence_state = (
-            str(KOR_DIVERGENCE_ACTIVE or LIVE_CONFIG.get("KOR_DIVERGENCE_ACTIVE") or "NONE").strip()
-            if mode == "KOR" else "N/A"
-        )
         session = (
             str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
             if mode == "USA" else "REGULAR"
@@ -2323,21 +2148,10 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
             reversal_5m_pair_gap_pp=(last5 - prev5 if last5 is not None and prev5 is not None else None),
             range_15m_pct=range_15m_pct,
             trend_efficiency_15m=trend_efficiency_15m,
-            k200f_price=k200f_price,
-            k200f_prev=k200f_prev,
-            k200f_change_5m_pct=k200f_5m,
-            kospi200_spot_change_5m_pct=kospi200_spot_5m,
-            k200f_spot_basis_pct=k200f_basis_pct,
-            k200f_spot_5m_divergence_pp=k200f_spot_5m_diff_pp,
-            k200f_source=k200f_source,
-            k200f_quote_time=k200f_quote_time,
-            k200f_quote_date=k200f_quote_date,
-            k200f_5m_base_ts=k200f_5m_base_ts,
             kospi200_spot_ts=kospi200_spot_ts,
             usdk_rw=usdk_rw,
             usdk_rw_ts=usdk_rw_ts,
             usdk_rw_change_5m_pct=usdk_rw_5m,
-            divergence_state=divergence_state,
             same_day_switch_count=same_day_switch_count,
             time_bucket=time_bucket,
             entry_filter_allowed=bool((quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)),
@@ -2352,10 +2166,9 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
             f"15m={kodex_15m if kodex_15m is not None else 'NA'}% "
             f"range15={range_15m_pct if range_15m_pct is not None else 'NA'}% "
             f"eff15={trend_efficiency_15m if trend_efficiency_15m is not None else 'NA'} | "
-            f"K200F5={k200f_5m if k200f_5m is not None else 'NA'}% "
-            f"basis={k200f_basis_pct if k200f_basis_pct is not None else 'NA'}% "
+            f"KOSPI200_5m={kospi200_spot_5m if kospi200_spot_5m is not None else 'NA'}% "
             f"USDKRW5={usdk_rw_5m if usdk_rw_5m is not None else 'NA'}% "
-            f"DIV={divergence_state} | count={same_day_switch_count}"
+            f"count={same_day_switch_count}"
         )
     except Exception as e:
         try:
@@ -4490,9 +4303,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         "_USA_ST_CANDIDATE", "_USA_ST_CANDIDATE_BAR", "_USA_ST_CANDIDATE_COUNT",
         "KOR_BEARISH_PROTECT_BROKEN", "KOR_TIMING_CANDIDATE",
         "KOR_TIMING_LAST_LOCAL_AI_TS", "KOR_TIMING_LAST_CONFIRMED_TS",
-        "KOR_TIMING_LAST_CONFIRMED_DIRECTION", "KOR_DIVERGENCE_RISK_LAST_ALERT_TS",
-        "KOR_DIVERGENCE_RISK_ACTIVE", "_KOR_DIVERGENCE_LAST_ALIGNED_TS",
-        "KOR_DIVERGENCE_ACTIVE", "KOR_DIVERGENCE_LAST_ALERT_TS", "_KOR_DIVERGENCE_ACTIVE_TS",
+        "KOR_TIMING_LAST_CONFIRMED_DIRECTION",
     )
     for key in keys:
         if key in LIVE_CONFIG:
@@ -4524,12 +4335,6 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
             LIVE_CONFIG["KOR_TIMING_LAST_LOCAL_AI_TS"] = 0.0
             LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = 0.0
             LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = None
-            LIVE_CONFIG["KOR_DIVERGENCE_RISK_LAST_ALERT_TS"] = 0.0
-            LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
-            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
-            LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = False
-            LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
-            LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
             save_engine_state()
         elif mode == "USA":
             REENTRY_WAIT_STATE["USA"] = {
@@ -16788,1019 +16593,6 @@ def fetch_yahoo_daily_change(yahoo_symbol):
         return None
 
 
-def _second_thursday(year, month):
-    d = datetime(year, month, 1)
-    offset = (3 - d.weekday()) % 7
-    return d + timedelta(days=offset + 7)
-
-def kospi200_front_fut_codes():
-    """
-    KOSPI200 선물 근월/차근월/차차근월 코드.
-
-    신형 코드 체계:
-        A01 + 연도 끝자리 + 월 2자리
-
-    예:
-        2026년 09월물 -> A01609
-        2026년 12월물 -> A01612
-        2027년 03월물 -> A01603
-
-    구형 코드:
-        2024 -> 101Vxx
-        2025 -> 101Wxx
-
-    만기일: 해당 결제월의 두 번째 목요일
-    """
-
-    now = _as_kst_datetime()
-
-    codes = []
-
-    for add in range(0, 25):
-
-        total_month = now.month + add
-
-        yy = now.year + (total_month - 1) // 12
-        mo = (total_month - 1) % 12 + 1
-
-        # KOSPI200 분기월물
-        if mo not in (3, 6, 9, 12):
-            continue
-
-        exp = _second_thursday(yy, mo)
-
-        # 이미 만기된 계약 제외
-        if exp.date() < now.date():
-            continue
-
-        # ==========================================================
-        # ★ 코드 체계
-        #
-        # 2025년 이하 -> 구형 101V09 / 101W09
-        # 2026년 이후 -> 신형 A01609 / A01612
-        #
-        # 신형:
-        # A01 + 연도끝자리 + 월2자리
-        # ==========================================================
-        if yy <= 2025:
-
-            old_letters = {
-                2024: "V",
-                2025: "W",
-            }
-
-            letter = old_letters.get(yy)
-
-            if not letter:
-                continue
-
-            code = f"101{letter}{mo:02d}"
-
-        else:
-
-            # ★ 정확한 신형 KOSPI200 코드
-            code = f"A01{yy % 10}{mo:02d}"
-
-        codes.append(code)
-
-        if len(codes) >= 3:
-            break
-
-    if codes:
-        log_to_file(
-            f"✅ [K200F_CODE] 현재 유효 선물코드: {codes}"
-        )
-        return codes
-
-    # 비상 fallback
-    fallback = [
-        "A01612",
-        "A01603",
-        "A01606",
-    ]
-
-    log_to_file(
-        f"⚠️ [K200F_CODE] 자동 산출 실패 → fallback={fallback}"
-    )
-
-    return fallback
-
-def _is_kor_business_date(date_value):
-    """KOR 현물 정규장이 실제 열리는 영업일인지 날짜만으로 판정한다."""
-    if date_value.weekday() >= 5:
-        return False
-    return date_value.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
-
-
-def _previous_k200_night_session_date(ref_date):
-    """현재 장전 기준으로 실제 거래된 가장 최근 K200 야간세션 시작일을 찾는다.
-
-    야간선물은 다음날이 국내 휴장일이면 연휴 전날 밤 거래가 휴장할 수 있다.
-    따라서 단순히 하루를 빼지 않고,
-      1) 세션 시작일이 KOR 정규 거래일이고
-      2) 그 다음날도 KOR 거래일인
-    가장 최근 날짜를 선택한다.
-    예: 2026-09-28 아침 -> 09/22 야간세션(09/22→09/23)을 선택.
-    """
-    candidate = ref_date - timedelta(days=1)
-    for _ in range(15):
-        next_date = candidate + timedelta(days=1)
-        if _is_kor_business_date(candidate) and _is_kor_business_date(next_date):
-            return candidate
-        candidate -= timedelta(days=1)
-    return None
-
-
-def _fetch_k200_night_summary(code, ref_dt):
-    """장 시작 전 K200 야간선물의 직전 세션 종가/전일 정산가를 조회한다."""
-    try:
-        base = CONFIG.get("URL_BASE")
-        headers = build_headers("FHKIF03020200")
-        if not headers:
-            return None
-
-        # 직전 야간세션의 마지막 1분봉
-        d = ref_dt.date()
-        if ref_dt.hour < 6:
-            # 00:00~05:59는 현재 날짜가 야간세션 종료일이다.
-            # 이 경우 현재 날짜의 전날이 아니라 실제 야간세션 시작일을 찾는다.
-            query_date = _previous_k200_night_session_date(d + timedelta(days=1))
-            query_hour = f"{ref_dt.hour + 24:02d}{ref_dt.minute:02d}00"
-        else:
-            # 06:00~08:44는 직전 야간세션의 종료 이후다.
-            # 연휴 전날 야간거래가 휴장하는 경우가 있으므로
-            # 단순히 d-1이 아니라 실제 마지막 야간세션 시작일을 찾는다.
-            query_date = _previous_k200_night_session_date(d)
-            query_hour = "300000"
-        if query_date is None:
-            log_to_file(f"⚠️ [K200F_CM] 직전 야간세션 날짜 산출 실패 | ref={d}")
-            return None
-
-        time_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
-        time_params = {
-            "FID_COND_MRKT_DIV_CODE": "CM",
-            "FID_INPUT_ISCD": code,
-            "FID_HOUR_CLS_CODE": "60",
-            "FID_PW_DATA_INCU_YN": "Y",
-            "FID_FAKE_TICK_INCU_YN": "N",
-            "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
-            "FID_INPUT_HOUR_1": query_hour,
-        }
-        tr = kis_request("GET", time_url, headers=headers, params=time_params, timeout=6)
-        td = tr.json()
-        rows = td.get("output2") or [] if str(td.get("rt_cd", "")) == "0" else []
-        valid = []
-        for row in rows:
-            p = _safe_float(row.get("futs_prpr"))
-            if p <= 0:
-                continue
-            row_date = str(row.get("stck_bsop_date") or query_date.strftime("%Y%m%d"))
-            row_time = str(row.get("stck_cntg_hour") or "")
-            # KIS 야간선물 분봉은 응답 순서가 항상 보장된다고 가정하지 않는다.
-            # 영업일자 + 체결시각으로 정렬해 실제 마지막 체결봉을 선택한다.
-            if len(row_time) == 6 and row_time.isdigit():
-                time_key = int(row_time)
-            else:
-                time_key = -1
-            # KIS 분봉 응답의 futs_prdy_clpr가 해당 야간세션의
-            # 정확한 전일 선물 종가/정산가다. 별도 CM 일봉 조회는
-            # 야간 세션을 현재값으로 반환할 수 있어 기준가가 현재가와
-            # 같아지는 문제가 있으므로 보조 fallback으로만 사용한다.
-            row_prev_close = _safe_float(row.get("futs_prdy_clpr"))
-            row_prev_pct = _safe_float(row.get("futs_prdy_ctrt"))
-            valid.append((row_date, time_key, row_time, p, row_prev_close, row_prev_pct))
-        if not valid:
-            log_to_file(f"⚠️ [K200F_CM] 직전 야간 1분봉 없음 | code={code} date={query_date}")
-            return None
-        valid.sort(key=lambda x: (x[0], x[1]))
-        _, _, last_time, night_close, row_prev_close, row_prev_pct = valid[-1]
-
-        # 9.28.6:
-        # 마지막 야간 1분봉의 futs_prdy_clpr를 기준가 1순위로 사용한다.
-        # KIS 공식 분봉 응답에 전일 종가/전일 대비율이 함께 제공된다.
-        prev_close = row_prev_close if row_prev_close > 0 else 0.0
-
-        # 9.28.12:
-        # 15:45 마지막 분봉은 선물 정산가격과 다를 수 있으므로
-        # 전일 기준가는 F 일봉 API의 해당 영업일 종가를 우선 사용한다.
-        # 예: 2026-09-22 K200 12월물 정규장 기준값 = 1112.00.
-        daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
-        daily_params = {
-            "FID_COND_MRKT_DIV_CODE": "F",
-            "FID_INPUT_ISCD": code,
-            "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
-            "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
-            "FID_PERIOD_DIV_CODE": "D",
-        }
-        try:
-            dr = kis_request("GET", daily_url, headers=build_headers("FHKIF03020100"), params=daily_params, timeout=6)
-            dd = dr.json()
-            drows = dd.get("output2") or [] if str(dd.get("rt_cd", "")) == "0" else []
-            dvalid = []
-            for row in drows:
-                p = _safe_float(row.get("futs_prpr"))
-                if p <= 0:
-                    continue
-                row_date = str(row.get("stck_bsop_date") or "")
-                dvalid.append((row_date, p))
-            if dvalid:
-                dvalid.sort(key=lambda x: x[0])
-                daily_date, daily_close = dvalid[-1]
-                prev_close = daily_close
-                log_to_file(
-                    f"🔎 [K200F_PREV_DAILY] code={code} 기준일={daily_date} "
-                    f"F 일봉종가={prev_close:.2f}"
-                )
-        except Exception as e:
-            log_to_file(
-                f"⚠️ [K200F_PREV_DAILY] 조회 실패 | code={code} | {type(e).__name__}: {e}"
-            )
-
-        # 일봉이 실패한 경우에만 기존 F 현재가 기준값을 최후 fallback으로 사용.
-        if prev_close <= 0:
-            quote_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-price"
-            quote_params = {
-                "FID_COND_MRKT_DIV_CODE": "F",
-                "FID_INPUT_ISCD": code,
-            }
-            qr = kis_request(
-                "GET", quote_url,
-                headers=build_headers("FHMIF10000000"),
-                params=quote_params,
-                timeout=6,
-            )
-            qd = qr.json()
-            qout = qd.get("output1") if isinstance(qd.get("output1"), dict) else {}
-            prev_close = _safe_float(qout.get("futs_prdy_clpr"))
-            log_to_file(
-                f"🔎 [K200F_PREV_F_FALLBACK] code={code} 기준가={prev_close:.2f}"
-            )
-
-        pt = night_close - prev_close if prev_close > 0 else 0.0
-        # 기준가가 있으면 항상 직접 계산해 API의 0/누락값을 보정한다.
-        pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
-        log_to_file(
-            f"🌙 [K200F_CM_LAST] code={code} 야간마감={night_close:.2f} "
-            f"기준가={prev_close:.2f} 대비={pt:+.2f}pt ({pct:+.2f}%) "
-            f"체결시각={last_time or 'N/A'} 조회일={query_date.strftime('%Y-%m-%d')}"
-        )
-        return {
-            "price": night_close,
-            "prev": prev_close,
-            "pt": pt,
-            "pct": pct,
-            "time": last_time,
-            "date": query_date.strftime("%Y%m%d"),
-        }
-    except Exception as e:
-        log_to_file(f"⚠️ [K200F_CM] 야간마감 조회 실패 | {type(e).__name__}: {e}")
-        return None
-
-
-def _record_k200f_live_snapshot(quote, observed_ts=None):
-    """Record live KIS futures quotes during the regular KOR session."""
-    global K200F_LIVE_HISTORY, K200F_LIVE_HISTORY_DATE
-    if not isinstance(quote, dict):
-        return False
-    try:
-        price = float(quote.get("price") or 0.0)
-        stamp = float(observed_ts or time.time())
-    except (TypeError, ValueError):
-        return False
-    if price <= 0 or str(quote.get("session") or "") != "주간":
-        return False
-    kst = datetime.fromtimestamp(stamp, ZoneInfo("Asia/Seoul"))
-    hhmm = kst.hour * 100 + kst.minute
-    if not (900 <= hhmm <= 1530):
-        return False
-    trade_date = kst.date().isoformat()
-    with K200F_LIVE_HISTORY_LOCK:
-        if K200F_LIVE_HISTORY_DATE != trade_date:
-            K200F_LIVE_HISTORY = []
-            K200F_LIVE_HISTORY_DATE = trade_date
-        if K200F_LIVE_HISTORY:
-            last_ts = float(K200F_LIVE_HISTORY[-1].get("ts") or 0.0)
-            if stamp <= last_ts + 0.1 or stamp - last_ts < float(K200F_LIVE_SAMPLE_INTERVAL_SEC):
-                return False
-        K200F_LIVE_HISTORY.append({
-            "ts": stamp, "price": price, "session_date": trade_date,
-            "source": "KIS_DOMESTIC_FUTURES_QUOTE",
-        })
-        if len(K200F_LIVE_HISTORY) > int(K200F_LIVE_HISTORY_MAX):
-            del K200F_LIVE_HISTORY[:-int(K200F_LIVE_HISTORY_MAX)]
-        cutoff = stamp - 95 * 60.0
-        K200F_LIVE_HISTORY = [
-            item for item in K200F_LIVE_HISTORY
-            if float(item.get("ts") or 0.0) >= cutoff
-        ]
-    return True
-
-
-def _k200f_live_window_changes(minutes=(5, 15, 30, 60), now_ts=None):
-    """Calculate real KOSPI200 futures percentage changes from live KIS snapshots."""
-    now_ts = float(now_ts or time.time())
-    now_kst = datetime.fromtimestamp(now_ts, ZoneInfo("Asia/Seoul"))
-    trade_date = now_kst.date().isoformat()
-    with K200F_LIVE_HISTORY_LOCK:
-        history = [
-            dict(item) for item in K200F_LIVE_HISTORY
-            if str(item.get("session_date") or "") == trade_date
-        ]
-    result = {
-        "_source": "K200F_LIVE_INTRADAY_HISTORY",
-        "_freshness": "UNAVAILABLE",
-        "_data_age_minutes": None,
-        "_sample_count": len(history),
-    }
-    if not history:
-        return result
-    latest = history[-1]
-    latest_ts = float(latest.get("ts") or 0.0)
-    latest_price = float(latest.get("price") or 0.0)
-    age_minutes = max(0.0, (now_ts - latest_ts) / 60.0)
-    result["_data_age_minutes"] = round(age_minutes, 2)
-    result["current"] = latest_price
-    result["_last_quote_time_kst"] = datetime.fromtimestamp(latest_ts, ZoneInfo("Asia/Seoul")).isoformat()
-    if latest_price <= 0 or age_minutes > 1.5:
-        result["_freshness"] = "STALE"
-        return result
-    result["_freshness"] = "FRESH"
-    for mins in minutes:
-        target_ts = latest_ts - float(mins) * 60.0
-        prior = None
-        for item in reversed(history[:-1]):
-            sample_ts = float(item.get("ts") or 0.0)
-            if sample_ts <= target_ts:
-                prior = item
-                break
-        if not prior:
-            continue
-        base_ts = float(prior.get("ts") or 0.0)
-        base_price = float(prior.get("price") or 0.0)
-        max_base_gap_sec = max(120.0, float(mins) * 60.0 * 0.15)
-        if base_price <= 0 or target_ts - base_ts > max_base_gap_sec or latest_ts - base_ts < float(mins) * 60.0 * 0.75:
-            continue
-        result[f"change_{mins}m_pct"] = round((latest_price / base_price - 1.0) * 100.0, 4)
-    return result
-
-
-def _kor_k200_momentum_windows(minutes=(5, 15, 30, 60)):
-    """Pre-open uses premarket snapshots; regular-session reversal checks use live futures history."""
-    now = datetime.now(ZoneInfo("Asia/Seoul"))
-    hhmm = now.hour * 100 + now.minute
-    if 900 <= hhmm <= 1530:
-        return _k200f_live_window_changes(minutes)
-    result = _premarket_window_changes("KOR", "K200F", minutes)
-    result["_source"] = "KOR_PREMARKET_HISTORY"
-    result["_freshness"] = "PREMARKET_ONLY" if result else "UNAVAILABLE"
-    result["_data_age_minutes"] = None
-    result["_sample_count"] = len(PREMARKET_HISTORY.get("KOR", []) or [])
-    return result
-
-
-def fetch_k200_futures_quote():
-    """
-    KOSPI200 선물 현재가 조회.
-
-    - 정규장: F  (지수선물)
-    - 야간장: CM (야간선물)
-    - 장 시작 전 06:00~08:44: 직전 야간선물 마지막 체결값을
-      1분봉에서 직접 구성해 사용.
-    - 장 마감 후 15:45~18:00: 야간 개장 전 상태.
-
-    KIS 국내선물옵션 현재가 API:
-        GET /uapi/domestic-futureoption/v1/quotations/inquire-price
-
-    반환:
-        {
-            "price": float,      # 현재/마지막 체결가
-            "prev": float,       # 전일 선물 종가
-            "pt": float,         # 전일 대비 포인트
-            "pct": float,        # 전일 대비 %
-            "code": str,         # 종목코드
-            "session": str,      # 야간/주간/야간마감
-            "market_div": str    # CM / F
-        }
-
-    실패 시 None
-    """
-
-    global K200F_CACHE, K200F_CACHE_TS, K200F_FETCH_IN_PROGRESS
-
-    now_ts = time.time()
-    with K200F_CACHE_LOCK:
-        if K200F_CACHE is not None and (now_ts - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
-            cached_quote = dict(K200F_CACHE)
-            _record_k200f_live_snapshot(cached_quote, K200F_CACHE_TS)
-            return cached_quote
-        if K200F_FETCH_IN_PROGRESS:
-            if K200F_CACHE is not None:
-                return dict(K200F_CACHE)
-            wait_until = time.time() + 1.0
-            while K200F_FETCH_IN_PROGRESS and time.time() < wait_until:
-                K200F_CACHE_LOCK.release()
-                time.sleep(0.05)
-                K200F_CACHE_LOCK.acquire()
-            if K200F_CACHE is not None and (time.time() - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
-                cached_quote = dict(K200F_CACHE)
-                _record_k200f_live_snapshot(cached_quote, K200F_CACHE_TS)
-                return cached_quote
-            if K200F_FETCH_IN_PROGRESS:
-                return None
-        K200F_FETCH_IN_PROGRESS = True
-
-    try:
-        url = (
-            f"{CONFIG.get('URL_BASE')}"
-            f"/uapi/domestic-futureoption/v1/quotations/inquire-price"
-        )
-
-        headers = build_headers("FHMIF10000000")
-        if not headers:
-            log_to_file("⚠️ [K200F] API 헤더 생성 실패")
-            return None
-
-        # ----------------------------------------------------------
-        # KST 기준 시간
-        # ----------------------------------------------------------
-        now = datetime.now(ZoneInfo("Asia/Seoul"))
-        hhmm = now.hour * 100 + now.minute
-
-        # ----------------------------------------------------------
-        # 세션 결정
-        #
-        # 18:00~06:00  → 야간선물 CM
-        # 08:45~15:45  → 주간선물 F
-        # 그 외         → 야간마감
-        # ----------------------------------------------------------
-        if hhmm >= 1800 or hhmm < 600:
-            session = "야간"
-            market_divs = ("CM", "F")
-        elif 845 <= hhmm <= 1545:
-            session = "주간"
-            market_divs = ("F", "CM")
-        else:
-            session = "야간마감"
-            # 장 시작 전에는 야간선물 마지막 시세를 우선
-            # 장 마감 후 야간장 시작 전에는 주간 시세를 우선
-            if hhmm < 845:
-                market_divs = ("CM", "F")
-            else:
-                market_divs = ("F", "CM")
-
-        # ----------------------------------------------------------
-        # 최근월물 코드 탐색
-        # ----------------------------------------------------------
-        try:
-            codes = kospi200_front_fut_codes()
-        except Exception as e:
-            log_to_file(f"⚠️ [K200F] 최근월물 코드 조회 실패: {e}")
-            return None
-
-        if not codes:
-            log_to_file("⚠️ [K200F] 최근월물 코드가 없습니다.")
-            return None
-
-        # 문자열 정리 + 중복 제거
-        clean_codes = []
-        seen = set()
-
-        for code in codes:
-            code = str(code or "").strip().upper()
-            if not code:
-                continue
-            if code in seen:
-                continue
-            seen.add(code)
-            clean_codes.append(code)
-
-        # ----------------------------------------------------------
-        # 9.28.5: 06:00~08:44 장 시작 전에는 inquire-price(CM)가
-        # 과거 정규장 종가를 현재가처럼 반환하는 사례가 있어 사용하지 않는다.
-        # 직전 야간선물 1분봉 + 야간 일봉으로 마지막 야간마감값을 직접 구성한다.
-        # ----------------------------------------------------------
-        if 600 <= hhmm < 845:
-            for code in clean_codes:
-                summary = _fetch_k200_night_summary(code, now)
-                if summary:
-                    return {
-                        "price": summary["price"],
-                        "prev": summary["prev"],
-                        "pt": summary["pt"],
-                        "pct": summary["pct"],
-                        "code": code,
-                        "session": "야간마감",
-                        "market_div": "CM",
-                        "quote_time": summary["time"],
-                        "quote_date": summary["date"],
-                    }
-            log_to_file("⚠️ [K200F] 장 시작 전 야간마감 데이터 조회 실패")
-            return None
-
-        # ----------------------------------------------------------
-        # 9.28.11:
-        # 정규장 개장 직후 KIS futs_prdy_clpr가 잘못된 기준값을
-        # 반환하는 경우가 있어 직전 실제 정규장 종가를 보정한다.
-        # 직전 야간마감값도 리포트 표시용으로 보존한다.
-        # ----------------------------------------------------------
-        regular_prev_override = None
-        night_close_for_report = None
-        if 845 <= hhmm <= 1545:
-            for code in clean_codes:
-                try:
-                    summary = _fetch_k200_night_summary(code, now)
-                    if summary:
-                        candidate_prev = _safe_float(summary.get("prev"))
-                        candidate_night = _safe_float(summary.get("price"))
-                        if candidate_prev > 0:
-                            regular_prev_override = candidate_prev
-                        if candidate_night > 0:
-                            night_close_for_report = candidate_night
-                        if regular_prev_override is not None:
-                            break
-                except Exception as e:
-                    log_to_file(
-                        f"⚠️ [K200F] 정규장 기준가 보정 실패 | code={code} | {e}"
-                    )
-
-        # ----------------------------------------------------------
-        # 세션별 조회
-        # ----------------------------------------------------------
-        for div in market_divs:
-
-            for code in clean_codes:
-
-                try:
-                    params = {
-                        "FID_COND_MRKT_DIV_CODE": div,
-                        "FID_INPUT_ISCD": code,
-                    }
-
-                    response = kis_request(
-                        "GET",
-                        url,
-                        headers=headers,
-                        params=params,
-                        timeout=6,
-                    )
-
-                    data = response.json()
-
-                    # ★ K200 선물 KIS 원본 응답 디버깅
-                    log_to_file(
-                        f"🔎 [K200F_RAW] code={code} div={div} "
-                        f"rt_cd={data.get('rt_cd')} "
-                        f"msg1={data.get('msg1')} "
-                        f"msg_cd={data.get('msg_cd')} "
-                        f"body={data}"
-                    )
-
-                    rt_cd = str(data.get("rt_cd", "")).strip()
-
-                    if rt_cd != "0":
-                        log_to_file(
-                            f"⚠️ [K200F] 조회실패 "
-                            f"code={code} div={div} "
-                            f"rt_cd={rt_cd} "
-                            f"msg={data.get('msg1', '')}"
-                        )
-                        continue
-
-                    # ------------------------------------------------
-                    # 중요:
-                    # FHMIF10000000은 output1이 선물 상세정보
-                    # output2/output3은 기초자산 정보
-                    # ------------------------------------------------
-                    out1 = data.get("output1")
-
-                    if not isinstance(out1, dict):
-                        log_to_file(
-                            f"⚠️ [K200F] output1 형식 이상 "
-                            f"code={code} div={div} "
-                            f"type={type(out1).__name__}"
-                        )
-                        continue
-
-                    # ------------------------------------------------
-                    # 현재가
-                    # ------------------------------------------------
-                    price = _safe_float(
-                        out1.get("futs_prpr")
-                    )
-
-                    # ------------------------------------------------
-                    # 전일 대비 포인트
-                    # ------------------------------------------------
-                    pt = _safe_float(
-                        out1.get("futs_prdy_vrss")
-                    )
-
-                    # ------------------------------------------------
-                    # 전일 대비 %
-                    # ------------------------------------------------
-                    pct = _safe_float(
-                        out1.get("futs_prdy_ctrt")
-                    )
-
-                    # ------------------------------------------------
-                    # 전일 종가
-                    # ------------------------------------------------
-                    prev = _safe_float(
-                        out1.get("futs_prdy_clpr")
-                    )
-
-                    # ------------------------------------------------
-                    # 일부 API 응답에서는 다른 필드명만 오는 경우
-                    # 방어적으로 보조값 사용
-                    # ------------------------------------------------
-                    if price <= 0:
-                        price = _safe_float(
-                            out1.get("prpr")
-                            or out1.get("futs_prpr")
-                        )
-
-                    if prev <= 0:
-                        prev = _safe_float(
-                            out1.get("prdy_clpr")
-                        )
-
-                    # 9.28.11: 정규장에서는 실제 직전 정규장 종가를 우선한다.
-                    if div == "F" and regular_prev_override and regular_prev_override > 0:
-                        prev = regular_prev_override
-
-                    # ------------------------------------------------
-                    # API가 pt/pct를 비워주는 경우 직접 계산
-                    # ------------------------------------------------
-                    if price > 0 and prev > 0:
-
-                        if abs(pt) < 1e-12:
-                            pt = price - prev
-
-                        if abs(pct) < 1e-12:
-                            pct = ((price / prev) - 1.0) * 100.0
-
-                    # ------------------------------------------------
-                    # 현재가 없으면 잘못된 월물/세션일 가능성
-                    # ------------------------------------------------
-                    if price <= 0:
-                        log_to_file(
-                            f"⚠️ [K200F] 현재가 0 "
-                            f"code={code} div={div} "
-                            f"output1={str(out1)[:500]}"
-                        )
-                        continue
-
-                    # ------------------------------------------------
-                    # 로그
-                    # ------------------------------------------------
-                    log_to_file(
-                        f"📡 [K200F] "
-                        f"{code} "
-                        f"div={div} "
-                        f"{session} "
-                        f"현재={price:.2f} "
-                        f"전일종가={prev:.2f} "
-                        f"대비={pt:+.2f}pt "
-                        f"({pct:+.2f}%)"
-                    )
-
-                    result = {
-                        "price": price,
-                        "prev": prev,
-                        "pt": pt,
-                        "pct": pct,
-                        "code": code,
-                        "session": session,
-                        "market_div": div,
-                        "night_close": night_close_for_report,
-                    }
-                    with K200F_CACHE_LOCK:
-                        K200F_CACHE = dict(result)
-                        K200F_CACHE_TS = time.time()
-                        _record_k200f_live_snapshot(result, K200F_CACHE_TS)
-                    return result
-
-                except Exception as e:
-                    log_to_file(
-                        f"⚠️ [K200F] "
-                        f"{code}/{div} 예외: {type(e).__name__}: {e}"
-                    )
-                    continue
-
-        log_to_file(
-            f"⚠️ [K200F] 근월물 시세 조회 실패 "
-            f"| session={session} "
-            f"| market_divs={market_divs} "
-            f"| codes={clean_codes}"
-        )
-
-        return None
-
-    except Exception as e:
-        log_to_file(
-            f"❌ [K200F] 전체 조회 예외: "
-            f"{type(e).__name__}: {e}"
-        )
-        return None
-
-    finally:
-        with K200F_CACHE_LOCK:
-            K200F_FETCH_IN_PROGRESS = False
-def monitor_kor_futures_etf_divergence():
-    """국장 개장 직후 K200 선물과 KODEX 레버리지/인버스의 방향 괴리를 감시한다.
-
-    감시 구간: KST 09:00~설정 종료시각(기본 10:30)
-    수집: 기본 5분 간격
-    판단: 최근 10분 변화율 비교
-
-    1차 알림(🟡 관찰):
-      - K200 선물과 KODEX 레버리지/인버스의 방향이 의미 있게 어긋남
-
-    2차 알림(🔴 포지션 위험 경고):
-      - 1차 괴리가 최소 지속시간 이상 유지되고
-      - 이후 K200 선물이 반대 방향으로 충분히 전환되며
-      - 보유 중인 KODEX 레버리지/인버스가 그 반전 방향을 확인할 때
-
-    중요한 점:
-      - 감시 기능은 자동 주문/자동 전환을 수행하지 않는다.
-      - 1차 괴리와 2차 위험 경고는 중복 발송하지 않는다.
-      - 정상 정렬로 복귀하면 다음 괴리부터 다시 감시한다.
-    """
-    global KOR_DIVERGENCE_HISTORY
-    global KOR_DIVERGENCE_LAST_SNAPSHOT_TS
-    global KOR_DIVERGENCE_LAST_ALERT_TS
-    global KOR_DIVERGENCE_ACTIVE
-    global KOR_DIVERGENCE_RISK_LAST_ALERT_TS
-    global KOR_DIVERGENCE_RISK_ACTIVE
-
-    if not bool(LIVE_CONFIG.get("KOR_DIVERGENCE_MONITOR_ENABLED", True)):
-        return False
-
-    now = datetime.now(ZoneInfo("Asia/Seoul"))
-    if now.weekday() >= 5:
-        return False
-
-    hm = now.strftime("%H%M")
-    end_hm = str(LIVE_CONFIG.get("KOR_DIVERGENCE_MONITOR_END_KST", "1030") or "1030")
-    if not ("0900" <= hm < end_hm):
-        return False
-
-    now_ts = time.time()
-    snap_interval = int(LIVE_CONFIG.get("KOR_DIVERGENCE_SNAPSHOT_INTERVAL_SEC", 300) or 300)
-    if now_ts - KOR_DIVERGENCE_LAST_SNAPSHOT_TS < snap_interval:
-        return False
-
-    try:
-        k200 = fetch_k200_futures_quote()
-    except Exception as e:
-        log_to_file(f"⚠️ [KOR DIVERGENCE] K200 선물 조회 실패: {e}")
-        return False
-    if not k200:
-        return False
-
-    lev_price = 0.0
-    inv_price = 0.0
-    try:
-        lev_price = float(fetch_current_price(KOR_LEV, mode="KOR") or 0.0)
-    except Exception as e:
-        log_to_file(f"⚠️ [KOR DIVERGENCE] KODEX 레버리지 조회 실패: {e}")
-    try:
-        inv_price = float(fetch_current_price(KOR_INV, mode="KOR") or 0.0)
-    except Exception as e:
-        log_to_file(f"⚠️ [KOR DIVERGENCE] KODEX 인버스 조회 실패: {e}")
-
-    k200_price = float(k200.get("price", 0.0) or 0.0)
-    if k200_price <= 0 or lev_price <= 0:
-        return False
-
-    KOR_DIVERGENCE_LAST_SNAPSHOT_TS = now_ts
-    KOR_DIVERGENCE_HISTORY.append({
-        "ts": now_ts,
-        "kst": now.strftime("%H:%M:%S"),
-        "k200": k200_price,
-        "lev": lev_price,
-        "inv": inv_price,    })
-    max_history = 36
-    if len(KOR_DIVERGENCE_HISTORY) > max_history:
-        del KOR_DIVERGENCE_HISTORY[:-max_history]
-
-    def pct(curr, prev):
-        if prev is None or float(prev) <= 0 or curr is None:
-            return None
-        return (float(curr) / float(prev) - 1.0) * 100.0
-
-    def find_base(minutes_ago):
-        target_ts = now_ts - float(minutes_ago) * 60.0
-        base_item = None
-        best_dist = None
-        for item in KOR_DIVERGENCE_HISTORY[:-1]:
-            ts = float(item.get("ts", 0.0) or 0.0)
-            if ts <= 0 or ts > target_ts:
-                continue
-            dist = target_ts - ts
-            if best_dist is None or dist < best_dist:
-                best_dist = dist
-                base_item = item
-        return base_item
-
-    window_min = int(LIVE_CONFIG.get("KOR_DIVERGENCE_WINDOW_MINUTES", 10) or 10)
-    base = find_base(window_min)
-    if not base:
-        log_to_file(
-            f"📡 [KOR DIVERGENCE] {now.strftime('%H:%M:%S')} "
-            f"데이터 축적 중 ({len(KOR_DIVERGENCE_HISTORY)}회)"
-        )
-        return False
-
-    k200_10 = pct(k200_price, base.get("k200"))
-    lev_10 = pct(lev_price, base.get("lev"))
-    inv_10 = pct(inv_price, base.get("inv")) if inv_price > 0 and float(base.get("inv", 0) or 0) > 0 else None
-    if k200_10 is None or lev_10 is None:
-        return False
-
-    base20 = find_base(20)
-    k200_20 = pct(k200_price, base20.get("k200")) if base20 else None
-    lev_20 = pct(lev_price, base20.get("lev")) if base20 else None
-
-    fut_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_FUTURES_MIN_PCT", 0.25) or 0.25)
-    etf_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_ETF_MIN_PCT", 0.05) or 0.05)
-    cooldown = int(LIVE_CONFIG.get("KOR_DIVERGENCE_ALERT_COOLDOWN_SEC", 1200) or 1200)
-    reset_sec = int(LIVE_CONFIG.get("KOR_DIVERGENCE_RESET_SEC", 600) or 600)
-
-    state = ""
-    reason = ""
-    if k200_10 >= fut_min and lev_10 <= etf_min:
-        state = "FUT_UP_ETF_WEAK"
-        reason = "K200 선물 상승 대비 KODEX 레버리지 약세/하락"
-    elif k200_10 <= -fut_min and lev_10 >= -etf_min:
-        state = "FUT_DOWN_ETF_STRONG"
-        reason = "K200 선물 하락 대비 KODEX 레버리지 강세/상승"
-    elif inv_10 is not None and k200_10 >= fut_min and inv_10 >= etf_min:
-        state = "FUT_UP_INV_UP"
-        reason = "K200 선물 상승인데 KODEX 인버스도 상승"
-    elif inv_10 is not None and k200_10 <= -fut_min and inv_10 <= -etf_min:
-        state = "FUT_DOWN_INV_DOWN"
-        reason = "K200 선물 하락인데 KODEX 인버스도 하락"
-
-    # 현재 포지션은 강제 잔고조회를 하지 않고 최근 캐시를 사용한다.
-    # KIS 초당 호출 제한 때문에 감시 루프에서 매번 잔고를 직접 조회하지 않는다.
-    cached_holdings = (BALANCE_CACHE.get("KOR") or {}).get("holdings") or {}
-    lev_qty = float((cached_holdings.get(KOR_LEV) or {}).get("qty", 0) or 0)
-    inv_qty = float((cached_holdings.get(KOR_INV) or {}).get("qty", 0) or 0)
-    held_lev = lev_qty > 0
-    held_inv = inv_qty > 0
-
-    # ----------------------------------------------------------
-    # 2차 위험 경고: 1차 괴리가 지속된 뒤 실제 K200 반전과 ETF 확인
-    # ----------------------------------------------------------
-    active_since = float(LIVE_CONFIG.get("_KOR_DIVERGENCE_ACTIVE_TS", 0.0) or 0.0)
-    risk_enabled = bool(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ESCALATE_ENABLED", True))
-    persist_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_PERSIST_MINUTES", 10) or 10)
-    reversal_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_FUTURES_REVERSAL_MIN_PCT", 0.20) or 0.20)
-    etf_confirm_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ETF_CONFIRM_MIN_PCT", 0.15) or 0.15)
-    risk_cooldown = int(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ALERT_COOLDOWN_SEC", 1200) or 1200)
-
-    persisted = bool(active_since and (now_ts - active_since) >= persist_min * 60.0)
-    # 레버리지 보유자: K200 하락 + 레버리지 하락이 함께 확인되면 위험
-    lev_risk = bool(
-        held_lev
-        and k200_10 <= -reversal_min
-        and lev_10 <= -etf_confirm_min
-    )
-    # 인버스 보유자: K200 상승 + 인버스 하락이 함께 확인되면 위험
-    inv_risk = bool(
-        held_inv
-        and k200_10 >= reversal_min
-        and inv_10 is not None
-        and inv_10 <= -etf_confirm_min
-    )
-
-    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.
-    if (
-        risk_enabled
-        and KOR_DIVERGENCE_ACTIVE
-        and persisted
-        and (lev_risk or inv_risk)
-        and (now_ts - KOR_DIVERGENCE_RISK_LAST_ALERT_TS >= risk_cooldown)
-        and not KOR_DIVERGENCE_RISK_ACTIVE
-    ):
-        KOR_DIVERGENCE_RISK_LAST_ALERT_TS = now_ts
-        KOR_DIVERGENCE_RISK_ACTIVE = True
-        LIVE_CONFIG["KOR_DIVERGENCE_RISK_LAST_ALERT_TS"] = now_ts
-        LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = True
-
-        position_lines = []
-        if lev_risk:
-            position_lines.append("🔴 KODEX 레버리지 보유 → 상승 포지션 위험 확인")
-        if inv_risk:
-            position_lines.append("🔴 KODEX 인버스 보유 → 하락 포지션 위험 확인")
-
-        risk_msg = (
-            "🔴 [KOR 포지션 위험 경고]\n"
-            f"⏰ KST {now.strftime('%H:%M:%S')} | 1차 괴리 {int((now_ts - active_since) / 60)}분 지속\n"
-            f"• K200 선물 최근 {window_min}분: {k200_10:+.2f}% ({base.get('k200'):.2f} → {k200_price:.2f})\n"
-            f"• KODEX 레버리지 최근 {window_min}분: {lev_10:+.2f}% ({base.get('lev'):.2f} → {lev_price:.2f})\n"
-        )
-        if inv_10 is not None:
-            risk_msg += f"• KODEX 인버스 최근 {window_min}분: {inv_10:+.2f}%\n"
-        if k200_20 is not None:
-            risk_msg += f"• 최근 20분: K200 {k200_20:+.2f}%"
-            if lev_20 is not None:
-                risk_msg += f" | 레버리지 {lev_20:+.2f}%"
-            risk_msg += "\n"
-        risk_msg += (
-            "• 🔄 1차 괴리 이후 K200 선물 방향 반전 + ETF 반전 확인\n"
-            + "\n".join(position_lines)
-            + "\n• 판단: 단순 일시 괴리보다 포지션에 불리한 상황으로 승격했습니다.\n"
-            "• 행동: 즉시 반전매매하지 말고, 기존 포지션의 청산 여부를 검토하세요.\n"
-            "• 자동매매: 이 알림 자체로 주문/전환은 하지 않습니다."
-        )
-        log_to_all(COL_SUMM, risk_msg)
-        send_telegram_message(risk_msg)
-        log_to_file(
-            f"🔴 [KOR DIVERGENCE RISK] active={KOR_DIVERGENCE_ACTIVE} "
-            f"K200_10={k200_10:+.2f}% LEV_10={lev_10:+.2f}% "
-            f"INV_10={inv_10 if inv_10 is not None else 'N/A'} "
-            f"held_lev={held_lev} held_inv={held_inv}"
-        )
-        return True
-
-    # ----------------------------------------------------------
-    # 정상 정렬: 정렬이 reset_sec 동안 유지되면 1차/2차 상태 초기화.
-    # 스냅샷마다 시각을 덮어쓰면 타이머가 영원히 리셋되어 해제되지 않는다.
-    # ----------------------------------------------------------
-    if not state:
-        if KOR_DIVERGENCE_ACTIVE:
-            aligned_since = float(
-                LIVE_CONFIG.get("_KOR_DIVERGENCE_LAST_ALIGNED_TS", 0.0) or 0.0
-            )
-            if aligned_since <= 0:
-                LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = now_ts
-            elif now_ts - aligned_since >= reset_sec:
-                KOR_DIVERGENCE_ACTIVE = ""
-                LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
-                KOR_DIVERGENCE_RISK_ACTIVE = False
-                LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
-                LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
-                LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
-                log_to_file("✅ [KOR DIVERGENCE] 정상 방향 정렬 복귀 → 괴리/위험 상태 초기화")
-        else:
-            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
-        return False
-
-    # 현재 괴리 상태가 그대로 지속되면 반복 1차 알림 금지
-    if state == KOR_DIVERGENCE_ACTIVE:
-        return False
-
-    # 다른 괴리 종류로 전환된 경우에도 cooldown은 적용
-    if now_ts - KOR_DIVERGENCE_LAST_ALERT_TS < cooldown:
-        return False
-
-    # ----------------------------------------------------------
-    # 새로운 1차 괴리: 🟡 관찰 알림
-    # ----------------------------------------------------------
-    KOR_DIVERGENCE_ACTIVE = state
-    KOR_DIVERGENCE_LAST_ALERT_TS = now_ts
-    LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = state
-    LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = now_ts
-    LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = now_ts
-    LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
-    KOR_DIVERGENCE_RISK_ACTIVE = False
-    LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
-
-    msg = (
-        "🟡 [KOR 장중 방향 괴리 — 관찰]\n"
-        f"⏰ KST {now.strftime('%H:%M:%S')} | 최근 {window_min}분\n"
-        f"• K200 선물: {k200_10:+.2f}% ({base.get('k200'):.2f} → {k200_price:.2f})\n"
-        f"• KODEX 레버리지(069500): {lev_10:+.2f}% ({base.get('lev'):.2f} → {lev_price:.2f})\n"
-    )
-    if inv_10 is not None:
-        msg += f"• KODEX 인버스(114800): {inv_10:+.2f}%\n"
-    if k200_20 is not None:
-        msg += f"• 최근 20분: K200 {k200_20:+.2f}%"
-        if lev_20 is not None:
-            msg += f" | 레버리지 {lev_20:+.2f}%"
-        msg += "\n"
-    msg += (
-        f"• ⚠️ {reason}\n"
-        "• 의미: 장전 예상과 실제 장의 방향이 어긋나는 구간입니다.\n"
-        "• 행동: 우선 관찰하고, 신규 진입/방향전환은 서두르지 않습니다.\n"
-        "• 다음 단계: 괴리 지속 여부와 K200 선물 방향 반전을 확인합니다.\n"
-        "• 자동매매: 이 알림 자체로 주문/전환은 하지 않습니다."
-    )
-
-    log_to_all(COL_SUMM, msg)
-    send_telegram_message(msg)
-    log_to_file(
-        f"🟡 [KOR DIVERGENCE] state={state} "
-        f"K200_10={k200_10:+.2f}% LEV_10={lev_10:+.2f}% "
-        f"INV_10={inv_10 if inv_10 is not None else 'N/A'} "
-        f"held_lev={held_lev} held_inv={held_inv}"
-    )
-    return True
-
-
-
 def _ai_norm_direction(value):
     value = str(value or "").strip().upper()
     if value in ("BULLISH", "BULL", "상승", "매수"):
@@ -17873,17 +16665,6 @@ def collect_premarket_snapshot(market):
                 snapshot["data"][label] = item
         except Exception as e:
             log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR {symbol} 실패: {e}")
-
-    try:
-        k200f = fetch_k200_futures_quote()
-        if k200f:
-            snapshot["data"]["K200F"] = {
-                "price": float(k200f.get("price", 0) or 0),
-                "pct": float(k200f.get("pct", 0) or 0),
-                "pt": float(k200f.get("pt", 0) or 0),
-            }
-    except Exception as e:
-        log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR K200F 실패: {e}")
 
     history = PREMARKET_HISTORY.setdefault("KOR", [])
     history.append(snapshot)
@@ -17958,7 +16739,6 @@ def check_pre_market_time():
     - KOR/USA 휴장일은 서로 독립 처리한다.
     """
     global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE, KOR_PREMARKET_LAST_REPORT_TS
-    global KOR_DIVERGENCE_HISTORY, KOR_DIVERGENCE_LAST_SNAPSHOT_TS, KOR_DIVERGENCE_LAST_ALERT_TS, KOR_DIVERGENCE_ACTIVE
 
     now_kst = _as_kst_datetime()
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
@@ -18017,16 +16797,9 @@ def check_pre_market_time():
             PREMARKET_HISTORY["KOR"] = []
             PREMARKET_LAST_SNAPSHOT_TS["KOR"] = 0.0
             KOR_PREMARKET_LAST_REPORT_TS = 0.0
-            KOR_DIVERGENCE_HISTORY = []
-            KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
-            KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
-            KOR_DIVERGENCE_ACTIVE = ""
-            LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
-            LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
-            LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
             premarket_cleanup_keys["KOR"] = kor_cleanup_key
             log_to_file(
-                f"🧹 [KOR PREMARKET RESET] 전일 관찰/괴리 데이터 정리 완료 "
+                f"🧹 [KOR PREMARKET RESET] 전일 관찰 데이터 정리 완료 "
                 f"| new_session={kor_cleanup_key}"
             )
 
@@ -20656,7 +19429,7 @@ def _manual_ai_forecast_window(market):
             result["label"] = "현재부터 오늘 국내 정규장 마감(15:30 KST)까지; KODEX 200 완료봉 추세를 우선"
         else:
             result["session"] = "CLOSED"
-            result["label"] = "다음 국내 정규장(09:00~15:30 KST) 방향; K200F 선물과 글로벌 위험지표를 선행 참고"
+            result["label"] = "다음 국내 정규장(09:00~15:30 KST) 방향; KODEX 200 완료봉 흐름과 글로벌 위험지표를 참고"
         return result
 
     return result
@@ -20853,36 +19626,14 @@ def _build_ai_usa_context():
 
 
 def _build_ai_kor_context():
-    """KOR technical context, live QUANT snapshot, KOSPI200 futures and NQ global-risk context."""
+    """KOR technical context, live QUANT snapshot, and NQ global-risk context."""
     intraday = _build_ai_intraday_features("069500.KS", "KODEX200")
     daily = _build_ai_daily_features("069500.KS", "6mo")
-    futures = fetch_k200_futures_quote()
-    windows = _kor_k200_momentum_windows((5, 15, 30, 60))
     nq_futures = _build_ai_intraday_features("NQ=F", "나스닥 선물")
     quant_state = _build_ai_quant_context("KOR")
     return {
         "kodex200_intraday": intraday,
         "kodex200_daily": daily,
-        "k200_futures": (
-            {
-                "price": round(float(futures["price"]), 4),
-                "change_pct": round(float(futures["pct"]), 4),
-                "change_pt": round(float(futures["pt"]), 4),
-                "session": str(futures.get("session") or ""),
-                "recent_change_pct": {
-                    key: round(float(value), 4)
-                    for key, value in windows.items()
-                    if key.startswith("change_") and isinstance(value, (int, float))
-                },
-                "recent_change_source": str(windows.get("_source") or "UNAVAILABLE"),
-                "recent_change_freshness": str(windows.get("_freshness") or "UNKNOWN"),
-                "recent_change_age_minutes": windows.get("_data_age_minutes"),
-                "recent_change_sample_count": int(windows.get("_sample_count") or 0),
-                "source": "KOSPI200 futures quote",
-                "data_available": True,
-            }
-            if futures else {"data_available": False, "source": "KOSPI200 futures quote"}
-        ),
         "nq_futures_global_context": nq_futures,
         "quant_state": quant_state,
         "us10y_treasury_yield": _build_us10y_yield_context(),
@@ -21044,46 +19795,6 @@ def run_local_ai_market_assessment(market):
                 add("BEARISH", 0.5, f"유가 상승 {wti_change:+.3f}% + NQ 약세")
 
     else:
-        k200 = context.get("k200_futures") or {}
-        windows = k200.get("recent_change_pct") or {}
-        freshness = str(k200.get("recent_change_freshness") or "").upper().strip()
-        k200_usable = bool(k200.get("data_available")) and freshness == "FRESH"
-        if k200_usable:
-            for key, threshold, weight, label in (
-                ("change_5m_pct", 0.03, 0.7, "KOSPI200 선물 5분"),
-                ("change_15m_pct", 0.08, 1.7, "KOSPI200 선물 15분"),
-                ("change_30m_pct", 0.12, 1.5, "KOSPI200 선물 30분"),
-                ("change_60m_pct", 0.20, 1.0, "KOSPI200 선물 60분"),
-            ):
-                add_pct(windows.get(key), threshold, weight, label)
-
-            down_count = sum(
-                1 for key, threshold in (
-                    ("change_15m_pct", 0.08),
-                    ("change_30m_pct", 0.12),
-                    ("change_60m_pct", 0.20),
-                )
-                if (
-                    _local_ai_safe_float(windows.get(key)) is not None
-                    and _local_ai_safe_float(windows.get(key)) <= -threshold
-                )
-            )
-            up_count = sum(
-                1 for key, threshold in (
-                    ("change_15m_pct", 0.08),
-                    ("change_30m_pct", 0.12),
-                    ("change_60m_pct", 0.20),
-                )
-                if (
-                    _local_ai_safe_float(windows.get(key)) is not None
-                    and _local_ai_safe_float(windows.get(key)) >= threshold
-                )
-            )
-            if down_count >= 2:
-                add("BEARISH", 0.8, f"K200 선물 중기 하락 정렬 {down_count}/3")
-            elif up_count >= 2:
-                add("BULLISH", 0.8, f"K200 선물 중기 상승 정렬 {up_count}/3")
-
         kodex = context.get("kodex200_intraday") or {}
         if usable(kodex):
             add_pct(kodex.get("change_15m_pct"), 0.08, 1.0, "KODEX 200 15분")
@@ -24988,24 +23699,12 @@ def data_thread():
                         f"USA_FIXED_TREND_1M 통합 추세 계산"
                     )
 
-            # 10.05.02: Regime 분석용 시장환경 60초 샘플
-            # K200F/현물/USDKRW의 장중 시계열을 별도로 축적한다.
+            # KOR 실제 방향 전환 이후의 사후 성과만 관찰한다. 주문 판단에는 관여하지 않는다.
             if mode == "KOR":
-                try:
-                    _collect_kor_regime_snapshot()
-                except Exception as regime_e:
-                    log_to_file(f"⚠️ [REGIME SNAPSHOT] 호출 실패: {type(regime_e).__name__}: {regime_e}")
                 try:
                     _update_kor_switch_post_observations()
                 except Exception as post_e:
                     log_to_file(f"⚠️ [SWITCH POST] 관측 호출 실패: {type(post_e).__name__}: {post_e}")
-
-            # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
-            if mode == "KOR":
-                try:
-                    monitor_kor_futures_etf_divergence()
-                except Exception as div_e:
-                    log_to_file(f"⚠️ [KOR DIVERGENCE] 감시 예외: {type(div_e).__name__}: {div_e}")
 
             now = _as_kst_datetime()
             if mode == "KOR" and now.hour < 9:
