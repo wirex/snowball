@@ -50,14 +50,14 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 **11.18.04**
 
 
-### Telegram operational-header colors — Version 11.18.04
+### Telegram operational-header colors — Version 11.18.02
 
 For [SESSION] lifecycle messages and regular-session / daily statistics reports, the first marker now reflects the relevant market's confirmed direction when available: 🟢 BULLISH, 🔴 BEARISH, or 🟡 NEUTRAL. 🔵 is used only when that market's direction is unknown. The second marker remains ⚪ for SESSION lifecycle notices, while report headings retain their 📊 / report decoration. These are presentation-only changes and do not alter trade decisions or order handling.
 
 
-### K200F futures removal — Version 11.18.04
+### K200F futures removal — Version 11.18.03
 
-The KOR runtime no longer requests KOSPI200 futures (K200F). The KIS futures contract discovery / quote API, overnight futures quote lookup, KOR premarket futures snapshots, futures-versus-KODEX divergence warnings, and K200F-only switch-audit / manual-`/ai` context have been removed. The existing KOR traded-instrument data and strategy decision path remain unchanged; this cleanup removes auxiliary polling and informational alerts only, not trading signals, orders, or risk controls.
+The KOR runtime no longer requests KOSPI200 futures (K200F). The KIS futures contract discovery / quote API, overnight futures quote lookup, KOR premarket futures snapshots, futures-versus-KODEX divergence warnings, and K200F-only switch-audit context were removed in 11.18.03. The existing KOR traded-instrument data and strategy decision path were unchanged.
 
 
 ### Futures and Local AI removal — Version 11.18.04
@@ -66,3 +66,5 @@ The production trading path no longer requests or uses NQ futures (`NQ=F`), Trea
 
 The manual `/ai` command, Local AI / Naver assessment pipeline, AI trade-review persistence, KOR premarket snapshot collector, and display-only USA macro monitor have also been removed. This does not remove the EMA5/EMA20 decision engine, 5-minute BOS/CHoCH management, KIS order handling, fill / balance verification, manual-position protection, AUTO/session controls, stop-loss, or market-close liquidation.
 
+
+The 11.18.04 cleanup also removed unused premarket snapshot state, Local-AI-named retry snapshots that had no readers, and obsolete NQ / macro gate descriptions. The premarket time task now only manages holiday notices and once-per-session notice flags. AI-named direction fields remain solely as saved-state compatibility metadata; the analysis command and AI assessment pipeline are removed.
