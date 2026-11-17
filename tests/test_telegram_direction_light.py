@@ -122,11 +122,11 @@ class TelegramDirectionLightTests(unittest.TestCase):
 
     def test_daily_report_headings_are_blue_even_inside_combined_message(self):
         message = (
-            "📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\\n"
+            "📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\n"
             "📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
         )
         expected = (
-            "🔵 📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\\n"
+            "🔵 📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\n"
             "🔵 📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
