@@ -32,3 +32,9 @@
 
 - `server.py`: `VERSION = "11.17.04"`
 - README current version: 11.17.04
+
+
+## Post-validation correction (11.17.04)
+
+- BOS exit eligibility now uses the currently active EMA final direction (falling back to the current EMA direction), so an event-time countertrend snapshot cannot trigger liquidation after EMA has already moved into the BOS direction.
+- Updated Telegram wording regression assertions to reflect the explicit CHoCH-warning / opposite-BOS-exit-only policy.

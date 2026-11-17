@@ -535,8 +535,13 @@ def resolve_ema_primary_bos_actions(
         if bos_event_is_latest is not None
         else not ema_is_latest
     )
+    # Exit eligibility follows the direction that is active now, not only
+    # the direction snapshot captured when the 5m structure event occurred.
+    # If EMA has since moved into the BOS direction, this BOS is no longer
+    # an opposite-direction liquidation trigger.
     active_direction_before_event = (
-        current_final if current_final in _DIRECTIONS else relation_ema
+        current_final if current_final in _DIRECTIONS else
+        ema if ema in _DIRECTIONS else "NEUTRAL"
     )
     bos_exit_only = bool(
         countertrend_structure_observation
