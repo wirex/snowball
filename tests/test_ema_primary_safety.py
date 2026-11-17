@@ -91,13 +91,16 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertLess(assignment, use)
         self.assertIn('saved.get("AI_FINAL_DIRECTION", saved.get("AI_TREND_DIRECTION"', source)
 
-    def test_automatic_preopen_ai_scheduler_is_removed_but_kor_snapshot_remains(self):
+    def test_manual_ai_and_premarket_snapshots_are_removed(self):
         self.assertNotIn("_claim_local_ai_session_once", self.source)
         self.assertNotIn("_run_scheduled_preopen_ai", self.source)
-        self.assertIn("LOCAL_AI_MANUAL_ONLY = True", self.source)
+        self.assertNotIn("LOCAL_AI_MANUAL_ONLY", self.source)
+        self.assertNotIn('elif cmd in ["/ai"]:', self.source)
+        self.assertNotIn("def run_local_ai_brain(", self.source)
+        self.assertNotIn("collect_premarket_snapshot(", self.source)
         premarket = _function(self.tree, "check_pre_market_time")
         source = ast.get_source_segment(self.source, premarket)
-        self.assertIn('collect_premarket_snapshot("KOR")', source)
+        self.assertNotIn("PREMARKET_HISTORY", source)
 
     def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
@@ -212,8 +215,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
         self.assertIn("execute_decision(", self.source)
         self.assertIn("exit_only=True,", self.source)
-        self.assertIn('VERSION = "11.18.03"', self.source)
-        self.assertIn("# Version: 11.18.03", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.04"', self.source)
+        self.assertIn("# Version: 11.18.04", self.source.splitlines()[:10])
         pending_notice_start = execute_source.index(
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
