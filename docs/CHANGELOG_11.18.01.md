@@ -14,6 +14,7 @@
   - CHoCH / structure observation without a direction change: 🟡
   - Trade notice: destination/trade direction remains the second light.
 - Rapid Move Guard recovery now uses the current market direction as the first light and 🟡 as the second light. Recovery does not imply a bullish direction.
+- Active Rapid Move Guard alerts always show two independent lights, even when market direction and shock direction match (for example, `🟢 🟢`).
 - KOR/USA [SESSION] lifecycle headers remain fixed as 🔵 ⚪.
 - [USA 정규장 통계], [당일 누적 실현수익률], and [당일 가상매매 집계] report headers use 🔵, independent of the market direction.
 - Combined messages normalize each SESSION/statistics title consistently, and repeated formatting replaces stale first lights instead of appending duplicates.
