@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.17.03
-# 11.17.03: Clarify 5-minute BOS/CHoCH observer status text; no direction or order logic change.
+# Version: 11.17.04
+# 11.17.04: CHoCH is warning-only; a fresh opposite confirmed 5m BOS liquidates strategy positions only, without reverse entry.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
@@ -456,7 +456,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.17.03"
+VERSION = "11.17.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13311,6 +13311,7 @@ def execute_decision(
     initial_entry_allowed=True,
     ignore_open_quiet=False,
     entry_filter_allowed=True,
+    exit_only: bool = False,
 ) -> bool:
     """
     자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
@@ -13332,6 +13333,28 @@ def execute_decision(
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    exit_only = bool(
+        exit_only
+        or (
+            isinstance(quant_result, dict)
+            and quant_result.get("EMA_PRIMARY_BOS_EXIT_ONLY", False)
+        )
+    )
+    previous_final_direction = _ai_norm_direction(
+        (
+            quant_result.get("EMA_PRIMARY_BOS_EXIT_DIRECTION")
+            if isinstance(quant_result, dict) else None
+        )
+        or signal
+        or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+        or LIVE_CONFIG.get("TREND_DIRECTION")
+    )
+    if exit_only:
+        # An exit-only call must never derive a BUY from the current EMA direction.
+        initial_entry_signal = "NEUTRAL"
+        initial_entry_allowed = False
+        entry_filter_allowed = False
 
     decision_block_codes = []
     decision_block_reasons = []
@@ -13375,7 +13398,7 @@ def execute_decision(
     if (
         isinstance(quant_result, dict)
         and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
-       
+        and not exit_only
     ):
         _mark_trade_block("EMA_WHIPSAW_SHUTDOWN", "EMA5/EMA20 휩소 보호 발동 — 당일 신규 자동주문 중단")
         log_event_keepalive(
@@ -13391,7 +13414,7 @@ def execute_decision(
         and isinstance(quant_result, dict)
         and quant_result.get("KOR_GAP_OPEN_ENTRY", False)
     )
-    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec:
+    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec and not exit_only:
         _warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
@@ -13747,7 +13770,7 @@ def execute_decision(
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
-    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
+    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until and not exit_only:
         if trigger_signal == fast_dir:
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
@@ -13821,7 +13844,7 @@ def execute_decision(
 
     # 시초 관망 시간에 따른 신규진입 제한은 비활성화한다.
 
-    if TRADING_SHUTDOWN_TODAY:
+    if TRADING_SHUTDOWN_TODAY and not exit_only:
         _mark_trade_block("DAILY_SHUTDOWN", "당일 거래 셧다운 발동 — /reset 전까지 신규 자동진입 중단")
         log_to_file(
             "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
@@ -13830,7 +13853,7 @@ def execute_decision(
 
     # 10.03.23: 매도 후 기존 방향이 유지되는 동안은 자동 재진입하지 않는다.
     reentry_state = REENTRY_WAIT_STATE.get(mode) or {}
-    if bool(reentry_state.get("active", False)):
+    if bool(reentry_state.get("active", False)) and not exit_only:
         blocked_direction = _ai_norm_direction(reentry_state.get("blocked_direction", ""))
         if (
             trigger_signal in ("BULLISH", "BEARISH")
@@ -13859,7 +13882,7 @@ def execute_decision(
         return False
 
     now_time = time.time()
-    if now_time < STOP_LOSS_COOLDOWN_UNTIL:
+    if now_time < STOP_LOSS_COOLDOWN_UNTIL and not exit_only:
         _mark_trade_block("STOP_LOSS_COOLDOWN", f"손절 후 쿨다운 진행 중 — {max(0, int(STOP_LOSS_COOLDOWN_UNTIL - now_time))}초 남음")
         log_to_file(
             "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
@@ -13926,7 +13949,7 @@ def execute_decision(
     #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
     #      상대 모멘텀 +0.10% 미만이면 반대 FLIP 자체를 보류
     # ----------------------------------------------------------
-    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
+    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH") and not exit_only:
         current_ticker = None
         target_ticker = None
         current_info = None
@@ -14052,7 +14075,7 @@ def execute_decision(
     # /auto on 직후 기존 포지션을 즉시 뒤집지 않는다.
     # 3분 유예 동안 최신 QUANT 방향이 유지되는지 재확인한 뒤 스위칭한다.
     switch_arm_ts = float(LIVE_CONFIG.get("AUTO_SWITCH_ARM_TS", 0) or 0)
-    if switch_arm_ts and time.time() < switch_arm_ts:
+    if switch_arm_ts and time.time() < switch_arm_ts and not exit_only:
         opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
         if (
             trigger_signal in ("BULLISH", "BEARISH")
@@ -14075,7 +14098,8 @@ def execute_decision(
     #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
     # ----------------------------------------------------------
     if (
-        trigger_signal == "BULLISH"
+        not exit_only
+        and trigger_signal == "BULLISH"
         and lev_qty > 0
         and inv_qty <= 0
     ):
@@ -14087,7 +14111,8 @@ def execute_decision(
         return True
 
     if (
-        trigger_signal == "BEARISH"
+        not exit_only
+        and trigger_signal == "BEARISH"
         and inv_qty > 0
         and lev_qty <= 0
     ):
@@ -14164,16 +14189,9 @@ def execute_decision(
         return True
 
     # ----------------------------------------------------------
-    # 4) 스위칭 매매:
-    #    Quant가 최종 방향을 결정하면 반대 포지션을 먼저 매도하고,
-    #    매도 체결 확인 직후 목표 방향을 매수한다.
-    #
-    #    예:
-    #      Local AI=BULLISH
-    #      SOXS 보유 → SOXS 전량 매도 → 체결 확인 → SOXL 매수
-    #
-    #    기존 9.21.13의 '매도 후 별도 재판단' 방식은 사용하지 않는다.
-    #    최초 Quant 방향의 entry_allowed가 true인 경우에만 신규매수한다.
+    # 4) 전환 청산 또는 5분 반대 BOS 전량청산.
+    #    BOS exit-only는 전략 보유 포지션만 매도하고 반대 ETF를 매수하지 않는다.
+    #    수동 보호 종목은 수량을 전략/수동으로 분리할 수 없으므로 종목 전체를 제외한다.
     # ----------------------------------------------------------
     positions = []
     if lev_qty > 0:
@@ -14181,6 +14199,42 @@ def execute_decision(
     if inv_qty > 0:
         positions.append((target_inv, inv_info, inv_qty))
 
+    manual_protected = {
+        str(ticker).upper().strip()
+        for ticker in (MANUAL_PROTECTED_TICKERS or set())
+        if str(ticker or "").strip()
+    }
+    protected_positions = [
+        p for p in positions if str(p[0]).upper().strip() in manual_protected
+    ]
+    positions = [
+        p for p in positions if str(p[0]).upper().strip() not in manual_protected
+    ]
+
+    if exit_only:
+        sell_positions = list(positions)
+        if protected_positions:
+            log_to_file(
+                f"🛡️ [BOS EXIT MANUAL PROTECTION] {mode} "
+                f"수동 보호 종목 제외={','.join(str(p[0]) for p in protected_positions)} "
+                "| 계좌 합산잔고에서 전략/수동 수량 분리 불가 — 해당 종목은 매도하지 않음"
+            )
+        if not sell_positions:
+            reason_text = (
+                "전략 청산 대상은 없고 수동 보호 종목만 보유"
+                if protected_positions else "청산 대상 전략 포지션 없음"
+            )
+            log_to_file(
+                f"ℹ️ [BOS EXIT ONLY] {mode} {reason_text} "
+                "| 신규 반대방향 매수 없음"
+            )
+            if isinstance(quant_result, dict):
+                quant_result["EMA_PRIMARY_BOS_EXIT_SOLD_TICKERS"] = []
+                quant_result["EMA_PRIMARY_BOS_EXIT_SKIPPED_MANUAL"] = [
+                    str(p[0]) for p in protected_positions
+                ]
+            return True
+    else:
         desired_ticker = (
             target_lev if trigger_signal == "BULLISH" else target_inv
         )
@@ -14189,25 +14243,33 @@ def execute_decision(
             if p[0] != desired_ticker
         ]
         if len(sell_positions) < len(positions):
-            # 정상적인 단일 보유라면 목표 포지션은 유지한다.
             log_to_file(
                 f"ℹ️ [SWITCH] {mode} FINAL={trigger_signal} "
                 f"→ 목표 {desired_ticker} 유지 / 반대 포지션만 청산"
             )
-        else:
-            sell_positions = positions
-    else:
-        sell_positions = positions
+        elif protected_positions:
+            log_to_file(
+                f"🛡️ [SWITCH MANUAL PROTECTION] {mode} "
+                f"수동 보호 종목은 자동 전환 매도에서 제외: "
+                f"{','.join(str(p[0]) for p in protected_positions)}"
+            )
 
+    _exit_only_sold_tickers = []
     for sell_ticker, sell_info, sell_qty in sell_positions:
         avg_p = float(sell_info.get("avg_price", 0) or 0)
         cur_p = float(sell_info.get("current_price", 0) or 0)
         order_qty = int(sell_qty) if mode == "KOR" else sell_qty
 
-        log_to_file(
-            f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
-            f"→ FINAL={trigger_signal}"
-        )
+        if exit_only:
+            log_to_file(
+                f"🟠 [BOS EXIT SELL] {mode} {sell_ticker} 전략 보유분 {order_qty}주 전량 매도 요청 "
+                f"| EMA 방향={trigger_signal} 유지 | 반대 ETF 매수 없음"
+            )
+        else:
+            log_to_file(
+                f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
+                f"→ FINAL={trigger_signal}"
+            )
 
         sell_ok = execute_order(
             sell_ticker,
@@ -14247,7 +14309,11 @@ def execute_decision(
                     f"⏳ [SWITCH] {sell_ticker} 매도 주문 접수됨\n"
                     f"• 주문번호: {pending_no}\n"
                     f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\n"
-                    f"• 체결 전에는 {target_inv if trigger_signal == 'BULLISH' else target_lev} 매수를 하지 않습니다."
+                    (
+                        "• BOS 청산은 매도만 수행하며 반대 ETF 신규매수는 하지 않습니다."
+                        if exit_only else
+                        f"• 체결 전에는 {target_inv if trigger_signal == 'BULLISH' else target_lev} 매수를 하지 않습니다."
+                    )
                 )
 
                 while time.time() < verify_deadline:
@@ -14396,22 +14462,60 @@ def execute_decision(
             sell_ticker,
             avg_p=avg_p,
             cur_p=cur_p,
-            source="AI_SWITCH",
+            source="BOS_STRUCTURE_EXIT" if exit_only else "AI_SWITCH",
         )
+        if exit_only:
+            _exit_only_sold_tickers.append(str(sell_ticker).upper().strip())
         time.sleep(base_wait)
 
-        send_telegram_message(
-            f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
-            f"→ {trigger_signal} 방향 매수 진행"
-        )
+        if exit_only:
+            send_telegram_message(
+                f"✅ [BOS 전량청산 체결 확인] {mode} {sell_ticker} "
+                f"{order_qty}주 매도 완료\n"
+                f"• 1분 EMA 최종 방향: {trigger_signal} 유지\n"
+                "• 반대 ETF 신규매수: 없음"
+            )
+        else:
+            send_telegram_message(
+                f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
+                f"→ {trigger_signal} 방향 매수 진행"
+            )
 
-        if TRADING_SHUTDOWN_TODAY:
+        if TRADING_SHUTDOWN_TODAY and not exit_only:
             _mark_trade_block("DAILY_SHUTDOWN_AFTER_SELL", "청산 손익 반영 후 당일 셧다운 발동 — 신규매수 중단")
             log_to_file(
                 "🚫 [SWITCH] 청산으로 당일 셧다운 발동 → 신규매수 중단"
             )
             _set_ai_final_direction("NEUTRAL")
             return True
+
+    if exit_only:
+        # The BOS liquidation is intentionally one-way: flat the strategy
+        # position, wait for a later EMA direction event, and never reverse-buy here.
+        for _sold_ticker in _exit_only_sold_tickers:
+            arm_reentry_wait(
+                mode,
+                blocked_direction=trigger_signal,
+                ticker=_sold_ticker,
+                reason="BOS_STRUCTURE_EXIT",
+            )
+        if isinstance(quant_result, dict):
+            quant_result["EMA_PRIMARY_BOS_EXIT_SOLD_TICKERS"] = list(_exit_only_sold_tickers)
+        if previous_final_direction in ("BULLISH", "BEARISH"):
+            LIVE_CONFIG["AI_FINAL_DIRECTION"] = previous_final_direction
+        log_to_file(
+            f"✅ [BOS EXIT ONLY COMPLETE] {mode} sold={_exit_only_sold_tickers or 'NONE'} "
+            f"| EMA final direction preserved={previous_final_direction} "
+            "| opposite BUY skipped"
+        )
+        try:
+            save_engine_state()
+        except Exception as _bos_exit_state_error:
+            log_to_file(
+                f"⚠️ [BOS EXIT ONLY STATE] {mode} 저장 실패: "
+                f"{type(_bos_exit_state_error).__name__}: {_bos_exit_state_error}"
+            )
+        return True
 
     # ----------------------------------------------------------
     # 5) 청산 체결 확인 후 즉시 Local AI FINAL 방향으로 신규매수.
