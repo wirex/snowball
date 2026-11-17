@@ -86,7 +86,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
     def test_choch_rows_remain_observation_only_not_exit_attempts(self):
         self.assertIn("5분 BOS/CHoCH 구조 관찰", self.source)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
-        self.assertIn("자동 매도/매수 주문 없음", self.source)
+        self.assertIn("자동청산 미사용", self.source)
 
     def test_choch_exit_only_path_and_exit_sheet_type_are_removed(self):
         self.assertNotIn("risk_exit_only", self.source)
