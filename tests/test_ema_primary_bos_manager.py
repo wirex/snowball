@@ -185,7 +185,8 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("1분 변화 +0.240%", text)
         self.assertIn("상대 거래량 1.80배", text)
         self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
-        self.assertIn("자동청산 신호 아님", text)
+        self.assertIn("반대 CHoCH=경고만", text)
+        self.assertIn("반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음", text)
         self.assertIn("완료 1분 EMA5/EMA20=최종 방향·진입 기준", text)
 
     def test_fast_hold_explains_missing_confirmation_conditions(self):
