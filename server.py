@@ -6980,11 +6980,17 @@ def apply_saved_engine_state(current_mode: str) -> str:
             _saved_anchor_date = str(
                 _saved_close_anchor.get("session_date") or saved_date
             ).strip()
+            _saved_anchor_age_days = _engine_reset_age_days(
+                mode, _saved_anchor_date, today
+            )
             if (
                 _saved_anchor_price is not None
                 and _saved_anchor_price > 0
                 and _saved_anchor_direction in ("BULLISH", "BEARISH")
-                and _saved_anchor_date == today
+                and _saved_anchor_age_days is not None
+                and _saved_anchor_age_days < ENGINE_SESSION_RESET_INTERVAL_DAYS
+                and reset_age_days is not None
+                and reset_age_days < ENGINE_SESSION_RESET_INTERVAL_DAYS
             ):
                 _restored_close_anchor = {
                     "price": _saved_anchor_price,
