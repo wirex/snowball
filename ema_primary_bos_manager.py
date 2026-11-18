@@ -18,6 +18,56 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
+
+
+def update_primary_direction_signal_latch(
+    state: object,
+    direction: object,
+    *,
+    signal_candidate: object = False,
+    new_primary_regime: object = False,
+) -> dict:
+    """Allow one same-direction EMA re-entry signal in each primary-trend regime.
+
+    Existing persisted regimes without this latch are treated as already
+    notified, preventing an upgrade from replaying a same-direction alert.
+    A newly selected or confirmed changed primary regime resets the latch.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+    target = _direction(direction)
+    if target not in _DIRECTIONS:
+        return {
+            "state": current,
+            "direction": target,
+            "emit": False,
+            "emitted": bool(current.get("direction_signal_emitted", True)),
+        }
+
+    latched_direction = _direction(
+        current.get("direction_signal_latch_direction")
+    )
+    if bool(new_primary_regime):
+        current["direction_signal_latch_direction"] = target
+        current["direction_signal_emitted"] = False
+    elif latched_direction != target:
+        # Migration rule: an already-running primary trend may have emitted
+        # its direction before this latch existed, so do not replay it.
+        current["direction_signal_latch_direction"] = target
+        current["direction_signal_emitted"] = True
+
+    emitted = bool(current.get("direction_signal_emitted", True))
+    should_emit = bool(signal_candidate) and not emitted
+    if should_emit:
+        current["direction_signal_emitted"] = True
+
+    return {
+        "state": current,
+        "direction": target,
+        "emit": should_emit,
+        "emitted": bool(current.get("direction_signal_emitted", True)),
+    }
+
+
 def classify_bos_ema_relation(ema_direction: object, bos_direction: object) -> dict:
     """Classify a completed 5m structure event against the EMA520 direction at event time."""
     ema = _direction(ema_direction)
@@ -279,9 +329,9 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         lines.append(
             "• 방향 확정 근거: 240개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
         )
-    elif trigger.startswith("PRIMARY_TREND_REENTRY_CONFIRMED_"):
+    elif trigger.startswith("PRIMARY_TREND_PULLBACK_RECOVERED_"):
         lines.append(
-            "• 진입 근거: 단기 조정 후 EMA5/EMA20이 기존 주 추세 방향으로 재정렬"
+            "• 관찰: 단기 조정 후 EMA5/EMA20 재정렬 (동일 방향 반복 신호는 제한)"
         )
     elif applied_source == "EMA520_CROSS":
         cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
@@ -439,7 +489,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     else:
         lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
-    lines.append("• 역할 구분: 240개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=주 추세 방향 재진입 타이밍 | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
+    lines.append("• 역할 구분: 240개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
     return lines
 
 
