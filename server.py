@@ -810,7 +810,7 @@ LIVE_CONFIG = {
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
     "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes EMA final direction.
-    # 11.18.13: Primary trend/range-break confirmation replaces the duplicate 30m raw-EMA hold.
+    # 11.18.19: No fixed direction hold; completed EMA5/EMA20 is the final direction authority.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
     # EMA520 is the final direction authority; 5m BOS is a management/CHoCH observer.
     "SWING_BOS_5M_FILTER_ENABLED": False,
@@ -914,7 +914,7 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
-    # 11.18.16: Primary ETF side follows a rolling 180-completed-1m-bar trend.
+    # 11.18.19: Rolling 180-bar EMA20 trend is retained as diagnostic context only.
     "PRIMARY_TREND_LOOKBACK_BARS": 180,
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
