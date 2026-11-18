@@ -361,6 +361,37 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     if ema_parts:
         lines.append("• EMA 상태: " + " | ".join(ema_parts))
 
+    # A prior final direction can remain active while an opposite EMA reversal
+    # is completing its required distinct-bar confirmation. Show that pending
+    # state so the current direction is never presented without its qualification.
+    pending_direction = str(result.get("EMA520_PENDING_DIRECTION") or "").upper().strip()
+    pending_count = max(0, int(_number("EMA520_PENDING_COUNT") or 0))
+    pending_required = max(
+        2,
+        int(
+            _number("EMA520_REQUIRED_CONFIRM_BARS")
+            or _number("EMA520_CONFIRM_BARS")
+            or 3
+        ),
+    )
+    if pending_direction in ("BULLISH", "BEARISH") and pending_count > 0:
+        pending_word = "상승" if pending_direction == "BULLISH" else "하락"
+        current_word = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "중립"
+        if pending_direction != direction:
+            lines.append(
+                f"• 반대 방향 EMA 확인: {pending_word} ({pending_direction}) 후보 "
+                f"{pending_count}/{pending_required} 완료봉 확인 중"
+            )
+            lines.append(
+                f"• 현재 유지 사유: 기존 {current_word} 최종 방향 유지 — "
+                "반대 방향 확인봉 완료 전에는 전환 미확정"
+            )
+        else:
+            lines.append(
+                f"• EMA 방향 확인: {pending_word} 후보 "
+                f"{pending_count}/{pending_required} 완료봉 확인 중"
+            )
+
     primary_direction = str(result.get("PRIMARY_TREND_DIRECTION") or "").upper().strip()
     primary_slope = _number("PRIMARY_TREND_SLOPE_PCT")
     primary_high = _number("PRIMARY_TREND_PRIOR_HIGH")
