@@ -19682,7 +19682,7 @@ def data_thread():
                 and prev_signal in ("BULLISH", "BEARISH")
                 and str(new_signal or "").upper().strip() in ("BULLISH", "BEARISH")
                 and str(new_signal or "").upper().strip() != prev_signal
-                and not bool(quant_result.get("EMA520_DIRECTION_CHANGED", False))
+                and not bool(quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False)))
                 and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
                 and _kor_gap_override_direction not in ("BULLISH", "BEARISH")
             ):
@@ -20117,7 +20117,7 @@ def data_thread():
                     except (TypeError, ValueError):
                         _guard_trend_min_slope = 0.05
                     _guard_confirmed_cross = bool(
-                        quant_result.get("EMA520_DIRECTION_CHANGED", False)
+                        quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))
                         and _guard_bearish_alignment
                     )
                     _guard_fast_confirmed = bool(
@@ -21028,7 +21028,7 @@ def data_thread():
                             and _bos_event_key != str(_action_state.get("last_event_key") or "")
                         )
                         _ema_direction_changed = bool(
-                            quant_result.get("EMA520_DIRECTION_CHANGED", False)
+                            quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))
                             and not ema520_warmup_active
                         )
 
@@ -21090,9 +21090,9 @@ def data_thread():
                         _whipsaw_state = update_ema_whipsaw_state(
                             _whipsaw_previous_state,
                             session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
-                            previous_direction=quant_result.get("EMA520_PREVIOUS_DIRECTION"),
-                            direction=_ema_primary_direction,
-                            direction_changed=_ema_direction_changed,
+                            previous_direction=quant_result.get("EMA520_RAW_PREVIOUS_DIRECTION", quant_result.get("EMA520_PREVIOUS_DIRECTION")),
+                            direction=quant_result.get("EMA520_RAW_DIRECTION", _ema_primary_direction),
+                            direction_changed=bool(quant_result.get("EMA520_DIRECTION_CHANGED", False)),
                             bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
                             window_minutes=int(LIVE_CONFIG.get("EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
@@ -22069,7 +22069,10 @@ def data_thread():
                             )
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
                         if not _is_usa_early_bullish_event:
-                            quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
+                            quant_result["EMA520_ACTIONABLE_DIRECTION_CHANGED"] = bool(
+                                quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False)
+                                or new_signal != prev_signal
+                            )
                         if not (_is_bos_entry_event or _is_usa_day_sox_event):
                             quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
                             quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
