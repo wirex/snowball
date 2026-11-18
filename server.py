@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.06
+# Version: 11.18.07
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,7 +460,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.06"
+VERSION = "11.18.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -20332,6 +20332,7 @@ def data_thread():
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "EMA520_DIRECTION_PRIMARY"
             # 10.27.11: USA direction is Quant-only; Local AI cannot confirm, override, or delay flips.
             if mode == "USA" and not ema520_warmup_active and new_signal in ("BULLISH", "BEARISH"):
+                log_to_file(
                     "Local AI approval gate removed; Quant direction is authoritative"
                 )
 
