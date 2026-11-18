@@ -806,7 +806,8 @@ LIVE_CONFIG = {
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
     "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes EMA final direction.
-    "EMA520_MIN_DIRECTION_HOLD_MINUTES": 30,
+    # 11.18.13: Primary trend/range-break confirmation replaces the duplicate 30m raw-EMA hold.
+    "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
     # EMA520 is the final direction authority; 5m BOS is a management/CHoCH observer.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
@@ -10385,7 +10386,9 @@ def _calculate_ema520_cross_1m(
                 f"EMA20_slope({slope_n})={slope_pct:+.3f}% cross20={cross or '-'} "
                 f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
+                f"raw_ema={_raw_ema_direction} primary={_primary_direction} "
                 f"direction={direction} trigger={trigger} "
+                f"primary_slope={_primary_result.get('trend_slope_pct')} "
                 f"adaptive_fast={adaptive_fast_mode}:"
                 f"{adaptive_fast_eval.get('score', '-')}/10 "
                 f"rvol={adaptive_fast_rvol if adaptive_fast_rvol is not None else 'NA'} "
