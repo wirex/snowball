@@ -10165,6 +10165,11 @@ def _calculate_ema520_cross_1m(
         if _primary_previous_direction not in ("BULLISH", "BEARISH"):
             _primary_previous_direction = _raw_ema_previous_direction
 
+        _primary_initial_selection = bool(
+            _primary_result.get("initialized", False)
+            and _primary_direction in ("BULLISH", "BEARISH")
+            and _primary_previous_direction not in ("BULLISH", "BEARISH")
+        )
         _primary_initialized_flip = bool(
             _primary_result.get("initialized", False)
             and _primary_previous_direction in ("BULLISH", "BEARISH")
@@ -10179,12 +10184,15 @@ def _calculate_ema520_cross_1m(
         )
         _actionable_direction_changed = bool(
             _primary_regime_breakout
+            or _primary_initial_selection
             or _primary_initialized_flip
             or _primary_same_side_ema_resume
         )
 
         if _primary_regime_breakout:
             trigger = str(_primary_result.get("reason") or "PRIMARY_TREND_BREAKOUT_CONFIRMED")
+        elif _primary_initial_selection:
+            trigger = f"PRIMARY_TREND_INITIAL_ENTRY_{_primary_direction}"
         elif _primary_initialized_flip:
             trigger = f"PRIMARY_TREND_INITIALIZED_FROM_240BAR_{_primary_direction}"
         elif _primary_same_side_ema_resume:
