@@ -9899,6 +9899,81 @@ def _calculate_ema520_cross_1m(
                 state.pop("pending_required_count", None)
             state["last_trigger"]=trigger
 
+        # 11.18.19: On process restart, KIS may return the exact same last
+        # completed bar saved before shutdown. In that case new_bar is False,
+        # but the restored direction still needs one reconciliation check.
+        # Seed (never increment) the pending count for this bar so repeated
+        # polling cannot count one completed candle more than once.
+        if (
+            not new_bar
+            and bar_key
+            and previous_direction in ("BULLISH", "BEARISH")
+            and aligned in ("BULLISH", "BEARISH")
+            and aligned != previous_direction
+            and not kor_reversal_blocked
+            and str(state.get("pending_bar_key") or "") != str(bar_key)
+            and str(state.get("last_signal_bar_key") or "") != str(bar_key)
+        ):
+            _restore_signal_key = str(state.get("last_signal_bar_key") or "").strip()
+            _restore_bars_since_signal = None
+            try:
+                if _restore_signal_key:
+                    _restore_signal_ts = pd.to_datetime(
+                        re.sub(r"\\D", "", _restore_signal_key)[:12],
+                        format="%Y%m%d%H%M",
+                        errors="coerce",
+                    )
+                    _restore_current_ts = pd.to_datetime(
+                        re.sub(r"\\D", "", str(bar_key))[:12],
+                        format="%Y%m%d%H%M",
+                        errors="coerce",
+                    )
+                    if pd.notna(_restore_signal_ts) and pd.notna(_restore_current_ts):
+                        _restore_bars_since_signal = max(
+                            0,
+                            int((_restore_current_ts - _restore_signal_ts).total_seconds() // 60),
+                        )
+            except Exception:
+                _restore_bars_since_signal = None
+            _restore_guard_bars = max(
+                1,
+                int(
+                    LIVE_CONFIG.get(
+                        "EMA520_REVERSAL_GUARD_BARS",
+                        15 if mode == "KOR" else 5,
+                    )
+                    or (15 if mode == "KOR" else 5)
+                ),
+            )
+            _restore_reversal_bars = max(
+                2,
+                int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3),
+            )
+            _restore_rapid_opposite = (
+                _restore_bars_since_signal is None
+                or _restore_bars_since_signal <= _restore_guard_bars
+            )
+            _restore_required = (
+                _restore_reversal_bars if _restore_rapid_opposite else confirm_n
+            )
+            _restore_required = _required_confirm_for(aligned, _restore_required)
+            if mode == "USA" and aligned == "BEARISH" and usa_bearish_early_active:
+                _restore_required = max(
+                    _restore_required, usa_bearish_early_confirm_bars
+                )
+            state["pending_direction"] = aligned
+            state["pending_count"] = 1
+            state["pending_bar_key"] = str(bar_key)
+            state["pending_required_count"] = _restore_required
+            trigger = f"EMA520_RECONCILE_RESTORED_{aligned}_1/{_restore_required}"
+            state["last_trigger"] = trigger
+            log_to_file(
+                f"🧭 [EMA520 RESTORE RECONCILE] {mode} "
+                f"restored={previous_direction} candidate={aligned} "
+                f"| completed_bar={bar_key} | confirmation=1/{_restore_required} "
+                "| same restored bar counted once; final direction held pending confirmation"
+            )
+
         direction=_dir(state.get("direction"))
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
