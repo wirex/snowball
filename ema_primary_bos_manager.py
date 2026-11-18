@@ -661,7 +661,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     else:
         lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
-    lines.append("• 역할 구분: 180개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
+    lines.append("• 역할 구분: 180개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 CHoCH=경고만 | 반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음")
     return lines
 
 
