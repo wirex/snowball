@@ -4,9 +4,12 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.11** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. A symmetric 3-vote 5-minute swing calculation is retained as observation-only context: it reports structural agreement or conflict but never blocks, delays, or replaces an EMA-confirmed direction. Ordinary opposite EMA reversals require a 30-minute minimum hold from the previous confirmed direction; a separately qualified FAST reversal bypasses that hold. KOR and USA share this policy. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the `/ai` command have been removed. KOR and USA trade decisions rely on the actual traded ETF KIS bars and the shared EMA / structure engine. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.18.12** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. A symmetric 3-vote 5-minute swing calculation is retained as observation-only context: it reports structural agreement or conflict but never blocks, delays, or replaces an EMA-confirmed direction. Ordinary opposite EMA reversals require a 30-minute minimum hold from the previous confirmed direction; a separately qualified FAST reversal bypasses that hold. KOR and USA share this policy. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the `/ai` command have been removed. KOR and USA trade decisions rely on the actual traded ETF KIS bars and the shared EMA / structure engine. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
+
+### Market-state retention policy
+KOR and USA maintain separate engine-reset dates. The confirmed direction, EMA5/EMA20 crossover latch, and saved 5-minute structure context carry across the intermediate market date; the full signal/EMA/structure engine reset occurs only after **two calendar dates** have elapsed for that market. Daily risk counters, daily equity baselines, market-close flags and scheduled liquidation remain on their existing daily cadence. Telegram `/reset kor` and `/reset usa` remain immediate manual resets.
 
 ### Time-zone policy
 All live clock comparisons use aware **KST timestamps**: market sessions, regular-session start, order windows, opening/closing guards, daily resets, scheduled monitors, forming-bar cutoffs, archive timestamps, and all Google Sheets decision timestamps are normalized to KST before any comparison. This keeps the same local-market logic for the KRX and U.S. trading-day boundaries while preserving the NY exchange-date metadata used for source-bar conversion.
@@ -24,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.11
+## Current Trading Engine — Version 11.18.12
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -40,7 +43,7 @@ The production direction authority is EMA5/EMA20 calculated from completed KIS 1
 - **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. A BOS exit is exit-only; re-entry remains locked until a later opposite EMA direction is confirmed.
 - **Readable QUANT diagnostics:** direction, reason, EMA520 direction, 5-minute BOS direction, their relationship, and structure details are logged on separate labeled lines. This formatting is confined to the QUANT diagnostic log; the shared trade-alert `REASON` remains compact.
 - **Observation-only whipsaw label:** when a whipsaw candidate is blocked by the EMA reversal guard, the runtime may label the Google Sheets `MARKET_TYPE` as `EMA520_WHIPSAW_OBS` to distinguish it from the active execution engine without creating an order path.
-- **Market-state isolation:** KOR and USA session resets run inside the target market's runtime context. A KOR 08:30 reset cannot clear the active USA direction, confirmation state, re-entry latch, or daily risk counters; a USA rollover likewise cannot clear active KOR state.
+- **Market-state isolation and two-day retention:** KOR and USA maintain independent two-calendar-day engine-reset clocks. Intermediate market dates restore the prior confirmed direction and EMA/structure state without resetting the other market. Daily risk counters, equity baselines, close flags and liquidation remain daily; explicit market `/reset` commands remain immediate.
 - **USA GAP handling:** KST 07:00–10:00 remains a no-signal/no-auto-order interval. KIS quote requests are not treated as live in GAP; notices show the timestamp and age of the last available KIS bar/quote and explicitly label it as stale.
 - **Signal vs execution:** an `[매매]` / EMA direction notice describes a confirmed strategy direction, not proof of an order or fill. Actual order requests and verified fills remain separately logged.
 - **Execution safety:** `/auto`, session cutoffs, observation mode, preflight, position checks, rapid-move protection, stop-loss/cooldown, order-fill verification, and market-close liquidation remain enforced.
@@ -51,7 +54,12 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.11**
+**11.18.12**
+
+
+### Two-calendar-day engine-state retention — Version 11.18.12
+
+KOR and USA now persist a per-market `ENGINE_RESET_DATE`. The engine carries the confirmed EMA direction, EMA crossover state and saved structure/event context across the next market date, and performs a full direction/EMA/structure reset only when two calendar dates have elapsed since that market's previous full reset. Daily trading-risk and equity controls, market-close flags and scheduled liquidation continue to update daily. KOR's regular open/close markers no longer erase the rolling signal state. Manual `/reset kor` and `/reset usa` still reset immediately.
 
 
 ### Telegram operational-header colors — Version 11.18.02
