@@ -41,13 +41,16 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
     def test_confirmed_ema_direction_is_final_even_when_180_bar_context_disagrees(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
         self.assertIn('_raw_ema_direction = _dir(direction)', calculate)
-        self.assertIn('direction = _raw_ema_direction', calculate)
-        self.assertIn('previous_direction = _raw_ema_previous_direction', calculate)
-        self.assertIn('changed = _raw_ema_direction_changed', calculate)
-        self.assertIn('_actionable_direction_changed = _raw_ema_direction_changed', calculate)
+        self.assertIn('direction = _dir(_swing20_result.get("direction"))', calculate)
+        self.assertIn('previous_direction = _dir(_swing20_result.get("previous_direction"))', calculate)
+        self.assertIn('changed = bool(_swing20_result.get("changed", False))', calculate)
+        self.assertIn('_actionable_direction_changed = changed', calculate)
+        self.assertNotIn('direction = _raw_ema_direction', calculate)
         self.assertNotIn('direction = _primary_direction', calculate)
         self.assertIn('"EMA520_RAW_DIRECTION":_raw_ema_direction', calculate)
         self.assertIn('"EMA520_CANDIDATE_DIRECTION":direction', calculate)
+        self.assertIn('update_20bar_swing_structure_state(', calculate)
+        self.assertIn('"SWING20_LOOKBACK_BARS": 20', self.source)
 
     def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
@@ -66,17 +69,43 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             calculate,
         )
 
-    def test_order_path_uses_actionable_direction_but_whipsaw_uses_raw_ema(self):
+
+    def test_final_direction_comes_from_20_bar_swing_structure_not_ema_cross(self):
+        calculate = self.functions["_calculate_ema520_cross_1m"]
+        self.assertIn('"SWING20_LOOKBACK_BARS": 20', self.source)
+        self.assertIn('update_20bar_swing_structure_state(', calculate)
+        self.assertIn('direction = _dir(_swing20_result.get("direction"))', calculate)
+        self.assertIn('"SWING20_FINAL_AUTHORITY":True', calculate)
+        self.assertIn('"DIRECTION_EVENT_SOURCE":"SWING20_STRUCTURE_20"', calculate)
+        self.assertNotIn('direction = _raw_ema_direction', calculate)
+        self.assertIn('EMA520_CROSS_DIRECTION":(cross or "NONE")', calculate)
+        self.assertIn('save_engine_state()', calculate)
+        self.assertIn('bool(_swing20_result.get("initialized"))', calculate)
+        self.assertIn('SWING20_LH_LL_CONFIRMED', self.source)
+
+    def test_order_path_and_whipsaw_use_selected_swing20_direction(self):
         self.assertIn(
             'quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))',
             self.source,
         )
         self.assertIn(
-            'direction=quant_result.get("EMA520_RAW_DIRECTION", _ema_primary_direction)',
+            'direction=quant_result.get("EMA520_CANDIDATE_DIRECTION", _ema_primary_direction)',
             self.source,
         )
         self.assertIn(
-            'direction_changed=bool(quant_result.get("EMA520_DIRECTION_CHANGED", False))',
+            'direction_changed=bool(quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False))',
+            self.source,
+        )
+        self.assertIn(
+            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA520_CROSS")',
+            self.source,
+        )
+        self.assertIn(
+            'and not bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))',
+            self.source,
+        )
+        self.assertIn(
+            'bos_ema_reference_direction=_ema_primary_direction',
             self.source,
         )
 
@@ -94,9 +123,9 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current source version is **11.18.19**", readme)
-        self.assertIn("ema5/ema20 final direction", readme.lower())
-        self.assertIn("180-bar primary trend is context only", readme.lower())
+        self.assertIn("Current source version is **11.19.01**", readme)
+        self.assertIn("20-bar swing", readme.lower())
+        self.assertIn("180-bar primary trend is diagnostic context only", readme.lower())
 
 
 
