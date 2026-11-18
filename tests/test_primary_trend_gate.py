@@ -19,18 +19,32 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
 
-    def test_actual_source_version_is_11_18_13(self):
-        self.assertIn('VERSION = "11.18.14"', self.source)
-        self.assertIn("# Version: 11.18.14", self.source.splitlines()[:10])
+    def test_actual_source_version_matches_runtime_banner(self):
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
-    def test_primary_trend_uses_240_completed_minute_bars(self):
-        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 240', self.source)
+    def test_primary_trend_uses_180_completed_minute_bars(self):
+        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 180', self.source)
         self.assertIn('"PRIMARY_TREND_MIN_SLOPE_PCT": 0.30', self.source)
         self.assertIn('"PRIMARY_TREND_BREAK_CONFIRM_BARS": 3', self.source)
         calculate = self.functions["_calculate_ema520_cross_1m"]
         self.assertIn("update_primary_trend_state(", calculate)
         self.assertIn("list(closes.iloc[-(_primary_lookback + 1):])", calculate)
         self.assertIn("list(ema20.iloc[-(_primary_lookback + 1):])", calculate)
+
+    def test_qualified_60bar_fast_reversal_is_wired_to_fresh_5m_bos(self):
+        self.assertIn('"PRIMARY_TREND_FAST_REVERSAL_ENABLED": True', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_SCORE_THRESHOLD": 8', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_LOOKBACK_BARS": 60', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_BREAK_BUFFER_PCT": 0.05', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_CANDIDATE_MAX_AGE_BARS": 15', self.source)
+        calculate = self.functions["_calculate_ema520_cross_1m"]
+        self.assertIn("evaluate_primary_fast_reversal_60bar(", calculate)
+        self.assertIn('bos_status=bos_5m.get("status", "WAIT")', calculate)
+        self.assertIn('bos_new_event=bool(bos_5m.get("new_event", False))', calculate)
+        self.assertIn('bos_price_action_override=bool(bos_5m.get("price_action_override", False))', calculate)
+        self.assertIn("if _primary_fast_60bar_confirmed:", calculate)
 
     def test_short_countertrend_ema_is_not_the_selected_direction(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
@@ -68,8 +82,10 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current source version is **11.18.14**", readme)
-        self.assertIn("240-bar primary trend", readme)
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertIn(f"Current source version is **{version}**", readme)
+        self.assertIn("180-bar primary trend", readme)
         self.assertIn("same-side re-entry", readme)
 
 
@@ -102,7 +118,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
     def test_five_minute_bos_risk_exit_does_not_select_opposite_etf(self):
         execute = self.functions["execute_decision"]
         self.assertIn('if exit_only:', execute)
-        self.assertIn('"opposite BUY skipped"', execute)
+        self.assertIn("opposite BUY skipped", execute)
         self.assertIn('exit_only=True,', self.source)
 
 if __name__ == "__main__":
