@@ -49,6 +49,23 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         self.assertIn('"EMA520_RAW_DIRECTION":_raw_ema_direction', calculate)
         self.assertIn('"EMA520_CANDIDATE_DIRECTION":direction', calculate)
 
+    def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
+        calculate = self.functions["_calculate_ema520_cross_1m"]
+        self.assertIn("not new_bar", calculate)
+        self.assertIn("EMA520_RECONCILE_RESTORED_", calculate)
+        self.assertIn(
+            'str(state.get("pending_bar_key") or "") != str(bar_key)',
+            calculate,
+        )
+        self.assertIn(
+            'state["pending_count"] = 1',
+            calculate,
+        )
+        self.assertIn(
+            "same restored bar counted once; final direction held pending confirmation",
+            calculate,
+        )
+
     def test_order_path_uses_actionable_direction_but_whipsaw_uses_raw_ema(self):
         self.assertIn(
             'quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))',
