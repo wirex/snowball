@@ -71,17 +71,30 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
-    def test_symmetric_three_vote_swing_gate_confirms_ema_direction_changes(self):
+    def test_three_vote_is_observation_only_and_cannot_veto_ema_direction(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         source = ast.get_source_segment(self.source, ema)
         bos = _function(self.tree, "_evaluate_5m_swing_bos")
         bos_source = ast.get_source_segment(self.source, bos)
         self.assertIn('"EMA520_SWING_3VOTE_ENABLED": True', self.source)
         self.assertIn("evaluate_three_vote_swing_direction(", bos_source)
-        self.assertIn("swing_vote_direction != direction", source)
-        self.assertIn("state[\"direction\"] = previous_direction", source)
+        self.assertIn("swing_vote_conflict = bool(", source)
+        self.assertIn("EMA520 SWING 3-VOTE OBSERVE ONLY", source)
+        self.assertIn("swing_vote_blocked = False", source)
+        self.assertNotIn("EMA520_SWING_3VOTE_WAIT_", source)
+        self.assertNotIn('state["direction"] = previous_direction', source)
         self.assertIn("SWING_3VOTE_BULLISH", source)
         self.assertIn("SWING_3VOTE_BEARISH", source)
+
+    def test_midterm_reversal_hold_is_30_minutes_with_fast_bypass(self):
+        ema = _function(self.tree, "_calculate_ema520_cross_1m")
+        source = ast.get_source_segment(self.source, ema)
+        self.assertIn('LIVE_CONFIG.get("EMA520_MIN_DIRECTION_HOLD_MINUTES", 30)', source)
+        self.assertIn("EMA520_MIN_DIRECTION_HOLD_WAIT", source)
+        self.assertIn("adaptive_fast_reversal_approved", source)
+        self.assertIn("usa_bearish_fast_confirmed", source)
+        self.assertIn("EMA520_MIN_DIRECTION_HOLD_MINUTES\":30", source)
+        self.assertIn('"CHOP_BREAKER_WINDOW_MINUTES": 60', self.source)
 
     def test_saved_engine_state_restore_defines_ai_direction_before_restoring(self):
         restore = _function(self.tree, "apply_saved_engine_state")
@@ -175,6 +188,22 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("_early_candidate_ok = False", self.source)
         self.assertIn("if _early_candidate_ok and _early_price > 0:", self.source)
 
+    def test_usa_gap_does_not_present_stale_kis_quote_as_live(self):
+        fetch_price = _function(self.tree, "fetch_current_price")
+        source = ast.get_source_segment(self.source, fetch_price)
+        helper = _function(self.tree, "_format_usa_gap_data_context")
+        helper_source = ast.get_source_segment(self.source, helper)
+        self.assertIn('if mode == "USA" and usa_session == "GAP":', source)
+        self.assertIn("return 0.0", source)
+        self.assertIn("GAP 구간에는 새 KIS 실시간가를 조회하지 않음", source)
+        self.assertIn("조회=", helper_source)
+        self.assertIn("실시간 아님", helper_source)
+        self.assertIn("마지막 완료 KIS 1분봉", helper_source)
+
+    def test_signal_message_distinguishes_direction_notice_from_order_and_fill(self):
+        self.assertIn("EMA 방향 신호이며 실제 주문·체결과는 별도입니다.", self.source)
+        self.assertIn('"EMA_PRIMARY_DIRECTION" if _is_ema_primary_entry_event else', self.source)
+
     def test_status_does_not_claim_auto_sell_when_auto_is_off(self):
         self.assertIn(
             "휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음",
@@ -219,8 +248,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
         self.assertIn("execute_decision(", self.source)
         self.assertIn("exit_only=True,", self.source)
-        self.assertIn('VERSION = "11.18.04"', self.source)
-        self.assertIn("# Version: 11.18.04", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.10"', self.source)
+        self.assertIn("# Version: 11.18.10", self.source.splitlines()[:10])
         pending_notice_start = execute_source.index(
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
