@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.11
+# Version: 11.18.12
+# 11.18.12: Carry KOR/USA direction, EMA, and structure state across sessions; full engine reset every two market dates.
 # 11.18.11: Keep target-market-only legacy candidate latches out of shared runtime snapshots during market reset.
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
@@ -783,6 +784,8 @@ LIVE_CONFIG = {
     # 10.01.02: 실제 정규장 시작/종료를 신호 상태 경계로 사용한다.
     "SESSION_OPEN_RESET_KEY": "",
     "SESSION_CLOSE_RESET_KEY": "",
+    # Per-market last full direction/EMA/structure reset date (not the daily session date).
+    "_ENGINE_RESET_DATE": {},
     # MARKET_TYPE는 시장상태 정책(AUTO/TREND/SIDEWAYS) 설정값이며 KOR/USA나 엔진명이 아니다.
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
@@ -3738,10 +3741,18 @@ def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SEL
     return bool(equity.get("shutdown",TRADING_SHUTDOWN_TODAY))
 
 def _reset_engine_session_for_mode(mode: str, reason: str):
-    """해당 시장만 새 거래일 NEUTRAL로 리셋하고 다른 시장 저장상태는 유지한다."""
+    """해당 시장만 주기적으로 NEUTRAL 리셋하고 다른 시장 저장상태는 유지한다."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         return
+
+    _engine_reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+    if not isinstance(_engine_reset_dates, dict):
+        _engine_reset_dates = {}
+    else:
+        _engine_reset_dates = dict(_engine_reset_dates)
+    _engine_reset_dates[mode] = _session_date(mode)
+    LIVE_CONFIG["_ENGINE_RESET_DATE"] = _engine_reset_dates
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
@@ -4005,25 +4016,27 @@ def _process_market_session_boundaries_for_mode(mode: str):
             if open_due and str(
                 LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
             ) != open_key:
-                reset_engine_session(mode, "정규장 시작")
+                # Daily open is a session marker, not a full signal/EMA reset.
                 LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
                 LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
                 save_engine_state()
                 log_to_all(
                     COL_SUMM,
-                    f"🟢 [SESSION OPEN RESET] {mode} 정규장 시작 → 신호 NEUTRAL 초기화 | {open_key}"
+                    f"🟢 [SESSION OPEN] {mode} 정규장 시작 → 방향/EMA/구조 데이터 유지 "
+                    f"(2일 주기 초기화) | {open_key}"
                 )
                 return
 
             if close_due and str(
                 LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
             ) != close_key:
-                reset_engine_session(mode, "정규장 종료")
+                # Keep the rolling market context through the next market date.
                 LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
                 save_engine_state()
                 log_to_all(
                     COL_SUMM,
-                    f"🔴 [SESSION CLOSE RESET] {mode} 정규장 종료 → 신호 NEUTRAL 초기화 | {close_key}"
+                    f"🔴 [SESSION CLOSE] {mode} 정규장 종료 → 엔진 데이터 유지 "
+                    f"(2일 주기 초기화) | {close_key}"
                 )
 
         else:
@@ -4050,7 +4063,7 @@ def process_market_session_boundaries(mode: str):
 
 
 def maybe_rollover_engine_session(mode: str):
-    """해당 시장의 거래일만 판정한다. 다른 시장의 상태/세션은 절대 사용하지 않는다."""
+    """매일 위험관리 세션은 갱신하고, 방향/EMA/구조 엔진 상태는 2일마다 초기화한다."""
     mode = str(mode or "").upper().strip()
 
     if mode not in ("KOR", "USA"):
@@ -4059,20 +4072,20 @@ def maybe_rollover_engine_session(mode: str):
     if mode == "KOR":
         now = _as_kst_datetime()
         if now.hour < 8 or (now.hour == 8 and now.minute < 30):
-            return
+            return False
     else:
         # USA는 KIS DAY 종료 KST 17:00(DST) / 18:00(표준시) 이후 새 거래일로 전환한다.
         now_kst = _as_kst_datetime()
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         day_end_hm = "1700" if bool(now_ny.dst()) else "1800"
         if now_kst.strftime("%H%M") < day_end_hm:
-            return
+            return False
 
     today = _session_date(mode)
     key = f"{mode}:{today}"
 
     if LIVE_CONFIG.get("_ENGINE_SESSION") == key:
-        return
+        return False
 
     try:
         state = _load_engine_state_document()
@@ -4082,19 +4095,33 @@ def maybe_rollover_engine_session(mode: str):
 
     saved_date = str(saved.get("session_date") or "").strip()
     saved_sess = str(saved.get("ENGINE_SESSION") or "").strip()
+    saved_reset_date = str(
+        saved.get("ENGINE_RESET_DATE") or saved_date or today
+    ).strip() or today
 
-    # 같은 시장/같은 거래일이면 현재 메모리 세션만 연결한다.
-    if saved_date == today or saved_sess == key:
+    # Keep the two markets' reset clocks independent.
+    _reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+    if not isinstance(_reset_dates, dict):
+        _reset_dates = {}
+    else:
+        _reset_dates = dict(_reset_dates)
+    _reset_dates[mode] = saved_reset_date
+    LIVE_CONFIG["_ENGINE_RESET_DATE"] = _reset_dates
+
+    def _mark_current_market_session():
+        # Daily close/notification state must be fresh even while signal memory rolls forward.
         LIVE_CONFIG["_ENGINE_SESSION"] = key
-        _session_resume_msg = (
-            f"ℹ️ [SESSION] {mode} 장중 재시작 — "
-            f"해당 시장 신호 유지 예정 ({key})"
-        )
-        log_to_file(_session_resume_msg)
-        log_to_sheet_col(COL_SUMM, _session_resume_msg)
-        return
+        LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
+        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
+        LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
 
-    # 다른 시장 상태는 건드리지 않고, 현재 시장만 새 세션으로 초기화한다.
+    # A restart within the same market date is not a new session.
+    if saved_date == today or saved_sess == key:
+        _run_in_market_runtime_mode(mode, _mark_current_market_session)
+        return False
+
+    # Daily account-equity baselines are still refreshed for each market date.
     baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
     current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
     loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
@@ -4113,7 +4140,31 @@ def maybe_rollover_engine_session(mode: str):
     LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
     LIVE_CONFIG["DAILY_EQUITY_LAST_SAMPLE_TS"] = last_sample_map
 
-    reset_engine_session(mode, "거래일 변경")
+    _run_in_market_runtime_mode(mode, _mark_current_market_session)
+
+    reset_age_days = _engine_reset_age_days(mode, saved_reset_date, today)
+    if _engine_reset_interval_due(mode, saved_reset_date, today):
+        reset_engine_session(
+            mode,
+            f"2일 경과 주기 초기화 | 마지막 초기화={saved_reset_date} | 현재={today}",
+        )
+        log_to_all(
+            COL_SUMM,
+            f"🔄 [ENGINE RESET] {mode} 방향/EMA/구조 상태 2일 주기 초기화 "
+            f"| 마지막 초기화={saved_reset_date} | 현재={today}",
+        )
+    else:
+        age_text = (
+            f"{reset_age_days}일 경과"
+            if reset_age_days is not None else "초기화 기준일 확인 불가"
+        )
+        log_to_all(
+            COL_SUMM,
+            f"🧩 [ENGINE STATE KEEP] {mode} 이전 거래일 방향/EMA/구조 데이터 유지 "
+            f"| {age_text} | 2일 경과 시 초기화",
+        )
+
+    # Keep the existing daily trade/loss/equity risk cadence; only engine memory is two-day.
     reset_daily_variables(mode=mode)
     return True
 
@@ -6199,6 +6250,33 @@ def _session_date(mode: str) -> str:
         return _usa_trade_date_for_session(now_kst, get_usa_session(now_kst))
     return now_kst.strftime("%Y-%m-%d")
 
+
+ENGINE_SESSION_RESET_INTERVAL_DAYS = 2
+
+
+def _engine_reset_age_days(mode: str, reset_date: str, today: str = None):
+    """Return calendar dates since a market's last full engine reset, or None if unknown."""
+    try:
+        reset_date = str(reset_date or "").strip()[:10]
+        today = str(today or _session_date(mode) or "").strip()[:10]
+        if not reset_date or not today:
+            return None
+        reset_day = datetime.strptime(reset_date, "%Y-%m-%d").date()
+        current_day = datetime.strptime(today, "%Y-%m-%d").date()
+        return max(0, (current_day - reset_day).days)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _engine_reset_interval_due(mode: str, reset_date: str, today: str = None) -> bool:
+    """A market's signal/EMA/structure state is fully reset every two calendar dates."""
+    age_days = _engine_reset_age_days(mode, reset_date, today)
+    return bool(
+        age_days is not None
+        and age_days >= ENGINE_SESSION_RESET_INTERVAL_DAYS
+    )
+
+
 def _session_date_for_timestamp(mode: str, when_kst: datetime) -> str:
     """Calculate the KOR/USA trading-cycle key for a supplied KST timestamp."""
     try:
@@ -6479,6 +6557,25 @@ def save_engine_state(preserve_last_direction=True):
 
             previous = sessions.get(mode) if isinstance(sessions.get(mode), dict) else {}
             previous_date = str(previous.get("session_date") or "").strip()
+            _reset_date_map = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+            if not isinstance(_reset_date_map, dict):
+                _reset_date_map = {}
+            engine_reset_date = str(
+                _reset_date_map.get(mode)
+                or previous.get("ENGINE_RESET_DATE")
+                or previous_date
+                or session_date
+            ).strip() or session_date
+            previous_reset_date = str(
+                previous.get("ENGINE_RESET_DATE") or previous_date or ""
+            ).strip()
+            previous_reset_age = _engine_reset_age_days(
+                mode, previous_reset_date, session_date
+            )
+            previous_state_within_reset_window = bool(
+                previous_reset_age is not None
+                and previous_reset_age < ENGINE_SESSION_RESET_INTERVAL_DAYS
+            )
 
             previous_direction = "NEUTRAL"
             for _key in (
@@ -6521,7 +6618,7 @@ def save_engine_state(preserve_last_direction=True):
                     MAIN_SIGNAL_SOURCE == "EMA520"
                     or not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
                 )
-                and previous_date == session_date
+                and previous_state_within_reset_window
                 and previous_direction in ("BULLISH", "BEARISH")
             ):
                 effective_direction = previous_direction
@@ -6533,6 +6630,7 @@ def save_engine_state(preserve_last_direction=True):
             sessions[mode] = {
                 "ts": now,
                 "session_date": session_date,
+                "ENGINE_RESET_DATE": engine_reset_date,
                 "TREND_DIRECTION": effective_direction,
                 "FINAL_SIGNAL_DIRECTION": effective_direction,
                 "LAST_DIRECTIONAL_SIGNAL": effective_direction,
@@ -6702,6 +6800,19 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
         saved_date = str(saved.get("session_date") or "").strip()
         today = _session_date(mode)
+        saved_reset_date = str(
+            saved.get("ENGINE_RESET_DATE") or saved_date or today
+        ).strip() or today
+        reset_age_days = _engine_reset_age_days(
+            mode, saved_reset_date, today
+        )
+        _reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+        if not isinstance(_reset_dates, dict):
+            _reset_dates = {}
+        else:
+            _reset_dates = dict(_reset_dates)
+        _reset_dates[mode] = saved_reset_date
+        LIVE_CONFIG["_ENGINE_RESET_DATE"] = _reset_dates
 
         saved_trend = _ai_norm_direction(
             saved.get("TREND_DIRECTION", "NEUTRAL")
@@ -6737,14 +6848,21 @@ def apply_saved_engine_state(current_mode: str) -> str:
                 recovered_from = _source
                 break
 
-        if saved_date and saved_date != today:
+        if reset_age_days is None or reset_age_days >= ENGINE_SESSION_RESET_INTERVAL_DAYS:
             log_to_file(
-                f"ℹ️ [STATE] {mode} 전일 상태 폐기 "
-                f"{saved_date}→{today} | saved={saved_trend}"
+                f"ℹ️ [STATE] {mode} 엔진 상태 만료 "
+                f"| 마지막 초기화={saved_reset_date} | 현재={today} "
+                f"| 경과={reset_age_days}일 | saved={saved_trend}"
             )
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+        if saved_date and saved_date != today:
+            log_to_file(
+                f"🔄 [STATE] {mode} 이전 거래일 상태 이어받기 "
+                f"{saved_date}→{today} | 마지막 엔진 초기화={saved_reset_date} "
+                f"| 경과={reset_age_days}일 | saved={saved_trend}"
+            )
 
         # Restore the same-day early-warning latch so a restart cannot repeat
         # an already delivered USA reversal observation.
@@ -8552,19 +8670,48 @@ def _calculate_ema520_cross_1m(
     def _restore_state():
         try:
             saved = (_load_engine_state_document().get("sessions") or {}).get(mode) or {}
-            if not isinstance(saved, dict) or str(saved.get("session_date") or "").strip() != session_date:
+            if not isinstance(saved, dict):
+                return {}
+            saved_date = str(saved.get("session_date") or "").strip()
+            saved_reset_date = str(
+                saved.get("ENGINE_RESET_DATE") or saved_date or ""
+            ).strip()
+            reset_age_days = _engine_reset_age_days(
+                mode, saved_reset_date, session_date
+            )
+            if (
+                reset_age_days is None
+                or reset_age_days >= ENGINE_SESSION_RESET_INTERVAL_DAYS
+            ):
                 return {}
             saved_cross = saved.get("EMA520_CROSS_STATE")
-            if isinstance(saved_cross, dict) and str(saved_cross.get("session_date") or "") == session_date:
-                return dict(saved_cross)
+            if isinstance(saved_cross, dict):
+                restored_cross = dict(saved_cross)
+                restored_cross["session_date"] = session_date
+                return restored_cross
             restored = _dir(saved.get("FINAL_SIGNAL_DIRECTION") or saved.get("LAST_DIRECTIONAL_SIGNAL") or saved.get("TREND_DIRECTION"))
-            return {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_LEGACY_RESTORE"}
+            return {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_CARRY_RESTORE"}
         except Exception as e:
             log_to_file(f"⚠️ [EMA520 STATE] {mode} restore failed: {type(e).__name__}: {e}")
             return {}
 
     state = states.get(mode)
-    if not isinstance(state, dict) or str(state.get("session_date") or "") != session_date:
+    if isinstance(state, dict) and str(state.get("session_date") or "") != session_date:
+        _reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+        _reset_date = (
+            str(_reset_dates.get(mode) or "").strip()
+            if isinstance(_reset_dates, dict) else ""
+        ) or str(state.get("session_date") or "").strip()
+        _reset_age = _engine_reset_age_days(mode, _reset_date, session_date)
+        if _reset_age is not None and _reset_age < ENGINE_SESSION_RESET_INTERVAL_DAYS:
+            # Continue the EMA crossover latch over the daily boundary without replaying old bars.
+            state = dict(state)
+            state["session_date"] = session_date
+            states[mode] = state
+        else:
+            state = None
+
+    if not isinstance(state, dict):
         state = _restore_state()
         if not state:
             restored = "NEUTRAL"
