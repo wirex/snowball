@@ -70,8 +70,8 @@ class MarketStateIsolationTests(unittest.TestCase):
 
 
     def test_source_version_is_11_18_13(self):
-        self.assertIn('VERSION = "11.18.13"', self.source)
-        self.assertIn("# Version: 11.18.13", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.14"', self.source)
+        self.assertIn("# Version: 11.18.14", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
