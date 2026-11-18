@@ -13,6 +13,8 @@ from ema_primary_bos_manager import (
     classify_bos_ema_relation,
     update_primary_trend_state,
     update_primary_direction_signal_latch,
+    evaluate_primary_fast_reversal_60bar,
+    update_primary_fast_reversal_candidate,
 )
 
 
@@ -294,6 +296,161 @@ class TestPrimaryTrendState(unittest.TestCase):
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["candidate_count"], 1)
 
+
+
+class TestPrimaryFastReversal60Bar(unittest.TestCase):
+    def _fast_evaluation(self, **overrides):
+        value = {
+            "mode": "FAST",
+            "score": 9,
+            "metrics_ready": True,
+            "reasons": ["1M_IMPULSE_STRONG", "3M_IMPULSE_STRONG", "RVOL_SURGE"],
+        }
+        value.update(overrides)
+        return value
+
+    def test_fast_reversal_requires_60bar_break_ema_alignment_and_fresh_bos(self):
+        result = evaluate_primary_fast_reversal_60bar(
+            "BEARISH",
+            "BULLISH",
+            fast_evaluation=self._fast_evaluation(),
+            price_breakout_60bar=True,
+            ema520_aligned=True,
+            bos_status="CONFIRMED",
+            bos_event_type="BULLISH_BOS",
+            bos_direction="BULLISH",
+            bos_new_event=True,
+        )
+        self.assertTrue(result["candidate_ready"])
+        self.assertTrue(result["bos_confirmed"])
+        self.assertTrue(result["allowed"])
+        self.assertEqual(result["direction"], "BULLISH")
+
+    def test_choch_or_price_action_override_cannot_trigger_fast_switch(self):
+        choch = evaluate_primary_fast_reversal_60bar(
+            "BEARISH",
+            "BULLISH",
+            fast_evaluation=self._fast_evaluation(),
+            price_breakout_60bar=True,
+            ema520_aligned=True,
+            bos_status="CONFIRMED",
+            bos_event_type="BULLISH_CHOCH",
+            bos_direction="BULLISH",
+            bos_new_event=True,
+        )
+        self.assertTrue(choch["candidate_ready"])
+        self.assertFalse(choch["allowed"])
+
+        price_action = evaluate_primary_fast_reversal_60bar(
+            "BEARISH",
+            "BULLISH",
+            fast_evaluation=self._fast_evaluation(),
+            price_breakout_60bar=True,
+            ema520_aligned=True,
+            bos_status="CONFIRMED",
+            bos_event_type="BULLISH_BOS",
+            bos_direction="BULLISH",
+            bos_new_event=True,
+            bos_price_action_override=True,
+        )
+        self.assertFalse(price_action["allowed"])
+
+    def test_fast_reversal_fails_closed_when_any_required_gate_is_missing(self):
+        cases = [
+            {"fast_evaluation": self._fast_evaluation(mode="CONFIRM_3")},
+            {"price_breakout_60bar": False},
+            {"ema520_aligned": False},
+            {"bos_status": "WATCH"},
+            {"bos_direction": "BEARISH"},
+            {"bos_new_event": False},
+        ]
+        base = {
+            "fast_evaluation": self._fast_evaluation(),
+            "price_breakout_60bar": True,
+            "ema520_aligned": True,
+            "bos_status": "CONFIRMED",
+            "bos_event_type": "BULLISH_BOS",
+            "bos_direction": "BULLISH",
+            "bos_new_event": True,
+        }
+        for override in cases:
+            values = dict(base)
+            values.update(override)
+            result = evaluate_primary_fast_reversal_60bar(
+                "BEARISH", "BULLISH", **values
+            )
+            self.assertFalse(result["allowed"], override)
+
+    def test_fast_reversal_cannot_reconfirm_the_current_primary_side(self):
+        result = evaluate_primary_fast_reversal_60bar(
+            "BULLISH",
+            "BULLISH",
+            fast_evaluation=self._fast_evaluation(),
+            price_breakout_60bar=True,
+            ema520_aligned=True,
+            bos_status="CONFIRMED",
+            bos_event_type="BULLISH_BOS",
+            bos_direction="BULLISH",
+            bos_new_event=True,
+        )
+        self.assertFalse(result["candidate_ready"])
+        self.assertFalse(result["allowed"])
+
+
+class TestPrimaryFastReversalCandidateLatch(unittest.TestCase):
+    def test_candidate_waits_for_bos_and_expires_after_maximum_age(self):
+        created = update_primary_fast_reversal_candidate(
+            {},
+            direction="BULLISH",
+            candidate_ready=True,
+            fast_evaluation={"mode": "FAST", "score": 9},
+            bar_key="bar-0",
+            max_age_bars=15,
+        )
+        self.assertTrue(created["started"])
+        self.assertTrue(created["active"])
+        self.assertEqual(created["age_bars"], 0)
+
+        state = created["state"]
+        for index in range(1, 16):
+            updated = update_primary_fast_reversal_candidate(
+                state,
+                direction="NEUTRAL",
+                candidate_ready=False,
+                bar_key=f"bar-{index}",
+                max_age_bars=15,
+            )
+            state = updated["state"]
+            self.assertTrue(updated["active"])
+            self.assertEqual(updated["age_bars"], index)
+
+        expired = update_primary_fast_reversal_candidate(
+            state,
+            direction="NEUTRAL",
+            candidate_ready=False,
+            bar_key="bar-16",
+            max_age_bars=15,
+        )
+        self.assertTrue(expired["expired"])
+        self.assertFalse(expired["active"])
+
+    def test_candidate_is_cleared_when_60bar_breakout_or_ema_alignment_fails(self):
+        created = update_primary_fast_reversal_candidate(
+            {},
+            direction="BULLISH",
+            candidate_ready=True,
+            fast_evaluation={"mode": "FAST", "score": 9},
+            bar_key="bar-0",
+        )
+        invalidated = update_primary_fast_reversal_candidate(
+            created["state"],
+            direction="BULLISH",
+            candidate_ready=False,
+            bar_key="bar-1",
+            candidate_invalidated=True,
+        )
+        self.assertTrue(invalidated["invalidated"])
+        self.assertFalse(invalidated["active"])
 
 
 class TestPrimaryDirectionSignalLatch(unittest.TestCase):
