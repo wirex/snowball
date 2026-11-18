@@ -325,9 +325,9 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
 
     if status_only:
         lines.append("• 방향 상태: 저장된 주 추세 방향 복원 (새 교차·신규 주문 신호 아님)")
-    elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith("PRIMARY_TREND_INITIALIZED_FROM_240BAR_") or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
+    elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith(("PRIMARY_TREND_INITIALIZED_FROM_180BAR_", "PRIMARY_TREND_INITIALIZED_FROM_240BAR_")) or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
         lines.append(
-            "• 방향 확정 근거: 240개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
+            "• 방향 확정 근거: 180개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
         )
     elif trigger.startswith("PRIMARY_TREND_PULLBACK_RECOVERED_"):
         lines.append(
@@ -489,7 +489,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     else:
         lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
-    lines.append("• 역할 구분: 240개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
+    lines.append("• 역할 구분: 180개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
     return lines
 
 
@@ -502,13 +502,13 @@ def update_primary_trend_state(
     ema20_current: object,
     short_slope_pct: object,
     bar_key: object,
-    lookback_bars: object = 240,
+    lookback_bars: object = 180,
     min_slope_pct: object = 0.30,
     break_buffer_pct: object = 0.10,
     confirm_bars: object = 3,
     fallback_direction: object = "BULLISH",
 ) -> dict:
-    """Maintain a persistent 4-hour primary trend with a confirmed range-break switch.
+    """Maintain a persistent 180-completed-1m-bar primary trend with a confirmed range-break switch.
 
     A short countertrend EMA turn cannot change the selected side. A bearish
     regime changes to bullish only after three distinct completed 1m closes
@@ -526,9 +526,9 @@ def update_primary_trend_state(
             return None
 
     try:
-        lookback = max(30, min(2000, int(lookback_bars or 240)))
+        lookback = max(30, min(2000, int(lookback_bars or 180)))
     except (TypeError, ValueError, OverflowError):
-        lookback = 240
+        lookback = 180
     try:
         min_slope = max(0.0, float(min_slope_pct or 0.30))
     except (TypeError, ValueError, OverflowError):
@@ -541,6 +541,19 @@ def update_primary_trend_state(
         required_bars = max(2, min(10, int(confirm_bars or 3)))
     except (TypeError, ValueError, OverflowError):
         required_bars = 3
+
+    # Candidate levels counted against a previous lookback window are not valid
+    # after the production range changes (e.g. 240 bars -> 180 bars).
+    try:
+        previous_lookback = int(current.get("lookback_bars") or lookback)
+    except (TypeError, ValueError, OverflowError):
+        previous_lookback = lookback
+    if previous_lookback != lookback:
+        current.update({
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "candidate_level": None,
+        })
 
     close_values = [
         number for number in (_number(value) for value in list(closes or []))
@@ -567,7 +580,7 @@ def update_primary_trend_state(
             fallback if fallback in _DIRECTIONS else "BULLISH"
         )
         was_unselected = stored_direction not in _DIRECTIONS
-        # Lock the chosen fallback while the 240-bar context warms up. Once
+        # Lock the chosen fallback while the 180-bar context warms up. Once
         # data is ready, the opposite side still needs a confirmed range break.
         current.update({
             "direction": selected,
