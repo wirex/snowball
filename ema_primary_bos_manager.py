@@ -529,13 +529,12 @@ def update_primary_trend_state(
     confirm_bars: object = 3,
     fallback_direction: object = "BULLISH",
 ) -> dict:
-    """Maintain a persistent 180-completed-1m-bar primary trend with a confirmed range-break switch.
+    """Track a rolling 180-completed-1m-bar trend as diagnostic context only.
 
-    A short countertrend EMA turn cannot change the selected side. A bearish
-    regime changes to bullish only after three distinct completed 1m closes
-    above the prior lookback high plus a buffer, with EMA5/EMA20 and short
-    slope aligned. The bullish-to-bearish rule is symmetric. The breakout
-    level is frozen while its three-bar confirmation is being counted.
+    The returned context state tracks the 180-bar EMA20 slope and confirmed
+    range break, but it does not select the final direction or ETF. Completed
+    EMA5/EMA20 remains the final direction authority; a context disagreement
+    must never veto or delay an EMA-confirmed direction change.
     """
     current = dict(state) if isinstance(state, dict) else {}
 
