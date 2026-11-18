@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.09
+# Version: 11.18.10
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,7 +460,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.09"
+VERSION = "11.18.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5568,6 +5568,41 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
     return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":limit_pct,"shutdown":TRADING_SHUTDOWN_TODAY}
 
 
+def _format_usa_gap_data_context():
+    """Show the last KIS sample as stale context, never as a live GAP quote."""
+    now_kst = _as_kst_datetime()
+    state_map = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
+    usa_state = state_map.get("USA") if isinstance(state_map, dict) else {}
+    usa_state = usa_state if isinstance(usa_state, dict) else {}
+    bar_key = str(usa_state.get("last_bar_key") or "").strip()
+    if bar_key:
+        try:
+            digits = re.sub(r"\D", "", bar_key)[:12]
+            bar_ny = datetime.strptime(digits, "%Y%m%d%H%M").replace(tzinfo=ZoneInfo("America/New_York"))
+            bar_kst = bar_ny.astimezone(ZoneInfo("Asia/Seoul"))
+            bar_text = "마지막 완료 KIS 1분봉=NY " + bar_ny.strftime("%Y-%m-%d %H:%M") + " / KST " + bar_kst.strftime("%Y-%m-%d %H:%M")
+        except (TypeError, ValueError, OverflowError):
+            bar_text = "마지막 완료 KIS 1분봉=" + bar_key + " (NY 기준 키)"
+    else:
+        bar_text = "마지막 완료 KIS 1분봉=확인 가능한 기록 없음"
+    quote = USA_LIVE_QUOTE.get(USA_LEV) or {}
+    try:
+        quote_price = float(quote.get("price") or 0.0)
+        quote_ts = float(quote.get("ts") or 0.0)
+    except (TypeError, ValueError):
+        quote_price, quote_ts = 0.0, 0.0
+    if quote_price > 0 and quote_ts > 0:
+        quote_kst = datetime.fromtimestamp(quote_ts, tz=ZoneInfo("Asia/Seoul"))
+        age_minutes = max(0.0, (now_kst.timestamp() - quote_ts) / 60.0)
+        quote_text = (
+            "마지막 KIS 조회가=$" + format(quote_price, ",.4f")
+            + " | 조회=" + quote_kst.strftime("%H:%M:%S") + " KST"
+            + " | 경과=" + format(age_minutes, ".1f") + "분 (실시간 아님)"
+        )
+    else:
+        quote_text = "마지막 KIS 조회가=미확인"
+    return bar_text + " | " + quote_text
+
 def fetch_current_price(ticker, mode="KOR"):
     headers = build_headers("FHKST01010100" if mode == "KOR" else "HHDFS00000300")
     if not headers:
@@ -5575,6 +5610,17 @@ def fetch_current_price(ticker, mode="KOR"):
 
     ticker_clean = str(ticker).upper().strip()
     if mode == "USA" and ticker_clean.isdigit():
+        return 0.0
+
+    usa_session = get_usa_session() if mode == "USA" else ""
+    if mode == "USA" and usa_session == "GAP":
+        log_event_keepalive(
+            "USA_GAP_QUOTE_UNAVAILABLE_" + ticker_clean,
+            "🕒 [USA GAP QUOTE] " + ticker_clean
+            + " | GAP 구간에는 새 KIS 실시간가를 조회하지 않음"
+            + " | " + _format_usa_gap_data_context(),
+            interval_sec=300,
+        )
         return 0.0
 
     if mode == "KOR":
@@ -5588,7 +5634,6 @@ def fetch_current_price(ticker, mode="KOR"):
         # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
         # (예: SOXL 151.45)가 현재가처럼 잘못 표시될 수 있었다.
         # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
-        usa_session = get_usa_session()
         if ticker_clean in ("SOXL", "SOXS"):
             excd = "BAA" if usa_session == "DAY" else "AMS"
         else:
@@ -15545,7 +15590,8 @@ def check_market_time():
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | 기본 AFTER 종료 후 DAY 시작 전 | 자동주문 중단"
+                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | "
+                + _format_usa_gap_data_context()
             )
             return False
 
@@ -21723,7 +21769,7 @@ def data_thread():
                             )
                         else:
                             _event_log_label = (
-                                "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
+                                "EMA_PRIMARY_DIRECTION" if _is_ema_primary_entry_event else
                                 "USA DAY SOX TREND PULLBACK" if _is_usa_day_sox_event else
                                 "5M BOS ENTRY" if _is_bos_entry_event else
                                 "GAINZALGO MAIN"
@@ -23400,6 +23446,7 @@ def data_thread():
                         f"{_timing_evidence_text}\n"
                         f"{_trade_reason_line}"
                         f"{_telegram_price_line}\n"
+                        "• 구분: EMA 방향 신호이며 실제 주문·체결과는 별도입니다.\n"
                         f"• 상태: {_trade_status}"
                     )
                     if startup_replay_signal:
