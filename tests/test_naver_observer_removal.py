@@ -23,8 +23,9 @@ class TestAutomaticNaverObserverRemoved(unittest.TestCase):
         self.assertNotIn("naver_signal_observer_thread", self.server_source)
         self.assertNotIn("NaverSignalObserver", self.server_source)
 
-    def test_manual_ai_naver_context_remains_available(self):
-        self.assertIn("def _fetch_naver_ai_briefing_for_manual_ai(", self.server_source)
+    def test_manual_ai_naver_context_is_removed(self):
+        self.assertNotIn("def _fetch_naver_ai_briefing_for_manual_ai(", self.server_source)
+        self.assertNotIn("_fetch_naver_ai_briefing_for_manual_ai(", self.server_source)
 
 
 if __name__ == "__main__":
