@@ -11,6 +11,7 @@ from ema_primary_bos_manager import (
     update_bullish_dead_cross_watch,
     resolve_trade_alert_previous_direction,
     classify_bos_ema_relation,
+    update_primary_trend_state,
 )
 
 
@@ -96,6 +97,134 @@ class TestAdaptiveFastReversal(unittest.TestCase):
             metrics_ready=True,
         )
         self.assertEqual(result["mode"], "FAST")
+
+
+
+
+class TestPrimaryTrendState(unittest.TestCase):
+    def _bearish_history(self):
+        closes = [130.0 - i for i in range(31)]
+        ema20 = [130.0 - i * 0.90 for i in range(31)]
+        return closes, ema20
+
+    def _bullish_history(self):
+        closes = [100.0 + i for i in range(31)]
+        ema20 = [100.0 + i * 0.90 for i in range(31)]
+        return closes, ema20
+
+    def test_initial_primary_trend_uses_240_bar_slope_not_short_ema(self):
+        closes, ema20 = self._bearish_history()
+        result = update_primary_trend_state(
+            {},
+            closes,
+            ema20,
+            ema5_current=99.0,
+            ema20_current=99.5,
+            short_slope_pct=-0.10,
+            bar_key="202611180900",
+            lookback_bars=30,
+            min_slope_pct=0.30,
+            fallback_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["initialized"])
+        self.assertFalse(result["switched"])
+
+    def test_short_bullish_bounce_does_not_change_bearish_primary_trend(self):
+        closes, ema20 = self._bearish_history()
+        seeded = update_primary_trend_state(
+            {}, closes, ema20,
+            ema5_current=99.0, ema20_current=99.5,
+            short_slope_pct=-0.10, bar_key="bar-0",
+            lookback_bars=30, min_slope_pct=0.30,
+        )
+        bounce_closes = closes[1:] + [105.0]
+        bounce_ema = ema20[1:] + [104.8]
+        result = update_primary_trend_state(
+            seeded["state"], bounce_closes, bounce_ema,
+            ema5_current=105.1, ema20_current=104.8,
+            short_slope_pct=0.10, bar_key="bar-1",
+            lookback_bars=30, min_slope_pct=0.30,
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["switched"])
+        self.assertIn("HOLD_BEARISH_PULLBACK", result["reason"])
+
+    def test_bearish_to_bullish_requires_three_distinct_breakout_closes(self):
+        closes, ema20 = self._bearish_history()
+        state = update_primary_trend_state(
+            {}, closes, ema20,
+            ema5_current=99.0, ema20_current=99.5,
+            short_slope_pct=-0.10, bar_key="bar-0",
+            lookback_bars=30, min_slope_pct=0.30,
+        )["state"]
+        for index, close in enumerate((131.0, 131.5), start=1):
+            closes = closes[1:] + [close]
+            ema20 = ema20[1:] + [close - 0.2]
+            result = update_primary_trend_state(
+                state, closes, ema20,
+                ema5_current=close + 0.1, ema20_current=close - 0.2,
+                short_slope_pct=0.10, bar_key=f"bar-{index}",
+                lookback_bars=30, min_slope_pct=0.30,
+                break_buffer_pct=0.10, confirm_bars=3,
+            )
+            state = result["state"]
+            self.assertEqual(result["direction"], "BEARISH")
+            self.assertFalse(result["switched"])
+
+        # Polling the same completed candle again must not count twice.
+        duplicate = update_primary_trend_state(
+            state, closes, ema20,
+            ema5_current=131.6, ema20_current=131.3,
+            short_slope_pct=0.10, bar_key="bar-2",
+            lookback_bars=30, min_slope_pct=0.30,
+            break_buffer_pct=0.10, confirm_bars=3,
+        )
+        self.assertEqual(duplicate["candidate_count"], 2)
+        self.assertFalse(duplicate["switched"])
+
+        closes = closes[1:] + [132.0]
+        ema20 = ema20[1:] + [131.8]
+        final = update_primary_trend_state(
+            state, closes, ema20,
+            ema5_current=132.1, ema20_current=131.8,
+            short_slope_pct=0.10, bar_key="bar-3",
+            lookback_bars=30, min_slope_pct=0.30,
+            break_buffer_pct=0.10, confirm_bars=3,
+        )
+        self.assertEqual(final["direction"], "BULLISH")
+        self.assertTrue(final["switched"])
+
+    def test_short_bearish_dip_does_not_change_bullish_primary_trend(self):
+        closes, ema20 = self._bullish_history()
+        seeded = update_primary_trend_state(
+            {}, closes, ema20,
+            ema5_current=130.0, ema20_current=129.5,
+            short_slope_pct=0.10, bar_key="bar-0",
+            lookback_bars=30, min_slope_pct=0.30,
+        )
+        dip_closes = closes[1:] + [125.0]
+        dip_ema = ema20[1:] + [125.2]
+        result = update_primary_trend_state(
+            seeded["state"], dip_closes, dip_ema,
+            ema5_current=124.9, ema20_current=125.2,
+            short_slope_pct=-0.10, bar_key="bar-1",
+            lookback_bars=30, min_slope_pct=0.30,
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["switched"])
+        self.assertIn("HOLD_BULLISH_PULLBACK", result["reason"])
+
+    def test_insufficient_history_uses_one_fallback_side(self):
+        result = update_primary_trend_state(
+            {}, [100.0] * 20, [100.0] * 20,
+            ema5_current=100.0, ema20_current=100.0,
+            short_slope_pct=0.0, bar_key="warmup",
+            lookback_bars=30, fallback_direction="NEUTRAL",
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "PRIMARY_TREND_WARMUP_HOLD")
 
 
 class TestCountertrendStructureContext(unittest.TestCase):
