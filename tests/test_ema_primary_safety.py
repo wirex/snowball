@@ -91,15 +91,17 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("SWING_3VOTE_BULLISH", source)
         self.assertIn("SWING_3VOTE_BEARISH", source)
 
-    def test_midterm_reversal_hold_is_30_minutes_with_fast_bypass(self):
+    def test_180bar_primary_trend_replaces_the_retired_30minute_hold(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         source = ast.get_source_segment(self.source, ema)
-        self.assertIn('LIVE_CONFIG.get("EMA520_MIN_DIRECTION_HOLD_MINUTES", 30)', source)
-        self.assertIn("EMA520_MIN_DIRECTION_HOLD_WAIT", source)
-        self.assertIn("adaptive_fast_reversal_approved", source)
-        self.assertIn("usa_bearish_fast_confirmed", source)
-        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 30', self.source)
-        self.assertIn('"CHOP_BREAKER_WINDOW_MINUTES": 60', self.source)
+        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 0', self.source)
+        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 180', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_LOOKBACK_BARS": 60', self.source)
+        self.assertIn('"PRIMARY_TREND_FAST_CANDIDATE_MAX_AGE_BARS": 15', self.source)
+        self.assertIn("evaluate_primary_fast_reversal_60bar(", source)
+        self.assertIn('bos_status=bos_5m.get("status", "WAIT")', source)
+        self.assertIn('bos_new_event=bool(bos_5m.get("new_event", False))', source)
+        self.assertIn("PRIMARY_TREND_FAST_60BAR_CONFIRMED", source)
 
     def test_saved_engine_state_restore_defines_ai_direction_before_restoring(self):
         restore = _function(self.tree, "apply_saved_engine_state")
@@ -254,8 +256,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
         self.assertIn("execute_decision(", self.source)
         self.assertIn("exit_only=True,", self.source)
-        self.assertIn('VERSION = "11.18.11"', self.source)
-        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.17"', self.source)
+        self.assertIn("# Version: 11.18.17", self.source.splitlines()[:10])
         pending_notice_start = execute_source.index(
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
