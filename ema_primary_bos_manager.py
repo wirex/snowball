@@ -311,7 +311,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     if ema_parts:
         lines.append("• EMA 상태: " + " | ".join(ema_parts))
 
-    if not status_only:
+    if not status_only and not trigger.startswith("PRIMARY_TREND_"):
         adaptive_mode = str(result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE").upper().strip()
         adaptive_score = _number("EMA520_ADAPTIVE_FAST_SCORE")
         score_threshold = _number("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD")
