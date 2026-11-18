@@ -12,6 +12,7 @@ from ema_primary_bos_manager import (
     resolve_trade_alert_previous_direction,
     classify_bos_ema_relation,
     update_primary_trend_state,
+    update_primary_direction_signal_latch,
 )
 
 
@@ -251,6 +252,65 @@ class TestPrimaryTrendState(unittest.TestCase):
         self.assertFalse(result["switched"])
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["candidate_count"], 1)
+
+
+
+class TestPrimaryDirectionSignalLatch(unittest.TestCase):
+    def test_first_same_direction_reentry_is_allowed_but_repeats_are_suppressed(self):
+        first = update_primary_direction_signal_latch(
+            {},
+            "BULLISH",
+            signal_candidate=True,
+            new_primary_regime=True,
+        )
+        self.assertTrue(first["emit"])
+        self.assertTrue(first["state"]["direction_signal_emitted"])
+
+        second = update_primary_direction_signal_latch(
+            first["state"],
+            "BULLISH",
+            signal_candidate=True,
+        )
+        third = update_primary_direction_signal_latch(
+            second["state"],
+            "BULLISH",
+            signal_candidate=True,
+        )
+        self.assertFalse(second["emit"])
+        self.assertFalse(third["emit"])
+        self.assertEqual(third["state"]["direction_signal_latch_direction"], "BULLISH")
+
+    def test_existing_primary_regime_without_latch_does_not_replay_signal_after_upgrade(self):
+        result = update_primary_direction_signal_latch(
+            {"direction": "BULLISH"},
+            "BULLISH",
+            signal_candidate=True,
+            new_primary_regime=False,
+        )
+        self.assertFalse(result["emit"])
+        self.assertTrue(result["state"]["direction_signal_emitted"])
+
+    def test_confirmed_primary_direction_change_resets_latch_once(self):
+        bullish = update_primary_direction_signal_latch(
+            {},
+            "BULLISH",
+            signal_candidate=True,
+            new_primary_regime=True,
+        )
+        bearish = update_primary_direction_signal_latch(
+            bullish["state"],
+            "BEARISH",
+            signal_candidate=True,
+            new_primary_regime=True,
+        )
+        duplicate_bearish = update_primary_direction_signal_latch(
+            bearish["state"],
+            "BEARISH",
+            signal_candidate=True,
+            new_primary_regime=False,
+        )
+        self.assertTrue(bearish["emit"])
+        self.assertFalse(duplicate_bearish["emit"])
 
 
 class TestCountertrendStructureContext(unittest.TestCase):
