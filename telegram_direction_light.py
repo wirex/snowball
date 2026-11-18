@@ -168,26 +168,20 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # Active rapid-move alerts use the second light for the shock direction.
     # Always show both lights, even when market and shock directions match.
     rapid_guard_header_one = re.match(
-        r"^(?P<rapid>🟢|🔴)[ \t]+\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b",
+        r"^(?P<rapid>🟢|🔴)[ \t]+(?P<body>\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b.*)$",
         first_line,
     )
     if rapid_guard_header_one:
-        lines[0] = (
-            f"{icon} {rapid_guard_header_one.group('rapid')} "
-            f"{first_line[rapid_guard_header_one.end():].lstrip()}"
-        )
+        lines[0] = f"{icon} {rapid_guard_header_one.group('rapid')} {rapid_guard_header_one.group('body')}"
         return "\n".join(lines)
 
     rapid_guard_header_two = re.match(
         r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+"
-        r"\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b",
+        r"(?P<body>\[RAPID MOVE GUARD\][ \t]*(?:USA|KOR)\b.*)$",
         first_line,
     )
     if rapid_guard_header_two:
-        lines[0] = (
-            f"{icon} {rapid_guard_header_two.group('rapid')} "
-            f"{first_line[rapid_guard_header_two.end():].lstrip()}"
-        )
+        lines[0] = f"{icon} {rapid_guard_header_two.group('rapid')} {rapid_guard_header_two.group('body')}"
         return "\n".join(lines)
 
     # EMA candidate lifecycle: active candidates keep their green/red candidate light.
