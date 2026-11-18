@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.12** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. A symmetric 3-vote 5-minute swing calculation is retained as observation-only context: it reports structural agreement or conflict but never blocks, delays, or replaces an EMA-confirmed direction. Ordinary opposite EMA reversals require a 30-minute minimum hold from the previous confirmed direction; a separately qualified FAST reversal bypasses that hold. KOR and USA share this policy. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the `/ai` command have been removed. KOR and USA trade decisions rely on the actual traded ETF KIS bars and the shared EMA / structure engine. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.18.13** (the VERSION variable in server.py). KOR and USA select one ETF side from a persistent primary trend measured over 240 completed KIS 1-minute bars. The primary side is not changed by a short countertrend EMA move: in a bearish regime the system keeps SOXS selected through a short rally, and in a bullish regime it keeps SOXL selected through a short dip. A switch requires a break of the prior 240-bar high/low with three distinct completed 1-minute closes and EMA5/EMA20 alignment. When a pullback ends and EMA5/EMA20 realigns with the same primary trend, that creates a same-side re-entry timing event rather than an opposite-ETF switch. With insufficient history, the prior selected side is retained; without a prior side, SOXL/BULLISH is the single default selection. The 5-minute three-vote swing calculation remains observation-only. A countertrend 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS can request exit-only liquidation of strategy-managed holdings but never buys the opposite ETF. Daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the /ai command have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,20 +27,25 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.12
+## Current Trading Engine — Version 11.18.13
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
-The production direction authority is EMA5/EMA20 calculated from completed KIS 1-minute candles for both KOR and USA. A confirmed EMA direction controls the final BULLISH/BEARISH direction and the live entry path. The 5-minute three-vote swing result is observation-only and cannot veto an EMA change. The separate 5-minute structure layer has two risk roles: CHoCH is an early warning only; a fresh, latest, confirmed countertrend BOS can request an exit-only liquidation of strategy-managed positions. Neither event replaces EMA as the final direction authority.
+The production ETF-selection authority is a persistent primary trend calculated from 240 completed KIS 1-minute bars for both KOR and USA. EMA5/EMA20 on the latest completed 1-minute bars is used for entry timing and same-side re-entry, not for switching into the opposite ETF on a short countertrend move. The 5-minute three-vote swing result remains observation-only. The separate 5-minute structure layer has two risk roles: CHoCH is an early warning only; a fresh, latest, confirmed countertrend BOS can request an exit-only liquidation of strategy-managed positions. Neither structure event selects the opposite ETF.
 
-- **Direction authority:** `EMA520_CROSS_1M` owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the direction shown in Telegram and Google Sheets. A 5-minute 3-vote disagreement is logged as context only and cannot cancel an EMA-confirmed transition.
-- **Mid-term reversal control:** ordinary opposite-direction changes are held until 30 minutes have elapsed since the last confirmed direction. A separately qualified FAST reversal bypasses this hold. Two actionable direction switches inside the 60-minute chop window pause new entries for the rest of that market day; existing exits and stop protection remain separate.
+- **Primary ETF selection:** the 240-bar primary trend owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the selected SOXL/SOXS side shown in Telegram and Google Sheets. The initial side uses the 240-bar EMA20 slope; if the slope is flat, the previous selected side is retained, or SOXL/BULLISH is used when no prior side exists.
+- **Countertrend pullbacks:** while the primary trend is BEARISH, a short-term bullish EMA move does not select SOXL; SOXS remains the selected side until the primary trend is reversed. The bullish-trend / bearish-pullback rule is symmetric.
+- **Confirmed trend switch:** a bearish-to-bullish switch requires a close above the prior 240-bar high plus the configured buffer, EMA5/EMA20 alignment, positive short EMA20 slope, and 3 distinct completed 1-minute closes. A bullish-to-bearish switch requires the symmetric 240-bar low breakdown. A short-term FAST signal cannot bypass this primary-trend gate.
+- **Same-side re-entry:** after a pullback, a completed EMA5/EMA20 return to the existing primary direction can create a new entry timing event for the same ETF. It does not switch to the opposite ETF.
+- **Direction diagnostics:** `EMA520_RAW_DIRECTION` records the short-term EMA state; `PRIMARY_TREND_DIRECTION` records the selected side; `EMA520_ACTIONABLE_DIRECTION_CHANGED` identifies events permitted to reach the order path. Raw EMA flips remain available to the 10-minute whipsaw guard.
+- **5-minute context:** a 5-minute 3-vote disagreement is logged as observation-only and cannot independently switch the selected ETF.
+- **Whipsaw control:** the persistent 240-bar primary trend prevents short countertrend EMA moves from changing the ETF side. Raw EMA flips continue to feed the existing 10-minute whipsaw protection; repeated flips remain a separate entry-protection event.
 - **Common KIS data source:** the main loop passes the same KIS 1-minute instrument bars into EMA calculation and the 5-minute BOS/CHoCH structure observer. The 5-minute structure is built only from completed bars.
 - **CHoCH warning:** a fresh countertrend 5-minute CHoCH is reported as an early warning. It does not sell, change the EMA final direction, or block an independent confirmed EMA transition.
 - **Opposite BOS exit-only:** a fresh, latest, completed 5-minute BOS confirmed opposite to the active EMA final direction triggers full liquidation of unprotected strategy-managed holdings. The exit path never changes the EMA final direction and never buys the opposite ETF in the same cycle.
 - **Manual-position protection:** symbols in `MANUAL_PROTECTED_TICKERS` are excluded from automatic BOS exits and automatic direction-switch sells. Since KIS reports a combined symbol balance rather than separate strategy/manual lots, the whole protected symbol is skipped rather than risking a manual holding.
 - **Order reliability:** the exit uses the existing KIS sell-order, delayed fill lookup, and fresh-balance verification path. Unresolved pending sell orders are not re-submitted; failed/remaining exits stay queued for a later permitted sell session. AUTO OFF and session-time gates still prevent real orders.
-- **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. A BOS exit is exit-only; re-entry remains locked until a later opposite EMA direction is confirmed.
+- **No opposite-side switch on a pullback:** repeated short-term EMA turns against the primary trend do not create opposite ETF buys. A same-side re-entry is allowed only when EMA5/EMA20 realigns with the selected primary trend; a primary-side switch is allowed only after the 240-bar range-break confirmation. A BOS exit remains exit-only.
 - **Readable QUANT diagnostics:** direction, reason, EMA520 direction, 5-minute BOS direction, their relationship, and structure details are logged on separate labeled lines. This formatting is confined to the QUANT diagnostic log; the shared trade-alert `REASON` remains compact.
 - **Observation-only whipsaw label:** when a whipsaw candidate is blocked by the EMA reversal guard, the runtime may label the Google Sheets `MARKET_TYPE` as `EMA520_WHIPSAW_OBS` to distinguish it from the active execution engine without creating an order path.
 - **Market-state isolation and two-day retention:** KOR and USA maintain independent two-calendar-day engine-reset clocks. Intermediate market dates restore the prior confirmed direction and EMA/structure state without resetting the other market. Daily risk counters, equity baselines, close flags and liquidation remain daily; explicit market `/reset` commands remain immediate.
@@ -54,8 +59,18 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.12**
+**11.18.13**
 
+
+### Primary trend ETF selection and same-side re-entry — Version 11.18.13
+
+KOR and USA now maintain an independent primary ETF side from 240 completed 1-minute bars. The long lookback EMA20 slope determines the initial side; if the available history is insufficient, the previous selected side is retained, and SOXL/BULLISH is the single default when no prior side exists.
+
+A countertrend 1-minute EMA5/EMA20 move is treated as a pullback, not an ETF switch. A bearish primary regime keeps SOXS selected through short rallies; a bullish primary regime keeps SOXL selected through short dips. The opposite side is released only after the prior 240-bar high/low is broken with the configured buffer, EMA5/EMA20 and short-slope alignment, and three distinct completed 1-minute closes.
+
+When the short EMA returns to the existing primary direction after a pullback, it may create a same-side re-entry timing event. It does not select the opposite ETF. Raw EMA changes remain available to the 10-minute whipsaw guard, while only primary switches and same-side re-entry events reach the order decision path. The previous 30-minute raw EMA direction hold is disabled because the primary trend gate now provides the higher-level switch control.
+
+The primary trend state is saved independently for KOR and USA and restored across the existing two-calendar-day engine-state window. Manual and scheduled full resets clear only the target market's primary trend state.
 
 ### Two-calendar-day engine-state retention — Version 11.18.12
 
