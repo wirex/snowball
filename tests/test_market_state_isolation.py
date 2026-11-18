@@ -33,6 +33,8 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertIn("finally:", wrapper)
         self.assertIn("LIVE_CONFIG[key] = value", wrapper)
         self.assertIn("LIVE_CONFIG.pop(key, None)", wrapper)
+        self.assertNotIn("_USA_ST_CANDIDATE", wrapper)
+
 
     def test_session_reset_runs_inside_target_market_context(self):
         reset = self.functions["reset_engine_session"]
@@ -61,10 +63,12 @@ class MarketStateIsolationTests(unittest.TestCase):
         reset = self.functions["reset_market_signal_state"]
         self.assertIn('"FINAL_SIGNAL_DIRECTION"', reset)
         self.assertIn('"TREND_DIRECTION"', reset)
+        self.assertNotIn('"_USA_ST_CANDIDATE"', reset)
+
 
     def test_source_version_is_11_18_10(self):
-        self.assertIn('VERSION = "11.18.10"', self.source)
-        self.assertIn("# Version: 11.18.10", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.11"', self.source)
+        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
