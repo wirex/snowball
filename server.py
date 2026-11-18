@@ -23176,7 +23176,8 @@ def data_thread():
                     + "\n"
                 )
                 _direction_engine_label = (
-                    f"EMA5/EMA20 완료 1분봉 | BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
+                    f"EMA5/EMA20 완료 1분봉 최종 방향 | 180봉 추세=참고 | "
+                    f"BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
                 )
                 _price_action_detail = (
                     f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
