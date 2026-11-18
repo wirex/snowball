@@ -91,14 +91,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("SWING_3VOTE_BULLISH", source)
         self.assertIn("SWING_3VOTE_BEARISH", source)
 
-    def test_midterm_reversal_hold_is_30_minutes_with_fast_bypass(self):
+    def test_fixed_direction_hold_is_disabled_and_adaptive_confirmation_remains(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         source = ast.get_source_segment(self.source, ema)
-        self.assertIn('LIVE_CONFIG.get("EMA520_MIN_DIRECTION_HOLD_MINUTES", 30)', source)
-        self.assertIn("EMA520_MIN_DIRECTION_HOLD_WAIT", source)
+        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 0', self.source)
         self.assertIn("adaptive_fast_reversal_approved", source)
         self.assertIn("usa_bearish_fast_confirmed", source)
-        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 30', self.source)
         self.assertIn('"CHOP_BREAKER_WINDOW_MINUTES": 60', self.source)
 
     def test_saved_engine_state_restore_defines_ai_direction_before_restoring(self):
@@ -254,8 +252,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
         self.assertIn("execute_decision(", self.source)
         self.assertIn("exit_only=True,", self.source)
-        self.assertIn('VERSION = "11.18.11"', self.source)
-        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
+        version_line = next(
+            line for line in self.source.splitlines()
+            if line.startswith("VERSION = ")
+        )
+        current_version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {current_version}", self.source.splitlines()[:10])
         pending_notice_start = execute_source.index(
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
