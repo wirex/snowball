@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.12
+# Version: 11.18.13
+# 11.18.13: Select one ETF from a persistent 240-bar primary trend; countertrend EMA moves become pullback observation, not switches.
 # 11.18.12: Carry KOR/USA direction, EMA, and structure state across sessions; full engine reset every two market dates.
 # 11.18.11: Keep target-market-only legacy candidate latches out of shared runtime snapshots during market reset.
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
@@ -573,7 +574,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -908,6 +909,11 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
+    # 11.18.13: Primary ETF side follows a persistent 4-hour completed-1m trend.
+    "PRIMARY_TREND_LOOKBACK_BARS": 240,
+    "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
+    "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
+    "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
     # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
     "EMA520_MIN_GAP_PCT": 0.0,
     "EMA520_FAST_MIN_GAP_PCT": 0.0,
@@ -3756,6 +3762,11 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
+    _primary_trend_states = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
+    if not isinstance(_primary_trend_states, dict):
+        _primary_trend_states = {}
+    _primary_trend_states.pop(mode, None)
+    LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_states
     LIVE_CONFIG["AI_TREND_DIRECTION"] = "NEUTRAL"
     _set_ai_final_direction("NEUTRAL")
     LIVE_CONFIG["PENDING_SIGNAL"] = None
@@ -6695,6 +6706,10 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
                 ),
+                "PRIMARY_TREND_STATE": dict(
+                    ((LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_PRIMARY_TREND_STATE"), dict) else {}
+                ),
                 "SWING_BOS_5M_STATE": dict(
                     ((LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE"), dict) else {}
@@ -6908,6 +6923,17 @@ def apply_saved_engine_state(current_mode: str) -> str:
                         _warning_history["last_direction"] = _warning_direction
                         _warning_history["last_session_date"] = _warning_date
                         _warning_history["last_confirmed_direction"] = _warning_trend
+
+        # 11.18.13: Restore the selected primary ETF trend for up to the two-day engine window.
+        _saved_primary_trend = saved.get("PRIMARY_TREND_STATE")
+        _primary_trend_map = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
+        if not isinstance(_primary_trend_map, dict):
+            _primary_trend_map = {}
+        if isinstance(_saved_primary_trend, dict) and str(_saved_primary_trend.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
+            _primary_trend_map[mode] = dict(_saved_primary_trend)
+        else:
+            _primary_trend_map.pop(mode, None)
+        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
 
         # 10.24.01: Restore same-trading-day chop lock and recent transition timestamps after restart.
         _saved_chop_state = saved.get("CHOP_BREAKER_STATE")
