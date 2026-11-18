@@ -25,8 +25,8 @@ class K200FFeatureRemovalTests(unittest.TestCase):
         self.assertNotIn("_kor_k200_momentum_windows(", self.source)
 
     def test_source_version_is_11_18_10(self):
-        self.assertIn('VERSION = "11.18.10"', self.source)
-        self.assertIn("# Version: 11.18.10", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.11"', self.source)
+        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
