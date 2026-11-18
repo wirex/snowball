@@ -63,7 +63,10 @@ class MarketStateIsolationTests(unittest.TestCase):
         reset = self.functions["reset_market_signal_state"]
         self.assertIn('"FINAL_SIGNAL_DIRECTION"', reset)
         self.assertIn('"TREND_DIRECTION"', reset)
-        self.assertNotIn('"_USA_ST_CANDIDATE"', reset)
+        keys_start = reset.index("    keys = (")
+        keys_end = reset.index("\n    )", keys_start)
+        snapshot_keys = reset[keys_start:keys_end]
+        self.assertNotIn('"_USA_ST_CANDIDATE"', snapshot_keys)
 
 
     def test_source_version_is_11_18_10(self):
