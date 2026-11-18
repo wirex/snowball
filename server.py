@@ -15376,7 +15376,7 @@ def _set_ai_final_direction(direction):
 def check_pre_market_time():
     """Handle KOR/USA market-holiday notices and once-per-session notice resets.
 
-    No premarket quote snapshots, Local AI analysis, or trade signals are generated here.
+    No premarket data snapshots or trade signals are generated here.
     """
     global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE
 
@@ -15385,8 +15385,7 @@ def check_pre_market_time():
     kst_time = now_kst.strftime("%H%M")
 
     # ★ 시장별 휴장일을 완전히 독립 처리한다.
-    #    KOR 휴장일이어도 USA가 정상 거래일이면 USA 장전 리포트/Local AI는 동작한다.
-    #    USA 휴장일이어도 KOR가 정상 거래일이면 KOR 장전 리포트/Local AI는 동작한다.
+    #    각 시장의 휴장일과 알림 상태만 독립적으로 처리한다.
     #    FORCE_TEST_MARKET=KOR/USA이면 기존 강제 테스트 동작을 유지한다.
     force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
     kor_trade_day, kor_trade_reason = is_trading_day(mode="KOR")
@@ -15413,12 +15412,12 @@ def check_pre_market_time():
     if current_market == "KOR" and not kor_trade_day:
         log_event_keepalive(
             "KOR_PREMARKET_HOLIDAY",
-            f"🛑 [KOR 장전] 오늘 장전 리포트/Local AI 실행 안 함 | {kor_trade_reason}"
+            f"🛑 [KOR 장전] 오늘 장전 알림 실행 안 함 | {kor_trade_reason}"
         )
     if current_market == "USA" and not usa_trade_day:
         log_event_keepalive(
             "USA_PREMARKET_HOLIDAY",
-            f"🛑 [USA 장전] 오늘 장전 리포트/Local AI 실행 안 함 | {usa_trade_reason}"
+            f"🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | {usa_trade_reason}"
         )
 
     # Reset each market's session-notification flags at that market's premarket boundary.
