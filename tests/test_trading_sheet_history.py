@@ -100,10 +100,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("generativelanguage", self.source)
         self.assertNotIn("def run_local_ai_brain", self.source)
         self.assertNotIn('elif cmd in ["/ai"]:', self.source)
-        self.assertRegex(
-            self.source,
-            re.compile(r'(?m)^VERSION = "\\d{2}\\.\\d{2}\\.\\d{2}"$'),
-        )
+        self.assertIn('VERSION = "11.18.10"', self.source)
 
     def test_local_ai_serialization_stack_is_removed(self):
         self.assertNotIn("LOCAL_AI_ANALYSIS_LOCK", self.source)
