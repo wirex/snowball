@@ -316,7 +316,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
         self.assertIn("반대 CHoCH=경고만", text)
         self.assertIn("반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음", text)
-        self.assertIn("완료 1분 EMA5/EMA20=최종 방향·진입 기준", text)
+        self.assertIn("240개 완료 1분봉 주 추세=최종 ETF 선택", text)
 
     def test_fast_hold_explains_missing_confirmation_conditions(self):
         lines = build_ema_telegram_evidence(
@@ -384,7 +384,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             status_only=True,
         )
         text = "\n".join(lines)
-        self.assertIn("저장된 당일 확정 방향 복원", text)
+        self.assertIn("저장된 주 추세 방향 복원", text)
         self.assertNotIn("FAST 승인", text)
         self.assertIn("신규 주문 신호 아님", text)
 
