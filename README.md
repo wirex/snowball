@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.14** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 240-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.18.15** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 240-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.14
+## Current Trading Engine — Version 11.18.15
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -36,7 +36,7 @@ The production ETF-selection authority is a persistent primary trend calculated 
 - **Primary ETF selection:** the 240-bar primary trend owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the selected SOXL/SOXS side shown in Telegram and Google Sheets. The initial side uses the 240-bar EMA20 slope; if the slope is flat, the previous selected side is retained, or SOXL/BULLISH is used when no prior side exists.
 - **Countertrend pullbacks:** while the primary trend is BEARISH, a short-term bullish EMA move does not select SOXL; SOXS remains the selected side until the primary trend is reversed. The bullish-trend / bearish-pullback rule is symmetric.
 - **Confirmed trend switch:** a bearish-to-bullish switch requires a close above the prior 240-bar high plus the configured buffer, EMA5/EMA20 alignment, positive short EMA20 slope, and 3 distinct completed 1-minute closes. A bullish-to-bearish switch requires the symmetric 240-bar low breakdown. After this primary trend confirms, the switch executor sells the old strategy ETF, verifies fills and fresh zero balance, then buys the target ETF; simultaneous strategy holdings are blocked. A short-term FAST signal cannot bypass this primary-trend gate.
-- **Same-side re-entry:** after a pullback, a completed EMA5/EMA20 return to the existing primary direction can create a new entry timing event for the same ETF. It does not switch to the opposite ETF.
+- **Same-side re-entry:** after a pullback, the first completed EMA5/EMA20 return to the existing primary direction may create one entry-timing event for the same ETF. Further same-direction realignments are suppressed for that primary-trend phase; the latch resets only when the confirmed 240-bar primary side changes.
 - **Direction diagnostics:** `EMA520_RAW_DIRECTION` records the short-term EMA state; `PRIMARY_TREND_DIRECTION` records the selected side; `EMA520_ACTIONABLE_DIRECTION_CHANGED` identifies events permitted to reach the order path. Raw EMA flips remain available to the 10-minute whipsaw guard.
 - **5-minute context:** a 5-minute 3-vote disagreement is logged as observation-only and cannot independently switch the selected ETF.
 - **Whipsaw control:** the persistent 240-bar primary trend prevents short countertrend EMA moves from changing the ETF side. Raw EMA flips continue to feed the existing 10-minute whipsaw protection; repeated flips remain a separate entry-protection event.
@@ -59,9 +59,9 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.14**
+**11.18.15**
 
-### Single-position verified switching and neutral hold — Version 11.18.14
+### Single-position verified switching and neutral hold — Version 11.18.15
 
 On a confirmed 240-bar primary-trend reversal, the engine executes one transaction sequence: sell the old strategy-managed ETF, verify the KIS sell fill, verify the fresh account balance is zero, then buy the newly selected ETF. It does not buy the opposite side while the old side remains, and it does not add to a target ETF already held. Manual-protected symbols are not automatically sold; if their residual balance remains on the opposite side, the new BUY is blocked.
 
@@ -114,3 +114,8 @@ During the USA KST 07:00–10:00 GAP, current-price requests no longer present a
 ### Target-market candidate reset preservation — Version 11.18.11
 
 The market-runtime isolation wrapper now snapshots only genuinely shared scalar state. USA-only legacy candidate latches are excluded from the shared snapshot and from the generic active-market restore list, so an USA session rollover or `/reset usa` performed while KOR is selected cannot accidentally restore the pre-reset USA candidate latch. KOR-only candidate state remains target-market-owned as well.
+
+
+### Same-direction signal deduplication — Version 11.18.15
+
+A persistent per-market latch allows at most one same-direction EMA pullback/re-entry signal during each 240-bar primary-trend phase. The first eligible EMA5/EMA20 recovery may be reported and passed to the existing entry path; later recoveries to that same primary side remain observation-only and do not create another Telegram \`[매매]\` alert, Google Sheets decision row, or duplicate re-entry action. A newly initialized primary regime or a confirmed 240-bar switch to the opposite side resets the latch and permits one signal for the new regime. Existing saved regimes without the latch are treated as already notified during migration, preventing an upgrade from replaying the same direction.
