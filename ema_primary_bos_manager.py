@@ -283,6 +283,164 @@ def evaluate_adaptive_fast_reversal(
 
 
 
+def evaluate_primary_fast_reversal_60bar(
+    current_direction: object,
+    candidate_direction: object,
+    *,
+    fast_evaluation: object,
+    price_breakout_60bar: object,
+    ema520_aligned: object,
+    bos_status: object = "WAIT",
+    bos_event_type: object = "NONE",
+    bos_direction: object = "NEUTRAL",
+    bos_new_event: object = False,
+    bos_price_action_override: object = False,
+    enabled: object = True,
+) -> dict:
+    """Require a 60-bar range break, approved 1m impulse/volume and fresh 5m BOS.
+
+    CHoCH and 1m price-action overrides are intentionally insufficient. The
+    candidate may be latched separately while waiting for the structural BOS.
+    """
+    active = _direction(current_direction)
+    target = _direction(candidate_direction)
+    fast = dict(fast_evaluation) if isinstance(fast_evaluation, dict) else {}
+    fast_mode = str(fast.get("mode") or "").upper().strip()
+    status = str(bos_status or "WAIT").upper().strip()
+    event_type = str(bos_event_type or "").upper().strip()
+    bos = _direction(bos_direction)
+
+    candidate_ready = bool(
+        enabled
+        and active in _DIRECTIONS
+        and target in _DIRECTIONS
+        and target != active
+        and fast_mode == "FAST"
+        and bool(price_breakout_60bar)
+        and bool(ema520_aligned)
+    )
+    confirmed_bos = bool(
+        status == "CONFIRMED"
+        and event_type in _BOS_TYPES
+        and bos == target
+        and bool(bos_new_event)
+        and not bool(bos_price_action_override)
+    )
+    allowed = bool(candidate_ready and confirmed_bos)
+    reasons = []
+    if candidate_ready:
+        reasons.append("60BAR_BREAKOUT_FAST_IMPULSE_VOLUME_EMA")
+    if confirmed_bos:
+        reasons.append("FRESH_CONFIRMED_5M_BOS")
+    if not candidate_ready:
+        reasons.append("FAST_CANDIDATE_GATE_NOT_MET")
+    elif not confirmed_bos:
+        reasons.append("WAITING_FOR_FRESH_5M_BOS")
+
+    return {
+        "allowed": allowed,
+        "candidate_ready": candidate_ready,
+        "current_direction": active,
+        "direction": target if allowed else "NEUTRAL",
+        "fast_mode": fast_mode,
+        "fast_score": fast.get("score"),
+        "bos_confirmed": confirmed_bos,
+        "bos_status": status,
+        "bos_event_type": event_type,
+        "bos_direction": bos,
+        "reasons": reasons,
+    }
+
+
+def update_primary_fast_reversal_candidate(
+    state: object,
+    *,
+    direction: object,
+    candidate_ready: object = False,
+    fast_evaluation: object = None,
+    bar_key: object = "",
+    candidate_invalidated: object = False,
+    max_age_bars: object = 15,
+) -> dict:
+    """Remember a qualified 1m fast reversal while awaiting a matching 5m BOS."""
+    current = dict(state) if isinstance(state, dict) else {}
+    target = _direction(direction)
+    key = str(bar_key or "").strip()
+    stored_direction = _direction(current.get("fast_reversal_candidate_direction"))
+    stored_eval = current.get("fast_reversal_candidate_fast_evaluation")
+    if not isinstance(stored_eval, dict):
+        stored_eval = {}
+
+    try:
+        age = max(0, int(current.get("fast_reversal_candidate_age_bars", 0) or 0))
+    except (TypeError, ValueError, OverflowError):
+        age = 0
+    try:
+        maximum_age = max(1, min(60, int(max_age_bars or 15)))
+    except (TypeError, ValueError, OverflowError):
+        maximum_age = 15
+
+    started = False
+    expired = False
+    invalidated = False
+    last_key = str(current.get("fast_reversal_candidate_last_bar_key") or "")
+    new_bar = bool(key and key != last_key)
+
+    def _clear_candidate():
+        current.pop("fast_reversal_candidate_direction", None)
+        current.pop("fast_reversal_candidate_age_bars", None)
+        current.pop("fast_reversal_candidate_bar_key", None)
+        current.pop("fast_reversal_candidate_last_bar_key", None)
+        current.pop("fast_reversal_candidate_fast_evaluation", None)
+
+    if stored_direction in _DIRECTIONS and bool(candidate_invalidated):
+        _clear_candidate()
+        stored_direction = "NEUTRAL"
+        stored_eval = {}
+        invalidated = True
+    elif stored_direction in _DIRECTIONS and new_bar:
+        age += 1
+        if age > maximum_age:
+            _clear_candidate()
+            stored_direction = "NEUTRAL"
+            stored_eval = {}
+            expired = True
+        else:
+            current["fast_reversal_candidate_age_bars"] = age
+            current["fast_reversal_candidate_last_bar_key"] = key
+
+    ready = bool(candidate_ready and target in _DIRECTIONS)
+    if ready and stored_direction != target:
+        _clear_candidate()
+        current.update({
+            "fast_reversal_candidate_direction": target,
+            "fast_reversal_candidate_age_bars": 0,
+            "fast_reversal_candidate_bar_key": key,
+            "fast_reversal_candidate_last_bar_key": key,
+            "fast_reversal_candidate_fast_evaluation": (
+                dict(fast_evaluation) if isinstance(fast_evaluation, dict) else {}
+            ),
+        })
+        stored_direction = target
+        stored_eval = current["fast_reversal_candidate_fast_evaluation"]
+        age = 0
+        started = True
+
+    return {
+        "state": current,
+        "direction": stored_direction,
+        "active": stored_direction in _DIRECTIONS,
+        "age_bars": age,
+        "max_age_bars": maximum_age,
+        "fast_evaluation": dict(stored_eval),
+        "started": started,
+        "expired": expired,
+        "invalidated": invalidated,
+        "new_bar": new_bar,
+    }
+
+
+
 
 def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     """Build concise, user-readable evidence for confirmed direction Telegram alerts."""
