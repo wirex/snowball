@@ -82,7 +82,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("EMA520 SWING 3-VOTE OBSERVE ONLY", source)
         self.assertIn("swing_vote_blocked = False", source)
         self.assertNotIn("EMA520_SWING_3VOTE_WAIT_", source)
-        self.assertNotIn('state["direction"] = previous_direction', source)
+        # The 30-minute hold may restore the previous direction; 3-vote itself may not.
+        vote_section_start = source.index("swing_vote_conflict = bool(")
+        vote_section_end = source.index("if new_bar and swing_vote_ready:", vote_section_start)
+        vote_section = source[vote_section_start:vote_section_end]
+        self.assertNotIn("if swing_vote_blocked:", vote_section)
+        self.assertNotIn("EMA520_SWING_3VOTE_WAIT_", source)
         self.assertIn("SWING_3VOTE_BULLISH", source)
         self.assertIn("SWING_3VOTE_BEARISH", source)
 
@@ -93,7 +98,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("EMA520_MIN_DIRECTION_HOLD_WAIT", source)
         self.assertIn("adaptive_fast_reversal_approved", source)
         self.assertIn("usa_bearish_fast_confirmed", source)
-        self.assertIn("EMA520_MIN_DIRECTION_HOLD_MINUTES\":30", source)
+        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 30', self.source)
         self.assertIn('"CHOP_BREAKER_WINDOW_MINUTES": 60', self.source)
 
     def test_saved_engine_state_restore_defines_ai_direction_before_restoring(self):
@@ -118,6 +123,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         source = ast.get_source_segment(self.source, premarket)
         self.assertNotIn("PREMARKET_HISTORY", source)
         self.assertNotIn("Local AI", source)
+        self.assertNotIn("장전 리포트", source)
 
     def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
