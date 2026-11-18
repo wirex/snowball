@@ -10122,11 +10122,16 @@ def _calculate_ema520_cross_1m(
         _primary_lookback = max(
             30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 240) or 240)
         )
-        _primary_fallback_direction = _dir(
-            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-            or LIVE_CONFIG.get("TREND_DIRECTION")
-            or _raw_ema_previous_direction
-        )
+        _primary_fallback_direction = "NEUTRAL"
+        for _primary_fallback_candidate in (
+            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"),
+            LIVE_CONFIG.get("TREND_DIRECTION"),
+            _raw_ema_previous_direction,
+        ):
+            _candidate_direction = _dir(_primary_fallback_candidate)
+            if _candidate_direction in ("BULLISH", "BEARISH"):
+                _primary_fallback_direction = _candidate_direction
+                break
         _primary_result = update_primary_trend_state(
             _primary_previous_state,
             list(closes.iloc[-(_primary_lookback + 1):]),
