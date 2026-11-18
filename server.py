@@ -10103,6 +10103,138 @@ def _calculate_ema520_cross_1m(
                     state["min_hold_notice_key"] = _min_hold_notice_key
             else:
                 state.pop("min_hold_notice_key", None)
+
+        # 11.18.13: Separate the 4-hour primary ETF trend from 1m pullback timing.
+        # The raw EMA state keeps observing short reversals for re-entry timing and
+        # whipsaw statistics, but it cannot change the selected ETF side against
+        # the persistent primary trend. The opposite side is released only after
+        # a 240-bar high/low break confirmed by three distinct completed 1m bars.
+        _raw_ema_direction = _dir(direction)
+        _raw_ema_previous_direction = _dir(previous_direction)
+        _raw_ema_direction_changed = bool(changed)
+        _primary_trend_map = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
+        if not isinstance(_primary_trend_map, dict):
+            _primary_trend_map = {}
+        _primary_previous_state = _primary_trend_map.get(mode)
+        if not isinstance(_primary_previous_state, dict):
+            _primary_previous_state = {}
+        _primary_lookback = max(
+            30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 240) or 240)
+        )
+        _primary_fallback_direction = _dir(
+            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            or LIVE_CONFIG.get("TREND_DIRECTION")
+            or _raw_ema_previous_direction
+        )
+        _primary_result = update_primary_trend_state(
+            _primary_previous_state,
+            list(closes.iloc[-(_primary_lookback + 1):]),
+            list(ema20.iloc[-(_primary_lookback + 1):]),
+            ema5_current=e5,
+            ema20_current=e20,
+            short_slope_pct=slope_pct,
+            bar_key=bar_key,
+            lookback_bars=_primary_lookback,
+            min_slope_pct=LIVE_CONFIG.get("PRIMARY_TREND_MIN_SLOPE_PCT", 0.30),
+            break_buffer_pct=LIVE_CONFIG.get("PRIMARY_TREND_BREAK_BUFFER_PCT", 0.10),
+            confirm_bars=LIVE_CONFIG.get("PRIMARY_TREND_BREAK_CONFIRM_BARS", 3),
+            fallback_direction=_primary_fallback_direction,
+        )
+        _primary_trend_state = dict(_primary_result.get("state") or {})
+        _primary_trend_map[mode] = _primary_trend_state
+        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
+
+        _primary_direction = _dir(_primary_result.get("direction"))
+        if _primary_direction not in ("BULLISH", "BEARISH"):
+            _primary_direction = (
+                _primary_fallback_direction
+                if _primary_fallback_direction in ("BULLISH", "BEARISH")
+                else "BULLISH"
+            )
+        _primary_previous_direction = _dir(
+            _primary_result.get("previous_direction")
+        )
+        if _primary_previous_direction not in ("BULLISH", "BEARISH"):
+            _primary_previous_direction = _primary_fallback_direction
+        if _primary_previous_direction not in ("BULLISH", "BEARISH"):
+            _primary_previous_direction = _raw_ema_previous_direction
+
+        _primary_initialized_flip = bool(
+            _primary_result.get("initialized", False)
+            and _primary_previous_direction in ("BULLISH", "BEARISH")
+            and _primary_direction != _primary_previous_direction
+        )
+        _primary_regime_breakout = bool(_primary_result.get("switched", False))
+        _primary_same_side_ema_resume = bool(
+            _raw_ema_direction_changed
+            and _raw_ema_direction in ("BULLISH", "BEARISH")
+            and _raw_ema_direction == _primary_direction
+            and _raw_ema_previous_direction != _primary_direction
+        )
+        _actionable_direction_changed = bool(
+            _primary_regime_breakout
+            or _primary_initialized_flip
+            or _primary_same_side_ema_resume
+        )
+
+        if _primary_regime_breakout:
+            trigger = str(_primary_result.get("reason") or "PRIMARY_TREND_BREAKOUT_CONFIRMED")
+        elif _primary_initialized_flip:
+            trigger = f"PRIMARY_TREND_INITIALIZED_FROM_240BAR_{_primary_direction}"
+        elif _primary_same_side_ema_resume:
+            trigger = f"PRIMARY_TREND_REENTRY_CONFIRMED_{_primary_direction}"
+        elif _raw_ema_direction != _primary_direction:
+            trigger = str(
+                _primary_result.get("reason")
+                or f"PRIMARY_TREND_HOLD_{_primary_direction}_COUNTERTREND_WAIT"
+            )
+        else:
+            trigger = str(_primary_result.get("reason") or f"PRIMARY_TREND_{_primary_direction}_HOLD")
+
+        # Output direction is always the selected primary trend. Keep raw EMA
+        # direction separately so a pullback can be observed and its return can
+        # create a same-side re-entry event without switching to the other ETF.
+        direction = _primary_direction
+        previous_direction = _primary_previous_direction
+        changed = _actionable_direction_changed
+
+        if new_bar and _primary_result.get("initialized"):
+            log_to_file(
+                f"🧭 [PRIMARY TREND INIT] {mode} direction={_primary_direction} "
+                f"| 240bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
+                f"| default/fallback={_primary_fallback_direction or 'SOXL/BULLISH'}"
+            )
+        if new_bar and _raw_ema_direction != _primary_direction:
+            log_to_file(
+                f"🛡️ [PRIMARY TREND HOLD] {mode} primary={_primary_direction} "
+                f"| short_EMA={_raw_ema_direction} | 선택 ETF 유지 "
+                f"| 240bar slope={_primary_result.get('trend_slope_pct')}% "
+                f"| prior_high={_primary_result.get('prior_high')} "
+                f"| prior_low={_primary_result.get('prior_low')} "
+                f"| {_primary_result.get('reason')}"
+            )
+        if new_bar and _primary_same_side_ema_resume:
+            log_to_file(
+                f"✅ [PRIMARY TREND RE-ENTRY] {mode} direction={_primary_direction} "
+                f"| short EMA가 주 추세 방향으로 재정렬 | bar={bar_key}"
+            )
+        if new_bar and _primary_regime_breakout:
+            log_to_file(
+                f"🔄 [PRIMARY TREND SWITCH] {mode} "
+                f"{_primary_previous_direction}→{_primary_direction} "
+                f"| 240bar range break + "
+                f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
+                f"| bar={bar_key}"
+            )
+        if _primary_result.get("initialized") or _primary_regime_breakout:
+            try:
+                save_engine_state()
+            except Exception as _primary_state_save_error:
+                log_to_file(
+                    f"⚠️ [PRIMARY TREND STATE SAVE] {mode} "
+                    f"{type(_primary_state_save_error).__name__}: {_primary_state_save_error}"
+                )
+
         if new_bar and swing_vote_ready:
             _vote_highs = bos_5m.get("SWING_3VOTE_HIGHS") or []
             _vote_anchor_type = str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or "N/A")
