@@ -48,6 +48,8 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", restore)
         self.assertIn("Continue the EMA crossover latch over the daily boundary", ema)
         self.assertIn("EMA520_CARRY_RESTORE", ema)
+        self.assertIn("_saved_anchor_age_days", restore)
+        self.assertIn("Carry close-change anchor", restore)
 
 
     def test_same_date_restart_does_not_clear_market_close_state(self):
