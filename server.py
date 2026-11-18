@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.16
+# Version: 11.18.17
+# 11.18.17: Add a 60-bar fast-reversal candidate latch; execute only after strong 1m impulse/volume, EMA5/20 alignment, 60-bar range break, and fresh 5m BOS.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
 # 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
 # 11.18.14: Neutral/unknown direction keeps the current position; confirmed primary reversals use verified single-ETF switching; 5m BOS remains exit-only risk management.
@@ -466,7 +467,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.16"
+VERSION = "11.18.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -577,7 +578,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, evaluate_primary_fast_reversal_60bar, update_primary_fast_reversal_candidate
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -918,6 +919,11 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
+    # 11.18.17: Strong countertrend reversal can pre-empt the 180-bar switch only after 60-bar breakout + 1m FAST + fresh 5m BOS.
+    "PRIMARY_TREND_FAST_REVERSAL_ENABLED": True,
+    "PRIMARY_TREND_FAST_LOOKBACK_BARS": 60,
+    "PRIMARY_TREND_FAST_BREAK_BUFFER_PCT": 0.05,
+    "PRIMARY_TREND_FAST_CANDIDATE_MAX_AGE_BARS": 15,
     # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
     "EMA520_MIN_GAP_PCT": 0.0,
     "EMA520_FAST_MIN_GAP_PCT": 0.0,
@@ -10179,6 +10185,392 @@ def _calculate_ema520_cross_1m(
         if _primary_previous_direction not in ("BULLISH", "BEARISH"):
             _primary_previous_direction = _raw_ema_previous_direction
 
+        # 11.18.17: A separate 60-bar fast-reversal path may replace the 180-bar
+        # primary side only after a strong completed-1m impulse/volume event,
+        # a 60-bar range break, aligned EMA5/EMA20, and a fresh confirmed 5m BOS.
+        # A qualified 1m impulse is latched for at most 15 completed 1m bars while
+        # waiting for the structural BOS. CHoCH and 1m price-action overrides
+        # never authorize this switch.
+        _primary_fast_60_lookback = max(
+            30, min(180, int(LIVE_CONFIG.get("PRIMARY_TREND_FAST_LOOKBACK_BARS", 60) or 60))
+        )
+        _primary_fast_60_buffer = max(
+            0.0, min(2.0, float(LIVE_CONFIG.get("PRIMARY_TREND_FAST_BREAK_BUFFER_PCT", 0.05) or 0.05))
+        )
+        _primary_fast_60_candidate_direction = "NEUTRAL"
+        for _fast_candidate in (
+            _raw_ema_direction,
+            _dir(pending),
+            _dir(cross),
+        ):
+            if (
+                _fast_candidate in ("BULLISH", "BEARISH")
+                and _fast_candidate != _primary_direction
+                and _fast_candidate == _dir(aligned)
+            ):
+                _primary_fast_60_candidate_direction = _fast_candidate
+                break
+
+        _stored_primary_fast_candidate = _dir(
+            _primary_trend_state.get("fast_reversal_candidate_direction")
+        )
+        _primary_fast_60_check_direction = (
+            _primary_fast_60_candidate_direction
+            if _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH")
+            else _stored_primary_fast_candidate
+        )
+        _primary_fast_60_prior_high = None
+        _primary_fast_60_prior_low = None
+        _primary_fast_60_price_breakout = False
+        _primary_fast_60_ema_aligned = False
+        _primary_fast_60_fast_eval = {
+            "mode": "FAST_BLOCKED",
+            "score": 0,
+            "required_bars": 3,
+            "metrics_ready": False,
+            "reasons": ["FAST_60BAR_METRICS_NOT_READY"],
+        }
+        _primary_fast_60_metrics_ready = False
+        _primary_fast_60_recent_flips = 0
+        _primary_fast_60_move_1m = None
+        _primary_fast_60_move_3m = None
+        _primary_fast_60_atr_pct = None
+        _primary_fast_60_rvol = None
+        _primary_fast_60_prior_5bar_breakout = False
+        _primary_fast_60_directional_bars = 0
+
+        if (
+            _primary_direction in ("BULLISH", "BEARISH")
+            and _primary_result.get("ready", False)
+            and _primary_fast_60_check_direction in ("BULLISH", "BEARISH")
+        ):
+            try:
+                _fast_high_col = next(
+                    (name for name in ("stck_hgpr", "high", "High") if name in frame.columns),
+                    None,
+                )
+                _fast_low_col = next(
+                    (name for name in ("stck_lwpr", "low", "Low") if name in frame.columns),
+                    None,
+                )
+                _fast_volume_col = next(
+                    (name for name in ("cntg_vol", "evol", "volume", "Volume") if name in frame.columns),
+                    None,
+                )
+                if _fast_high_col and _fast_low_col and len(closes) >= _primary_fast_60_lookback + 1:
+                    _fast_high_values = pd.to_numeric(
+                        frame[_fast_high_col], errors="coerce"
+                    ).reset_index(drop=True)
+                    _fast_low_values = pd.to_numeric(
+                        frame[_fast_low_col], errors="coerce"
+                    ).reset_index(drop=True)
+                    _fast_prior_high_series = _fast_high_values.iloc[
+                        -(_primary_fast_60_lookback + 1):-1
+                    ]
+                    _fast_prior_low_series = _fast_low_values.iloc[
+                        -(_primary_fast_60_lookback + 1):-1
+                    ]
+                    if not _fast_prior_high_series.empty and not _fast_prior_low_series.empty:
+                        _primary_fast_60_prior_high = float(_fast_prior_high_series.max())
+                        _primary_fast_60_prior_low = float(_fast_prior_low_series.min())
+                        if _primary_fast_60_check_direction == "BULLISH":
+                            _primary_fast_60_price_breakout = bool(
+                                close_now > _primary_fast_60_prior_high
+                                * (1.0 + _primary_fast_60_buffer / 100.0)
+                            )
+                            _primary_fast_60_ema_aligned = bool(
+                                e5 > e20 and e5 > e10 and close_now > e20
+                                and slope_pct >= 0.04
+                            )
+                        else:
+                            _primary_fast_60_price_breakout = bool(
+                                close_now < _primary_fast_60_prior_low
+                                * (1.0 - _primary_fast_60_buffer / 100.0)
+                            )
+                            _primary_fast_60_ema_aligned = bool(
+                                e5 < e20 and e5 < e10 and close_now < e20
+                                and slope_pct <= -0.04
+                            )
+
+                    # Re-evaluate price impulse and relative volume independently of
+                    # the legacy EMA "fast gap" flag. Missing OHLCV data fails closed.
+                    if _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH"):
+                        if len(closes) >= 4:
+                            if float(closes.iloc[-2]) > 0:
+                                _primary_fast_60_move_1m = (
+                                    float(closes.iloc[-1]) / float(closes.iloc[-2]) - 1.0
+                                ) * 100.0
+                            if float(closes.iloc[-4]) > 0:
+                                _primary_fast_60_move_3m = (
+                                    float(closes.iloc[-1]) / float(closes.iloc[-4]) - 1.0
+                                ) * 100.0
+
+                        if _fast_high_col and _fast_low_col:
+                            _fast_prior_close = closes.shift(1)
+                            _fast_true_range = pd.concat(
+                                [
+                                    _fast_high_values - _fast_low_values,
+                                    (_fast_high_values - _fast_prior_close).abs(),
+                                    (_fast_low_values - _fast_prior_close).abs(),
+                                ],
+                                axis=1,
+                            ).max(axis=1)
+                            _fast_atr_value = _fast_true_range.rolling(
+                                14, min_periods=14
+                            ).mean().iloc[-1]
+                            if pd.notna(_fast_atr_value) and close_now > 0:
+                                _primary_fast_60_atr_pct = (
+                                    float(_fast_atr_value) / close_now * 100.0
+                                )
+
+                            if len(_fast_high_values) >= 6 and len(_fast_low_values) >= 6:
+                                _fast_5bar_high = _fast_high_values.iloc[-6:-1].max()
+                                _fast_5bar_low = _fast_low_values.iloc[-6:-1].min()
+                                if (
+                                    pd.notna(_fast_5bar_high)
+                                    and pd.notna(_fast_5bar_low)
+                                ):
+                                    _primary_fast_60_prior_5bar_breakout = bool(
+                                        close_now > float(_fast_5bar_high)
+                                        if _primary_fast_60_candidate_direction == "BULLISH"
+                                        else close_now < float(_fast_5bar_low)
+                                    )
+
+                        if _fast_volume_col:
+                            _fast_volume_values = pd.to_numeric(
+                                frame[_fast_volume_col], errors="coerce"
+                            ).reset_index(drop=True)
+                            if len(_fast_volume_values) >= 21:
+                                _fast_base_volume = float(
+                                    _fast_volume_values.iloc[-21:-1].mean()
+                                )
+                                _fast_current_volume = float(_fast_volume_values.iloc[-1])
+                                if _fast_base_volume > 0 and _fast_current_volume > 0:
+                                    _primary_fast_60_rvol = (
+                                        _fast_current_volume / _fast_base_volume
+                                    )
+
+                        if len(closes) >= 4:
+                            _fast_direction_sign = (
+                                1.0 if _primary_fast_60_candidate_direction == "BULLISH" else -1.0
+                            )
+                            for _fast_idx in range(len(closes) - 3, len(closes)):
+                                _fast_bar_move = (
+                                    float(closes.iloc[_fast_idx])
+                                    - float(closes.iloc[_fast_idx - 1])
+                                )
+                                if _fast_bar_move * _fast_direction_sign > 0:
+                                    _primary_fast_60_directional_bars += 1
+
+                        # All comparisons are made after converting source bar keys to KST.
+                        _fast_source_tz = ZoneInfo(
+                            "America/New_York" if mode == "USA" else "Asia/Seoul"
+                        )
+                        _fast_current_digits = re.sub(r"\\D", "", str(bar_key))[:12]
+                        _fast_current_kst = None
+                        try:
+                            if len(_fast_current_digits) == 12:
+                                _fast_current_kst = datetime.strptime(
+                                    _fast_current_digits, "%Y%m%d%H%M"
+                                ).replace(tzinfo=_fast_source_tz).astimezone(
+                                    ZoneInfo("Asia/Seoul")
+                                )
+                        except (TypeError, ValueError, OverflowError):
+                            _fast_current_kst = None
+
+                        if _fast_current_kst is None:
+                            _primary_fast_60_recent_flips = 999
+                        else:
+                            _fast_flip_keys = list(state.get("confirmed_flip_history") or [])
+                            _fast_last_signal_key = str(
+                                state.get("last_signal_bar_key") or ""
+                            ).strip()
+                            if _fast_last_signal_key and _fast_last_signal_key != str(bar_key):
+                                _fast_flip_keys.append(_fast_last_signal_key)
+                            _fast_seen_flip_keys = set()
+                            _fast_chop_window = max(
+                                1,
+                                int(LIVE_CONFIG.get(
+                                    "EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10
+                                ) or 10),
+                            )
+                            for _fast_flip_key in _fast_flip_keys:
+                                _fast_flip_key = str(_fast_flip_key or "").strip()
+                                if (
+                                    not _fast_flip_key
+                                    or _fast_flip_key == str(bar_key)
+                                    or _fast_flip_key in _fast_seen_flip_keys
+                                ):
+                                    continue
+                                _fast_seen_flip_keys.add(_fast_flip_key)
+                                _fast_flip_digits = re.sub(r"\\D", "", _fast_flip_key)[:12]
+                                try:
+                                    if len(_fast_flip_digits) != 12:
+                                        continue
+                                    _fast_flip_kst = datetime.strptime(
+                                        _fast_flip_digits, "%Y%m%d%H%M"
+                                    ).replace(tzinfo=_fast_source_tz).astimezone(
+                                        ZoneInfo("Asia/Seoul")
+                                    )
+                                    _fast_flip_age = (
+                                        _fast_current_kst - _fast_flip_kst
+                                    ).total_seconds() / 60.0
+                                    if 0.0 <= _fast_flip_age <= _fast_chop_window:
+                                        _primary_fast_60_recent_flips += 1
+                                except (TypeError, ValueError, OverflowError):
+                                    _primary_fast_60_recent_flips = 999
+                                    break
+
+                        _primary_fast_60_metrics_ready = bool(
+                            _primary_fast_60_move_1m is not None
+                            and _primary_fast_60_move_3m is not None
+                            and _primary_fast_60_atr_pct is not None
+                            and _primary_fast_60_rvol is not None
+                            and _primary_fast_60_prior_5bar_breakout
+                            and _primary_fast_60_recent_flips < 999
+                        )
+                        _primary_fast_60_fast_eval = evaluate_adaptive_fast_reversal(
+                            _primary_fast_60_candidate_direction,
+                            move_1m_pct=_primary_fast_60_move_1m,
+                            move_3m_pct=_primary_fast_60_move_3m,
+                            atr_pct=_primary_fast_60_atr_pct,
+                            relative_volume=_primary_fast_60_rvol,
+                            ema20_slope_3_pct=slope_pct,
+                            ema20_slope_20_pct=ema20_trend_slope_pct,
+                            prior_5bar_breakout=_primary_fast_60_prior_5bar_breakout,
+                            ema510_aligned=(
+                                ema510_relation == _primary_fast_60_candidate_direction
+                            ),
+                            directional_bars=_primary_fast_60_directional_bars,
+                            recent_flip_count=_primary_fast_60_recent_flips,
+                            metrics_ready=_primary_fast_60_metrics_ready,
+                            fast_score_threshold=LIVE_CONFIG.get(
+                                "PRIMARY_TREND_FAST_SCORE_THRESHOLD",
+                                LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8),
+                            ),
+                        )
+            except Exception as _primary_fast_60_error:
+                _primary_fast_60_fast_eval = {
+                    "mode": "FAST_BLOCKED",
+                    "score": 0,
+                    "required_bars": 3,
+                    "metrics_ready": False,
+                    "reasons": [
+                        "FAST_60BAR_EVALUATION_ERROR",
+                        type(_primary_fast_60_error).__name__,
+                    ],
+                }
+                log_to_file(
+                    f"⚠️ [PRIMARY TREND FAST 60] fail-closed {mode} "
+                    f"| bar={bar_key} | {type(_primary_fast_60_error).__name__}: {_primary_fast_60_error}"
+                )
+
+        _primary_fast_60_candidate_ready = bool(
+            _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH")
+            and _primary_fast_60_fast_eval.get("mode") == "FAST"
+            and _primary_fast_60_price_breakout
+            and _primary_fast_60_ema_aligned
+        )
+        _primary_fast_60_candidate_invalidated = bool(
+            _stored_primary_fast_candidate in ("BULLISH", "BEARISH")
+            and (
+                _stored_primary_fast_candidate == _primary_direction
+                or not _primary_fast_60_price_breakout
+                or not _primary_fast_60_ema_aligned
+                or (
+                    _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH")
+                    and _primary_fast_60_candidate_direction != _stored_primary_fast_candidate
+                )
+            )
+        )
+        _primary_fast_60_candidate_update = update_primary_fast_reversal_candidate(
+            _primary_trend_state,
+            direction=(
+                _primary_fast_60_candidate_direction
+                if _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH")
+                else _stored_primary_fast_candidate
+            ),
+            candidate_ready=bool(new_bar and _primary_fast_60_candidate_ready),
+            fast_evaluation=_primary_fast_60_fast_eval,
+            bar_key=bar_key if new_bar else "",
+            candidate_invalidated=_primary_fast_60_candidate_invalidated,
+            max_age_bars=LIVE_CONFIG.get(
+                "PRIMARY_TREND_FAST_CANDIDATE_MAX_AGE_BARS", 15
+            ),
+        )
+        _primary_trend_state = dict(
+            _primary_fast_60_candidate_update.get("state") or _primary_trend_state
+        )
+        _primary_result["state"] = _primary_trend_state
+
+        _primary_fast_60_active_direction = _dir(
+            _primary_fast_60_candidate_update.get("direction")
+        )
+        _primary_fast_60_active_eval = dict(
+            _primary_fast_60_candidate_update.get("fast_evaluation") or {}
+        )
+        _primary_fast_60_confirm_result = evaluate_primary_fast_reversal_60bar(
+            _primary_direction,
+            _primary_fast_60_active_direction,
+            fast_evaluation=_primary_fast_60_active_eval,
+            price_breakout_60bar=_primary_fast_60_price_breakout,
+            ema520_aligned=_primary_fast_60_ema_aligned,
+            bos_status=bos_5m.get("status", "WAIT"),
+            bos_event_type=bos_5m.get("event_type") or bos_5m.get("event") or "NONE",
+            bos_direction=bos_5m.get("direction", "NEUTRAL"),
+            bos_new_event=bool(bos_5m.get("new_event", False)),
+            bos_price_action_override=bool(bos_5m.get("price_action_override", False)),
+            enabled=bool(LIVE_CONFIG.get("PRIMARY_TREND_FAST_REVERSAL_ENABLED", True)),
+        )
+        _primary_fast_60bar_confirmed = bool(
+            new_bar and _primary_fast_60_confirm_result.get("allowed", False)
+        )
+        _primary_fast_60bar_direction = (
+            _primary_fast_60_active_direction
+            if _primary_fast_60bar_confirmed else "NEUTRAL"
+        )
+        if _primary_fast_60bar_confirmed:
+            _old_primary_fast_direction = _primary_direction
+            _primary_direction = _primary_fast_60_active_direction
+            _primary_trend_state["direction"] = _primary_direction
+            _primary_trend_state["candidate_direction"] = ""
+            _primary_trend_state["candidate_count"] = 0
+            _primary_trend_state["candidate_level"] = None
+            _primary_trend_state["fast_reversal_last_confirmed_bar_key"] = str(bar_key)
+            for _fast_candidate_key in (
+                "fast_reversal_candidate_direction",
+                "fast_reversal_candidate_age_bars",
+                "fast_reversal_candidate_bar_key",
+                "fast_reversal_candidate_last_bar_key",
+                "fast_reversal_candidate_fast_evaluation",
+            ):
+                _primary_trend_state.pop(_fast_candidate_key, None)
+            _primary_result.update({
+                "state": _primary_trend_state,
+                "direction": _primary_direction,
+                "previous_direction": _old_primary_fast_direction,
+                "switched": True,
+                "reason": f"PRIMARY_TREND_FAST_60BAR_CONFIRMED_{_primary_direction}",
+                "lookback_bars": _primary_lookback,
+            })
+            _primary_previous_direction = _old_primary_fast_direction
+            _primary_fast_60_candidate_update["expired"] = False
+            _primary_fast_60_candidate_update["invalidated"] = False
+            log_to_file(
+                f"⚡ [PRIMARY TREND FAST 60 SWITCH] {mode} "
+                f"{_old_primary_fast_direction}→{_primary_direction} "
+                f"| 60bar breakout high={_primary_fast_60_prior_high} "
+                f"low={_primary_fast_60_prior_low} buffer={_primary_fast_60_buffer:.3f}% "
+                f"| FAST score={_primary_fast_60_active_eval.get('score')} "
+                f"RVOL={_primary_fast_60_active_eval.get('relative_volume')} "
+                f"| fresh 5m BOS={bos_5m.get('event_type')} "
+                f"| candidate_age={_primary_fast_60_candidate_update.get('age_bars', 0)} "
+                f"| bar={bar_key}"
+            )
+
+        _primary_trend_map[mode] = _primary_trend_state
+        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
+
         _primary_initial_selection = bool(
             _primary_result.get("initialized", False)
             and _primary_direction in ("BULLISH", "BEARISH")
@@ -10267,6 +10659,30 @@ def _calculate_ema520_cross_1m(
                 f"| signal={'SENT' if _actionable_direction_changed else 'DUPLICATE_SUPPRESSED'} "
                 f"| bar={bar_key}"
             )
+        if new_bar and _primary_fast_60_candidate_update.get("started"):
+            log_to_file(
+                f"🟣 [PRIMARY TREND FAST 60 CANDIDATE] {mode} "
+                f"direction={_primary_fast_60_candidate_update.get('direction')} "
+                f"| score={_primary_fast_60_fast_eval.get('score')} "
+                f"| 60bar_break={_primary_fast_60_price_breakout} "
+                f"| EMA520_aligned={_primary_fast_60_ema_aligned} "
+                f"| waiting for fresh confirmed 5m BOS "
+                f"| expires={_primary_fast_60_candidate_update.get('max_age_bars')} completed 1m bars "
+                f"| bar={bar_key}"
+            )
+        if new_bar and _primary_fast_60_candidate_update.get("expired"):
+            log_to_file(
+                f"⚪ [PRIMARY TREND FAST 60 EXPIRED] {mode} "
+                f"| 5m BOS not confirmed within "
+                f"{_primary_fast_60_candidate_update.get('max_age_bars')} completed 1m bars "
+                f"| primary={_primary_direction} | bar={bar_key}"
+            )
+        if new_bar and _primary_fast_60_candidate_update.get("invalidated"):
+            log_to_file(
+                f"⚪ [PRIMARY TREND FAST 60 INVALIDATED] {mode} "
+                f"| 60bar breakout or EMA5/EMA20 alignment lost "
+                f"| primary={_primary_direction} | bar={bar_key}"
+            )
         if new_bar and _primary_regime_breakout:
             log_to_file(
                 f"🔄 [PRIMARY TREND SWITCH] {mode} "
@@ -10275,7 +10691,14 @@ def _calculate_ema520_cross_1m(
                 f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
                 f"| bar={bar_key}"
             )
-        if _primary_result.get("initialized") or _primary_regime_breakout or _actionable_direction_changed:
+        if (
+            _primary_result.get("initialized")
+            or _primary_regime_breakout
+            or _actionable_direction_changed
+            or _primary_fast_60_candidate_update.get("started")
+            or _primary_fast_60_candidate_update.get("expired")
+            or _primary_fast_60_candidate_update.get("invalidated")
+        ):
             try:
                 save_engine_state()
             except Exception as _primary_state_save_error:
@@ -10536,6 +10959,22 @@ def _calculate_ema520_cross_1m(
             "PRIMARY_TREND_SWITCH_LEVEL":_primary_result.get("candidate_level"),
             "PRIMARY_TREND_SWITCHED":_primary_regime_breakout,
             "PRIMARY_TREND_REASON":str(_primary_result.get("reason") or ""),
+            "PRIMARY_TREND_FAST_REVERSAL_ENABLED":bool(LIVE_CONFIG.get("PRIMARY_TREND_FAST_REVERSAL_ENABLED", True)),
+            "PRIMARY_TREND_FAST_REVERSAL_CONFIRMED":bool(_primary_fast_60bar_confirmed),
+            "PRIMARY_TREND_FAST_REVERSAL_DIRECTION":_primary_fast_60bar_direction,
+            "PRIMARY_TREND_FAST_REVERSAL_CANDIDATE":_primary_fast_60_active_direction,
+            "PRIMARY_TREND_FAST_REVERSAL_AGE_BARS":int(_primary_fast_60_candidate_update.get("age_bars") or 0),
+            "PRIMARY_TREND_FAST_LOOKBACK_BARS":int(_primary_fast_60_lookback),
+            "PRIMARY_TREND_FAST_BREAK_BUFFER_PCT":float(_primary_fast_60_buffer),
+            "PRIMARY_TREND_FAST_PRIOR_HIGH":_primary_fast_60_prior_high,
+            "PRIMARY_TREND_FAST_PRIOR_LOW":_primary_fast_60_prior_low,
+            "PRIMARY_TREND_FAST_PRICE_BREAKOUT":bool(_primary_fast_60_price_breakout),
+            "PRIMARY_TREND_FAST_EMA520_ALIGNED":bool(_primary_fast_60_ema_aligned),
+            "PRIMARY_TREND_FAST_SCORE":_primary_fast_60_active_eval.get("score"),
+            "PRIMARY_TREND_FAST_MODE":str(_primary_fast_60_active_eval.get("mode") or "NOT_APPLICABLE"),
+            "PRIMARY_TREND_FAST_RVOL":_primary_fast_60_active_eval.get("relative_volume"),
+            "PRIMARY_TREND_FAST_REASONS":list(_primary_fast_60_active_eval.get("reasons") or []),
+            "PRIMARY_TREND_FAST_BOS_EVENT":str(bos_5m.get("event_type") or "NONE"),
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
             "SWING_BOS_5M_FILTER_ENABLED":bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
@@ -21265,8 +21704,12 @@ def data_thread():
                             ema_event_is_latest=_ema_event_is_latest,
                             bos_event_is_latest=_bos_event_is_latest,
                             bos_ema_reference_direction=(
-                                quant_result.get("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT")
-                                or _ema_primary_direction
+                                quant_result.get("PRIMARY_TREND_FAST_REVERSAL_DIRECTION")
+                                if bool(quant_result.get("PRIMARY_TREND_FAST_REVERSAL_CONFIRMED", False))
+                                else (
+                                    quant_result.get("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT")
+                                    or _ema_primary_direction
+                                )
                             ),
                         )
                         # Keep the CHoCH observer active even when an EMA entry
@@ -21434,6 +21877,16 @@ def data_thread():
                         if not isinstance(_bos_exit_pending_map, dict):
                             _bos_exit_pending_map = {}
                             LIVE_CONFIG["_EMA_PRIMARY_BOS_EXIT_PENDING"] = _bos_exit_pending_map
+                        if bool(quant_result.get("PRIMARY_TREND_FAST_REVERSAL_CONFIRMED", False)):
+                            _ema_primary_bos_exit_only = False
+                            _ema_primary_countertrend_observation = False
+                            _superseded_bos_exit = _bos_exit_pending_map.pop(mode, None)
+                            if isinstance(_superseded_bos_exit, dict):
+                                log_to_file(
+                                    f"🔄 [FAST 60 BOS HANDOFF] {mode} "
+                                    f"| old exit-only BOS queue cleared; verified single-position switch handles old ETF sell"
+                                )
+
                         if _ema_primary_bos_exit_only and _bos_fresh_for_action:
                             _bos_exit_pending_map[mode] = {
                                 "event_key": str(_bos_event_key or ""),
