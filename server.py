@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.14
+# Version: 11.18.15
+# 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
 # 11.18.14: Neutral/unknown direction keeps the current position; confirmed primary reversals use verified single-ETF switching; 5m BOS remains exit-only risk management.
 # 11.18.13: Select one ETF from a persistent 240-bar primary trend; countertrend EMA moves become pullback observation, not switches.
 # 11.18.12: Carry KOR/USA direction, EMA, and structure state across sessions; full engine reset every two market dates.
@@ -464,7 +465,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.14"
+VERSION = "11.18.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -575,7 +576,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10107,8 +10108,8 @@ def _calculate_ema520_cross_1m(
                 state.pop("min_hold_notice_key", None)
 
         # 11.18.13: Separate the 4-hour primary ETF trend from 1m pullback timing.
-        # The raw EMA state keeps observing short reversals for re-entry timing and
-        # whipsaw statistics, but it cannot change the selected ETF side against
+        # The raw EMA state keeps observing short reversals for pullback context
+        # and whipsaw statistics, but it cannot change the selected ETF side against
         # the persistent primary trend. The opposite side is released only after
         # a 240-bar high/low break confirmed by three distinct completed 1m bars.
         _raw_ema_direction = _dir(direction)
@@ -10183,11 +10184,30 @@ def _calculate_ema520_cross_1m(
             and _raw_ema_direction == _primary_direction
             and _raw_ema_previous_direction != _primary_direction
         )
-        _actionable_direction_changed = bool(
+        _primary_signal_candidate = bool(
             _primary_regime_breakout
             or _primary_initial_selection
             or _primary_initialized_flip
             or _primary_same_side_ema_resume
+        )
+        _primary_signal_latch = update_primary_direction_signal_latch(
+            _primary_trend_state,
+            _primary_direction,
+            signal_candidate=_primary_signal_candidate,
+            new_primary_regime=bool(
+                _primary_regime_breakout
+                or _primary_initial_selection
+                or _primary_initialized_flip
+                or not _primary_previous_state
+            ),
+        )
+        _primary_trend_state = dict(
+            _primary_signal_latch.get("state") or _primary_trend_state
+        )
+        _primary_trend_map[mode] = _primary_trend_state
+        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
+        _actionable_direction_changed = bool(
+            _primary_signal_latch.get("emit", False)
         )
 
         if _primary_regime_breakout:
@@ -10197,7 +10217,7 @@ def _calculate_ema520_cross_1m(
         elif _primary_initialized_flip:
             trigger = f"PRIMARY_TREND_INITIALIZED_FROM_240BAR_{_primary_direction}"
         elif _primary_same_side_ema_resume:
-            trigger = f"PRIMARY_TREND_REENTRY_CONFIRMED_{_primary_direction}"
+            trigger = f"PRIMARY_TREND_PULLBACK_RECOVERED_{_primary_direction}"
         elif _raw_ema_direction != _primary_direction:
             trigger = str(
                 _primary_result.get("reason")
@@ -10207,8 +10227,8 @@ def _calculate_ema520_cross_1m(
             trigger = str(_primary_result.get("reason") or f"PRIMARY_TREND_{_primary_direction}_HOLD")
 
         # Output direction is always the selected primary trend. Keep raw EMA
-        # direction separately so a pullback can be observed and its return can
-        # create a same-side re-entry event without switching to the other ETF.
+        # direction separately so pullback recovery can be observed. Only the
+        # first same-direction recovery per primary regime may create a signal.
         direction = _primary_direction
         previous_direction = _primary_previous_direction
         changed = _actionable_direction_changed
@@ -10230,8 +10250,10 @@ def _calculate_ema520_cross_1m(
             )
         if new_bar and _primary_same_side_ema_resume:
             log_to_file(
-                f"✅ [PRIMARY TREND RE-ENTRY] {mode} direction={_primary_direction} "
-                f"| short EMA가 주 추세 방향으로 재정렬 | bar={bar_key}"
+                f"🟡 [PRIMARY TREND PULLBACK RECOVERY] {mode} direction={_primary_direction} "
+                f"| short EMA가 주 추세 방향으로 재정렬 "
+                f"| signal={'SENT' if _actionable_direction_changed else 'DUPLICATE_SUPPRESSED'} "
+                f"| bar={bar_key}"
             )
         if new_bar and _primary_regime_breakout:
             log_to_file(
@@ -10241,7 +10263,7 @@ def _calculate_ema520_cross_1m(
                 f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
                 f"| bar={bar_key}"
             )
-        if _primary_result.get("initialized") or _primary_regime_breakout:
+        if _primary_result.get("initialized") or _primary_regime_breakout or _actionable_direction_changed:
             try:
                 save_engine_state()
             except Exception as _primary_state_save_error:
