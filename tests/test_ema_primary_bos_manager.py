@@ -223,8 +223,34 @@ class TestPrimaryTrendState(unittest.TestCase):
             lookback_bars=30, fallback_direction="NEUTRAL",
         )
         self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["state"]["direction"], "BULLISH")
+        self.assertTrue(result["initialized"])
         self.assertFalse(result["ready"])
         self.assertEqual(result["reason"], "PRIMARY_TREND_WARMUP_HOLD")
+
+    def test_warmup_fallback_side_is_locked_until_confirmed_range_break(self):
+        warmup = update_primary_trend_state(
+            {}, [100.0] * 20, [100.0] * 20,
+            ema5_current=100.0, ema20_current=100.0,
+            short_slope_pct=0.0, bar_key="warmup",
+            lookback_bars=30, fallback_direction="NEUTRAL",
+        )
+        self.assertEqual(warmup["direction"], "BULLISH")
+        self.assertTrue(warmup["initialized"])
+
+        closes = [130.0 - i for i in range(31)]
+        ema20 = [130.0 - i * 0.90 for i in range(31)]
+        result = update_primary_trend_state(
+            warmup["state"], closes, ema20,
+            ema5_current=100.0, ema20_current=101.0,
+            short_slope_pct=-0.10, bar_key="full-history-1",
+            lookback_bars=30, min_slope_pct=0.30,
+            break_buffer_pct=0.10, confirm_bars=3,
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["switched"])
+        self.assertEqual(result["candidate_direction"], "BEARISH")
+        self.assertEqual(result["candidate_count"], 1)
 
 
 class TestCountertrendStructureContext(unittest.TestCase):
