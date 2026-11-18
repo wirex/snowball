@@ -3990,11 +3990,10 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
 
 def _process_market_session_boundaries_for_mode(mode: str):
     """
-    10.08.01:
-    - KOR은 기존대로 정규장 시작/종료를 상태 경계로 사용한다.
-    - USA는 정규장 시작/종료와 KST 07:00~10:00 공백에서 신호 상태를 리셋하지 않는다.
-      KIS DAY 마켓 종료(KST 17:00 DST / 18:00 표준시)에서만 다음 거래일을 시작한다.
-      따라서 USA PREMARKET → REGULAR → AFTER 동안 QUANT 방향/구조 상태를 연속 유지한다.
+    KOR open/close notices only mark daily boundaries; direction/EMA/structure
+    memory carries until the market-specific two-calendar-day full reset.
+    USA starts its next daily cycle after KIS DAY close (KST 17:00 DST / 18:00 standard),
+    while carrying the same rolling direction/structure memory between full resets.
     """
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
@@ -4108,17 +4107,35 @@ def maybe_rollover_engine_session(mode: str):
     _reset_dates[mode] = saved_reset_date
     LIVE_CONFIG["_ENGINE_RESET_DATE"] = _reset_dates
 
+    def _sync_current_market_session_key():
+        # Same-date restart: reconnect the session key without reopening close state.
+        LIVE_CONFIG["_ENGINE_SESSION"] = key
+
     def _mark_current_market_session():
-        # Daily close/notification state must be fresh even while signal memory rolls forward.
+        # A new market date starts a new daily close/notification cycle.
         LIVE_CONFIG["_ENGINE_SESSION"] = key
         LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
 
-    # A restart within the same market date is not a new session.
+    reset_age_days = _engine_reset_age_days(mode, saved_reset_date, today)
+    reset_due = _engine_reset_interval_due(mode, saved_reset_date, today)
+
+    # A restart within the same market date is not a daily rollover.
+    # Still enforce the two-calendar-day full reset if that date is now due.
     if saved_date == today or saved_sess == key:
-        _run_in_market_runtime_mode(mode, _mark_current_market_session)
+        if reset_due:
+            reset_engine_session(
+                mode,
+                f"2일 경과 주기 초기화 | 마지막 초기화={saved_reset_date} | 현재={today}",
+            )
+            log_to_all(
+                COL_SUMM,
+                f"🔄 [ENGINE RESET] {mode} 방향/EMA/구조 상태 2일 주기 초기화 "
+                f"| 마지막 초기화={saved_reset_date} | 현재={today}",
+            )
+            return True
+        _run_in_market_runtime_mode(mode, _sync_current_market_session_key)
         return False
 
     # Daily account-equity baselines are still refreshed for each market date.
@@ -4142,8 +4159,7 @@ def maybe_rollover_engine_session(mode: str):
 
     _run_in_market_runtime_mode(mode, _mark_current_market_session)
 
-    reset_age_days = _engine_reset_age_days(mode, saved_reset_date, today)
-    if _engine_reset_interval_due(mode, saved_reset_date, today):
+    if reset_due:
         reset_engine_session(
             mode,
             f"2일 경과 주기 초기화 | 마지막 초기화={saved_reset_date} | 현재={today}",
@@ -24261,7 +24277,7 @@ if __name__ == "__main__":
                 us_reset_done_today = False
                 last_check_day_us = now_ny.day
 
-            # 한국장 리셋: 08:30 이후면 정각을 놓쳐도 당일 1회 (이미 오늘 세션이면 신호는 유지)
+            # 한국장 세션 점검: 08:30 이후 1회 (엔진 상태는 시장별 2일 주기 초기화)
             if (now_kr.hour > 8 or (now_kr.hour == 8 and now_kr.minute >= 30)) and not kr_reset_done_today:
                 log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
                 _active_mode_for_kor_reset = str(
