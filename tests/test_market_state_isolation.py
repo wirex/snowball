@@ -69,9 +69,9 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertNotIn('"_USA_ST_CANDIDATE"', snapshot_keys)
 
 
-    def test_source_version_is_11_18_12(self):
-        self.assertIn('VERSION = "11.18.12"', self.source)
-        self.assertIn("# Version: 11.18.12", self.source.splitlines()[:10])
+    def test_source_version_is_11_18_13(self):
+        self.assertIn('VERSION = "11.18.13"', self.source)
+        self.assertIn("# Version: 11.18.13", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
