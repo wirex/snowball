@@ -441,9 +441,37 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("1분 변화 +0.240%", text)
         self.assertIn("상대 거래량 1.80배", text)
         self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
-        self.assertIn("반대 CHoCH=경고만", text)
-        self.assertIn("반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음", text)
-        self.assertIn("180개 완료 1분봉 주 추세=최종 ETF 선택", text)
+        self.assertIn("CHoCH=조기 경고", text)
+        self.assertIn("반대 확정 BOS=기존 전략 보유분 위험청산만(반대 매수 없음)", text)
+        self.assertIn("180봉 주 추세=참고 정보만(전환 차단 없음)", text)
+
+    def test_opposite_ema_confirmation_is_shown_while_old_final_direction_is_held(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "EMA5_EMA20_GAP_PCT": -2.12,
+                "EMA20_SLOPE_PCT": -0.699,
+                "EMA20_TREND_SLOPE_PCT": -5.424,
+                "EMA520_PENDING_DIRECTION": "BEARISH",
+                "EMA520_PENDING_COUNT": 1,
+                "EMA520_REQUIRED_CONFIRM_BARS": 3,
+                "PRIMARY_TREND_DIRECTION": "BULLISH",
+                "PRIMARY_TREND_READY": True,
+                "PRIMARY_TREND_SLOPE_PCT": 0.42,
+                "SWING_BOS_5M_STATUS": "WAIT",
+            },
+            "BULLISH",
+        )
+        text = "\\n".join(lines)
+        self.assertIn("EMA5/20 이격 -2.120%", text)
+        self.assertIn("EMA20 단기 기울기 -0.699%", text)
+        self.assertIn("EMA20 장기 기울기 -5.424%", text)
+        self.assertIn("반대 방향 EMA 확인: 하락 (BEARISH) 후보 1/3 완료봉 확인 중", text)
+        self.assertIn(
+            "현재 유지 사유: 기존 상승 최종 방향 유지 — 반대 방향 확인봉 완료 전에는 전환 미확정",
+            text,
+        )
+        self.assertIn("180봉 추세 참고", text)
+        self.assertNotIn("180봉 주 추세=최종 ETF 선택", text)
 
     def test_fast_hold_explains_missing_confirmation_conditions(self):
         lines = build_ema_telegram_evidence(
@@ -511,7 +539,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             status_only=True,
         )
         text = "\n".join(lines)
-        self.assertIn("저장된 주 추세 방향 복원", text)
+        self.assertIn("저장된 EMA5/EMA20 최종 방향 복원", text)
         self.assertNotIn("FAST 승인", text)
         self.assertIn("신규 주문 신호 아님", text)
 
