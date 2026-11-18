@@ -94,18 +94,36 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("BOS_CHOCH_EXIT_5M", self.source)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
 
-    def test_external_google_ai_provider_code_is_removed(self):
+    def test_external_google_ai_provider_and_manual_ai_code_are_removed(self):
         self.assertNotRegex(self.source, re.compile(r"vertex|gemini", re.IGNORECASE))
         self.assertNotIn("google.generativeai", self.source)
         self.assertNotIn("generativelanguage", self.source)
-        self.assertIn("def run_local_ai_brain", self.source)
-        self.assertRegex(self.source, re.compile(r'(?m)^VERSION = "\d{2}\.\d{2}\.\d{2}"$'))
+        self.assertNotIn("def run_local_ai_brain", self.source)
+        self.assertNotIn('elif cmd in ["\/ai"]:', self.source)
+        self.assertRegex(self.source, re.compile(r'(?m)^VERSION = "\d{2}\.\d{2}\.\d{2}"
 
-    def test_local_ai_serialization_decorator_is_defined_and_backed_by_lock(self):
-        self.assertIn("LOCAL_AI_ANALYSIS_LOCK = threading.RLock()", self.source)
-        self.assertIn("def _serialize_local_ai_analysis(func):", self.source)
-        self.assertIn("@wraps(func)", self.source)
-        self.assertEqual(self.source.count("@_serialize_local_ai_analysis"), 2)
+    def test_sheet_row_classifier_has_no_undefined_is_row_variables(self):
+        referenced = set(
+            re.findall(r"\b(is_[A-Za-z0-9_]*_row)\b", self.sheet_logger)
+        )
+        defined = set(
+            re.findall(
+                r"^\s*(is_[A-Za-z0-9_]*_row)\s*=",
+                self.sheet_logger,
+                re.MULTILINE,
+            )
+        )
+        self.assertEqual(referenced - defined, set())
+
+
+if __name__ == "__main__":
+    unittest.main()
+))
+
+    def test_local_ai_serialization_stack_is_removed(self):
+        self.assertNotIn("LOCAL_AI_ANALYSIS_LOCK", self.source)
+        self.assertNotIn("def _serialize_local_ai_analysis(func):", self.source)
+        self.assertNotIn("@_serialize_local_ai_analysis", self.source)
 
     def test_sheet_row_classifier_has_no_undefined_is_row_variables(self):
         referenced = set(
