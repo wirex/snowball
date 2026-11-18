@@ -113,7 +113,7 @@ class TestPrimaryTrendState(unittest.TestCase):
         ema20 = [100.0 + i * 0.90 for i in range(31)]
         return closes, ema20
 
-    def test_initial_primary_trend_uses_240_bar_slope_not_short_ema(self):
+    def test_initial_primary_trend_uses_configured_long_slope_not_short_ema(self):
         closes, ema20 = self._bearish_history()
         result = update_primary_trend_state(
             {},
@@ -130,6 +130,47 @@ class TestPrimaryTrendState(unittest.TestCase):
         self.assertEqual(result["direction"], "BEARISH")
         self.assertTrue(result["initialized"])
         self.assertFalse(result["switched"])
+
+    def test_default_primary_lookback_is_180_completed_bars(self):
+        closes = [100.0 + index * 0.01 for index in range(181)]
+        ema20 = [100.0 + index * 0.01 for index in range(181)]
+        ready = update_primary_trend_state(
+            {}, closes, ema20,
+            ema5_current=102.0, ema20_current=101.8,
+            short_slope_pct=0.10, bar_key="default-180-ready",
+        )
+        self.assertEqual(ready["lookback_bars"], 180)
+        self.assertTrue(ready["ready"])
+        self.assertEqual(ready["state"]["lookback_bars"], 180)
+
+        warmup = update_primary_trend_state(
+            {}, closes[:-1], ema20[:-1],
+            ema5_current=101.9, ema20_current=101.8,
+            short_slope_pct=0.10, bar_key="default-180-warmup",
+        )
+        self.assertEqual(warmup["lookback_bars"], 180)
+        self.assertFalse(warmup["ready"])
+
+    def test_lookback_change_clears_old_240_bar_breakout_candidate(self):
+        history = [100.0] * 181
+        previous_state = {
+            "direction": "BEARISH",
+            "candidate_direction": "BULLISH",
+            "candidate_count": 2,
+            "candidate_level": 99.0,
+            "last_bar_key": "old-lookback-bar",
+            "lookback_bars": 240,
+        }
+        result = update_primary_trend_state(
+            previous_state, history, history,
+            ema5_current=100.2, ema20_current=100.0,
+            short_slope_pct=0.10, bar_key="new-lookback-bar",
+            lookback_bars=180,
+        )
+        self.assertFalse(result["switched"])
+        self.assertEqual(result["candidate_count"], 0)
+        self.assertEqual(result["state"]["candidate_count"], 0)
+        self.assertIsNone(result["candidate_level"])
 
     def test_short_bullish_bounce_does_not_change_bearish_primary_trend(self):
         closes, ema20 = self._bearish_history()
@@ -402,7 +443,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
         self.assertIn("반대 CHoCH=경고만", text)
         self.assertIn("반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음", text)
-        self.assertIn("240개 완료 1분봉 주 추세=최종 ETF 선택", text)
+        self.assertIn("180개 완료 1분봉 주 추세=최종 ETF 선택", text)
 
     def test_fast_hold_explains_missing_confirmation_conditions(self):
         lines = build_ema_telegram_evidence(
