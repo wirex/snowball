@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.16** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 180-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.18.17** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 180-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. A separate 60-bar fast-reversal path can change the primary side earlier, but only after strong 1-minute impulse/volume, a 60-bar range break, EMA5/EMA20 alignment, and a fresh confirmed 5-minute BOS; CHoCH alone cannot switch ETFs. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.16
+## Current Trading Engine — Version 11.18.17
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -36,6 +36,7 @@ The production ETF-selection authority is a persistent primary trend calculated 
 - **Primary ETF selection:** the 180-bar primary trend owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the selected SOXL/SOXS side shown in Telegram and Google Sheets. The initial side uses the 180-bar EMA20 slope; if the slope is flat, the previous selected side is retained, or SOXL/BULLISH is used when no prior side exists.
 - **Countertrend pullbacks:** while the primary trend is BEARISH, a short-term bullish EMA move does not select SOXL; SOXS remains the selected side until the primary trend is reversed. The bullish-trend / bearish-pullback rule is symmetric.
 - **Confirmed trend switch:** a bearish-to-bullish switch requires a close above the prior 180-bar high plus the configured buffer, EMA5/EMA20 alignment, positive short EMA20 slope, and 3 distinct completed 1-minute closes. A bullish-to-bearish switch requires the symmetric 180-bar low breakdown. After this primary trend confirms, the switch executor sells the old strategy ETF, verifies fills and fresh zero balance, then buys the target ETF; simultaneous strategy holdings are blocked. A short-term FAST signal cannot bypass this primary-trend gate.
+- **60-bar fast reversal exception:** the 180-bar primary trend may be replaced sooner only after a completed 1-minute EMA candidate is strongly qualified by the adaptive impulse/ATR and relative-volume FAST score (default threshold 8/10), a close breaks the prior 60-bar high/low by 0.05%, EMA5/EMA20 and EMA5/EMA10 align with the candidate, and a fresh, confirmed 5-minute structural BOS occurs in the same direction. A CHoCH, 1-minute price-action override, missing OHLCV statistics, recent 10-minute flip, or stale BOS is not sufficient. The 1-minute candidate is held for at most 15 further completed 1-minute bars while waiting for the BOS; it is discarded earlier if the 60-bar break or EMA alignment fails. On confirmation, the existing single-position executor sells and verifies the old ETF before buying the new one.
 - **Same-side re-entry:** after a pullback, the first completed EMA5/EMA20 return to the existing primary direction may create one entry-timing event for the same ETF. Further same-direction realignments are suppressed for that primary-trend phase; the latch resets only when the confirmed 180-bar primary side changes.
 - **Direction diagnostics:** `EMA520_RAW_DIRECTION` records the short-term EMA state; `PRIMARY_TREND_DIRECTION` records the selected side; `EMA520_ACTIONABLE_DIRECTION_CHANGED` identifies events permitted to reach the order path. Raw EMA flips remain available to the 10-minute whipsaw guard.
 - **5-minute context:** a 5-minute 3-vote disagreement is logged as observation-only and cannot independently switch the selected ETF.
@@ -59,7 +60,12 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.16**
+**11.18.17**
+
+### 60-bar fast reversal with 5-minute BOS confirmation — Version 11.18.17
+
+A strong reversal can pre-empt the 180-bar trend, but the 60-bar signal is not an independent one-minute cross. A qualified impulse/volume FAST candidate and a 0.05% break of the previous 60-bar range must first be present together with aligned EMA5/EMA20 and EMA5/EMA10. The candidate is remembered for up to 15 completed one-minute bars. Only a fresh, confirmed structural 5-minute BOS in the same direction completes the fast reversal. CHoCH and the 1-minute price-action override remain non-entry observations. Once confirmed, the primary direction state is updated and the existing verified single-position sell-then-buy executor performs the switch. Recent 10-minute EMA flips, missing OHLCV/ATR data, loss of the 60-bar breakout, or loss of EMA alignment prevent the fast path.
+
 
 ### Rolling 180-bar primary trend — Version 11.18.16
 
