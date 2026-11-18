@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.08
+# Version: 11.18.09
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,7 +460,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.08"
+VERSION = "11.18.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -800,7 +800,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "EMA520_SWING_3VOTE_ENABLED": True,
+    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes EMA final direction.
+    "EMA520_MIN_DIRECTION_HOLD_MINUTES": 30,
     # EMA520 is the final direction authority; 5m BOS is a management/CHoCH observer.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
@@ -980,10 +981,10 @@ LIVE_CONFIG = {
     "USA_DAYMARKET_AFTER_FILTER_MAX_GAP_HOURS": 72.0,
     "USA_DAYMARKET_AFTER_FILTER_CACHE_TTL_SEC": 5.0,
     "_USA_DAYMARKET_AFTER_FILTER_CACHE": {},
-    # 10.24.01: Two confirmed actionable direction flips inside 45 minutes pause new entries for the rest of that market day.
+    # 11.18.09: Two confirmed actionable direction flips inside 60 minutes pause new entries for the rest of that market day.
     "CHOP_BREAKER_ENABLED": True,
     "CHOP_BREAKER_SWITCH_LIMIT": 2,
-    "CHOP_BREAKER_WINDOW_MINUTES": 45,
+    "CHOP_BREAKER_WINDOW_MINUTES": 60,
     "_CHOP_BREAKER_STATE": {},
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
@@ -9780,36 +9781,91 @@ def _calculate_ema520_cross_1m(
         )
         swing_vote_bullish = int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0)
         swing_vote_bearish = int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0)
-        swing_vote_blocked = bool(
+        swing_vote_conflict = bool(
             LIVE_CONFIG.get("EMA520_SWING_3VOTE_ENABLED", True)
             and changed
             and direction in ("BULLISH", "BEARISH")
             and swing_vote_ready
             and swing_vote_direction != direction
         )
-        if swing_vote_blocked:
-            attempted_direction = direction
-            state["direction"] = previous_direction
-            state["last_signal_bar_key"] = previous_signal_bar_key
-            state["pending_direction"] = ""
-            state["pending_count"] = 0
-            state["pending_bar_key"] = ""
-            state.pop("pending_required_count", None)
-            trigger = (
-                f"EMA520_SWING_3VOTE_WAIT_{attempted_direction}_"
-                f"B{ swing_vote_bullish }/R{ swing_vote_bearish }"
-            )
-            state["last_trigger"] = trigger
-            direction = previous_direction
-            pending = "NEUTRAL"
-            count = 0
-            changed = False
+        # EMA520 is the only final-direction authority. 3-VOTE is diagnostic only.
+        swing_vote_blocked = False
+        if swing_vote_conflict and new_bar:
             log_to_file(
-                f"🛡️ [EMA520 SWING 3-VOTE WAIT] {mode} "
-                f"candidate={attempted_direction} retained={previous_direction} "
+                f"🟡 [EMA520 SWING 3-VOTE OBSERVE ONLY] {mode} "
+                f"EMA candidate={direction} | structure vote={swing_vote_direction} "
                 f"| bullish={swing_vote_bullish}/3 bearish={swing_vote_bearish}/3 "
-                f"| vote={swing_vote_direction} | bar={bar_key}"
+                "| EMA final direction is not blocked"
             )
+
+        # 11.18.09: Mid-term anti-whipsaw hold. Ordinary opposite flips need 30 minutes
+        # since the last confirmed direction; fully qualified FAST reversals bypass it.
+        _min_direction_hold_minutes = max(
+            0.0, float(LIVE_CONFIG.get("EMA520_MIN_DIRECTION_HOLD_MINUTES", 30) or 0)
+        )
+        _min_direction_hold_age_minutes = None
+        _min_direction_hold_fast_bypass = bool(
+            adaptive_fast_reversal_approved
+            or (mode == "USA" and direction == "BEARISH" and usa_bearish_fast_confirmed)
+            or (
+                mode == "KOR"
+                and (
+                    (direction == "BEARISH" and kor_bearish_fast_active)
+                    or (direction == "BULLISH" and kor_bullish_fast_active)
+                )
+            )
+        )
+        if (
+            changed
+            and previous_direction in ("BULLISH", "BEARISH")
+            and direction in ("BULLISH", "BEARISH")
+            and direction != previous_direction
+            and _min_direction_hold_minutes > 0
+            and not _min_direction_hold_fast_bypass
+            and previous_signal_bar_key
+        ):
+            try:
+                _signal_digits = re.sub(r"\D", "", str(previous_signal_bar_key))[:12]
+                _current_digits = re.sub(r"\D", "", str(bar_key))[:12]
+                _signal_bar_dt = datetime.strptime(_signal_digits, "%Y%m%d%H%M")
+                _current_bar_dt = datetime.strptime(_current_digits, "%Y%m%d%H%M")
+                _bar_zone = ZoneInfo("America/New_York") if mode == "USA" else ZoneInfo("Asia/Seoul")
+                _signal_bar_kst = _signal_bar_dt.replace(tzinfo=_bar_zone).astimezone(ZoneInfo("Asia/Seoul"))
+                _current_bar_kst = _current_bar_dt.replace(tzinfo=_bar_zone).astimezone(ZoneInfo("Asia/Seoul"))
+                _min_direction_hold_age_minutes = max(
+                    0.0, (_current_bar_kst - _signal_bar_kst).total_seconds() / 60.0
+                )
+            except (TypeError, ValueError, OverflowError):
+                _min_direction_hold_age_minutes = None
+            if (
+                _min_direction_hold_age_minutes is not None
+                and _min_direction_hold_age_minutes < _min_direction_hold_minutes
+            ):
+                _attempted_direction = direction
+                state["direction"] = previous_direction
+                state["last_signal_bar_key"] = previous_signal_bar_key
+                state["pending_direction"] = _attempted_direction
+                state["pending_count"] = 0
+                state["pending_bar_key"] = ""
+                state["pending_required_count"] = max(2, confirm_n)
+                state["last_trigger"] = "EMA520_MIN_DIRECTION_HOLD_WAIT"
+                direction = previous_direction
+                pending = _attempted_direction
+                count = 0
+                changed = False
+                _min_hold_notice_key = previous_signal_bar_key + ":" + _attempted_direction
+                if str(state.get("min_hold_notice_key") or "") != _min_hold_notice_key:
+                    log_to_file(
+                        f"🛡️ [EMA520 MIN DIRECTION HOLD] {mode} "
+                        f"candidate={_attempted_direction} retained={previous_direction} "
+                        f"| elapsed={_min_direction_hold_age_minutes:.1f}/"
+                        f"{_min_direction_hold_minutes:.0f}분 "
+                        "| normal reversal held; qualified FAST reversal bypasses "
+                        f"| bar={bar_key}"
+                    )
+                    state["min_hold_notice_key"] = _min_hold_notice_key
+            else:
+                state.pop("min_hold_notice_key", None)
         if new_bar and swing_vote_ready:
             _vote_highs = bos_5m.get("SWING_3VOTE_HIGHS") or []
             _vote_anchor_type = str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or "N/A")
@@ -9821,7 +9877,7 @@ def _calculate_ema520_cross_1m(
                 f"| 상승={swing_vote_bullish}/3 하락={swing_vote_bearish}/3 "
                 f"| 기준값={_vote_anchor_price if _vote_anchor_price is not None else 'N/A'} "
                 f"| 판정={swing_vote_direction} "
-                f"| 전환차단={'Y' if swing_vote_blocked else 'N'} | bar={bar_key}"
+                f"| EMA전환차단=N | bar={bar_key}"
             )
 
         # 11.16.13: The 60-bar trend/price structure is context only.
@@ -10055,7 +10111,10 @@ def _calculate_ema520_cross_1m(
             "SWING_3VOTE_HIGHS":list(bos_5m.get("SWING_3VOTE_HIGHS") or []),
             "SWING_3VOTE_ANCHOR_TYPE":str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or ""),
             "SWING_3VOTE_ANCHOR_PRICE":bos_5m.get("SWING_3VOTE_ANCHOR_PRICE"),
-            "SWING_3VOTE_BLOCKED_EMA_FLIP":bool(swing_vote_blocked),
+            "SWING_3VOTE_BLOCKED_EMA_FLIP":False,
+            "SWING_3VOTE_CONFLICT_OBSERVATION":bool(swing_vote_conflict),
+            "EMA520_MIN_DIRECTION_HOLD_MINUTES":float(_min_direction_hold_minutes),
+            "EMA520_MIN_DIRECTION_HOLD_AGE_MINUTES":_min_direction_hold_age_minutes,
             "EMA520_5M_STRUCTURE_GATE_ENABLED":ema520_5m_structure_gate_enabled,
             "EMA520_5M_STRUCTURE_GATE_BLOCKED":ema520_5m_structure_gate_blocked,
             "EMA520_5M_STRUCTURE_GATE_BIAS":ema520_5m_structure_gate_bias,
