@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.10** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. A symmetric 3-vote 5-minute swing calculation is retained as observation-only context: it reports structural agreement or conflict but never blocks, delays, or replaces an EMA-confirmed direction. Ordinary opposite EMA reversals require a 30-minute minimum hold from the previous confirmed direction; a separately qualified FAST reversal bypasses that hold. KOR and USA share this policy. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the `/ai` command have been removed. KOR and USA trade decisions rely on the actual traded ETF KIS bars and the shared EMA / structure engine. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.18.11** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the final direction and entry authority. A symmetric 3-vote 5-minute swing calculation is retained as observation-only context: it reports structural agreement or conflict but never blocks, delays, or replaces an EMA-confirmed direction. Ordinary opposite EMA reversals require a 30-minute minimum hold from the previous confirmed direction; a separately qualified FAST reversal bypasses that hold. KOR and USA share this policy. A countertrend 5-minute CHoCH is warning-only and never liquidates a position. A fresh, latest, completed 5-minute BOS opposite to the active EMA final direction starts an exit-only liquidation of strategy-managed holdings: it does not change the EMA final direction and never buys the opposite ETF in the same cycle. Manual-protected tickers are excluded because account balances cannot distinguish manual and strategy lots within the same symbol. AUTO OFF or a disallowed sell session produces no order; pending exits remain queued for a permitted session, while unresolved KIS sell orders are not duplicated. Yahoo-based market-context polling, KOSPI/NQ/ZN/CL futures inputs, futures-derived entry blocks, Local AI analysis, and the `/ai` command have been removed. KOR and USA trade decisions rely on the actual traded ETF KIS bars and the shared EMA / structure engine. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
 
@@ -24,7 +24,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.10
+## Current Trading Engine — Version 11.18.11
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -51,7 +51,7 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.10**
+**11.18.11**
 
 
 ### Telegram operational-header colors — Version 11.18.02
@@ -81,3 +81,8 @@ KOR and USA session reset routines now execute inside the requested market's iso
 The 5-minute symmetric 3-vote swing result is now observation-only. It can report a disagreement with EMA520 but cannot cancel, delay, or roll back the final EMA direction. Ordinary opposite EMA transitions have a 30-minute minimum hold from the previous confirmed direction; a qualified adaptive FAST reversal bypasses this hold. The actionable whipsaw circuit-breaker observation window was extended to 60 minutes.
 
 During the USA KST 07:00–10:00 GAP, current-price requests no longer present an old KIS AMS quote as if it were live. The runtime labels the latest known KIS 1-minute bar and cached quote timestamp/age as stale context and returns no live quote for that interval. Telegram trade-direction notices now explicitly distinguish an EMA direction signal from an actual order or fill.
+
+
+### Target-market candidate reset preservation — Version 11.18.11
+
+The market-runtime isolation wrapper now snapshots only genuinely shared scalar state. USA-only legacy candidate latches are excluded from the shared snapshot and from the generic active-market restore list, so an USA session rollover or `/reset usa` performed while KOR is selected cannot accidentally restore the pre-reset USA candidate latch. KOR-only candidate state remains target-market-owned as well.
