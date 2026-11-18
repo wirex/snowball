@@ -43,8 +43,8 @@ class TestUsaMarketContextRetired(unittest.TestCase):
         self.assertIn("def fetch_current_price(", self.source)
 
     def test_source_version_is_current(self):
-        self.assertIn('VERSION = "11.18.10"', self.source)
-        self.assertIn("# Version: 11.18.10", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.11"', self.source)
+        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
