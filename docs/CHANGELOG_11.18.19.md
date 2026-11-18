@@ -7,6 +7,8 @@
 - `EMA520_ACTIONABLE_DIRECTION_CHANGED` now follows the confirmed EMA direction change rather than the old 180-bar primary-trend signal latch.
 - Kept the rolling 180-bar EMA20 slope, prior high/low, and breakout counter as diagnostic context. Context divergence is logged explicitly and cannot delay or veto an EMA transition.
 - Clarified Telegram reporting: the 180-bar trend is shown as reference information; the final direction/ETF selection is EMA5/EMA20.
+- On restart, if KIS still returns the same last completed bar saved before shutdown and EMA alignment is already opposite to the restored direction, seed one pending confirmation for that bar. Repeated polling of the same bar never increments the confirmation count.
+- Telegram direction evidence now explicitly shows the opposite EMA candidate and completed-bar progress (for example, `BEARISH 1/3`) while the previously confirmed direction is retained pending completion.
 - Clarified that a 1-minute price-shock override is BOS management context / chase-entry protection, not a separate final ETF-selection signal.
 
 ## Safety and behavior retained
