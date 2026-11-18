@@ -99,7 +99,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("google.generativeai", self.source)
         self.assertNotIn("generativelanguage", self.source)
         self.assertNotIn("def run_local_ai_brain", self.source)
-        self.assertNotIn('elif cmd in ["\/ai"]:', self.source)
+        self.assertNotIn('elif cmd in ["/ai"]:', self.source)
         self.assertRegex(self.source, re.compile(r'(?m)^VERSION = "\d{2}\.\d{2}\.\d{2}"
 
     def test_sheet_row_classifier_has_no_undefined_is_row_variables(self):
