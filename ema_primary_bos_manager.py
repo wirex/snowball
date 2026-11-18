@@ -275,7 +275,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
 
     if status_only:
         lines.append("• 방향 상태: 저장된 주 추세 방향 복원 (새 교차·신규 주문 신호 아님)")
-    elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith("PRIMARY_TREND_INITIALIZED_FROM_240BAR_"):
+    elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith("PRIMARY_TREND_INITIALIZED_FROM_240BAR_") or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
         lines.append(
             "• 방향 확정 근거: 240개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
         )
