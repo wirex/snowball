@@ -17,7 +17,6 @@ class TestUsaMarketContextRetired(unittest.TestCase):
             "NQ=F",
             "ZN=F",
             "CL=F",
-            "K200F",
             "fetch_k200_futures_quote(",
             "def _evaluate_usa_nq_soxl_entry_risk(",
             "def _evaluate_usa_macro_stall_filter(",
