@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.18.17** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 180-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. A separate 60-bar fast-reversal path can change the primary side earlier, but only after strong 1-minute impulse/volume, a 60-bar range break, EMA5/EMA20 alignment, and a fresh confirmed 5-minute BOS; CHoCH alone cannot switch ETFs. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.18.18** (the `VERSION` variable in `server.py`). KOR and USA run as a single-position strategy: the 180-completed-1-minute-bar primary trend selects LEV for BULLISH or INV for BEARISH. A separate 60-bar fast-reversal path can change the primary side earlier, but only after strong 1-minute impulse/volume, a 60-bar range break, EMA5/EMA20 alignment, and a fresh confirmed 5-minute BOS; CHoCH alone cannot switch ETFs. On a confirmed primary-trend reversal, the engine first sells the strategy-managed opposite ETF, verifies KIS fills and a fresh zero balance, and only then buys the new target. It never intentionally holds both strategy sides or duplicates an already-held target. A NEUTRAL/unknown direction neither defaults to BEARISH nor triggers a switch; an existing position is held and new entries are blocked. Short countertrend EMA moves remain pullback observations. A 5-minute CHoCH is warning-only; a fresh, latest, confirmed countertrend BOS remains a risk-only exit that may flatten a strategy position but does not buy the opposite ETF. Manual-protected positions, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.18.17
+## Current Trading Engine — Version 11.18.18
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -60,7 +60,7 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.18.17**
+**11.18.18**
 
 ### 60-bar fast reversal with 5-minute BOS confirmation — Version 11.18.17
 
@@ -129,3 +129,7 @@ The market-runtime isolation wrapper now snapshots only genuinely shared scalar 
 ### Same-direction signal deduplication — Version 11.18.15
 
 A persistent per-market latch allows at most one same-direction EMA pullback/re-entry signal during each 240-bar primary-trend phase. The first eligible EMA5/EMA20 recovery may be reported and passed to the existing entry path; later recoveries to that same primary side remain observation-only and do not create another Telegram `[매매]` alert, Google Sheets decision row, or duplicate re-entry action. A newly initialized primary regime or a confirmed 240-bar switch to the opposite side resets the latch and permits one signal for the new regime. Existing saved regimes without the latch are treated as already notified during migration, preventing an upgrade from replaying the same direction.
+
+### Telegram structure-role wording — Version 11.18.18
+
+Direction evidence now states the role split explicitly: countertrend 5-minute CHoCH is a warning only; an opposite confirmed 5-minute BOS normally requests liquidation of strategy-managed holdings without buying the opposite ETF. The exception is the qualified 60-bar fast-reversal path, which also requires a strong completed-1-minute impulse/volume FAST score, 60-bar range break, aligned EMAs, and a fresh same-direction 5-minute BOS.
