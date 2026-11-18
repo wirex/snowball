@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.15
+# Version: 11.18.16
+# 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
 # 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
 # 11.18.14: Neutral/unknown direction keeps the current position; confirmed primary reversals use verified single-ETF switching; 5m BOS remains exit-only risk management.
 # 11.18.13: Select one ETF from a persistent 240-bar primary trend; countertrend EMA moves become pullback observation, not switches.
@@ -465,7 +466,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.15"
+VERSION = "11.18.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -912,8 +913,8 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
-    # 11.18.13: Primary ETF side follows a persistent 4-hour completed-1m trend.
-    "PRIMARY_TREND_LOOKBACK_BARS": 240,
+    # 11.18.16: Primary ETF side follows a rolling 180-completed-1m-bar trend.
+    "PRIMARY_TREND_LOOKBACK_BARS": 180,
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
@@ -10107,11 +10108,11 @@ def _calculate_ema520_cross_1m(
             else:
                 state.pop("min_hold_notice_key", None)
 
-        # 11.18.13: Separate the 4-hour primary ETF trend from 1m pullback timing.
+        # 11.18.16: Separate the rolling 180-bar primary ETF trend from 1m pullback timing.
         # The raw EMA state keeps observing short reversals for pullback context
         # and whipsaw statistics, but it cannot change the selected ETF side against
         # the persistent primary trend. The opposite side is released only after
-        # a 240-bar high/low break confirmed by three distinct completed 1m bars.
+        # a 180-bar high/low break confirmed by three distinct completed 1m bars.
         _raw_ema_direction = _dir(direction)
         _raw_ema_previous_direction = _dir(previous_direction)
         _raw_ema_direction_changed = bool(changed)
@@ -10122,8 +10123,19 @@ def _calculate_ema520_cross_1m(
         if not isinstance(_primary_previous_state, dict):
             _primary_previous_state = {}
         _primary_lookback = max(
-            30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 240) or 240)
+            30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 180) or 180)
         )
+        # Drop any partially counted breakout that was measured against the old 240-bar range.
+        try:
+            _saved_primary_lookback = int(_primary_previous_state.get("lookback_bars") or _primary_lookback)
+        except (TypeError, ValueError, OverflowError):
+            _saved_primary_lookback = _primary_lookback
+        if _saved_primary_lookback != _primary_lookback:
+            _primary_previous_state.update({
+                "candidate_direction": "",
+                "candidate_count": 0,
+                "candidate_level": None,
+            })
         _primary_fallback_direction = "NEUTRAL"
         for _primary_fallback_candidate in (
             LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"),
@@ -10215,7 +10227,7 @@ def _calculate_ema520_cross_1m(
         elif _primary_initial_selection:
             trigger = f"PRIMARY_TREND_INITIAL_ENTRY_{_primary_direction}"
         elif _primary_initialized_flip:
-            trigger = f"PRIMARY_TREND_INITIALIZED_FROM_240BAR_{_primary_direction}"
+            trigger = f"PRIMARY_TREND_INITIALIZED_FROM_180BAR_{_primary_direction}"
         elif _primary_same_side_ema_resume:
             trigger = f"PRIMARY_TREND_PULLBACK_RECOVERED_{_primary_direction}"
         elif _raw_ema_direction != _primary_direction:
@@ -10236,14 +10248,14 @@ def _calculate_ema520_cross_1m(
         if new_bar and _primary_result.get("initialized"):
             log_to_file(
                 f"🧭 [PRIMARY TREND INIT] {mode} direction={_primary_direction} "
-                f"| 240bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
+                f"| 180bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
                 f"| default/fallback={_primary_fallback_direction or 'SOXL/BULLISH'}"
             )
         if new_bar and _raw_ema_direction != _primary_direction:
             log_to_file(
                 f"🛡️ [PRIMARY TREND HOLD] {mode} primary={_primary_direction} "
                 f"| short_EMA={_raw_ema_direction} | 선택 ETF 유지 "
-                f"| 240bar slope={_primary_result.get('trend_slope_pct')}% "
+                f"| 180bar slope={_primary_result.get('trend_slope_pct')}% "
                 f"| prior_high={_primary_result.get('prior_high')} "
                 f"| prior_low={_primary_result.get('prior_low')} "
                 f"| {_primary_result.get('reason')}"
@@ -10259,7 +10271,7 @@ def _calculate_ema520_cross_1m(
             log_to_file(
                 f"🔄 [PRIMARY TREND SWITCH] {mode} "
                 f"{_primary_previous_direction}→{_primary_direction} "
-                f"| 240bar range break + "
+                f"| 180bar range break + "
                 f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
                 f"| bar={bar_key}"
             )
@@ -10677,7 +10689,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"PRIMARY_TREND={direction} | raw_EMA5/20={_raw_ema_direction} raw_changed={_raw_ema_direction_changed} | 240bar_slope={_primary_result.get('trend_slope_pct')}% | prior_high={_primary_result.get('prior_high')} prior_low={_primary_result.get('prior_low')} | short_slope={slope_pct:+.3f}% | trigger={trigger} | {'ACTIONABLE' if _actionable_direction_changed else 'HOLD/OBSERVE'}{bullish_structure_context_note}{bearish_structure_context_note}",
+            "REASON":f"PRIMARY_TREND={direction} | raw_EMA5/20={_raw_ema_direction} raw_changed={_raw_ema_direction_changed} | 180bar_slope={_primary_result.get('trend_slope_pct')}% | prior_high={_primary_result.get('prior_high')} prior_low={_primary_result.get('prior_low')} | short_slope={slope_pct:+.3f}% | trigger={trigger} | {'ACTIONABLE' if _actionable_direction_changed else 'HOLD/OBSERVE'}{bullish_structure_context_note}{bearish_structure_context_note}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
@@ -12680,7 +12692,7 @@ def execute_decision(
         3) 전량 매도와 잔고 0 확인이 끝난 경우에만 목표 ETF를 매수한다.
         4) 목표 ETF를 이미 보유하면 추가매수하지 않고 유지한다.
         5) NEUTRAL/미확정 방향은 어느 한쪽으로 추정하지 않으며 기존 포지션을 유지한다.
-        6) 5분 반대 BOS는 위험관리용 exit-only 청산이다. 반대 ETF 선택 권한은 240봉 주 추세에 있다.
+        6) 5분 반대 BOS는 위험관리용 exit-only 청산이다. 반대 ETF 선택 권한은 180봉 주 추세에 있다.
         7) 수동 보호 종목은 자동 매도하지 않으며, 반대 잔량이 남으면 새 매수를 차단한다.
 
     수동 /sw 명령도 기존 전량 매도·잔고 검증 후 목표 ETF 매수 절차를 사용한다.
