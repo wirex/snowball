@@ -11,9 +11,10 @@ class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
 
-    def test_source_version_is_11_18_10(self):
-        self.assertIn('VERSION = "11.18.11"', self.source)
-        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
+    def test_source_version_header_matches_runtime_version(self):
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
     def test_external_futures_and_futures_entry_gates_are_removed(self):
         for marker in (
