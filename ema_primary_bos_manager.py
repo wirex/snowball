@@ -516,8 +516,11 @@ def update_primary_trend_state(
         selected = stored_direction if stored_direction in _DIRECTIONS else (
             fallback if fallback in _DIRECTIONS else "BULLISH"
         )
+        was_unselected = stored_direction not in _DIRECTIONS
+        # Lock the chosen fallback while the 240-bar context warms up. Once
+        # data is ready, the opposite side still needs a confirmed range break.
         current.update({
-            "direction": stored_direction if stored_direction in _DIRECTIONS else "",
+            "direction": selected,
             "candidate_direction": "",
             "candidate_count": 0,
             "candidate_level": None,
@@ -530,9 +533,11 @@ def update_primary_trend_state(
         return {
             "state": current,
             "direction": selected,
-            "previous_direction": stored_direction or fallback,
+            "previous_direction": stored_direction if stored_direction in _DIRECTIONS else (
+                fallback if fallback in _DIRECTIONS else "NEUTRAL"
+            ),
             "ready": False,
-            "initialized": False,
+            "initialized": was_unselected,
             "switched": False,
             "trend_slope_pct": None,
             "prior_high": None,
