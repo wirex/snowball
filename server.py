@@ -10366,7 +10366,7 @@ def _calculate_ema520_cross_1m(
                         _fast_source_tz = ZoneInfo(
                             "America/New_York" if mode == "USA" else "Asia/Seoul"
                         )
-                        _fast_current_digits = re.sub(r"\\D", "", str(bar_key))[:12]
+                        _fast_current_digits = re.sub(r"\D", "", str(bar_key))[:12]
                         _fast_current_kst = None
                         try:
                             if len(_fast_current_digits) == 12:
@@ -10403,7 +10403,7 @@ def _calculate_ema520_cross_1m(
                                 ):
                                     continue
                                 _fast_seen_flip_keys.add(_fast_flip_key)
-                                _fast_flip_digits = re.sub(r"\\D", "", _fast_flip_key)[:12]
+                                _fast_flip_digits = re.sub(r"\D", "", _fast_flip_key)[:12]
                                 try:
                                     if len(_fast_flip_digits) != 12:
                                         continue
