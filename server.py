@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.13
+# Version: 11.18.14
+# 11.18.14: Neutral/unknown direction keeps the current position; confirmed primary reversals use verified single-ETF switching; 5m BOS remains exit-only risk management.
 # 11.18.13: Select one ETF from a persistent 240-bar primary trend; countertrend EMA moves become pullback observation, not switches.
 # 11.18.12: Carry KOR/USA direction, EMA, and structure state across sessions; full engine reset every two market dates.
 # 11.18.11: Keep target-market-only legacy candidate latches out of shared runtime snapshots during market reset.
@@ -463,7 +464,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.13"
+VERSION = "11.18.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12649,18 +12650,18 @@ def execute_decision(
     exit_only: bool = False,
 ) -> bool:
     """
-    자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
+    자동매매용 단일 포지션 스위칭 실행기 (시장별 LEV/INV 중 하나만 운용).
 
     핵심 원칙:
-        1) 기존 대표 포지션이 현재 최종/후보 방향과 맞지 않으면 먼저 청산한다.
-        2) 절대로 기존 A를 매도한 직후 B를 즉시 매수하지 않는다.
-        3) A 청산 후 현금화가 확인되면 최신 분봉으로 Quant를 다시 판단한다.
-        4) 재판단 결과에 따라 A 재매수 / B 매수 / WAIT 중 하나를 실행한다.
-        5) Quant 판단이 WAIT여도, '보유 포지션 청산' 자체는 막지 않는다.
-           청산 후 현금 상태에서 다시 독립적으로 판단한다.
-        6) 현재 무포지션이면 최초 AI FINAL이 허용한 경우에만 1회 신규진입한다.
+        1) 확정 BULLISH는 LEV, 확정 BEARISH는 INV를 목표 포지션으로 선택한다.
+        2) 반대 ETF가 있으면 전략 보유분을 먼저 매도하고 KIS 체결 및 최신 잔고 0을 확인한다.
+        3) 전량 매도와 잔고 0 확인이 끝난 경우에만 목표 ETF를 매수한다.
+        4) 목표 ETF를 이미 보유하면 추가매수하지 않고 유지한다.
+        5) NEUTRAL/미확정 방향은 어느 한쪽으로 추정하지 않으며 기존 포지션을 유지한다.
+        6) 5분 반대 BOS는 위험관리용 exit-only 청산이다. 반대 ETF 선택 권한은 240봉 주 추세에 있다.
+        7) 수동 보호 종목은 자동 매도하지 않으며, 반대 잔량이 남으면 새 매수를 차단한다.
 
-    수동 /sw 계열 명령은 기존 run_switch()를 그대로 사용한다.
+    수동 /sw 명령도 기존 전량 매도·잔고 검증 후 목표 ETF 매수 절차를 사용한다.
     """
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL, STOP_LOSS_COOLDOWN_DICT
     global CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT
@@ -12771,6 +12772,21 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
+    if not exit_only and trigger_signal not in ("BULLISH", "BEARISH"):
+        # Do not interpret NEUTRAL/unknown as BEARISH (the previous implicit else target).
+        # Keep any current ETF position and block both a switch sell and a new entry.
+        entry_signal = "NEUTRAL"
+        entry_allowed = False
+        entry_filter_allowed = False
+        _mark_trade_block(
+            "DIRECTION_NEUTRAL_HOLD",
+            "상승/하락 주 추세 미확정 — 기존 포지션 유지, 신규 스위칭·진입 없음",
+        )
+        log_event_keepalive(
+            f"{mode}_NEUTRAL_DIRECTION_HOLD",
+            f"🟡 [SWITCH HOLD] {mode} 방향 미확정 — 기존 LEV/INV 보유 유지, 신규 주문 없음",
+            interval_sec=60,
+        )
     if not entry_allowed:
         _mark_trade_block(
             "INITIAL_ENTRY_NOT_ALLOWED",
@@ -13526,6 +13542,15 @@ def execute_decision(
                     str(p[0]) for p in protected_positions
                 ]
             return True
+    elif trigger_signal not in ("BULLISH", "BEARISH"):
+        # Direction is not confirmed: never let the former "else = INV" rule
+        # sell a valid LEV holding or implicitly select the inverse ETF.
+        sell_positions = []
+        if positions:
+            log_to_file(
+                f"🟡 [SWITCH HOLD] {mode} 방향 미확정 "
+                f"| 기존 포지션 유지={','.join(str(p[0]) for p in positions)}"
+            )
     else:
         desired_ticker = (
             target_lev if trigger_signal == "BULLISH" else target_inv
