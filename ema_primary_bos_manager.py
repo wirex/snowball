@@ -432,6 +432,214 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     return lines
 
 
+def update_primary_trend_state(
+    state: object,
+    closes,
+    ema20_values,
+    *,
+    ema5_current: object,
+    ema20_current: object,
+    short_slope_pct: object,
+    bar_key: object,
+    lookback_bars: object = 240,
+    min_slope_pct: object = 0.30,
+    break_buffer_pct: object = 0.10,
+    confirm_bars: object = 3,
+    fallback_direction: object = "BULLISH",
+) -> dict:
+    """Maintain a persistent 4-hour primary trend with a confirmed range-break switch.
+
+    A short countertrend EMA turn cannot change the selected side. A bearish
+    regime changes to bullish only after three distinct completed 1m closes
+    above the prior lookback high plus a buffer, with EMA5/EMA20 and short
+    slope aligned. The bullish-to-bearish rule is symmetric. The breakout
+    level is frozen while its three-bar confirmation is being counted.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    try:
+        lookback = max(30, min(2000, int(lookback_bars or 240)))
+    except (TypeError, ValueError, OverflowError):
+        lookback = 240
+    try:
+        min_slope = max(0.0, float(min_slope_pct or 0.30))
+    except (TypeError, ValueError, OverflowError):
+        min_slope = 0.30
+    try:
+        buffer_pct = max(0.0, float(break_buffer_pct or 0.10))
+    except (TypeError, ValueError, OverflowError):
+        buffer_pct = 0.10
+    try:
+        required_bars = max(2, min(10, int(confirm_bars or 3)))
+    except (TypeError, ValueError, OverflowError):
+        required_bars = 3
+
+    close_values = [
+        number for number in (_number(value) for value in list(closes or []))
+        if number is not None and number > 0
+    ][-(lookback + 1):]
+    ema_values = [
+        number for number in (_number(value) for value in list(ema20_values or []))
+        if number is not None and number > 0
+    ][-(lookback + 1):]
+    e5 = _number(ema5_current)
+    e20 = _number(ema20_current)
+    short_slope = _number(short_slope_pct)
+    current_bar_key = str(bar_key or "").strip()
+    stored_direction = _direction(current.get("direction"))
+    fallback = _direction(fallback_direction)
+
+    ready = bool(
+        len(close_values) >= lookback + 1
+        and len(ema_values) >= lookback + 1
+        and e5 is not None and e20 is not None and e20 > 0
+    )
+    if not ready:
+        selected = stored_direction if stored_direction in _DIRECTIONS else (
+            fallback if fallback in _DIRECTIONS else "BULLISH"
+        )
+        current.update({
+            "direction": stored_direction if stored_direction in _DIRECTIONS else "",
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "candidate_level": None,
+            "last_bar_key": current_bar_key or str(current.get("last_bar_key") or ""),
+            "ready": False,
+            "lookback_bars": lookback,
+            "min_slope_pct": min_slope,
+            "last_reason": "PRIMARY_TREND_WARMUP_HOLD",
+        })
+        return {
+            "state": current,
+            "direction": selected,
+            "previous_direction": stored_direction or fallback,
+            "ready": False,
+            "initialized": False,
+            "switched": False,
+            "trend_slope_pct": None,
+            "prior_high": None,
+            "prior_low": None,
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "candidate_level": None,
+            "reason": "PRIMARY_TREND_WARMUP_HOLD",
+            "lookback_bars": lookback,
+        }
+
+    close_now = close_values[-1]
+    ema_base = ema_values[-lookback - 1]
+    ema_now = ema_values[-1]
+    trend_slope = ((ema_now / ema_base) - 1.0) * 100.0 if ema_base > 0 else 0.0
+    prior_closes = close_values[-lookback - 1:-1]
+    prior_high = max(prior_closes)
+    prior_low = min(prior_closes)
+    previous_direction = stored_direction
+
+    initialized = False
+    if stored_direction not in _DIRECTIONS:
+        # On first installation, use the full lookback slope rather than a
+        # recent 1m cross. A flat/ambiguous regime keeps the prior selection;
+        # with no prior selection, SOXL/BULLISH is the explicit default.
+        if trend_slope >= min_slope:
+            regime = "BULLISH"
+        elif trend_slope <= -min_slope:
+            regime = "BEARISH"
+        else:
+            regime = fallback if fallback in _DIRECTIONS else "BULLISH"
+        initialized = True
+        previous_direction = fallback if fallback in _DIRECTIONS else "NEUTRAL"
+    else:
+        regime = stored_direction
+
+    last_bar_key = str(current.get("last_bar_key") or "")
+    new_bar = bool(current_bar_key and current_bar_key != last_bar_key)
+    candidate_direction = _direction(current.get("candidate_direction"))
+    candidate_count = max(0, int(current.get("candidate_count", 0) or 0))
+    candidate_level = _number(current.get("candidate_level"))
+    switched = False
+    reason = "PRIMARY_TREND_HOLD"
+
+    if new_bar:
+        if regime == "BEARISH":
+            target = "BULLISH"
+            threshold = prior_high * (1.0 + buffer_pct / 100.0)
+            aligned = bool(
+                close_now > (candidate_level if candidate_direction == target and candidate_level else threshold)
+                and e5 > e20 and close_now > e20
+                and short_slope is not None and short_slope > 0
+            )
+            hold_reason = "PRIMARY_TREND_HOLD_BEARISH_PULLBACK"
+        else:
+            target = "BEARISH"
+            threshold = prior_low * (1.0 - buffer_pct / 100.0)
+            aligned = bool(
+                close_now < (candidate_level if candidate_direction == target and candidate_level else threshold)
+                and e5 < e20 and close_now < e20
+                and short_slope is not None and short_slope < 0
+            )
+            hold_reason = "PRIMARY_TREND_HOLD_BULLISH_PULLBACK"
+
+        if aligned:
+            if candidate_direction != target or candidate_level is None:
+                candidate_direction = target
+                candidate_count = 1
+                candidate_level = threshold
+            else:
+                candidate_count += 1
+            reason = f"PRIMARY_TREND_BREAK_CONFIRM_{target}_{candidate_count}/{required_bars}"
+            if candidate_count >= required_bars:
+                regime = target
+                switched = True
+                reason = f"PRIMARY_TREND_BREAKOUT_CONFIRMED_{target}"
+                candidate_direction = ""
+                candidate_count = 0
+                candidate_level = None
+        else:
+            candidate_direction = ""
+            candidate_count = 0
+            candidate_level = None
+            reason = hold_reason
+        current["last_bar_key"] = current_bar_key
+
+    current.update({
+        "direction": regime,
+        "candidate_direction": candidate_direction,
+        "candidate_count": candidate_count,
+        "candidate_level": candidate_level,
+        "last_bar_key": current_bar_key or last_bar_key,
+        "ready": True,
+        "lookback_bars": lookback,
+        "min_slope_pct": min_slope,
+        "trend_slope_pct": trend_slope,
+        "prior_high": prior_high,
+        "prior_low": prior_low,
+        "last_reason": reason,
+    })
+    return {
+        "state": current,
+        "direction": regime,
+        "previous_direction": previous_direction,
+        "ready": True,
+        "initialized": initialized,
+        "switched": switched,
+        "trend_slope_pct": trend_slope,
+        "prior_high": prior_high,
+        "prior_low": prior_low,
+        "candidate_direction": candidate_direction,
+        "candidate_count": candidate_count,
+        "candidate_level": candidate_level,
+        "reason": reason,
+        "lookback_bars": lookback,
+    }
+
+
 def evaluate_countertrend_structure_gate(
     previous_direction: object,
     target_direction: object,
