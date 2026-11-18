@@ -20,8 +20,8 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         }
 
     def test_actual_source_version_is_11_18_13(self):
-        self.assertIn('VERSION = "11.18.13"', self.source)
-        self.assertIn("# Version: 11.18.13", self.source.splitlines()[:10])
+        self.assertIn('VERSION = "11.18.14"', self.source)
+        self.assertIn("# Version: 11.18.14", self.source.splitlines()[:10])
 
     def test_primary_trend_uses_240_completed_minute_bars(self):
         self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 240', self.source)
@@ -68,10 +68,42 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current source version is **11.18.13**", readme)
+        self.assertIn("Current source version is **11.18.14**", readme)
         self.assertIn("240-bar primary trend", readme)
         self.assertIn("same-side re-entry", readme)
 
+
+
+    def test_execute_decision_uses_verified_single_position_switch(self):
+        execute = self.functions["execute_decision"]
+        self.assertIn('desired_ticker = (', execute)
+        self.assertIn('sell_positions = [', execute)
+        self.assertIn('if _sell_verify_status != "SOLD":', execute)
+        self.assertIn('if opposite_qty > 0:', execute)
+        self.assertIn('if target_qty > 0:', execute)
+        self.assertIn('buy_ok = execute_buy(', execute)
+        sell = execute.index('for sell_ticker, sell_info, sell_qty in sell_positions:')
+        verification = execute.index('if _sell_verify_status != "SOLD":')
+        buy = execute.index('buy_ok = execute_buy(', verification)
+        self.assertLess(sell, verification)
+        self.assertLess(verification, buy)
+
+    def test_neutral_direction_holds_existing_position_and_cannot_default_to_inverse(self):
+        execute = self.functions["execute_decision"]
+        self.assertIn(
+            'if not exit_only and trigger_signal not in ("BULLISH", "BEARISH"):',
+            execute,
+        )
+        self.assertIn('"DIRECTION_NEUTRAL_HOLD"', execute)
+        self.assertIn('elif trigger_signal not in ("BULLISH", "BEARISH"):', execute)
+        self.assertIn('sell_positions = []', execute)
+        self.assertIn('entry_signal = "NEUTRAL"', execute)
+
+    def test_five_minute_bos_risk_exit_does_not_select_opposite_etf(self):
+        execute = self.functions["execute_decision"]
+        self.assertIn('if exit_only:', execute)
+        self.assertIn('"opposite BUY skipped"', execute)
+        self.assertIn('exit_only=True,', self.source)
 
 if __name__ == "__main__":
     unittest.main()
