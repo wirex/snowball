@@ -921,6 +921,7 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
     # 11.18.17: Strong countertrend reversal can pre-empt the 180-bar switch only after 60-bar breakout + 1m FAST + fresh 5m BOS.
     "PRIMARY_TREND_FAST_REVERSAL_ENABLED": True,
+    "PRIMARY_TREND_FAST_SCORE_THRESHOLD": 8,
     "PRIMARY_TREND_FAST_LOOKBACK_BARS": 60,
     "PRIMARY_TREND_FAST_BREAK_BUFFER_PCT": 0.05,
     "PRIMARY_TREND_FAST_CANDIDATE_MAX_AGE_BARS": 15,
@@ -10467,6 +10468,7 @@ def _calculate_ema520_cross_1m(
 
         _primary_fast_60_candidate_ready = bool(
             _primary_fast_60_candidate_direction in ("BULLISH", "BEARISH")
+            and bool(LIVE_CONFIG.get("PRIMARY_TREND_FAST_REVERSAL_ENABLED", True))
             and _primary_fast_60_fast_eval.get("mode") == "FAST"
             and _primary_fast_60_price_breakout
             and _primary_fast_60_ema_aligned
@@ -10474,7 +10476,8 @@ def _calculate_ema520_cross_1m(
         _primary_fast_60_candidate_invalidated = bool(
             _stored_primary_fast_candidate in ("BULLISH", "BEARISH")
             and (
-                _stored_primary_fast_candidate == _primary_direction
+                not bool(LIVE_CONFIG.get("PRIMARY_TREND_FAST_REVERSAL_ENABLED", True))
+                or _stored_primary_fast_candidate == _primary_direction
                 or not _primary_fast_60_price_breakout
                 or not _primary_fast_60_ema_aligned
                 or (
@@ -10684,13 +10687,22 @@ def _calculate_ema520_cross_1m(
                 f"| primary={_primary_direction} | bar={bar_key}"
             )
         if new_bar and _primary_regime_breakout:
-            log_to_file(
-                f"🔄 [PRIMARY TREND SWITCH] {mode} "
-                f"{_primary_previous_direction}→{_primary_direction} "
-                f"| 180bar range break + "
-                f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
-                f"| bar={bar_key}"
-            )
+            if _primary_fast_60bar_confirmed:
+                log_to_file(
+                    f"⚡ [PRIMARY TREND SWITCH] {mode} "
+                    f"{_primary_previous_direction}→{_primary_direction} "
+                    "| 60bar fast reversal + strong 1m impulse/volume + EMA alignment "
+                    "| fresh 5m BOS confirmed "
+                    f"| bar={bar_key}"
+                )
+            else:
+                log_to_file(
+                    f"🔄 [PRIMARY TREND SWITCH] {mode} "
+                    f"{_primary_previous_direction}→{_primary_direction} "
+                    f"| 180bar range break + "
+                    f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
+                    f"| bar={bar_key}"
+                )
         if (
             _primary_result.get("initialized")
             or _primary_regime_breakout
