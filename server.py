@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.07
+# Version: 11.18.08
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,7 +460,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.07"
+VERSION = "11.18.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3624,11 +3624,31 @@ def get_trade_journal_context(market_type, limit=8):
 
 
 
-def reset_daily_variables():
-    """일일 매매 누적 데이터 및 리스크 제어 변수 초기화"""
+def reset_daily_variables(mode=None):
+    """일일 위험 상태를 지정 시장에 한해 초기화한다.
+
+    mode=None은 명시적인 전체 /reset 경로에서만 사용한다.
+    시장별 세션 경계에서는 반드시 mode를 지정해 다른 시장의
+    연속손실 및 재진입 보호 상태를 유지한다.
+    """
     global TODAY_TRADE_COUNT, TODAY_LOSS_COUNT, TODAY_TOTAL_LOSS_COUNT
     global TODAY_NET_RETURN, TRADING_SHUTDOWN_TODAY, CONSECUTIVE_LOSS_COUNT
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT, TODAY_CUMULATIVE_LOSS_PCT
+
+    target_mode = str(mode or "").upper().strip()
+    active_mode = str(
+        LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
+    ).upper().strip()
+    if target_mode and target_mode not in ("KOR", "USA"):
+        log_to_file("⚠️ [DAILY RESET] 잘못된 시장 무시 | mode=" + target_mode)
+        return False
+    if target_mode and target_mode != active_mode:
+        log_to_file(
+            "🛡️ [DAILY RESET ISOLATION] " + target_mode
+            + " 초기화 요청을 건너뜀 | 활성시장=" + active_mode
+            + " | 활성시장 위험 상태 보존"
+        )
+        return False
 
     with STATE_LOCK:
         TODAY_TRADE_COUNT = 0
@@ -3640,12 +3660,19 @@ def reset_daily_variables():
         STOP_LOSS_IN_PROGRESS = False
         STOP_LOSS_COOLDOWN_DICT = {}
         TODAY_CUMULATIVE_LOSS_PCT = 0.0
-        for _mode in ("KOR", "USA"):
+        reset_modes = (target_mode,) if target_mode else ("KOR", "USA")
+        for _mode in reset_modes:
             REENTRY_WAIT_STATE[_mode] = {
                 "active": False, "blocked_direction": "", "ticker": "", "reason": ""
             }
 
-    log_to_all(COL_SUMM, "🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.")
+    suffix = " | market=" + (target_mode or "ALL")
+    log_to_all(
+        COL_SUMM,
+        "🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다."
+        + suffix,
+    )
+    return True
 
 
 def arm_reentry_wait(mode: str, blocked_direction: str, ticker: str = "", reason: str = "SELL"):
@@ -3708,7 +3735,7 @@ def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SEL
     equity=update_daily_equity_risk(mode=mode,force=True,reason="TRADE")
     return bool(equity.get("shutdown",TRADING_SHUTDOWN_TODAY))
 
-def reset_engine_session(mode: str, reason: str):
+def _reset_engine_session_for_mode(mode: str, reason: str):
     """해당 시장만 새 거래일 NEUTRAL로 리셋하고 다른 시장 저장상태는 유지한다."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
@@ -3826,6 +3853,62 @@ def reset_engine_session(mode: str, reason: str):
         f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
     )
 
+_MARKET_RUNTIME_SHARED_KEYS = (
+    "CURRENT_MODE",
+    "TREND_DIRECTION",
+    "FINAL_SIGNAL_DIRECTION",
+    "AI_TREND_DIRECTION",
+    "AI_FINAL_DIRECTION",
+    "PENDING_SIGNAL",
+    "PENDING_COUNT",
+    "PENDING_BAR_KEY",
+    "ST_FLIP_TS",
+    "LAST_CONFIRMED_SIGNAL",
+    "_LAST_FLAT_FILL",
+    "_STATE_RESTORED",
+    "_STATE_RESTORED_DIRECTION",
+    "MARKET_CLOSE_DONE",
+    "MARKET_CLOSE_NOTIFIED",
+    "MARKET_CLOSE_IN_PROGRESS",
+    "_ENGINE_SESSION",
+    "_LAST_OBS_DECISION",
+    "_USA_ST_CANDIDATE",
+    "_USA_ST_CANDIDATE_BAR",
+    "_USA_ST_CANDIDATE_COUNT",
+)
+
+
+def _run_in_market_runtime_mode(mode: str, callback):
+    """Run a market reset/save without leaking shared scalar state to the other market."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return None
+    active_mode = str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper().strip()
+    if active_mode == mode:
+        return callback()
+    missing = object()
+    snapshot = {key: LIVE_CONFIG.get(key, missing) for key in _MARKET_RUNTIME_SHARED_KEYS}
+    LIVE_CONFIG["CURRENT_MODE"] = mode
+    try:
+        return callback()
+    finally:
+        for key, value in snapshot.items():
+            if value is missing:
+                LIVE_CONFIG.pop(key, None)
+            else:
+                LIVE_CONFIG[key] = value
+
+
+def reset_engine_session(mode: str, reason: str):
+    """Reset only the requested market and restore the currently active market runtime."""
+    mode = str(mode or "KOR").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+    return _run_in_market_runtime_mode(
+        mode,
+        lambda: _reset_engine_session_for_mode(mode, reason),
+    )
+
 def reset_market_signal_state(mode: str, reason: str = "manual"):
     """시장별 신호/보호 상태를 초기화한다. 다른 시장의 현재 상태는 복원한다."""
     mode = str(mode or "").upper().strip()
@@ -3835,7 +3918,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
     current_mode = str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper()
     snapshot = {}
     keys = (
-        "CURRENT_MODE", "TREND_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
+        "CURRENT_MODE", "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
         "_LAST_BUY_SIGNAL_NOTICE",
         "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS", "_PRICE_PATTERN_STATE",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
@@ -3896,7 +3979,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
 
 
 
-def process_market_session_boundaries(mode: str):
+def _process_market_session_boundaries_for_mode(mode: str):
     """
     10.08.01:
     - KOR은 기존대로 정규장 시작/종료를 상태 경계로 사용한다.
@@ -3957,12 +4040,23 @@ def process_market_session_boundaries(mode: str):
             f"⚠️ [SESSION BOUNDARY] {mode} 처리 실패: {type(e).__name__}: {e}"
         )
 
+def process_market_session_boundaries(mode: str):
+    """Run session boundary resets within the target market's isolated runtime."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+    return _run_in_market_runtime_mode(
+        mode,
+        lambda: _process_market_session_boundaries_for_mode(mode),
+    )
+
+
 def maybe_rollover_engine_session(mode: str):
     """해당 시장의 거래일만 판정한다. 다른 시장의 상태/세션은 절대 사용하지 않는다."""
     mode = str(mode or "").upper().strip()
 
     if mode not in ("KOR", "USA"):
-        return
+        return False
 
     if mode == "KOR":
         now = _as_kst_datetime()
@@ -4022,7 +4116,8 @@ def maybe_rollover_engine_session(mode: str):
     LIVE_CONFIG["DAILY_EQUITY_LAST_SAMPLE_TS"] = last_sample_map
 
     reset_engine_session(mode, "거래일 변경")
-    reset_daily_variables()
+    reset_daily_variables(mode=mode)
+    return True
 
 
 def ensure_session_equity_baseline():
@@ -23919,10 +24014,18 @@ if __name__ == "__main__":
 
             # 한국장 리셋: 08:30 이후면 정각을 놓쳐도 당일 1회 (이미 오늘 세션이면 신호는 유지)
             if (now_kr.hour > 8 or (now_kr.hour == 8 and now_kr.minute >= 30)) and not kr_reset_done_today:
-                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화")
-                reset_daily_variables()
+                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
+                _active_mode_for_kor_reset = str(
+                    LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
+                ).upper().strip()
                 maybe_rollover_engine_session("KOR")
-                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+                if _active_mode_for_kor_reset == "KOR":
+                    LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+                else:
+                    log_to_file(
+                        "🛡️ [KOR DAILY RESET] 활성시장은 " + _active_mode_for_kor_reset
+                        + " | 한국장 초기화가 활성시장 타이밍/위험 상태를 변경하지 않음"
+                    )
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
@@ -23945,9 +24048,17 @@ if __name__ == "__main__":
                     f"🇺🇸 [SYSTEM] 미국 AFTER 종료(07:00 KST) 및 전량 청산 처리 후 일일 변수 초기화 "
                     f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
-                reset_daily_variables()
+                _active_mode_for_usa_reset = str(
+                    LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
+                ).upper().strip()
                 maybe_rollover_engine_session("USA")
-                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+                if _active_mode_for_usa_reset == "USA":
+                    LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+                else:
+                    log_to_file(
+                        "🛡️ [USA DAILY RESET] 활성시장은 " + _active_mode_for_usa_reset
+                        + " | 미국장 초기화가 활성시장 타이밍/위험 상태를 변경하지 않음"
+                    )
                                     # Clear all premarket-only observers before the first new PRE snapshot.
                 global_premarket_session_reset = LIVE_CONFIG.get("_PREMARKET_SESSION_RESET_KEYS")
                 if not isinstance(global_premarket_session_reset, dict):
