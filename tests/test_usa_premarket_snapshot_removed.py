@@ -56,9 +56,10 @@ class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
         self.assertNotIn("Local AI", task)
         self.assertNotIn("collect_premarket_snapshot", task)
 
-    def test_source_version_is_current(self):
-        self.assertIn('VERSION = "11.18.11"', self.source)
-        self.assertIn("# Version: 11.18.11", self.source.splitlines()[:10])
+    def test_source_version_header_matches_runtime_version(self):
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
