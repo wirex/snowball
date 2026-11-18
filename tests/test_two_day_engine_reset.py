@@ -1,0 +1,58 @@
+import ast
+import unittest
+from pathlib import Path
+
+
+SERVER = Path(__file__).resolve().parents[1] / "server.py"
+
+
+class TwoDayEngineResetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.tree = ast.parse(cls.source)
+        cls.functions = {
+            node.name: ast.get_source_segment(cls.source, node)
+            for node in cls.tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+
+    def test_engine_reset_interval_is_two_calendar_dates(self):
+        self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS = 2", self.source)
+        helper = self.functions["_engine_reset_interval_due"]
+        self.assertIn("age_days >= ENGINE_SESSION_RESET_INTERVAL_DAYS", helper)
+
+    def test_market_rollover_keeps_daily_risk_reset_separate(self):
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertIn("_engine_reset_interval_due(mode, saved_reset_date, today)", rollover)
+        self.assertIn("reset_daily_variables(mode=mode)", rollover)
+        self.assertIn("DAILY_EQUITY_BASELINE", rollover)
+        self.assertIn("ENGINE STATE KEEP", rollover)
+
+    def test_kor_open_and_close_do_not_reset_engine_every_day(self):
+        boundary = self.functions["_process_market_session_boundaries_for_mode"]
+        self.assertNotIn('reset_engine_session(mode, "정규장 시작")', boundary)
+        self.assertNotIn('reset_engine_session(mode, "정규장 종료")', boundary)
+        self.assertIn("방향/EMA/구조 데이터 유지", boundary)
+
+    def test_reset_date_is_persisted_per_market(self):
+        reset = self.functions["_reset_engine_session_for_mode"]
+        saver = self.functions["save_engine_state"]
+        self.assertIn('"_ENGINE_RESET_DATE"', reset)
+        self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
+
+    def test_saved_direction_and_ema_state_can_cross_one_market_date(self):
+        restore = self.functions["apply_saved_engine_state"]
+        ema = self.functions["_calculate_ema520_cross_1m"]
+        self.assertIn("_engine_reset_age_days", restore)
+        self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", restore)
+        self.assertIn("Continue the EMA crossover latch over the daily boundary", ema)
+        self.assertIn("EMA520_CARRY_RESTORE", ema)
+
+    def test_manual_reset_still_uses_explicit_reset_path(self):
+        reset = self.functions["reset_market_signal_state"]
+        self.assertIn("reset_engine_session(mode, reason)", reset)
+
+
+if __name__ == "__main__":
+    unittest.main()
