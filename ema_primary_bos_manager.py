@@ -324,10 +324,10 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     ).upper().strip()
 
     if status_only:
-        lines.append("• 방향 상태: 저장된 주 추세 방향 복원 (새 교차·신규 주문 신호 아님)")
+        lines.append("• 방향 상태: 저장된 EMA5/EMA20 최종 방향 복원 (새 교차·신규 주문 신호 아님)")
     elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith(("PRIMARY_TREND_INITIALIZED_FROM_180BAR_", "PRIMARY_TREND_INITIALIZED_FROM_240BAR_")) or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
         lines.append(
-            "• 방향 확정 근거: 180개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
+            "• 180봉 추세 참고: 주 추세 범위 돌파/이탈 확인 (최종 방향·ETF 선택 권한은 EMA5/EMA20)"
         )
     elif trigger.startswith("PRIMARY_TREND_PULLBACK_RECOVERED_"):
         lines.append(
@@ -336,7 +336,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     elif applied_source == "EMA520_CROSS":
         cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
         lines.append(
-            f"• 진입 타이밍: EMA5/EMA20 {cross_word} (KIS 완료 1분봉, 주 추세 방향과 일치)"
+            f"• 방향 확정 근거: EMA5/EMA20 {cross_word} (KIS 완료 1분봉) - 최종 방향 결정"
         )
     elif cross == direction:
         cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
@@ -360,6 +360,27 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         ema_parts.append(f"EMA20 장기 기울기 {_pct(ema_long_slope)}")
     if ema_parts:
         lines.append("• EMA 상태: " + " | ".join(ema_parts))
+
+    primary_direction = str(result.get("PRIMARY_TREND_DIRECTION") or "").upper().strip()
+    primary_slope = _number("PRIMARY_TREND_SLOPE_PCT")
+    primary_high = _number("PRIMARY_TREND_PRIOR_HIGH")
+    primary_low = _number("PRIMARY_TREND_PRIOR_LOW")
+    if primary_direction in ("BULLISH", "BEARISH"):
+        primary_word = "상승" if primary_direction == "BULLISH" else "하락"
+        primary_ready = bool(result.get("PRIMARY_TREND_READY", False))
+        primary_parts = [
+            f"{primary_word} ({primary_direction})",
+            f"180봉 EMA20 기울기 {_pct(primary_slope)}",
+            "데이터 확보" if primary_ready else "데이터 워밍업/저장상태 유지",
+        ]
+        if primary_high is not None:
+            primary_parts.append(f"이전 고점 {primary_high:.4f}")
+        if primary_low is not None:
+            primary_parts.append(f"이전 저점 {primary_low:.4f}")
+        lines.append(
+            "• 180봉 추세 참고: " + " | ".join(primary_parts)
+            + " | 최종 방향·ETF 선택을 제한하지 않음"
+        )
 
     if not status_only and not trigger.startswith("PRIMARY_TREND_"):
         adaptive_mode = str(result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE").upper().strip()
@@ -489,7 +510,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     else:
         lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
-    lines.append("• 역할 구분: 180개 완료 1분봉 주 추세=최종 ETF 선택 | EMA5/EMA20=단기 조정·재정렬 관찰(주 추세 구간당 동일 방향 신호 1회) | 반대 단기 신호=관찰만·ETF 전환 없음 | 반대 확정 BOS=기존 전략 보유분 위험청산만")
+    lines.append("• 역할 구분: EMA5/EMA20 완료 1분봉=최종 방향·ETF 선택 | 180봉 주 추세=참고 정보만(전환 차단 없음) | 1분 가격충격=추격매수 방지/관리 참고 | CHoCH=조기 경고 | 반대 확정 BOS=기존 전략 보유분 위험청산만(반대 매수 없음)")
     return lines
 
 
