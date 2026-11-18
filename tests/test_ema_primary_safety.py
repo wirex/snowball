@@ -256,8 +256,9 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
         self.assertIn("execute_decision(", self.source)
         self.assertIn("exit_only=True,", self.source)
-        self.assertIn('VERSION = "11.18.17"', self.source)
-        self.assertIn("# Version: 11.18.17", self.source.splitlines()[:10])
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         pending_notice_start = execute_source.index(
             "기존 주문을 유지하며 최대 30초 체결 확인 중"
         )
