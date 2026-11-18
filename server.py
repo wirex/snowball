@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.10
+# Version: 11.18.11
+# 11.18.11: Keep target-market-only legacy candidate latches out of shared runtime snapshots during market reset.
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,7 +461,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.10"
+VERSION = "11.18.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3873,9 +3874,6 @@ _MARKET_RUNTIME_SHARED_KEYS = (
     "MARKET_CLOSE_IN_PROGRESS",
     "_ENGINE_SESSION",
     "_LAST_OBS_DECISION",
-    "_USA_ST_CANDIDATE",
-    "_USA_ST_CANDIDATE_BAR",
-    "_USA_ST_CANDIDATE_COUNT",
 )
 
 
@@ -3925,7 +3923,6 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
         "MARKET_CLOSE_NOTIFIED", "MARKET_CLOSE_IN_PROGRESS", "_ENGINE_SESSION",
-        "_USA_ST_CANDIDATE", "_USA_ST_CANDIDATE_BAR", "_USA_ST_CANDIDATE_COUNT",
     )
     for key in keys:
         if key in LIVE_CONFIG:
