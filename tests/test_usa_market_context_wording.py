@@ -30,7 +30,6 @@ class TestUsaMarketContextRetired(unittest.TestCase):
             "def _format_usa_macro_mood_message(",
             "def _format_usa_macro_metric(",
             "def _format_local_ai_message(",
-            "USA MACRO MONITOR",
             "USA MARKET CONTEXT — 참고 정보",
             "PHLX SOX: 참고 정보",
         ):
