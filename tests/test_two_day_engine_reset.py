@@ -49,6 +49,14 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("Continue the EMA crossover latch over the daily boundary", ema)
         self.assertIn("EMA520_CARRY_RESTORE", ema)
 
+
+    def test_same_date_restart_does_not_clear_market_close_state(self):
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertIn("_sync_current_market_session_key", rollover)
+        self.assertIn("if saved_date == today or saved_sess == key:", rollover)
+        self.assertIn("if reset_due:", rollover)
+        self.assertNotIn('LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0', rollover)
+
     def test_manual_reset_still_uses_explicit_reset_path(self):
         reset = self.functions["reset_market_signal_state"]
         self.assertIn("reset_engine_session(mode, reason)", reset)
