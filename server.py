@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.04
+# Version: 11.18.05
 # 11.18.04: Remove NQ/ZN/CL futures filters, external KOSPI/FX snapshots, macro polling, and manual /ai.
 # 11.18.03: Remove K200F collection/API and futures-versus-ETF divergence alerts.
 # 11.18.02: Use current market direction on SESSION/statistics first lights when known; blue is only the unknown-direction fallback.
@@ -460,8 +460,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.04"
-
+VERSION = "11.18.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6428,10 +6427,10 @@ def save_engine_state(preserve_last_direction=True):
                 "ST_FLIP_TS": float(
                     LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
                 ),
-                "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
-                    "LAST_CONFIRMED_SIGNAL"
+                "LAST_CONFIRMED_SIGNAL": (
+                    LIVE_CONFIG.get("LAST_CONFIRMED_SIGNAL")
+                    if mode == "KOR" else {}
                 ),
-                ) if mode == "KOR" else {},
                 # 10.16.09: 재시작 후에도 마지막 허용 전환 종가를 유지한다.
                 "CLOSE_CHANGE_ANCHOR": dict(
                     ((LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}).get(mode) or {})
