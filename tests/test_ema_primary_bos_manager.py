@@ -12,6 +12,7 @@ from ema_primary_bos_manager import (
     resolve_trade_alert_previous_direction,
     classify_bos_ema_relation,
     update_primary_trend_state,
+    update_20bar_swing_structure_state,
     update_primary_direction_signal_latch,
 )
 
@@ -100,6 +101,95 @@ class TestAdaptiveFastReversal(unittest.TestCase):
         self.assertEqual(result["mode"], "FAST")
 
 
+
+
+
+class TestTwentyBarSwingStructureState(unittest.TestCase):
+    def setUp(self):
+        self.bull_highs = [
+            100, 101, 105, 102, 101, 100, 102, 106, 104, 101,
+            100, 102, 107, 104, 103, 102, 104, 108, 106, 105,
+        ]
+        self.bull_lows = [
+            100, 99, 98, 99, 100, 95, 99, 100, 99, 98,
+            94, 98, 100, 99, 98, 96, 100, 101, 100, 99,
+        ]
+        self.bear_highs = [300 - value for value in self.bull_lows]
+        self.bear_lows = [300 - value for value in self.bull_highs]
+        self.mixed_lows = [
+            99, 98, 97, 98, 99, 96, 97, 98, 97, 96,
+            95, 96, 97, 95, 94, 93, 94, 95, 94, 92,
+        ]
+
+    def test_higher_high_and_higher_low_select_bullish(self):
+        result = update_20bar_swing_structure_state(
+            {}, self.bull_highs, self.bull_lows, bar_key="bull-0"
+        )
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["structure_ready"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["high_relation"], "HH")
+        self.assertEqual(result["low_relation"], "HL")
+        self.assertTrue(result["initialized"])
+
+    def test_lower_high_and_lower_low_select_bearish(self):
+        result = update_20bar_swing_structure_state(
+            {}, self.bear_highs, self.bear_lows, bar_key="bear-0"
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["high_relation"], "LH")
+        self.assertEqual(result["low_relation"], "LL")
+
+    def test_mixed_high_low_structure_holds_previous_direction(self):
+        result = update_20bar_swing_structure_state(
+            {
+                "direction": "BULLISH",
+                "swing20_direction": "BULLISH",
+                "swing20_initialized": True,
+            },
+            self.bull_highs,
+            self.mixed_lows,
+            bar_key="mixed-0",
+        )
+        self.assertEqual(result["high_relation"], "HH")
+        self.assertEqual(result["low_relation"], "LL")
+        self.assertEqual(result["structure_direction"], "NEUTRAL")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertFalse(result["changed"])
+
+    def test_reversal_needs_two_distinct_completed_bars_and_duplicate_is_ignored(self):
+        state = {
+            "direction": "BULLISH",
+            "swing20_direction": "BULLISH",
+            "swing20_initialized": True,
+        }
+        first = update_20bar_swing_structure_state(
+            state, self.bear_highs, self.bear_lows, bar_key="bear-1"
+        )
+        self.assertEqual(first["direction"], "BULLISH")
+        self.assertEqual(first["candidate_count"], 1)
+        state = first["state"]
+
+        duplicate = update_20bar_swing_structure_state(
+            state, self.bear_highs, self.bear_lows, bar_key="bear-1"
+        )
+        self.assertEqual(duplicate["candidate_count"], 1)
+        self.assertFalse(duplicate["switched"])
+        state = duplicate["state"]
+
+        confirmed = update_20bar_swing_structure_state(
+            state, self.bear_highs, self.bear_lows, bar_key="bear-2"
+        )
+        self.assertEqual(confirmed["direction"], "BEARISH")
+        self.assertTrue(confirmed["switched"])
+        self.assertTrue(confirmed["changed"])
+
+    def test_less_than_twenty_completed_bars_does_not_invent_a_direction(self):
+        result = update_20bar_swing_structure_state(
+            {}, self.bull_highs[:-1], self.bull_lows[:-1], bar_key="warmup"
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["direction"], "NEUTRAL")
 
 
 class TestPrimaryTrendState(unittest.TestCase):
@@ -443,7 +533,8 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
         self.assertIn("CHoCH=조기 경고", text)
         self.assertIn("반대 확정 BOS=기존 전략 보유분 위험청산만(반대 매수 없음)", text)
-        self.assertIn("180봉 주 추세=참고 정보만(전환 차단 없음)", text)
+        self.assertIn("최근 20개 완료 1분봉 스윙 고점·저점(HH·HL/LH·LL)=최종 방향·ETF 선택", text)
+        self.assertIn("180봉 추세=보조 참고", text)
 
     def test_opposite_ema_confirmation_is_shown_while_old_final_direction_is_held(self):
         lines = build_ema_telegram_evidence(
@@ -473,6 +564,30 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("180봉 추세 참고", text)
         self.assertNotIn("180봉 주 추세=최종 ETF 선택", text)
 
+
+    def test_swing20_final_authority_is_reported_and_ema_fast_is_not_presented_as_a_signal(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "SWING20_FINAL_AUTHORITY": True,
+                "SWING20_HIGH_RELATION": "LH",
+                "SWING20_LOW_RELATION": "LL",
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING20_STRUCTURE_20",
+                "EMA520_PENDING_DIRECTION": "BULLISH",
+                "EMA520_PENDING_COUNT": 1,
+                "EMA520_REQUIRED_CONFIRM_BARS": 3,
+                "EMA520_ADAPTIVE_FAST_MODE": "FAST",
+                "EMA520_ADAPTIVE_FAST_SCORE": 10,
+                "EMA520_ADAPTIVE_FAST_METRICS_READY": True,
+            },
+            "BEARISH",
+        )
+        rendered = "\\n".join(lines)
+        self.assertIn("방향 확정 근거: 최근 20개 완료 1분봉 하락 구조(LH·LL)", rendered)
+        self.assertIn("고점=LH | 저점=LL", rendered)
+        self.assertNotIn("EMA5/EMA20 데드크로스", rendered)
+        self.assertNotIn("FAST 승인", rendered)
+        self.assertNotIn("반대 방향 EMA 확인", rendered)
+
     def test_fast_hold_explains_missing_confirmation_conditions(self):
         lines = build_ema_telegram_evidence(
             {
@@ -499,7 +614,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("최근 10분 방향 반전 1회", text)
         self.assertIn("상대 거래량 1.50배 미달", text)
         self.assertIn("직전 5봉 고점/저점 돌파 미확인", text)
-        self.assertIn("5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)", text)
+        self.assertIn("5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 20봉 스윙 고점·저점 기준)", text)
         self.assertNotIn("5분봉 BOS/CHoCH 확정 이벤트 대기", text)
 
 
@@ -539,7 +654,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             status_only=True,
         )
         text = "\n".join(lines)
-        self.assertIn("저장된 EMA5/EMA20 최종 방향 복원", text)
+        self.assertIn("저장된 20봉 스윙 고점·저점 최종 방향 복원", text)
         self.assertNotIn("FAST 승인", text)
         self.assertIn("신규 주문 신호 아님", text)
 
@@ -818,6 +933,51 @@ class TestFinalDirectionEventState(unittest.TestCase):
         )
         self.assertEqual(ema_flip["direction"], "BEARISH")
         self.assertEqual(ema_flip["applied_event_source"], "EMA520_CROSS")
+
+
+    def test_swing20_structure_event_is_persisted_as_final_direction_source(self):
+        state = update_final_direction_event_state(
+            {
+                "session_date": "20261119",
+                "direction": "BULLISH",
+                "last_event_time_zone": "KST",
+                "last_event_priority": 0,
+            },
+            session_date="20261119",
+            initial_direction="BULLISH",
+            ema_direction="BEARISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611190915",
+            bos_direction="NEUTRAL",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+            direction_event_source="SWING20_STRUCTURE_20",
+        )
+        self.assertEqual(state["direction"], "BEARISH")
+        self.assertEqual(state["applied_event_source"], "SWING20_STRUCTURE_20")
+        self.assertEqual(state["direction_policy"], "SWING20_STRUCTURE_20_ONLY")
+        self.assertTrue(state["ema_event_applied"])
+        self.assertTrue(state["direction_changed"])
+
+        held = update_final_direction_event_state(
+            state,
+            session_date="20261119",
+            initial_direction="BEARISH",
+            ema_direction="BEARISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611190916",
+            bos_direction="NEUTRAL",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+            direction_event_source="SWING20_STRUCTURE_20",
+        )
+        self.assertEqual(held["direction"], "BEARISH")
+        self.assertEqual(held["applied_event_source"], "")
+        self.assertEqual(held["direction_policy"], "SWING20_STRUCTURE_20_ONLY")
 
     def test_five_minute_choch_does_not_override_simultaneous_ema_cross(self):
         state = update_final_direction_event_state(
@@ -1267,6 +1427,19 @@ class TestTradeAlertPreviousDirection(unittest.TestCase):
             {
                 "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
                 "EMA520_DIRECTION_CHANGED": True,
+                "EMA520_PREVIOUS_DIRECTION": "BULLISH",
+            },
+            "BEARISH",
+        )
+        self.assertEqual(result, "BULLISH")
+
+
+    def test_new_swing_structure_transition_uses_actual_pre_change_direction(self):
+        result = resolve_trade_alert_previous_direction(
+            "BULLISH",
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING20_STRUCTURE_20",
+                "EMA520_ACTIONABLE_DIRECTION_CHANGED": True,
                 "EMA520_PREVIOUS_DIRECTION": "BULLISH",
             },
             "BEARISH",

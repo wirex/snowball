@@ -95,12 +95,11 @@ def resolve_trade_alert_previous_direction(
     quant_result: object,
     current_direction: object = None,
 ) -> str:
-    """Choose the left side of a trade alert's direction transition.
+    """Choose the left side of a confirmed final-direction transition.
 
-    A newly confirmed EMA520 event carries its own pre-cross direction. The
-    persisted FINAL signal may already have been synchronized to the new value
-    by the time Telegram is composed, so only a fresh changed EMA event may
-    override the previous FINAL direction.
+    A new EMA520 or 20-bar swing-structure event carries its pre-change direction.
+    The persisted FINAL signal may already have been synchronized to the new value,
+    so only a fresh changed direction event may override the previous FINAL side.
     """
     result = quant_result if isinstance(quant_result, dict) else {}
     source = str(
@@ -113,7 +112,7 @@ def resolve_trade_alert_previous_direction(
         else result.get("FINAL_SIGNAL_DIRECTION")
     )
     if (
-        source == "EMA520_CROSS"
+        source in ("EMA520_CROSS", "SWING20_STRUCTURE_20")
         and bool(result.get(
             "EMA520_ACTIONABLE_DIRECTION_CHANGED",
             result.get("EMA520_DIRECTION_CHANGED", False),
@@ -324,10 +323,35 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     ).upper().strip()
 
     if status_only:
-        lines.append("• 방향 상태: 저장된 EMA5/EMA20 최종 방향 복원 (새 교차·신규 주문 신호 아님)")
+        lines.append("• 방향 상태: 저장된 20봉 스윙 고점·저점 최종 방향 복원 (신규 주문 신호 아님)")
+    elif applied_source == "SWING20_STRUCTURE_20":
+        high_relation = str(result.get("SWING20_HIGH_RELATION") or "미확인")
+        low_relation = str(result.get("SWING20_LOW_RELATION") or "미확인")
+        structure_label = (
+            "상승 구조(HH·HL)" if direction == "BULLISH"
+            else "하락 구조(LH·LL)" if direction == "BEARISH"
+            else "중립 구조"
+        )
+        lines.append(
+            f"• 방향 확정 근거: 최근 20개 완료 1분봉 {structure_label} "
+            f"| 고점={high_relation} | 저점={low_relation} "
+            "| 스윙 고점·저점 동시 확인"
+        )
+    elif bool(result.get("SWING20_FINAL_AUTHORITY", False)):
+        high_relation = str(result.get("SWING20_HIGH_RELATION") or "미확인")
+        low_relation = str(result.get("SWING20_LOW_RELATION") or "미확인")
+        structure_label = (
+            "상승 구조(HH·HL)" if direction == "BULLISH"
+            else "하락 구조(LH·LL)" if direction == "BEARISH"
+            else "혼조/중립"
+        )
+        lines.append(
+            f"• 방향 기준: 최근 20개 완료 1분봉 {structure_label} "
+            f"| 고점={high_relation} | 저점={low_relation}"
+        )
     elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith(("PRIMARY_TREND_INITIALIZED_FROM_180BAR_", "PRIMARY_TREND_INITIALIZED_FROM_240BAR_")) or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
         lines.append(
-            "• 180봉 추세 참고: 주 추세 범위 돌파/이탈 확인 (최종 방향·ETF 선택 권한은 EMA5/EMA20)"
+            "• 180봉 추세 참고: 주 추세 범위 돌파/이탈 확인 (20봉 스윙 구조의 최종 방향·ETF 선택을 제한하지 않음)"
         )
     elif trigger.startswith("PRIMARY_TREND_PULLBACK_RECOVERED_"):
         lines.append(
@@ -374,7 +398,11 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             or 3
         ),
     )
-    if pending_direction in ("BULLISH", "BEARISH") and pending_count > 0:
+    if (
+        pending_direction in ("BULLISH", "BEARISH")
+        and pending_count > 0
+        and not bool(result.get("SWING20_FINAL_AUTHORITY", False))
+    ):
         pending_word = "상승" if pending_direction == "BULLISH" else "하락"
         current_word = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "중립"
         if pending_direction != direction:
@@ -413,7 +441,11 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             + " | 최종 방향·ETF 선택을 제한하지 않음"
         )
 
-    if not status_only and not trigger.startswith("PRIMARY_TREND_"):
+    if (
+        not status_only
+        and not bool(result.get("SWING20_FINAL_AUTHORITY", False))
+        and not trigger.startswith("PRIMARY_TREND_")
+    ):
         adaptive_mode = str(result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE").upper().strip()
         adaptive_score = _number("EMA520_ADAPTIVE_FAST_SCORE")
         score_threshold = _number("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD")
@@ -539,9 +571,9 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         structure_word = "상승" if structure_bias == "BULLISH" else "하락"
         lines.append(f"• 5분 구조 참고: {structure_word} 구조 형성 중 (BOS/CHoCH 미확정)")
     else:
-        lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
+        lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 20봉 스윙 고점·저점 기준)")
 
-    lines.append("• 역할 구분: EMA5/EMA20 완료 1분봉=최종 방향·ETF 선택 | 180봉 주 추세=참고 정보만(전환 차단 없음) | 1분 가격충격=추격매수 방지/관리 참고 | CHoCH=조기 경고 | 반대 확정 BOS=기존 전략 보유분 위험청산만(반대 매수 없음)")
+    lines.append("• 역할 구분: 최근 20개 완료 1분봉 스윙 고점·저점(HH·HL/LH·LL)=최종 방향·ETF 선택 | EMA5/EMA20=단기 참고 | 180봉 추세=보조 참고 | CHoCH=조기 경고 | 반대 확정 BOS=기존 전략 보유분 위험청산만(반대 매수 없음)")
     return lines
 
 
@@ -770,6 +802,222 @@ def update_primary_trend_state(
     }
 
 
+
+def update_20bar_swing_structure_state(
+    state: object,
+    highs,
+    lows,
+    *,
+    bar_key: object,
+    lookback_bars: object = 20,
+    pivot_width: object = 2,
+    tolerance_pct: object = 0.02,
+    confirm_bars: object = 2,
+) -> dict:
+    """Select direction from confirmed HH/HL or LH/LL pivots in the last 20 completed 1m bars.
+
+    A local pivot is confirmed only after pivot_width bars have closed to
+    its right. Both the latest two swing highs and latest two swing lows must
+    agree: HH+HL selects BULLISH, LH+LL selects BEARISH. Mixed structure keeps
+    the prior direction. A reversal must be present on distinct completed bars.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) and number > 0 else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    try:
+        lookback = max(10, min(60, int(lookback_bars or 20)))
+    except (TypeError, ValueError, OverflowError):
+        lookback = 20
+    try:
+        width = max(1, min(4, int(pivot_width or 2)))
+    except (TypeError, ValueError, OverflowError):
+        width = 2
+    try:
+        tolerance = max(0.0, min(1.0, float(tolerance_pct or 0.0)))
+    except (TypeError, ValueError, OverflowError):
+        tolerance = 0.02
+    try:
+        required = max(1, min(5, int(confirm_bars or 2)))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+
+    high_raw = list(highs or [])
+    low_raw = list(lows or [])
+    pair_count = min(len(high_raw), len(low_raw))
+    rows = []
+    for high_value, low_value in zip(
+        high_raw[-pair_count:] if pair_count else [],
+        low_raw[-pair_count:] if pair_count else [],
+    ):
+        high_value = _number(high_value)
+        low_value = _number(low_value)
+        if high_value is None or low_value is None or high_value < low_value:
+            continue
+        rows.append((high_value, low_value))
+    rows = rows[-lookback:]
+
+    current_bar_key = str(bar_key or "").strip()
+    last_bar_key = str(current.get("swing20_last_bar_key") or "")
+    new_bar = bool(current_bar_key and current_bar_key != last_bar_key)
+    stored_direction = _direction(
+        current.get("swing20_direction") or current.get("direction")
+    )
+    previous_direction = stored_direction
+    regime = stored_direction
+
+    high_pivots = []
+    low_pivots = []
+    structure_direction = "NEUTRAL"
+    high_relation = "UNKNOWN"
+    low_relation = "UNKNOWN"
+    previous_swing_high = current_swing_high = None
+    previous_swing_low = current_swing_low = None
+    ready = len(rows) >= lookback
+
+    if ready:
+        high_values = [row[0] for row in rows]
+        low_values = [row[1] for row in rows]
+        for index in range(width, len(rows) - width):
+            left_highs = high_values[index - width:index]
+            right_highs = high_values[index + 1:index + width + 1]
+            left_lows = low_values[index - width:index]
+            right_lows = low_values[index + 1:index + width + 1]
+            # Rightmost member wins on a flat/plateau pivot, avoiding duplicates.
+            if high_values[index] >= max(left_highs) and high_values[index] > max(right_highs):
+                high_pivots.append((index, high_values[index]))
+            if low_values[index] <= min(left_lows) and low_values[index] < min(right_lows):
+                low_pivots.append((index, low_values[index]))
+
+        if len(high_pivots) >= 2 and len(low_pivots) >= 2:
+            previous_swing_high, current_swing_high = (
+                high_pivots[-2][1], high_pivots[-1][1]
+            )
+            previous_swing_low, current_swing_low = (
+                low_pivots[-2][1], low_pivots[-1][1]
+            )
+            high_delta_pct = (
+                (current_swing_high / previous_swing_high) - 1.0
+            ) * 100.0
+            low_delta_pct = (
+                (current_swing_low / previous_swing_low) - 1.0
+            ) * 100.0
+            high_relation = (
+                "HH" if high_delta_pct > tolerance
+                else "LH" if high_delta_pct < -tolerance else "EQUAL"
+            )
+            low_relation = (
+                "HL" if low_delta_pct > tolerance
+                else "LL" if low_delta_pct < -tolerance else "EQUAL"
+            )
+            if high_relation == "HH" and low_relation == "HL":
+                structure_direction = "BULLISH"
+            elif high_relation == "LH" and low_relation == "LL":
+                structure_direction = "BEARISH"
+
+    initialized = False
+    switched = False
+    changed = False
+    candidate_direction = _direction(current.get("swing20_candidate_direction"))
+    candidate_count = max(0, int(current.get("swing20_candidate_count", 0) or 0))
+    reason = "SWING20_WARMUP_WAIT" if not ready else "SWING20_STRUCTURE_MIXED"
+
+    if ready and not bool(current.get("swing20_initialized", False)):
+        # Migration/startup: initialize once from the current 20-bar structure.
+        # If the structure is mixed, keep a previously saved direction (if any).
+        initialized = True
+        current["swing20_initialized"] = True
+        if structure_direction in _DIRECTIONS:
+            regime = structure_direction
+            changed = previous_direction != regime
+            reason = f"SWING20_INITIALIZED_{regime}"
+            candidate_direction, candidate_count = "", 0
+        else:
+            reason = "SWING20_INITIALIZED_HOLD_MIXED"
+            candidate_direction, candidate_count = "", 0
+    elif ready and structure_direction in _DIRECTIONS:
+        if structure_direction == regime:
+            candidate_direction, candidate_count = "", 0
+            reason = f"SWING20_HOLD_{regime}_STRUCTURE_ALIGNED"
+        elif regime == "NEUTRAL":
+            regime = structure_direction
+            changed = True
+            initialized = True
+            reason = f"SWING20_INITIALIZED_{regime}"
+            candidate_direction, candidate_count = "", 0
+        elif new_bar:
+            if candidate_direction == structure_direction:
+                candidate_count += 1
+            else:
+                candidate_direction, candidate_count = structure_direction, 1
+            reason = (
+                f"SWING20_REVERSAL_CONFIRM_{structure_direction}_"
+                f"{candidate_count}/{required}"
+            )
+            if candidate_count >= required:
+                regime = structure_direction
+                switched = True
+                changed = True
+                reason = f"SWING20_CONFIRMED_{regime}"
+                candidate_direction, candidate_count = "", 0
+    elif ready:
+        candidate_direction, candidate_count = "", 0
+        reason = (
+            f"SWING20_HOLD_{regime}_MIXED_STRUCTURE"
+            if regime in _DIRECTIONS else "SWING20_DIRECTION_UNCLEAR"
+        )
+
+    if new_bar:
+        current["swing20_last_bar_key"] = current_bar_key
+
+    current.update({
+        "direction": regime,
+        "swing20_direction": regime,
+        "swing20_candidate_direction": candidate_direction,
+        "swing20_candidate_count": candidate_count,
+        "swing20_last_bar_key": current_bar_key or last_bar_key,
+        "swing20_initialized": bool(current.get("swing20_initialized", initialized)),
+        "swing20_lookback_bars": lookback,
+        "swing20_pivot_width": width,
+        "swing20_high_relation": high_relation,
+        "swing20_low_relation": low_relation,
+        "swing20_previous_high": previous_swing_high,
+        "swing20_current_high": current_swing_high,
+        "swing20_previous_low": previous_swing_low,
+        "swing20_current_low": current_swing_low,
+        "swing20_structure_direction": structure_direction,
+        "swing20_ready": bool(ready and structure_direction in _DIRECTIONS),
+        "swing20_last_reason": reason,
+    })
+    return {
+        "state": current,
+        "direction": regime,
+        "previous_direction": previous_direction,
+        "changed": bool(changed),
+        "initialized": bool(initialized),
+        "switched": bool(switched),
+        "ready": bool(ready),
+        "structure_ready": bool(ready and structure_direction in _DIRECTIONS),
+        "structure_direction": structure_direction,
+        "high_relation": high_relation,
+        "low_relation": low_relation,
+        "previous_high": previous_swing_high,
+        "current_high": current_swing_high,
+        "previous_low": previous_swing_low,
+        "current_low": current_swing_low,
+        "candidate_direction": candidate_direction,
+        "candidate_count": candidate_count,
+        "reason": reason,
+        "lookback_bars": lookback,
+        "pivot_width": width,
+    }
+
+
 def evaluate_countertrend_structure_gate(
     previous_direction: object,
     target_direction: object,
@@ -833,12 +1081,13 @@ def resolve_ema_primary_bos_actions(
     bos_event_is_latest: object = None,
     bos_ema_reference_direction: object = None,
 ) -> dict:
-    """Keep EMA in charge of direction; opposite confirmed BOS is exit-only.
+    """Keep the selected 20-bar 1m direction in charge; opposite confirmed BOS is exit-only.
 
     A countertrend CHoCH is an early warning and never liquidates a position.
     A fresh, latest, confirmed countertrend BOS may liquidate an existing
-    strategy position, but it never changes the EMA final direction and never
-    creates an opposite-side entry. A newer EMA event always takes precedence.
+    strategy position, but it never changes the 20-bar final direction and never
+    creates an opposite-side entry. A newer confirmed 20-bar structure event
+    takes precedence over a 5-minute structure event.
     """
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
@@ -962,12 +1211,15 @@ def update_final_direction_event_state(
     bos_confirm_bar_key: object = "",
     source_timezone: object = "Asia/Seoul",
     allow_structural_direction: bool = False,
+    direction_event_source: object = "EMA520_CROSS",
 ) -> dict:
-    """Persist EMA direction events; keep 5m BOS/CHoCH as observation-only by default."""
+    """Persist the selected 1m direction event; keep 5m BOS/CHoCH observation-only by default."""
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
+    event_source = str(direction_event_source or "EMA520_CROSS").upper().strip()
+    direction_event_sources = {"EMA520_CROSS", event_source}
     bos = _direction(bos_direction)
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
@@ -998,7 +1250,7 @@ def update_final_direction_event_state(
             current.get("last_event_time_key"),
             source_timezone=source_timezone,
         )
-        if current.get("last_event_source") == "EMA520_CROSS":
+        if current.get("last_event_source") in direction_event_sources:
             current["last_ema_event_time_key"] = current["last_event_time_key"]
         if current.get("last_bos_event_time_key"):
             current["last_bos_event_time_key"] = _event_time_key(
@@ -1008,7 +1260,7 @@ def update_final_direction_event_state(
         current["last_event_time_zone"] = "KST"
 
     if (
-        current.get("last_event_source") == "EMA520_CROSS"
+        current.get("last_event_source") in direction_event_sources
         and not current.get("last_ema_event_time_key")
     ):
         stored_ema_key = str(current.get("last_ema_event_key") or "")
@@ -1050,7 +1302,10 @@ def update_final_direction_event_state(
 
     current["direction_policy"] = (
         "EMA520_BOS_CHOCH_EVENT_ORDER"
-        if allow_structural_direction else "EMA520_ONLY"
+        if allow_structural_direction else (
+            "SWING20_STRUCTURE_20_ONLY"
+            if event_source == "SWING20_STRUCTURE_20" else "EMA520_ONLY"
+        )
     )
     previous_direction = _direction(current.get("direction"))
     if previous_direction not in _DIRECTIONS and baseline in _DIRECTIONS:
@@ -1075,14 +1330,14 @@ def update_final_direction_event_state(
 
     candidates = []
     if bool(ema_direction_changed) and ema in _DIRECTIONS and ema_key:
-        event_key = f"EMA520_CROSS:{ema_key}:{ema}"
+        event_key = f"{event_source}:{ema_key}:{ema}"
         event_time = _event_time_key(ema_key, source_timezone=source_timezone)
         if event_time and event_key != str(current.get("last_ema_event_key") or ""):
             current["last_ema_event_key"] = event_key
             current["last_ema_event_time_key"] = event_time
             candidates.append({
-                "source": "EMA520_CROSS",
-                "type": "EMA_CROSS",
+                "source": event_source,
+                "type": "SWING20_STRUCTURE" if event_source == "SWING20_STRUCTURE_20" else "EMA_CROSS",
                 "key": event_key,
                 "time_key": event_time,
                 "direction": ema,
@@ -1125,7 +1380,7 @@ def update_final_direction_event_state(
         current.get("last_ema_event_time_key")
         or (
             current.get("last_event_time_key")
-            if current.get("last_event_source") == "EMA520_CROSS"
+            if current.get("last_event_source") in direction_event_sources
             else ""
         )
         or ""
@@ -1157,12 +1412,12 @@ def update_final_direction_event_state(
             "applied_event_key": winner["key"],
             "applied_event_time_key": winner["time_key"],
             "applied_event_direction": target,
-            "ema_event_applied": winner["source"] == "EMA520_CROSS",
+            "ema_event_applied": winner["source"] in direction_event_sources,
             "bos_event_applied": winner["source"] == "BOS_CHOCH",
             "direction_changed": before != target,
             "previous_direction": before,
         })
-        if winner["source"] == "EMA520_CROSS":
+        if winner["source"] in direction_event_sources:
             current["last_ema_event_time_key"] = winner["time_key"]
 
     if bos_observed:
@@ -1177,7 +1432,10 @@ def update_final_direction_event_state(
     current["direction"] = _direction(current.get("direction"))
     current["direction_policy"] = (
         "EMA520_BOS_CHOCH_EVENT_ORDER"
-        if allow_structural_direction else "EMA520_ONLY"
+        if allow_structural_direction else (
+            "SWING20_STRUCTURE_20_ONLY"
+            if event_source == "SWING20_STRUCTURE_20" else "EMA520_ONLY"
+        )
     )
     return current
 def _minute_datetime(
@@ -1210,7 +1468,7 @@ def update_ema_whipsaw_state(
     window_minutes: int = 10,
     source_timezone: object = "Asia/Seoul",
 ) -> dict:
-    """Track completed EMA5/EMA20 direction flips in a rolling time window.
+    """Track confirmed final-direction flips in a rolling time window.
 
     One quick round trip is tolerated. Three distinct direction changes inside
     the same rolling window represent two rapid reversals and latch shutdown.
