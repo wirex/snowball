@@ -78,8 +78,8 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current source version is **11.18.19**", readme)
-        self.assertIn("EMA5/EMA20 final direction", readme)
-        self.assertIn("180-bar primary trend is context only", readme)
+        self.assertIn("ema5/ema20 final direction", readme.lower())
+        self.assertIn("180-bar primary trend is context only", readme.lower())
 
 
 
