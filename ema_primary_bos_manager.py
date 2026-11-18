@@ -483,6 +483,20 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
 
     if status_only:
         lines.append("• 방향 상태: 저장된 주 추세 방향 복원 (새 교차·신규 주문 신호 아님)")
+    elif trigger.startswith("PRIMARY_TREND_FAST_60BAR_CONFIRMED_"):
+        lines.append(
+            "• 급반전 전환: 60개 완료 1분봉 고점/저점 돌파 + 가격충격·거래량 FAST 승인 + EMA5/EMA20 정렬"
+        )
+        fast_score = _number("PRIMARY_TREND_FAST_SCORE")
+        fast_rvol = _number("PRIMARY_TREND_FAST_RVOL")
+        fast_bos = str(result.get("PRIMARY_TREND_FAST_BOS_EVENT") or "BOS").upper().strip()
+        fast_details = []
+        if fast_score is not None:
+            fast_details.append(f"FAST 점수 {int(fast_score)}/10")
+        if fast_rvol is not None:
+            fast_details.append(f"상대 거래량 {fast_rvol:.2f}배")
+        fast_details.append(f"완료 5분봉 {fast_bos} 확정")
+        lines.append("• 추가 확인: " + " | ".join(fast_details))
     elif trigger.startswith("PRIMARY_TREND_BREAKOUT_CONFIRMED_") or trigger.startswith(("PRIMARY_TREND_INITIALIZED_FROM_180BAR_", "PRIMARY_TREND_INITIALIZED_FROM_240BAR_")) or trigger.startswith("PRIMARY_TREND_INITIAL_ENTRY_"):
         lines.append(
             "• 방향 확정 근거: 180개 완료 1분봉 주 추세의 고점 돌파/저점 이탈 및 3개 완료봉 확인"
