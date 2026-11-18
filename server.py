@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.18.16
+# Version: 11.18.19
+# 11.18.19: Restore completed EMA5/EMA20 final direction; demote 180-bar trend to context only.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
 # 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
 # 11.18.14: Neutral/unknown direction keeps the current position; confirmed primary reversals use verified single-ETF switching; 5m BOS remains exit-only risk management.
@@ -466,7 +467,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.18.16"
+VERSION = "11.18.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -821,7 +822,7 @@ LIVE_CONFIG = {
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
-    # This updates direction only; it is not a fresh 5m entry trigger.
+    # This updates BOS management context only; EMA5/EMA20 remains final ETF direction. It is not a fresh entry trigger.
     "SWING_BOS_PRICE_ACTION_SHOCK_ENABLED": True,
     "SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS": 5,
     "SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT": 0.03,
@@ -10108,14 +10109,13 @@ def _calculate_ema520_cross_1m(
             else:
                 state.pop("min_hold_notice_key", None)
 
-        # 11.18.16: Separate the rolling 180-bar primary ETF trend from 1m pullback timing.
-        # The raw EMA state keeps observing short reversals for pullback context
-        # and whipsaw statistics, but it cannot change the selected ETF side against
-        # the persistent primary trend. The opposite side is released only after
-        # a 180-bar high/low break confirmed by three distinct completed 1m bars.
+        # 11.18.19: The 180-bar primary trend is context only. Completed EMA5/EMA20 owns final direction.
+        # Preserve the raw confirmed EMA state before updating the independent 180-bar context.
         _raw_ema_direction = _dir(direction)
         _raw_ema_previous_direction = _dir(previous_direction)
         _raw_ema_direction_changed = bool(changed)
+        _raw_ema_trigger = str(trigger or state.get("last_trigger") or "EMA520_STATE")
+
         _primary_trend_map = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
         if not isinstance(_primary_trend_map, dict):
             _primary_trend_map = {}
@@ -10125,9 +10125,10 @@ def _calculate_ema520_cross_1m(
         _primary_lookback = max(
             30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 180) or 180)
         )
-        # Drop any partially counted breakout that was measured against the old 240-bar range.
         try:
-            _saved_primary_lookback = int(_primary_previous_state.get("lookback_bars") or _primary_lookback)
+            _saved_primary_lookback = int(
+                _primary_previous_state.get("lookback_bars") or _primary_lookback
+            )
         except (TypeError, ValueError, OverflowError):
             _saved_primary_lookback = _primary_lookback
         if _saved_primary_lookback != _primary_lookback:
@@ -10136,16 +10137,14 @@ def _calculate_ema520_cross_1m(
                 "candidate_count": 0,
                 "candidate_level": None,
             })
-        _primary_fallback_direction = "NEUTRAL"
-        for _primary_fallback_candidate in (
-            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"),
-            LIVE_CONFIG.get("TREND_DIRECTION"),
-            _raw_ema_previous_direction,
-        ):
-            _candidate_direction = _dir(_primary_fallback_candidate)
-            if _candidate_direction in ("BULLISH", "BEARISH"):
-                _primary_fallback_direction = _candidate_direction
-                break
+
+        _primary_fallback_direction = (
+            _raw_ema_previous_direction
+            if _raw_ema_previous_direction in ("BULLISH", "BEARISH")
+            else _raw_ema_direction
+        )
+        if _primary_fallback_direction not in ("BULLISH", "BEARISH"):
+            _primary_fallback_direction = "NEUTRAL"
         _primary_result = update_primary_trend_state(
             _primary_previous_state,
             list(closes.iloc[-(_primary_lookback + 1):]),
@@ -10166,137 +10165,58 @@ def _calculate_ema520_cross_1m(
 
         _primary_direction = _dir(_primary_result.get("direction"))
         if _primary_direction not in ("BULLISH", "BEARISH"):
-            _primary_direction = (
-                _primary_fallback_direction
-                if _primary_fallback_direction in ("BULLISH", "BEARISH")
-                else "BULLISH"
-            )
+            _primary_direction = _primary_fallback_direction
         _primary_previous_direction = _dir(
             _primary_result.get("previous_direction")
         )
         if _primary_previous_direction not in ("BULLISH", "BEARISH"):
-            _primary_previous_direction = _primary_fallback_direction
-        if _primary_previous_direction not in ("BULLISH", "BEARISH"):
             _primary_previous_direction = _raw_ema_previous_direction
-
-        _primary_initial_selection = bool(
-            _primary_result.get("initialized", False)
-            and _primary_direction in ("BULLISH", "BEARISH")
-            and _primary_previous_direction not in ("BULLISH", "BEARISH")
-        )
-        _primary_initialized_flip = bool(
-            _primary_result.get("initialized", False)
-            and _primary_previous_direction in ("BULLISH", "BEARISH")
-            and _primary_direction != _primary_previous_direction
-        )
         _primary_regime_breakout = bool(_primary_result.get("switched", False))
-        _primary_same_side_ema_resume = bool(
-            _raw_ema_direction_changed
-            and _raw_ema_direction in ("BULLISH", "BEARISH")
-            and _raw_ema_direction == _primary_direction
-            and _raw_ema_previous_direction != _primary_direction
-        )
-        _primary_signal_candidate = bool(
-            _primary_regime_breakout
-            or _primary_initial_selection
-            or _primary_initialized_flip
-            or _primary_same_side_ema_resume
-        )
-        _primary_signal_latch = update_primary_direction_signal_latch(
-            _primary_trend_state,
-            _primary_direction,
-            signal_candidate=_primary_signal_candidate,
-            new_primary_regime=bool(
-                _primary_regime_breakout
-                or _primary_initial_selection
-                or _primary_initialized_flip
-                or not _primary_previous_state
-            ),
-        )
-        _primary_trend_state = dict(
-            _primary_signal_latch.get("state") or _primary_trend_state
-        )
-        _primary_trend_map[mode] = _primary_trend_state
-        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
-        _actionable_direction_changed = bool(
-            _primary_signal_latch.get("emit", False)
-        )
+        _primary_initial_selection = bool(_primary_result.get("initialized", False))
 
-        if _primary_regime_breakout:
-            trigger = str(_primary_result.get("reason") or "PRIMARY_TREND_BREAKOUT_CONFIRMED")
-        elif _primary_initial_selection:
-            trigger = f"PRIMARY_TREND_INITIAL_ENTRY_{_primary_direction}"
-        elif _primary_initialized_flip:
-            trigger = f"PRIMARY_TREND_INITIALIZED_FROM_180BAR_{_primary_direction}"
-        elif _primary_same_side_ema_resume:
-            trigger = f"PRIMARY_TREND_PULLBACK_RECOVERED_{_primary_direction}"
-        elif _raw_ema_direction != _primary_direction:
-            trigger = str(
-                _primary_result.get("reason")
-                or f"PRIMARY_TREND_HOLD_{_primary_direction}_COUNTERTREND_WAIT"
-            )
-        else:
-            trigger = str(_primary_result.get("reason") or f"PRIMARY_TREND_{_primary_direction}_HOLD")
+        # Critical rule: 180-bar context never rewrites, delays, or suppresses
+        # a completed EMA5/EMA20 direction transition or its executable event.
+        direction = _raw_ema_direction
+        previous_direction = _raw_ema_previous_direction
+        changed = _raw_ema_direction_changed
+        _actionable_direction_changed = _raw_ema_direction_changed
+        trigger = _raw_ema_trigger
 
-        # Output direction is always the selected primary trend. Keep raw EMA
-        # direction separately so pullback recovery can be observed. Only the
-        # first same-direction recovery per primary regime may create a signal.
-        direction = _primary_direction
-        previous_direction = _primary_previous_direction
-        changed = _actionable_direction_changed
-
-        if new_bar and _primary_result.get("initialized"):
+        if new_bar and _primary_initial_selection:
             log_to_file(
-                f"🧭 [PRIMARY TREND INIT] {mode} direction={_primary_direction} "
+                f"🧭 [PRIMARY TREND CONTEXT INIT] {mode} context={_primary_direction} "
                 f"| 180bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
-                f"| default/fallback={_primary_fallback_direction or 'SOXL/BULLISH'}"
+                f"| EMA520 final={direction} | context does not control ETF selection"
             )
-        if new_bar and _raw_ema_direction != _primary_direction:
+        if (
+            new_bar
+            and _raw_ema_direction in ("BULLISH", "BEARISH")
+            and _primary_direction in ("BULLISH", "BEARISH")
+            and _raw_ema_direction != _primary_direction
+        ):
             log_to_file(
-                f"🛡️ [PRIMARY TREND HOLD] {mode} primary={_primary_direction} "
-                f"| short_EMA={_raw_ema_direction} | 선택 ETF 유지 "
-                f"| 180bar slope={_primary_result.get('trend_slope_pct')}% "
+                f"🧭 [PRIMARY TREND CONTEXT DIVERGENCE] {mode} "
+                f"EMA520_FINAL={_raw_ema_direction} | 180BAR_CONTEXT={_primary_direction} "
+                f"| 180bar_slope={_primary_result.get('trend_slope_pct')}% "
                 f"| prior_high={_primary_result.get('prior_high')} "
                 f"| prior_low={_primary_result.get('prior_low')} "
-                f"| {_primary_result.get('reason')}"
-            )
-        if new_bar and _primary_same_side_ema_resume:
-            log_to_file(
-                f"🟡 [PRIMARY TREND PULLBACK RECOVERY] {mode} direction={_primary_direction} "
-                f"| short EMA가 주 추세 방향으로 재정렬 "
-                f"| signal={'SENT' if _actionable_direction_changed else 'DUPLICATE_SUPPRESSED'} "
-                f"| bar={bar_key}"
+                "| final direction follows completed EMA5/EMA20"
             )
         if new_bar and _primary_regime_breakout:
             log_to_file(
-                f"🔄 [PRIMARY TREND SWITCH] {mode} "
-                f"{_primary_previous_direction}→{_primary_direction} "
-                f"| 180bar range break + "
-                f"{int(LIVE_CONFIG.get('PRIMARY_TREND_BREAK_CONFIRM_BARS', 3) or 3)}개 완료봉 확인 "
+                f"📊 [PRIMARY TREND CONTEXT UPDATE] {mode} context={_primary_direction} "
+                f"| 180bar range break confirmed "
+                f"| EMA520_FINAL={_raw_ema_direction} | no direction/order override "
                 f"| bar={bar_key}"
             )
-        if _primary_result.get("initialized") or _primary_regime_breakout or _actionable_direction_changed:
+        if _primary_initial_selection or _primary_regime_breakout:
             try:
                 save_engine_state()
             except Exception as _primary_state_save_error:
                 log_to_file(
-                    f"⚠️ [PRIMARY TREND STATE SAVE] {mode} "
+                    f"⚠️ [PRIMARY TREND CONTEXT SAVE] {mode} "
                     f"{type(_primary_state_save_error).__name__}: {_primary_state_save_error}"
                 )
-
-        if new_bar and swing_vote_ready:
-            _vote_highs = bos_5m.get("SWING_3VOTE_HIGHS") or []
-            _vote_anchor_type = str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or "N/A")
-            _vote_anchor_price = bos_5m.get("SWING_3VOTE_ANCHOR_PRICE")
-            log_to_file(
-                f"🗳️ [SWING 3-VOTE] {mode} "
-                f"| 최근 고점 3개={_vote_highs} "
-                f"| 비교표 2개 + 최근 {_vote_anchor_type} 이후 가격표 1개 "
-                f"| 상승={swing_vote_bullish}/3 하락={swing_vote_bearish}/3 "
-                f"| 기준값={_vote_anchor_price if _vote_anchor_price is not None else 'N/A'} "
-                f"| 판정={swing_vote_direction} "
-                f"| EMA전환차단=N | bar={bar_key}"
-            )
 
         # 11.16.13: The 60-bar trend/price structure is context only.
         # Completed-bar EMA520 confirmation (normal 3-bar confirmation or the
@@ -10689,7 +10609,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"PRIMARY_TREND={direction} | raw_EMA5/20={_raw_ema_direction} raw_changed={_raw_ema_direction_changed} | 180bar_slope={_primary_result.get('trend_slope_pct')}% | prior_high={_primary_result.get('prior_high')} prior_low={_primary_result.get('prior_low')} | short_slope={slope_pct:+.3f}% | trigger={trigger} | {'ACTIONABLE' if _actionable_direction_changed else 'HOLD/OBSERVE'}{bullish_structure_context_note}{bearish_structure_context_note}",
+            "REASON":f"EMA520_FINAL={direction} | EMA520_PREVIOUS={previous_direction} | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | 180bar_slope={_primary_result.get('trend_slope_pct')}% | prior_high={_primary_result.get('prior_high')} prior_low={_primary_result.get('prior_low')} | short_slope={slope_pct:+.3f}% | trigger={trigger} | {'ACTIONABLE' if _actionable_direction_changed else 'HOLD/OBSERVE'}{bullish_structure_context_note}{bearish_structure_context_note}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
@@ -10893,7 +10813,7 @@ def _evaluate_5m_swing_bos(
                     f"| trigger_bar={shock.get('trigger_bar_key')} "
                     f"| confirm_bar={confirm_bar_key} "
                     f"| confirmation={shock.get('confirmation')} "
-                    "| direction-only; fresh entry remains blocked"
+                    "| BOS management context only; EMA520 final unchanged; fresh entry remains blocked"
                 )
                 return result
 
@@ -10926,7 +10846,7 @@ def _evaluate_5m_swing_bos(
                 "price_action_bar_key": str(saved_state.get("price_action_bar_key") or ""),
                 "price_action_confirm_bar_key": str(saved_state.get("price_action_confirm_bar_key") or ""),
                 "reason": (
-                    f"1분 가격충격 {_pa_direction} 오버라이드 유지 | "
+                    f"1분 가격충격 {_pa_direction} 관리방향 관찰 유지(EMA 최종방향 미변경) | "
                     f"확인봉={saved_state.get('price_action_confirm_bar_key') or 'N/A'} | "
                     "이후 완료 5분 BOS 확정 대기"
                 ),
@@ -23263,7 +23183,7 @@ def data_thread():
                     f"3m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_3M_PCT') or 0):+.2f}% "
                     f"RVOL={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_RVOL') or 0):.2f}x "
                     f"| 완료봉={quant_result.get('SWING_BOS_5M_PRICE_ACTION_BAR_KEY') or '-'}\n"
-                    "• 신규 자동매수: 충격봉 추격 진입 금지; 기존 포지션 청산·손절 감시는 유지\n"
+                    "• 신규 자동매수: 충격봉 추격 진입 금지 (방향 확정·ETF 선택 신호 아님); 기존 포지션 청산·손절 감시는 유지\n"
                     if _price_action_direction_override else ""
                 )
                 _direction_notice_title = (
