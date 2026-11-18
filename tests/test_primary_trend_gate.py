@@ -19,26 +19,35 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
 
-    def test_actual_source_version_is_11_18_13(self):
-        self.assertIn('VERSION = "11.18.14"', self.source)
-        self.assertIn("# Version: 11.18.14", self.source.splitlines()[:10])
+    def test_actual_source_version_is_consistent(self):
+        version_line = next(
+            line for line in self.source.splitlines()
+            if line.startswith('VERSION = "')
+        )
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
-    def test_primary_trend_uses_240_completed_minute_bars(self):
-        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 240', self.source)
+    def test_180_bar_primary_trend_is_context_only(self):
+        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 180', self.source)
         self.assertIn('"PRIMARY_TREND_MIN_SLOPE_PCT": 0.30', self.source)
         self.assertIn('"PRIMARY_TREND_BREAK_CONFIRM_BARS": 3', self.source)
         calculate = self.functions["_calculate_ema520_cross_1m"]
         self.assertIn("update_primary_trend_state(", calculate)
         self.assertIn("list(closes.iloc[-(_primary_lookback + 1):])", calculate)
         self.assertIn("list(ema20.iloc[-(_primary_lookback + 1):])", calculate)
+        self.assertIn('"PRIMARY_TREND_DIRECTION":_primary_direction', calculate)
+        self.assertIn('"PRIMARY_TREND_READY":bool(_primary_result.get("ready", False))', calculate)
 
-    def test_short_countertrend_ema_is_not_the_selected_direction(self):
+    def test_confirmed_ema_direction_is_final_even_when_180_bar_context_disagrees(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
         self.assertIn('_raw_ema_direction = _dir(direction)', calculate)
-        self.assertIn('direction = _primary_direction', calculate)
+        self.assertIn('direction = _raw_ema_direction', calculate)
+        self.assertIn('previous_direction = _raw_ema_previous_direction', calculate)
+        self.assertIn('changed = _raw_ema_direction_changed', calculate)
+        self.assertIn('_actionable_direction_changed = _raw_ema_direction_changed', calculate)
+        self.assertNotIn('direction = _primary_direction', calculate)
         self.assertIn('"EMA520_RAW_DIRECTION":_raw_ema_direction', calculate)
         self.assertIn('"EMA520_CANDIDATE_DIRECTION":direction', calculate)
-        self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED":_actionable_direction_changed', calculate)
 
     def test_order_path_uses_actionable_direction_but_whipsaw_uses_raw_ema(self):
         self.assertIn(
@@ -68,9 +77,9 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current source version is **11.18.14**", readme)
-        self.assertIn("240-bar primary trend", readme)
-        self.assertIn("same-side re-entry", readme)
+        self.assertIn("Current source version is **11.18.19**", readme)
+        self.assertIn("EMA5/EMA20 final direction", readme)
+        self.assertIn("180-bar primary trend is context only", readme)
 
 
 
