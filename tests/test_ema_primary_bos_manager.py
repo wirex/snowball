@@ -517,7 +517,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         rendered = "\\n".join(lines)
         self.assertIn("EMA5/EMA20 골든크로스", rendered)
         self.assertIn("5분 구조 참고: 완료 5분봉 하락 CHoCH 확인 (조기 경고 전용 · 자동매도 없음)", rendered)
-        self.assertIn("반대 CHoCH=경고만", rendered)
+        self.assertIn("CHoCH=조기 경고", rendered)
         self.assertNotIn("자동청산 미사용", rendered)
         self.assertNotIn("5분봉 CHoCH 이벤트로 하락 확정", rendered)
     def test_structure_bias_waiting_label_is_descriptive_not_a_trade_wait(self):
