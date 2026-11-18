@@ -9919,7 +9919,7 @@ def _calculate_ema520_cross_1m(
             try:
                 if _restore_signal_key:
                     _restore_signal_ts = pd.to_datetime(
-                        re.sub(r"\\D", "", _restore_signal_key)[:12],
+                        re.sub(r"\D", "", _restore_signal_key)[:12],
                         format="%Y%m%d%H%M",
                         errors="coerce",
                     )
