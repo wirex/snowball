@@ -75,8 +75,10 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]",
             re.IGNORECASE,
         )
+        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+        current_version = version_line.split('"')[1]
         for message in (
-            "🚀 [BOOT] Snowball Engine 시작 | VERSION=11.18.11",
+            f"🚀 [BOOT] Snowball Engine 시작 | VERSION={current_version}",
             "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.",
             "🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.",
             "ℹ️ [SESSION] KOR 장중 재시작 — 해당 시장 신호 유지 예정 (KOR:2026-11-18)",
@@ -100,7 +102,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("generativelanguage", self.source)
         self.assertNotIn("def run_local_ai_brain", self.source)
         self.assertNotIn('elif cmd in ["/ai"]:', self.source)
-        self.assertIn('VERSION = "11.18.11"', self.source)
+        self.assertRegex(self.source, r'VERSION = "\d{1,2}\.\d{2}\.\d{2}"')
 
     def test_local_ai_serialization_stack_is_removed(self):
         self.assertNotIn("LOCAL_AI_ANALYSIS_LOCK", self.source)

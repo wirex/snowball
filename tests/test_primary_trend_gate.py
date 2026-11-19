@@ -103,7 +103,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             self.source,
         )
         self.assertIn(
-            'and not bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))',
+            'and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))',
             self.source,
         )
         self.assertIn(
