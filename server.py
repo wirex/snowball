@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.09
+# Version: 11.19.10
+# 11.19.10: Add five-point valid-BOS Telegram evidence and 30x5m range/ATR context metrics.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
@@ -10689,6 +10690,13 @@ def _calculate_ema520_cross_1m(
             "SWING30_BOS_PREVIOUS_CLOSE":_swing30_result.get("previous_close"),
             "SWING30_BOS_CURRENT_CLOSE":_swing30_result.get("current_close"),
             "SWING30_BOS_BUFFER_PCT":_swing30_result.get("bos_buffer_pct"),
+            "SWING30_TOLERANCE_PCT":float(LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.10) or 0.10),
+            "SWING30_WINDOW_HIGH":_swing30_result.get("window_high"),
+            "SWING30_WINDOW_LOW":_swing30_result.get("window_low"),
+            "SWING30_WINDOW_RANGE_PCT":_swing30_result.get("window_range_pct"),
+            "SWING30_ATR14_PCT":_swing30_result.get("atr14_pct"),
+            "SWING30_RANGE_ATR_MULTIPLE":_swing30_result.get("range_atr_multiple"),
+            "SWING30_CLOSE_POSITION_PCT":_swing30_result.get("close_position_pct"),
             "SWING30_BAR_INTERVAL_MINUTES":5,
             "SWING30_WINDOW_READY":bool(_swing30_result.get("ready", False)),
             "SWING30_COMPLETED_BARS":int(len(_swing30_completed_bars)),
