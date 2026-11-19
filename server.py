@@ -4800,7 +4800,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                     return "SOX_TREND_PULLBACK"
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
-                if "BOS" in entry_label:
+                if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M") or "BOS" in entry_label:
+                    return "SWING30_BOS_5M"
+                if entry_label == "EMA520_CROSS_1M" and (
+                    is_trade_signal_row or is_direction_row
+                    or is_start_direction_row or is_final_direction_row
+                ):
                     return "SWING30_BOS_5M"
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
@@ -4816,7 +4821,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             return "SWING30_BOS_5M"
 
         # 별도 진입 엔진명이 없는 매매 행도 실제 최종 방향 엔진으로 분류한다.
-        if is_trade_signal_row and MAIN_SIGNAL_SOURCE == "EMA520":
+        if is_trade_signal_row:
             return "SWING30_BOS_5M"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
