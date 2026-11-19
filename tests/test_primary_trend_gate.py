@@ -41,16 +41,16 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
     def test_confirmed_ema_direction_is_final_even_when_180_bar_context_disagrees(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
         self.assertIn('_raw_ema_direction = _dir(direction)', calculate)
-        self.assertIn('direction = _dir(_swing40_result.get("direction"))', calculate)
-        self.assertIn('previous_direction = _dir(_swing40_result.get("previous_direction"))', calculate)
-        self.assertIn('changed = bool(_swing40_result.get("changed", False))', calculate)
+        self.assertIn('direction = _dir(_swing30_result.get("direction"))', calculate)
+        self.assertIn('previous_direction = _dir(_swing30_result.get("previous_direction"))', calculate)
+        self.assertIn('changed = bool(_swing30_result.get("changed", False))', calculate)
         self.assertIn('_actionable_direction_changed = changed', calculate)
         self.assertNotIn('direction = _raw_ema_direction', calculate)
         self.assertNotIn('direction = _primary_direction', calculate)
         self.assertIn('"EMA520_RAW_DIRECTION":_raw_ema_direction', calculate)
         self.assertIn('"EMA520_CANDIDATE_DIRECTION":direction', calculate)
-        self.assertIn('update_40bar_swing_structure_state(', calculate)
-        self.assertIn('"SWING40_LOOKBACK_BARS": 40', self.source)
+        self.assertIn('update_30bar_swing_structure_state(', calculate)
+        self.assertIn('"SWING30_LOOKBACK_BARS": 30', self.source)
         self.assertIn('_swing20_early_result = update_20bar_swing_structure_state(', calculate)
 
     def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
@@ -71,21 +71,21 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         )
 
 
-    def test_final_direction_comes_from_40_bar_swing_structure_not_ema_cross(self):
+    def test_final_direction_comes_from_30_bar_swing_structure_not_ema_cross(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn('"SWING40_LOOKBACK_BARS": 40', self.source)
-        self.assertIn('update_40bar_swing_structure_state(', calculate)
+        self.assertIn('"SWING30_LOOKBACK_BARS": 30', self.source)
+        self.assertIn('update_30bar_swing_structure_state(', calculate)
         self.assertIn('_swing20_early_result = update_20bar_swing_structure_state(', calculate)
-        self.assertIn('direction = _dir(_swing40_result.get("direction"))', calculate)
-        self.assertIn('"SWING40_FINAL_AUTHORITY":True', calculate)
-        self.assertIn('"DIRECTION_EVENT_SOURCE":"SWING40_STRUCTURE_40"', calculate)
+        self.assertIn('direction = _dir(_swing30_result.get("direction"))', calculate)
+        self.assertIn('"SWING30_FINAL_AUTHORITY":True', calculate)
+        self.assertIn('"DIRECTION_EVENT_SOURCE":"SWING30_STRUCTURE_30"', calculate)
         self.assertNotIn('direction = _raw_ema_direction', calculate)
         self.assertIn('EMA520_CROSS_DIRECTION":(cross or "NONE")', calculate)
         self.assertIn('save_engine_state()', calculate)
-        self.assertIn('bool(_swing40_result.get("initialized"))', calculate)
+        self.assertIn('bool(_swing30_result.get("initialized"))', calculate)
         self.assertIn('SWING20_LH_LL_CONFIRMED', self.source)
 
-    def test_order_path_and_whipsaw_use_selected_swing40_direction(self):
+    def test_order_path_and_whipsaw_use_selected_swing30_direction(self):
         self.assertIn(
             'quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))',
             self.source,
@@ -103,7 +103,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             self.source,
         )
         self.assertIn(
-            'and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))',
+            'and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))',
             self.source,
         )
         self.assertIn(
@@ -132,7 +132,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         source_version = version_line.split('"')[1]
         self.assertIn(f"Current source version is **{source_version}**", readme)
         self.assertIn("20-bar swing", readme.lower())
-        self.assertIn("40-bar swing", readme.lower())
+        self.assertIn("30-bar swing", readme.lower())
         self.assertIn("180-bar primary trend is diagnostic context only", readme.lower())
 
 
