@@ -73,6 +73,17 @@ class TestSwingEntryObservations(unittest.TestCase):
         self.assertEqual(result["fvg_touch_bar_key"], bars[23]["bar_key"])
         self.assertTrue(result["observation_only"])
 
+    def test_current_close_inside_fvg_is_reported_as_in_zone(self):
+        bars = _make_bars(24)
+        _add_bullish_fvg(bars, 20)
+        bars[23].update({
+            "open": 100.3, "high": 100.5, "low": 100.1, "close": 100.2,
+        })
+
+        result = evaluate_swing_entry_observation(bars, "BULLISH")
+
+        self.assertEqual(result["fvg_status"], "IN_ZONE")
+
     def test_invalidated_bullish_fvg_is_not_reported_as_active(self):
         bars = _make_bars(24)
         _add_bullish_fvg(bars, 20)
