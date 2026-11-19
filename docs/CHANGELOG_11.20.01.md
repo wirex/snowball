@@ -1,20 +1,22 @@
-# Version 11.20.01 — Consecutive whipsaw cooldown
+# Version 11.20.01 — Consecutive whipsaw exponential cooldown
 
-## Behavior
+## Changes
 
-- Count one whipsaw only after a completed direction round-trip (A→B→A), using distinct completed direction-change bars.
-- The first and second consecutive whipsaw cycles both use the base wait (the configured 10-minute recovery window).
-- Beginning with the third consecutive cycle, double the wait for each additional completed cycle: 20, 40, 80 minutes, and so on.
-- A gap longer than the recovery window breaks the consecutive run. The next completed whipsaw returns to the first-stage wait.
-- The maximum exponential escalation level is controlled by the live `MAX_DAILY_TRADES` setting, not a hardcoded count of three.
-- During the active wait, automatic BUY orders are rejected. Manual BUY, SELL, and stop-loss paths remain separate and are not blocked by this cooldown.
-- Persist the per-market sequence and expiry timestamp so restarting the server cannot bypass an active cooldown.
+- The first rapid reversal starts a 180-second wait for new automatic BUY orders.
+- A further whipsaw during the active wait doubles the delay exponentially: 180, 360, 720 seconds, and so on.
+- The maximum wait stage is taken from the live `MAX_DAILY_TRADES` setting; the previous hard-coded two-whipsaw shutdown threshold is removed.
+- If no new direction change occurs for one full base-wait interval, the sequence normalizes. The next whipsaw starts again at stage one.
+- A whipsaw outside the active consecutive sequence also starts at stage one.
+- Only new automatic BUY orders are delayed. SELL, stop-loss, and risk-liquidation paths are unchanged.
+- Each market's whipsaw wait state is saved and restored for the current session.
 
-## Validation
+## Regression coverage
 
-- Added unit coverage for one and two whipsaw cycles, third-cycle exponential escalation, `MAX_DAILY_TRADES` capping, non-consecutive resets, session reset, KST conversion across the New York date boundary, and duplicate-bar protection.
-- Added source integration checks for automatic BUY-only blocking and state save/restore.
-- Source syntax and automated test results are reported after the commit validation.
+- First rapid reversal starts at the base wait.
+- Consecutive reversals increase the wait exponentially.
+- A normalized or non-consecutive sequence restarts at stage one.
+- The stage cap follows `MAX_DAILY_TRADES`, not a fixed count.
+- Existing KST conversion, duplicate-bar protection, and session-reset behavior remain covered.
 
 ## Version
 

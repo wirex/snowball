@@ -11,6 +11,10 @@ The current production entry point is `server.py`.
 ### Market-state retention policy
 KOR and USA maintain separate engine-reset dates. The confirmed 30-bar ordered BOS direction, 20-bar observation state, and saved 5-minute structure context carry across the intermediate market date; the full signal/EMA/structure engine reset occurs only after **two calendar dates** have elapsed for that market. Daily risk counters, daily equity baselines, market-close flags and scheduled liquidation remain on their existing daily cadence. Telegram `/reset kor` and `/reset usa` remain immediate manual resets.
 
+### Consecutive whipsaw cooldown — Version 11.20.01
+
+The first confirmed rapid reversal starts a 180-second automatic-BUY wait. A further whipsaw that occurs while the prior wait is still active doubles the wait (180, 360, 720 seconds, and so on). The stage count is capped by the live `MAX_DAILY_TRADES` setting; reaching that configured cap activates the existing whipsaw BUY lock and risk-liquidation protection. If no new direction change occurs for one full base-wait interval, the sequence is considered normalized and the next whipsaw starts again at stage one. A non-consecutive whipsaw also starts at stage one. The cooldown blocks only new automatic BUY orders; SELL, stop-loss, and risk exits remain available. The per-market wait state is persisted and restored for the current session.
+
 ### Time-zone policy
 All live clock comparisons use aware **KST timestamps**: market sessions, regular-session start, order windows, opening/closing guards, daily resets, scheduled monitors, forming-bar cutoffs, archive timestamps, and all Google Sheets decision timestamps are normalized to KST before any comparison. This keeps the same local-market logic for the KRX and U.S. trading-day boundaries while preserving the NY exchange-date metadata used for source-bar conversion.
 
