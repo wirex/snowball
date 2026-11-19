@@ -52,7 +52,9 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         self.assertIn('update_30bar_swing_structure_state(', calculate)
         self.assertIn('"SWING30_LOOKBACK_BARS": 30', self.source)
         self.assertIn('"SWING30_BOS_BUFFER_PCT": 0.03', self.source)
-        self.assertIn('_swing30_result = update_30bar_swing_structure_state(\n            state, _swing_high_series.tolist(), _swing_low_series.tolist(),\n            closes.tolist(),', calculate)
+        self.assertIn('_swing30_completed_bars = list(bos_5m.get("completed_bars") or [])', calculate)
+        self.assertIn('_swing30_result = update_30bar_swing_structure_state(\n            state, _swing30_highs, _swing30_lows, _swing30_closes,', calculate)
+        self.assertIn('"SWING30_BAR_INTERVAL_MINUTES":5', calculate)
         self.assertIn('_swing20_early_result = update_20bar_swing_structure_state(', calculate)
 
     def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
@@ -134,7 +136,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         source_version = version_line.split('"')[1]
         self.assertIn(f"Current source version is **{source_version}**", readme)
         self.assertIn("20-bar swing", readme.lower())
-        self.assertIn("30-bar BOS", readme.lower())
+        self.assertIn("30 completed 5-minute", readme.lower())
         self.assertIn("180-bar primary trend is diagnostic context only", readme.lower())
 
 
