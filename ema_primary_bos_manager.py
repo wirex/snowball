@@ -2369,19 +2369,18 @@ def update_ema_whipsaw_state(
     bar_key: object,
     window_minutes: int = 10,
     source_timezone: object = "Asia/Seoul",
-    max_daily_trades: object = 10,
+    base_wait_seconds: int = 180,
+    max_stages: int = 10,
 ) -> dict:
-    """Track consecutive completed direction round-trips and apply an entry cooldown.
+    """Track consecutive confirmed direction reversals and apply BUY cooldowns.
 
-    A whipsaw cycle is a confirmed A->B->A round-trip (two distinct flips).
-    The first and second consecutive cycles both use the base wait. Starting
-    with the third consecutive cycle, the wait doubles for each additional
-    cycle. A gap longer than window_minutes breaks the sequence and resets
-    escalation. MAX_DAILY_TRADES caps the exponential escalation level.
+    The first rapid reversal starts the base wait. Another whipsaw that occurs
+    before the current wait has normalized doubles the wait (2x, 4x, ...).
+    A full base-wait interval without another completed direction change breaks
+    the consecutive chain, so the next whipsaw starts again at stage one.
 
-    The base wait is the same configured window used to define a quick
-    recovery. This state only delays automatic BUY orders; SELL/stop protection
-    is handled separately by the order executor.
+    The number of stages is capped by MAX_DAILY_TRADES (passed as max_stages).
+    Only distinct completed KIS minute bars are counted.
     """
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
@@ -2391,25 +2390,21 @@ def update_ema_whipsaw_state(
             "recent_flip_events": [],
             "flip_count_10m": 0,
             "whipsaw_count_10m": 0,
-            "consecutive_flip_count": 0,
-            "consecutive_whipsaw_count": 0,
             "first_flip_from": "",
             "first_flip_to": "",
             "first_flip_bar_key": "",
-            "last_flip_time_key_kst": "",
             "quick_recovery_seen": False,
             "recovery_direction": "",
             "recovery_bar_key": "",
             "recovery_elapsed_minutes": None,
             "last_processed_flip_bar_key": "",
-            "cooldown_until_ts": 0.0,
-            "cooldown_until_kst": "",
-            "cooldown_started_bar_key": "",
-            "cooldown_wait_minutes": 0,
-            "cooldown_exponent": 0,
-            "cooldown_stage": 0,
-            "cooldown_whipsaw_count": 0,
-            # Kept for compatibility with previously saved engine states.
+            "last_stable_bar_key": "",
+            "last_direction": "NEUTRAL",
+            "last_whipsaw_time_key_kst": "",
+            "consecutive_whipsaw_count": 0,
+            "wait_stage": 0,
+            "wait_seconds": 0,
+            "wait_until_ts": 0.0,
             "shutdown": False,
             "shutdown_bar_key": "",
             "shutdown_reason": "",
@@ -2417,168 +2412,102 @@ def update_ema_whipsaw_state(
             "shutdown_action_done": False,
         }
 
-    try:
-        window = max(1, min(60, int(float(window_minutes or 10))))
-    except (TypeError, ValueError, OverflowError):
-        window = 10
-    try:
-        max_trades = max(1, int(float(max_daily_trades or 10)))
-    except (TypeError, ValueError, OverflowError):
-        max_trades = 10
+    if current.get("shutdown"):
+        return current
 
-    # Migrate older in-memory state written before consecutive/cooldown fields
-    # existed. The sequence is reconstructed only from the available events.
-    legacy_events = current.get("recent_flip_events")
-    if not isinstance(legacy_events, list):
-        legacy_events = []
-    if "consecutive_flip_count" not in current:
-        current["consecutive_flip_count"] = len(legacy_events)
-    if "consecutive_whipsaw_count" not in current:
-        current["consecutive_whipsaw_count"] = (
-            max(0, int(current.get("consecutive_flip_count", 0) or 0)) // 2
-        )
-    current.setdefault("cooldown_until_ts", 0.0)
-    current.setdefault("cooldown_until_kst", "")
-    current.setdefault("cooldown_started_bar_key", "")
-    current.setdefault("cooldown_wait_minutes", 0)
-    current.setdefault("cooldown_exponent", 0)
-    current.setdefault("cooldown_stage", 0)
-    current.setdefault("cooldown_whipsaw_count", 0)
-    current.setdefault("last_flip_time_key_kst", "")
+    window = max(1, min(60, int(window_minutes or 10)))
+    try:
+        base_wait = max(1, min(86400, int(base_wait_seconds or 180)))
+    except (TypeError, ValueError, OverflowError):
+        base_wait = 180
+    try:
+        stage_limit = max(1, int(max_stages or 10))
+    except (TypeError, ValueError, OverflowError):
+        stage_limit = 10
 
     key = str(bar_key or "").strip()
     current_dt = _minute_datetime(key, source_timezone)
-
-    def _refresh_cooldown_status(reference_dt=None):
-        try:
-            until_ts = max(0.0, float(current.get("cooldown_until_ts", 0.0) or 0.0))
-        except (TypeError, ValueError, OverflowError):
-            until_ts = 0.0
-        now_ts = (
-            reference_dt.timestamp()
-            if reference_dt is not None
-            else datetime.now(_KST).timestamp()
-        )
-        remaining = max(0.0, until_ts - now_ts)
-        current["cooldown_active"] = bool(remaining > 0)
-        current["cooldown_remaining_seconds"] = int(ceil(remaining))
-        current["cooldown_remaining_minutes"] = int(ceil(remaining / 60.0))
-        if until_ts > 0 and not current.get("cooldown_until_kst"):
-            try:
-                current["cooldown_until_kst"] = datetime.fromtimestamp(
-                    until_ts, _KST
-                ).strftime("%Y-%m-%d %H:%M KST")
-            except (OverflowError, OSError, ValueError):
-                pass
+    target = _direction(direction)
+    if current_dt is None:
         return current
 
-    def _reset_consecutive_sequence():
-        current["recent_flip_events"] = []
-        current["flip_count_10m"] = 0
-        current["whipsaw_count_10m"] = 0
-        current["consecutive_flip_count"] = 0
-        current["consecutive_whipsaw_count"] = 0
-        current["first_flip_from"] = ""
-        current["first_flip_to"] = ""
-        current["first_flip_bar_key"] = ""
-        current["last_flip_time_key_kst"] = ""
-        current["quick_recovery_seen"] = False
-        current["recovery_direction"] = ""
-        current["recovery_bar_key"] = ""
-        current["recovery_elapsed_minutes"] = None
-
-    # Do not reactivate an older latched shutdown state. New whipsaw events no
-    # longer create a fixed-count daily shutdown; they create a timed BUY hold.
-    if bool(current.get("shutdown")):
-        return _refresh_cooldown_status(current_dt)
-
-    last_flip_dt = _minute_datetime(
-        current.get("last_flip_time_key_kst"), "Asia/Seoul"
+    current_ts = current_dt.timestamp()
+    last_whipsaw_key = str(current.get("last_whipsaw_time_key_kst") or "").strip()
+    last_whipsaw_dt = (
+        _minute_datetime(last_whipsaw_key, "Asia/Seoul")
+        if last_whipsaw_key else None
     )
-    if last_flip_dt is None and legacy_events:
-        last_event = legacy_events[-1] if isinstance(legacy_events[-1], dict) else {}
-        stored_key = str(last_event.get("time_key_kst") or "").strip()
-        last_flip_dt = (
-            _minute_datetime(stored_key, "Asia/Seoul")
-            if stored_key else
-            _minute_datetime(last_event.get("bar_key"), source_timezone)
-        )
+    last_whipsaw_ts = last_whipsaw_dt.timestamp() if last_whipsaw_dt else 0.0
+    wait_until_ts = float(current.get("wait_until_ts", 0.0) or 0.0)
+    wait_stage = max(0, int(current.get("wait_stage", 0) or 0))
+    stable_since_whipsaw = bool(
+        last_whipsaw_ts > 0
+        and current_ts >= last_whipsaw_ts + base_wait
+    )
 
-    # A pause longer than the recovery window breaks the consecutive run,
-    # even when no new direction-change event arrives on that candle.
-    if (
-        current_dt is not None
-        and last_flip_dt is not None
-        and (current_dt - last_flip_dt).total_seconds() / 60.0 > window
-    ):
-        _reset_consecutive_sequence()
-        legacy_events = []
+    # A full first-stage interval without another completed direction change
+    # means the market has normalized. Drop the escalated stage and allow the
+    # next whipsaw to begin at stage one.
+    if stable_since_whipsaw and wait_stage > 1:
+        current["wait_stage"] = 0
+        current["consecutive_whipsaw_count"] = 0
+        current["wait_seconds"] = 0
+        current["wait_until_ts"] = 0.0
+        wait_stage = 0
+        wait_until_ts = 0.0
+    elif wait_stage > 0 and wait_until_ts > 0 and current_ts >= wait_until_ts:
+        current["wait_stage"] = 0
+        current["consecutive_whipsaw_count"] = 0
+        current["wait_seconds"] = 0
+        current["wait_until_ts"] = 0.0
+        wait_stage = 0
+        wait_until_ts = 0.0
 
     if not direction_changed:
-        kept = []
-        for event in current.get("recent_flip_events") or []:
-            if not isinstance(event, dict):
-                continue
-            stored_kst_key = str(event.get("time_key_kst") or "").strip()
-            event_dt = (
-                _minute_datetime(stored_kst_key, "Asia/Seoul")
-                if stored_kst_key else
-                _minute_datetime(event.get("bar_key"), source_timezone)
-            )
-            if event_dt is None:
-                continue
-            if current_dt is None:
-                kept.append(dict(event))
-                continue
-            elapsed = (current_dt - event_dt).total_seconds() / 60.0
-            if 0 <= elapsed <= window:
-                kept.append({
-                    "bar_key": str(event.get("bar_key") or ""),
-                    "time_key_kst": event_dt.strftime("%Y%m%d%H%M"),
-                    "from": _direction(event.get("from")),
-                    "to": _direction(event.get("to")),
-                })
-        current["recent_flip_events"] = kept
-        current["flip_count_10m"] = len(kept)
-        current["whipsaw_count_10m"] = len(kept) // 2
-        return _refresh_cooldown_status(current_dt)
+        # The helper is called for each completed bar. Repeated polling of the
+        # same bar does not alter the cooldown state.
+        if (
+            key
+            and key != str(current.get("last_processed_flip_bar_key") or "")
+            and key != str(current.get("last_stable_bar_key") or "")
+            and target in _DIRECTIONS
+            and target == _direction(current.get("last_direction"))
+        ):
+            current["last_stable_bar_key"] = key
+        return current
 
     previous = _direction(previous_direction)
-    target = _direction(direction)
     if (
         previous not in _DIRECTIONS
         or target not in _DIRECTIONS
         or previous == target
-        or current_dt is None
+        or key == str(current.get("last_processed_flip_bar_key") or "")
     ):
-        return _refresh_cooldown_status(current_dt)
-    if key == str(current.get("last_processed_flip_bar_key") or ""):
-        return _refresh_cooldown_status(current_dt)
+        return current
 
-    # The first flip starts a sequence. Each next flip must arrive within the
-    # recovery window from the immediately preceding flip to remain consecutive.
-    try:
-        sequence_flip_count = max(
-            0, int(current.get("consecutive_flip_count", 0) or 0)
-        )
-    except (TypeError, ValueError, OverflowError):
-        sequence_flip_count = 0
+    recent = current.get("recent_flip_events")
+    if not isinstance(recent, list):
+        recent = []
 
-    if sequence_flip_count == 0:
-        current["recent_flip_events"] = []
-        current["first_flip_from"] = previous
-        current["first_flip_to"] = target
-        current["first_flip_bar_key"] = key
-
-    sequence_flip_count += 1
-    current["consecutive_flip_count"] = sequence_flip_count
-    completed_whipsaws = sequence_flip_count // 2
-    current["consecutive_whipsaw_count"] = completed_whipsaws
-    current["last_flip_time_key_kst"] = current_dt.strftime("%Y%m%d%H%M")
-    current["last_processed_flip_bar_key"] = key
+    # Migrate the previous two-field state once, preserving an in-progress
+    # quick recovery if this module is updated without restarting the process.
+    if not recent and current.get("first_flip_bar_key"):
+        first = {
+            "bar_key": str(current.get("first_flip_bar_key") or ""),
+            "from": _direction(current.get("first_flip_from")),
+            "to": _direction(current.get("first_flip_to")),
+        }
+        if first["from"] in _DIRECTIONS and first["to"] in _DIRECTIONS:
+            recent.append(first)
+        if current.get("quick_recovery_seen") and current.get("recovery_bar_key"):
+            recent.append({
+                "bar_key": str(current.get("recovery_bar_key") or ""),
+                "from": first["to"],
+                "to": _direction(current.get("recovery_direction")),
+            })
 
     kept = []
-    for event in current.get("recent_flip_events") or []:
+    for event in recent:
         if not isinstance(event, dict):
             continue
         stored_kst_key = str(event.get("time_key_kst") or "").strip()
@@ -2605,48 +2534,88 @@ def update_ema_whipsaw_state(
         "to": target,
     })
     current["recent_flip_events"] = kept
+    current["last_processed_flip_bar_key"] = key
+    current["last_stable_bar_key"] = ""
+    current["last_direction"] = target
     current["flip_count_10m"] = len(kept)
-    current["whipsaw_count_10m"] = len(kept) // 2
-    current["quick_recovery_seen"] = bool(sequence_flip_count >= 2)
+    # The first direction change establishes a baseline. Every subsequent
+    # change in the active rolling sequence is one rapid reversal/whipsaw.
+    current["whipsaw_count_10m"] = max(0, len(kept) - 1)
+    first = kept[0]
+    current["first_flip_from"] = first["from"]
+    current["first_flip_to"] = first["to"]
+    current["first_flip_bar_key"] = first["bar_key"]
 
-    if sequence_flip_count == 2:
-        first_dt = _minute_datetime(current.get("first_flip_bar_key"), source_timezone)
-        current["recovery_direction"] = target
-        current["recovery_bar_key"] = key
+    current["quick_recovery_seen"] = len(kept) >= 2
+    if len(kept) >= 2:
+        second_dt = _minute_datetime(kept[1]["time_key_kst"], "Asia/Seoul")
+        first_dt = _minute_datetime(kept[0]["time_key_kst"], "Asia/Seoul")
+        current["recovery_direction"] = kept[1]["to"]
+        current["recovery_bar_key"] = kept[1]["bar_key"]
         current["recovery_elapsed_minutes"] = (
-            int((current_dt - first_dt).total_seconds() // 60)
-            if first_dt is not None else None
+            int((second_dt - first_dt).total_seconds() // 60)
+            if first_dt is not None and second_dt is not None else None
         )
+    else:
+        current["recovery_direction"] = ""
+        current["recovery_bar_key"] = ""
+        current["recovery_elapsed_minutes"] = None
 
-    # Only a completed A->B->A cycle starts/refreshes the wait. The first two
-    # cycles both stay at the first-whipsaw duration. Exponential escalation
-    # begins on cycle three and is capped by MAX_DAILY_TRADES, not a hardcoded 3.
-    if sequence_flip_count % 2 == 0 and completed_whipsaws > 0:
-        exponent = min(max(0, completed_whipsaws - 2), max_trades)
-        base_wait_seconds = window * 60
-        try:
-            max_until_ts = datetime(9999, 12, 31, 23, 59, tzinfo=_KST).timestamp()
-            event_ts = current_dt.timestamp()
-            wait_seconds = min(
-                base_wait_seconds * (1 << exponent),
-                max(0, int(max_until_ts - event_ts)),
+    if len(kept) >= 2:
+        # Escalate only if the previous whipsaw wait is still active and the
+        # first-stage normalization interval has not elapsed.
+        previous_wait_active = bool(
+            wait_stage > 0
+            and wait_until_ts > current_ts
+            and last_whipsaw_ts > 0
+            and current_ts < last_whipsaw_ts + base_wait
+        )
+        if previous_wait_active:
+            consecutive = min(
+                stage_limit,
+                max(1, int(current.get("consecutive_whipsaw_count", wait_stage) or 0) + 1),
             )
-            until_ts = event_ts + wait_seconds
-            until_dt = datetime.fromtimestamp(until_ts, _KST)
-        except (OverflowError, OSError, ValueError):
-            wait_seconds = base_wait_seconds
-            until_ts = current_dt.timestamp() + wait_seconds
-            until_dt = current_dt + timedelta(seconds=wait_seconds)
+        else:
+            consecutive = 1
 
-        current["cooldown_until_ts"] = float(until_ts)
-        current["cooldown_until_kst"] = until_dt.strftime("%Y-%m-%d %H:%M KST")
-        current["cooldown_started_bar_key"] = key
-        current["cooldown_wait_minutes"] = int(ceil(wait_seconds / 60.0))
-        current["cooldown_exponent"] = exponent
-        current["cooldown_stage"] = exponent + 1
-        current["cooldown_whipsaw_count"] = completed_whipsaws
+        stage = min(stage_limit, consecutive)
+        wait_seconds = min(86400, base_wait * (2 ** (stage - 1)))
+        wait_until = current_dt + timedelta(seconds=wait_seconds)
+        current.update({
+            "consecutive_whipsaw_count": stage,
+            "wait_stage": stage,
+            "wait_seconds": wait_seconds,
+            "wait_until_ts": wait_until.timestamp(),
+            "last_whipsaw_time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
+        })
 
-    return _refresh_cooldown_status(current_dt)
+        if stage >= stage_limit:
+            current.update({
+                "shutdown": True,
+                "shutdown_bar_key": key,
+                "shutdown_reason": (
+                    f"연속 휩소 {stage}/{stage_limit}단계 "
+                    f"(최근 {window}분 내 방향 전환 {len(kept)}회)"
+                ),
+                "shutdown_alerted": False,
+                "shutdown_action_done": False,
+            })
+    else:
+        # This flip is not a rapid reversal. It breaks the old chain; any
+        # still-active wait is retained only at the first-stage duration.
+        current["consecutive_whipsaw_count"] = 0
+        if wait_stage > 1:
+            current["wait_stage"] = 1
+            current["wait_seconds"] = base_wait
+            current["wait_until_ts"] = (
+                last_whipsaw_ts + base_wait if last_whipsaw_ts else 0.0
+            )
+        elif wait_stage <= 0:
+            current["wait_stage"] = 0
+            current["wait_seconds"] = 0
+            current["wait_until_ts"] = 0.0
+
+    return current
 
 
 def is_ema520_gap_actionable(gap_pct: object, minimum_gap_pct: object = 0.05) -> bool:

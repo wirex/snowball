@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.20.01
+# 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
 # 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
@@ -472,7 +473,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.01"
+VERSION = "11.19.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -937,6 +938,7 @@ LIVE_CONFIG = {
     "EMA520_MIN_GAP_PCT": 0.0,
     "EMA520_FAST_MIN_GAP_PCT": 0.0,
     "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
+    "EMA520_WHIPSAW_BASE_WAIT_SEC": 180,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
     # 11.11.07: USA EMA golden/dead cross alerts have no minimum percentage separation.
@@ -6750,10 +6752,6 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_PRIMARY_TREND_STATE"), dict) else {}
                 ),
-                "EMA520_WHIPSAW_GUARD_STATE": dict(
-                    ((LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}).get(mode) or {})
-                    if isinstance(LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE"), dict) else {}
-                ),
                 "SWING_BOS_5M_STATE": dict(
                     ((LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE"), dict) else {}
@@ -6765,6 +6763,10 @@ def save_engine_state(preserve_last_direction=True):
                 "FINAL_DIRECTION_EVENT_STATE": dict(
                     ((LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE"), dict) else {}
+                ),
+                "EMA520_WHIPSAW_GUARD_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE"), dict) else {}
                 ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
@@ -6979,14 +6981,14 @@ def apply_saved_engine_state(current_mode: str) -> str:
             _primary_trend_map.pop(mode, None)
         LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
 
-        # 11.20.01: Restore same-session whipsaw sequence and the outstanding BUY cooldown.
+        # 11.20.01: Restore the current-session whipsaw wait/sequence state after restart.
         _saved_whipsaw_state = saved.get("EMA520_WHIPSAW_GUARD_STATE")
         _whipsaw_state_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
         if not isinstance(_whipsaw_state_map, dict):
             _whipsaw_state_map = {}
         if (
             isinstance(_saved_whipsaw_state, dict)
-            and str(_saved_whipsaw_state.get("session_date") or "").strip() == today
+            and str(_saved_whipsaw_state.get("session_date") or "") == today
         ):
             _whipsaw_state_map[mode] = dict(_saved_whipsaw_state)
         else:
@@ -14629,35 +14631,6 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             log_to_file(f"🛑 [EXECUTE] {ticker} 손절 쿨다운 {remain}s 남음 — 매수 차단")
             return False
 
-    # Confirmed whipsaw round-trips temporarily hold automatic BUYs only.
-    # Manual orders and all SELL/stop-loss protection remain available.
-    if side == "BUY" and not is_manual:
-        _whipsaw_guard_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
-        _whipsaw_guard_state = (
-            _whipsaw_guard_map.get(mode) or {}
-            if isinstance(_whipsaw_guard_map, dict) else {}
-        )
-        try:
-            _whipsaw_cooldown_until = float(
-                _whipsaw_guard_state.get("cooldown_until_ts", 0.0) or 0.0
-            )
-        except (TypeError, ValueError, OverflowError):
-            _whipsaw_cooldown_until = 0.0
-        _whipsaw_cooldown_remaining = _whipsaw_cooldown_until - time.time()
-        if _whipsaw_cooldown_remaining > 0:
-            _whipsaw_cooldown_minutes = max(
-                1, int((_whipsaw_cooldown_remaining + 59) // 60)
-            )
-            log_event_keepalive(
-                f"EMA520_WHIPSAW_COOLDOWN_{mode}_{ticker}",
-                f"⏳ [EMA WHIPSAW COOLDOWN] {mode} 신규 자동 BUY 대기: {ticker} "
-                f"| 남은 시간={_whipsaw_cooldown_minutes}분 "
-                f"| 연속 휩소={int(_whipsaw_guard_state.get('consecutive_whipsaw_count', 0) or 0)}회 "
-                f"| 해제={str(_whipsaw_guard_state.get('cooldown_until_kst') or '-')}",
-                interval_sec=30,
-            )
-            return False
-
     is_usa = mode == "USA"
 
     # 세션 종료 10분 전에는 일반 자동 BUY/SELL을 막고 전량 청산 주문만 허용한다.
@@ -14693,6 +14666,36 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10))
 
     if side == "BUY":
+        if not is_manual:
+            _whipsaw_state_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
+            _whipsaw_market_state = (
+                _whipsaw_state_map.get(mode) or {}
+                if isinstance(_whipsaw_state_map, dict) else {}
+            )
+            try:
+                _whipsaw_wait_until_ts = float(
+                    _whipsaw_market_state.get("wait_until_ts", 0.0) or 0.0
+                )
+            except (TypeError, ValueError, OverflowError):
+                _whipsaw_wait_until_ts = 0.0
+            _whipsaw_wait_remaining = _whipsaw_wait_until_ts - time.time()
+            if _whipsaw_wait_remaining > 0:
+                _whipsaw_wait_stage = int(
+                    _whipsaw_market_state.get("wait_stage", 0) or 0
+                )
+                _whipsaw_wait_seconds = int(
+                    _whipsaw_market_state.get("wait_seconds", 0) or 0
+                )
+                log_event_keepalive(
+                    f"EMA520_WHIPSAW_WAIT_{mode}_{ticker}",
+                    f"⏳ [EMA WHIPSAW WAIT] {mode} 신규 자동 BUY 대기 "
+                    f"| 단계={_whipsaw_wait_stage} "
+                    f"| 남은 시간={int(_whipsaw_wait_remaining)}초 "
+                    f"| 단계 대기={_whipsaw_wait_seconds}초 "
+                    f"| SELL/손절은 계속 허용",
+                    interval_sec=15,
+                )
+                return False
         if not is_manual and bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
             log_event_keepalive(
                 f"EMA520_WHIPSAW_BUY_BLOCK_{mode}_{ticker}",
@@ -18569,16 +18572,6 @@ def handle_telegram_command(text, chat_id):
                     "recent_flip_events": [],
                     "flip_count_10m": 0,
                     "whipsaw_count_10m": 0,
-                    "consecutive_flip_count": 0,
-                    "consecutive_whipsaw_count": 0,
-                    "last_flip_time_key_kst": "",
-                    "cooldown_until_ts": 0.0,
-                    "cooldown_until_kst": "",
-                    "cooldown_started_bar_key": "",
-                    "cooldown_wait_minutes": 0,
-                    "cooldown_exponent": 0,
-                    "cooldown_stage": 0,
-                    "cooldown_whipsaw_count": 0,
                     "last_processed_flip_bar_key": "",
                     "shutdown": False,
                     "shutdown_alerted": False,
@@ -21575,6 +21568,9 @@ def data_thread():
                         _whipsaw_previous_state = _whipsaw_states.get(mode)
                         if not isinstance(_whipsaw_previous_state, dict):
                             _whipsaw_previous_state = {}
+                        _whipsaw_previous_stage = int(
+                            _whipsaw_previous_state.get("wait_stage", 0) or 0
+                        )
                         _whipsaw_state = update_ema_whipsaw_state(
                             _whipsaw_previous_state,
                             session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
@@ -21584,18 +21580,34 @@ def data_thread():
                             bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
                             window_minutes=int(LIVE_CONFIG.get("EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
-                            max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10),
+                            base_wait_seconds=int(LIVE_CONFIG.get("EMA520_WHIPSAW_BASE_WAIT_SEC", 180) or 180),
+                            max_stages=max(1, int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)),
                         )
                         _whipsaw_states[mode] = _whipsaw_state
                         quant_result["EMA520_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
                         quant_result["EMA520_WHIPSAW_FLIP_COUNT_10M"] = int(_whipsaw_state.get("flip_count_10m", 0) or 0)
                         quant_result["EMA520_WHIPSAW_COUNT_10M"] = int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_CONSECUTIVE_COUNT"] = int(_whipsaw_state.get("consecutive_whipsaw_count", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_ACTIVE"] = bool(_whipsaw_state.get("cooldown_active", False))
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_REMAINING_MINUTES"] = int(_whipsaw_state.get("cooldown_remaining_minutes", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_WAIT_MINUTES"] = int(_whipsaw_state.get("cooldown_wait_minutes", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_UNTIL_KST"] = str(_whipsaw_state.get("cooldown_until_kst") or "")
+                        quant_result["EMA520_WHIPSAW_WAIT_STAGE"] = int(_whipsaw_state.get("wait_stage", 0) or 0)
+                        quant_result["EMA520_WHIPSAW_WAIT_SECONDS"] = int(_whipsaw_state.get("wait_seconds", 0) or 0)
+                        quant_result["EMA520_WHIPSAW_WAIT_UNTIL_TS"] = float(_whipsaw_state.get("wait_until_ts", 0.0) or 0.0)
                         quant_result["EMA520_WHIPSAW_SHUTDOWN"] = bool(_whipsaw_state.get("shutdown", False))
+                        if int(_whipsaw_state.get("wait_stage", 0) or 0) != _whipsaw_previous_stage:
+                            _new_wait_stage = int(_whipsaw_state.get("wait_stage", 0) or 0)
+                            _new_wait_seconds = int(_whipsaw_state.get("wait_seconds", 0) or 0)
+                            _wait_until_ts = float(_whipsaw_state.get("wait_until_ts", 0.0) or 0.0)
+                            _wait_until_text = (
+                                datetime.fromtimestamp(
+                                    _wait_until_ts, ZoneInfo("Asia/Seoul")
+                                ).strftime("%H:%M:%S KST")
+                                if _wait_until_ts > 0 else "종료"
+                            )
+                            log_to_file(
+                                f"⏳ [EMA WHIPSAW WAIT] {mode} "
+                                f"단계={_whipsaw_previous_stage}→{_new_wait_stage} "
+                                f"| 대기={_new_wait_seconds}초 "
+                                f"| 해제 예정={_wait_until_text} "
+                                f"| MAX_DAILY_TRADES={max(1, int(LIVE_CONFIG.get('MAX_DAILY_TRADES', 10) or 10))}"
+                            )
                         if _whipsaw_state != _whipsaw_previous_state:
                             try:
                                 save_engine_state()
@@ -21626,8 +21638,10 @@ def data_thread():
                                 )
                             _whipsaw_message = (
                                 f"🛑 [20봉 구조 방향 휩소 보호 발동] {mode}\n"
-                                f"• 최근 10분 구조 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
+                                f"• 최근 10분 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
                                 f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\n"
+                                f"• 연속 휩소 단계: {int(_whipsaw_state.get('wait_stage', 0) or 0)}/"
+                                f"{max(1, int(LIVE_CONFIG.get('MAX_DAILY_TRADES', 10) or 10))}\n"
                                 f"• 신규 자동매수: 차단 — /auto on으로 수동 재개\n"
                                 + (
                                     "• AUTO OFF(관망): 강제매도/자동손절 실주문 실행 안 함\n"
