@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.01
+# Version: 11.19.02
+# 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
 # 11.19.01: Select final direction from confirmed HH/HL or LH/LL swing pivots in the last 20 completed 1m bars.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
 # 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
@@ -467,7 +468,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.01"
+VERSION = "11.19.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -578,7 +579,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10481,6 +10482,37 @@ def _calculate_ema520_cross_1m(
         if candidate_direction not in ("BULLISH","BEARISH") or candidate_age > candidate_lookback:
             candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
 
+        ema_cross_verification = update_ema520_cross_verification(
+            state,
+            bar_key=bar_key,
+            new_bar=new_bar,
+            raw_cross_direction=raw_cross,
+            close_price=close_now,
+            ema5_slope_pct=ema5_slope_pct,
+            min_confirm_bars=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_BARS", 3),
+            max_confirm_bars=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MAX_BARS", 5),
+            min_net_move_pct=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_NET_MOVE_PCT", 0.01),
+            min_ema5_slope_pct=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_EMA5_SLOPE_PCT", 0.005),
+            directional_ratio=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_DIRECTIONAL_RATIO", 0.60),
+        )
+        if new_bar and ema_cross_verification.get("event") in (
+            "STARTED", "RESTARTED", "CONFIRMED", "REJECTED_COUNTERTREND", "UNCONFIRMED"
+        ):
+            _verify_price_change = ema_cross_verification.get("price_change_pct")
+            log_to_file(
+                f"👁️ [EMA520 CROSS VERIFY] {mode} "
+                f"event={ema_cross_verification.get('event')} "
+                f"candidate={ema_cross_verification.get('candidate_direction') or '-'} "
+                f"confirmed={ema_cross_verification.get('confirmed_direction') or '-'} "
+                f"age={ema_cross_verification.get('age_bars', 0)}/"
+                f"{ema_cross_verification.get('max_confirm_bars', 5)} "
+                f"price_trend={ema_cross_verification.get('price_trend', 'UNKNOWN')} "
+                f"net={_verify_price_change if _verify_price_change is not None else 'NA'}% "
+                f"EMA5_slope={ema_cross_verification.get('ema5_slope_pct')} "
+                f"status={ema_cross_verification.get('status')} | OBSERVATION_ONLY "
+                "| 20-bar swing final direction/orders unchanged"
+            )
+
         if new_bar:
             # 11.12.13: KOR/USA candidate lifecycle narration is handled after the final
             # direction event and 5m structure context are available.
@@ -10488,7 +10520,10 @@ def _calculate_ema520_cross_1m(
                 f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} "
                 f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
                 f"gap5/20={gap_pct:+.3f}% close/EMA20={close_gap_pct:+.3f}% "
-                f"EMA20_slope({slope_n})={slope_pct:+.3f}% cross20={cross or '-'} "
+                f"EMA20_slope({slope_n})={slope_pct:+.3f}% raw_cross20={raw_cross or '-'} " 
+                f"cross_verify={ema_cross_verification.get('status', 'IDLE')}:"
+                f"{ema_cross_verification.get('age_bars', 0)}/"
+                f"{ema_cross_verification.get('max_confirm_bars', 5)} "
                 f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
                 f"raw_ema={_raw_ema_direction} primary={_primary_direction} "
@@ -10693,6 +10728,16 @@ def _calculate_ema520_cross_1m(
             "EMA510_CANDIDATE_DIRECTION":candidate_direction,"EMA510_CANDIDATE_AGE_BARS":candidate_age,
             "EMA510_CANDIDATE_BAR_KEY":candidate_bar_key,"EMA510_CANDIDATE_LOOKBACK_BARS":candidate_lookback,
             "EMA520_GOLDEN_CROSS":bool(golden),"EMA520_DEAD_CROSS":bool(dead),"EMA520_CROSS_DIRECTION":(cross or "NONE"),"EMA520_ALIGNED_DIRECTION":aligned or "NONE",
+            "EMA520_CONFIRMED_CROSS_DIRECTION":str(ema_cross_verification.get("confirmed_direction") or "NONE"),
+            "EMA520_CROSS_VERIFY_STATUS":str(ema_cross_verification.get("status") or "IDLE"),
+            "EMA520_CROSS_VERIFY_EVENT":str(ema_cross_verification.get("event") or ""),
+            "EMA520_CROSS_VERIFY_CANDIDATE_DIRECTION":str(ema_cross_verification.get("candidate_direction") or "NONE"),
+            "EMA520_CROSS_VERIFY_AGE_BARS":int(ema_cross_verification.get("age_bars") or 0),
+            "EMA520_CROSS_VERIFY_MIN_BARS":int(ema_cross_verification.get("min_confirm_bars") or 3),
+            "EMA520_CROSS_VERIFY_MAX_BARS":int(ema_cross_verification.get("max_confirm_bars") or 5),
+            "EMA520_CROSS_VERIFY_PRICE_TREND":str(ema_cross_verification.get("price_trend") or "UNKNOWN"),
+            "EMA520_CROSS_VERIFY_PRICE_CHANGE_PCT":ema_cross_verification.get("price_change_pct"),
+            "EMA520_CROSS_VERIFY_EMA5_SLOPE_PCT":ema_cross_verification.get("ema5_slope_pct"),
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(_raw_ema_direction_changed),

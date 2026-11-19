@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.01** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from the latest two confirmed swing highs and lows found within the last 20 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A later reversal must persist across two distinct completed bars. EMA5/EMA20 is retained as short-term diagnostic context and cannot independently change the selected ETF. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. The 180-bar primary trend is diagnostic context only. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.02** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from the latest two confirmed swing highs and lows found within the last 20 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A later reversal must persist across two distinct completed bars. EMA5/EMA20 is retained as short-term diagnostic context and cannot independently change the selected ETF. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. The 180-bar primary trend is diagnostic context only. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.01
+## Current Trading Engine — Version 11.19.02
 
 ### 20-bar Swing High/Low Direction + 5-minute BOS/CHoCH Risk Management
 
@@ -40,7 +40,7 @@ When a confirmed 20-bar direction changes, the shared single-position executor s
 - **Bearish structure:** the latest confirmed swing high is lower than the previous confirmed swing high (LH), and the latest confirmed swing low is lower than the previous confirmed swing low (LL). Both conditions are required.
 - **Mixed or incomplete structure:** equal/mixed high-low relationships do not create a new side. The previous saved direction is retained; without a saved direction the result remains NEUTRAL and new entries are not inferred.
 - **Pivot confirmation and reversal:** two bars to the right confirm a pivot. The first clear structure initializes the side; later reversals require two distinct completed bars with the opposite HH/HL or LH/LL structure. Repeated polling of the same bar cannot increase the confirmation count.
-- **EMA diagnostics only:** EMA5/EMA20 crosses, EMA alignment, and adaptive FAST candidates are still calculated for analysis, but are not final-direction events, ETF switches, or direction Telegram alerts. Raw EMA-only candidate-story alerts are suppressed in the 20-bar engine.
+- **EMA diagnostics only:** EMA5/EMA20 crosses, EMA alignment, and adaptive FAST candidates are diagnostic only; they do not change the final direction, ETF switch, or order path. Raw cross candidates are separately checked against 3–5 distinct completed 1-minute closes and the EMA5 slope. A cross is marked confirmed only when price movement agrees with the cross and the EMA5 slope supports it; a clear countertrend is rejected, and a mixed result expires without confirmation. Repeated polling of the same completed bar never increments the count.
 - **180-bar trend context:** the 180-bar EMA20 slope and prior high/low are shown as background context only. They cannot overwrite, delay, or veto the 20-bar direction.
 - **5-minute context:** a 5-minute 3-vote disagreement is logged as observation-only and cannot independently switch the selected ETF.
 - **CHoCH warning:** a fresh countertrend 5-minute CHoCH is reported as an early warning. It does not change the 20-bar final direction or buy the opposite ETF.

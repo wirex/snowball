@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from math import isfinite, sqrt
+from math import ceil, isfinite, sqrt
 from zoneinfo import ZoneInfo
 
 
@@ -1804,3 +1804,288 @@ def update_bullish_dead_cross_watch(
 
     current["bullish_dead_cross_watch"] = watch
     return _result()
+
+
+def update_ema520_cross_verification(
+    state: object,
+    *,
+    bar_key: object,
+    new_bar: object,
+    raw_cross_direction: object,
+    close_price: object,
+    ema5_slope_pct: object,
+    min_confirm_bars: object = 3,
+    max_confirm_bars: object = 5,
+    min_net_move_pct: object = 0.01,
+    min_ema5_slope_pct: object = 0.005,
+    directional_ratio: object = 0.60,
+) -> dict:
+    """Confirm a raw EMA5/EMA20 cross against the next 3-5 completed closes.
+
+    This is deliberately observation-only. It never changes final direction,
+    order eligibility, ETF selection, position sizing, or execution state.
+    A cross is confirmed only when price movement and EMA5 slope agree.
+    Distinct completed bar keys are counted once.
+    """
+    current = state if isinstance(state, dict) else {}
+    key = str(bar_key or "").strip()
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    price = _number(close_price)
+    slope = _number(ema5_slope_pct)
+    try:
+        minimum = max(3, min(5, int(min_confirm_bars or 3)))
+        maximum = max(minimum, min(5, int(max_confirm_bars or 5)))
+    except (TypeError, ValueError, OverflowError):
+        minimum, maximum = 3, 5
+    min_move = max(0.0, _number(min_net_move_pct) or 0.0)
+    min_slope = max(0.0, _number(min_ema5_slope_pct) or 0.0)
+    try:
+        vote_ratio = max(0.50, min(1.0, float(directional_ratio or 0.60)))
+    except (TypeError, ValueError, OverflowError):
+        vote_ratio = 0.60
+
+    tracker = current.get("ema520_cross_verification")
+    if not isinstance(tracker, dict):
+        tracker = {
+            "last_bar_key": "",
+            "candidate": None,
+            "last_result": {},
+        }
+        current["ema520_cross_verification"] = tracker
+
+    previous_bar_key = str(tracker.get("last_bar_key") or "")
+    candidate = tracker.get("candidate")
+    if not isinstance(candidate, dict):
+        candidate = None
+    last_result = tracker.get("last_result")
+    if not isinstance(last_result, dict):
+        last_result = {}
+
+    def _pack(event="", status=None, active=None, **extra):
+        active = active if isinstance(active, dict) else None
+        target = _direction(active.get("direction")) if active else "NEUTRAL"
+        closes = list(active.get("closes") or []) if active else []
+        trend = str(extra.pop("price_trend", "") or "UNKNOWN")
+        return {
+            "active": bool(active),
+            "event": str(event or ""),
+            "status": str(status or ("WAITING" if active else "IDLE")),
+            "candidate_direction": target if active else "",
+            "confirmed_direction": str(extra.pop("confirmed_direction", "") or ""),
+            "age_bars": max(0, int(active.get("age_bars", 0) or 0)) if active else 0,
+            "min_confirm_bars": minimum,
+            "max_confirm_bars": maximum,
+            "price_trend": trend,
+            "price_change_pct": extra.pop("price_change_pct", None),
+            "up_bars": int(extra.pop("up_bars", 0) or 0),
+            "down_bars": int(extra.pop("down_bars", 0) or 0),
+            "ema5_slope_pct": slope,
+            "last_bar_key": key or previous_bar_key,
+            "replaced_direction": str(extra.pop("replaced_direction", "") or ""),
+            "reason": str(extra.pop("reason", "") or ""),
+            **extra,
+        }
+
+    # Only completed, distinct one-minute bars may change the candidate.
+    if not bool(new_bar) or not key or key == previous_bar_key:
+        if candidate:
+            result = _pack(
+                status="WAITING",
+                active=candidate,
+                price_trend=str(candidate.get("price_trend") or "UNKNOWN"),
+                price_change_pct=candidate.get("price_change_pct"),
+                up_bars=candidate.get("up_bars", 0),
+                down_bars=candidate.get("down_bars", 0),
+                reason="duplicate or non-completed bar; confirmation count unchanged",
+            )
+            result["event"] = ""
+            return result
+        return {
+            "active": False,
+            "event": "",
+            "status": "IDLE",
+            "candidate_direction": "",
+            "confirmed_direction": "",
+            "age_bars": 0,
+            "min_confirm_bars": minimum,
+            "max_confirm_bars": maximum,
+            "price_trend": "UNKNOWN",
+            "price_change_pct": None,
+            "up_bars": 0,
+            "down_bars": 0,
+            "ema5_slope_pct": slope,
+            "last_bar_key": previous_bar_key,
+            "last_status": str(last_result.get("status") or ""),
+            "last_event": str(last_result.get("event") or ""),
+            "reason": "no active EMA520 cross candidate",
+        }
+
+    tracker["last_bar_key"] = key
+    raw_cross = _direction(raw_cross_direction)
+    if raw_cross in _DIRECTIONS:
+        replaced_direction = ""
+        if candidate and _direction(candidate.get("direction")) != raw_cross:
+            replaced_direction = _direction(candidate.get("direction"))
+            candidate = None
+        if candidate is None:
+            candidate = {
+                "direction": raw_cross,
+                "start_bar_key": key,
+                "last_bar_key": key,
+                "age_bars": 0,
+                "closes": [price] if price is not None and price > 0 else [],
+                "price_trend": "UNKNOWN",
+                "price_change_pct": None,
+                "up_bars": 0,
+                "down_bars": 0,
+            }
+            tracker["candidate"] = candidate
+            result = _pack(
+                event="RESTARTED" if replaced_direction else "STARTED",
+                status="WAITING",
+                active=candidate,
+                replaced_direction=replaced_direction,
+                reason="raw EMA5/EMA20 cross detected; waiting for completed-bar price trend",
+            )
+            tracker["last_result"] = dict(result)
+            return result
+
+    if candidate is None:
+        tracker["candidate"] = None
+        return {
+            "active": False,
+            "event": "",
+            "status": "IDLE",
+            "candidate_direction": "",
+            "confirmed_direction": "",
+            "age_bars": 0,
+            "min_confirm_bars": minimum,
+            "max_confirm_bars": maximum,
+            "price_trend": "UNKNOWN",
+            "price_change_pct": None,
+            "up_bars": 0,
+            "down_bars": 0,
+            "ema5_slope_pct": slope,
+            "last_bar_key": key,
+            "last_status": str(last_result.get("status") or ""),
+            "last_event": str(last_result.get("event") or ""),
+            "reason": "no active EMA520 cross candidate",
+        }
+
+    if str(candidate.get("last_bar_key") or "") == key:
+        result = _pack(status="WAITING", active=candidate)
+        result["event"] = ""
+        return result
+
+    candidate["last_bar_key"] = key
+    candidate["age_bars"] = max(0, int(candidate.get("age_bars", 0) or 0)) + 1
+    closes = list(candidate.get("closes") or [])
+    if price is not None and price > 0:
+        closes.append(price)
+    candidate["closes"] = closes[-(maximum + 1):]
+
+    moves = []
+    for previous_close, current_close in zip(candidate["closes"], candidate["closes"][1:]):
+        if previous_close and previous_close > 0 and current_close and current_close > 0:
+            moves.append((current_close / previous_close - 1.0) * 100.0)
+    up_bars = sum(1 for move in moves if move > 0)
+    down_bars = sum(1 for move in moves if move < 0)
+    first_close = candidate["closes"][0] if candidate["closes"] else None
+    last_close = candidate["closes"][-1] if candidate["closes"] else None
+    net_change = (
+        (last_close / first_close - 1.0) * 100.0
+        if first_close and first_close > 0 and last_close and last_close > 0
+        else None
+    )
+    if up_bars > down_bars:
+        price_trend = "UP"
+    elif down_bars > up_bars:
+        price_trend = "DOWN"
+    else:
+        price_trend = "MIXED"
+
+    target = _direction(candidate.get("direction"))
+    sign = 1.0 if target == "BULLISH" else -1.0
+    aligned_votes = up_bars if target == "BULLISH" else down_bars
+    opposite_votes = down_bars if target == "BULLISH" else up_bars
+    required_votes = max(1, ceil(len(moves) * vote_ratio)) if moves else 1
+    signed_net = (net_change * sign) if net_change is not None else None
+    slope_aligned = slope is not None and slope * sign >= min_slope
+    enough_bars = candidate["age_bars"] >= minimum and len(moves) >= minimum
+
+    supportive = bool(
+        enough_bars
+        and signed_net is not None
+        and signed_net >= min_move
+        and aligned_votes >= required_votes
+        and slope_aligned
+    )
+    countertrend = bool(
+        enough_bars
+        and signed_net is not None
+        and signed_net <= -min_move
+        and opposite_votes >= required_votes
+    )
+
+    candidate.update({
+        "price_trend": price_trend,
+        "price_change_pct": net_change,
+        "up_bars": up_bars,
+        "down_bars": down_bars,
+        "last_ema5_slope_pct": slope,
+    })
+
+    common = {
+        "price_trend": price_trend,
+        "price_change_pct": net_change,
+        "up_bars": up_bars,
+        "down_bars": down_bars,
+    }
+    if supportive:
+        tracker["candidate"] = None
+        result = _pack(
+            event="CONFIRMED",
+            status="CONFIRMED",
+            active=None,
+            confirmed_direction=target,
+            reason="3-5 completed closes and EMA5 slope agree with crossover direction",
+            **common,
+        )
+    elif countertrend:
+        tracker["candidate"] = None
+        result = _pack(
+            event="REJECTED_COUNTERTREND",
+            status="REJECTED_COUNTERTREND",
+            active=None,
+            reason="completed close trend moved against the raw EMA5/EMA20 cross",
+            **common,
+        )
+    elif candidate["age_bars"] >= maximum:
+        tracker["candidate"] = None
+        result = _pack(
+            event="UNCONFIRMED",
+            status="UNCONFIRMED",
+            active=None,
+            reason="price trend and EMA5 slope did not jointly confirm within five completed bars",
+            **common,
+        )
+    else:
+        candidate["status"] = "WAITING"
+        tracker["candidate"] = candidate
+        result = _pack(
+            event="PROGRESS",
+            status="WAITING",
+            active=candidate,
+            reason="waiting for aligned price trend and EMA5 slope",
+            **common,
+        )
+
+    tracker["last_result"] = dict(result)
+    return result
