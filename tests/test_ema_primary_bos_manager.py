@@ -13,6 +13,7 @@ from ema_primary_bos_manager import (
     classify_bos_ema_relation,
     update_primary_trend_state,
     update_20bar_swing_structure_state,
+    update_30bar_swing_structure_state,
     update_primary_direction_signal_latch,
 )
 
@@ -191,6 +192,22 @@ class TestTwentyBarSwingStructureState(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["direction"], "NEUTRAL")
 
+
+class TestThirtyBarSwingStructureState(unittest.TestCase):
+    def test_final_structure_requires_thirty_completed_bars(self):
+        highs = [100.0 + ((index * 7) % 11) for index in range(30)]
+        lows = [value - 5.0 for value in highs]
+        warmup = update_30bar_swing_structure_state(
+            {}, highs[:-1], lows[:-1], bar_key="warmup"
+        )
+        self.assertFalse(warmup["ready"])
+        self.assertEqual(warmup["lookback_bars"], 30)
+
+        complete = update_30bar_swing_structure_state(
+            {}, highs, lows, bar_key="complete"
+        )
+        self.assertTrue(complete["ready"])
+        self.assertEqual(complete["lookback_bars"], 30)
 
 class TestPrimaryTrendState(unittest.TestCase):
     def _bearish_history(self):
@@ -565,13 +582,13 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertNotIn("180봉 주 추세=최종 ETF 선택", text)
 
 
-    def test_swing40_final_authority_is_reported_and_ema_fast_is_not_presented_as_a_signal(self):
+    def test_swing30_final_authority_is_reported_and_ema_fast_is_not_presented_as_a_signal(self):
         lines = build_ema_telegram_evidence(
             {
-                "SWING40_FINAL_AUTHORITY": True,
-                "SWING40_HIGH_RELATION": "LH",
-                "SWING40_LOW_RELATION": "LL",
-                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING40_STRUCTURE_40",
+                "SWING30_FINAL_AUTHORITY": True,
+                "SWING30_HIGH_RELATION": "LH",
+                "SWING30_LOW_RELATION": "LL",
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING30_STRUCTURE_30",
                 "EMA520_PENDING_DIRECTION": "BULLISH",
                 "EMA520_PENDING_COUNT": 1,
                 "EMA520_REQUIRED_CONFIRM_BARS": 3,
@@ -582,7 +599,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             "BEARISH",
         )
         rendered = "\\n".join(lines)
-        self.assertIn("방향 확정 근거: 최근 40개 완료 1분봉 하락 구조(LH·LL)", rendered)
+        self.assertIn("방향 확정 근거: 최근 30개 완료 1분봉 하락 구조(LH·LL)", rendered)
         self.assertIn("고점=LH | 저점=LL", rendered)
         self.assertNotIn("EMA5/EMA20 데드크로스", rendered)
         self.assertNotIn("FAST 승인", rendered)
