@@ -61,7 +61,7 @@ class Swing40FinalAuthorityTests(unittest.TestCase):
                 "SWING20_EARLY_STRUCTURE_DIRECTION": "BEARISH",
                 "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING40_STRUCTURE_40",
                 "SWING_BOS_5M_STATUS": "WAIT",
-            }, "BULLISH", "WAIT"
+            }, "BULLISH", status_only=False
         )
         message = "\n".join(lines)
         self.assertIn("최근 40개 완료 1분봉", message)

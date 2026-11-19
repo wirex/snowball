@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.03** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from confirmed swing highs and lows in the latest 40 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A reversal must persist across two distinct completed bars; each pivot still requires two bars to its right for confirmation. A separate 20-bar, one-bar-pivot watcher reports faster countertrend structure as an observation-only early warning and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.04** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from confirmed swing highs and lows in the latest 40 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A reversal must persist across two distinct completed bars; each pivot still requires two bars to its right for confirmation. A separate 20-bar watcher using the same two-right-bar pivot confirmation reports faster countertrend structure as an observation-only early warning and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,22 +27,22 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.03
+## Current Trading Engine — Version 11.19.04
 
 ### 40-bar Swing High/Low Final Direction + 20-bar Early Watch + 5-minute BOS/CHoCH Risk Management
 
 The final KOR/USA direction is selected from the last 40 completed KIS 1-minute bars. The engine confirms local swing pivots only after two completed bars have closed to their right, then compares the latest two confirmed swing highs and the latest two confirmed swing lows. HH+HL selects BULLISH; LH+LL selects BEARISH. If the two relationships disagree or are equal, the structure is mixed: an existing direction is held, while a market with no established side stays NEUTRAL. After initialization, an opposite 40-bar structure must remain present on two distinct completed 1-minute bars before the final direction changes.
 
-A separate 20-bar watcher uses a one-bar pivot confirmation to surface faster short-term structure changes. It is an early warning only: it cannot write the final direction, change the selected ETF, advance the 40-bar reversal counter, or submit an order. When the 20-bar watcher disagrees with the 40-bar final direction, the message identifies it as an observation-only warning.
+A separate 20-bar watcher uses the same two-bar right-side pivot confirmation as the 40-bar engine to surface faster short-term structure changes. It is an early warning only: it cannot write the final direction, change the selected ETF, advance the 40-bar reversal counter, or submit an order. When the 20-bar watcher disagrees with the 40-bar final direction, the message identifies it as an observation-only warning.
 
-When the confirmed 40-bar direction changes, the shared single-position executor sells the old strategy-managed ETF first, verifies the KIS order/fills and a fresh zero balance, and only then buys the target ETF. The 180-bar primary trend and 60-bar price/EMA context remain diagnostic only. EMA5/EMA20 values, crosses, pending candidates, and adaptive FAST metrics remain available for short-term diagnostics but cannot independently change the selected ETF. The 5-minute three-vote result remains observation-only. CHoCH is an early warning; a fresh, latest, confirmed countertrend BOS can request risk-only liquidation, but it never selects or buys the opposite ETF.
+When the confirmed 40-bar direction changes, the shared single-position executor sells the old strategy-managed ETF first, verifies the KIS order/fills and a fresh zero balance, and only then buys the target ETF. The 180-bar primary trend is diagnostic context only. The 60-bar price/EMA context also remains diagnostic only. EMA5/EMA20 values, crosses, pending candidates, and adaptive FAST metrics remain available for short-term diagnostics but cannot independently change the selected ETF. The 5-minute three-vote result remains observation-only. CHoCH is an early warning; a fresh, latest, confirmed countertrend BOS can request risk-only liquidation, but it never selects or buys the opposite ETF.
 
 - **Final direction and ETF selection:** confirmed 40-bar swing highs/lows own `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, Telegram direction, and SOXL/SOXS (or KOR LEV/INV) selection. The completed-bar event is persisted with source `SWING40_STRUCTURE_40`.
 - **Bullish structure:** the latest confirmed swing high is higher than the previous confirmed swing high (HH), and the latest confirmed swing low is higher than the previous confirmed swing low (HL). Both conditions are required.
 - **Bearish structure:** the latest confirmed swing high is lower than the previous confirmed swing high (LH), and the latest confirmed swing low is lower than the previous confirmed swing low (LL). Both conditions are required.
 - **Mixed or incomplete structure:** equal/mixed high-low relationships do not create a new side. The previous saved direction is retained; without a saved direction the result remains NEUTRAL and new entries are not inferred.
 - **Pivot confirmation and reversal:** the 40-bar final engine confirms a pivot after two bars to its right. The first clear structure initializes the side; later reversals require two distinct completed bars with the opposite HH+HL or LH+LL structure. Repeated polling of the same completed bar cannot increment the counter.
-- **20-bar early watch:** the short-window watcher uses a one-bar right-side pivot for earlier observation. It never changes the final direction or the reversal counter and never authorizes an order.
+- **20-bar early watch:** the short-window watcher also waits for two right-side completed bars to confirm each pivot for earlier observation. It never changes the final direction or the reversal counter and never authorizes an order.
 - **EMA diagnostics only:** EMA5/EMA20 crosses, EMA alignment, and adaptive FAST candidates are diagnostic only; they do not change the final direction, ETF switch, or order path. Raw cross candidates are separately checked against 3–5 distinct completed 1-minute closes and the EMA5 slope. Repeated polling of the same completed bar never increments the count.
 - **180-bar trend context:** the 180-bar EMA20 slope and prior high/low are shown as background context only. They cannot overwrite, delay, or veto the 40-bar direction.
 - **5-minute context:** a 5-minute 3-vote disagreement is logged as observation-only and cannot independently switch the selected ETF.
@@ -60,9 +60,9 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.19.03**
+**11.19.04**
 
-### 40-bar swing high/low final direction — Version 11.19.03
+### 40-bar swing high/low final direction — Version 11.19.04
 
 Confirmed 40-bar HH+HL or LH+LL structure owns final direction and ETF selection. A separate faster 20-bar structure watcher is observation-only. EMA5/EMA20 is diagnostic only. Mixed structure holds the saved direction, and each later 40-bar reversal requires two distinct completed 1-minute bars. The 180-bar trend is context only, while 5-minute CHoCH/BOS remains warning and risk-exit-only management.
 

@@ -376,7 +376,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             lines.append(
                 f"• 조기 경고: 20봉 단기 구조는 {early_word}이나, 40봉 최종 방향은 {final_word} 유지 (주문 방향 변경 없음)"
             )
-    elif bool(result.get("SWING20_FINAL_AUTHORITY", False)):
+    elif bool(result.get("SWING40_FINAL_AUTHORITY", False)):
         high_relation = str(result.get("SWING20_HIGH_RELATION") or "미확인")
         low_relation = str(result.get("SWING20_LOW_RELATION") or "미확인")
         structure_label = (
