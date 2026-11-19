@@ -472,7 +472,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.11"
+VERSION = "11.19.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -583,7 +583,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10343,6 +10343,71 @@ def _calculate_ema520_cross_1m(
         changed = bool(_swing30_result.get("changed", False))
         _actionable_direction_changed = changed
         trigger = str(_swing30_result.get("reason") or "SWING30_HOLD")
+
+        # 11.19.12: Entry-quality metrics are collected as observations only.
+        # They never gate BOS, change the final direction, select an ETF, or submit orders.
+        _swing_entry_observation = evaluate_swing_entry_observation(
+            _swing30_completed_bars,
+            direction,
+            break_level=_swing30_result.get("break_level"),
+            current_close=_swing30_result.get("current_close"),
+            lookback_bars=20,
+            fvg_lookback_bars=30,
+            min_fvg_gap_pct=0.02,
+        )
+        _observation_bar_key = str(_swing_entry_observation.get("bar_key") or "")
+        _observation_logged_keys = LIVE_CONFIG.get("_SWING_ENTRY_OBSERVATION_LAST_BAR_KEY") or {}
+        if not isinstance(_observation_logged_keys, dict):
+            _observation_logged_keys = {}
+        if _observation_bar_key and _observation_logged_keys.get(mode) != _observation_bar_key:
+            _observation_logged_keys[mode] = _observation_bar_key
+            LIVE_CONFIG["_SWING_ENTRY_OBSERVATION_LAST_BAR_KEY"] = _observation_logged_keys
+
+            _fvg_lower = _swing_entry_observation.get("fvg_lower")
+            _fvg_upper = _swing_entry_observation.get("fvg_upper")
+            _fvg_gap = _swing_entry_observation.get("fvg_gap_pct")
+            _fvg_text = (
+                f"{_swing_entry_observation.get('fvg_type')}/"
+                f"{_swing_entry_observation.get('fvg_status')}"
+                + (f" [{float(_fvg_lower):.4f}-{float(_fvg_upper):.4f}]"
+                   if _fvg_lower is not None and _fvg_upper is not None else "")
+                + (f" gap={float(_fvg_gap):.3f}%" if _fvg_gap is not None else "")
+            )
+            _rvol = _swing_entry_observation.get("relative_volume")
+            _rvol_text = (
+                f"{float(_rvol):.2f}x/{_swing_entry_observation.get('volume_status')}"
+                if _rvol is not None else "미확인"
+            )
+            _sweep_level = _swing_entry_observation.get("sweep_level")
+            if isinstance(_sweep_level, (tuple, list)):
+                _sweep_level_text = "/".join(f"{float(value):.4f}" for value in _sweep_level)
+            elif _sweep_level is not None:
+                _sweep_level_text = f"{float(_sweep_level):.4f}"
+            else:
+                _sweep_level_text = "-"
+            _atr_pct = _swing_entry_observation.get("atr14_pct")
+            _bos_atr = _swing_entry_observation.get("bos_distance_atr")
+            log_to_file(
+                f"👁️ [SWING ENTRY OBSERVATION] {mode} {direction} "
+                f"| 5m={_observation_bar_key} "
+                f"| FVG={_fvg_text} "
+                f"| RVOL={_rvol_text} "
+                f"| Sweep={_swing_entry_observation.get('liquidity_sweep') or '미확인'} "
+                f"level={_sweep_level_text} "
+                f"| ATR14={float(_atr_pct):.3f}% " if _atr_pct is not None else
+                f"👁️ [SWING ENTRY OBSERVATION] {mode} {direction} "
+                f"| 5m={_observation_bar_key} | FVG={_fvg_text} | RVOL={_rvol_text} "
+                f"| Sweep={_swing_entry_observation.get('liquidity_sweep') or '미확인'} "
+                f"level={_sweep_level_text} | ATR14=미확인 "
+            )
+            if _atr_pct is not None:
+                log_to_file(
+                    f"👁️ [SWING ENTRY ATR] {mode} 5m={_observation_bar_key} "
+                    f"| ATR14={float(_atr_pct):.3f}% "
+                    f"| BOS 거리={float(_bos_atr):.2f} ATR" if _bos_atr is not None else
+                    f"👁️ [SWING ENTRY ATR] {mode} 5m={_observation_bar_key} "
+                    f"| ATR14={float(_atr_pct):.3f}% | BOS 거리=미확인 ATR"
+                )
         state["direction"] = direction
         state["swing30_direction"] = direction
         state["last_trigger"] = trigger
@@ -10712,6 +10777,23 @@ def _calculate_ema520_cross_1m(
             "SWING1H_CONTEXT_BARS_USED":int(_swing1h_context.get("bars_used") or 0),
             "SWING1H_CONTEXT_LAST_BAR_KEY":str(_swing1h_context.get("last_bar_key") or ""),
             "SWING1H_CONTEXT_TOLERANCE_PCT":float(_swing1h_context.get("tolerance_pct") or 0.10),
+            "SWING_ENTRY_OBSERVATION_ONLY":True,
+            "SWING_ENTRY_OBSERVATION_BAR_KEY":str(_swing_entry_observation.get("bar_key") or ""),
+            "SWING_ENTRY_FVG_TYPE":str(_swing_entry_observation.get("fvg_type") or "NONE"),
+            "SWING_ENTRY_FVG_STATUS":str(_swing_entry_observation.get("fvg_status") or "NO_ACTIVE_FVG"),
+            "SWING_ENTRY_FVG_LOWER":_swing_entry_observation.get("fvg_lower"),
+            "SWING_ENTRY_FVG_UPPER":_swing_entry_observation.get("fvg_upper"),
+            "SWING_ENTRY_FVG_GAP_PCT":_swing_entry_observation.get("fvg_gap_pct"),
+            "SWING_ENTRY_FVG_BAR_KEY":str(_swing_entry_observation.get("fvg_bar_key") or ""),
+            "SWING_ENTRY_FVG_TOUCH_BAR_KEY":str(_swing_entry_observation.get("fvg_touch_bar_key") or ""),
+            "SWING_ENTRY_VOLUME_RVOL":_swing_entry_observation.get("relative_volume"),
+            "SWING_ENTRY_VOLUME_STATUS":str(_swing_entry_observation.get("volume_status") or "INSUFFICIENT"),
+            "SWING_ENTRY_VOLUME_SAMPLE_BARS":int(_swing_entry_observation.get("volume_sample_bars") or 0),
+            "SWING_ENTRY_LIQUIDITY_SWEEP":str(_swing_entry_observation.get("liquidity_sweep") or "INSUFFICIENT"),
+            "SWING_ENTRY_SWEEP_LEVEL":_swing_entry_observation.get("sweep_level"),
+            "SWING_ENTRY_ATR14":_swing_entry_observation.get("atr14"),
+            "SWING_ENTRY_ATR14_PCT":_swing_entry_observation.get("atr14_pct"),
+            "SWING_ENTRY_BOS_DISTANCE_ATR":_swing_entry_observation.get("bos_distance_atr"),
             "SWING20_EARLY_DIRECTION":_swing20_early_direction,
             "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
@@ -11251,6 +11333,7 @@ def _evaluate_5m_swing_bos(
             close=("close", "last"),
             count=("close", "count"),
             last_ts=("_ts", "max"),
+            volume=("volume", lambda values: values.sum(min_count=1)),
         )
         # A 5-minute candle is usable only after its fifth minute is present
         # and all five one-minute observations have arrived.
@@ -11266,6 +11349,11 @@ def _evaluate_5m_swing_bos(
                 "high": float(row["high"]),
                 "low": float(row["low"]),
                 "close": float(row["close"]),
+                "volume": (
+                    float(row["volume"])
+                    if pd.notna(row.get("volume")) and float(row["volume"]) > 0
+                    else None
+                ),
             }
             for bucket, row in bars.tail(60).iterrows()
         ]
