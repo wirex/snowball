@@ -761,6 +761,51 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
 
 
 
+    def test_confirmed_swing30_bos_shows_all_five_tmgm_checklist_items(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "SWING30_FINAL_AUTHORITY": True,
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING30_STRUCTURE_30",
+                "SWING30_BOS_EVENT": "BULLISH_BOS",
+                "SWING30_HIGH_RELATION": "HH",
+                "SWING30_LOW_RELATION": "HL",
+                "SWING30_BOS_SETUP_PIVOT_TYPE": "HIGHER_LOW",
+                "SWING30_BOS_SETUP_PIVOT_PRICE": 101.0,
+                "SWING30_BOS_PRIOR_PIVOT_PRICE": 100.0,
+                "SWING30_BOS_BREAK_LEVEL": 103.0,
+                "SWING30_BOS_PREVIOUS_CLOSE": 102.9,
+                "SWING30_BOS_CURRENT_CLOSE": 103.2,
+                "SWING30_BOS_BUFFER_PCT": 0.03,
+                "SWING30_TOLERANCE_PCT": 0.10,
+                "SWING30_PIVOT_WIDTH": 2,
+                "SWING30_BAR_INTERVAL_MINUTES": 5,
+                "PRIMARY_TREND_DIRECTION": "BULLISH",
+                "PRIMARY_TREND_SLOPE_PCT": 0.42,
+                "EMA20_TREND_DIRECTION": "BULLISH",
+                "SWING30_WINDOW_RANGE_PCT": 3.8,
+                "SWING30_RANGE_ATR_MULTIPLE": 6.4,
+                "SWING30_CLOSE_POSITION_PCT": 91.0,
+            },
+            "BULLISH",
+        )
+        rendered = "\n".join(lines)
+        for label in (
+            "① 지배 추세:",
+            "② 유의미한 스윙:",
+            "③ 돌파 대기선 통과:",
+            "④ 캔들 종가 확인:",
+            "⑤ 시장 맥락:",
+        ):
+            self.assertIn(label, rendered)
+        self.assertIn("Higher Low 이후 저항 상향 돌파", rendered)
+        self.assertIn("좌·우 각 2개 완료 5분봉 확정", rendered)
+        self.assertIn("범위/ATR14 6.4배", rendered)
+        self.assertIn("돌파선 재테스트는 아직 미확인", rendered)
+        self.assertIn("BOS 확정을 자동 차단하지 않음", rendered)
+        self.assertIn("종가 기준 통과", rendered)
+        self.assertNotIn("EMA5/EMA20 골든크로스", rendered)
+
+
 class TestBosEmaRelation(unittest.TestCase):
     def test_bearish_structure_against_bullish_ema_is_countertrend_choch_context(self):
         result = classify_bos_ema_relation("BULLISH", "BEARISH")
