@@ -264,6 +264,18 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         self.assertEqual(result["bos_event"], "")
         self.assertEqual(result["setup_direction"], "BULLISH")
 
+
+
+    def test_break_that_already_happened_before_current_close_is_not_backfilled(self):
+        highs, lows, closes = self._bullish_bos_bars()
+        closes[-2], closes[-1] = 102.2, 102.3
+        result = update_30bar_swing_structure_state(
+            {}, highs, lows, closes, bar_key="missed-cross"
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["bos_event"], "")
+        self.assertEqual(result["setup_direction"], "BULLISH")
+
     def test_opposite_bos_switches_saved_direction_on_the_break_close(self):
         highs, lows, closes = self._bearish_bos_bars()
         state = {
