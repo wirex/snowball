@@ -2415,6 +2415,37 @@ def update_ema_whipsaw_state(
             "shutdown_alerted": False,
             "shutdown_action_done": False,
         }
+    elif (
+        "recent_whipsaw_cycles" not in current
+        or "pending_flip_time_key_kst" not in current
+    ):
+        # One-time migration from the previous flip-count-only state. Its
+        # counter cannot reliably distinguish completed A->B->A cycles, so
+        # clear that old sequence and start the new round-trip counter cleanly.
+        current.update({
+            "recent_flip_events": [],
+            "recent_whipsaw_cycles": [],
+            "flip_count_10m": 0,
+            "whipsaw_count_10m": 0,
+            "first_flip_from": "",
+            "first_flip_to": "",
+            "first_flip_bar_key": "",
+            "quick_recovery_seen": False,
+            "recovery_direction": "",
+            "recovery_bar_key": "",
+            "recovery_elapsed_minutes": None,
+            "pending_flip_from": "",
+            "pending_flip_to": "",
+            "pending_flip_bar_key": "",
+            "pending_flip_time_key_kst": "",
+            "last_processed_flip_bar_key": "",
+            "last_direction": "NEUTRAL",
+            "last_completed_whipsaw_time_key_kst": "",
+            "consecutive_whipsaw_cycles": 0,
+            "cooldown_stage": 0,
+            "cooldown_duration_minutes": 0,
+            "cooldown_until_ts": 0.0,
+        })
 
     # The new policy is a timed BUY cooldown, not the old fixed-count shutdown.
     current["shutdown"] = False
@@ -2539,13 +2570,6 @@ def update_ema_whipsaw_state(
             kept_cycles.append({
                 "bar_key": str(cycle.get("bar_key") or ""),
                 "time_key_kst": cycle_dt.strftime("%Y%m%d%H%M"),
-            })
-    if not kept_cycles and len(kept_flips) >= 2:
-        for index in range(1, len(kept_flips), 2):
-            cycle_event = kept_flips[index]
-            kept_cycles.append({
-                "bar_key": cycle_event["bar_key"],
-                "time_key_kst": cycle_event["time_key_kst"],
             })
     current["recent_whipsaw_cycles"] = kept_cycles
 
