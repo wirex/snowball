@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.04** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from confirmed swing highs and lows in the latest 40 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A reversal must persist across two distinct completed bars; each pivot still requires two bars to its right for confirmation. A separate 20-bar watcher using the same two-right-bar pivot confirmation reports faster countertrend structure as an observation-only early warning and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.05** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from confirmed swing highs and lows in the latest 40 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A reversal must persist across two distinct completed bars; each pivot still requires two bars to its right for confirmation. A separate 20-bar watcher using the same two-right-bar pivot confirmation reports faster countertrend structure as an observation-only early warning and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.04
+## Current Trading Engine — Version 11.19.05
 
 ### 40-bar Swing High/Low Final Direction + 20-bar Early Watch + 5-minute BOS/CHoCH Risk Management
 
@@ -60,9 +60,9 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.19.04**
+**11.19.05**
 
-### 40-bar swing high/low final direction — Version 11.19.04
+### 40-bar swing high/low final direction — Version 11.19.05
 
 Confirmed 40-bar HH+HL or LH+LL structure owns final direction and ETF selection. A separate faster 20-bar structure watcher is observation-only. EMA5/EMA20 is diagnostic only. Mixed structure holds the saved direction, and each later 40-bar reversal requires two distinct completed 1-minute bars. The 180-bar trend is context only, while 5-minute CHoCH/BOS remains warning and risk-exit-only management.
 

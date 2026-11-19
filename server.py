@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.04
+# Version: 11.19.05
+# 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 40 completed 1m bars for final direction; retain 20-bar observation-only early watch.
 # 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
 # 11.19.01: Select final direction from confirmed HH/HL or LH/LL swing pivots in the last 20 completed 1m bars.
@@ -469,7 +470,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.04"
+VERSION = "11.19.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -811,10 +812,10 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 20-bar swing final direction.
-    # 11.19.01: No fixed EMA hold; confirmed 20-bar swing structure is the final direction authority.
+    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 40-bar swing final direction.
+    # 11.19.01: No fixed EMA hold; confirmed 40-bar swing structure is the final direction authority.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
-    # Confirmed 20-bar swing structure is the final direction authority; 5m BOS is management-only.
+    # Confirmed 40-bar swing structure is the final direction authority; 5m BOS is management-only.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
@@ -10382,7 +10383,7 @@ def _calculate_ema520_cross_1m(
                 )
 
         # 11.19.01: 60-bar trend/price structure remains diagnostic only.
-        # The confirmed 20-bar swing high/low structure decides the final direction.
+        # The confirmed 40-bar swing high/low structure decides the final direction.
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
@@ -10443,7 +10444,7 @@ def _calculate_ema520_cross_1m(
                     f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 20-bar swing final direction retained"
+                    "| 60-bar context only; 40-bar swing final direction retained"
                 )
 
         bearish_structure_context_note = ""
@@ -10466,7 +10467,7 @@ def _calculate_ema520_cross_1m(
                     f"🛡️ [{mode}_BEARISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_trough={_trough_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 20-bar swing final direction retained"
+                    "| 60-bar context only; 40-bar swing final direction retained"
                 )
         # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
         if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
@@ -10532,7 +10533,7 @@ def _calculate_ema520_cross_1m(
                 f"net={_verify_price_change if _verify_price_change is not None else 'NA'}% "
                 f"EMA5_slope={ema_cross_verification.get('ema5_slope_pct')} "
                 f"status={ema_cross_verification.get('status')} | OBSERVATION_ONLY "
-                "| 20-bar swing final direction/orders unchanged"
+                "| 40-bar swing final direction/orders unchanged"
             )
 
         if new_bar:
@@ -10660,7 +10661,7 @@ def _calculate_ema520_cross_1m(
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
             "SWING20_EARLY_READY":bool(_swing20_early_result.get("structure_ready", False)),
             "SWING20_EARLY_LOOKBACK_BARS":int(_swing20_early_result.get("lookback_bars") or 20),
-            "SWING20_EARLY_PIVOT_WIDTH":int(_swing20_early_result.get("pivot_width") or 1),
+            "SWING20_EARLY_PIVOT_WIDTH":int(_swing20_early_result.get("pivot_width") or 2),
             "SWING20_EARLY_HIGH_RELATION":str(_swing20_early_result.get("high_relation") or "UNKNOWN"),
             "SWING20_EARLY_LOW_RELATION":str(_swing20_early_result.get("low_relation") or "UNKNOWN"),
             # Legacy result keys map to the 40-bar final structure.
@@ -21178,7 +21179,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.19.01: Confirmed 20-bar swing structure owns final direction; 5m BOS/CHoCH is warning/risk management only.
+            # 11.19.05: Confirmed 40-bar swing structure owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False

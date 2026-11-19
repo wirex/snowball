@@ -440,7 +440,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     if (
         pending_direction in ("BULLISH", "BEARISH")
         and pending_count > 0
-        and not bool(result.get("SWING20_FINAL_AUTHORITY", False))
+        and not bool(result.get("SWING40_FINAL_AUTHORITY", False))
     ):
         pending_word = "상승" if pending_direction == "BULLISH" else "하락"
         current_word = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "중립"
@@ -482,7 +482,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
 
     if (
         not status_only
-        and not bool(result.get("SWING20_FINAL_AUTHORITY", False))
+        and not bool(result.get("SWING40_FINAL_AUTHORITY", False))
         and not trigger.startswith("PRIMARY_TREND_")
     ):
         adaptive_mode = str(result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE").upper().strip()
