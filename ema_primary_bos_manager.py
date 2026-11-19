@@ -1879,7 +1879,7 @@ def update_ema520_cross_verification(
             "status": str(status or ("WAITING" if active else "IDLE")),
             "candidate_direction": target if active else "",
             "confirmed_direction": str(extra.pop("confirmed_direction", "") or ""),
-            "age_bars": max(0, int(active.get("age_bars", 0) or 0)) if active else 0,
+            "age_bars": max(0, int(extra.pop("age_bars", active.get("age_bars", 0) if active else 0) or 0)),
             "min_confirm_bars": minimum,
             "max_confirm_bars": maximum,
             "price_trend": trend,
@@ -2043,6 +2043,7 @@ def update_ema520_cross_verification(
     })
 
     common = {
+        "age_bars": candidate["age_bars"],
         "price_trend": price_trend,
         "price_change_pct": net_change,
         "up_bars": up_bars,
