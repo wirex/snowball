@@ -6,7 +6,7 @@
 - BULLISH requires an ordered sequence inside the 30 completed 1-minute-bar window: prior swing low, intervening swing-high resistance, later confirmed Higher Low, then a completed 1-minute close above that resistance.
 - BEARISH requires the inverse: prior swing high, intervening swing-low support, later confirmed Lower High, then a completed 1-minute close below that support.
 - Every pivot requires two completed bars to its right. A wick touch without a completed close beyond the level is not BOS.
-- The latest ordered setup is active. Until its BOS close occurs, the saved direction is held; with no saved direction the engine remains NEUTRAL.
+- The latest ordered setup is active. Only the completed bar that crosses from the unbroken side to beyond the BOS level confirms the event; a previously missed break is not retroactively applied. Until a fresh BOS close occurs, the saved direction is held; with no saved direction the engine remains NEUTRAL.
 - The 20-bar watcher remains observation-only; 180-bar EMA context, EMA5/EMA20 diagnostics, and 5-minute CHoCH/BOS risk management remain separate.
 
 ## Implementation
