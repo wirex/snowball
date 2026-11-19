@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.07
+# Version: 11.19.08
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
@@ -471,7 +471,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.07"
+VERSION = "11.19.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -926,8 +926,8 @@ LIVE_CONFIG = {
     # 11.19.03: 30-bar confirmed swing structure controls final direction; 20-bar is observation-only.
     "SWING30_LOOKBACK_BARS": 30,
     "SWING30_PIVOT_WIDTH": 2,
-    "SWING30_TOLERANCE_PCT": 0.02,
-    "SWING30_REVERSAL_CONFIRM_BARS": 2,
+    "SWING30_TOLERANCE_PCT": 0.10,
+    "SWING30_BOS_BUFFER_PCT": 0.03,
     "SWING20_EARLY_LOOKBACK_BARS": 20,
     "SWING20_EARLY_PIVOT_WIDTH": 2,
     "SWING20_EARLY_TOLERANCE_PCT": 0.02,
@@ -8799,9 +8799,9 @@ def _calculate_ema520_cross_1m(
         frame = frame.loc[valid].copy()
         closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
         slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
-        # 20 confirmed completed 1m bars are enough for the swing-high/low direction engine.
+        # 30 completed 1m bars are required for the final swing BOS direction engine.
         # EMA5/EMA20 short-term slope remains diagnostic and is calculated from the same frame.
-        min_completed_bars = max(20, slope_n + 1)
+        min_completed_bars = max(30, slope_n + 1)
         if len(closes) < min_completed_bars:
             warmup_reason = (
                 f"⏳ [EMA520 WARMUP] {mode} 완료봉 "
@@ -10284,6 +10284,7 @@ def _calculate_ema520_cross_1m(
             {},
             _swing_high_series.tolist(),
             _swing_low_series.tolist(),
+            closes.tolist(),
             bar_key=bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING20_EARLY_LOOKBACK_BARS", 20),
             pivot_width=LIVE_CONFIG.get("SWING20_EARLY_PIVOT_WIDTH", 2),
@@ -10316,8 +10317,8 @@ def _calculate_ema520_cross_1m(
             bar_key=bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING30_LOOKBACK_BARS", 30),
             pivot_width=LIVE_CONFIG.get("SWING30_PIVOT_WIDTH", 2),
-            tolerance_pct=LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.02),
-            confirm_bars=LIVE_CONFIG.get("SWING30_REVERSAL_CONFIRM_BARS", 2),
+            tolerance_pct=LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.10),
+            bos_buffer_pct=LIVE_CONFIG.get("SWING30_BOS_BUFFER_PCT", 0.03),
         )
         state.update(dict(_swing30_result.get("state") or {}))
         states[mode] = state
@@ -10344,8 +10345,10 @@ def _calculate_ema520_cross_1m(
                 f"🧭 [SWING30 FINAL STRUCTURE] {mode} direction={direction} "
                 f"| high={_swing30_result.get('high_relation')} "
                 f"low={_swing30_result.get('low_relation')} "
-                f"| reversal_candidate={_swing30_result.get('candidate_direction') or '-'}:"
-                f"{_swing30_result.get('candidate_count', 0)} "
+                f"| event={_swing30_result.get('bos_event') or '-'} "
+                f"| setup={_swing30_result.get('setup_direction') or '-'} "
+                f"| break={_swing30_result.get('break_level')} "
+                f"| close={_swing30_result.get('current_close')} "
                 f"| reason={trigger} | bar={bar_key}"
             )
             if _swing20_early_direction in ("BULLISH", "BEARISH"):
@@ -10655,7 +10658,7 @@ def _calculate_ema520_cross_1m(
             "SWING30_DIRECTION":direction,
             "SWING30_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
             "SWING30_READY":bool(_swing30_result.get("structure_ready", False)),
-            "SWING30_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 40),
+            "SWING30_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 30),
             "SWING30_PIVOT_WIDTH":int(_swing30_result.get("pivot_width") or 2),
             "SWING30_HIGH_RELATION":str(_swing30_result.get("high_relation") or "UNKNOWN"),
             "SWING30_LOW_RELATION":str(_swing30_result.get("low_relation") or "UNKNOWN"),
@@ -10666,6 +10669,15 @@ def _calculate_ema520_cross_1m(
             "SWING30_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
             "SWING30_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
             "SWING30_REASON":trigger,
+            "SWING30_BOS_EVENT":str(_swing30_result.get("bos_event") or ""),
+            "SWING30_BOS_SETUP_DIRECTION":str(_swing30_result.get("setup_direction") or "NEUTRAL"),
+            "SWING30_BOS_SETUP_PIVOT_TYPE":str(_swing30_result.get("setup_pivot_type") or ""),
+            "SWING30_BOS_SETUP_PIVOT_PRICE":_swing30_result.get("setup_pivot_price"),
+            "SWING30_BOS_PRIOR_PIVOT_PRICE":_swing30_result.get("prior_setup_pivot_price"),
+            "SWING30_BOS_BREAK_LEVEL":_swing30_result.get("break_level"),
+            "SWING30_BOS_PREVIOUS_CLOSE":_swing30_result.get("previous_close"),
+            "SWING30_BOS_CURRENT_CLOSE":_swing30_result.get("current_close"),
+            "SWING30_BOS_BUFFER_PCT":_swing30_result.get("bos_buffer_pct"),
             "SWING20_EARLY_DIRECTION":_swing20_early_direction,
             "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
@@ -10865,7 +10877,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"SWING20_FINAL={direction} | SWING20_PREVIOUS={previous_direction} | HH/LH={_swing30_result.get('high_relation')} HL/LL={_swing30_result.get('low_relation')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | {trigger}",
+            "REASON":f"SWING30_BOS_FINAL={direction} | SWING30_PREVIOUS={previous_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | SETUP={_swing30_result.get('setup_direction')}:{_swing30_result.get('setup_pivot_type')} | BREAK={_swing30_result.get('break_level')} | CLOSE={_swing30_result.get('current_close')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | {trigger}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
