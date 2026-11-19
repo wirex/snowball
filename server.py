@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.02
+# Version: 11.19.04
+# 11.19.04: Use 40 completed 1m bars for final direction; retain 20-bar observation-only early watch.
 # 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
 # 11.19.01: Select final direction from confirmed HH/HL or LH/LL swing pivots in the last 20 completed 1m bars.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
@@ -468,7 +469,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.03"
+VERSION = "11.19.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -926,7 +927,7 @@ LIVE_CONFIG = {
     "SWING40_TOLERANCE_PCT": 0.02,
     "SWING40_REVERSAL_CONFIRM_BARS": 2,
     "SWING20_EARLY_LOOKBACK_BARS": 20,
-    "SWING20_EARLY_PIVOT_WIDTH": 1,
+    "SWING20_EARLY_PIVOT_WIDTH": 2,
     "SWING20_EARLY_TOLERANCE_PCT": 0.02,
     # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
     "EMA520_MIN_GAP_PCT": 0.0,
@@ -10090,9 +10091,9 @@ def _calculate_ema520_cross_1m(
                 "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
-        # 11.17.01: Use a completed-5m, symmetric 3-vote swing check only when EMA520
-        # attempts to establish or reverse the final direction. The EMA engine remains
-        # the signal source; a conflicting 2-of-3 structure vote delays that transition.
+        # 11.19.04: Completed-5m symmetric 3-vote swing check is observation-only.
+        # The confirmed 40-bar 1m swing structure owns final direction; 5m votes
+        # only report disagreement and cannot delay, veto, or reverse the selected side.
         _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
         _bos_source = str(
             bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
@@ -10113,14 +10114,14 @@ def _calculate_ema520_cross_1m(
             and swing_vote_ready
             and swing_vote_direction != direction
         )
-        # EMA520 is the only final-direction authority. 3-VOTE is diagnostic only.
+        # 40-bar swing structure is the final-direction authority. 3-VOTE is diagnostic only.
         swing_vote_blocked = False
         if swing_vote_conflict and new_bar:
             log_to_file(
                 f"🟡 [EMA520 SWING 3-VOTE OBSERVE ONLY] {mode} "
                 f"EMA candidate={direction} | structure vote={swing_vote_direction} "
                 f"| bullish={swing_vote_bullish}/3 bearish={swing_vote_bearish}/3 "
-                "| 20-bar swing final direction is not blocked"
+                "| 40-bar swing final direction is not blocked"
             )
 
         # 11.18.09: Mid-term anti-whipsaw hold. Ordinary opposite flips need 30 minutes
@@ -10283,7 +10284,7 @@ def _calculate_ema520_cross_1m(
             _swing_low_series.tolist(),
             bar_key=bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING20_EARLY_LOOKBACK_BARS", 20),
-            pivot_width=LIVE_CONFIG.get("SWING20_EARLY_PIVOT_WIDTH", 1),
+            pivot_width=LIVE_CONFIG.get("SWING20_EARLY_PIVOT_WIDTH", 2),
             tolerance_pct=LIVE_CONFIG.get("SWING20_EARLY_TOLERANCE_PCT", 0.02),
             confirm_bars=1,
         )
@@ -11565,7 +11566,7 @@ def master_quant_engine(
     )
     result["BOS_ENTRY_ALLOWED"] = False
     result["DIRECTION_AUTHORITY"] = (
-        "SWING40_STRUCTURE_1M" if bool(result.get("SWING20_FINAL_AUTHORITY", False))
+        "SWING40_STRUCTURE_1M" if bool(result.get("SWING40_FINAL_AUTHORITY", False))
         else "EMA520_CROSS_1M"
     )
     result["BOS_DIRECTION_AUTHORITY"] = (
@@ -14025,7 +14026,7 @@ def execute_decision(
             LIVE_CONFIG["AI_FINAL_DIRECTION"] = previous_final_direction
         log_to_file(
             f"✅ [BOS EXIT ONLY COMPLETE] {mode} sold={_exit_only_sold_tickers or 'NONE'} "
-            f"| 20-bar swing final direction preserved={previous_final_direction} "
+            f"| 40-bar swing final direction preserved={previous_final_direction} "
             "| opposite BUY skipped"
         )
         try:

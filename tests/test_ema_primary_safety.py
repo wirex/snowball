@@ -51,7 +51,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('MAIN_SIGNAL_SOURCE != "EMA520"', self.source)
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
-        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_ONLY_BOS_CHOCH_OBSERVATION"', self.source)
+        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"', self.source)
         self.assertIn("allow_structural_direction=False", self.source)
         version_line = next(
             line for line in self.source.splitlines()
@@ -84,7 +84,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn("EMA520_SWING_3VOTE_WAIT_", source)
         # The 30-minute hold may restore the previous direction; 3-vote itself may not.
         vote_section_start = source.index("swing_vote_conflict = bool(")
-        vote_section_end = source.index("if new_bar and swing_vote_ready:", vote_section_start)
+        vote_section_end = source.index("# 11.18.09: Mid-term anti-whipsaw hold.", vote_section_start)
         vote_section = source[vote_section_start:vote_section_end]
         self.assertNotIn("if swing_vote_blocked:", vote_section)
         self.assertNotIn("EMA520_SWING_3VOTE_WAIT_", source)
