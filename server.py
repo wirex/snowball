@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.10
-# 11.19.10: Add five-point valid-BOS Telegram evidence and 30x5m range/ATR context metrics.
+# Version: 11.19.11
+# 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
@@ -472,7 +472,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.10"
+VERSION = "11.19.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -583,7 +583,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10332,6 +10332,10 @@ def _calculate_ema520_cross_1m(
             bos_buffer_pct=LIVE_CONFIG.get("SWING30_BOS_BUFFER_PCT", 0.03),
         )
         state.update(dict(_swing30_result.get("state") or {}))
+        _swing1h_context = evaluate_one_hour_structure_context(
+            _swing30_completed_bars,
+            tolerance_pct=LIVE_CONFIG.get("SWING1H_CONTEXT_TOLERANCE_PCT", 0.10),
+        )
         states[mode] = state
 
         direction = _dir(_swing30_result.get("direction"))
@@ -10701,6 +10705,13 @@ def _calculate_ema520_cross_1m(
             "SWING30_WINDOW_READY":bool(_swing30_result.get("ready", False)),
             "SWING30_COMPLETED_BARS":int(len(_swing30_completed_bars)),
             "SWING30_BAR_KEY":_swing30_bar_key,
+            "SWING1H_CONTEXT_DIRECTION":str(_swing1h_context.get("direction") or "NEUTRAL"),
+            "SWING1H_CONTEXT_STATUS":str(_swing1h_context.get("status") or "INSUFFICIENT"),
+            "SWING1H_CONTEXT_SEQUENCE":str(_swing1h_context.get("sequence") or ""),
+            "SWING1H_CONTEXT_COMPLETED_BARS":int(_swing1h_context.get("completed_hour_bars") or 0),
+            "SWING1H_CONTEXT_BARS_USED":int(_swing1h_context.get("bars_used") or 0),
+            "SWING1H_CONTEXT_LAST_BAR_KEY":str(_swing1h_context.get("last_bar_key") or ""),
+            "SWING1H_CONTEXT_TOLERANCE_PCT":float(_swing1h_context.get("tolerance_pct") or 0.10),
             "SWING20_EARLY_DIRECTION":_swing20_early_direction,
             "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
@@ -11251,6 +11262,7 @@ def _evaluate_5m_swing_bos(
         _completed_5m_bars = [
             {
                 "bar_key": pd.Timestamp(bucket).strftime("%Y%m%d%H%M"),
+                "open": float(row["open"]),
                 "high": float(row["high"]),
                 "low": float(row["low"]),
                 "close": float(row["close"]),
