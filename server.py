@@ -10387,6 +10387,8 @@ def _calculate_ema520_cross_1m(
                 _sweep_level_text = "-"
             _atr_pct = _swing_entry_observation.get("atr14_pct")
             _bos_atr = _swing_entry_observation.get("bos_distance_atr")
+            _atr_text = f"{float(_atr_pct):.3f}%" if _atr_pct is not None else "미확인"
+            _bos_atr_text = f"{float(_bos_atr):.2f}ATR" if _bos_atr is not None else "미확인"
             log_to_file(
                 f"👁️ [SWING ENTRY OBSERVATION] {mode} {direction} "
                 f"| 5m={_observation_bar_key} "
@@ -10394,20 +10396,9 @@ def _calculate_ema520_cross_1m(
                 f"| RVOL={_rvol_text} "
                 f"| Sweep={_swing_entry_observation.get('liquidity_sweep') or '미확인'} "
                 f"level={_sweep_level_text} "
-                f"| ATR14={float(_atr_pct):.3f}% " if _atr_pct is not None else
-                f"👁️ [SWING ENTRY OBSERVATION] {mode} {direction} "
-                f"| 5m={_observation_bar_key} | FVG={_fvg_text} | RVOL={_rvol_text} "
-                f"| Sweep={_swing_entry_observation.get('liquidity_sweep') or '미확인'} "
-                f"level={_sweep_level_text} | ATR14=미확인 "
+                f"| ATR14={_atr_text} | BOS 거리={_bos_atr_text} "
+                "| 관찰 전용(방향·주문 변경 없음)"
             )
-            if _atr_pct is not None:
-                log_to_file(
-                    f"👁️ [SWING ENTRY ATR] {mode} 5m={_observation_bar_key} "
-                    f"| ATR14={float(_atr_pct):.3f}% "
-                    f"| BOS 거리={float(_bos_atr):.2f} ATR" if _bos_atr is not None else
-                    f"👁️ [SWING ENTRY ATR] {mode} 5m={_observation_bar_key} "
-                    f"| ATR14={float(_atr_pct):.3f}% | BOS 거리=미확인 ATR"
-                )
         state["direction"] = direction
         state["swing30_direction"] = direction
         state["last_trigger"] = trigger
