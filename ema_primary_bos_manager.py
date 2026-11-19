@@ -283,6 +283,144 @@ def evaluate_adaptive_fast_reversal(
 
 
 
+def evaluate_one_hour_structure_context(completed_5m_bars, *, tolerance_pct=0.10):
+    """Classify the last four contiguous, fully completed 1h candles.
+
+    Each exchange-local hour must contain all twelve completed 5m candles.
+    BULLISH requires three consecutive Higher High + Higher Low transitions;
+    BEARISH requires three consecutive Lower High + Lower Low transitions.
+    This is explanatory context only and must never veto a 5m BOS or order.
+    """
+    try:
+        tolerance = max(0.0, min(1.0, float(tolerance_pct or 0.10)))
+    except (TypeError, ValueError, OverflowError):
+        tolerance = 0.10
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) and number > 0 else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    grouped = {}
+    latest_5m_timestamp = None
+    for raw in list(completed_5m_bars or []):
+        if not isinstance(raw, dict):
+            continue
+        key = str(raw.get("bar_key") or "").strip()
+        if len(key) != 12 or not key.isdigit():
+            continue
+        try:
+            stamp = datetime.strptime(key, "%Y%m%d%H%M")
+        except ValueError:
+            continue
+        if stamp.minute % 5:
+            continue
+        high = _number(raw.get("high"))
+        low = _number(raw.get("low"))
+        close = _number(raw.get("close"))
+        open_price = _number(raw.get("open")) or close
+        if (
+            high is None or low is None or close is None
+            or open_price is None or high < low
+        ):
+            continue
+        latest_5m_timestamp = (
+            stamp if latest_5m_timestamp is None
+            else max(latest_5m_timestamp, stamp)
+        )
+        hour_start = stamp.replace(minute=0)
+        grouped.setdefault(hour_start, []).append({
+            "timestamp": stamp,
+            "open": open_price,
+            "high": high,
+            "low": low,
+            "close": close,
+        })
+
+    hourly = []
+    expected_minutes = list(range(0, 60, 5))
+    for hour_start, members in sorted(grouped.items()):
+        members.sort(key=lambda item: item["timestamp"])
+        minute_slots = [item["timestamp"].minute for item in members]
+        if len(members) != 12 or minute_slots != expected_minutes:
+            continue
+        hourly.append({
+            "timestamp": hour_start,
+            "bar_key": hour_start.strftime("%Y%m%d%H%M"),
+            "open": members[0]["open"],
+            "high": max(item["high"] for item in members),
+            "low": min(item["low"] for item in members),
+            "close": members[-1]["close"],
+        })
+
+    # Do not bridge overnight, session, or missing-hour gaps.
+    contiguous = []
+    if hourly:
+        contiguous = [hourly[-1]]
+        for candle in reversed(hourly[:-1]):
+            if (
+                contiguous[0]["timestamp"] - candle["timestamp"]
+            ).total_seconds() == 3600:
+                contiguous.insert(0, candle)
+            else:
+                break
+
+    available = len(contiguous)
+    base = {
+        "timeframe": "1H",
+        "direction": "NEUTRAL",
+        "status": "INSUFFICIENT",
+        "sequence": f"완료 1시간봉 {available}/4",
+        "completed_hour_bars": available,
+        "bars_used": 0,
+        "last_bar_key": contiguous[-1]["bar_key"] if contiguous else "",
+        "tolerance_pct": tolerance,
+        "latest_5m_bar_key": (
+            latest_5m_timestamp.strftime("%Y%m%d%H%M")
+            if latest_5m_timestamp is not None else ""
+        ),
+    }
+    if available < 4:
+        return base
+
+    window = contiguous[-4:]
+    transitions = []
+    for previous, current in zip(window, window[1:]):
+        high_change = (current["high"] / previous["high"] - 1.0) * 100.0
+        low_change = (current["low"] / previous["low"] - 1.0) * 100.0
+        if high_change > tolerance and low_change > tolerance:
+            transitions.append("HH_HL")
+        elif high_change < -tolerance and low_change < -tolerance:
+            transitions.append("LH_LL")
+        else:
+            transitions.append("MIXED")
+
+    if all(item == "HH_HL" for item in transitions):
+        base.update({
+            "direction": "BULLISH",
+            "status": "CONFIRMED",
+            "sequence": "HH/HL 3연속",
+            "bars_used": 4,
+        })
+    elif all(item == "LH_LL" for item in transitions):
+        base.update({
+            "direction": "BEARISH",
+            "status": "CONFIRMED",
+            "sequence": "LH/LL 3연속",
+            "bars_used": 4,
+        })
+    else:
+        base.update({
+            "direction": "NEUTRAL",
+            "status": "MIXED",
+            "sequence": "혼조/횡보(연속 HH/HL 또는 LH/LL 미확인)",
+            "bars_used": 4,
+        })
+    return base
+
+
 def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     """Build concise, user-readable evidence for confirmed direction Telegram alerts."""
     result = quant_result if isinstance(quant_result, dict) else {}
@@ -410,6 +548,25 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             range_pct = _number("SWING30_WINDOW_RANGE_PCT")
             range_atr = _number("SWING30_RANGE_ATR_MULTIPLE")
             range_position = _number("SWING30_CLOSE_POSITION_PCT")
+            hourly_direction = _direction(result.get("SWING1H_CONTEXT_DIRECTION"))
+            hourly_status = str(result.get("SWING1H_CONTEXT_STATUS") or "INSUFFICIENT").upper()
+            hourly_sequence = str(
+                result.get("SWING1H_CONTEXT_SEQUENCE") or "완료 1시간봉 데이터 부족"
+            )
+            hourly_count = int(_number("SWING1H_CONTEXT_COMPLETED_BARS") or 0)
+            if hourly_status == "CONFIRMED" and hourly_direction == direction:
+                hourly_relation = "5분 BOS와 같은 방향"
+            elif hourly_status == "CONFIRMED" and hourly_direction in _DIRECTIONS:
+                hourly_relation = "5분 BOS와 반대 방향(역추세 주의)"
+            elif hourly_status == "MIXED":
+                hourly_relation = "혼조/횡보"
+            else:
+                hourly_relation = f"완료 1시간봉 부족({hourly_count}/4)"
+            hourly_word = (
+                "상승" if hourly_direction == "BULLISH"
+                else "하락" if hourly_direction == "BEARISH"
+                else "중립"
+            )
             context_directions = [
                 item for item in (primary_context, ema20_context)
                 if item in _DIRECTIONS
@@ -425,6 +582,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             context_parts = [
                 f"180봉={primary_context}",
                 f"EMA20={ema20_context}",
+                f"1시간봉={hourly_word} ({hourly_sequence}; {hourly_relation})",
                 context_relation,
             ]
             if primary_slope is not None:
@@ -437,7 +595,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
                 context_parts.append(f"범위 내 종가 위치 {range_position:.0f}%")
             lines.append(
                 "⑤ 시장 맥락: " + " | ".join(context_parts)
-                + " (박스권·과확장 참고값이며 BOS 확정을 자동 차단하지 않음)"
+                + " (1시간봉은 상위 추세 참고 정보이며, BOS 확정·방향·주문을 차단하거나 변경하지 않음)"
             )
             lines.append(
                 "• 추가 확인: 돌파선 재테스트는 아직 미확인 "
