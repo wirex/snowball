@@ -683,7 +683,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             "BEARISH",
         )
         rendered = "\\n".join(lines)
-        self.assertIn("방향 확정 근거: 최근 30개 완료 1분봉 하락 구조(LH·LL)", rendered)
+        self.assertIn("방향 확정 근거: 최근 30개 완료 5분봉 하락 BOS | 고점=LH | 저점=LL", rendered)
         self.assertIn("고점=LH | 저점=LL", rendered)
         self.assertNotIn("EMA5/EMA20 데드크로스", rendered)
         self.assertNotIn("FAST 승인", rendered)
