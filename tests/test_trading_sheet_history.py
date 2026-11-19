@@ -31,7 +31,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
     def test_direction_rows_use_swing30_structure_algorithm(self):
         self.assertRegex(
             self.sheet_logger,
-            'if is_buy_signal_row:\n            return "SWING30_BOS_5M"',
+            'if is_buy_signal_row:\n            return "SWING30_STRUCTURE_30"',
         )
         direction_start = self.sheet_logger.index(
             "# 확정 방향/시작 방향 행은 30 x 5분봉 BOS 최종 방향 엔진으로 기록한다."
