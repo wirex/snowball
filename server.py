@@ -10284,7 +10284,6 @@ def _calculate_ema520_cross_1m(
             {},
             _swing_high_series.tolist(),
             _swing_low_series.tolist(),
-            closes.tolist(),
             bar_key=bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING20_EARLY_LOOKBACK_BARS", 20),
             pivot_width=LIVE_CONFIG.get("SWING20_EARLY_PIVOT_WIDTH", 2),
@@ -10314,6 +10313,7 @@ def _calculate_ema520_cross_1m(
 
         _swing30_result = update_30bar_swing_structure_state(
             state, _swing_high_series.tolist(), _swing_low_series.tolist(),
+            closes.tolist(),
             bar_key=bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING30_LOOKBACK_BARS", 30),
             pivot_width=LIVE_CONFIG.get("SWING30_PIVOT_WIDTH", 2),
