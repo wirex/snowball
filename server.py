@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.06
+# Version: 11.19.07
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
-# 11.19.04: Use 40 completed 1m bars for final direction; retain 20-bar observation-only early watch.
+# 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
 # 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
 # 11.19.01: Select final direction from confirmed HH/HL or LH/LL swing pivots in the last 20 completed 1m bars.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
@@ -471,7 +471,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.06"
+VERSION = "11.19.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -582,7 +582,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_40bar_swing_structure_state
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -813,10 +813,10 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 40-bar swing final direction.
-    # 11.19.01: No fixed EMA hold; confirmed 40-bar swing structure is the final direction authority.
+    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
+    # 11.19.01: No fixed EMA hold; confirmed 30-bar swing structure is the final direction authority.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
-    # Confirmed 40-bar swing structure is the final direction authority; 5m BOS is management-only.
+    # Confirmed 30-bar swing structure is the final direction authority; 5m BOS is management-only.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
@@ -923,11 +923,11 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
-    # 11.19.03: 40-bar confirmed swing structure controls final direction; 20-bar is observation-only.
-    "SWING40_LOOKBACK_BARS": 40,
-    "SWING40_PIVOT_WIDTH": 2,
-    "SWING40_TOLERANCE_PCT": 0.02,
-    "SWING40_REVERSAL_CONFIRM_BARS": 2,
+    # 11.19.03: 30-bar confirmed swing structure controls final direction; 20-bar is observation-only.
+    "SWING30_LOOKBACK_BARS": 30,
+    "SWING30_PIVOT_WIDTH": 2,
+    "SWING30_TOLERANCE_PCT": 0.02,
+    "SWING30_REVERSAL_CONFIRM_BARS": 2,
     "SWING20_EARLY_LOOKBACK_BARS": 20,
     "SWING20_EARLY_PIVOT_WIDTH": 2,
     "SWING20_EARLY_TOLERANCE_PCT": 0.02,
@@ -10094,7 +10094,7 @@ def _calculate_ema520_cross_1m(
             )
 
         # 11.19.04: Completed-5m symmetric 3-vote swing check is observation-only.
-        # The confirmed 40-bar 1m swing structure owns final direction; 5m votes
+        # The confirmed 30-bar 1m swing structure owns final direction; 5m votes
         # only report disagreement and cannot delay, veto, or reverse the selected side.
         _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
         _bos_source = str(
@@ -10116,14 +10116,14 @@ def _calculate_ema520_cross_1m(
             and swing_vote_ready
             and swing_vote_direction != direction
         )
-        # 40-bar swing structure is the final-direction authority. 3-VOTE is diagnostic only.
+        # 30-bar swing structure is the final-direction authority. 3-VOTE is diagnostic only.
         swing_vote_blocked = False
         if swing_vote_conflict and new_bar:
             log_to_file(
                 f"🟡 [EMA520 SWING 3-VOTE OBSERVE ONLY] {mode} "
                 f"EMA candidate={direction} | structure vote={swing_vote_direction} "
                 f"| bullish={swing_vote_bullish}/3 bearish={swing_vote_bearish}/3 "
-                "| 40-bar swing final direction is not blocked"
+                "| 30-bar swing final direction is not blocked"
             )
 
         # 11.18.09: Mid-term anti-whipsaw hold. Ordinary opposite flips need 30 minutes
@@ -10260,7 +10260,7 @@ def _calculate_ema520_cross_1m(
         _primary_regime_breakout = bool(_primary_result.get("switched", False))
         _primary_initial_selection = bool(_primary_result.get("initialized", False))
 
-        # 11.19.03: The confirmed 40-bar swing structure owns final direction.
+        # 11.19.03: The confirmed 30-bar swing structure owns final direction.
         # The faster 20-bar swing snapshot is observation-only and cannot trade or override it.
         _swing_high_col = next(
             (column for column in ("stck_hgpr", "high") if column in frame.columns),
@@ -10293,50 +10293,59 @@ def _calculate_ema520_cross_1m(
         _swing20_early_direction = _dir(_swing20_early_result.get("structure_direction"))
 
         # Migrate the prior saved final side so a restart requires the same two-bar reversal confirmation.
-        _swing40_state_migrated = False
-        if _dir(state.get("swing40_direction")) not in ("BULLISH", "BEARISH"):
-            _legacy_saved_direction = _dir(state.get("swing20_direction"))
+        # Upgrade the previous 40-bar state without losing the active ETF side.
+        # The 30-bar structure starts its own fresh two-completed-bar reversal check.
+        _swing30_state_migrated = False
+        if _dir(state.get("swing30_direction")) not in ("BULLISH", "BEARISH"):
+            _legacy_saved_direction = _dir(state.get("swing40_direction"))
+            if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
+                _legacy_saved_direction = _dir(state.get("swing20_direction"))
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
                 _legacy_saved_direction = _raw_ema_previous_direction
-            state["swing40_direction"] = _legacy_saved_direction
-            state["swing40_initialized"] = bool(state.get("swing20_initialized", False))
-            _swing40_state_migrated = True
+            state["swing30_direction"] = _legacy_saved_direction
+            state["swing30_initialized"] = bool(
+                state.get("swing40_initialized", state.get("swing20_initialized", False))
+            )
+            state["swing30_last_bar_key"] = str(state.get("swing40_last_bar_key") or "")
+            state["swing30_candidate_direction"] = ""
+            state["swing30_candidate_count"] = 0
+            _swing30_state_migrated = True
 
-        _swing40_result = update_40bar_swing_structure_state(
+        _swing30_result = update_30bar_swing_structure_state(
             state, _swing_high_series.tolist(), _swing_low_series.tolist(),
             bar_key=bar_key,
-            lookback_bars=LIVE_CONFIG.get("SWING40_LOOKBACK_BARS", 40),
-            pivot_width=LIVE_CONFIG.get("SWING40_PIVOT_WIDTH", 2),
-            tolerance_pct=LIVE_CONFIG.get("SWING40_TOLERANCE_PCT", 0.02),
-            confirm_bars=LIVE_CONFIG.get("SWING40_REVERSAL_CONFIRM_BARS", 2),
+            lookback_bars=LIVE_CONFIG.get("SWING30_LOOKBACK_BARS", 30,
+            pivot_width=LIVE_CONFIG.get("SWING30_PIVOT_WIDTH", 2),
+            tolerance_pct=LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.02),
+            confirm_bars=LIVE_CONFIG.get("SWING30_REVERSAL_CONFIRM_BARS", 2),
         )
-        state.update(dict(_swing40_result.get("state") or {}))
+        state.update(dict(_swing30_result.get("state") or {}))
         states[mode] = state
 
-        direction = _dir(_swing40_result.get("direction"))
-        previous_direction = _dir(_swing40_result.get("previous_direction"))
-        changed = bool(_swing40_result.get("changed", False))
+        direction = _dir(_swing30_result.get("direction"))
+        previous_direction = _dir(_swing30_result.get("previous_direction"))
+        changed = bool(_swing30_result.get("changed", False))
         _actionable_direction_changed = changed
-        trigger = str(_swing40_result.get("reason") or "SWING40_HOLD")
+        trigger = str(_swing30_result.get("reason") or "SWING30_HOLD")
         state["direction"] = direction
-        state["swing40_direction"] = direction
+        state["swing30_direction"] = direction
         state["last_trigger"] = trigger
         if changed:
             state["last_signal_bar_key"] = bar_key
 
-        if _swing40_state_migrated or bool(_swing40_result.get("initialized")) or bool(_swing40_result.get("switched")):
+        if _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
             try:
                 save_engine_state()
-            except Exception as _swing40_save_error:
-                log_to_file(f"⚠️ [SWING40 STATE SAVE] {mode} {type(_swing40_save_error).__name__}: {_swing40_save_error}")
+            except Exception as _swing30_save_error:
+                log_to_file(f"⚠️ [SWING30 STATE SAVE] {mode} {type(_swing30_save_error).__name__}: {_swing30_save_error}")
 
         if new_bar:
             log_to_file(
-                f"🧭 [SWING40 FINAL STRUCTURE] {mode} direction={direction} "
-                f"| high={_swing40_result.get('high_relation')} "
-                f"low={_swing40_result.get('low_relation')} "
-                f"| reversal_candidate={_swing40_result.get('candidate_direction') or '-'}:"
-                f"{_swing40_result.get('candidate_count', 0)} "
+                f"🧭 [SWING30 FINAL STRUCTURE] {mode} direction={direction} "
+                f"| high={_swing30_result.get('high_relation')} "
+                f"low={_swing30_result.get('low_relation')} "
+                f"| reversal_candidate={_swing30_result.get('candidate_direction') or '-'}:"
+                f"{_swing30_result.get('candidate_count', 0)} "
                 f"| reason={trigger} | bar={bar_key}"
             )
             if _swing20_early_direction in ("BULLISH", "BEARISH"):
@@ -10344,14 +10353,14 @@ def _calculate_ema520_cross_1m(
                 _final_label = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "미확정"
                 log_to_file(
                     f"👀 [SWING20 EARLY WATCH] {mode} 20봉={_early_label} "
-                    f"| 40봉 최종={_final_label} | 관찰 전용·주문 변경 없음 | bar={bar_key}"
+                    f"| 30봉 최종={_final_label} | 관찰 전용·주문 변경 없음 | bar={bar_key}"
                 )
 
         if new_bar and _primary_initial_selection:
             log_to_file(
                 f"🧭 [PRIMARY TREND CONTEXT INIT] {mode} context={_primary_direction} "
                 f"| 180bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
-                f"| SWING40 final={direction} | 180bar context does not control ETF selection"
+                f"| SWING30 final={direction} | 180bar context does not control ETF selection"
             )
         if (
             new_bar
@@ -10384,7 +10393,7 @@ def _calculate_ema520_cross_1m(
                 )
 
         # 11.19.01: 60-bar trend/price structure remains diagnostic only.
-        # The confirmed 40-bar swing high/low structure decides the final direction.
+        # The confirmed 30-bar swing high/low structure decides the final direction.
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
@@ -10405,10 +10414,10 @@ def _calculate_ema520_cross_1m(
                     f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
                 )
                 log_to_file(
-                    f"🧭 [SWING40 STRUCTURE CONTEXT] {mode} "
-                    f"{previous_direction}→{direction} 40봉 스윙 방향 확정 "
+                    f"🧭 [SWING30 STRUCTURE CONTEXT] {mode} "
+                    f"{previous_direction}→{direction} 30봉 스윙 방향 확정 "
                     f"| close={close_now:.4f} | {_structure_detail} "
-                    f"| 60봉 구조는 참고 정보이며 40봉 방향을 덮어쓰지 않음"
+                    f"| 60봉 구조는 참고 정보이며 30봉 방향을 덮어쓰지 않음"
                 )
 
         if (
@@ -10445,7 +10454,7 @@ def _calculate_ema520_cross_1m(
                     f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 40-bar swing final direction retained"
+                    "| 60-bar context only; 30-bar swing final direction retained"
                 )
 
         bearish_structure_context_note = ""
@@ -10468,7 +10477,7 @@ def _calculate_ema520_cross_1m(
                     f"🛡️ [{mode}_BEARISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_trough={_trough_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 40-bar swing final direction retained"
+                    "| 60-bar context only; 30-bar swing final direction retained"
                 )
         # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
         if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
@@ -10534,7 +10543,7 @@ def _calculate_ema520_cross_1m(
                 f"net={_verify_price_change if _verify_price_change is not None else 'NA'}% "
                 f"EMA5_slope={ema_cross_verification.get('ema5_slope_pct')} "
                 f"status={ema_cross_verification.get('status')} | OBSERVATION_ONLY "
-                "| 40-bar swing final direction/orders unchanged"
+                "| 30-bar swing final direction/orders unchanged"
             )
 
         if new_bar:
@@ -10642,21 +10651,21 @@ def _calculate_ema520_cross_1m(
             "EMA520_RAW_DIRECTION_CHANGED":_raw_ema_direction_changed,
             "EMA520_ACTIONABLE_DIRECTION_CHANGED":_actionable_direction_changed,
             "EMA520_ACTIONABLE_PREVIOUS_DIRECTION":previous_direction,
-            "SWING40_FINAL_AUTHORITY":True,
-            "SWING40_DIRECTION":direction,
-            "SWING40_STRUCTURE_DIRECTION":str(_swing40_result.get("structure_direction") or "NEUTRAL"),
-            "SWING40_READY":bool(_swing40_result.get("structure_ready", False)),
-            "SWING40_LOOKBACK_BARS":int(_swing40_result.get("lookback_bars") or 40),
-            "SWING40_PIVOT_WIDTH":int(_swing40_result.get("pivot_width") or 2),
-            "SWING40_HIGH_RELATION":str(_swing40_result.get("high_relation") or "UNKNOWN"),
-            "SWING40_LOW_RELATION":str(_swing40_result.get("low_relation") or "UNKNOWN"),
-            "SWING40_PREVIOUS_HIGH":_swing40_result.get("previous_high"),
-            "SWING40_CURRENT_HIGH":_swing40_result.get("current_high"),
-            "SWING40_PREVIOUS_LOW":_swing40_result.get("previous_low"),
-            "SWING40_CURRENT_LOW":_swing40_result.get("current_low"),
-            "SWING40_CANDIDATE_DIRECTION":str(_swing40_result.get("candidate_direction") or "NONE"),
-            "SWING40_CANDIDATE_COUNT":int(_swing40_result.get("candidate_count") or 0),
-            "SWING40_REASON":trigger,
+            "SWING30_FINAL_AUTHORITY":True,
+            "SWING30_DIRECTION":direction,
+            "SWING30_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
+            "SWING30_READY":bool(_swing30_result.get("structure_ready", False)),
+            "SWING30_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 40),
+            "SWING30_PIVOT_WIDTH":int(_swing30_result.get("pivot_width") or 2),
+            "SWING30_HIGH_RELATION":str(_swing30_result.get("high_relation") or "UNKNOWN"),
+            "SWING30_LOW_RELATION":str(_swing30_result.get("low_relation") or "UNKNOWN"),
+            "SWING30_PREVIOUS_HIGH":_swing30_result.get("previous_high"),
+            "SWING30_CURRENT_HIGH":_swing30_result.get("current_high"),
+            "SWING30_PREVIOUS_LOW":_swing30_result.get("previous_low"),
+            "SWING30_CURRENT_LOW":_swing30_result.get("current_low"),
+            "SWING30_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
+            "SWING30_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
+            "SWING30_REASON":trigger,
             "SWING20_EARLY_DIRECTION":_swing20_early_direction,
             "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
@@ -10665,23 +10674,23 @@ def _calculate_ema520_cross_1m(
             "SWING20_EARLY_PIVOT_WIDTH":int(_swing20_early_result.get("pivot_width") or 2),
             "SWING20_EARLY_HIGH_RELATION":str(_swing20_early_result.get("high_relation") or "UNKNOWN"),
             "SWING20_EARLY_LOW_RELATION":str(_swing20_early_result.get("low_relation") or "UNKNOWN"),
-            # Legacy result keys map to the 40-bar final structure.
+            # Legacy result keys map to the 30-bar final structure.
             "SWING20_FINAL_AUTHORITY":True,
             "SWING20_DIRECTION":direction,
-            "SWING20_STRUCTURE_DIRECTION":str(_swing40_result.get("structure_direction") or "NEUTRAL"),
-            "SWING20_READY":bool(_swing40_result.get("structure_ready", False)),
-            "SWING20_LOOKBACK_BARS":int(_swing40_result.get("lookback_bars") or 40),
-            "SWING20_PIVOT_WIDTH":int(_swing40_result.get("pivot_width") or 2),
-            "SWING20_HIGH_RELATION":str(_swing40_result.get("high_relation") or "UNKNOWN"),
-            "SWING20_LOW_RELATION":str(_swing40_result.get("low_relation") or "UNKNOWN"),
-            "SWING20_PREVIOUS_HIGH":_swing40_result.get("previous_high"),
-            "SWING20_CURRENT_HIGH":_swing40_result.get("current_high"),
-            "SWING20_PREVIOUS_LOW":_swing40_result.get("previous_low"),
-            "SWING20_CURRENT_LOW":_swing40_result.get("current_low"),
-            "SWING20_CANDIDATE_DIRECTION":str(_swing40_result.get("candidate_direction") or "NONE"),
-            "SWING20_CANDIDATE_COUNT":int(_swing40_result.get("candidate_count") or 0),
+            "SWING20_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
+            "SWING20_READY":bool(_swing30_result.get("structure_ready", False)),
+            "SWING20_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 30),
+            "SWING20_PIVOT_WIDTH":int(_swing30_result.get("pivot_width") or 2),
+            "SWING20_HIGH_RELATION":str(_swing30_result.get("high_relation") or "UNKNOWN"),
+            "SWING20_LOW_RELATION":str(_swing30_result.get("low_relation") or "UNKNOWN"),
+            "SWING20_PREVIOUS_HIGH":_swing30_result.get("previous_high"),
+            "SWING20_CURRENT_HIGH":_swing30_result.get("current_high"),
+            "SWING20_PREVIOUS_LOW":_swing30_result.get("previous_low"),
+            "SWING20_CURRENT_LOW":_swing30_result.get("current_low"),
+            "SWING20_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
+            "SWING20_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
             "SWING20_REASON":trigger,
-            "DIRECTION_EVENT_SOURCE":"SWING40_STRUCTURE_40",
+            "DIRECTION_EVENT_SOURCE":"SWING30_STRUCTURE_30",
             "PRIMARY_TREND_DIRECTION":_primary_direction,
             "PRIMARY_TREND_READY":bool(_primary_result.get("ready", False)),
             "PRIMARY_TREND_LOOKBACK_BARS":int(_primary_result.get("lookback_bars") or _primary_lookback),
@@ -10856,7 +10865,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"SWING20_FINAL={direction} | SWING20_PREVIOUS={previous_direction} | HH/LH={_swing40_result.get('high_relation')} HL/LL={_swing40_result.get('low_relation')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | {trigger}",
+            "REASON":f"SWING20_FINAL={direction} | SWING20_PREVIOUS={previous_direction} | HH/LH={_swing30_result.get('high_relation')} HL/LL={_swing30_result.get('low_relation')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | {trigger}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
@@ -11568,7 +11577,7 @@ def master_quant_engine(
     )
     result["BOS_ENTRY_ALLOWED"] = False
     result["DIRECTION_AUTHORITY"] = (
-        "SWING40_STRUCTURE_1M" if bool(result.get("SWING40_FINAL_AUTHORITY", False))
+        "SWING30_STRUCTURE_1M" if bool(result.get("SWING30_FINAL_AUTHORITY", False))
         else "EMA520_CROSS_1M"
     )
     result["BOS_DIRECTION_AUTHORITY"] = (
@@ -14028,7 +14037,7 @@ def execute_decision(
             LIVE_CONFIG["AI_FINAL_DIRECTION"] = previous_final_direction
         log_to_file(
             f"✅ [BOS EXIT ONLY COMPLETE] {mode} sold={_exit_only_sold_tickers or 'NONE'} "
-            f"| 40-bar swing final direction preserved={previous_final_direction} "
+            f"| 30-bar swing final direction preserved={previous_final_direction} "
             "| opposite BUY skipped"
         )
         try:
@@ -20364,9 +20373,9 @@ def data_thread():
                     except (TypeError, ValueError):
                         _guard_trend_min_slope = 0.05
                     _guard_swing20_bearish = bool(
-                        quant_result.get("SWING40_FINAL_AUTHORITY", False)
-                        and quant_result.get("SWING40_READY", False)
-                        and str(quant_result.get("SWING40_STRUCTURE_DIRECTION") or "").upper() == "BEARISH"
+                        quant_result.get("SWING30_FINAL_AUTHORITY", False)
+                        and quant_result.get("SWING30_READY", False)
+                        and str(quant_result.get("SWING30_STRUCTURE_DIRECTION") or "").upper() == "BEARISH"
                     )
                     _guard_confirmed_cross = bool(
                         _guard_swing20_bearish
@@ -21137,7 +21146,7 @@ def data_thread():
             kor_gap_open_entry_active = False
             if (
                 isinstance(_kor_gap_open_entry_ctx, dict)
-                and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
+                and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))
             ):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
                 kor_gap_open_entry_active = _kor_gap_direction in ("BULLISH", "BEARISH")
@@ -21180,7 +21189,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.19.05: Confirmed 40-bar swing structure owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
+            # 11.19.05: Confirmed 30-bar swing structure owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -21546,16 +21555,16 @@ def data_thread():
                                 _ema_primary_direction
                             ).upper()
                             _ema_relation_label = (
-                                "40봉 스윙 방향과 반대"
+                                "30봉 스윙 방향과 반대"
                                 if _bos_ema_relation == "COUNTERTREND"
-                                else "40봉 스윙 방향과 같은 방향"
+                                else "30봉 스윙 방향과 같은 방향"
                             )
                             _choch_observation_message = (
                                 f"🟡 📌 [5분 구조 반대방향 관찰] {mode} | {_choch_observation_session}\n"
                                 f"• 감지 시각: {_choch_observation_time} KST\n"
                                 f"• 근거: 완료 5분봉 {_choch_observation_word} {_bos_observation_event_type} 확인\n"
                                 f"• 20봉 스윙 당시 방향: {_bos_ema_event_direction} | {_ema_relation_label}\n"
-                                f"• 40봉 방향 기준 구조 해석: {_bos_ema_context_type}\n"
+                                f"• 30봉 방향 기준 구조 해석: {_bos_ema_context_type}\n"
                                 f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
                                 + (
                                     "• 조치: CHoCH 조기 경고 전용 — 전량 자동매도 없음\n"
@@ -21629,7 +21638,7 @@ def data_thread():
                                 f"🟠 📌 [5분 반대 BOS 전량청산 신호] {mode}\n"
                                 f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                                 f"• 근거: 완료 5분봉 {'상승' if _bos_direction_for_entry == 'BULLISH' else '하락'} BOS 확정\n"
-                                f"• 기존 40봉 스윙 방향: {quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} 유지\n"
+                                f"• 기존 30봉 스윙 방향: {quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} 유지\n"
                                 "• 조치: 전략 관리 보유분 전량 매도만 요청, 반대 ETF 신규매수 없음\n"
                                 "• 보호: 수동 보호 종목은 자동청산 대상에서 제외"
                             )
@@ -22203,7 +22212,7 @@ def data_thread():
                                 f"{_ema_metric_text(quant_result.get('SWING20_CURRENT_LOW'))}\n"
                                 f"• 확인 조건: 서로 다른 완료봉 2개 구조 확인 | "
                                 f"EMA5/EMA20은 단기 참고만\n"
-                                f"• 세부 판정: {quant_result.get('REASON') or '40봉 스윙 고점·저점 구조 전환'}"
+                                f"• 세부 판정: {quant_result.get('REASON') or '30봉 스윙 고점·저점 구조 전환'}"
                             )
                         elif _is_usa_early_bullish_event:
                             reason = (
@@ -22394,7 +22403,7 @@ def data_thread():
                     else:
                         new_signal = "NEUTRAL"
                     reason = (
-                        f"40봉 스윙 고점·저점 방향={new_signal} | "
+                        f"30봉 스윙 고점·저점 방향={new_signal} | "
                         f"EMA5/EMA20 단기 참고 | "
                         f"BOS/CHoCH 관리 이벤트={quant_result.get('SWING_BOS_5M_REASON') or '5분 구조 확인 중'}"
                     )
@@ -22406,7 +22415,7 @@ def data_thread():
                     quant_result["ENGINE"] = "EMA520_CROSS_1M"
                     quant_result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
                     quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
-                    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_1M"
+                    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_1M"
                     LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
                     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
                     quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
@@ -22466,7 +22475,7 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -22479,17 +22488,17 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            if _applied_direction_event_source == "SWING40_STRUCTURE_40":
-                _direction_event_reason = "최근 40개 완료봉 스윙 고점·저점 구조 확정"
+            if _applied_direction_event_source == "SWING30_STRUCTURE_30":
+                _direction_event_reason = "최근 30개 완료봉 스윙 고점·저점 구조 확정"
             elif _applied_direction_event_source == "EMA520_CROSS":
                 _direction_event_reason = "새 완료 1분봉 EMA5/EMA20 교차"
             else:
@@ -22505,7 +22514,7 @@ def data_thread():
                 _ema_reason_parts
                 and (
                     _ema_reason_parts[0].startswith("EMA5/EMA20 1분 방향=")
-                    or _ema_reason_parts[0].startswith("40봉 스윙 고점·저점 방향=")
+                    or _ema_reason_parts[0].startswith("30봉 스윙 고점·저점 방향=")
                 )
             ):
                 _ema_reason_parts = _ema_reason_parts[1:]
@@ -23206,13 +23215,13 @@ def data_thread():
                 if not isinstance(_story_pending, list):
                     _story_pending = []
                     _story_runtime["pending_messages"] = _story_pending
-                if bool(quant_result.get("SWING40_FINAL_AUTHORITY", False)):
+                if bool(quant_result.get("SWING30_FINAL_AUTHORITY", False)):
                     # Drop queued legacy EMA-only candidate alerts on migration.
                     _story_pending.clear()
                 _story_last_attempt = float(_story_runtime.get("last_attempt_ts", 0) or 0)
                 if (
                     _story_pending
-                    and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
+                    and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))
                     and _story_now - _story_last_attempt >= 30.0
                 ):
                     _pending_story = str(_story_pending[0] or "")
@@ -23301,7 +23310,7 @@ def data_thread():
                 # enqueue repeated EMA-only Telegram signals.
                 _story_events = (
                     []
-                    if bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
+                    if bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))
                     else (_story_update.get("events") or [])
                 )
                 if _story_events:
