@@ -327,16 +327,39 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     elif applied_source == "SWING30_STRUCTURE_30":
         high_relation = str(result.get("SWING30_HIGH_RELATION") or "미확인")
         low_relation = str(result.get("SWING30_LOW_RELATION") or "미확인")
-        structure_label = (
-            "상승 구조(HH·HL)" if direction == "BULLISH"
-            else "하락 구조(LH·LL)" if direction == "BEARISH"
-            else "중립 구조"
-        )
+        event = str(result.get("SWING30_BOS_EVENT") or "")
+        setup_type = str(result.get("SWING30_BOS_SETUP_PIVOT_TYPE") or "")
+        setup_price = result.get("SWING30_BOS_SETUP_PIVOT_PRICE")
+        prior_pivot = result.get("SWING30_BOS_PRIOR_PIVOT_PRICE")
+        break_level = result.get("SWING30_BOS_BREAK_LEVEL")
+        previous_close = result.get("SWING30_BOS_PREVIOUS_CLOSE")
+        current_close = result.get("SWING30_BOS_CURRENT_CLOSE")
+        if direction == "BULLISH":
+            structure_label = "상승 BOS"
+            setup_label = "Higher Low"
+        elif direction == "BEARISH":
+            structure_label = "하락 BOS"
+            setup_label = "Lower High"
+        else:
+            structure_label = "BOS 미확정"
+            setup_label = setup_type or "스윙 구조"
         lines.append(
-            f"• 방향 확정 근거: 최근 30개 완료 1분봉 {structure_label} "
-            f"| 고점={high_relation} | 저점={low_relation} "
-            "| 30봉 구조·반대 전환 2개 완료봉 확인"
+            f"• 방향 확정 근거: 최근 30봉 {structure_label} "
+            f"| 고점={high_relation} | 저점={low_relation}"
         )
+        if event and break_level is not None and current_close is not None:
+            if setup_price is not None and prior_pivot is not None:
+                compare_symbol = ">" if direction == "BULLISH" else "<"
+                lines.append(
+                    f"• 구조 형성: {setup_label} {float(setup_price):.4f} "
+                    f"{compare_symbol} 이전 피벗 {float(prior_pivot):.4f}"
+                )
+            if previous_close is not None:
+                lines.append(
+                    f"• BOS 기준선: {float(break_level):.4f} "
+                    f"| 종가: {float(current_close):.4f} "
+                    f"(직전 {float(previous_close):.4f})"
+                )
         early_direction = _direction(result.get("SWING20_EARLY_STRUCTURE_DIRECTION"))
         if early_direction in _DIRECTIONS and direction in _DIRECTIONS and early_direction != direction:
             early_word = "상승" if early_direction == "BULLISH" else "하락"
@@ -1082,16 +1105,270 @@ def update_20bar_swing_structure_state(
 
 
 def update_30bar_swing_structure_state(
-    state: object, highs, lows, *, bar_key: object,
+    state: object, highs, lows, closes=None, *, bar_key: object,
     lookback_bars: object = 30, pivot_width: object = 2,
-    tolerance_pct: object = 0.02, confirm_bars: object = 2,
+    tolerance_pct: object = 0.10, confirm_bars: object = 1,
+    bos_buffer_pct: object = 0.03, allow_missed_cross: object = True,
 ) -> dict:
-    """Select final direction from confirmed pivots in 30 completed 1m bars."""
-    return _update_swing_structure_state(
-        state, highs, lows, bar_key=bar_key, lookback_bars=lookback_bars,
-        pivot_width=pivot_width, tolerance_pct=tolerance_pct,
-        confirm_bars=confirm_bars, state_prefix="swing30",
+    """Confirm 1m direction only after an ordered swing setup breaks on close.
+
+    Bullish: prior swing low -> resistance -> Higher Low -> completed close
+    above that resistance.
+    Bearish: prior swing high -> support -> Lower High -> completed close
+    below that support. Pivots require pivot_width completed bars on the right;
+    a wick touch never confirms BOS.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) and number > 0 else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    try:
+        lookback = max(30, min(60, int(lookback_bars or 30)))
+    except (TypeError, ValueError, OverflowError):
+        lookback = 30
+    try:
+        width = max(1, min(4, int(pivot_width or 2)))
+    except (TypeError, ValueError, OverflowError):
+        width = 2
+    try:
+        tolerance = max(0.0, min(1.0, float(tolerance_pct or 0.0)))
+    except (TypeError, ValueError, OverflowError):
+        tolerance = 0.10
+    try:
+        buffer = max(0.0, min(2.0, float(bos_buffer_pct or 0.0)))
+    except (TypeError, ValueError, OverflowError):
+        buffer = 0.03
+    allow_missed = bool(allow_missed_cross)
+
+    high_raw = list(highs or [])
+    low_raw = list(lows or [])
+    close_raw = list(closes or [])
+    pair_count = min(len(high_raw), len(low_raw), len(close_raw))
+    rows = []
+    if pair_count:
+        high_raw, low_raw, close_raw = (
+            high_raw[-pair_count:], low_raw[-pair_count:], close_raw[-pair_count:]
+        )
+        for high_value, low_value, close_value in zip(high_raw, low_raw, close_raw):
+            high_value = _number(high_value)
+            low_value = _number(low_value)
+            close_value = _number(close_value)
+            if (
+                high_value is None or low_value is None or close_value is None
+                or high_value < low_value
+            ):
+                continue
+            rows.append((high_value, low_value, close_value))
+    rows = rows[-lookback:]
+
+    current_bar_key = str(bar_key or "").strip()
+    last_bar_key = str(current.get("swing30_last_bar_key") or "")
+    new_bar = bool(current_bar_key and current_bar_key != last_bar_key)
+    stored_direction = _direction(
+        current.get("swing30_direction") or current.get("direction")
     )
+    previous_direction = stored_direction
+    regime = stored_direction
+
+    high_pivots = []
+    low_pivots = []
+    high_relation = "UNKNOWN"
+    low_relation = "UNKNOWN"
+    previous_swing_high = current_swing_high = None
+    previous_swing_low = current_swing_low = None
+    previous_close = current_close = None
+    ready = len(rows) >= lookback
+
+    if len(rows) >= 2:
+        previous_close, current_close = rows[-2][2], rows[-1][2]
+
+    if ready:
+        high_values = [row[0] for row in rows]
+        low_values = [row[1] for row in rows]
+        for index in range(width, len(rows) - width):
+            left_highs = high_values[index - width:index]
+            right_highs = high_values[index + 1:index + width + 1]
+            left_lows = low_values[index - width:index]
+            right_lows = low_values[index + 1:index + width + 1]
+            # The rightmost member wins on a flat/plateau pivot.
+            if high_values[index] >= max(left_highs) and high_values[index] > max(right_highs):
+                high_pivots.append((index, high_values[index]))
+            if low_values[index] <= min(left_lows) and low_values[index] < min(right_lows):
+                low_pivots.append((index, low_values[index]))
+
+    def _relation(previous_value, current_value, positive_relation, negative_relation):
+        if previous_value is None or current_value is None or previous_value <= 0:
+            return "UNKNOWN"
+        delta_pct = (current_value / previous_value - 1.0) * 100.0
+        if delta_pct > tolerance:
+            return positive_relation
+        if delta_pct < -tolerance:
+            return negative_relation
+        return "EQUAL"
+
+    if len(high_pivots) >= 2:
+        previous_swing_high, current_swing_high = high_pivots[-2][1], high_pivots[-1][1]
+        high_relation = _relation(previous_swing_high, current_swing_high, "HH", "LH")
+    if len(low_pivots) >= 2:
+        previous_swing_low, current_swing_low = low_pivots[-2][1], low_pivots[-1][1]
+        low_relation = _relation(previous_swing_low, current_swing_low, "HL", "LL")
+
+    bullish_setup = None
+    if len(low_pivots) >= 2:
+        prior_low, higher_low = low_pivots[-2], low_pivots[-1]
+        if higher_low[1] > prior_low[1] * (1.0 + tolerance / 100.0):
+            intervening_highs = [
+                pivot for pivot in high_pivots
+                if prior_low[0] < pivot[0] < higher_low[0]
+            ]
+            if intervening_highs:
+                resistance = intervening_highs[-1]
+                bullish_setup = {
+                    "direction": "BULLISH",
+                    "setup_index": higher_low[0],
+                    "pivot_type": "HIGHER_LOW",
+                    "prior_pivot": prior_low[1],
+                    "setup_pivot": higher_low[1],
+                    "break_level": resistance[1],
+                }
+
+    bearish_setup = None
+    if len(high_pivots) >= 2:
+        prior_high, lower_high = high_pivots[-2], high_pivots[-1]
+        if lower_high[1] < prior_high[1] * (1.0 - tolerance / 100.0):
+            intervening_lows = [
+                pivot for pivot in low_pivots
+                if prior_high[0] < pivot[0] < lower_high[0]
+            ]
+            if intervening_lows:
+                support = intervening_lows[-1]
+                bearish_setup = {
+                    "direction": "BEARISH",
+                    "setup_index": lower_high[0],
+                    "pivot_type": "LOWER_HIGH",
+                    "prior_pivot": prior_high[1],
+                    "setup_pivot": lower_high[1],
+                    "break_level": support[1],
+                }
+
+    setups = [item for item in (bullish_setup, bearish_setup) if item is not None]
+    active_setup = max(setups, key=lambda item: item["setup_index"]) if setups else None
+    setup_direction = active_setup["direction"] if active_setup else "NEUTRAL"
+    setup_pivot_type = active_setup["pivot_type"] if active_setup else ""
+    setup_pivot_price = active_setup["setup_pivot"] if active_setup else None
+    prior_setup_pivot_price = active_setup["prior_pivot"] if active_setup else None
+    break_level = active_setup["break_level"] if active_setup else None
+
+    bos_event = ""
+    bos_direction = "NEUTRAL"
+    reason = "SWING30_WAIT_30_COMPLETED_BARS" if not ready else "SWING30_WAIT_ORDERED_BOS_SETUP"
+    if ready and active_setup is not None and previous_close is not None and current_close is not None:
+        target = active_setup["direction"]
+        threshold = (
+            break_level * (1.0 + buffer / 100.0)
+            if target == "BULLISH"
+            else break_level * (1.0 - buffer / 100.0)
+        )
+        crossed = current_close > threshold if target == "BULLISH" else current_close < threshold
+        crossed_on_this_bar = (
+            previous_close <= threshold if target == "BULLISH"
+            else previous_close >= threshold
+        )
+        if crossed and (
+            crossed_on_this_bar or (allow_missed and previous_direction != target)
+        ):
+            bos_direction = target
+            bos_event = f"{target}_BOS"
+            reason = (
+                f"SWING30_{target}_BOS_CONFIRMED | "
+                f"{setup_pivot_type}={setup_pivot_price:.4f} "
+                f"after prior pivot={prior_setup_pivot_price:.4f} | "
+                f"break={break_level:.4f} close={current_close:.4f} "
+                f"previous_close={previous_close:.4f}"
+            )
+        elif target == "BULLISH":
+            reason = (
+                f"SWING30_HIGHER_LOW_WAIT_RESISTANCE_CLOSE | "
+                f"higher_low={setup_pivot_price:.4f} prior_low={prior_setup_pivot_price:.4f} "
+                f"resistance={break_level:.4f} close={current_close:.4f}"
+            )
+        else:
+            reason = (
+                f"SWING30_LOWER_HIGH_WAIT_SUPPORT_CLOSE | "
+                f"lower_high={setup_pivot_price:.4f} prior_high={prior_setup_pivot_price:.4f} "
+                f"support={break_level:.4f} close={current_close:.4f}"
+            )
+
+    changed = bool(bos_direction in _DIRECTIONS and bos_direction != regime)
+    initialized = bool(changed and previous_direction == "NEUTRAL")
+    switched = bool(changed and previous_direction in _DIRECTIONS)
+    if changed:
+        regime = bos_direction
+        reason = f"SWING30_{bos_direction}_BOS_DIRECTION_CHANGED | {reason}"
+
+    current.update({
+        "direction": regime,
+        "swing30_direction": regime,
+        "swing30_initialized": bool(current.get("swing30_initialized", False) or initialized),
+        "swing30_last_bar_key": current_bar_key or last_bar_key,
+        "swing30_candidate_direction": "",
+        "swing30_candidate_count": 0,
+        "swing30_lookback_bars": lookback,
+        "swing30_pivot_width": width,
+        "swing30_high_relation": high_relation,
+        "swing30_low_relation": low_relation,
+        "swing30_previous_high": previous_swing_high,
+        "swing30_current_high": current_swing_high,
+        "swing30_previous_low": previous_swing_low,
+        "swing30_current_low": current_swing_low,
+        "swing30_bos_event": bos_event,
+        "swing30_bos_setup_direction": setup_direction,
+        "swing30_bos_setup_pivot_type": setup_pivot_type,
+        "swing30_bos_setup_pivot_price": setup_pivot_price,
+        "swing30_bos_prior_pivot_price": prior_setup_pivot_price,
+        "swing30_bos_break_level": break_level,
+        "swing30_bos_previous_close": previous_close,
+        "swing30_bos_current_close": current_close,
+        "swing30_bos_buffer_pct": buffer,
+        "swing30_last_reason": reason,
+    })
+    return {
+        "state": current,
+        "direction": regime,
+        "previous_direction": previous_direction,
+        "changed": changed,
+        "initialized": initialized,
+        "switched": switched,
+        "ready": bool(ready),
+        "structure_ready": bool(bos_event),
+        "structure_direction": bos_direction,
+        "high_relation": high_relation,
+        "low_relation": low_relation,
+        "previous_high": previous_swing_high,
+        "current_high": current_swing_high,
+        "previous_low": previous_swing_low,
+        "current_low": current_swing_low,
+        "candidate_direction": "",
+        "candidate_count": 0,
+        "setup_direction": setup_direction,
+        "setup_pivot_type": setup_pivot_type,
+        "setup_pivot_price": setup_pivot_price,
+        "prior_setup_pivot_price": prior_setup_pivot_price,
+        "break_level": break_level,
+        "previous_close": previous_close,
+        "current_close": current_close,
+        "bos_event": bos_event,
+        "bos_buffer_pct": buffer,
+        "reason": reason,
+        "lookback_bars": lookback,
+        "pivot_width": width,
+    }
+
 
 
 def evaluate_countertrend_structure_gate(
