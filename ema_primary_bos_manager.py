@@ -283,6 +283,258 @@ def evaluate_adaptive_fast_reversal(
 
 
 
+
+def evaluate_swing_entry_observation(
+    completed_5m_bars,
+    direction,
+    *,
+    break_level=None,
+    current_close=None,
+    lookback_bars=20,
+    fvg_lookback_bars=30,
+    min_fvg_gap_pct=0.02,
+):
+    """Measure 5m FVG, relative volume, liquidity sweep and ATR as OBSERVATIONS ONLY.
+
+    These values are deliberately descriptive: callers must not use them to
+    veto a confirmed 30-bar BOS, select an ETF, authorize an entry, or submit
+    an order. All calculations use completed exchange-local 5m candles.
+    """
+    target = _direction(direction)
+    result = {
+        "direction": target,
+        "bar_key": "",
+        "fvg_type": "NONE",
+        "fvg_status": "NO_ACTIVE_FVG",
+        "fvg_lower": None,
+        "fvg_upper": None,
+        "fvg_gap_pct": None,
+        "fvg_bar_key": "",
+        "fvg_touch_bar_key": "",
+        "relative_volume": None,
+        "volume_status": "INSUFFICIENT",
+        "volume_sample_bars": 0,
+        "liquidity_sweep": "INSUFFICIENT",
+        "sweep_level": None,
+        "atr14": None,
+        "atr14_pct": None,
+        "bos_distance_atr": None,
+        "observation_only": True,
+    }
+
+    def _number(value, *, positive=False):
+        try:
+            number = float(value)
+            if not isfinite(number) or (positive and number <= 0):
+                return None
+            return number
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    def _stamp(value):
+        key = "".join(ch for ch in str(value or "") if ch.isdigit())[:12]
+        if len(key) != 12:
+            return "", None
+        try:
+            stamp = datetime.strptime(key, "%Y%m%d%H%M")
+        except ValueError:
+            return "", None
+        if stamp.minute % 5:
+            return "", None
+        return key, stamp
+
+    def _contiguous(rows):
+        if len(rows) < 2:
+            return bool(rows)
+        return all(
+            (right["timestamp"] - left["timestamp"]).total_seconds() == 300
+            for left, right in zip(rows, rows[1:])
+        )
+
+    clean = []
+    for raw in list(completed_5m_bars or []):
+        if not isinstance(raw, dict):
+            continue
+        key, stamp = _stamp(raw.get("bar_key"))
+        open_price = _number(raw.get("open"), positive=True)
+        high = _number(raw.get("high"), positive=True)
+        low = _number(raw.get("low"), positive=True)
+        close = _number(raw.get("close"), positive=True)
+        volume = _number(raw.get("volume"), positive=True)
+        if (
+            not key or stamp is None
+            or None in (open_price, high, low, close)
+            or high < max(open_price, close)
+            or low > min(open_price, close)
+            or high < low
+        ):
+            continue
+        clean.append({
+            "bar_key": key,
+            "timestamp": stamp,
+            "open": open_price,
+            "high": high,
+            "low": low,
+            "close": close,
+            "volume": volume,
+        })
+
+    # Deduplicate and sort source-local candle keys to avoid double-counting.
+    by_key = {item["bar_key"]: item for item in clean}
+    clean = [by_key[key] for key in sorted(by_key)]
+    if not clean:
+        return result
+    result["bar_key"] = clean[-1]["bar_key"]
+
+    try:
+        lookback = max(5, min(60, int(lookback_bars or 20)))
+    except (TypeError, ValueError, OverflowError):
+        lookback = 20
+    try:
+        fvg_lookback = max(3, min(60, int(fvg_lookback_bars or 30)))
+    except (TypeError, ValueError, OverflowError):
+        fvg_lookback = 30
+    try:
+        min_gap = max(0.0, min(2.0, float(min_fvg_gap_pct or 0.02)))
+    except (TypeError, ValueError, OverflowError):
+        min_gap = 0.02
+
+    # 1) FVG: use the classic three-candle wick gap, and retain only the
+    # latest still-active zone in the current 30-bar directional context.
+    if target in _DIRECTIONS and len(clean) >= 3:
+        first_index = max(0, len(clean) - fvg_lookback)
+        for index in range(len(clean) - 3, first_index - 1, -1):
+            first, middle, third = clean[index:index + 3]
+            subsequent = clean[index + 3:]
+            if not _contiguous([first, middle, third] + subsequent):
+                continue
+
+            if target == "BULLISH":
+                lower = first["high"]
+                upper = third["low"]
+                pattern_ok = (
+                    upper > lower
+                    and middle["close"] > middle["open"]
+                )
+                fvg_type = "BULLISH_FVG"
+                invalidated = any(item["close"] < lower for item in subsequent)
+            else:
+                lower = third["high"]
+                upper = first["low"]
+                pattern_ok = (
+                    upper > lower
+                    and middle["close"] < middle["open"]
+                )
+                fvg_type = "BEARISH_FVG"
+                invalidated = any(item["close"] > upper for item in subsequent)
+
+            if not pattern_ok:
+                continue
+            gap_pct = (upper - lower) / ((upper + lower) / 2.0) * 100.0
+            if gap_pct < min_gap or invalidated:
+                continue
+
+            touches = [
+                item for item in subsequent
+                if item["low"] <= upper and item["high"] >= lower
+            ]
+            current = clean[-1]
+            current_in_zone = (
+                current["low"] <= upper and current["high"] >= lower
+            )
+            if current_in_zone:
+                fvg_status = "IN_ZONE"
+            elif touches:
+                fvg_status = "RETESTED_HOLD"
+            else:
+                fvg_status = "WAIT_RETEST"
+
+            result.update({
+                "fvg_type": fvg_type,
+                "fvg_status": fvg_status,
+                "fvg_lower": lower,
+                "fvg_upper": upper,
+                "fvg_gap_pct": gap_pct,
+                "fvg_bar_key": third["bar_key"],
+                "fvg_touch_bar_key": touches[-1]["bar_key"] if touches else "",
+            })
+            break
+
+    # 2) Relative volume and 3) liquidity sweep: compare the latest completed
+    # candle with the immediately preceding 20 contiguous completed 5m candles.
+    sample = clean[-(lookback + 1):]
+    if len(sample) == lookback + 1 and _contiguous(sample):
+        previous = sample[:-1]
+        current = sample[-1]
+        volumes = [item["volume"] for item in previous]
+        if current["volume"] is not None and all(value is not None for value in volumes):
+            average_volume = sum(volumes) / len(volumes)
+            if average_volume > 0:
+                relative_volume = current["volume"] / average_volume
+                result["relative_volume"] = relative_volume
+                result["volume_sample_bars"] = lookback
+                result["volume_status"] = (
+                    "SURGE" if relative_volume >= 2.0
+                    else "ELEVATED" if relative_volume >= 1.5
+                    else "NORMAL"
+                )
+
+        prior_high = max(item["high"] for item in previous)
+        prior_low = min(item["low"] for item in previous)
+        swept_low = current["low"] < prior_low and current["close"] > prior_low
+        swept_high = current["high"] > prior_high and current["close"] < prior_high
+        broke_low = current["low"] < prior_low
+        broke_high = current["high"] > prior_high
+        if swept_low and swept_high:
+            result["liquidity_sweep"] = "BOTH_SWEEP"
+            result["sweep_level"] = (prior_low, prior_high)
+        elif swept_low:
+            result["liquidity_sweep"] = "BULLISH_SWEEP"
+            result["sweep_level"] = prior_low
+        elif swept_high:
+            result["liquidity_sweep"] = "BEARISH_SWEEP"
+            result["sweep_level"] = prior_high
+        elif broke_low and broke_high:
+            result["liquidity_sweep"] = "BOTH_BREAK_NO_RECLAIM"
+        elif broke_low:
+            result["liquidity_sweep"] = "LOW_BREAK_NO_RECLAIM"
+            result["sweep_level"] = prior_low
+        elif broke_high:
+            result["liquidity_sweep"] = "HIGH_BREAK_NO_RECLAIM"
+            result["sweep_level"] = prior_high
+        else:
+            result["liquidity_sweep"] = "NONE"
+
+    # 4) ATR14 is measured for later comparison only; it does not replace the
+    # fixed BOS close buffer or change whether the existing BOS is confirmed.
+    atr_window = clean[-15:]
+    if len(atr_window) == 15 and _contiguous(atr_window):
+        true_ranges = []
+        for previous, current in zip(atr_window, atr_window[1:]):
+            true_ranges.append(max(
+                current["high"] - current["low"],
+                abs(current["high"] - previous["close"]),
+                abs(current["low"] - previous["close"]),
+            ))
+        atr14 = sum(true_ranges) / len(true_ranges)
+        if atr14 > 0:
+            result["atr14"] = atr14
+            result["atr14_pct"] = atr14 / clean[-1]["close"] * 100.0
+            level = _number(break_level, positive=True)
+            close = _number(current_close, positive=True)
+            if level is not None and close is not None:
+                distance = (
+                    close - level if target == "BULLISH"
+                    else level - close if target == "BEARISH"
+                    else -1.0
+                )
+                if distance >= 0:
+                    result["bos_distance_atr"] = distance / atr14
+
+    return result
+
+
+
 def evaluate_one_hour_structure_context(completed_5m_bars, *, tolerance_pct=0.10):
     """Classify the last four contiguous, fully completed 1h candles.
 
