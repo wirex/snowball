@@ -52,7 +52,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         self.assertIn('update_30bar_swing_structure_state(', calculate)
         self.assertIn('"SWING30_LOOKBACK_BARS": 30', self.source)
         self.assertIn('"SWING30_BOS_BUFFER_PCT": 0.03', self.source)
-        self.assertIn("closes.tolist()", calculate)
+        self.assertIn('_swing30_result = update_30bar_swing_structure_state(\n            state, _swing_high_series.tolist(), _swing_low_series.tolist(),\n            closes.tolist(),', calculate)
         self.assertIn('_swing20_early_result = update_20bar_swing_structure_state(', calculate)
 
     def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
