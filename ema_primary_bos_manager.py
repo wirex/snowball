@@ -2369,18 +2369,18 @@ def update_ema_whipsaw_state(
     bar_key: object,
     window_minutes: int = 10,
     source_timezone: object = "Asia/Seoul",
-    base_wait_seconds: int = 180,
-    max_stages: int = 10,
+    max_daily_trades: int = 10,
 ) -> dict:
-    """Track consecutive confirmed direction reversals and apply BUY cooldowns.
+    """Track consecutive completed direction round-trips and apply BUY cooldowns.
 
-    The first rapid reversal starts the base wait. Another whipsaw that occurs
-    before the current wait has normalized doubles the wait (2x, 4x, ...).
-    A full base-wait interval without another completed direction change breaks
-    the consecutive chain, so the next whipsaw starts again at stage one.
+    One whipsaw is a completed A->B->A round-trip (two distinct direction
+    changes), not an individual direction flip. The first and second consecutive
+    cycles both use the recovery window as their BUY cooldown. From the third
+    cycle onward the cooldown doubles: 20, 40, 80 minutes, and so on.
 
-    The number of stages is capped by MAX_DAILY_TRADES (passed as max_stages).
-    Only distinct completed KIS minute bars are counted.
+    A gap longer than the recovery window breaks the consecutive run. The next
+    completed cycle starts again at stage one. The exponential stage is capped
+    by MAX_DAILY_TRADES; manual BUY, SELL, and stop-loss execution are separate.
     """
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
@@ -2388,6 +2388,7 @@ def update_ema_whipsaw_state(
         current = {
             "session_date": session,
             "recent_flip_events": [],
+            "recent_whipsaw_cycles": [],
             "flip_count_10m": 0,
             "whipsaw_count_10m": 0,
             "first_flip_from": "",
@@ -2397,14 +2398,17 @@ def update_ema_whipsaw_state(
             "recovery_direction": "",
             "recovery_bar_key": "",
             "recovery_elapsed_minutes": None,
+            "pending_flip_from": "",
+            "pending_flip_to": "",
+            "pending_flip_bar_key": "",
+            "pending_flip_time_key_kst": "",
             "last_processed_flip_bar_key": "",
-            "last_stable_bar_key": "",
             "last_direction": "NEUTRAL",
-            "last_whipsaw_time_key_kst": "",
-            "consecutive_whipsaw_count": 0,
-            "wait_stage": 0,
-            "wait_seconds": 0,
-            "wait_until_ts": 0.0,
+            "last_completed_whipsaw_time_key_kst": "",
+            "consecutive_whipsaw_cycles": 0,
+            "cooldown_stage": 0,
+            "cooldown_duration_minutes": 0,
+            "cooldown_until_ts": 0.0,
             "shutdown": False,
             "shutdown_bar_key": "",
             "shutdown_reason": "",
@@ -2412,71 +2416,70 @@ def update_ema_whipsaw_state(
             "shutdown_action_done": False,
         }
 
-    if current.get("shutdown"):
-        return current
+    # The new policy is a timed BUY cooldown, not the old fixed-count shutdown.
+    current["shutdown"] = False
+    current["shutdown_reason"] = ""
 
-    window = max(1, min(60, int(window_minutes or 10)))
     try:
-        base_wait = max(1, min(86400, int(base_wait_seconds or 180)))
+        window = max(1, min(60, int(window_minutes or 10)))
     except (TypeError, ValueError, OverflowError):
-        base_wait = 180
+        window = 10
     try:
-        stage_limit = max(1, int(max_stages or 10))
+        stage_limit = max(1, int(max_daily_trades or 10))
     except (TypeError, ValueError, OverflowError):
         stage_limit = 10
 
     key = str(bar_key or "").strip()
     current_dt = _minute_datetime(key, source_timezone)
-    target = _direction(direction)
     if current_dt is None:
         return current
-
     current_ts = current_dt.timestamp()
-    last_whipsaw_key = str(current.get("last_whipsaw_time_key_kst") or "").strip()
-    last_whipsaw_dt = (
-        _minute_datetime(last_whipsaw_key, "Asia/Seoul")
-        if last_whipsaw_key else None
-    )
-    last_whipsaw_ts = last_whipsaw_dt.timestamp() if last_whipsaw_dt else 0.0
-    wait_until_ts = float(current.get("wait_until_ts", 0.0) or 0.0)
-    wait_stage = max(0, int(current.get("wait_stage", 0) or 0))
-    stable_since_whipsaw = bool(
-        last_whipsaw_ts > 0
-        and current_ts >= last_whipsaw_ts + base_wait
-    )
 
-    # A full first-stage interval without another completed direction change
-    # means the market has normalized. Drop the escalated stage and allow the
-    # next whipsaw to begin at stage one.
-    if stable_since_whipsaw and wait_stage > 1:
-        current["wait_stage"] = 0
-        current["consecutive_whipsaw_count"] = 0
-        current["wait_seconds"] = 0
-        current["wait_until_ts"] = 0.0
-        wait_stage = 0
-        wait_until_ts = 0.0
-    elif wait_stage > 0 and wait_until_ts > 0 and current_ts >= wait_until_ts:
-        current["wait_stage"] = 0
-        current["consecutive_whipsaw_count"] = 0
-        current["wait_seconds"] = 0
-        current["wait_until_ts"] = 0.0
-        wait_stage = 0
-        wait_until_ts = 0.0
+    try:
+        cooldown_until_ts = float(current.get("cooldown_until_ts", 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        cooldown_until_ts = 0.0
+    if cooldown_until_ts > 0 and current_ts >= cooldown_until_ts:
+        current["cooldown_until_ts"] = 0.0
+        current["cooldown_stage"] = 0
+        current["cooldown_duration_minutes"] = 0
+        cooldown_until_ts = 0.0
+
+    last_cycle_key = str(
+        current.get("last_completed_whipsaw_time_key_kst") or ""
+    ).strip()
+    last_cycle_dt = (
+        _minute_datetime(last_cycle_key, "Asia/Seoul")
+        if last_cycle_key else None
+    )
+    if last_cycle_dt is not None:
+        last_cycle_age = (current_dt - last_cycle_dt).total_seconds() / 60.0
+        if last_cycle_age > window:
+            current["consecutive_whipsaw_cycles"] = 0
+
+    pending_key = str(current.get("pending_flip_time_key_kst") or "").strip()
+    pending_dt = (
+        _minute_datetime(pending_key, "Asia/Seoul")
+        if pending_key else None
+    )
+    pending_from = _direction(current.get("pending_flip_from"))
+    pending_to = _direction(current.get("pending_flip_to"))
+    if pending_dt is not None:
+        pending_age = (current_dt - pending_dt).total_seconds() / 60.0
+        if pending_age < 0 or pending_age > window:
+            pending_dt = None
+            pending_from = "NEUTRAL"
+            pending_to = "NEUTRAL"
+            current["pending_flip_from"] = ""
+            current["pending_flip_to"] = ""
+            current["pending_flip_bar_key"] = ""
+            current["pending_flip_time_key_kst"] = ""
 
     if not direction_changed:
-        # The helper is called for each completed bar. Repeated polling of the
-        # same bar does not alter the cooldown state.
-        if (
-            key
-            and key != str(current.get("last_processed_flip_bar_key") or "")
-            and key != str(current.get("last_stable_bar_key") or "")
-            and target in _DIRECTIONS
-            and target == _direction(current.get("last_direction"))
-        ):
-            current["last_stable_bar_key"] = key
         return current
 
     previous = _direction(previous_direction)
+    target = _direction(direction)
     if (
         previous not in _DIRECTIONS
         or target not in _DIRECTIONS
@@ -2488,132 +2491,152 @@ def update_ema_whipsaw_state(
     recent = current.get("recent_flip_events")
     if not isinstance(recent, list):
         recent = []
-
-    # Migrate the previous two-field state once, preserving an in-progress
-    # quick recovery if this module is updated without restarting the process.
-    if not recent and current.get("first_flip_bar_key"):
-        first = {
-            "bar_key": str(current.get("first_flip_bar_key") or ""),
-            "from": _direction(current.get("first_flip_from")),
-            "to": _direction(current.get("first_flip_to")),
-        }
-        if first["from"] in _DIRECTIONS and first["to"] in _DIRECTIONS:
-            recent.append(first)
-        if current.get("quick_recovery_seen") and current.get("recovery_bar_key"):
-            recent.append({
-                "bar_key": str(current.get("recovery_bar_key") or ""),
-                "from": first["to"],
-                "to": _direction(current.get("recovery_direction")),
-            })
-
-    kept = []
+    kept_flips = []
     for event in recent:
         if not isinstance(event, dict):
             continue
-        stored_kst_key = str(event.get("time_key_kst") or "").strip()
+        event_key_kst = str(event.get("time_key_kst") or "").strip()
         event_dt = (
-            _minute_datetime(stored_kst_key, "Asia/Seoul")
-            if stored_kst_key else
+            _minute_datetime(event_key_kst, "Asia/Seoul")
+            if event_key_kst else
             _minute_datetime(event.get("bar_key"), source_timezone)
         )
         if event_dt is None:
             continue
         elapsed = (current_dt - event_dt).total_seconds() / 60.0
         if 0 <= elapsed <= window:
-            kept.append({
+            kept_flips.append({
                 "bar_key": str(event.get("bar_key") or ""),
                 "time_key_kst": event_dt.strftime("%Y%m%d%H%M"),
                 "from": _direction(event.get("from")),
                 "to": _direction(event.get("to")),
             })
-
-    kept.append({
+    kept_flips.append({
         "bar_key": key,
         "time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
         "from": previous,
         "to": target,
     })
-    current["recent_flip_events"] = kept
+
+    current["recent_flip_events"] = kept_flips
+    current["flip_count_10m"] = len(kept_flips)
     current["last_processed_flip_bar_key"] = key
-    current["last_stable_bar_key"] = ""
     current["last_direction"] = target
-    current["flip_count_10m"] = len(kept)
-    # The first direction change establishes a baseline. Every subsequent
-    # change in the active rolling sequence is one rapid reversal/whipsaw.
-    current["whipsaw_count_10m"] = max(0, len(kept) - 1)
-    first = kept[0]
-    current["first_flip_from"] = first["from"]
-    current["first_flip_to"] = first["to"]
-    current["first_flip_bar_key"] = first["bar_key"]
 
-    current["quick_recovery_seen"] = len(kept) >= 2
-    if len(kept) >= 2:
-        second_dt = _minute_datetime(kept[1]["time_key_kst"], "Asia/Seoul")
-        first_dt = _minute_datetime(kept[0]["time_key_kst"], "Asia/Seoul")
-        current["recovery_direction"] = kept[1]["to"]
-        current["recovery_bar_key"] = kept[1]["bar_key"]
-        current["recovery_elapsed_minutes"] = (
-            int((second_dt - first_dt).total_seconds() // 60)
-            if first_dt is not None and second_dt is not None else None
-        )
-    else:
-        current["recovery_direction"] = ""
-        current["recovery_bar_key"] = ""
-        current["recovery_elapsed_minutes"] = None
-
-    if len(kept) >= 2:
-        # Escalate only if the previous whipsaw wait is still active and the
-        # first-stage normalization interval has not elapsed.
-        previous_wait_active = bool(
-            wait_stage > 0
-            and wait_until_ts > current_ts
-            and last_whipsaw_ts > 0
-            and current_ts < last_whipsaw_ts + base_wait
-        )
-        if previous_wait_active:
-            consecutive = min(
-                stage_limit,
-                max(1, int(current.get("consecutive_whipsaw_count", wait_stage) or 0) + 1),
-            )
-        else:
-            consecutive = 1
-
-        stage = min(stage_limit, consecutive)
-        wait_seconds = min(86400, base_wait * (2 ** (stage - 1)))
-        wait_until = current_dt + timedelta(seconds=wait_seconds)
-        current.update({
-            "consecutive_whipsaw_count": stage,
-            "wait_stage": stage,
-            "wait_seconds": wait_seconds,
-            "wait_until_ts": wait_until.timestamp(),
-            "last_whipsaw_time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
-        })
-
-        if stage >= stage_limit:
-            current.update({
-                "shutdown": True,
-                "shutdown_bar_key": key,
-                "shutdown_reason": (
-                    f"연속 휩소 {stage}/{stage_limit}단계 "
-                    f"(최근 {window}분 내 방향 전환 {len(kept)}회)"
-                ),
-                "shutdown_alerted": False,
-                "shutdown_action_done": False,
+    recent_cycles = current.get("recent_whipsaw_cycles")
+    if not isinstance(recent_cycles, list):
+        recent_cycles = []
+    kept_cycles = []
+    for cycle in recent_cycles:
+        if not isinstance(cycle, dict):
+            continue
+        cycle_key = str(cycle.get("time_key_kst") or "").strip()
+        cycle_dt = _minute_datetime(cycle_key, "Asia/Seoul") if cycle_key else None
+        if cycle_dt is None:
+            continue
+        elapsed = (current_dt - cycle_dt).total_seconds() / 60.0
+        if 0 <= elapsed <= window:
+            kept_cycles.append({
+                "bar_key": str(cycle.get("bar_key") or ""),
+                "time_key_kst": cycle_dt.strftime("%Y%m%d%H%M"),
             })
-    else:
-        # This flip is not a rapid reversal. It breaks the old chain; any
-        # still-active wait is retained only at the first-stage duration.
-        current["consecutive_whipsaw_count"] = 0
-        if wait_stage > 1:
-            current["wait_stage"] = 1
-            current["wait_seconds"] = base_wait
-            current["wait_until_ts"] = (
-                last_whipsaw_ts + base_wait if last_whipsaw_ts else 0.0
+    if not kept_cycles and len(kept_flips) >= 2:
+        for index in range(1, len(kept_flips), 2):
+            cycle_event = kept_flips[index]
+            kept_cycles.append({
+                "bar_key": cycle_event["bar_key"],
+                "time_key_kst": cycle_event["time_key_kst"],
+            })
+    current["recent_whipsaw_cycles"] = kept_cycles
+
+    # Preserve the first unpaired flip as a pending half-cycle. A second flip
+    # completes the round-trip only when it returns to the starting direction.
+    if pending_dt is None and len(kept_flips) % 2 == 1:
+        last_flip = kept_flips[-1]
+        pending_from = last_flip["from"]
+        pending_to = last_flip["to"]
+        pending_dt = _minute_datetime(last_flip["time_key_kst"], "Asia/Seoul")
+        current["pending_flip_from"] = pending_from
+        current["pending_flip_to"] = pending_to
+        current["pending_flip_bar_key"] = last_flip["bar_key"]
+        current["pending_flip_time_key_kst"] = last_flip["time_key_kst"]
+
+    completed_cycle = bool(
+        pending_dt is not None
+        and pending_from in _DIRECTIONS
+        and pending_to in _DIRECTIONS
+        and previous == pending_to
+        and target == pending_from
+        and 0 <= (current_dt - pending_dt).total_seconds() / 60.0 <= window
+    )
+
+    if completed_cycle:
+        cycle_elapsed = int((current_dt - pending_dt).total_seconds() // 60)
+        gap_from_last_cycle = (
+            (current_dt - last_cycle_dt).total_seconds() / 60.0
+            if last_cycle_dt is not None else None
+        )
+        if gap_from_last_cycle is not None and 0 <= gap_from_last_cycle <= window:
+            prior_cycles = int(
+                current.get("consecutive_whipsaw_cycles", len(kept_cycles)) or 0
             )
-        elif wait_stage <= 0:
-            current["wait_stage"] = 0
-            current["wait_seconds"] = 0
-            current["wait_until_ts"] = 0.0
+            consecutive_cycles = prior_cycles + 1
+        else:
+            consecutive_cycles = 1
+
+        # First and second completed round-trips both wait one recovery window.
+        # Starting at cycle three, each further consecutive cycle doubles it.
+        stage = min(stage_limit, consecutive_cycles)
+        multiplier = 1 if stage <= 2 else 2 ** (stage - 2)
+        wait_minutes = window * multiplier
+        current["cooldown_until_ts"] = current_ts + float(wait_minutes * 60)
+        current["cooldown_stage"] = stage
+        current["cooldown_duration_minutes"] = wait_minutes
+        current["consecutive_whipsaw_cycles"] = stage
+        current["last_completed_whipsaw_time_key_kst"] = (
+            current_dt.strftime("%Y%m%d%H%M")
+        )
+
+        kept_cycles.append({
+            "bar_key": key,
+            "time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
+        })
+        current["recent_whipsaw_cycles"] = kept_cycles
+        current["whipsaw_count_10m"] = len(kept_cycles)
+        current["quick_recovery_seen"] = True
+        current["first_flip_from"] = pending_from
+        current["first_flip_to"] = pending_to
+        current["first_flip_bar_key"] = str(
+            current.get("pending_flip_bar_key") or ""
+        )
+        current["recovery_direction"] = target
+        current["recovery_bar_key"] = key
+        current["recovery_elapsed_minutes"] = cycle_elapsed
+
+        current["pending_flip_from"] = ""
+        current["pending_flip_to"] = ""
+        current["pending_flip_bar_key"] = ""
+        current["pending_flip_time_key_kst"] = ""
+    else:
+        # A first leg is not itself a whipsaw. If a stale pending leg was
+        # present, this new completed-bar flip becomes the new first leg.
+        if not (
+            pending_dt is not None
+            and pending_from in _DIRECTIONS
+            and pending_to in _DIRECTIONS
+            and previous == pending_to
+            and target == pending_from
+        ):
+            current["pending_flip_from"] = previous
+            current["pending_flip_to"] = target
+            current["pending_flip_bar_key"] = key
+            current["pending_flip_time_key_kst"] = current_dt.strftime("%Y%m%d%H%M")
+        current["whipsaw_count_10m"] = len(kept_cycles)
+        current["quick_recovery_seen"] = bool(kept_cycles)
+        if not kept_cycles:
+            current["recovery_direction"] = ""
+            current["recovery_bar_key"] = ""
+            current["recovery_elapsed_minutes"] = None
 
     return current
 
