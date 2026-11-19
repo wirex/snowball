@@ -51,7 +51,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('MAIN_SIGNAL_SOURCE != "EMA520"', self.source)
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
-        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING40_STRUCTURE_40_BOS_CHOCH_OBSERVATION"', self.source)
+        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"', self.source)
         self.assertIn("allow_structural_direction=False", self.source)
         version_line = next(
             line for line in self.source.splitlines()
