@@ -1353,163 +1353,96 @@ class TestEma520GapFilter(unittest.TestCase):
 
 
 class TestEmaWhipsawGuard(unittest.TestCase):
-    def test_one_quick_round_trip_starts_first_stage_wait(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=180, max_stages=10,
+    def _flip(self, state, previous, direction, bar_key, **kwargs):
+        return update_ema_whipsaw_state(
+            state, "20261110", previous, direction, True, bar_key, 10, **kwargs
         )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100901", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
+
+    def _round_trip(self, state, start_minute, **kwargs):
+        minute = int(start_minute)
+        first_key = f"2026111009{minute:02d}"
+        second_key = f"2026111009{minute + 1:02d}"
+        state = self._flip(state, "BULLISH", "BEARISH", first_key, **kwargs)
+        return self._flip(state, "BEARISH", "BULLISH", second_key, **kwargs)
+
+    def test_one_quick_round_trip_starts_first_stage_ten_minute_wait(self):
+        state = self._round_trip({}, 0, max_daily_trades=10)
         self.assertTrue(state["quick_recovery_seen"])
+        self.assertEqual(state["flip_count_10m"], 2)
         self.assertEqual(state["whipsaw_count_10m"], 1)
-        self.assertEqual(state["wait_stage"], 1)
-        self.assertEqual(state["wait_seconds"], 180)
+        self.assertEqual(state["cooldown_stage"], 1)
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
+        self.assertGreater(state["cooldown_until_ts"], 0)
         self.assertFalse(state["shutdown"])
 
-    def test_consecutive_whipsaws_double_wait_exponentially(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100901", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 1)
-        self.assertEqual(state["wait_seconds"], 180)
-
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BULLISH", "BEARISH", True, "202611100902", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 2)
-        self.assertEqual(state["wait_seconds"], 360)
+    def test_first_and_second_consecutive_round_trips_both_wait_ten_minutes(self):
+        state = self._round_trip({}, 0, max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
         self.assertEqual(state["whipsaw_count_10m"], 2)
+        self.assertEqual(state["cooldown_stage"], 2)
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
         self.assertFalse(state["shutdown"])
 
-    def test_normalization_returns_to_first_stage_after_two_whipsaws(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=300, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100901", 10,
-            base_wait_seconds=300, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BULLISH", "BEARISH", True, "202611100902", 10,
-            base_wait_seconds=300, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 2)
-        self.assertEqual(state["wait_seconds"], 600)
+    def test_third_and_fourth_consecutive_round_trips_escalate_exponentially(self):
+        state = self._round_trip({}, 0, max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100904", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100905", max_daily_trades=10)
+        self.assertEqual(state["cooldown_stage"], 3)
+        self.assertEqual(state["cooldown_duration_minutes"], 20)
 
-        # No new direction change for the base-wait interval breaks the chain.
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BEARISH", False, "202611100907", 10,
-            base_wait_seconds=300, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 0)
-        self.assertEqual(state["wait_seconds"], 0)
-        self.assertEqual(state["consecutive_whipsaw_count"], 0)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100906", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100907", max_daily_trades=10)
+        self.assertEqual(state["cooldown_stage"], 4)
+        self.assertEqual(state["cooldown_duration_minutes"], 40)
 
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100908", 10,
-            base_wait_seconds=300, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 1)
-        self.assertEqual(state["wait_seconds"], 300)
+    def test_a_gap_longer_than_recovery_window_restarts_at_first_stage(self):
+        state = self._round_trip({}, 0, max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100912", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100913", max_daily_trades=10)
+        self.assertEqual(state["whipsaw_count_10m"], 1)
+        self.assertEqual(state["cooldown_stage"], 1)
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
 
-    def test_nonconsecutive_whipsaw_restarts_at_first_stage(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100901", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BULLISH", "BEARISH", True, "202611100905", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        self.assertEqual(state["wait_stage"], 1)
-        self.assertEqual(state["wait_seconds"], 180)
+    def test_max_daily_trades_caps_exponential_stage(self):
+        state = self._round_trip({}, 0, max_daily_trades=3)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=3)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=3)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100904", max_daily_trades=3)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100905", max_daily_trades=3)
+        self.assertEqual(state["cooldown_stage"], 3)
+        self.assertEqual(state["cooldown_duration_minutes"], 20)
+
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100906", max_daily_trades=3)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100907", max_daily_trades=3)
+        self.assertEqual(state["cooldown_stage"], 3)
+        self.assertEqual(state["cooldown_duration_minutes"], 20)
         self.assertFalse(state["shutdown"])
 
-    def test_max_stages_comes_from_max_daily_trades_not_fixed_three(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=180, max_stages=2,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100901", 10,
-            base_wait_seconds=180, max_stages=2,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BULLISH", "BEARISH", True, "202611100902", 10,
-            base_wait_seconds=180, max_stages=2,
-        )
-        self.assertTrue(state["shutdown"])
-        self.assertEqual(state["wait_stage"], 2)
-        self.assertEqual(state["consecutive_whipsaw_count"], 2)
-        self.assertEqual(state["shutdown_bar_key"], "202611100902")
-
-    def test_first_flip_expires_before_second_whipsaw_is_completed(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100904", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        state = update_ema_whipsaw_state(
-            state, "20261110", "BULLISH", "BEARISH", True, "202611101011", 10,
-            base_wait_seconds=180, max_stages=10,
-        )
-        self.assertFalse(state["shutdown"])
+    def test_an_unpaired_flip_expiring_before_the_return_does_not_count(self):
+        state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100911", max_daily_trades=10)
         self.assertEqual(state["flip_count_10m"], 1)
         self.assertEqual(state["whipsaw_count_10m"], 0)
-        self.assertEqual(state["wait_stage"], 0)
+        self.assertEqual(state["cooldown_stage"], 0)
+        self.assertFalse(state["quick_recovery_seen"])
 
-    def test_new_york_whipsaw_window_uses_kst_elapsed_minutes_across_midnight(self):
+    def test_new_york_whipsaw_window_uses_kst_across_midnight(self):
         state = update_ema_whipsaw_state(
-            {},
-            "20261113",
-            "BULLISH",
-            "BEARISH",
-            True,
-            "202611131059",
-            10,
-            source_timezone="America/New_York",
-            base_wait_seconds=600,
-            max_stages=10,
+            {}, "20261113", "BULLISH", "BEARISH", True, "202611131059", 10,
+            source_timezone="America/New_York", max_daily_trades=10,
         )
         state = update_ema_whipsaw_state(
-            state,
-            "20261113",
-            "BEARISH",
-            "BULLISH",
-            True,
-            "202611131105",
-            10,
-            source_timezone="America/New_York",
-            base_wait_seconds=600,
-            max_stages=10,
+            state, "20261113", "BEARISH", "BULLISH", True, "202611131105", 10,
+            source_timezone="America/New_York", max_daily_trades=10,
         )
         self.assertTrue(state["quick_recovery_seen"])
         self.assertEqual(state["recovery_elapsed_minutes"], 6)
-        self.assertEqual(
-            state["recent_flip_events"][0]["time_key_kst"],
-            "202611140059",
-        )
-        self.assertEqual(
-            state["recent_flip_events"][1]["time_key_kst"],
-            "202611140105",
-        )
-        self.assertEqual(state["wait_stage"], 1)
+        self.assertEqual(state["recent_flip_events"][0]["time_key_kst"], "202611140059")
+        self.assertEqual(state["recent_flip_events"][1]["time_key_kst"], "202611140105")
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
 
     def test_session_rollover_clears_guard(self):
         state = {
@@ -1522,17 +1455,14 @@ class TestEmaWhipsawGuard(unittest.TestCase):
         )
         self.assertFalse(reset["shutdown"])
         self.assertEqual(reset["recent_flip_events"], [])
-        self.assertEqual(reset["wait_stage"], 0)
+        self.assertEqual(reset["cooldown_stage"], 0)
+        self.assertEqual(reset["cooldown_until_ts"], 0.0)
 
     def test_duplicate_bar_is_not_counted_twice(self):
-        state = update_ema_whipsaw_state(
-            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10
-        )
-        replay = update_ema_whipsaw_state(
-            state, "20261110", "BEARISH", "BULLISH", True, "202611100900", 10
-        )
+        state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
+        replay = self._flip(state, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
         self.assertEqual(replay["flip_count_10m"], 1)
-        self.assertFalse(replay["shutdown"])
+        self.assertEqual(replay["whipsaw_count_10m"], 0)
 
 class TestBullishDeadCrossWatch(unittest.TestCase):
     def _start(self, **overrides):
