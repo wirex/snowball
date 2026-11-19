@@ -472,7 +472,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.12"
+VERSION = "11.19.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4749,9 +4749,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             )
         sheet_trend_direction = _explicit_event_direction
 
-    # 11.10.10: C열 MARKET_TYPE은 각 행의 메시지 종류/판정 엔진을 표시한다.
-    # 최종 방향 행은 EMA5/EMA20으로 분류하고, BOS/CHoCH는 구조 관리 근거로만 남긴다.
-    # SWING_BOS_5M은 최종 방향 엔진 라벨로 사용하지 않는다.
+    # 11.19.13: The confirmed direction source is the ordered 30 x 5m BOS structure.
+    # Keep the sheet label aligned with the actual direction authority; EMA5/EMA20 remain diagnostics.
     def _sheet_market_type_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -4784,10 +4783,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
-            return "EMA520_CROSS_1M"
+            return "SWING30_BOS_5M"
 
-        # 매매 알림은 명시된 EMA 진입/청산 이벤트를 우선한다.
-        # 구형 BOS 표기는 최종 방향 권한 엔진으로 분류하지 않는다.
+        # 매매 알림에 명시된 전용 진입 전략은 우선 보존한다.
+        # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.
         entry_match = re.search(
             r"진입\s*신호\s*엔진\s*:\s*([^\n|]+)",
             text,
@@ -4802,12 +4801,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
                 if "BOS" in entry_label:
-                    return "EMA520_CROSS_1M"
+                    return "SWING30_BOS_5M"
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 최종 방향 행은 EMA5/EMA20을 단일 방향 엔진으로 기록한다.
-        # 구형 메시지에 남은 BOS 문구는 구조 관리 근거일 뿐이다.
+        # 확정 방향/시작 방향 행은 30 x 5분봉 BOS 최종 방향 엔진으로 기록한다.
         if (
             is_direction_row
             or is_start_direction_row
@@ -4815,11 +4813,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
         ):
-            return "EMA520_CROSS_1M"
+            return "SWING30_BOS_5M"
 
-        # 별도 진입 엔진명이 없는 매매 행도 EMA 방향 엔진으로 분류한다.
+        # 별도 진입 엔진명이 없는 매매 행도 실제 최종 방향 엔진으로 분류한다.
         if is_trade_signal_row and MAIN_SIGNAL_SOURCE == "EMA520":
-            return "EMA520_CROSS_1M"
+            return "SWING30_BOS_5M"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
             return "SOX_TREND_PULLBACK"
