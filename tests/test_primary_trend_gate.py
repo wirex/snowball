@@ -124,6 +124,21 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         self.assertIn('_primary_trend_states.pop(mode, None)', reset)
         self.assertIn('_primary_trend_map[mode] = dict(_saved_primary_trend)', restore)
 
+    def test_whipsaw_cooldown_blocks_automatic_buy_and_survives_restart(self):
+        execute = self.functions["execute_order"]
+        save = self.functions["save_engine_state"]
+        restore = self.functions["apply_saved_engine_state"]
+        self.assertIn('_EMA520_WHIPSAW_GUARD_STATE', execute)
+        self.assertIn('cooldown_until_ts', execute)
+        self.assertIn('side == "BUY" and not is_manual', execute)
+        self.assertIn('"EMA520_WHIPSAW_GUARD_STATE": dict(', save)
+        self.assertIn('saved.get("EMA520_WHIPSAW_GUARD_STATE")', restore)
+        self.assertIn('str(_saved_whipsaw_state.get("session_date") or "").strip() == today', restore)
+
+    def test_whipsaw_state_uses_max_daily_trades_for_exponential_cap(self):
+        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)', self.source)
+        self.assertIn('EMA520_WHIPSAW_COOLDOWN_REMAINING_MINUTES', self.source)
+
     def test_previous_30_minute_raw_ema_hold_is_disabled(self):
         self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 0', self.source)
 
