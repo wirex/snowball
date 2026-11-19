@@ -439,9 +439,7 @@ def evaluate_swing_entry_observation(
                 if item["low"] <= upper and item["high"] >= lower
             ]
             current = clean[-1]
-            current_in_zone = (
-                current["low"] <= upper and current["high"] >= lower
-            )
+            current_in_zone = lower <= current["close"] <= upper
             if current_in_zone:
                 fvg_status = "IN_ZONE"
             elif touches:
