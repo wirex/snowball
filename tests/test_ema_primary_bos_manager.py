@@ -565,13 +565,13 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertNotIn("180봉 주 추세=최종 ETF 선택", text)
 
 
-    def test_swing20_final_authority_is_reported_and_ema_fast_is_not_presented_as_a_signal(self):
+    def test_swing40_final_authority_is_reported_and_ema_fast_is_not_presented_as_a_signal(self):
         lines = build_ema_telegram_evidence(
             {
-                "SWING20_FINAL_AUTHORITY": True,
-                "SWING20_HIGH_RELATION": "LH",
-                "SWING20_LOW_RELATION": "LL",
-                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING20_STRUCTURE_20",
+                "SWING40_FINAL_AUTHORITY": True,
+                "SWING40_HIGH_RELATION": "LH",
+                "SWING40_LOW_RELATION": "LL",
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING40_STRUCTURE_40",
                 "EMA520_PENDING_DIRECTION": "BULLISH",
                 "EMA520_PENDING_COUNT": 1,
                 "EMA520_REQUIRED_CONFIRM_BARS": 3,
@@ -582,7 +582,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             "BEARISH",
         )
         rendered = "\\n".join(lines)
-        self.assertIn("방향 확정 근거: 최근 20개 완료 1분봉 하락 구조(LH·LL)", rendered)
+        self.assertIn("방향 확정 근거: 최근 40개 완료 1분봉 하락 구조(LH·LL)", rendered)
         self.assertIn("고점=LH | 저점=LL", rendered)
         self.assertNotIn("EMA5/EMA20 데드크로스", rendered)
         self.assertNotIn("FAST 승인", rendered)
