@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.11
+# Version: 11.19.14
 # 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
@@ -472,7 +472,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.13"
+VERSION = "11.19.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4749,9 +4749,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             )
         sheet_trend_direction = _explicit_event_direction
 
-    # 11.19.13: The confirmed direction source is the ordered 30 x 5m BOS structure.
+    # 11.19.14: Store the final direction algorithm under an explicit Google Sheets column name.
     # Keep the sheet label aligned with the actual direction authority; EMA5/EMA20 remain diagnostics.
-    def _sheet_market_type_for_message(message):
+    def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
         upper = text.upper()
 
@@ -4783,7 +4783,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
-            return "SWING30_BOS_5M"
+            return "SWING30_STRUCTURE_30"
 
         # 매매 알림에 명시된 전용 진입 전략은 우선 보존한다.
         # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.
@@ -4801,12 +4801,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
                 if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M") or "BOS" in entry_label:
-                    return "SWING30_BOS_5M"
+                    return "SWING30_STRUCTURE_30"
                 if entry_label == "EMA520_CROSS_1M" and (
                     is_trade_signal_row or is_direction_row
                     or is_start_direction_row or is_final_direction_row
                 ):
-                    return "SWING30_BOS_5M"
+                    return "SWING30_STRUCTURE_30"
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
@@ -4818,11 +4818,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
         ):
-            return "SWING30_BOS_5M"
+            return "SWING30_STRUCTURE_30"
 
         # 별도 진입 엔진명이 없는 매매 행도 실제 최종 방향 엔진으로 분류한다.
         if is_trade_signal_row:
-            return "SWING30_BOS_5M"
+            return "SWING30_STRUCTURE_30"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
             return "SOX_TREND_PULLBACK"
@@ -4836,7 +4836,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         # 분류 근거가 없는 행도 전역 기본 엔진값을 복사하지 않는다.
         return "SYSTEM_EVENT"
 
-    sheet_market_type = _sheet_market_type_for_message(log_msg)
+    sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)
 
     try:
         ttl = float(
@@ -4874,7 +4874,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
     def _worker(
         time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl,
-        event_trend_direction, event_market_type,
+        event_trend_direction, event_direction_algorithm,
     ):
         inserted = False
         try:
@@ -4894,14 +4894,32 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 # BULLISH와 BEARISH가 동시에 발생한 것처럼 보일 수 있다.
                 # 헤더의 폭만 참고하고, 각 이벤트는 독립된 새 행으로 기록한다.
                 header_values = sheet.row_values(1) or []
+                # TRADING C열은 시장 종류가 아니라 방향 결정 알고리즘/이벤트 분류다.
+                # 기존 시트의 MARKET_TYPE 제목만 최초 기록 시 자동으로 새 이름으로 바꾼다.
+                if (
+                    len(header_values) >= 3
+                    and str(header_values[2] or "").strip().upper() == "MARKET_TYPE"
+                ):
+                    try:
+                        sheet.update_cell(1, 3, "DIRECTION_ALGORITHM")
+                        header_values[2] = "DIRECTION_ALGORITHM"
+                        log_to_file(
+                            "✅ [TRADING_SHEET] C열 제목 변경: "
+                            "MARKET_TYPE → DIRECTION_ALGORITHM"
+                        )
+                    except Exception as header_rename_error:
+                        log_to_file(
+                            "⚠️ [TRADING_SHEET] C열 제목 변경 실패: "
+                            f"{header_rename_error}"
+                        )
                 max_len = max(target_col_idx, len(header_values), 14)
                 new_row_data = [""] * max_len
 
                 new_row_data[0] = str(time_stamp)
                 # B열 = 이벤트 발생 시점의 Quant 추세 방향 (비동기 실행 중 값 변경 방지)
                 new_row_data[1] = event_trend_direction
-                # C열 = 이벤트 발생 시점의 실제 적용 엔진/시장 타입
-                new_row_data[2] = event_market_type
+                # C열 = 이벤트 발생 시점의 방향 알고리즘/이벤트 분류
+                new_row_data[2] = event_direction_algorithm
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
@@ -4948,7 +4966,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         target=_worker,
         args=(
             now_str, c_idx, log_msg, dedup_key, ttl,
-            sheet_trend_direction, sheet_market_type,
+            sheet_trend_direction, sheet_direction_algorithm,
         ),
         daemon=True,
     ).start()
