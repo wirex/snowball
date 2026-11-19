@@ -28,7 +28,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_buy_signal_row =", self.sheet_logger)
         self.assertIn("is_trade_signal_row =", self.sheet_logger)
 
-    def test_direction_rows_use_swing30_bos_market_type(self):
+    def test_direction_rows_use_swing30_structure_algorithm(self):
         self.assertRegex(
             self.sheet_logger,
             'if is_buy_signal_row:\n            return "SWING30_BOS_5M"',
@@ -40,14 +40,20 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             'if "SOX TREND PULLBACK" in upper', direction_start
         )
         direction_classifier = self.sheet_logger[direction_start:direction_end]
-        self.assertIn('return "SWING30_BOS_5M"', direction_classifier)
+        self.assertIn('return "SWING30_STRUCTURE_30"', direction_classifier)
         self.assertNotIn('return "EMA520_CROSS_1M"', direction_classifier)
 
     def test_legacy_ema_engine_name_is_normalized_for_direction_rows(self):
         self.assertIn(
             'if entry_label == "EMA520_CROSS_1M" and (', self.sheet_logger
         )
-        self.assertIn('return "SWING30_BOS_5M"', self.sheet_logger)
+        self.assertIn('return "SWING30_STRUCTURE_30"', self.sheet_logger)
+
+    def test_trading_column_is_renamed_to_direction_algorithm_only(self):
+        self.assertIn('sheet.update_cell(1, 3, "DIRECTION_ALGORITHM")', self.sheet_logger)
+        self.assertIn('"MARKET_TYPE": "AUTO"', self.source)
+        self.assertIn('if "MARKET_TYPE" in row:', self.source)
+        self.assertIn('if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M")', self.sheet_logger)
 
     def test_order_and_choch_market_types_remain_separate(self):
         self.assertIn('return "ORDER_EXECUTION"', self.sheet_logger)

@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.13** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed 5-minute candles (a rolling 150-minute structure window) using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 5-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 5-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed 5-minute candles to its right; the BOS direction changes on the completed 5-minute close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.14** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed 5-minute candles (a rolling 150-minute structure window) using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 5-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 5-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed 5-minute candles to its right; the BOS direction changes on the completed 5-minute close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.13
+## Current Trading Engine — Version 11.19.14
 
 ### 30 x 5-minute Ordered Swing BOS Final Direction + 20 x 1-minute Early Watch + 5-minute Risk Management
 
@@ -65,11 +65,11 @@ When the confirmed 30-bar direction changes, the shared single-position executor
 
 ### Google Sheets TRADING history
 
-The TRADING tab records verified BUY/SELL fills, order lifecycle events, operational state, and confirmed final-direction decisions. Direction/startup/BUY SIGNAL rows and direction-based `[매매]` notices use `SWING30_BOS_5M`, matching the active 30 x 5-minute ordered BOS authority. Verified order requests, fills, and order-status rows remain `ORDER_EXECUTION`; 5-minute CHoCH observation rows remain `BOS_CHOCH_WATCH_5M`. EMA5/EMA20 diagnostics are not mislabeled as the final direction engine. Observation-only FVG, relative-volume, liquidity-sweep, and ATR records remain in the server log and do not create TRADING rows.
+The TRADING tab records verified BUY/SELL fills, order lifecycle events, operational state, and confirmed final-direction decisions. Column C is named `DIRECTION_ALGORITHM`; direction/startup/BUY SIGNAL rows and direction-based `[매매]` notices use `SWING30_STRUCTURE_30`, the actual final-direction source. On the next successful TRADING write, the server automatically renames the legacy C1 header `MARKET_TYPE` to `DIRECTION_ALGORITHM`. This is separate from `SETTING.MARKET_TYPE` (`AUTO/TREND/SIDEWAYS`), which remains unchanged. Verified order requests, fills, and order-status rows remain `ORDER_EXECUTION`; 5-minute CHoCH observation rows remain `BOS_CHOCH_WATCH_5M`. EMA5/EMA20 diagnostics are not mislabeled as the final direction engine. Observation-only FVG, relative-volume, liquidity-sweep, and ATR records remain in the server log and do not create TRADING rows. Historical values are not rewritten; new direction rows use `SWING30_STRUCTURE_30`.
 
 ## Current Version
 
-**11.19.13**
+**11.19.14**
 
 ### 30-bar ordered swing BOS final direction — Version 11.19.09
 
