@@ -87,6 +87,23 @@ class TestOneHourStructureContext(unittest.TestCase):
         self.assertEqual(result["status"], "INSUFFICIENT")
         self.assertEqual(result["completed_hour_bars"], 1)
 
+
+    def test_old_hourly_context_is_rejected_after_a_multi_hour_data_gap(self):
+        bars = _make_5m_bars([
+            (110, 100),
+            (112, 102),
+            (114, 104),
+            (116, 106),
+        ])
+        resumed = _make_5m_bars([(118, 108)])
+        for item in resumed:
+            stamp = datetime.strptime(item["bar_key"], "%Y%m%d%H%M") + timedelta(hours=3)
+            item["bar_key"] = stamp.strftime("%Y%m%d%H%M")
+        result = evaluate_one_hour_structure_context(bars + resumed)
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["status"], "INSUFFICIENT")
+        self.assertEqual(result["completed_hour_bars"], 0)
+
     def test_bos_alert_shows_hourly_countertrend_as_context_not_a_veto(self):
         result = {
             "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "SWING30_STRUCTURE_30",
