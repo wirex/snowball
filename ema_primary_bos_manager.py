@@ -1,4 +1,4 @@
-"""EMA-first direction policy and a rolling completed-bar whipsaw circuit breaker."""
+"""Ordered 30-bar swing BOS direction policy and completed-bar risk helpers."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
