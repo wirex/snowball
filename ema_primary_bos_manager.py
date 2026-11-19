@@ -344,7 +344,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
             structure_label = "BOS 미확정"
             setup_label = setup_type or "스윙 구조"
         lines.append(
-            f"• 방향 확정 근거: 최근 30봉 {structure_label} "
+            f"• 방향 확정 근거: 최근 30개 완료 5분봉 {structure_label} "
             f"| 고점={high_relation} | 저점={low_relation}"
         )
         if event and break_level is not None and current_close is not None:
