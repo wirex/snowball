@@ -360,6 +360,89 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
                     f"| 종가: {float(current_close):.4f} "
                     f"(직전 {float(previous_close):.4f})"
                 )
+
+            # TMGM's valid-BOS checklist, rendered as evidence for this confirmed event.
+            bullish = direction == "BULLISH"
+            interval = int(_number("SWING30_BAR_INTERVAL_MINUTES") or 5)
+            pivot_width = int(_number("SWING30_PIVOT_WIDTH") or 2)
+            tolerance = _number("SWING30_TOLERANCE_PCT")
+            if tolerance is None:
+                tolerance = 0.10
+            buffer_pct = _number("SWING30_BOS_BUFFER_PCT")
+            if buffer_pct is None:
+                buffer_pct = 0.03
+            threshold = (
+                float(break_level) * (1.0 + buffer_pct / 100.0)
+                if bullish else float(break_level) * (1.0 - buffer_pct / 100.0)
+            )
+            trend_sequence = (
+                "Higher Low 이후 저항 상향 돌파 → Higher High 확장"
+                if bullish else
+                "Lower High 이후 지지 하향 이탈 → Lower Low 확장"
+            )
+            break_label = "저항 상향 돌파" if bullish else "지지 하향 이탈"
+            setup_value_text = (
+                f"{setup_label} {float(setup_price):.4f} / 이전 피벗 {float(prior_pivot):.4f}"
+                if setup_price is not None and prior_pivot is not None
+                else f"{setup_label} 피벗 확인"
+            )
+            lines.append(f"① 지배 추세: {trend_sequence}")
+            lines.append(
+                f"② 유의미한 스윙: {setup_value_text} "
+                f"| 좌·우 각 {pivot_width}개 완료 {interval}분봉 확정 "
+                f"| 구조 차이 기준 {tolerance:.2f}%"
+            )
+            lines.append(
+                f"③ 돌파 대기선 통과: {break_label} "
+                f"| 기준선 {float(break_level):.4f} "
+                f"| 버퍼 적용 기준 {threshold:.4f}"
+            )
+            if previous_close is not None:
+                lines.append(
+                    f"④ 캔들 종가 확인: 직전 {float(previous_close):.4f} "
+                    f"→ 완료 {interval}분봉 종가 {float(current_close):.4f} "
+                    f"| 종가 기준 통과 (꼬리만 돌파는 제외)"
+                )
+
+            primary_context = str(result.get("PRIMARY_TREND_DIRECTION") or "UNKNOWN").upper()
+            ema20_context = str(result.get("EMA20_TREND_DIRECTION") or "UNKNOWN").upper()
+            primary_slope = _number("PRIMARY_TREND_SLOPE_PCT")
+            range_pct = _number("SWING30_WINDOW_RANGE_PCT")
+            range_atr = _number("SWING30_RANGE_ATR_MULTIPLE")
+            range_position = _number("SWING30_CLOSE_POSITION_PCT")
+            context_directions = [
+                item for item in (primary_context, ema20_context)
+                if item in _DIRECTIONS
+            ]
+            if len(context_directions) == 2 and all(item == direction for item in context_directions):
+                context_relation = "180봉·EMA20 방향 일치"
+            elif any(item != direction for item in context_directions):
+                context_relation = "장기/단기 맥락 일부 또는 전체 역행 주의"
+            elif context_directions:
+                context_relation = "맥락 일부만 확인"
+            else:
+                context_relation = "추세 맥락 미확인"
+            context_parts = [
+                f"180봉={primary_context}",
+                f"EMA20={ema20_context}",
+                context_relation,
+            ]
+            if primary_slope is not None:
+                context_parts.append(f"180봉 기울기 {_pct(primary_slope)}")
+            if range_pct is not None:
+                context_parts.append(f"30×5분 고저폭 {range_pct:.2f}%")
+            if range_atr is not None:
+                context_parts.append(f"범위/ATR14 {range_atr:.1f}배")
+            if range_position is not None:
+                context_parts.append(f"범위 내 종가 위치 {range_position:.0f}%")
+            lines.append(
+                "⑤ 시장 맥락: " + " | ".join(context_parts)
+                + " (박스권·과확장 참고값이며 BOS 확정을 자동 차단하지 않음)"
+            )
+            lines.append(
+                "• 추가 확인: 돌파선 재테스트는 아직 미확인 "
+                "(최초 BOS 확정의 필수 조건은 아님)"
+            )
         early_direction = _direction(result.get("SWING20_EARLY_STRUCTURE_DIRECTION"))
         if early_direction in _DIRECTIONS and direction in _DIRECTIONS and early_direction != direction:
             early_word = "상승" if early_direction == "BULLISH" else "하락"
@@ -1109,13 +1192,14 @@ def update_30bar_swing_structure_state(
     lookback_bars: object = 30, pivot_width: object = 2,
     tolerance_pct: object = 0.10, bos_buffer_pct: object = 0.03,
 ) -> dict:
-    """Confirm 1m direction only after an ordered swing setup breaks on close.
+    """Confirm final direction only after an ordered 5m swing setup breaks on close.
 
-    Bullish: prior swing low -> resistance -> Higher Low -> completed close
-    above that resistance.
-    Bearish: prior swing high -> support -> Lower High -> completed close
-    below that support. Pivots require pivot_width completed bars on the right;
-    a wick touch never confirms BOS.
+    Bullish: prior swing low -> resistance -> Higher Low -> completed 5m close
+    above that resistance. Bearish: prior swing high -> support -> Lower High ->
+    completed 5m close below that support. Each pivot has ``pivot_width`` completed
+    candles on both sides. A wick touch never confirms BOS.
+
+    The returned range/ATR values are context evidence only; they never gate BOS.
     """
     current = dict(state) if isinstance(state, dict) else {}
 
@@ -1182,6 +1266,49 @@ def update_30bar_swing_structure_state(
 
     if len(rows) >= 2:
         previous_close, current_close = rows[-2][2], rows[-1][2]
+
+    # TMGM checklist context: describe the whole 30x5m range and its recent
+    # volatility without imposing an untested range/extension veto on BOS.
+    window_high = max((row[0] for row in rows), default=None)
+    window_low = min((row[1] for row in rows), default=None)
+    window_range = (
+        window_high - window_low
+        if window_high is not None and window_low is not None
+        else None
+    )
+    window_range_pct = (
+        window_range / current_close * 100.0
+        if window_range is not None and current_close is not None and current_close > 0
+        else None
+    )
+    true_ranges = []
+    for row_index, (high_value, low_value, close_value) in enumerate(rows):
+        prior_close_value = rows[row_index - 1][2] if row_index > 0 else close_value
+        true_ranges.append(max(
+            high_value - low_value,
+            abs(high_value - prior_close_value),
+            abs(low_value - prior_close_value),
+        ))
+    atr_values = true_ranges[-14:]
+    atr14 = sum(atr_values) / len(atr_values) if len(atr_values) >= 14 else None
+    atr14_pct = (
+        atr14 / current_close * 100.0
+        if atr14 is not None and current_close is not None and current_close > 0
+        else None
+    )
+    range_atr_multiple = (
+        window_range / atr14
+        if window_range is not None and atr14 is not None and atr14 > 0
+        else None
+    )
+    close_position_pct = (
+        (current_close - window_low) / window_range * 100.0
+        if (
+            current_close is not None and window_low is not None
+            and window_range is not None and window_range > 0
+        )
+        else None
+    )
 
     if ready:
         high_values = [row[0] for row in rows]
@@ -1358,6 +1485,12 @@ def update_30bar_swing_structure_state(
         "current_close": current_close,
         "bos_event": bos_event,
         "bos_buffer_pct": buffer,
+        "window_high": window_high,
+        "window_low": window_low,
+        "window_range_pct": window_range_pct,
+        "atr14_pct": atr14_pct,
+        "range_atr_multiple": range_atr_multiple,
+        "close_position_pct": close_position_pct,
         "reason": reason,
         "lookback_bars": lookback,
         "pivot_width": width,
