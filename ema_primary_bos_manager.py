@@ -367,6 +367,20 @@ def evaluate_one_hour_structure_context(completed_5m_bars, *, tolerance_pct=0.10
             else:
                 break
 
+        # If fresh 5m data resumed more than one hour after the latest full
+        # hourly candle, the prior context is stale and must not be presented.
+        latest_source_hour = (
+            latest_5m_timestamp.replace(minute=0)
+            if latest_5m_timestamp is not None else None
+        )
+        latest_full_hour = hourly[-1]["timestamp"]
+        if (
+            latest_source_hour is not None
+            and (latest_source_hour - latest_full_hour).total_seconds()
+            not in (0.0, 3600.0)
+        ):
+            contiguous = []
+
     available = len(contiguous)
     base = {
         "timeframe": "1H",
