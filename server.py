@@ -814,9 +814,9 @@ LIVE_CONFIG = {
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
     "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
-    # 11.19.01: No fixed EMA hold; confirmed 30-bar swing structure is the final direction authority.
+    # 11.19.08: Final direction changes only after the ordered 30-bar BOS level is crossed on close.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
-    # Confirmed 30-bar swing structure is the final direction authority; 5m BOS is management-only.
+    # Ordered 30-bar 1m BOS is the final direction authority; 5m BOS is management-only.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
@@ -923,7 +923,7 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
-    # 11.19.03: 30-bar confirmed swing structure controls final direction; 20-bar is observation-only.
+    # 11.19.08: 30-bar ordered BOS controls final direction; 20-bar is observation-only.
     "SWING30_LOOKBACK_BARS": 30,
     "SWING30_PIVOT_WIDTH": 2,
     "SWING30_TOLERANCE_PCT": 0.10,
@@ -8718,7 +8718,7 @@ def _calculate_ema520_cross_1m(
     bos_df: pd.DataFrame = None,
     bos_source_symbol: str = None,
 ) -> dict:
-    """Unified KOR/USA EMA5/EMA20 crossover direction using completed one-minute bars."""
+    """Select KOR/USA final direction from ordered 30-bar BOS; EMA5/EMA20 is diagnostic."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
@@ -10094,7 +10094,7 @@ def _calculate_ema520_cross_1m(
             )
 
         # 11.19.04: Completed-5m symmetric 3-vote swing check is observation-only.
-        # The confirmed 30-bar 1m swing structure owns final direction; 5m votes
+        # The ordered 30-bar 1m BOS event owns final direction; 5m votes
         # only report disagreement and cannot delay, veto, or reverse the selected side.
         _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
         _bos_source = str(
@@ -10116,7 +10116,7 @@ def _calculate_ema520_cross_1m(
             and swing_vote_ready
             and swing_vote_direction != direction
         )
-        # 30-bar swing structure is the final-direction authority. 3-VOTE is diagnostic only.
+        # 30-bar ordered BOS is the final-direction authority. 3-VOTE is diagnostic only.
         swing_vote_blocked = False
         if swing_vote_conflict and new_bar:
             log_to_file(
@@ -10260,7 +10260,7 @@ def _calculate_ema520_cross_1m(
         _primary_regime_breakout = bool(_primary_result.get("switched", False))
         _primary_initial_selection = bool(_primary_result.get("initialized", False))
 
-        # 11.19.03: The confirmed 30-bar swing structure owns final direction.
+        # 11.19.08: The ordered 30-bar BOS close event owns final direction.
         # The faster 20-bar swing snapshot is observation-only and cannot trade or override it.
         _swing_high_col = next(
             (column for column in ("stck_hgpr", "high") if column in frame.columns),
@@ -10292,12 +10292,13 @@ def _calculate_ema520_cross_1m(
         )
         _swing20_early_direction = _dir(_swing20_early_result.get("structure_direction"))
 
-        # Migrate the prior saved final side so a restart requires the same two-bar reversal confirmation.
-        # Upgrade the previous 40-bar state without losing the active ETF side.
-        # The 30-bar structure starts its own fresh two-completed-bar reversal check.
+        # Migrate the prior saved side across the 40-bar to 30-bar BOS upgrade.
+        # Keep the active ETF side; future direction changes require a new ordered BOS close.
         _swing30_state_migrated = False
         if _dir(state.get("swing30_direction")) not in ("BULLISH", "BEARISH"):
             _legacy_saved_direction = _dir(state.get("swing40_direction"))
+            if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
+                _legacy_saved_direction = _dir(state.get("direction"))
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
                 _legacy_saved_direction = _dir(state.get("swing20_direction"))
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
@@ -10396,7 +10397,7 @@ def _calculate_ema520_cross_1m(
                 )
 
         # 11.19.01: 60-bar trend/price structure remains diagnostic only.
-        # The confirmed 30-bar swing high/low structure decides the final direction.
+        # The ordered 30-bar BOS close event decides the final direction.
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
@@ -10418,7 +10419,7 @@ def _calculate_ema520_cross_1m(
                 )
                 log_to_file(
                     f"🧭 [SWING30 STRUCTURE CONTEXT] {mode} "
-                    f"{previous_direction}→{direction} 30봉 스윙 방향 확정 "
+                    f"{previous_direction}→{direction} 30봉 BOS 방향 확정 "
                     f"| close={close_now:.4f} | {_structure_detail} "
                     f"| 60봉 구조는 참고 정보이며 30봉 방향을 덮어쓰지 않음"
                 )
@@ -21201,7 +21202,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.19.05: Confirmed 30-bar swing structure owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
+            # 11.19.08: Ordered 30-bar BOS owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -22415,7 +22416,7 @@ def data_thread():
                     else:
                         new_signal = "NEUTRAL"
                     reason = (
-                        f"30봉 스윙 고점·저점 방향={new_signal} | "
+                        f"30봉 BOS 방향={new_signal} | "
                         f"EMA5/EMA20 단기 참고 | "
                         f"BOS/CHoCH 관리 이벤트={quant_result.get('SWING_BOS_5M_REASON') or '5분 구조 확인 중'}"
                     )
@@ -22444,7 +22445,7 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.19.01: 20-bar swing high/low structure is the final-direction authority.
+            # 11.19.08: The ordered 30-bar swing BOS close is the final-direction authority.
             # 5m BOS/CHoCH stays an independent warning and risk-exit-only observer.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
@@ -22510,7 +22511,7 @@ def data_thread():
                 _final_direction_event_state.get("applied_event_source") or ""
             )
             if _applied_direction_event_source == "SWING30_STRUCTURE_30":
-                _direction_event_reason = "최근 30개 완료봉 스윙 고점·저점 구조 확정"
+                _direction_event_reason = "30봉 Higher Low/Lower High 이후 BOS 종가 돌파 확정"
             elif _applied_direction_event_source == "EMA520_CROSS":
                 _direction_event_reason = "새 완료 1분봉 EMA5/EMA20 교차"
             else:
@@ -22526,7 +22527,7 @@ def data_thread():
                 _ema_reason_parts
                 and (
                     _ema_reason_parts[0].startswith("EMA5/EMA20 1분 방향=")
-                    or _ema_reason_parts[0].startswith("30봉 스윙 고점·저점 방향=")
+                    or _ema_reason_parts[0].startswith("30봉 BOS 방향=")
                 )
             ):
                 _ema_reason_parts = _ema_reason_parts[1:]
