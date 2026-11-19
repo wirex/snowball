@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.08
+# Version: 11.19.09
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
@@ -471,7 +471,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.08"
+VERSION = "11.19.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -923,8 +923,9 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
-    # 11.19.08: 30-bar ordered BOS controls final direction; 20-bar is observation-only.
+    # 11.19.09: 30 completed 5m BOS candles control final direction; 20 one-minute bars are observation-only.
     "SWING30_LOOKBACK_BARS": 30,
+    "SWING30_BAR_INTERVAL_MINUTES": 5,
     "SWING30_PIVOT_WIDTH": 2,
     "SWING30_TOLERANCE_PCT": 0.10,
     "SWING30_BOS_BUFFER_PCT": 0.03,
@@ -8799,8 +8800,8 @@ def _calculate_ema520_cross_1m(
         frame = frame.loc[valid].copy()
         closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
         slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
-        # 30 completed 1m bars are required for the final swing BOS direction engine.
-        # EMA5/EMA20 short-term slope remains diagnostic and is calculated from the same frame.
+        # EMA520 diagnostics require 30 completed 1m bars. Final BOS direction separately
+        # requires 30 completed 5m candles from the shared 5m structure builder.
         min_completed_bars = max(30, slope_n + 1)
         if len(closes) < min_completed_bars:
             warmup_reason = (
@@ -10294,6 +10295,7 @@ def _calculate_ema520_cross_1m(
 
         # Migrate the prior saved side across the 40-bar to 30-bar BOS upgrade.
         # Keep the active ETF side; future direction changes require a new ordered BOS close.
+        # Migrate an existing confirmed side; a first-time engine waits for an actual BOS.
         _swing30_state_migrated = False
         if _dir(state.get("swing30_direction")) not in ("BULLISH", "BEARISH"):
             _legacy_saved_direction = _dir(state.get("swing40_direction"))
@@ -10301,21 +10303,28 @@ def _calculate_ema520_cross_1m(
                 _legacy_saved_direction = _dir(state.get("direction"))
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
                 _legacy_saved_direction = _dir(state.get("swing20_direction"))
-            if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
-                _legacy_saved_direction = _raw_ema_previous_direction
             state["swing30_direction"] = _legacy_saved_direction
             state["swing30_initialized"] = bool(
                 state.get("swing40_initialized", state.get("swing20_initialized", False))
             )
-            state["swing30_last_bar_key"] = str(state.get("swing40_last_bar_key") or "")
+            state["swing30_last_bar_key"] = ""
             state["swing30_candidate_direction"] = ""
             state["swing30_candidate_count"] = 0
             _swing30_state_migrated = True
 
+        # Final direction uses 30 actual completed 5-minute candles.
+        # It is neither one 30-minute candle nor 30 one-minute candles.
+        _swing30_completed_bars = list(bos_5m.get("completed_bars") or [])
+        _swing30_highs = [item.get("high") for item in _swing30_completed_bars]
+        _swing30_lows = [item.get("low") for item in _swing30_completed_bars]
+        _swing30_closes = [item.get("close") for item in _swing30_completed_bars]
+        _swing30_bar_key = str(
+            (_swing30_completed_bars[-1].get("bar_key") if _swing30_completed_bars else "")
+            or bar_key
+        )
         _swing30_result = update_30bar_swing_structure_state(
-            state, _swing_high_series.tolist(), _swing_low_series.tolist(),
-            closes.tolist(),
-            bar_key=bar_key,
+            state, _swing30_highs, _swing30_lows, _swing30_closes,
+            bar_key=_swing30_bar_key,
             lookback_bars=LIVE_CONFIG.get("SWING30_LOOKBACK_BARS", 30),
             pivot_width=LIVE_CONFIG.get("SWING30_PIVOT_WIDTH", 2),
             tolerance_pct=LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.10),
@@ -10343,14 +10352,15 @@ def _calculate_ema520_cross_1m(
 
         if new_bar:
             log_to_file(
-                f"🧭 [SWING30 FINAL STRUCTURE] {mode} direction={direction} "
+                f"🧭 [SWING30 FINAL BOS] {mode} direction={direction} "
                 f"| high={_swing30_result.get('high_relation')} "
                 f"low={_swing30_result.get('low_relation')} "
+                f"| timeframe=5m bars={len(_swing30_completed_bars)}/30 "
                 f"| event={_swing30_result.get('bos_event') or '-'} "
                 f"| setup={_swing30_result.get('setup_direction') or '-'} "
                 f"| break={_swing30_result.get('break_level')} "
                 f"| close={_swing30_result.get('current_close')} "
-                f"| reason={trigger} | bar={bar_key}"
+                f"| reason={trigger} | bar={_swing30_bar_key}"
             )
             if _swing20_early_direction in ("BULLISH", "BEARISH"):
                 _early_label = "상승" if _swing20_early_direction == "BULLISH" else "하락"
@@ -10397,7 +10407,7 @@ def _calculate_ema520_cross_1m(
                 )
 
         # 11.19.01: 60-bar trend/price structure remains diagnostic only.
-        # The ordered 30-bar BOS close event decides the final direction.
+        # The ordered 30 x 5-minute BOS close event decides the final direction.
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
@@ -10419,7 +10429,7 @@ def _calculate_ema520_cross_1m(
                 )
                 log_to_file(
                     f"🧭 [SWING30 STRUCTURE CONTEXT] {mode} "
-                    f"{previous_direction}→{direction} 30봉 BOS 방향 확정 "
+                    f"{previous_direction}→{direction} 30개 5분봉 BOS 방향 확정 "
                     f"| close={close_now:.4f} | {_structure_detail} "
                     f"| 60봉 구조는 참고 정보이며 30봉 방향을 덮어쓰지 않음"
                 )
@@ -10679,6 +10689,10 @@ def _calculate_ema520_cross_1m(
             "SWING30_BOS_PREVIOUS_CLOSE":_swing30_result.get("previous_close"),
             "SWING30_BOS_CURRENT_CLOSE":_swing30_result.get("current_close"),
             "SWING30_BOS_BUFFER_PCT":_swing30_result.get("bos_buffer_pct"),
+            "SWING30_BAR_INTERVAL_MINUTES":5,
+            "SWING30_WINDOW_READY":bool(_swing30_result.get("ready", False)),
+            "SWING30_COMPLETED_BARS":int(len(_swing30_completed_bars)),
+            "SWING30_BAR_KEY":_swing30_bar_key,
             "SWING20_EARLY_DIRECTION":_swing20_early_direction,
             "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
             "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
@@ -10878,7 +10892,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"SWING30_BOS_FINAL={direction} | SWING30_PREVIOUS={previous_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | SETUP={_swing30_result.get('setup_direction')}:{_swing30_result.get('setup_pivot_type')} | BREAK={_swing30_result.get('break_level')} | CLOSE={_swing30_result.get('current_close')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | {trigger}",
+            "REASON":f"30개 5분봉 BOS FINAL={direction} | SWING30_PREVIOUS={previous_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | SETUP={_swing30_result.get('setup_direction')}:{_swing30_result.get('setup_pivot_type')} | BREAK={_swing30_result.get('break_level')} | CLOSE={_swing30_result.get('current_close')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | 5m_data={len(_swing30_completed_bars)}/30 | {trigger}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
@@ -11225,11 +11239,22 @@ def _evaluate_5m_swing_bos(
             bars["last_ts"].dt.minute.mod(5).eq(4)
             & bars["count"].ge(5)
         ]
+        # Share only completed 5m OHLC candles with the final 30-bar BOS engine.
+        _completed_5m_bars = [
+            {
+                "bar_key": pd.Timestamp(bucket).strftime("%Y%m%d%H%M"),
+                "high": float(row["high"]),
+                "low": float(row["low"]),
+                "close": float(row["close"]),
+            }
+            for bucket, row in bars.tail(60).iterrows()
+        ]
         if len(bars) < 12:
-            return _apply_price_action_shock(
-                _wait_result(f"완료 5분봉 부족({len(bars)}/12) — 1분 가격충격 확인 중"),
-                price_action_bars,
+            _wait = _wait_result(
+                f"완료 5분봉 부족({len(bars)}/12) — 1분 가격충격 확인 중"
             )
+            _wait["completed_bars"] = _completed_5m_bars
+            return _apply_price_action_shock(_wait, price_action_bars)
 
         left = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_LEFT_BARS", 2) or 2))
         right = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_RIGHT_BARS", 2) or 2))
@@ -11245,10 +11270,12 @@ def _evaluate_5m_swing_bos(
                 pivots_low.append((i, low_value))
 
         if len(pivots_high) < 2 or len(pivots_low) < 2:
-            return _apply_price_action_shock(
-                _wait_result("확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중", status="BUILDING"),
-                price_action_bars,
+            _wait = _wait_result(
+                "확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중",
+                status="BUILDING",
             )
+            _wait["completed_bars"] = _completed_5m_bars
+            return _apply_price_action_shock(_wait, price_action_bars)
 
         latest_close = float(bars["close"].iloc[-1])
         previous_close = float(bars["close"].iloc[-2])
@@ -11461,6 +11488,7 @@ def _evaluate_5m_swing_bos(
             "price_action_3m_pct": None,
             "price_action_relative_volume": None,
             "price_action_confirmation": "",
+            "completed_bars": _completed_5m_bars,
         }
 
         if new_event:
@@ -22416,7 +22444,7 @@ def data_thread():
                     else:
                         new_signal = "NEUTRAL"
                     reason = (
-                        f"30봉 BOS 방향={new_signal} | "
+                        f"30개 5분봉 BOS 방향={new_signal} | "
                         f"EMA5/EMA20 단기 참고 | "
                         f"BOS/CHoCH 관리 이벤트={quant_result.get('SWING_BOS_5M_REASON') or '5분 구조 확인 중'}"
                     )
@@ -22445,7 +22473,7 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.19.08: The ordered 30-bar swing BOS close is the final-direction authority.
+            # 11.19.09: The ordered 30 x 5-minute swing BOS close is the final-direction authority.
             # 5m BOS/CHoCH stays an independent warning and risk-exit-only observer.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
