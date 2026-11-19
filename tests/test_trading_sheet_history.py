@@ -43,6 +43,12 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn('return "SWING30_BOS_5M"', direction_classifier)
         self.assertNotIn('return "EMA520_CROSS_1M"', direction_classifier)
 
+    def test_legacy_ema_engine_name_is_normalized_for_direction_rows(self):
+        self.assertIn(
+            'if entry_label == "EMA520_CROSS_1M" and (', self.sheet_logger
+        )
+        self.assertIn('return "SWING30_BOS_5M"', self.sheet_logger)
+
     def test_order_and_choch_market_types_remain_separate(self):
         self.assertIn('return "ORDER_EXECUTION"', self.sheet_logger)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.sheet_logger)
@@ -68,7 +74,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             timing_pattern.search("📌 [매매] USA | REGULAR")
         )
 
-    def test_startup_direction_notice_is_saved_as_ema_direction_history(self):
+    def test_startup_direction_notice_is_saved_as_structure_direction_history(self):
         self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
         self.assertIn("is_start_direction_row", self.allow_list)
         startup_pattern = re.compile(
