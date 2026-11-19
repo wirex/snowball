@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.11** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed 5-minute candles (a rolling 150-minute structure window) using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 5-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 5-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed 5-minute candles to its right; the BOS direction changes on the completed 5-minute close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.12** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed 5-minute candles (a rolling 150-minute structure window) using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 5-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 5-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed 5-minute candles to its right; the BOS direction changes on the completed 5-minute close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.11
+## Current Trading Engine — Version 11.19.12
 
 ### 30 x 5-minute Ordered Swing BOS Final Direction + 20 x 1-minute Early Watch + 5-minute Risk Management
 
@@ -46,6 +46,11 @@ When the confirmed 30-bar direction changes, the shared single-position executor
 - **Market context evidence:** the alert includes the 180-bar trend direction/slope, EMA20 trend direction, the 30x5m range width, range divided by ATR14, and the close's position within that range. These are explanatory context values only; they do not veto a valid close-confirmed BOS.
 - **1-hour higher-timeframe context:** twelve complete 5-minute candles are grouped into each exchange-local 1-hour candle. The latest four contiguous completed 1-hour candles are compared: three consecutive Higher High + Higher Low transitions show BULLISH; three consecutive Lower High + Lower Low transitions show BEARISH; mixed structure or fewer than four complete hours show NEUTRAL/INSUFFICIENT. This appears as context in the BOS alert only. It never blocks a valid 5-minute close-confirmed BOS, changes the final direction or ETF selection, or modifies order execution.
 - **Retest handling:** a successful retest can add confidence after the break, but it is not required for the first BOS confirmation. The initial alert explicitly says when the retest has not yet occurred.
+- **Entry-quality observations (observation-only):** on each newly completed 5-minute candle, the engine measures the latest still-active direction-aligned 3-candle FVG within the last 30 completed bars. It reports WAIT_RETEST, IN_ZONE, or RETESTED_HOLD; a close beyond the far edge invalidates that zone. FVG detection uses a minimum 0.02% gap and a middle candle body aligned with the gap direction.
+- **Relative volume:** the latest completed 5-minute volume is compared with the average of the preceding 20 contiguous completed 5-minute candles. ELEVATED begins at 1.5x and SURGE at 2.0x. Incomplete or non-contiguous samples are marked insufficient.
+- **Liquidity sweep observation:** the latest 5-minute wick is compared with the preceding 20 contiguous completed candles. A low sweep requires a low below the prior range low followed by a close back above it; a high sweep is the inverse. Sweeps are descriptive only and are not mandatory for BOS.
+- **ATR comparison:** ATR14 and the completed BOS close's distance beyond its break level in ATR units are recorded for later comparison. The existing fixed BOS close buffer is unchanged; ATR does not validate, delay, cancel, or authorize any BOS or order.
+- **No execution coupling:** FVG, relative volume, liquidity sweep, and ATR observations are written once per unique completed 5-minute bar to the server log. They do not generate Telegram trade signals, Google Sheets decision rows, direction changes, ETF selection, entry permissions, or orders.
 - **20-bar early watch:** the short-window watcher also waits for two right-side completed bars to confirm each pivot for earlier observation. It never changes the final direction or the reversal counter and never authorizes an order.
 - **EMA diagnostics only:** EMA5/EMA20 crosses, EMA alignment, and adaptive FAST candidates are diagnostic only; they do not change the final direction, ETF switch, or order path. Raw cross candidates are separately checked against 3–5 distinct completed 1-minute closes and the EMA5 slope. Repeated polling of the same completed bar never increments the count.
 - **180-bar trend context:** the 180-bar EMA20 slope and prior high/low are shown as background context only. They cannot overwrite, delay, or veto the 30-bar direction.
@@ -64,7 +69,7 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.19.11**
+**11.19.12**
 
 ### 30-bar ordered swing BOS final direction — Version 11.19.09
 
