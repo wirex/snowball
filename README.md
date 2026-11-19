@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.19.07** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from confirmed swing highs and lows in the latest 30 completed KIS 1-minute bars. Higher highs plus higher lows (HH+HL) select BULLISH; lower highs plus lower lows (LH+LL) select BEARISH. Mixed structure keeps the saved direction, or stays NEUTRAL when no direction exists. A reversal must persist across two distinct completed bars; each pivot still requires two bars to its right for confirmation. A separate 20-bar watcher using the same two-right-bar pivot confirmation reports faster countertrend structure as an observation-only early warning and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.19.08** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed KIS 1-minute bars using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 1-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 1-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed bars to its right; the BOS direction changes on the completed close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
 
 The current production entry point is `server.py`.
 
@@ -27,13 +27,13 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.19.07
+## Current Trading Engine — Version 11.19.08
 
-### 30-bar Swing High/Low Final Direction + 20-bar Early Watch + 5-minute BOS/CHoCH Risk Management
+### 30-bar Ordered Swing BOS Final Direction + 20-bar Early Watch + 5-minute Risk Management
 
-The final KOR/USA direction is selected from the last 30 completed KIS 1-minute bars. The engine confirms local swing pivots only after two completed bars have closed to their right, then compares the latest two confirmed swing highs and the latest two confirmed swing lows. HH+HL selects BULLISH; LH+LL selects BEARISH. If the two relationships disagree or are equal, the structure is mixed: an existing direction is held, while a market with no established side stays NEUTRAL. After initialization, an opposite 30-bar structure must remain present on two distinct completed 1-minute bars before the final direction changes.
+The final KOR/USA direction is selected from the last 30 completed KIS 1-minute bars. Local swing pivots are confirmed only after two completed bars have closed to their right. A bullish setup requires a prior swing low, an intervening swing-high resistance, and a later Higher Low; direction changes to BULLISH only when a completed 1-minute close breaks above that resistance. A bearish setup requires a prior swing high, an intervening swing-low support, and a later Lower High; direction changes to BEARISH only when a completed 1-minute close breaks below that support. The most recent ordered setup is used. A wick through the line is not sufficient. Until a close-break occurs, the saved direction is held; without a saved direction, the result remains NEUTRAL.
 
-A separate 20-bar watcher uses the same two-bar right-side pivot confirmation as the 30-bar engine to surface faster short-term structure changes. It is an early warning only: it cannot write the final direction, change the selected ETF, advance the 30-bar reversal counter, or submit an order. When the 20-bar watcher disagrees with the 30-bar final direction, the message identifies it as an observation-only warning.
+A separate 20-bar watcher continues to report faster short-term swing structure as an observation-only early warning. It cannot write the final direction, change the selected ETF, or submit an order. When the 20-bar watcher disagrees with the 30-bar final direction, the message identifies it as an observation-only warning.
 
 When the confirmed 30-bar direction changes, the shared single-position executor sells the old strategy-managed ETF first, verifies the KIS order/fills and a fresh zero balance, and only then buys the target ETF. The 180-bar primary trend is diagnostic context only. The 60-bar price/EMA context also remains diagnostic only. EMA5/EMA20 values, crosses, pending candidates, and adaptive FAST metrics remain available for short-term diagnostics but cannot independently change the selected ETF. The 5-minute three-vote result remains observation-only. CHoCH is an early warning; a fresh, latest, confirmed countertrend BOS can request risk-only liquidation, but it never selects or buys the opposite ETF.
 
@@ -60,11 +60,11 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.19.07**
+**11.19.08**
 
-### 30-bar swing high/low final direction — Version 11.19.07
+### 30-bar ordered swing BOS final direction — Version 11.19.08
 
-Confirmed 30-bar HH+HL or LH+LL structure owns final direction and ETF selection. A separate faster 20-bar structure watcher is observation-only. EMA5/EMA20 is diagnostic only. Mixed structure holds the saved direction, and each later 30-bar reversal requires two distinct completed 1-minute bars. The 180-bar trend is context only, while 5-minute CHoCH/BOS remains warning and risk-exit-only management.
+The 30-bar final direction changes only when the ordered structure is complete and a completed 1-minute close breaks the intervening swing resistance/support: Higher Low then resistance break for BULLISH; Lower High then support break for BEARISH. Each pivot needs two completed bars to its right. A wick alone does not trigger direction. The 20-bar watcher remains observation-only; EMA5/EMA20 and 180-bar trend remain context; 5-minute CHoCH/BOS remains warning and risk-exit-only management.
 
 ### EMA5/EMA20 final direction restored — Version 11.18.19 (superseded in 11.19.01)
 
@@ -76,7 +76,7 @@ Version 11.18.16 introduced a 180-completed-KIS-1-minute-bar primary trend and a
 
 ### Single-position verified switching and neutral hold — Version 11.18.15
 
-On a confirmed 240-bar primary-trend reversal, the engine executes one transaction sequence: sell the old strategy-managed ETF, verify the KIS sell fill, verify the fresh account balance is zero, then buy the newly selected ETF. It does not buy the opposite side while the old side remains, and it does not add to a target ETF already held. Manual-protected symbols are not automatically sold; if their residual balance remains on the opposite side, the new BUY is blocked.
+On a confirmed 230-bar primary-trend reversal, the engine executes one transaction sequence: sell the old strategy-managed ETF, verify the KIS sell fill, verify the fresh account balance is zero, then buy the newly selected ETF. It does not buy the opposite side while the old side remains, and it does not add to a target ETF already held. Manual-protected symbols are not automatically sold; if their residual balance remains on the opposite side, the new BUY is blocked.
 
 A NEUTRAL or unknown signal is not treated as BEARISH. It blocks new buys and switching sells while keeping an existing position. The 5-minute countertrend BOS remains a separate safety liquidation path: it can flatten strategy-managed holdings but does not itself choose or buy the opposite ETF.
 
@@ -84,7 +84,7 @@ A NEUTRAL or unknown signal is not treated as BEARISH. It blocks new buys and sw
 
 KOR and USA now maintain an independent primary ETF side from 240 completed 1-minute bars. The long lookback EMA20 slope determines the initial side; if the available history is insufficient, the previous selected side is retained, and SOXL/BULLISH is the single default when no prior side exists.
 
-A countertrend 1-minute EMA5/EMA20 move is treated as a pullback, not an ETF switch. A bearish primary regime keeps SOXS selected through short rallies; a bullish primary regime keeps SOXL selected through short dips. The opposite side is released only after the prior 240-bar high/low is broken with the configured buffer, EMA5/EMA20 and short-slope alignment, and three distinct completed 1-minute closes.
+A countertrend 1-minute EMA5/EMA20 move is treated as a pullback, not an ETF switch. A bearish primary regime keeps SOXS selected through short rallies; a bullish primary regime keeps SOXL selected through short dips. The opposite side is released only after the prior 230-bar high/low is broken with the configured buffer, EMA5/EMA20 and short-slope alignment, and three distinct completed 1-minute closes.
 
 When the short EMA returns to the existing primary direction after a pullback, it may create a same-side re-entry timing event. It does not select the opposite ETF. Raw EMA changes remain available to the 10-minute whipsaw guard, while only primary switches and same-side re-entry events reach the order decision path. The previous 30-minute raw EMA direction hold is disabled because the primary trend gate now provides the higher-level switch control.
 
@@ -131,4 +131,4 @@ The market-runtime isolation wrapper now snapshots only genuinely shared scalar 
 
 ### Same-direction signal deduplication — Version 11.18.15
 
-A persistent per-market latch allows at most one same-direction EMA pullback/re-entry signal during each 240-bar primary-trend phase. The first eligible EMA5/EMA20 recovery may be reported and passed to the existing entry path; later recoveries to that same primary side remain observation-only and do not create another Telegram `[매매]` alert, Google Sheets decision row, or duplicate re-entry action. A newly initialized primary regime or a confirmed 240-bar switch to the opposite side resets the latch and permits one signal for the new regime. Existing saved regimes without the latch are treated as already notified during migration, preventing an upgrade from replaying the same direction.
+A persistent per-market latch allows at most one same-direction EMA pullback/re-entry signal during each 230-bar primary-trend phase. The first eligible EMA5/EMA20 recovery may be reported and passed to the existing entry path; later recoveries to that same primary side remain observation-only and do not create another Telegram `[매매]` alert, Google Sheets decision row, or duplicate re-entry action. A newly initialized primary regime or a confirmed 230-bar switch to the opposite side resets the latch and permits one signal for the new regime. Existing saved regimes without the latch are treated as already notified during migration, preventing an upgrade from replaying the same direction.
