@@ -1107,8 +1107,7 @@ def update_20bar_swing_structure_state(
 def update_30bar_swing_structure_state(
     state: object, highs, lows, closes=None, *, bar_key: object,
     lookback_bars: object = 30, pivot_width: object = 2,
-    tolerance_pct: object = 0.10, confirm_bars: object = 1,
-    bos_buffer_pct: object = 0.03, allow_missed_cross: object = True,
+    tolerance_pct: object = 0.10, bos_buffer_pct: object = 0.03,
 ) -> dict:
     """Confirm 1m direction only after an ordered swing setup breaks on close.
 
@@ -1143,8 +1142,6 @@ def update_30bar_swing_structure_state(
         buffer = max(0.0, min(2.0, float(bos_buffer_pct or 0.0)))
     except (TypeError, ValueError, OverflowError):
         buffer = 0.03
-    allow_missed = bool(allow_missed_cross)
-
     high_raw = list(highs or [])
     low_raw = list(lows or [])
     close_raw = list(closes or [])
@@ -1168,10 +1165,9 @@ def update_30bar_swing_structure_state(
 
     current_bar_key = str(bar_key or "").strip()
     last_bar_key = str(current.get("swing30_last_bar_key") or "")
-    new_bar = bool(current_bar_key and current_bar_key != last_bar_key)
-    stored_direction = _direction(
-        current.get("swing30_direction") or current.get("direction")
-    )
+    stored_direction = _direction(current.get("swing30_direction"))
+    if stored_direction not in _DIRECTIONS:
+        stored_direction = _direction(current.get("direction"))
     previous_direction = stored_direction
     regime = stored_direction
 
@@ -1279,9 +1275,7 @@ def update_30bar_swing_structure_state(
             previous_close <= threshold if target == "BULLISH"
             else previous_close >= threshold
         )
-        if crossed and (
-            crossed_on_this_bar or (allow_missed and previous_direction != target)
-        ):
+        if crossed and crossed_on_this_bar:
             bos_direction = target
             bos_event = f"{target}_BOS"
             reason = (
