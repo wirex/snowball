@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.19.05
+# Version: 11.19.06
+# 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 40 completed 1m bars for final direction; retain 20-bar observation-only early watch.
 # 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
@@ -470,7 +471,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.19.05"
+VERSION = "11.19.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21136,7 +21137,7 @@ def data_thread():
             kor_gap_open_entry_active = False
             if (
                 isinstance(_kor_gap_open_entry_ctx, dict)
-                and not bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))
+                and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
             ):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
                 kor_gap_open_entry_active = _kor_gap_direction in ("BULLISH", "BEARISH")
@@ -23205,13 +23206,13 @@ def data_thread():
                 if not isinstance(_story_pending, list):
                     _story_pending = []
                     _story_runtime["pending_messages"] = _story_pending
-                if bool(quant_result.get("SWING20_FINAL_AUTHORITY", False)):
+                if bool(quant_result.get("SWING40_FINAL_AUTHORITY", False)):
                     # Drop queued legacy EMA-only candidate alerts on migration.
                     _story_pending.clear()
                 _story_last_attempt = float(_story_runtime.get("last_attempt_ts", 0) or 0)
                 if (
                     _story_pending
-                    and not bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))
+                    and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
                     and _story_now - _story_last_attempt >= 30.0
                 ):
                     _pending_story = str(_story_pending[0] or "")
@@ -23300,7 +23301,7 @@ def data_thread():
                 # enqueue repeated EMA-only Telegram signals.
                 _story_events = (
                     []
-                    if bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))
+                    if bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))
                     else (_story_update.get("events") or [])
                 )
                 if _story_events:

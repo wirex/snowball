@@ -73,18 +73,19 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_final_direction_comes_from_40_bar_swing_structure_not_ema_cross(self):
         calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn('"SWING20_LOOKBACK_BARS": 20', self.source)
-        self.assertIn('update_20bar_swing_structure_state(', calculate)
-        self.assertIn('direction = _dir(_swing20_result.get("direction"))', calculate)
+        self.assertIn('"SWING40_LOOKBACK_BARS": 40', self.source)
+        self.assertIn('update_40bar_swing_structure_state(', calculate)
+        self.assertIn('_swing20_early_result = update_20bar_swing_structure_state(', calculate)
+        self.assertIn('direction = _dir(_swing40_result.get("direction"))', calculate)
         self.assertIn('"SWING40_FINAL_AUTHORITY":True', calculate)
         self.assertIn('"DIRECTION_EVENT_SOURCE":"SWING40_STRUCTURE_40"', calculate)
         self.assertNotIn('direction = _raw_ema_direction', calculate)
         self.assertIn('EMA520_CROSS_DIRECTION":(cross or "NONE")', calculate)
         self.assertIn('save_engine_state()', calculate)
-        self.assertIn('bool(_swing20_result.get("initialized"))', calculate)
+        self.assertIn('bool(_swing40_result.get("initialized"))', calculate)
         self.assertIn('SWING20_LH_LL_CONFIRMED', self.source)
 
-    def test_order_path_and_whipsaw_use_selected_swing20_direction(self):
+    def test_order_path_and_whipsaw_use_selected_swing40_direction(self):
         self.assertIn(
             'quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))',
             self.source,
@@ -102,7 +103,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             self.source,
         )
         self.assertIn(
-            'and not bool(quant_result.get("SWING40_FINAL_AUTHORITY", False))',
+            'and not bool(quant_result.get("SWING20_FINAL_AUTHORITY", False))',
             self.source,
         )
         self.assertIn(
@@ -164,7 +165,7 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
     def test_five_minute_bos_risk_exit_does_not_select_opposite_etf(self):
         execute = self.functions["execute_decision"]
         self.assertIn('if exit_only:', execute)
-        self.assertIn('"opposite BUY skipped"', self.source)
+        self.assertIn('"| opposite BUY skipped"', self.source)
         self.assertIn('exit_only=True,', self.source)
 
 if __name__ == "__main__":
