@@ -64,7 +64,7 @@ class TestEMA520CrossVerification(unittest.TestCase):
 
     def test_ambiguous_cross_expires_without_confirmation_after_five_bars(self):
         self.update("202611191000", cross="BULLISH", close=100.00, slope=0.0)
-        for minute in range(1, 5):
+        for minute in range(1, 6):
             result = self.update(f"2026111910{minute:02d}", close=100.00, slope=0.0)
         self.assertEqual(result["event"], "UNCONFIRMED")
         self.assertEqual(result["status"], "UNCONFIRMED")
