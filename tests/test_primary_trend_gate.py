@@ -123,7 +123,12 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
 
     def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current source version is **11.19.01**", readme)
+        version_line = next(
+            line for line in self.source.splitlines()
+            if line.startswith("VERSION = ")
+        )
+        source_version = version_line.split('"')[1]
+        self.assertIn(f"Current source version is **{source_version}**", readme)
         self.assertIn("20-bar swing", readme.lower())
         self.assertIn("180-bar primary trend is diagnostic context only", readme.lower())
 
