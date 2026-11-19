@@ -198,16 +198,88 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         highs = [100.0 + ((index * 7) % 11) for index in range(30)]
         lows = [value - 5.0 for value in highs]
         warmup = update_30bar_swing_structure_state(
-            {}, highs[:-1], lows[:-1], bar_key="warmup"
+            {}, highs[:-1], lows[:-1], [99.0] * 29, bar_key="warmup"
         )
         self.assertFalse(warmup["ready"])
         self.assertEqual(warmup["lookback_bars"], 30)
 
         complete = update_30bar_swing_structure_state(
-            {}, highs, lows, bar_key="complete"
+            {}, highs, lows, [99.0] * 30, bar_key="complete"
         )
         self.assertTrue(complete["ready"])
         self.assertEqual(complete["lookback_bars"], 30)
+
+
+    def _bullish_bos_bars(self):
+        highs = [100.0] * 30
+        lows = [98.0] * 30
+        closes = [99.0] * 30
+        lows[4] = 95.0
+        highs[8] = 102.0
+        lows[12] = 97.0
+        highs[-1], lows[-1] = 102.3, 102.0
+        closes[-2], closes[-1] = 101.9, 102.2
+        return highs, lows, closes
+
+    def _bearish_bos_bars(self):
+        highs = [106.0] * 30
+        lows = [104.5] * 30
+        closes = [105.0] * 30
+        highs[4] = 110.0
+        lows[8] = 104.0
+        highs[12] = 108.0
+        highs[-1], lows[-1] = 104.2, 103.6
+        closes[-2], closes[-1] = 104.1, 103.8
+        return highs, lows, closes
+
+    def test_bullish_bos_requires_higher_low_then_resistance_close_break(self):
+        highs, lows, closes = self._bullish_bos_bars()
+        result = update_30bar_swing_structure_state(
+            {}, highs, lows, closes, bar_key="bullish-bos"
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["bos_event"], "BULLISH_BOS")
+        self.assertEqual(result["setup_pivot_type"], "HIGHER_LOW")
+        self.assertEqual(result["break_level"], 102.0)
+        self.assertTrue(result["changed"])
+
+    def test_bearish_bos_requires_lower_high_then_support_close_break(self):
+        highs, lows, closes = self._bearish_bos_bars()
+        result = update_30bar_swing_structure_state(
+            {}, highs, lows, closes, bar_key="bearish-bos"
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["bos_event"], "BEARISH_BOS")
+        self.assertEqual(result["setup_pivot_type"], "LOWER_HIGH")
+        self.assertEqual(result["break_level"], 104.0)
+        self.assertTrue(result["changed"])
+
+    def test_wick_above_resistance_without_completed_close_does_not_confirm_bos(self):
+        highs, lows, closes = self._bullish_bos_bars()
+        closes[-2], closes[-1] = 101.9, 102.0
+        result = update_30bar_swing_structure_state(
+            {}, highs, lows, closes, bar_key="wick-only"
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["bos_event"], "")
+        self.assertEqual(result["setup_direction"], "BULLISH")
+
+    def test_opposite_bos_switches_saved_direction_on_the_break_close(self):
+        highs, lows, closes = self._bearish_bos_bars()
+        state = {
+            "direction": "BULLISH",
+            "swing30_direction": "BULLISH",
+            "swing30_initialized": True,
+        }
+        result = update_30bar_swing_structure_state(
+            state, highs, lows, closes, bar_key="bearish-switch"
+        )
+        self.assertEqual(result["previous_direction"], "BULLISH")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["bos_event"], "BEARISH_BOS")
+        self.assertTrue(result["switched"])
+        self.assertTrue(result["changed"])
+
 
 class TestPrimaryTrendState(unittest.TestCase):
     def _bearish_history(self):
