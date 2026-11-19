@@ -193,8 +193,8 @@ class TestTwentyBarSwingStructureState(unittest.TestCase):
         self.assertEqual(result["direction"], "NEUTRAL")
 
 
-class TestThirtyBarSwingStructureState(unittest.TestCase):
-    def test_final_structure_requires_thirty_completed_bars(self):
+class TestThirtyCompletedFiveMinuteBarSwingBOS(unittest.TestCase):
+    def test_final_structure_requires_thirty_completed_five_minute_bars(self):
         highs = [100.0 + ((index * 7) % 11) for index in range(30)]
         lows = [value - 5.0 for value in highs]
         warmup = update_30bar_swing_structure_state(
@@ -232,7 +232,7 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         closes[-2], closes[-1] = 104.1, 103.8
         return highs, lows, closes
 
-    def test_bullish_bos_requires_higher_low_then_resistance_close_break(self):
+    def test_bullish_5m_bos_requires_higher_low_then_resistance_close_break(self):
         highs, lows, closes = self._bullish_bos_bars()
         result = update_30bar_swing_structure_state(
             {}, highs, lows, closes, bar_key="bullish-bos"
@@ -243,7 +243,7 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         self.assertEqual(result["break_level"], 102.0)
         self.assertTrue(result["changed"])
 
-    def test_bearish_bos_requires_lower_high_then_support_close_break(self):
+    def test_bearish_5m_bos_requires_lower_high_then_support_close_break(self):
         highs, lows, closes = self._bearish_bos_bars()
         result = update_30bar_swing_structure_state(
             {}, highs, lows, closes, bar_key="bearish-bos"
@@ -254,7 +254,7 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         self.assertEqual(result["break_level"], 104.0)
         self.assertTrue(result["changed"])
 
-    def test_wick_above_resistance_without_completed_close_does_not_confirm_bos(self):
+    def test_5m_wick_above_resistance_without_completed_close_does_not_confirm_bos(self):
         highs, lows, closes = self._bullish_bos_bars()
         closes[-2], closes[-1] = 101.9, 102.0
         result = update_30bar_swing_structure_state(
@@ -266,7 +266,7 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
 
 
 
-    def test_break_that_already_happened_before_current_close_is_not_backfilled(self):
+    def test_5m_break_that_already_happened_before_current_close_is_not_backfilled(self):
         highs, lows, closes = self._bullish_bos_bars()
         closes[-2], closes[-1] = 102.2, 102.3
         result = update_30bar_swing_structure_state(
@@ -276,7 +276,7 @@ class TestThirtyBarSwingStructureState(unittest.TestCase):
         self.assertEqual(result["bos_event"], "")
         self.assertEqual(result["setup_direction"], "BULLISH")
 
-    def test_opposite_bos_switches_saved_direction_on_the_break_close(self):
+    def test_opposite_5m_bos_switches_saved_direction_on_the_break_close(self):
         highs, lows, closes = self._bearish_bos_bars()
         state = {
             "direction": "BULLISH",
