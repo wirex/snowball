@@ -16,7 +16,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         gate_end = cls.sheet_logger.index("        return False", gate_start)
         cls.allow_list = cls.sheet_logger[gate_start:gate_end]
 
-    def test_verified_fills_and_primary_ema_decisions_are_allowed(self):
+    def test_verified_fills_and_primary_structure_decisions_are_allowed(self):
         for row_type in (
             "is_confirmed_fill_row",
             "is_buy_signal_row",
@@ -27,6 +27,25 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_confirmed_fill_row =", self.sheet_logger)
         self.assertIn("is_buy_signal_row =", self.sheet_logger)
         self.assertIn("is_trade_signal_row =", self.sheet_logger)
+
+    def test_direction_rows_use_swing30_bos_market_type(self):
+        self.assertRegex(
+            self.sheet_logger,
+            r"if is_buy_signal_row:\\s+return \\\"SWING30_BOS_5M\\\"",
+        )
+        direction_start = self.sheet_logger.index(
+            "# 확정 방향/시작 방향 행은 30 x 5분봉 BOS 최종 방향 엔진으로 기록한다."
+        )
+        direction_end = self.sheet_logger.index(
+            'if "SOX TREND PULLBACK" in upper', direction_start
+        )
+        direction_classifier = self.sheet_logger[direction_start:direction_end]
+        self.assertIn('return "SWING30_BOS_5M"', direction_classifier)
+        self.assertNotIn('return "EMA520_CROSS_1M"', direction_classifier)
+
+    def test_order_and_choch_market_types_remain_separate(self):
+        self.assertIn('return "ORDER_EXECUTION"', self.sheet_logger)
+        self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.sheet_logger)
 
     def test_buy_signal_and_telegram_timing_signal_reach_sheet_logger(self):
         self.assertIn("log_to_all(COL_DECI, signal_msg)", self.source)
