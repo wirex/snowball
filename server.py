@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.19
+# Version: 11.20.20
+# 11.20.20: Add direction target symbol and event-time KIS quote to TRADING sheet columns D/E.
 # 11.20.19: Use a shared +/-2-degree EMA20 direction band across all sessions and matching signal lights.
 # 11.20.18: Cache SESSION_EMA Quant results until a new completed 1-minute bar; preserve 2s live monitoring and suppress duplicate QUANT logs.
 # 11.20.17: Stop for the day after six completed whipsaws; notify each event and use unified /reset to unlock.
@@ -483,7 +484,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.19"
+VERSION = "11.20.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4859,6 +4860,34 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
     sheet_direction_algorithm = _sheet_direction_algorithm_for_message(log_msg)
 
+    # 11.20.20: Resolve target ticker before starting the asynchronous sheet worker.
+    sheet_price_market_mode = str(
+        LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
+    ).upper().strip()
+    try:
+        _inferred_sheet_market = str(
+            infer_telegram_market(log_msg, current_mode=sheet_price_market_mode) or ""
+        ).upper().strip()
+        if _inferred_sheet_market in ("KOR", "USA"):
+            sheet_price_market_mode = _inferred_sheet_market
+    except Exception:
+        pass
+
+    sheet_price_ticker = ""
+    _is_direction_price_row = bool(
+        is_direction_row or is_start_direction_row or is_final_direction_row
+        or is_trade_signal_row or is_buy_signal_row
+    )
+    if (
+        _is_direction_price_row
+        and sheet_trend_direction in ("BULLISH", "BEARISH")
+        and sheet_price_market_mode in ("KOR", "USA")
+    ):
+        if sheet_price_market_mode == "USA":
+            sheet_price_ticker = USA_LEV if sheet_trend_direction == "BULLISH" else USA_INV
+        else:
+            sheet_price_ticker = KOR_LEV if sheet_trend_direction == "BULLISH" else KOR_INV
+
     try:
         ttl = float(
             SHEET_LOG_DEDUP_TTL_SEC if dedup_sec is None else dedup_sec
@@ -4896,6 +4925,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     def _worker(
         time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl,
         event_trend_direction, event_direction_algorithm,
+        event_market_mode, event_price_ticker,
     ):
         inserted = False
         try:
@@ -4908,6 +4938,20 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
             sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
 
+            # Quote lookup runs in this background worker, not the Quant thread.
+            event_price = 0.0
+            if event_price_ticker and event_market_mode in ("KOR", "USA"):
+                try:
+                    event_price = float(
+                        fetch_current_price(event_price_ticker, mode=event_market_mode) or 0.0
+                    )
+                except Exception as quote_error:
+                    log_to_file(
+                        f"⚠️ [TRADING_SHEET_PRICE] {event_price_ticker} 현재가 조회 실패: "
+                        f"{type(quote_error).__name__}: {quote_error}"
+                    )
+                    event_price = 0.0
+
             # 여러 비동기 로그가 동시에 들어와도 insert 순서를 보호
             with SHEET_LOG_INSERT_LOCK:
                 # 10.13.07: 행 2의 기존 메시지를 복사하지 않는다.
@@ -4915,6 +4959,24 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 # BULLISH와 BEARISH가 동시에 발생한 것처럼 보일 수 있다.
                 # 헤더의 폭만 참고하고, 각 이벤트는 독립된 새 행으로 기록한다.
                 header_values = sheet.row_values(1) or []
+                # D/E are reserved for the target symbol and event-time price.
+                # Fill only empty header cells; preserve any custom existing labels.
+                for _quote_col, _quote_header in ((4, "SYMBOL"), (5, "PRICE")):
+                    _existing_header = (
+                        str(header_values[_quote_col - 1] or "").strip()
+                        if len(header_values) >= _quote_col else ""
+                    )
+                    if not _existing_header:
+                        try:
+                            sheet.update_cell(1, _quote_col, _quote_header)
+                            while len(header_values) < _quote_col:
+                                header_values.append("")
+                            header_values[_quote_col - 1] = _quote_header
+                        except Exception as quote_header_error:
+                            log_to_file(
+                                f"⚠️ [TRADING_SHEET] {_quote_header} 헤더 생성 실패: "
+                                f"{quote_header_error}"
+                            )
                 # TRADING C열은 시장 종류가 아니라 방향 결정 알고리즘/이벤트 분류다.
                 # 기존 시트의 MARKET_TYPE 제목만 최초 기록 시 자동으로 새 이름으로 바꾼다.
                 if (
@@ -4941,6 +5003,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 new_row_data[1] = event_trend_direction
                 # C열 = 이벤트 발생 시점의 방향 알고리즘/이벤트 분류
                 new_row_data[2] = event_direction_algorithm
+                # D/E = target symbol and event-time price for directional rows.
+                new_row_data[3] = event_price_ticker or ""
+                new_row_data[4] = event_price if event_price > 0 else ""
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
@@ -4988,6 +5053,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         args=(
             now_str, c_idx, log_msg, dedup_key, ttl,
             sheet_trend_direction, sheet_direction_algorithm,
+            sheet_price_market_mode, sheet_price_ticker,
         ),
         daemon=True,
     ).start()
