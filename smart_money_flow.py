@@ -1,7 +1,7 @@
 """Observation-only USA DAY-market flow detector.
 
-The first production pass deliberately reuses KIS REST quote snapshots already
-requested by Snowball. It does not open a second feed or add API traffic.
+The first production pass uses one lightweight KIS REST SOXL quote sample every
+5 seconds during the USA DAY session. It does not open a separate WebSocket feed.
 Trade direction is estimated with the tick rule; this is not exchange-level
 time-and-sales aggressor data or a full Level-2 order-book imbalance feed.
 """
