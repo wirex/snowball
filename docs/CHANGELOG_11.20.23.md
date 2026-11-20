@@ -4,7 +4,7 @@
 
 - Added `smart_money_flow.py` as an independent, observation-only early-warning detector.
 - Observes SOXL/SOXS during the USA DAY session only.
-- Reuses fresh KIS REST quote snapshots already requested by Snowball; no new polling loop or additional REST request is introduced.
+- Samples SOXL through the KIS current-price endpoint once every 5 seconds during USA DAY, including when no position is held.
 - Compares the latest 30-second cumulative-volume increase with the preceding observed baseline (up to 180 seconds).
 - Estimates directional pressure using price upticks/downticks. Unchanged-price volume remains unclassified.
 - Requires two consecutive qualifying checks and applies a 90-second same-event alert cooldown.
