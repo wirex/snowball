@@ -101,6 +101,10 @@ class EMA20OneMinuteUnifiedSessionTests(unittest.TestCase):
         self.assertIn("• 최종 방향:", evidence)
         self.assertNotIn("5분봉 EMA20 각도", evidence)
         self.assertNotIn("5분봉 확인 상태", evidence)
+        updater = self.helper_functions["update_final_direction_event_state"]
+        self.assertIn('direction_event_source: object = "EMA20_1M"', updater)
+        self.assertIn('"EMA20_1M_ONLY"', updater)
+        self.assertIn('if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")', updater)
 
     def test_five_minute_structure_is_not_a_direction_confirmation(self):
         calculate = self.functions["_calculate_ema20_1m_direction"]
