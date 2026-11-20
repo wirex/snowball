@@ -2405,7 +2405,7 @@ def update_final_direction_event_state(
                 "source": event_source,
                 "type": (
                     "SESSION_EMA_ANGLE"
-                    if event_source == "SESSION_EMA" or re.fullmatch(r"EMA(?:20|30)_[135]M", event_source)
+                    if event_source == "SESSION_EMA" or event_source in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M")
                     else "EMA20_ANGLE_CONFIRM"
                     if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
                     else "SWING_STRUCTURE"
@@ -2510,7 +2510,7 @@ def update_final_direction_event_state(
             "SWING20_STRUCTURE_20_ONLY"
             if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
             else "SESSION_EMA_ONLY"
-            if event_source == "SESSION_EMA" or re.fullmatch(r"EMA(?:20|30)_[135]M", event_source)
+            if event_source == "SESSION_EMA" or event_source in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M")
             else "EMA520_ONLY"
         )
     )
