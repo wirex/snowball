@@ -44,7 +44,7 @@ class TestUsaMarketContextRetired(unittest.TestCase):
         self.assertIn('("USA", "AFTER"): (20, 1)', self.source)
         self.assertIn('("USA", "DAY"): (20, 1)', self.source)
         self.assertIn('("USA", "PREMARKET"): (20, 1)', self.source)
-        self.assertIn('VERSION = "11.20.22"', self.source)
+        self.assertIn('VERSION = "11.20.23"', self.source)
         self.assertIn('SESSION_EMA_ENGINE_ENABLED', self.source)
         self.assertIn("def fetch_current_price(", self.source)
 
