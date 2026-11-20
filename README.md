@@ -21,10 +21,11 @@ The displayed angle is a normalized rule angle, not a chart-pixel angle. The con
 ```text
 EMA = EMA20 of completed closes
 slope_pct = (current_EMA20 / EMA20_N_completed_bars_ago - 1) * 100
-angle = atan((slope_pct / configured_slope_threshold) * tan(3 degrees))
+per_bar_slope_pct = slope_pct / N
+angle_degrees = atan(per_bar_slope_pct) * 180 / pi
 ```
 
-Default settings are three completed candles for each timeframe's slope lookback. The 1-minute threshold uses `EMA20_1M_SLOPE_MIN_PCT` and the 5-minute threshold uses `EMA20_5M_SLOPE_MIN_PCT`; when not specified, each falls back to the existing `EMA520_SLOPE_MIN_PCT` value (default 0.01%). The two timeframe settings can be tuned independently without changing the strict ±3° decision boundary.
+Default settings are three completed candles for each timeframe's slope lookback. The angle is calculated from percentage points per candle, not multiplied by an arbitrary configured threshold. For example, a +0.39% EMA20 change across three candles is about +7.43°, not +50°. The strict decision boundary remains unchanged: angles greater than +3° are BULLISH, angles less than -3° are BEARISH, and the inclusive -3° to +3° band is NEUTRAL. This is a stable normalized slope angle, not a pixel angle that changes with chart zoom.
 
 ## Direction and order behavior
 
