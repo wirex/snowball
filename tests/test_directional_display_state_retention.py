@@ -46,10 +46,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertIn('if not target:', remember_source)
         self.assertIn('_remember_last_directional_target(mode, direction)', update_source)
         self.assertIn('remembered_target', update_source)
-        self.assertLess(
-            update_source.index('or remembered_target'),
-            update_source.index('or TRADING_STATUS.get("ticker")'),
-        )
+        self.assertIn('target = directional_target or remembered_target or "-"', update_source)
+        self.assertNotIn('TRADING_STATUS.get("ticker")', update_source)
 
     def test_target_mapping_handles_both_directions_and_neutral_without_overwrite(self):
         names = (
