@@ -99,7 +99,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('state["last_confirmed_direction"] = direction', calculate)
         self.assertIn("changed = bool(direction != previous_direction)", calculate)
         self.assertIn("if changed and direction in (", calculate)
-        self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED": changed', calculate)
+        self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH"))', calculate)
 
     def test_old_swing30_final_authority_config_is_not_active(self):
         self.assertNotIn('"SWING30_LOOKBACK_BARS"', self.source)
