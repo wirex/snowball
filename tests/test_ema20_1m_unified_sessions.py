@@ -78,7 +78,7 @@ class EMA20OneMinuteUnifiedSessionTests(unittest.TestCase):
         self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
         self.assertIn('"SIGNAL": direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
-        self.assertIn('"EMA20_1M_5M_CONFIRM_ENABLED": False', calculate)
+        self.assertNotIn('EMA20_1M_5M_CONFIRM_ENABLED', calculate)
         self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
         self.assertNotIn('"EMA20_3M_ANGLE_DEG"', calculate)
         self.assertNotIn("grouped_5m", calculate)
@@ -109,7 +109,7 @@ class EMA20OneMinuteUnifiedSessionTests(unittest.TestCase):
         master = self.functions["master_quant_engine"]
         self.assertIn('result["DIRECTION_AUTHORITY"] = "EMA20_1M"', master)
         self.assertIn('result["SIGNAL_ENGINE"] = "EMA20_1M"', master)
-        self.assertIn('result["BOS_FINAL_DIRECTION_ENABLED"] = False', master)
+        self.assertIn('result["BOS_FINAL_DIRECTION_ENABLED"] = False if MAIN_SIGNAL_SOURCE == "EMA20_1M"', master)
         self.assertIn("allow_structural_direction=False", self.source)
 
     def test_session_specific_ema_and_five_minute_confirm_are_not_active(self):
