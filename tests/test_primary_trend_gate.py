@@ -133,6 +133,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         final_end = self.source.index("_bos_observer_direction = normalize_bos_direction(", final_start)
         final_selection = self.source[final_start:final_end]
         self.assertIn('or quant_result.get("FINAL_SIGNAL_DIRECTION")', final_selection)
+        self.assertIn('quant_result.get("SESSION_EMA_DIRECTION")', final_selection)
         self.assertIn('if _ema_final_direction not in ("BULLISH", "BEARISH"):', final_selection)
         self.assertIn('_ema_final_direction = "NEUTRAL"', final_selection)
         self.assertNotIn("prev_signal", final_selection)
