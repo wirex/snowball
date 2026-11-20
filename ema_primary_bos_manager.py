@@ -70,6 +70,25 @@ def ema_angle_signal_light(
         return "🟡"
 
 
+def classify_ema20_angle_direction(
+    angle_degrees: object,
+    threshold_degrees: float = 3.0,
+) -> str:
+    """Classify EMA20 angle using strict boundaries; exactly +/-3 degrees is neutral."""
+    try:
+        angle = float(angle_degrees)
+        threshold = abs(float(threshold_degrees))
+        if not isfinite(angle) or not isfinite(threshold) or threshold <= 0.0:
+            return "NEUTRAL"
+        if angle > threshold:
+            return "BULLISH"
+        if angle < -threshold:
+            return "BEARISH"
+        return "NEUTRAL"
+    except (TypeError, ValueError, OverflowError):
+        return "NEUTRAL"
+
+
 def ema_trend_signal_light(direction: object) -> str:
     """Use the existing EMA20 trend-direction result for its traffic-light color."""
     trend = str(direction or "").upper().strip()
