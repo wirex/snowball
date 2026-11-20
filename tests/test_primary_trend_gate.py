@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
+HELPER = ROOT / "ema_primary_bos_manager.py"
 
 
 def _function(tree, name):
@@ -25,6 +26,12 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         cls.functions = {
             node.name: ast.get_source_segment(cls.source, node)
             for node in cls.tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        cls.helper_source = HELPER.read_text(encoding="utf-8")
+        cls.helper_functions = {
+            node.name: ast.get_source_segment(cls.helper_source, node)
+            for node in ast.parse(cls.helper_source).body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
 
@@ -106,7 +113,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
         self.assertIn('"SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL")', calculate)
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
-        manager = self.functions["resolve_ema_primary_bos_actions"]
+        manager = self.helper_functions["resolve_ema_primary_bos_actions"]
         self.assertIn("bos_exit_only", manager)
         self.assertIn("ema_entry", manager)
         self.assertNotIn("SWING30", manager)
