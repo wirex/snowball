@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.14
-# 11.20.14: Keep DAY EMA bar keys in NY exchange time after KST session filtering; simplify direction notices and remove obsolete EMA candidate-story processing.
+# Version: 11.20.15
+# 11.20.15: Keep DAY EMA bar keys in NY exchange time after KST session filtering; simplify direction notices and remove obsolete EMA candidate-story processing.
 # 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
 # 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
 # 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
@@ -479,7 +479,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.14"
+VERSION = "11.20.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -515,7 +515,7 @@ from telegram_direction_light import (
 )
 from telegram_html import escape_telegram_html
 
-# 11.20.14: One session-specific completed-bar EMA is the sole direction authority.
+# 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
@@ -8780,12 +8780,14 @@ def _calculate_session_ema_direction(
     if session == "PRE":
         session = "PREMARKET"
 
+    # Every market session uses the same primary direction source:
+    # EMA20 calculated from completed 1-minute candles.
     session_specs = {
         ("KOR", "REGULAR"): (20, 1),
         ("USA", "REGULAR"): (20, 1),
-        ("USA", "AFTER"): (20, 3),
-        ("USA", "DAY"): (20, 5),
-        ("USA", "PREMARKET"): (30, 3),
+        ("USA", "AFTER"): (20, 1),
+        ("USA", "DAY"): (20, 1),
+        ("USA", "PREMARKET"): (20, 1),
     }
     spec = session_specs.get((mode, session))
     ema_period, interval_minutes = spec if spec else (20, 1)
@@ -9059,7 +9061,12 @@ def _calculate_session_ema_direction(
         warmup_reason = f"{type(exc).__name__}: {exc}"
         direction = "NEUTRAL"
 
-    changed = bool(direction != previous_direction)
+    # Neutral-band returns do not erase the last confirmed directional baseline.
+    # Only a new BULLISH/BEARISH value opposite to that baseline is a direction change.
+    changed = bool(
+        direction in ("BULLISH", "BEARISH")
+        and direction != previous_confirmed_direction
+    )
     new_bar = bool(bar_key and bar_key != str(state.get("last_bar_key") or ""))
     state["engine_id"] = engine_id
     state["session"] = session
@@ -9128,6 +9135,7 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_VALUE": current_ema,
         "SESSION_EMA_DIRECTION": direction,
         "SESSION_EMA_FINAL_DIRECTION": direction,
+        "SESSION_EMA_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction,
         "SESSION_EMA_ENGINE_NAME": engine_name,
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
@@ -9146,8 +9154,8 @@ def _calculate_session_ema_direction(
         "EMA520_RAW_DIRECTION_CHANGED": changed,
         "EMA520_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH")),
         "EMA520_ACTIONABLE_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH")),
-        "EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_direction,
-        "EMA520_PREVIOUS_DIRECTION": previous_direction,
+        "EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_confirmed_direction,
+        "EMA520_PREVIOUS_DIRECTION": previous_confirmed_direction,
         "EMA520_TRIGGER": f"{session}_EMA{ema_period}_{interval_minutes}M_{direction}",
         "EMA520_COMPLETED_BARS": int(len(completed_closes)),
         "EMA520_REQUIRED_BARS": int(ema_period + lookback_bars),
@@ -9888,7 +9896,7 @@ def master_quant_engine(
         ),
     )
 
-    # 11.20.14: Session-specific EMA is the sole direction source; structure remains risk-only.
+    # 11.20.15: Session-specific EMA is the sole direction source; structure remains risk-only.
     _ema_primary_direction = normalize_bos_direction(
         result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
@@ -21460,9 +21468,8 @@ def data_thread():
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
-                    # A fresh same-direction GainzAlgo setup can remain actionable
-                    # for execution, but it must not repeat the same [매매] Telegram.
-                    or _gainz_new_signal_event
+                    # Same-direction GainzAlgo setups remain available to the execution
+                    # path, but they cannot bypass the duplicate-direction Telegram guard.
                 )
             )
 
