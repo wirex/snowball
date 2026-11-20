@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.13")
-        self.assertIn("# Version: 11.20.13", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.14")
+        self.assertIn("# Version: 11.20.14", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.13", self.readme)
-        self.assertIn("**11.20.13**", self.readme)
+        self.assertIn("Current production direction engine — 11.20.14", self.readme)
+        self.assertIn("**11.20.14**", self.readme)
 
     def test_exact_session_ema_period_and_candle_mapping(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -136,6 +136,44 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("MANUAL_PROTECTED_TICKERS", execute)
         self.assertIn("update_ema_whipsaw_state(", self.source)
         self.assertIn("stop_loss_thread(", self.source)
+
+
+    def test_day_session_filters_in_kst_but_restores_ny_time_for_event_keys(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        day_start = calculate.index('if session == "DAY":')
+        day_end = calculate.index('else:\n                # PRE / REGULAR / AFTER', day_start)
+        day_block = calculate[day_start:day_end]
+        self.assertIn('.tz_convert("Asia/Seoul")', day_block)
+        self.assertIn('day_minute_of_day >= day_start_minute', day_block)
+        self.assertIn('.tz_localize("Asia/Seoul")', day_block)
+        self.assertIn('.tz_convert("America/New_York")', day_block)
+        self.assertIn('work["_ts"] = (', day_block)
+
+    def test_session_direction_notice_has_no_legacy_ma120_or_structure_details(self):
+        start = self.source.index('_direction_notice_message = (')
+        end = self.source.index('log_to_file(_direction_notice_message)', start)
+        notice = self.source[start:end]
+        self.assertIn('SESSION_EMA_SESSION', notice)
+        self.assertIn('SESSION_EMA_PERIOD', notice)
+        self.assertIn('SESSION_EMA_INTERVAL_MINUTES', notice)
+        self.assertIn('최종 방향', notice)
+        self.assertNotIn('이전 방향', notice)
+        self.assertNotIn('MA120', notice)
+        self.assertNotIn('BOS', notice)
+        self.assertNotIn('CHoCH', notice)
+        self.assertNotIn('build_ema_telegram_evidence', notice)
+
+    def test_legacy_candidate_story_processing_is_not_in_the_live_server(self):
+        self.assertNotIn('from ema_cross_alert import', self.source)
+        self.assertNotIn('update_ema_candidate_story_state(', self.source)
+        self.assertNotIn('build_ema_candidate_story_message(', self.source)
+
+    def test_entry_event_and_display_use_the_active_session_interval(self):
+        self.assertIn(
+            '"interval": str(max(1, int(quant_result.get("SESSION_EMA_INTERVAL_MINUTES") or 1)))',
+            self.source,
+        )
+        self.assertIn('interval_minutes=max(', self.source)
 
 
 if __name__ == "__main__":
