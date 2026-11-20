@@ -2597,19 +2597,6 @@ def _clear_directional_display_memory(mode):
     angles = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE")
     if isinstance(angles, dict):
         angles.pop(mode, None)
-    if str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip() == mode:
-        current_ticker = str(TRADING_STATUS.get("ticker") or "").upper().strip()
-        market_tickers = {
-            str(value).upper().strip()
-            for value in (
-                USA_LEV, USA_INV
-            ) if mode == "USA"
-        } if mode == "USA" else {
-            str(value).upper().strip()
-            for value in (KOR_LEV, KOR_INV)
-        }
-        if current_ticker in market_tickers:
-            TRADING_STATUS["ticker"] = ""
 
 
 def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
@@ -2644,12 +2631,7 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
             str(target_map.get(mode) or "").upper().strip()
             if isinstance(target_map, dict) else ""
         )
-        target = (
-            directional_target
-            or remembered_target
-            or TRADING_STATUS.get("ticker")
-            or "-"
-        )
+        target = directional_target or remembered_target or "-"
         stage = TRADING_STATUS.get("state") or "WAIT"
         attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
         filled = float(TRADING_STATUS.get("filled_qty") or 0)
