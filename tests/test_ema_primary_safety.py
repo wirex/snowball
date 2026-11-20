@@ -26,7 +26,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.functions = _tree_functions(cls.source)
         cls.helper_functions = _tree_functions(cls.helper_source)
 
-    def test_ema20_angle_confirm_engine_is_the_only_direction_authority(self):
+    def test_ema20_one_minute_is_the_only_direction_authority(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
         self.assertIn("def _calculate_ema20_1m_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
@@ -39,7 +39,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertNotIn("EMA10_VALUE", calculate)
         self.assertNotIn("EMA10", calculate)
 
-    def test_five_minute_ema20_is_built_without_bos_dependency(self):
+    def test_direction_path_does_not_build_other_timeframes(self):
         calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("drop_forming_bar(", calculate)
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
@@ -61,7 +61,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("if exit_only:", execute)
         self.assertIn("opposite BUY skipped", self.source)
 
-    def test_direction_event_state_is_keyed_to_ema20_confirm_engine(self):
+    def test_direction_event_state_is_keyed_to_ema20_one_minute(self):
         updater = self.helper_functions["update_final_direction_event_state"]
         self.assertIn('direction_event_source: object = "EMA20_1M"', updater)
         self.assertIn("EMA20_1M_ONLY", updater)
