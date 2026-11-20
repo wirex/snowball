@@ -18578,7 +18578,11 @@ def data_thread():
             # 10.06.09: KOR도 같은 보완 경로를 사용한다.
             # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
             # DEEP REVERSAL이 실제 확정된 경우에만 구조확정과 동등하게 취급한다.
-            if mode == "KOR" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+            if (
+                mode == "KOR"
+                and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False))
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+            ):
                 deep_signal, deep_reason = _detect_kor_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     new_signal = deep_signal
@@ -18860,6 +18864,7 @@ def data_thread():
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
             if (
                 mode == "USA"
+                and MAIN_SIGNAL_SOURCE != "EMA20"
                 and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M"
             ):
@@ -19172,6 +19177,7 @@ def data_thread():
 
             _kor_recovery_candidate_active = bool(
                 mode == "KOR"
+                and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False))
                 and bool(LIVE_CONFIG.get("KOR_EMA_RECOVERY_REVIEW_ENABLED", True))
                 and prev_signal == "BEARISH"
                 and str(new_signal or "").upper().strip() == "BULLISH"
@@ -19350,7 +19356,8 @@ def data_thread():
             # 기존 '마지막 허용 전환 종가 대비 ±0.30%' 고정 기준가 필터를 적용하지 않는다.
             # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
-                mode != "USA"
+                MAIN_SIGNAL_SOURCE != "EMA20"
+                and mode != "USA"
                 and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False))
                 and _close_prefilter_candidate in ("BULLISH", "BEARISH")
