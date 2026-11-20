@@ -8720,12 +8720,12 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
         signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "EMA20_1M") or "EMA20_1M").upper().strip()
         if signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
-        elif signal_source in ("EMA520", "SWING_BOS_5M"):
-            # BOS remains an internal management observer, not the direction authority.
+        elif signal_source in ("EMA20_1M", "EMA520", "SWING_BOS_5M"):
+            # Always overwrite saved legacy engine labels with the canonical live direction source.
             engine = "EMA20_1M"
         else:
             engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "EMA20_1M").upper().strip()
-            if engine == "SWING_BOS_5M":
+            if engine != "GAINZALGO_PYTHON":
                 engine = "EMA20_1M"
     else:
         engine = "NONE"
