@@ -2544,21 +2544,25 @@ def update_ema_whipsaw_state(
     bar_key: object,
     window_minutes: int = 10,
     source_timezone: object = "Asia/Seoul",
-    max_daily_trades: int = 10,
+    max_daily_trades: int = 6,
 ) -> dict:
-    """Track consecutive completed direction round-trips and apply BUY cooldowns.
+    """Track completed whipsaw round-trips, exponential cooldowns, and day shutdown.
 
-    One whipsaw is a completed A->B->A round-trip (two distinct direction
-    changes), not an individual direction flip. The first and second consecutive
-    cycles both use the recovery window as their BUY cooldown. From the third
-    cycle onward the cooldown doubles: 20, 40, 80 minutes, and so on.
-
-    A gap longer than the recovery window breaks the consecutive run. Every
-    completed bar ages and prunes the rolling flip/cycle history, even when
-    direction does not change, so a stable interval clears the sequence and the
-    next completed cycle starts again at stage one. The exponential stage is
-    capped by MAX_DAILY_TRADES; manual BUY, SELL, and stop-loss execution remain separate.
+    One whipsaw is a completed A->B->A round-trip within the recovery window.
+    The consecutive-cycle counter controls exponential cooldowns and may reset
+    after a stable interval. The separate daily counter never decays during the
+    same trading date. Reaching MAX_DAILY_TRADES latches shutdown until the next
+    trading date or an explicit /reset. Manual risk exits remain independent.
     """
+    try:
+        window = max(1, min(60, int(window_minutes or 10)))
+    except (TypeError, ValueError, OverflowError):
+        window = 10
+    try:
+        stage_limit = max(1, int(max_daily_trades or 6))
+    except (TypeError, ValueError, OverflowError):
+        stage_limit = 6
+
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     if current.get("session_date") != session:
@@ -2586,6 +2590,8 @@ def update_ema_whipsaw_state(
             "cooldown_stage": 0,
             "cooldown_duration_minutes": 0,
             "cooldown_until_ts": 0.0,
+            "daily_whipsaw_count": 0,
+            "daily_whipsaw_limit": stage_limit,
             "shutdown": False,
             "shutdown_bar_key": "",
             "shutdown_reason": "",
@@ -2596,9 +2602,8 @@ def update_ema_whipsaw_state(
         "recent_whipsaw_cycles" not in current
         or "pending_flip_time_key_kst" not in current
     ):
-        # One-time migration from the previous flip-count-only state. Its
-        # counter cannot reliably distinguish completed A->B->A cycles, so
-        # clear that old sequence and start the new round-trip counter cleanly.
+        # One-time migration from the previous flip-count-only state. Old
+        # state did not preserve a reliable daily round-trip count.
         current.update({
             "recent_flip_events": [],
             "recent_whipsaw_cycles": [],
@@ -2622,20 +2627,32 @@ def update_ema_whipsaw_state(
             "cooldown_stage": 0,
             "cooldown_duration_minutes": 0,
             "cooldown_until_ts": 0.0,
+            "daily_whipsaw_count": 0,
+            "daily_whipsaw_limit": stage_limit,
+            "shutdown": False,
+            "shutdown_bar_key": "",
+            "shutdown_reason": "",
+            "shutdown_alerted": False,
+            "shutdown_action_done": False,
         })
 
-    # The new policy is a timed BUY cooldown, not the old fixed-count shutdown.
-    current["shutdown"] = False
-    current["shutdown_reason"] = ""
-
+    current.setdefault("daily_whipsaw_count", 0)
+    current.setdefault("daily_whipsaw_limit", stage_limit)
+    current.setdefault("shutdown", False)
+    current.setdefault("shutdown_bar_key", "")
+    current.setdefault("shutdown_reason", "")
+    current.setdefault("shutdown_alerted", False)
+    current.setdefault("shutdown_action_done", False)
+    current["daily_whipsaw_limit"] = stage_limit
     try:
-        window = max(1, min(60, int(window_minutes or 10)))
+        daily_count = max(0, int(current.get("daily_whipsaw_count", 0) or 0))
     except (TypeError, ValueError, OverflowError):
-        window = 10
-    try:
-        stage_limit = max(1, int(max_daily_trades or 10))
-    except (TypeError, ValueError, OverflowError):
-        stage_limit = 10
+        daily_count = 0
+    current["daily_whipsaw_count"] = daily_count
+    if daily_count >= stage_limit:
+        current["shutdown"] = True
+        if not current.get("shutdown_reason"):
+            current["shutdown_reason"] = f"DAILY_WHIPSAW_LIMIT:{daily_count}/{stage_limit}"
 
     key = str(bar_key or "").strip()
     current_dt = _minute_datetime(key, source_timezone)
@@ -2683,10 +2700,8 @@ def update_ema_whipsaw_state(
             current["pending_flip_bar_key"] = ""
             current["pending_flip_time_key_kst"] = ""
 
-    # Age rolling flip/whipsaw observations on every completed bar, not only
-    # when another direction change arrives. This makes a stable market state
-    # actually normalize after the recovery window and prevents stale counts or
-    # recovery flags from surviving indefinitely.
+    # Rolling observations expire on every completed bar, independently from
+    # the non-decaying daily_whipsaw_count.
     recent = current.get("recent_flip_events")
     if not isinstance(recent, list):
         recent = []
@@ -2766,7 +2781,7 @@ def update_ema_whipsaw_state(
     current["last_direction"] = target
 
     # Preserve the first unpaired flip as a pending half-cycle. A second flip
-    # completes the round-trip only when it returns to the starting direction.
+    # completes a whipsaw only when it returns to the starting direction.
     if pending_dt is None and len(kept_flips) % 2 == 1:
         last_flip = kept_flips[-1]
         pending_from = last_flip["from"]
@@ -2800,8 +2815,8 @@ def update_ema_whipsaw_state(
         else:
             consecutive_cycles = 1
 
-        # First and second completed round-trips both wait one recovery window.
-        # Starting at cycle three, each further consecutive cycle doubles it.
+        # Consecutive-cycle stage controls exponential cooldowns only.
+        # The daily counter below continues even after a stable interval.
         stage = min(stage_limit, consecutive_cycles)
         multiplier = 1 if stage <= 2 else 2 ** (stage - 2)
         wait_minutes = window * multiplier
@@ -2812,6 +2827,16 @@ def update_ema_whipsaw_state(
         current["last_completed_whipsaw_time_key_kst"] = (
             current_dt.strftime("%Y%m%d%H%M")
         )
+
+        daily_count += 1
+        current["daily_whipsaw_count"] = daily_count
+        current["daily_whipsaw_limit"] = stage_limit
+        if daily_count >= stage_limit and not bool(current.get("shutdown", False)):
+            current["shutdown"] = True
+            current["shutdown_bar_key"] = key
+            current["shutdown_reason"] = (
+                f"DAILY_WHIPSAW_LIMIT:{daily_count}/{stage_limit}"
+            )
 
         kept_cycles.append({
             "bar_key": key,
