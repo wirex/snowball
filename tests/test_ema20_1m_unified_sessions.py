@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.24")
-        self.assertIn("# Version: 11.20.24", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.25")
+        self.assertIn("# Version: 11.20.25", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.24", self.readme)
-        self.assertIn("**11.20.24**", self.readme)
+        self.assertIn("Current production direction engine — 11.20.25", self.readme)
+        self.assertIn("**11.20.25**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -107,14 +107,24 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("required_bars = ema_period + lookback_bars", calculate)
         self.assertIn("direction = \"NEUTRAL\"", calculate)
 
-    def test_sessions_are_isolated_and_same_session_history_can_warm_up_ema(self):
+    def test_usa_regular_ema_uses_same_date_premarket_history(self):
         calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn('normalized_sessions.isin(normalized_aliases)', calculate)
-        self.assertIn("Keep archived prior dates of this same session as EMA warm-up data.", calculate)
+        self.assertIn('if session == "REGULAR":', calculate)
+        self.assertIn('expected_ny_date = now_ny.strftime("%Y%m%d")', calculate)
+        self.assertIn('minute_of_day >= 4 * 60', calculate)
+        self.assertIn('minute_of_day < 16 * 60', calculate)
+        self.assertIn("PREMARKET→REGULAR boundary", self.readme)
+        self.assertIn("same-date PREMARKET candles count toward this history", self.readme)
         self.assertIn("_current_session_alias", self.source)
         self.assertIn("_prior_gainz_context_rows >= 125", self.source)
         self.assertIn("day_minute_of_day >= day_start_minute", calculate)
-        self.assertNotIn('expected_ny_date = now_ny.strftime("%Y%m%d")', calculate)
+
+    def test_non_regular_usa_sessions_keep_their_own_history_isolation(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn('session_aliases = {', calculate)
+        self.assertIn('normalized_sessions.isin(normalized_aliases)', calculate)
+        self.assertIn('if session == "PREMARKET":', calculate)
+        self.assertIn('else:  # AFTER', calculate)
 
     def test_every_session_uses_the_same_plus_minus_two_point_five_degree_rule(self):
         calculate = self.functions["_calculate_session_ema_direction"]
