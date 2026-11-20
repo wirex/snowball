@@ -45,14 +45,14 @@ def ema_slope_angle_degrees(
 def ema_slope_rule_angle_degrees(
     slope_pct: object,
     threshold_pct: object = None,
-    threshold_degrees: float = 2.0,
+    threshold_degrees: float = 2.5,
     lookback_bars: object = 1,
 ) -> float | None:
     """Backward-compatible name for the percentage-per-candle EMA slope angle.
 
     threshold_pct and threshold_degrees are retained for callers from older
     versions, but no longer scale the result. Direction is classified against
-    the explicit +/-2-degree neutral band after the angle is calculated.
+    the explicit +/-2.5-degree neutral band after the angle is calculated.
     """
     return ema_slope_angle_degrees(slope_pct, lookback_bars=lookback_bars)
 
@@ -80,7 +80,7 @@ def ema_pct_slope_angle_degrees(
 
 def ema_angle_signal_light(
     angle_degrees: object,
-    threshold_degrees: float = 2.0,
+    threshold_degrees: float = 2.5,
     enabled: bool = True,
 ) -> str:
     """Color normalized angles against their rule-calibrated degree threshold."""
@@ -103,9 +103,9 @@ def ema_angle_signal_light(
 
 def classify_ema20_angle_direction(
     angle_degrees: object,
-    threshold_degrees: float = 2.0,
+    threshold_degrees: float = 2.5,
 ) -> str:
-    """Classify EMA20 angle using strict boundaries; exactly +/-2 degrees is neutral."""
+    """Classify EMA20 angle using strict boundaries; exactly +/-2.5 degrees is neutral."""
     try:
         angle = float(angle_degrees)
         threshold = abs(float(threshold_degrees))
