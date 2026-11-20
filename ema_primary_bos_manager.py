@@ -2425,9 +2425,11 @@ def update_ema_whipsaw_state(
     cycles both use the recovery window as their BUY cooldown. From the third
     cycle onward the cooldown doubles: 20, 40, 80 minutes, and so on.
 
-    A gap longer than the recovery window breaks the consecutive run. The next
-    completed cycle starts again at stage one. The exponential stage is capped
-    by MAX_DAILY_TRADES; manual BUY, SELL, and stop-loss execution are separate.
+    A gap longer than the recovery window breaks the consecutive run. Every
+    completed bar ages and prunes the rolling flip/cycle history, even when
+    direction does not change, so a stable interval clears the sequence and the
+    next completed cycle starts again at stage one. The exponential stage is
+    capped by MAX_DAILY_TRADES; manual BUY, SELL, and stop-loss execution remain separate.
     """
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
@@ -2553,19 +2555,10 @@ def update_ema_whipsaw_state(
             current["pending_flip_bar_key"] = ""
             current["pending_flip_time_key_kst"] = ""
 
-    if not direction_changed:
-        return current
-
-    previous = _direction(previous_direction)
-    target = _direction(direction)
-    if (
-        previous not in _DIRECTIONS
-        or target not in _DIRECTIONS
-        or previous == target
-        or key == str(current.get("last_processed_flip_bar_key") or "")
-    ):
-        return current
-
+    # Age rolling flip/whipsaw observations on every completed bar, not only
+    # when another direction change arrives. This makes a stable market state
+    # actually normalize after the recovery window and prevents stale counts or
+    # recovery flags from surviving indefinitely.
     recent = current.get("recent_flip_events")
     if not isinstance(recent, list):
         recent = []
@@ -2589,17 +2582,8 @@ def update_ema_whipsaw_state(
                 "from": _direction(event.get("from")),
                 "to": _direction(event.get("to")),
             })
-    kept_flips.append({
-        "bar_key": key,
-        "time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
-        "from": previous,
-        "to": target,
-    })
-
     current["recent_flip_events"] = kept_flips
     current["flip_count_10m"] = len(kept_flips)
-    current["last_processed_flip_bar_key"] = key
-    current["last_direction"] = target
 
     recent_cycles = current.get("recent_whipsaw_cycles")
     if not isinstance(recent_cycles, list):
@@ -2619,6 +2603,39 @@ def update_ema_whipsaw_state(
                 "time_key_kst": cycle_dt.strftime("%Y%m%d%H%M"),
             })
     current["recent_whipsaw_cycles"] = kept_cycles
+    current["whipsaw_count_10m"] = len(kept_cycles)
+    current["quick_recovery_seen"] = bool(kept_cycles)
+    if not kept_cycles:
+        current["first_flip_from"] = ""
+        current["first_flip_to"] = ""
+        current["first_flip_bar_key"] = ""
+        current["recovery_direction"] = ""
+        current["recovery_bar_key"] = ""
+        current["recovery_elapsed_minutes"] = None
+
+    if not direction_changed:
+        return current
+
+    previous = _direction(previous_direction)
+    target = _direction(direction)
+    if (
+        previous not in _DIRECTIONS
+        or target not in _DIRECTIONS
+        or previous == target
+        or key == str(current.get("last_processed_flip_bar_key") or "")
+    ):
+        return current
+
+    kept_flips.append({
+        "bar_key": key,
+        "time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
+        "from": previous,
+        "to": target,
+    })
+    current["recent_flip_events"] = kept_flips
+    current["flip_count_10m"] = len(kept_flips)
+    current["last_processed_flip_bar_key"] = key
+    current["last_direction"] = target
 
     # Preserve the first unpaired flip as a pending half-cycle. A second flip
     # completes the round-trip only when it returns to the starting direction.
