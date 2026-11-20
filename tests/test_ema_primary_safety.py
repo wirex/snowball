@@ -44,14 +44,17 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn('aligned == "BULLISH" and bullish_structure_blocked', source)
         self.assertNotIn('aligned == "BEARISH" and bearish_structure_blocked', source)
 
-    def test_ema_primary_direction_cannot_be_overridden_or_filtered_by_bos(self):
+    def test_ema_primary_direction_uses_5m_bos_only_as_reversal_backup(self):
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', self.source)
         self.assertIn('"SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False', self.source)
         self.assertIn('_bos_final_authority_enabled = False', self.source)
         self.assertIn('MAIN_SIGNAL_SOURCE != "EMA520"', self.source)
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
-        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"', self.source)
+        self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"', self.source)
+        self.assertIn('"DIRECTION_EVENT_SOURCE":"EMA520_CROSS"', self.source)
+        self.assertIn('"SWING30_FINAL_AUTHORITY":False', self.source)
+        self.assertIn('apply_5m_direction_backup(', self.source)
         self.assertIn("allow_structural_direction=False", self.source)
         version_line = next(
             line for line in self.source.splitlines()
@@ -66,8 +69,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"', self.source)
         self.assertIn("usa_session_from_kst", self.source)
         self.assertIn("def usa_session_from_kst(now_kst: datetime)", self.time_source)
-        self.assertIn('day_end = "1700" if bool(current_ny.dst()) else "1800"', self.time_source)
-        self.assertIn('if "1000" <= kst_hm < day_end', self.time_source)
+        self.assertIn('day_end = "1700" if bool(current_ny.dst()) else "1800"', self.source)
+        self.assertIn('if "1000" <= kst_hm < day_end', self.source)
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
@@ -123,11 +126,14 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn("Local AI", source)
         self.assertNotIn("장전 리포트", source)
 
-    def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
+    def test_5m_structure_is_reversal_backup_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         ema_source = ast.get_source_segment(self.source, ema)
-        self.assertIn("ema520_5m_structure_gate_enabled = False", ema_source)
-        self.assertNotIn("EMA520_5M_COUNTERTREND_STRUCTURE_GATE_ENABLED", ema_source)
+        self.assertIn("ema520_5m_structure_gate_enabled = True", ema_source)
+        self.assertIn("ema520_5m_structure_gate_blocked = _five_minute_backup_blocked", ema_source)
+        self.assertIn('_five_minute_backup_status == "CONFIRMED"', ema_source)
+        self.assertIn("apply_5m_direction_backup(", ema_source)
+        self.assertIn("EMA520_5M_BACKUP_READY", ema_source)
         self.assertNotIn("EMA520_5M_STRUCTURE_WAIT_", ema_source)
         self.assertIn("ema_direction=direction", ema_source)
         self.assertIn("bos_ema_reference_direction=", self.source)

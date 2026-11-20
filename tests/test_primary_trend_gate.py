@@ -141,8 +141,8 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
         source_version = version_line.split('"')[1]
         self.assertIn(f"Current source version is **{source_version}**", readme)
         self.assertIn("20-bar swing", readme.lower())
-        self.assertIn("30 completed 5-minute", readme.lower())
-        self.assertIn("180-bar primary trend is diagnostic context only", readme.lower())
+        self.assertIn("30 x 5-minute", readme.lower())
+        self.assertIn("180-bar trend context", readme.lower())
         self.assertIn("1-minute ema5/ema20", readme.lower())
         self.assertIn("5-minute bos backup", readme.lower())
 

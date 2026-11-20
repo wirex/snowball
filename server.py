@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.02
+# Version: 11.20.03
+# 11.20.03: Persist separate 1m EMA and selected-direction latches while the 5m BOS backup holds reversals.
 # 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
 # 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
 # 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
@@ -474,7 +475,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.02"
+VERSION = "11.20.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8833,6 +8834,9 @@ def _calculate_ema520_cross_1m(
     previous_direction = _dir(
         state.get("ema520_primary_direction") or state.get("direction")
     )
+    # Internal EMA confirmation always works against the persisted 1m primary latch.
+    # The selected ETF side is persisted separately in selected_direction.
+    state["direction"] = previous_direction
     previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
@@ -8886,7 +8890,7 @@ def _calculate_ema520_cross_1m(
 
             log_event_keepalive(
                 f"EMA520_WARMUP_{mode}",
-                f"{warmup_reason} | 최근 방향={previous_direction}",
+                f"{warmup_reason} | 최근 선택 방향={_selected_previous_direction}",
                 interval_sec=60,
             )
             LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
@@ -8894,10 +8898,10 @@ def _calculate_ema520_cross_1m(
             warmup_close = float(closes.iloc[-1]) if len(closes) else None
             return {
                 "MARKET_STATE": "EMA520_CROSS_1M",
-                "TREND_DIRECTION": previous_direction,
-                "FINAL_SIGNAL_DIRECTION": previous_direction,
-                "SIGNAL": previous_direction,
-                "SCORE": 1 if previous_direction == "BULLISH" else -1 if previous_direction == "BEARISH" else 0,
+                "TREND_DIRECTION": _selected_previous_direction,
+                "FINAL_SIGNAL_DIRECTION": _selected_previous_direction,
+                "SIGNAL": _selected_previous_direction,
+                "SCORE": 1 if _selected_previous_direction == "BULLISH" else -1 if _selected_previous_direction == "BEARISH" else 0,
                 "SIGNAL_ENGINE": "EMA520_CROSS_1M",
                 "RESOLVED_ENGINE": "EMA520_CROSS_1M",
                 "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
@@ -10033,7 +10037,8 @@ def _calculate_ema520_cross_1m(
                 "| same restored bar counted once; final direction held pending confirmation"
             )
 
-        direction=_dir(state.get("direction"))
+        direction = previous_direction
+        state["direction"] = previous_direction
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
 
@@ -10347,7 +10352,7 @@ def _calculate_ema520_cross_1m(
         if _dir(state.get("swing30_direction")) not in ("BULLISH", "BEARISH"):
             _legacy_saved_direction = _dir(state.get("swing40_direction"))
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
-                _legacy_saved_direction = _dir(state.get("direction"))
+                _legacy_saved_direction = _selected_previous_direction
             if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
                 _legacy_saved_direction = _dir(state.get("swing20_direction"))
             state["swing30_direction"] = _legacy_saved_direction
@@ -10501,7 +10506,7 @@ def _calculate_ema520_cross_1m(
         if changed:
             state["last_signal_bar_key"] = bar_key
 
-        if changed or _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
+        if changed or _raw_ema_direction_changed or _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
             try:
                 save_engine_state()
             except Exception as _swing30_save_error:
@@ -11082,17 +11087,18 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"30개 5분봉 BOS FINAL={direction} | SWING30_PREVIOUS={previous_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | SETUP={_swing30_result.get('setup_direction')}:{_swing30_result.get('setup_pivot_type')} | BREAK={_swing30_result.get('break_level')} | CLOSE={_swing30_result.get('current_close')} | EMA520_RAW={_raw_ema_direction} (diagnostic only) | 180BAR_CONTEXT={_primary_direction} (diagnostic only) | 5m_data={len(_swing30_completed_bars)}/30 | {trigger}",
+            "REASON":f"1분봉 EMA520 PRIMARY={direction} | PRIOR_SELECTED={previous_direction} | 5분 BOS BACKUP={_five_minute_backup_direction} ({_five_minute_backup_status}) | BACKUP_HOLD={'Y' if _five_minute_backup_blocked else 'N'} | 30x5분 LONG_CONTEXT={_swing30_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | 5분 데이터={len(_swing30_completed_bars)}/30 | {trigger}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
         log_event_keepalive(f"EMA520_DATA_{mode}",f"⚠️ [EMA520_CROSS] {mode} {error_reason}",interval_sec=60)
+        state["direction"] = _selected_previous_direction
         return {
-            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":previous_direction,"FINAL_SIGNAL_DIRECTION":previous_direction,"SIGNAL":previous_direction,
-            "SCORE":1 if previous_direction=="BULLISH" else -1 if previous_direction=="BEARISH" else 0,
+            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":_selected_previous_direction,"FINAL_SIGNAL_DIRECTION":_selected_previous_direction,"SIGNAL":_selected_previous_direction,
+            "SCORE":1 if _selected_previous_direction=="BULLISH" else -1 if _selected_previous_direction=="BEARISH" else 0,
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,"EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,
-            "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
+            "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":_selected_previous_direction,"MA10_PREVIOUS_DIRECTION":_selected_previous_direction,
             "EMA520_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
             "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"EMA520_BAR_KEY":"","EMA520_SIGNAL_BAR_KEY":"","REASON":error_reason,

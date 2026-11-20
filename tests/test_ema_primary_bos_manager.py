@@ -802,7 +802,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("좌·우 각 2개 완료 5분봉 확정", rendered)
         self.assertIn("범위/ATR14 6.4배", rendered)
         self.assertIn("돌파선 재테스트는 아직 미확인", rendered)
-        self.assertIn("BOS 확정을 자동 차단하지 않음", rendered)
+        self.assertIn("BOS 확정·방향·주문을 차단하거나 변경하지 않음", rendered)
         self.assertIn("종가 기준 통과", rendered)
         self.assertNotIn("EMA5/EMA20 골든크로스", rendered)
 

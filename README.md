@@ -4,12 +4,12 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.20.02** (the `VERSION` variable in `server.py`). KOR and USA select their final direction from 30 completed 5-minute candles (a rolling 150-minute structure window) using an ordered Break of Structure (BOS) rule. BULLISH requires a prior swing low, an intervening swing-high resistance, a confirmed Higher Low, and a completed 5-minute close above that resistance. BEARISH requires a prior swing high, an intervening swing-low support, a confirmed Lower High, and a completed 5-minute close below that support. Wicks alone do not confirm a break. Each swing pivot requires two completed 5-minute candles to its right; the BOS direction changes on the completed 5-minute close through the level. If no ordered setup and close-break exist, the previously saved direction is held; without a prior direction the result remains NEUTRAL. A separate 20-bar watcher remains observation-only and cannot change the final direction, ETF selection, or orders. EMA5/EMA20 and the 180-bar primary trend remain diagnostic context only. The verified single-position executor still sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. A 5-minute CHoCH remains an early warning; a fresh, latest, confirmed countertrend BOS remains a risk-only exit and never buys the opposite ETF. Manual-position protection, daily risk limits, stop protection, session controls, and the independent two-calendar-day engine-state reset remain in place. Yahoo-based market-context polling, futures inputs, Local AI analysis, and `/ai` have been removed.
+Current source version is **11.20.03** (the VERSION variable in server.py). The completed KIS 1-minute EMA5/EMA20 signal is the primary KOR/USA direction and ETF-selection authority. A completed 5-minute BOS is a backup confirmation for an opposite 1-minute reversal: it temporarily holds the previous side while the 5-minute BOS still confirms that side, then releases the 1-minute reversal after the 5-minute BOS confirms the new direction. A separate 30 x 5-minute ordered BOS calculation provides long-horizon structure context only. Stop-loss and urgent risk liquidation remain independent and retain priority. The verified single-position executor still verifies sells and refreshed zero balances before buying the opposite ETF.
 
 The current production entry point is `server.py`.
 
 ### Market-state retention policy
-KOR and USA maintain separate engine-reset dates. The confirmed 30-bar ordered BOS direction, 20-bar observation state, and saved 5-minute structure context carry across the intermediate market date; the full signal/EMA/structure engine reset occurs only after **two calendar dates** have elapsed for that market. Daily risk counters, daily equity baselines, market-close flags and scheduled liquidation remain on their existing daily cadence. Telegram `/reset kor` and `/reset usa` remain immediate manual resets.
+KOR and USA maintain separate engine-reset dates. The 1-minute EMA520 primary/selected direction, 20-bar observation state, and saved 5-minute BOS plus 30-bar long-horizon context carry across the intermediate market date; the full signal/EMA/structure engine reset occurs only after **two calendar dates** have elapsed for that market. Daily risk counters, daily equity baselines, market-close flags and scheduled liquidation remain on their existing daily cadence. Telegram `/reset kor` and `/reset usa` remain immediate manual resets.
 
 ### Time-zone policy
 All live clock comparisons use aware **KST timestamps**: market sessions, regular-session start, order windows, opening/closing guards, daily resets, scheduled monitors, forming-bar cutoffs, archive timestamps, and all Google Sheets decision timestamps are normalized to KST before any comparison. This keeps the same local-market logic for the KRX and U.S. trading-day boundaries while preserving the NY exchange-date metadata used for source-bar conversion.
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.20.01
+## Current Trading Engine — Version 11.20.03
 
 ### 1-minute EMA520 Primary Direction + 5-minute BOS Backup + 5-minute Risk Management
 
@@ -47,17 +47,17 @@ This backup affects ordinary direction changes only. Stop-losses, urgent risk li
 
 ### Google Sheets TRADING history
 
-The TRADING tab records verified BUY/SELL fills, order lifecycle events, operational state, and confirmed final-direction decisions. Column C is named `DIRECTION_ALGORITHM`; direction/startup/BUY SIGNAL rows and direction-based `[매매]` notices use `EMA520_CROSS_1M`, the actual final-direction source. On the next successful TRADING write, the server automatically renames the legacy C1 header `MARKET_TYPE` to `DIRECTION_ALGORITHM`. This is separate from `SETTING.MARKET_TYPE` (`AUTO/TREND/SIDEWAYS`), which remains unchanged. Verified order requests, fills, and order-status rows remain `ORDER_EXECUTION`; 5-minute CHoCH observation rows remain `BOS_CHOCH_WATCH_5M`. EMA5/EMA20 diagnostics are not mislabeled as the final direction engine. Observation-only FVG, relative-volume, liquidity-sweep, and ATR records remain in the server log and do not create TRADING rows. Historical values are not rewritten; new direction rows use `SWING30_STRUCTURE_30`.
+The TRADING tab records verified BUY/SELL fills, order lifecycle events, operational state, and confirmed final-direction decisions. Column C is named `DIRECTION_ALGORITHM`; direction/startup/BUY SIGNAL rows and direction-based `[매매]` notices use `EMA520_CROSS_1M`, the actual final-direction source. On the next successful TRADING write, the server automatically renames the legacy C1 header `MARKET_TYPE` to `DIRECTION_ALGORITHM`. This is separate from `SETTING.MARKET_TYPE` (`AUTO/TREND/SIDEWAYS`), which remains unchanged. Verified order requests, fills, and order-status rows remain `ORDER_EXECUTION`; 5-minute CHoCH observation rows remain `BOS_CHOCH_WATCH_5M`. EMA5/EMA20 1-minute signals are the final direction engine. Observation-only FVG, relative-volume, liquidity-sweep, and ATR records remain in the server log and do not create TRADING rows. Historical values are not rewritten; new direction rows use `EMA520_CROSS_1M`.
 
-## Whipsaw cooldown policy — Version 11.20.02
+## Whipsaw cooldown policy — Version 11.20.03
 
 A whipsaw is counted only after a completed direction round-trip (A→B→A). The first and second consecutive round-trips each apply the base 10-minute BUY cooldown. Starting with the third consecutive round-trip, the cooldown doubles (20, 40, 80 minutes, and so on). A gap longer than the 10-minute recovery window, or a market-session reset, breaks the consecutive sequence and returns the next completed whipsaw to the first-stage wait. The escalation exponent is capped by the live Google Sheets `MAX_DAILY_TRADES` setting; no fixed three-event shutdown threshold is used for new whipsaw events. Automatic BUY orders are held during the cooldown; manual orders, SELL orders, and stop-loss protection are not blocked. The per-market sequence and expiry time are persisted across process restarts.
 
 ## Current Version
 
-**11.20.02**
+**11.20.03**
 
-### 30-bar ordered swing BOS final direction — Version 11.19.09
+### 30-bar ordered swing BOS final direction — Version 11.19.09 (historical; superseded in 11.20.03)
 
 The 30 x 5-minute final direction changes only when the ordered structure is complete and a completed 5-minute close breaks the intervening swing resistance/support: Higher Low then resistance break for BULLISH; Lower High then support break for BEARISH. Each 5-minute pivot needs two completed 5-minute candles to its right. A wick alone does not trigger direction. The 20-bar watcher remains observation-only; EMA5/EMA20 and 180-bar trend remain context; 5-minute CHoCH/BOS remains warning and risk-exit-only management.
 
