@@ -2,65 +2,59 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.12
+## Current production direction engine — 11.20.13
 
-The sole direction-selection engine is **EMA20_1M**. Every active session uses the same completed 1-minute EMA20:
+The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
-| Market | Session | Direction indicator |
-|---|---|---|
-| KOR | Regular | EMA20, 1-minute |
-| USA | Regular | EMA20, 1-minute |
-| USA | Aftermarket | EMA20, 1-minute |
-| USA | Day market | EMA20, 1-minute |
-| USA | Premarket | EMA20, 1-minute |
+| Market | Session | EMA | Candle interval |
+|---|---|---:|---:|
+| KOR | Regular | EMA20 | 1 minute |
+| USA | Regular | EMA20 | 1 minute |
+| USA | After-market | EMA20 | 3 minutes |
+| USA | DAY market | EMA20 | 5 minutes |
+| USA | Premarket | EMA30 | 3 minutes |
 
-There is no session-specific EMA period, no 3-minute or 5-minute EMA confirmation, and no cross-timeframe direction vote.
+The selected session's own completed candles are used. Previous completed candles from the same session type may seed the EMA; candles from other session types are excluded. A forming candle is never included.
 
 ## Direction rule
 
-- **BULLISH:** the completed 1-minute EMA20 angle is strictly greater than +3°.
-- **BEARISH:** the completed 1-minute EMA20 angle is strictly less than -3°.
-- **NEUTRAL:** the angle is between -3° and +3°, including both boundaries, or the completed-bar data is not ready.
+- **BULLISH:** session EMA angle is strictly greater than +3°.
+- **BEARISH:** session EMA angle is strictly less than -3°.
+- **NEUTRAL:** angle is between -3° and +3°, including both boundaries, or the required same-session completed-candle history is not ready.
 
-Each new completed 1-minute candle updates the direction. A forming candle is excluded.
+The angle is calculated from the EMA percentage slope over the configured completed-candle lookback:
 
-## EMA20 angle calculation
+`slope_pct = (latest_EMA / EMA_N_completed_candles_ago - 1) × 100`
 
-The angle is a normalized EMA slope angle, not a pixel angle from the chart screen:
+`angle_degrees = atan(slope_pct / lookback_candles) × 180 / pi`
 
-\`\`\`text
-EMA20 = EMA of completed 1-minute closes
-slope_pct = (latest_EMA20 / EMA20_N_completed_minutes_ago - 1) * 100
-per_minute_slope_pct = slope_pct / N
-angle_degrees = atan(per_minute_slope_pct) * 180 / pi
-\`\`\`
-
-The default slope lookback is three completed 1-minute candles. The same calculation and ±3° direction thresholds apply to every session.
+This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The default slope lookback is three completed candles.
 
 ## Direction and execution
 
-A NEUTRAL result is not BEARISH. It does not select the inverse ETF and does not force-close an existing position. It blocks a new directional entry until the 1-minute EMA20 angle is again outside the neutral band.
+The only published direction states are **BULLISH**, **BEARISH**, and **NEUTRAL**.
 
-The existing verified single-position executor remains in place. On an ordinary confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and a refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, stop-loss handling, order retries, and market-close liquidation remain independent protections.
+A NEUTRAL result is not BEARISH. It does not select the inverse ETF and does not force-close an existing position. It blocks a new directional entry until the active session EMA leaves the neutral band.
 
-BOS/CHoCH are not used to choose BULLISH, BEARISH, or NEUTRAL, and are not included in the normal direction message. Any separately retained risk-only exit protection cannot select or buy the opposite ETF.
+The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, stop-loss handling, order retries, and market-close liquidation remain independent protections.
+
+BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
 
 ## Google Sheets and Telegram
 
-- Direction algorithm name: \`EMA20_1M\`
-- Normal direction details: session, EMA20 1-minute angle, final direction
-- Verified order requests, fills, and order lifecycle rows: \`ORDER_EXECUTION\`
-- The TRADING column C header remains \`DIRECTION_ALGORITHM\`; \`SETTING.MARKET_TYPE\` remains the market selector.
-
-Historical rows are not silently rewritten.
+- The Sheets direction algorithm identifies the active setting: `EMA20_1M`, `EMA20_3M`, `EMA20_5M`, or `EMA30_3M`.
+- Normal direction messages publish only the final direction state.
+- Verified order requests, fills, and order lifecycle rows remain `ORDER_EXECUTION`.
+- The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.MARKET_TYPE` remains the market selector.
+- Historical rows are not silently rewritten.
 
 ## Supported markets
 
 | Market | BULLISH | BEARISH |
 |---|---|---|
-| KOR | KODEX 200 (\`069500\`) | KODEX Inverse 2X (\`114800\`) |
+| KOR | KODEX 200 (`069500`) | KODEX Inverse 2X (`114800`) |
 | USA | SOXL | SOXS |
 
 ## Current version
 
-**11.20.12** — confirmed in \`VERSION = "11.20.12"\` in \`server.py\`.
+**11.20.13** — confirmed in `VERSION = "11.20.13"` in `server.py`.
