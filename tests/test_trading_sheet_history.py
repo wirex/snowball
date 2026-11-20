@@ -34,7 +34,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             self.sheet_logger,
         )
         direction_start = self.sheet_logger.index(
-            "# 확정 방향/시작 방향/매매 신호는 세션별 EMA 엔진으로 기록한다."
+            "# 확정 방향/시작 방향/매매 신호는 활성 세션의 EMA 주기/분봉 엔진으로 기록한다."
         )
         direction_end = self.sheet_logger.index(
             'if "SOX TREND PULLBACK" in upper', direction_start
