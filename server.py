@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.07
-# 11.20.07: Correct Google Sheets direction algorithm labels to EMA520_CROSS_1M; preserve order/CHoCH categories.
+# Version: 11.20.08
+# 11.20.08: Replace EMA crossover/SWING30 direction with 1m EMA20 angle plus completed 5m EMA20 confirmation.
 # 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
 # 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
 # 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
 # 11.20.03: Persist separate 1m EMA and selected-direction latches while the 5m BOS backup holds reversals.
-# 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
+# 11.20.02: Restore completed 1m EMA20 1분봉/5분봉 as primary direction; use completed 5m BOS as reversal backup.
 # 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
 # 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
 # 11.19.05: Align all swing-authority labels and use the same two-bar pivot confirmation in the 20-bar observer.
 # 11.19.04: Use 30 completed 1m bars for final direction; retain 20-bar observation-only early watch.
-# 11.19.02: Verify raw EMA5/EMA20 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
+# 11.19.02: Verify raw EMA20 1분봉/5분봉 crosses against 3-5 completed 1m close trends; observation-only under 20-bar swing authority.
 # 11.19.01: Select final direction from confirmed HH/HL or LH/LL swing pivots in the last 20 completed 1m bars.
 # 11.18.16: Shorten the rolling primary trend from 240 to 180 completed 1m bars; keep 3-bar breakout confirmation and signal deduplication.
 # 11.18.15: Allow one same-direction EMA re-entry signal per 240-bar primary-trend phase; suppress repeats until a confirmed primary-side change.
@@ -47,7 +47,7 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.13.04
 # 11.13.04: Record confirmed [시작 방향] startup direction notices in Google Sheets TRADING with their message direction; no trading behavior changes.
 # Version: 11.13.03
-# 11.13.03: Observe bearish EMA5/EMA20 crosses for five completed bars only when EMA20 and confirmed 5m structure remain bullish; diagnostics only.
+# 11.13.03: Observe bearish EMA20 1분봉/5분봉 crosses for five completed bars only when EMA20 and confirmed 5m structure remain bullish; diagnostics only.
 # Version: 11.13.02
 # 11.13.02: Record order pending/rejection/failure/cancellation and stop-loss failures in Google Sheets; retain the same single TRADING audit tab.
 # Version: 11.13.01
@@ -79,9 +79,9 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.12.03
 # 11.12.03: Keep KIS minute-bar/EMA/BOS/CHoCH processing active during USA GAP; mute routine Telegram notices from KST 07:00~10:00 while preserving manual replies, fills, stops, and failed-order/liquidation alerts.
 # Version: 11.11.15
-# 11.11.15: Restore EMA5/EMA20 as final direction authority; keep 5m BOS/CHoCH for management only and allow EMA flips independent of BOS bias.
+# 11.11.15: Restore EMA20 1분봉/5분봉 as final direction authority; keep 5m BOS/CHoCH for management only and allow EMA flips independent of BOS bias.
 # Version: 11.11.01
-# 11.11.01: Color direction labels consistently in logs/Telegram and use EMA520 final direction for Telegram status lights.
+# 11.11.01: Color direction labels consistently in logs/Telegram and use EMA2020 final direction for Telegram status lights.
 # Version: 11.10.27
 # 11.10.27: Add traffic-light markers to the previous direction in startup/final direction notices.
 # Version: 11.10.26
@@ -89,17 +89,17 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.10.25
 # 11.10.25: Parse the colored direction transition on trade alerts before snapshotting Google Sheets TREND_DIRECTION.
 # Version: 11.10.24
-# 11.10.24: Disable the legacy USA resistance-breakout direction override under EMA520 authority; preserve BOS/CHoCH position management and all order-risk protections.
+# 11.10.24: Disable the legacy USA resistance-breakout direction override under EMA2020 authority; preserve BOS/CHoCH position management and all order-risk protections.
 # Version: 11.10.23
 # 11.10.23: Remove all 60-bar structure suppression from EMA direction/initial recovery paths.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
-# 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
+# 11.10.12: Remove unreachable legacy engines and helpers; retain EMA2020 + BOS position-risk path.
 # 11.10.11: Fix USA heartbeat log string formatting after EMA-primary display cleanup.
 # Version: 11.10.10
-# 11.10.10: Publish EMA5/EMA20 as the only final direction engine; keep 5m BOS/CHoCH for management-only exits.
+# 11.10.10: Publish EMA20 1분봉/5분봉 as the only final direction engine; keep 5m BOS/CHoCH for management-only exits.
 # Version: 11.10.09
 # 11.10.09: Suppress only the USA NQ DATA_UNAVAILABLE Telegram notice; preserve NQ checks and all risk/entry logic.
 # Version: 11.10.08
@@ -112,7 +112,7 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.09.08
 # 11.09.08: Separate 1m price-action overrides from 5m BOS state; block older 5m candles from reversing a newer confirmed 1m direction.
 # Version: 11.09.07
-# 11.09.07: Stop sending the EMA5/EMA20 Naver cross-briefing composite to Telegram; keep its internal confirmation/gate processing.
+# 11.09.07: Stop sending the EMA20 1분봉/5분봉 Naver cross-briefing composite to Telegram; keep its internal confirmation/gate processing.
 # Version: 11.09.06
 # 11.09.06: Prefix every outgoing Telegram message with the current market's confirmed BOS direction light; display-only.
 # Version: 11.09.05
@@ -126,11 +126,11 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.09.01
 # 11.09.01: Add a direction light to rapid-move guard alerts; display-only, all trading gates unchanged.
 # Version: 11.08.06
-# 11.08.06: Return BOS as the master Quant direction/engine from the start of each cycle; EMA520 remains diagnostics only.
+# 11.08.06: Return BOS as the master Quant direction/engine from the start of each cycle; EMA2020 remains diagnostics only.
 # Version: 11.08.05
 # 11.08.05: Preserve completed USA session history for the SOX 15m trend filter when BOS is the live entry authority.
 # Version: 11.08.04
-# 11.08.04: Always compute KOR EMA50/RSI2 diagnostics for BOS-aligned 2-of-3 entry confirmation; alert only fresh BOS entries.
+# 11.08.04: Always compute KOR EMA200/RSI2 diagnostics for BOS-aligned 2-of-3 entry confirmation; alert only fresh BOS entries.
 # Version: 11.08.03
 # 11.08.03: Promote completed 5m BOS/CHoCH to sole direction and entry authority; keep SOX DAY confirmation and all order-risk controls.
 # Version: 11.08.02
@@ -152,7 +152,7 @@ server.py - KOR / USA Unified Trading System
 # 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.
 # 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
-# 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
+# 11.06.06: Send immediate observation-only USA EMA20/10 and raw EMA20 1분봉/5분봉 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
 # 11.06.05: Unify USA trade-date keys across PREMARKET/REGULAR/AFTER/DAY and apply SOX daily direction only when its trade date matches the active cycle; make SOX direction gate symmetric.
 # 11.06.04: Separate prior-session SOX daily context from live intraday direction during USA DAY/AFTER.
 # 11.06.03: Add SOX-primary gate to USA BULLISH transitions and countertrend recovery/Gainz entries.
@@ -183,7 +183,7 @@ server.py - KOR / USA Unified Trading System
 # 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
 # 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
-# 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
+# 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA2020 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Local AI request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -205,14 +205,14 @@ server.py - KOR / USA Unified Trading System
 # 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
-# 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
-# 10.29.09: Distinguish raw EMA5/EMA20 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
+# 10.29.10: Show the actual indicator ticker and completed-close basis in EMA20 1분봉/5분봉 crossover briefings.
+# 10.29.09: Distinguish raw EMA20 1분봉/5분봉 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
 # 10.29.08: Add colored circle indicators to MA5/MA20 crossover direction labels; display-only change.
 # 10.29.07: Classify fresh Naver briefing without Google APIs and use it as a cautious confirmation gate on MA5/MA20 reversals; preserve manual /ai API routing.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
-# 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
-# 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
+# 10.29.01: Include completed EMA20 1분봉/5분봉 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
+# 10.28.10: Restrict automatic Google AI observation to EMA20 1분봉/5분봉 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
 # 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
 # 10.28.08: Add Google Local AI observation-only periodic market reports to Telegram; never apply them to Quant or orders.
 # 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
@@ -226,7 +226,7 @@ server.py - KOR / USA Unified Trading System
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Local AI requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
 # 10.27.10: Remove Local AI approval gates from KOR direction changes; Quant is final, Local AI remains observation-only.
-# 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Local AI approval.
+# 10.27.09: Add guarded one-bar KOR EMA20 단독 reversal candidates; final direction still requires Local AI approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
 # 10.27.07: Keep hard/soft stop monitoring active after daily trading shutdown; new entries remain blocked.
 # 10.27.06: Correct KOR preopen/09:00 status text so AUTO OFF is explicitly included and no obsolete 09:10 fallback is advertised.
@@ -237,18 +237,18 @@ server.py - KOR / USA Unified Trading System
 # 10.27.01: Send a USA regular-session close statistics message at NY 16:00 / KST 05:00, including explicit zero-trade status when AUTO is OFF.
 # 10.26.04: Fix literal \\n sequences in USA macro stall/recovery Telegram alerts so each bullet renders on its own line.
 # 10.26.03: Track KOR observation-mode virtual ETF positions; show one aggregated daily P&L/return only in the market-close observation message.
-# 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
+# 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA20 1분봉/5분봉, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
 # 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
 # 10.24.05: Clarify untracked sale reporting and exclude unmatchable excess fills from daily realized-return totals.
 # 10.24.04: Correct partial-sell cost basis, persist every fill and calculate daily realized returns from actual sale fills.
 # 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
-# 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
+# 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA20_1M_5M_CONFIRM consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
 # 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
 # 10.23.09: Allow paid Local AI fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
 # 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Local AI approval.
 # 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Local AI approval mandatory.
 # 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
-# 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Local AI candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
+# 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA2020 internal state contains an unapproved Local AI candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
 # 10.23.04: Release the KOR 60-bar bullish lock after completed-bar short recovery is confirmed, so rebounds do not remain BEARISH until the previous 60-bar high is retaken.
 # 10.23.03: Add KOR-only /auto-on Samsung expected-open-gap entry at 09:00; retain the existing 09:10 strategy for gaps inside ±1% or unavailable data.
 # 10.23.02: Require a sustained USA 60-bar high breakout before BEARISH→BULLISH; allow three-bar strong downside to bypass the long-uptrend BEARISH lock.
@@ -274,13 +274,13 @@ server.py - KOR / USA Unified Trading System
 # 10.22.04: Allow USA aftermarket paid Local AI API fallback while keeping USA premarket and other off-hours free-only.
 # 10.22.03: Use only the single configured Local AI model across Local AI API and Local AI paths; remove automatic model-version fallback.
 # 10.22.02: Preserve the last final USA direction while Local AI confirmation is pending; do not replace it with the EMA engine's internal previous direction.
-# 10.22.01: Revalidate delayed USA Local AI retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
+# 10.22.01: Revalidate delayed USA Local AI retries against fresh completed-bar EMA20 1분봉/5분봉; cancel weakened or stale candidates.
 # 10.21.35: Remove blank rows before trade signals; add a single blank row only before restart [SESSION] records.
-# 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
+# 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA20 단독 candidate confirmation is absent.
 # 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
 # 10.21.31: Insert one blank TRADING sheet row immediately before each [매매] signal row.
 # 10.21.30: Apply a unified completed-bar EMA20 trend gate to KOR and USA; supersede the USA 35-bar bullish breakout gate.
-# 10.21.29: Add a KOR-only EMA20 trend gate to reduce opposite EMA5/EMA20 whipsaw reversals.
+# 10.21.29: Add a KOR-only EMA20 trend gate to reduce opposite EMA20 1분봉/5분봉 whipsaw reversals.
 # 10.21.28: Record AI API failures and USA Quant fallbacks in Google Sheets TRADING as operational exceptions.
 # 10.21.27: Align the configured fallback for the USA reversal trend-lookback with the 20-bar default.
 # 10.21.26: Measure prior USA downtrend over 20 completed bars so short rebound rallies cannot bypass the 35-bar closing-peak breakout guard.
@@ -291,7 +291,7 @@ server.py - KOR / USA Unified Trading System
 # 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Local AI API errors.
 # 10.21.20: Use market free Local AI keys first; use paid key only after failure during KOR/USA regular sessions.
 # 10.21.19: Fix AI-gate failure notification formatting; retry AI failures once and block unconfirmed USA entries.
-# 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
+# 10.21.17: Guard short EMA2020 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
 # 10.21.16: Make AI decide KOR/USA direction reversals; use free Local AI outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
 # 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
@@ -301,12 +301,12 @@ server.py - KOR / USA Unified Trading System
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
 # 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
-# 10.20.19: Remove EMA60 context; keep EMA5/EMA10 as early candidate and EMA5/EMA20 as final direction confirmation.
+# 10.20.19: Remove EMA60 context; keep EMA20 단독 as early candidate and EMA20 1분봉/5분봉 as final direction confirmation.
 # 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
-# 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
+# 10.20.16: Reconcile missed EMA20 1분봉/5분봉 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
 # 10.20.15: USA final Local AI entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
-# 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
-# 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
+# 10.20.14: Guard rapid opposite EMA20 1분봉/5분봉 crosses after a confirmed flip; require 3 aligned completed bars.
+# 10.20.13: Replace MA10 direction with EMA20 1분봉/5분봉 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Local AI direction engines with one completed-bar MA10 direction engine.
 # 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
 # 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
@@ -326,7 +326,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Local AI 추세 유지
-# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.21.01
+# Current engine baseline: KOR/USA EMA2010_CANDIDATE + EMA2020_CONFIRM 10.21.01
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -459,7 +459,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-# 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
+# 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA20 1분봉/5분봉 cross.
 # 11.10.29: Reorganize non-runtime utilities; preserve production imports and trading behavior.
 # 11.11.01: Add correct traffic lights to all logged/Telegram direction labels; keep trade and order logic unchanged.
 # 11.11.02: Add persistent /exit on/off control and /range-/rg absolute-price liquidation for USA strategy holdings.
@@ -467,7 +467,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.04: Align the Telegram /help header with the current code version.
 # 11.11.05: Make /range and /exit strictly runtime-only; remove all file persistence/restoration and clear the range on /exit off.
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
-# 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
+# 11.11.07: Remove EMA20 1분봉/5분봉 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
 # 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
 # 11.11.16: Resolve final direction by the newest confirmed EMA cross or BOS/CHoCH event.
@@ -475,11 +475,11 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-# 11.14.19: Added 5m swing countertrend veto; superseded and removed in 11.16.14 so confirmed EMA520 direction cannot be rolled back.
+# 11.14.19: Added 5m swing countertrend veto; superseded and removed in 11.16.14 so confirmed EMA2020 direction cannot be rolled back.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.07"
+VERSION = "11.20.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -519,8 +519,8 @@ from telegram_direction_light import (
 )
 from telegram_html import escape_telegram_html
 
-# 11.11.15: Completed 1m EMA5/EMA20 owns final direction; 5m BOS/CHoCH is management-only.
-MAIN_SIGNAL_SOURCE = "EMA520"
+# 11.11.15: Completed 1m EMA20 1분봉/5분봉 owns final direction; 5m BOS/CHoCH is management-only.
+MAIN_SIGNAL_SOURCE = "EMA20"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
@@ -807,23 +807,23 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "EMA20_1M_5M_CONFIRM",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "EMA520_CROSS_1M",
+    "RESOLVED_ENGINE": "EMA20_1M_5M_CONFIRM",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
+    "EMA2020_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
     # 11.19.08: Final direction changes only after the ordered 30-bar BOS level is crossed on close.
-    "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
+    "EMA2020_MIN_DIRECTION_HOLD_MINUTES": 0,
     # Ordered 30-bar 1m BOS is the final direction authority; 5m BOS is management-only.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
@@ -834,7 +834,7 @@ LIVE_CONFIG = {
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
-    # This updates BOS management context only; EMA5/EMA20 remains final ETF direction. It is not a fresh entry trigger.
+    # This updates BOS management context only; EMA20 1분봉/5분봉 remains final ETF direction. It is not a fresh entry trigger.
     "SWING_BOS_PRICE_ACTION_SHOCK_ENABLED": True,
     "SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS": 5,
     "SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT": 0.03,
@@ -895,9 +895,9 @@ LIVE_CONFIG = {
     "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
     # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
     # 10.20.12: Unified completed-bar MA10 direction engine.
-    "EMA520_SLOPE_LOOKBACK": 3,
-    "EMA520_SLOPE_MIN_PCT": 0.01,
-    # 10.21.30: KOR/USA 모두 완료봉 EMA20 추세로 반대 방향 EMA5/EMA20 휩소를 억제한다.
+    "EMA2020_SLOPE_LOOKBACK": 3,
+    "EMA2020_SLOPE_MIN_PCT": 0.01,
+    # 10.21.30: KOR/USA 모두 완료봉 EMA20 추세로 반대 방향 EMA20 1분봉/5분봉 휩소를 억제한다.
     "KOR_EMA20_TREND_FILTER_ENABLED": True,
     "KOR_EMA20_TREND_LOOKBACK_BARS": 15,
     "KOR_EMA20_TREND_MIN_SLOPE_PCT": 0.02,
@@ -925,7 +925,7 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.05,
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
-    "EMA520_CONFIRM_BARS": 2,
+    "EMA2020_CONFIRM_BARS": 2,
     # 11.18.19: Rolling 180-bar EMA20 trend is retained as diagnostic context only.
     "PRIMARY_TREND_LOOKBACK_BARS": 180,
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
@@ -940,75 +940,75 @@ LIVE_CONFIG = {
     "SWING20_EARLY_LOOKBACK_BARS": 20,
     "SWING20_EARLY_PIVOT_WIDTH": 2,
     "SWING20_EARLY_TOLERANCE_PCT": 0.02,
-    # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
-    "EMA520_MIN_GAP_PCT": 0.0,
-    "EMA520_FAST_MIN_GAP_PCT": 0.0,
-    "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
-    # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
-    "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
+    # 11.11.07: No minimum EMA20 1분봉/5분봉 separation margin for golden/dead cross detection.
+    "EMA2020_MIN_GAP_PCT": 0.0,
+    "EMA2020_FAST_MIN_GAP_PCT": 0.0,
+    "EMA2020_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
+    # EMA20 단독 is an early candidate only; EMA20 1분봉/5분봉 remains the final direction engine.
+    "EMA2010_CANDIDATE_LOOKBACK_BARS": 10,
     # 11.11.07: USA EMA golden/dead cross alerts have no minimum percentage separation.
     "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT": 0.0,
     "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT": 0.0,
     "USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS": 2,
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
-    "EMA520_REVERSAL_GUARD_BARS": 15,
-    "EMA520_REVERSAL_CONFIRM_BARS": 3,
+    "EMA2020_REVERSAL_GUARD_BARS": 15,
+    "EMA2020_REVERSAL_CONFIRM_BARS": 3,
     # 11.12.02: Adaptive USA FAST reversal scoring; missing stats/recent flips fail closed.
-    "USA_EMA520_ADAPTIVE_FAST_ENABLED": True,
-    "USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
-    "USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    "USA_EMA2020_ADAPTIVE_FAST_ENABLED": True,
+    "USA_EMA2020_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "USA_EMA2020_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
     # 11.12.08: Shared KOR/USA adaptive FAST scoring and chop-window settings.
-    "EMA520_ADAPTIVE_FAST_ENABLED": True,
-    "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
-    "EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    "EMA2020_ADAPTIVE_FAST_ENABLED": True,
+    "EMA2020_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "EMA2020_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
     # 11.13.03: Observation-only five-completed-bar watch for bearish crosses against a bullish regime.
-    "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED": True,
-    "EMA520_BULLISH_DEAD_CROSS_WATCH_BARS": 5,
+    "EMA2020_BULLISH_DEAD_CROSS_WATCH_ENABLED": True,
+    "EMA2020_BULLISH_DEAD_CROSS_WATCH_BARS": 5,
     # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
-    "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
-    "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
-    "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
-    # 10.27.09: Fast KOR reversal candidate after fresh EMA5/EMA10 crosses.
+    "KOR_EMA2020_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
+    "KOR_EMA2020_REVERSAL_FAST_SLOPE_PCT": 0.08,
+    "KOR_EMA2020_REVERSAL_FAST_GAP_PCT": 0.30,
+    # 10.27.09: Fast KOR reversal candidate after fresh EMA20 단독 crosses.
     # This raises the candidate sooner but never bypasses the outer Local AI approval gate.
-    "KOR_EMA520_FAST_REVERSAL_ENABLED": True,
-    "KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS": 3,
-    "KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT": 0.08,
-    "KOR_EMA520_FAST_BEARISH_MIN_SLOPE_PCT": 0.005,
-    "KOR_EMA520_FAST_BULLISH_MIN_CLOSE_GAP_PCT": 0.10,
-    "KOR_EMA520_FAST_BULLISH_MIN_SLOPE_PCT": 0.02,
-    "EMA520_FAST_DISTANCE_PCT": 0.30,
-    "EMA520_FAST_SLOPE_PCT": 0.08,
+    "KOR_EMA2020_FAST_REVERSAL_ENABLED": True,
+    "KOR_EMA2020_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS": 3,
+    "KOR_EMA2020_FAST_BEARISH_MIN_CLOSE_GAP_PCT": 0.08,
+    "KOR_EMA2020_FAST_BEARISH_MIN_SLOPE_PCT": 0.005,
+    "KOR_EMA2020_FAST_BULLISH_MIN_CLOSE_GAP_PCT": 0.10,
+    "KOR_EMA2020_FAST_BULLISH_MIN_SLOPE_PCT": 0.02,
+    "EMA2020_FAST_DISTANCE_PCT": 0.30,
+    "EMA2020_FAST_SLOPE_PCT": 0.08,
     # 10.22.21: 국장/미장 모두 60개 완료봉의 장기 추세와 가격 구조로 양방향 휩소를 억제한다.
-    "KOR_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
-    "KOR_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
-    "KOR_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
-    "KOR_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
-    "KOR_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
-    "KOR_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED": True,
-    "KOR_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
-    "KOR_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
-    "KOR_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
-    "KOR_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    "KOR_EMA2020_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA2020_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA2020_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA2020_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
+    "KOR_EMA2020_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
+    "KOR_EMA2020_BEARISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA2020_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA2020_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA2020_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
+    "KOR_EMA2020_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
     # USA structure defaults
-    "USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
-    "USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
-    "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
-    "USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
-    "USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
+    "USA_EMA2020_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "USA_EMA2020_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "USA_EMA2020_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "USA_EMA2020_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
+    "USA_EMA2020_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
     # 10.23.02: A USA reversal from BEARISH must reclaim the rolling 60-bar closing peak with buffer.
-    "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT": True,
+    "USA_EMA2020_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT": True,
     # 10.23.02: Strong downside confirmed on three completed bars may release the long-uptrend BEARISH lock.
-    "USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED": True,
-    "USA_EMA520_BEARISH_FAST_CONFIRM_BARS": 3,
-    "USA_EMA520_BEARISH_FAST_SLOPE_LOOKBACK_BARS": 3,
-    "USA_EMA520_BEARISH_FAST_MIN_SLOPE_PCT": 0.15,
-    "USA_EMA520_BEARISH_FAST_MIN_CLOSE_GAP_PCT": 0.50,
+    "USA_EMA2020_BEARISH_FAST_REVERSAL_ENABLED": True,
+    "USA_EMA2020_BEARISH_FAST_CONFIRM_BARS": 3,
+    "USA_EMA2020_BEARISH_FAST_SLOPE_LOOKBACK_BARS": 3,
+    "USA_EMA2020_BEARISH_FAST_MIN_SLOPE_PCT": 0.15,
+    "USA_EMA2020_BEARISH_FAST_MIN_CLOSE_GAP_PCT": 0.50,
     # 10.22.20: 대칭 우상향 잠금. 상승 추세에서 얕은 MA20 이탈만으로 BEARISH 전환하지 않는다.
-    "USA_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED": True,
-    "USA_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
-    "USA_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
-    "USA_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
-    "USA_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    "USA_EMA2020_BEARISH_STRUCTURE_FILTER_ENABLED": True,
+    "USA_EMA2020_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "USA_EMA2020_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "USA_EMA2020_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
+    "USA_EMA2020_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
     # 10.30.07: USA DAY buy filter; based on completed NY REGULAR close -> AFTER close.
     # Only strong AFTER declines permit a DAY SOXS entry when Quant is also BEARISH.
     # This blocks new DAY buys only; exits, stop-loss, and other USA sessions are unaffected.
@@ -1022,7 +1022,7 @@ LIVE_CONFIG = {
     "CHOP_BREAKER_SWITCH_LIMIT": 2,
     "CHOP_BREAKER_WINDOW_MINUTES": 60,
     "_CHOP_BREAKER_STATE": {},
-    # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
+    # Legacy key retained for configuration compatibility; EMA2020 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
         "KOR": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
@@ -2394,7 +2394,7 @@ def send_telegram_message(msg, manual_command=False):
             f"{type(_telegram_title_error).__name__}: {_telegram_title_error}"
         )
 
-    # 11.11.01: EMA5/EMA20 is the final direction authority. BOS/CHoCH is
+    # 11.11.01: EMA20 1분봉/5분봉 is the final direction authority. BOS/CHoCH is
     # management-only and must never choose the Telegram header color.
     try:
         _telegram_current_mode = str(
@@ -2425,7 +2425,7 @@ def send_telegram_message(msg, manual_command=False):
         )
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
-    # Intentional Telegram <i>/<code> tags remain intact; EMA5 < EMA10 comparisons
+    # Intentional Telegram <i>/<code> tags remain intact; EMA20 < EMA10 comparisons
     # and other plain-text symbols no longer get interpreted as malformed HTML tags.
     telegram_msg = escape_telegram_html(telegram_msg)
     payload = {"chat_id": chat_id, "text": telegram_msg, "parse_mode": "HTML"}
@@ -3857,7 +3857,7 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     }
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
-    ma10_states = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
+    ma10_states = LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}
     if not isinstance(ma10_states, dict):
         ma10_states = {}
     ma10_states[mode] = {
@@ -3867,7 +3867,7 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
         "pending_count": 0,
         "last_bar_key": "",
         "last_signal_bar_key": "",
-        "last_trigger": "EMA520_SESSION_RESET",
+        "last_trigger": "EMA2020_SESSION_RESET",
     }
     LIVE_CONFIG["_MA10_DIRECTION_STATE"] = ma10_states
 
@@ -4757,7 +4757,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         sheet_trend_direction = _explicit_event_direction
 
     # 11.19.14: Store the final direction algorithm under an explicit Google Sheets column name.
-    # Keep the sheet label aligned with the actual direction authority; EMA5/EMA20 remain diagnostics.
+    # Keep the sheet label aligned with the actual direction authority; EMA20 1분봉/5분봉 remain diagnostics.
     def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -4790,7 +4790,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
-            return "EMA520_CROSS_1M"
+            return "EMA20_1M_5M_CONFIRM"
 
         # 매매 알림에 명시된 전용 진입 전략은 우선 보존한다.
         # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.
@@ -4805,28 +4805,28 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             if "GAINZ" not in entry_label:
                 if "SOX" in entry_label and "PULLBACK" in entry_label:
                     return "SOX_TREND_PULLBACK"
-                if "EMA520_EARLY_BULLISH" in entry_label:
-                    return "EMA520_EARLY_BULLISH"
+                if "EMA2020_EARLY_BULLISH" in entry_label:
+                    return "EMA2020_EARLY_BULLISH"
                 # Legacy structure labels are aliases only; the actual final
-                # direction authority is the completed 1-minute EMA5/EMA20 signal.
-                if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M") or "BOS" in entry_label:
+                # direction authority is the completed 1-minute EMA20 1분봉/5분봉 signal.
+                if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
                     if (
                         is_trade_signal_row or is_direction_row
                         or is_start_direction_row or is_final_direction_row
                         or is_buy_signal_row
                     ):
-                        return "EMA520_CROSS_1M"
-                    return "SWING30_STRUCTURE_30"
-                if entry_label == "EMA520_CROSS_1M" and (
+                        return "EMA20_1M_5M_CONFIRM"
+                    return "BOS_CHOCH_WATCH_5M"
+                if entry_label == "EMA20_1M_5M_CONFIRM" and (
                     is_trade_signal_row or is_direction_row
                     or is_start_direction_row or is_final_direction_row
                     or is_buy_signal_row
                 ):
-                    return "EMA520_CROSS_1M"
+                    return "EMA20_1M_5M_CONFIRM"
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 확정 방향/시작 방향/매매 신호는 1분봉 EMA5/EMA20 최종 방향 엔진으로 기록한다.
+        # 확정 방향/시작 방향/매매 신호는 1분봉 EMA20 1분봉/5분봉 최종 방향 엔진으로 기록한다.
         # 메시지에 5분봉 BOS가 보조 확인 근거로 표시되어도 알고리즘 출처는 EMA다.
         if (
             is_direction_row
@@ -4837,12 +4837,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
         ):
-            return "EMA520_CROSS_1M"
+            return "EMA20_1M_5M_CONFIRM"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
             return "SOX_TREND_PULLBACK"
-        if "EMA520" in upper or "EMA5/EMA20" in upper or "EMA5/EMA10" in upper:
-            return "EMA520_CROSS_1M"
+        if "EMA2020" in upper or "EMA20 1분봉/5분봉" in upper or "EMA20 단독" in upper:
+            return "EMA20_1M_5M_CONFIRM"
         if "MAJOR SWING" in upper or "MAJOR_SWING" in upper:
             return "MAJOR_SWING_3M"
         if is_confirmed_fill_row:
@@ -5701,7 +5701,7 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
 def _format_usa_gap_data_context():
     """Show the last KIS sample as stale context, never as a live GAP quote."""
     now_kst = _as_kst_datetime()
-    state_map = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
+    state_map = LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}
     usa_state = state_map.get("USA") if isinstance(state_map, dict) else {}
     usa_state = usa_state if isinstance(usa_state, dict) else {}
     bar_key = str(usa_state.get("last_bar_key") or "").strip()
@@ -6682,9 +6682,9 @@ def save_engine_state(preserve_last_direction=True):
                     break
 
             # Under BOS authority, never persist an old EMA/Quant direction when
-            # the BOS state is still neutral; EMA520 mode always persists its own direction.
+            # the BOS state is still neutral; EMA2020 mode always persists its own direction.
             if (
-                MAIN_SIGNAL_SOURCE != "EMA520"
+                MAIN_SIGNAL_SOURCE != "EMA20"
                 and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
             ):
                 _bos_state_map = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
@@ -6697,7 +6697,7 @@ def save_engine_state(preserve_last_direction=True):
                 effective_direction == "NEUTRAL"
                 and preserve_last_direction
                 and (
-                    MAIN_SIGNAL_SOURCE == "EMA520"
+                    MAIN_SIGNAL_SOURCE == "EMA20"
                     or not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
                 )
                 and previous_state_within_reset_window
@@ -6757,9 +6757,9 @@ def save_engine_state(preserve_last_direction=True):
                     dict(LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {})
                     if mode == "USA" else {}
                 ),
-                "EMA520_CROSS_STATE": dict(
-                    ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
-                    if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
+                "EMA2020_CROSS_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA2020_CROSS_STATE"), dict) else {}
                 ),
                 "PRIMARY_TREND_STATE": dict(
                     ((LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}).get(mode) or {})
@@ -6777,9 +6777,9 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE"), dict) else {}
                 ),
-                "EMA520_WHIPSAW_GUARD_STATE": dict(
-                    ((LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}).get(mode) or {})
-                    if isinstance(LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE"), dict) else {}
+                "EMA2020_WHIPSAW_GUARD_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA2020_WHIPSAW_GUARD_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA2020_WHIPSAW_GUARD_STATE"), dict) else {}
                 ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
@@ -6995,8 +6995,8 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
 
         # 11.20.01: Restore the current-session whipsaw wait/sequence state after restart.
-        _saved_whipsaw_state = saved.get("EMA520_WHIPSAW_GUARD_STATE")
-        _whipsaw_state_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
+        _saved_whipsaw_state = saved.get("EMA2020_WHIPSAW_GUARD_STATE")
+        _whipsaw_state_map = LIVE_CONFIG.get("_EMA2020_WHIPSAW_GUARD_STATE") or {}
         if not isinstance(_whipsaw_state_map, dict):
             _whipsaw_state_map = {}
         if (
@@ -7006,7 +7006,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
             _whipsaw_state_map[mode] = dict(_saved_whipsaw_state)
         else:
             _whipsaw_state_map.pop(mode, None)
-        LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_state_map
+        LIVE_CONFIG["_EMA2020_WHIPSAW_GUARD_STATE"] = _whipsaw_state_map
 
         # 10.24.01: Restore same-trading-day chop lock and recent transition timestamps after restart.
         _saved_chop_state = saved.get("CHOP_BREAKER_STATE")
@@ -7353,7 +7353,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
         if (
-            MAIN_SIGNAL_SOURCE != "EMA520"
+            MAIN_SIGNAL_SOURCE != "EMA20"
             and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
         ):
             _restored_bos_state = _bos_states[mode]
@@ -7874,7 +7874,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
         # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
         # current-session VWAP, pullback, or BOS entry triggers.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA2020"):
             _prior_gainz_context_rows = sum(
                 1 for _row in buf
                 if isinstance(_row, dict)
@@ -8021,7 +8021,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 _archive_usa_session_bar(ticker, last)
                 _preserve_gainz_context = bool(
                     mode == "USA"
-                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520")
+                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA2020")
                     and last_session in ("DAY", "PRE", "REG", "AFTER")
                     and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
@@ -8165,7 +8165,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         )
         # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
         # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520") and ticker == USA_LEV:
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA2020") and ticker == USA_LEV:
             # GainzAlgo's 5-minute VWAP should use as much of the current session as the
             # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
             max_len = max(1000, configured_max_len)
@@ -8728,16 +8728,16 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장의 EMA 방향 엔진을 TRADING 시트 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "EMA520") or "EMA520").upper().strip()
+        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "EMA2020") or "EMA2020").upper().strip()
         if signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
-        elif signal_source in ("EMA520", "SWING_BOS_5M"):
+        elif signal_source in ("EMA2020", "SWING_BOS_5M"):
             # BOS remains an internal management observer, not the direction authority.
-            engine = "EMA520_CROSS_1M"
+            engine = "EMA20_1M_5M_CONFIRM"
         else:
-            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "EMA520_CROSS_1M").upper().strip()
+            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "EMA20_1M_5M_CONFIRM").upper().strip()
             if engine == "SWING_BOS_5M":
-                engine = "EMA520_CROSS_1M"
+                engine = "EMA20_1M_5M_CONFIRM"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -8768,2395 +8768,382 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
     return rsi
 
 
-def _calculate_ema520_cross_1m(
+def _calculate_ema20_1m_5m_confirm(
     df: pd.DataFrame,
     mode: str,
     bos_df: pd.DataFrame = None,
     bos_source_symbol: str = None,
 ) -> dict:
-    """Select direction from completed 1m EMA5/EMA20; use completed 5m BOS as reversal backup."""
+    """Select direction only when completed 1m and 5m EMA20 angles agree outside +/-3 degrees."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     session_date = str(_session_date(mode) or "").strip()
-    states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
+    engine_name = "EMA20_1M_5M_CONFIRM"
+    states = LIVE_CONFIG.setdefault("_EMA2020_CROSS_STATE", {})
     if not isinstance(states, dict):
         states = {}
-        LIVE_CONFIG["_EMA520_CROSS_STATE"] = states
+        LIVE_CONFIG["_EMA2020_CROSS_STATE"] = states
 
-    def _dir(value):
+    def _direction(value):
         value = str(value or "").upper().strip()
         return value if value in ("BULLISH", "BEARISH") else "NEUTRAL"
 
-    def _restore_state():
-        try:
-            saved = (_load_engine_state_document().get("sessions") or {}).get(mode) or {}
-            if not isinstance(saved, dict):
-                return {}
-            saved_date = str(saved.get("session_date") or "").strip()
-            saved_reset_date = str(
-                saved.get("ENGINE_RESET_DATE") or saved_date or ""
-            ).strip()
-            reset_age_days = _engine_reset_age_days(
-                mode, saved_reset_date, session_date
+    def _bar_key(frame):
+        if frame is None or frame.empty:
+            return ""
+        row = frame.iloc[-1]
+        if "minute_key" in frame.columns:
+            return str(row.get("minute_key") or "").strip()
+        if "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+            return (
+                str(row.get("stck_bsop_date") or "")
+                + str(row.get("stck_cntg_hour") or "")[:4]
             )
-            if (
-                reset_age_days is None
-                or reset_age_days >= ENGINE_SESSION_RESET_INTERVAL_DAYS
-            ):
-                return {}
-            saved_cross = saved.get("EMA520_CROSS_STATE")
-            if isinstance(saved_cross, dict):
-                restored_cross = dict(saved_cross)
-                restored_cross["session_date"] = session_date
-                return restored_cross
-            restored = _dir(saved.get("FINAL_SIGNAL_DIRECTION") or saved.get("LAST_DIRECTIONAL_SIGNAL") or saved.get("TREND_DIRECTION"))
-            return {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_CARRY_RESTORE"}
-        except Exception as e:
-            log_to_file(f"⚠️ [EMA520 STATE] {mode} restore failed: {type(e).__name__}: {e}")
-            return {}
+        if "datetime" in frame.columns:
+            return str(row.get("datetime") or "").strip()
+        if isinstance(frame.index, pd.DatetimeIndex):
+            return pd.Timestamp(frame.index[-1]).strftime("%Y%m%d%H%M")
+        return str(frame.index[-1])
+
+    def _angle_direction(angle):
+        try:
+            value = float(angle)
+        except (TypeError, ValueError, OverflowError):
+            return "NEUTRAL"
+        if not math.isfinite(value):
+            return "NEUTRAL"
+        if value > 3.0:
+            return "BULLISH"
+        if value < -3.0:
+            return "BEARISH"
+        return "NEUTRAL"
+
+    def _angle_light(direction):
+        return "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
+
+    def _fresh_state():
+        return {
+            "engine_id": engine_name,
+            "session_date": session_date,
+            "direction": "NEUTRAL",
+            "selected_direction": "NEUTRAL",
+            "last_confirmed_direction": "NEUTRAL",
+            "last_bar_key": "",
+            "last_signal_bar_key": "",
+            "last_trigger": "EMA20_INITIALIZE",
+        }
 
     state = states.get(mode)
-    if isinstance(state, dict) and str(state.get("session_date") or "") != session_date:
-        _reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
-        _reset_date = (
-            str(_reset_dates.get(mode) or "").strip()
-            if isinstance(_reset_dates, dict) else ""
+    if not isinstance(state, dict) or str(state.get("engine_id") or "") != engine_name:
+        # Do not carry an old EMA20 1분봉/5분봉 or SWING30 decision into the new engine.
+        state = _fresh_state()
+        states[mode] = state
+    elif str(state.get("session_date") or "") != session_date:
+        reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+        reset_date = (
+            str(reset_dates.get(mode) or "").strip()
+            if isinstance(reset_dates, dict) else ""
         ) or str(state.get("session_date") or "").strip()
-        _reset_age = _engine_reset_age_days(mode, _reset_date, session_date)
-        if _reset_age is not None and _reset_age < ENGINE_SESSION_RESET_INTERVAL_DAYS:
-            # Continue the EMA crossover latch over the daily boundary without replaying old bars.
+        reset_age = _engine_reset_age_days(mode, reset_date, session_date)
+        if reset_age is not None and reset_age < ENGINE_SESSION_RESET_INTERVAL_DAYS:
             state = dict(state)
             state["session_date"] = session_date
             states[mode] = state
         else:
-            state = None
+            state = _fresh_state()
+            states[mode] = state
 
-    if not isinstance(state, dict):
-        state = _restore_state()
-        if not state:
-            restored = "NEUTRAL"
-            if str(LIVE_CONFIG.get("_ENGINE_SESSION") or "") == f"{mode}:{session_date}":
-                restored = _dir(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION"))
-            state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
-        states[mode] = state
-    _selected_previous_direction = _dir(
-        state.get("selected_direction") or state.get("direction")
+    previous_direction = _direction(state.get("last_confirmed_direction"))
+    if previous_direction == "NEUTRAL":
+        previous_direction = _direction(state.get("selected_direction"))
+    if previous_direction == "NEUTRAL":
+        previous_direction = _direction(state.get("direction"))
+
+    frame = None
+    closes = pd.Series(dtype="float64")
+    bar_key = ""
+    close_now = None
+    ema20_1m_value = None
+    slope_1m_pct = None
+    angle_1m = None
+    direction_1m = "NEUTRAL"
+    lookback_1m = max(
+        1, int(LIVE_CONFIG.get("EMA20_1M_SLOPE_LOOKBACK_BARS", 3) or 3)
     )
-    previous_direction = _dir(
-        state.get("ema520_primary_direction") or state.get("direction")
+    threshold_1m = max(
+        0.000001,
+        abs(float(LIVE_CONFIG.get(
+            "EMA20_1M_SLOPE_MIN_PCT",
+            LIVE_CONFIG.get("EMA2020_SLOPE_MIN_PCT", 0.01),
+        ) or 0.01)),
     )
-    # Internal EMA confirmation always works against the persisted 1m primary latch.
-    # The selected ETF side is persisted separately in selected_direction.
-    state["direction"] = previous_direction
-    previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
+    minimum_1m_bars = max(20, lookback_1m + 1)
+    one_minute_ready = False
+    warmup_reason = ""
 
     try:
         frame = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
         if frame is None or frame.empty:
-            raise ValueError("no completed bars")
-        close_col = next((x for x in ("stck_prpr","close") if x in frame.columns),None)
+            raise ValueError("완료 1분봉 데이터 없음")
+        close_col = next(
+            (column for column in ("stck_prpr", "close", "Close") if column in frame.columns),
+            None,
+        )
         if close_col is None:
-            raise ValueError("close column missing")
-        closes_raw = pd.to_numeric(frame[close_col],errors="coerce")
-        valid = closes_raw.notna()
-        frame = frame.loc[valid].copy()
-        closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
-        slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
-        # EMA520 diagnostics require 30 completed 1m bars. Final BOS direction separately
-        # requires 30 completed 5m candles from the shared 5m structure builder.
-        min_completed_bars = max(30, slope_n + 1)
-        if len(closes) < min_completed_bars:
-            warmup_reason = (
-                f"⏳ [EMA520 WARMUP] {mode} 완료봉 "
-                f"{len(closes)}/{min_completed_bars} — "
-                "데이터 확보 전 방향전환·신규진입 보류"
-            )
-            state["pending_direction"] = ""
-            state["pending_count"] = 0
-            state["pending_bar_key"] = ""
-            state.pop("pending_required_count", None)
-            state["ema510_candidate_direction"] = "NEUTRAL"
-            state["ema510_candidate_age_bars"] = 0
-            state["ema510_candidate_bar_key"] = ""
-            state["last_trigger"] = "EMA520_WARMUP_WAIT"
-
-            warmup_bar_key = ""
-            try:
-                warmup_row = frame.iloc[-1]
-                if "minute_key" in frame.columns:
-                    warmup_bar_key = str(warmup_row.get("minute_key") or "").strip()
-                elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
-                    warmup_bar_key = (
-                        str(warmup_row.get("stck_bsop_date") or "")
-                        + str(warmup_row.get("stck_cntg_hour") or "")[:4]
-                    )
-                elif "datetime" in frame.columns:
-                    warmup_bar_key = str(warmup_row.get("datetime") or "").strip()
-                elif isinstance(frame.index, pd.DatetimeIndex):
-                    warmup_bar_key = pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
-                else:
-                    warmup_bar_key = str(frame.index[-1])
-            except Exception:
-                warmup_bar_key = ""
-
-            log_event_keepalive(
-                f"EMA520_WARMUP_{mode}",
-                f"{warmup_reason} | 최근 선택 방향={_selected_previous_direction}",
-                interval_sec=60,
-            )
-            LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
-            LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
-            warmup_close = float(closes.iloc[-1]) if len(closes) else None
-            return {
-                "MARKET_STATE": "EMA520_CROSS_1M",
-                "TREND_DIRECTION": _selected_previous_direction,
-                "FINAL_SIGNAL_DIRECTION": _selected_previous_direction,
-                "SIGNAL": _selected_previous_direction,
-                "SCORE": 1 if _selected_previous_direction == "BULLISH" else -1 if _selected_previous_direction == "BEARISH" else 0,
-                "SIGNAL_ENGINE": "EMA520_CROSS_1M",
-                "RESOLVED_ENGINE": "EMA520_CROSS_1M",
-                "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
-                "ENGINE": "EMA520_CROSS_1M",
-                "EMA_CROSS_ENGINE_ACTIVE": True,
-                "MA10_ENGINE_ACTIVE": True,
-                "EMA520_WARMUP_ACTIVE": True,
-                "EMA520_COMPLETED_BARS": int(len(closes)),
-                "EMA520_REQUIRED_BARS": int(min_completed_bars),
-                "EMA520_SESSION_DATE": session_date,
-                "MA10_SESSION_DATE": session_date,
-                "EMA520_BAR_KEY": warmup_bar_key,
-                "EMA520_SIGNAL_BAR_KEY": str(state.get("last_signal_bar_key") or ""),
-                "EMA520_CLOSE": warmup_close,
-                "EMA5_VALUE": None,
-                "EMA10_VALUE": None,
-                "EMA20_VALUE": None,
-                "EMA520_DIRECTION_CHANGED": False,
-                "EMA520_PREVIOUS_DIRECTION": previous_direction,
-                "MA10_PREVIOUS_DIRECTION": previous_direction,
-                "MAJOR_SWING_3M_TRIGGER": "EMA520_WARMUP_WAIT",
-                "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
-                "MAJOR_SWING_3M_FLIP_BLOCKED": True,
-                "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
-                "MAJOR_SWING_ENTRY_FILTER_ALLOWED": False,
-                "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
-                "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 2 if mode == "KOR" else 0,
-                "MAJOR_SWING_ENTRY_FILTER_REASON": warmup_reason,
-                "EMA520_BAR_COUNT": int(len(closes)),
-                "REASON": warmup_reason,
-            }
-
-        ema5 = closes.ewm(span=5,adjust=False).mean()
-        ema10 = closes.ewm(span=10,adjust=False).mean()
-        ema20 = closes.ewm(span=20,adjust=False).mean()
-        e5,e5_prev = float(ema5.iloc[-1]),float(ema5.iloc[-2])
-        e10,e10_prev = float(ema10.iloc[-1]),float(ema10.iloc[-2])
-        e20,e20_prev = float(ema20.iloc[-1]),float(ema20.iloc[-2])
-        close_now = float(closes.iloc[-1])
-        slope_base = float(ema20.iloc[-1-slope_n])
-        slope_pct = ((e20/slope_base)-1.0)*100.0 if slope_base else 0.0
-        gap_pct = ((e5/e20)-1.0)*100.0 if e20 else 0.0
-        close_gap_pct = ((close_now/e20)-1.0)*100.0 if e20 else 0.0
-        ema5_slope_base = float(ema5.iloc[-1-slope_n])
-        ema5_slope_pct = ((e5/ema5_slope_base)-1.0)*100.0 if ema5_slope_base else 0.0
-        usa_bullish_early_enabled = bool(
-            mode == "USA" and LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_ENABLED", True)
-        )
-        usa_bullish_early_lookback = max(
-            3, int(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS", 5) or 5)
-        )
-        usa_bullish_early_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT", 0.01) or 0.01)
-        )
-        usa_bullish_early_confirm_bars = max(
-            2, int(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_CONFIRM_BARS", 2) or 2)
-        )
-        usa_bullish_early_slope_pct = None
-        usa_bullish_early_active = False
-        if usa_bullish_early_enabled and len(ema20) > usa_bullish_early_lookback:
-            _usa_early_base = float(ema20.iloc[-1-usa_bullish_early_lookback])
-            if _usa_early_base > 0:
-                usa_bullish_early_slope_pct = ((e20 / _usa_early_base) - 1.0) * 100.0
-                usa_bullish_early_active = bool(
-                    usa_bullish_early_slope_pct >= usa_bullish_early_min_slope_pct
-                    and e5 > e20
-                    and close_now > e20
+            raise ValueError("1분봉 종가 컬럼 없음")
+        closes = pd.to_numeric(frame[close_col], errors="coerce").dropna().reset_index(drop=True)
+        frame = frame.loc[pd.to_numeric(frame[close_col], errors="coerce").notna()].copy()
+        bar_key = _bar_key(frame)
+        if len(closes) >= minimum_1m_bars:
+            ema20_1m = closes.ewm(span=20, adjust=False).mean()
+            ema20_1m_value = float(ema20_1m.iloc[-1])
+            close_now = float(closes.iloc[-1])
+            slope_base = float(ema20_1m.iloc[-1 - lookback_1m])
+            if slope_base > 0:
+                slope_1m_pct = (ema20_1m_value / slope_base - 1.0) * 100.0
+                angle_1m = ema_slope_rule_angle_degrees(
+                    slope_1m_pct, threshold_1m, threshold_degrees=3.0
                 )
-
-        # A stronger short-slope and completed-close buffer prevent shallow dips from
-        # bypassing the 20-bar trend gate while allowing sustained downside to switch earlier.
-        usa_bearish_early_enabled = bool(
-            mode == "USA" and LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_ENABLED", True)
-        )
-        usa_bearish_early_lookback = max(
-            3, int(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS", 5) or 5)
-        )
-        usa_bearish_early_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT", 0.05) or 0.05)
-        )
-        usa_bearish_early_min_close_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT", 0.15) or 0.15)
-        )
-        usa_bearish_early_confirm_bars = max(
-            2, int(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_CONFIRM_BARS", 3) or 3)
-        )
-        usa_bearish_early_slope_pct = None
-        usa_bearish_early_active = False
-        if usa_bearish_early_enabled and len(ema20) > usa_bearish_early_lookback:
-            _usa_bearish_base = float(ema20.iloc[-1-usa_bearish_early_lookback])
-            if _usa_bearish_base > 0:
-                usa_bearish_early_slope_pct = ((e20 / _usa_bearish_base) - 1.0) * 100.0
-                usa_bearish_early_active = bool(
-                    usa_bearish_early_slope_pct <= -usa_bearish_early_min_slope_pct
-                    and e5 < e20
-                    and close_now < e20
-                    and close_gap_pct <= -usa_bearish_early_min_close_gap_pct
-                )
-        ema20_trend_default_lookback = 15 if mode == "KOR" else 20
-        ema20_trend_default_min_slope = 0.02 if mode == "KOR" else 0.05
-        ema20_trend_filter_enabled = bool(
-            mode in ("KOR", "USA")
-            and LIVE_CONFIG.get(f"{mode}_EMA20_TREND_FILTER_ENABLED", True)
-        )
-        ema20_trend_lookback = max(
-            3, int(LIVE_CONFIG.get(
-                f"{mode}_EMA20_TREND_LOOKBACK_BARS", ema20_trend_default_lookback
-            ) or ema20_trend_default_lookback)
-        )
-        ema20_trend_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get(
-                f"{mode}_EMA20_TREND_MIN_SLOPE_PCT", ema20_trend_default_min_slope
-            ) or ema20_trend_default_min_slope)
-        )
-        ema20_trend_slope_pct = None
-        ema20_trend_direction = "OFF"
-        ema20_trend_blocked_cross = ""
-        ema20_trend_blocked_alignment = ""
-        if ema20_trend_filter_enabled:
-            ema20_trend_direction = "WARMUP"
-            if len(ema20) > ema20_trend_lookback:
-                _ema20_trend_base = float(ema20.iloc[-1-ema20_trend_lookback])
-                if _ema20_trend_base > 0:
-                    ema20_trend_slope_pct = ((e20 / _ema20_trend_base) - 1.0) * 100.0
-                    if ema20_trend_slope_pct >= ema20_trend_min_slope_pct:
-                        ema20_trend_direction = "BULLISH"
-                    elif ema20_trend_slope_pct <= -ema20_trend_min_slope_pct:
-                        ema20_trend_direction = "BEARISH"
-                    else:
-                        ema20_trend_direction = "FLAT"
-                else:
-                    ema20_trend_direction = "FLAT"
-        min_slope = max(0.0,float(LIVE_CONFIG.get("EMA520_SLOPE_MIN_PCT",0.01) or 0.01))
-        # Display-only normalization: the active rule threshold is always +/-3 degrees.
-        ema20_short_angle_deg = ema_slope_rule_angle_degrees(
-            slope_pct, min_slope, threshold_degrees=3.0
-        )
-        ema20_short_signal_light = ema_angle_signal_light(
-            ema20_short_angle_deg, threshold_degrees=3.0
-        )
-        ema20_trend_angle_deg = (
-            ema_slope_rule_angle_degrees(
-                ema20_trend_slope_pct,
-                ema20_trend_min_slope_pct,
-                threshold_degrees=3.0,
-            )
-            if ema20_trend_slope_pct is not None else None
-        )
-        ema20_trend_angle_threshold_deg = 3.0
-        ema20_trend_signal_light = ema_angle_signal_light(
-            ema20_trend_angle_deg,
-            threshold_degrees=ema20_trend_angle_threshold_deg,
-            enabled=ema20_trend_filter_enabled,
-        )
-        ema20_trend_angle_text = (
-            f"{ema20_trend_angle_deg:+.2f}°"
-            if ema20_trend_angle_deg is not None else "NA"
-        )
-        ema20_short_angle_text = (
-            f"{ema20_short_angle_deg:+.2f}°"
-            if ema20_short_angle_deg is not None else "NA"
-        )
-        ema20_short_angle_light = ema_angle_signal_light(
-            ema20_short_angle_deg, threshold_degrees=3.0
-        )
-        fast_distance = max(0.05,float(LIVE_CONFIG.get("EMA520_FAST_DISTANCE_PCT",0.30) or 0.30))
-        fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
-        confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
-        candidate_lookback = max(1,int(LIVE_CONFIG.get("EMA510_CANDIDATE_LOOKBACK_BARS",10) or 10))
-
-        # 10.22.21: Apply the same long-horizon downtrend lock to both markets.
-        # During a confirmed downtrend, a brief MA20 reclaim cannot create a BULLISH flip.
-        bullish_structure_filter_enabled = bool(
-            mode in ("KOR", "USA")
-            and LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED", True)
-        )
-        bullish_structure_lookback = max(
-            10, int(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
-        )
-        bullish_structure_trend_lookback = max(
-            5, int(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
-        )
-        bullish_structure_down_slope = float(
-            LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT", -0.15)
-        )
-        bullish_structure_buffer_pct = max(
-            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT", 0.10) or 0.10)
-        )
-        bullish_structure_prior_peak = None
-        bullish_structure_trend_slope_pct = None
-        bullish_structure_downtrend = False
-        bullish_structure_blocked = False
-        kor_bullish_recovery_override = False
-        usa_bullish_reversal_require_breakout = bool(
-            mode == "USA"
-            and LIVE_CONFIG.get("USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT", True)
-        )
-        usa_bullish_reversal_breakout_lock = bool(
-            usa_bullish_reversal_require_breakout
-            and previous_direction == "BEARISH"
-            and bullish_structure_downtrend
-        )
-        if bullish_structure_filter_enabled:
-            if len(closes) > bullish_structure_trend_lookback + 1:
-                earlier_e20 = float(ema20.iloc[-2 - bullish_structure_trend_lookback])
-                prior_e20 = float(ema20.iloc[-2])
-                if earlier_e20 > 0:
-                    bullish_structure_trend_slope_pct = (
-                        (prior_e20 / earlier_e20) - 1.0
-                    ) * 100.0
-                    bullish_structure_downtrend = (
-                        bullish_structure_trend_slope_pct <= bullish_structure_down_slope
-                    )
-            if len(closes) > bullish_structure_lookback:
-                prior_closes = closes.iloc[-bullish_structure_lookback - 1:-1]
-                if not prior_closes.empty:
-                    bullish_structure_prior_peak = float(prior_closes.max())
-            # KOR recovery exception: don't let the 60-bar peak lock suppress a sustained
-            # short-term reversal. EMA20 must turn up over its KOR lookback, EMA5 must reclaim
-            # EMA10 and EMA20, price must close above EMA20, and the short slope must be positive.
-            # The normal completed-bar pending confirmation (3 bars for an opposite flip) still applies.
-            kor_bullish_recovery_override = bool(
-                mode == "KOR"
-                and ema20_trend_direction == "BULLISH"
-                and e5 > e10 > e20
-                and close_now > e20
-                and slope_pct >= min_slope
-            )
-            # USA retains the stricter 60-bar completed-close breakout rule.
-            bullish_structure_blocked = bool(
-                not kor_bullish_recovery_override
-                and (bullish_structure_downtrend or usa_bullish_reversal_breakout_lock)
-                and (
-                    bullish_structure_prior_peak is None
-                    or close_now <= bullish_structure_prior_peak
-                    * (1.0 + bullish_structure_buffer_pct / 100.0)
-                )
-            )
-
-        # 10.22.21: Apply the symmetric long-horizon uptrend lock to both markets.
-        # During a confirmed uptrend, a brief MA20 loss cannot create a BEARISH flip.
-        bearish_structure_filter_enabled = bool(
-            mode in ("KOR", "USA")
-            and LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED", True)
-        )
-        bearish_structure_lookback = max(
-            10, int(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
-        )
-        bearish_structure_trend_lookback = max(
-            5, int(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
-        )
-        bearish_structure_up_slope = max(
-            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT", 0.15) or 0.15)
-        )
-        bearish_structure_buffer_pct = max(
-            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT", 0.10) or 0.10)
-        )
-        bearish_structure_prior_trough = None
-        bearish_structure_trend_slope_pct = None
-        bearish_structure_uptrend = False
-        bearish_structure_blocked = False
-        if bearish_structure_filter_enabled:
-            if len(closes) > bearish_structure_trend_lookback + 1:
-                earlier_e20 = float(ema20.iloc[-2 - bearish_structure_trend_lookback])
-                prior_e20 = float(ema20.iloc[-2])
-                if earlier_e20 > 0:
-                    bearish_structure_trend_slope_pct = (
-                        (prior_e20 / earlier_e20) - 1.0
-                    ) * 100.0
-                    bearish_structure_uptrend = (
-                        bearish_structure_trend_slope_pct >= bearish_structure_up_slope
-                    )
-            if len(closes) > bearish_structure_lookback:
-                prior_closes = closes.iloc[-bearish_structure_lookback - 1:-1]
-                if not prior_closes.empty:
-                    bearish_structure_prior_trough = float(prior_closes.min())
-            # 11.12.12: Apply the same long-horizon countertrend rule to KOR and USA.
-            # A bearish reversal is held only while the 60-bar EMA20 trend is still
-            # materially bullish; a move back in an established long-term downtrend is
-            # with-trend and must not be delayed by an unconditional USA-only lock.
-            bearish_structure_breakdown_confirmed = bool(
-                bearish_structure_prior_trough is not None
-                and close_now < bearish_structure_prior_trough
-                * (1.0 - bearish_structure_buffer_pct / 100.0)
-            )
-            bearish_structure_blocked = bool(
-                bearish_structure_uptrend
-                and not bearish_structure_breakdown_confirmed
-            )
-        # 10.23.02: A strong bearish move must persist across completed bars before it
-        # uses the fast EMA direction path. The 60-bar structure is diagnostic only.
-        usa_bearish_fast_enabled = bool(
-            mode == "USA" and LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED", True)
-        )
-        usa_bearish_fast_confirm_bars = max(
-            2, int(LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_CONFIRM_BARS", 3) or 3)
-        )
-        usa_bearish_fast_slope_lookback = max(
-            2, int(LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_SLOPE_LOOKBACK_BARS", 3) or 3)
-        )
-        usa_bearish_fast_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_MIN_SLOPE_PCT", 0.15) or 0.15)
-        )
-        usa_bearish_fast_min_close_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_MIN_CLOSE_GAP_PCT", 0.50) or 0.50)
-        )
-        usa_bearish_fast_confirm_count = 0
-        usa_bearish_fast_confirmed = False
-        if usa_bearish_fast_enabled and len(closes) > usa_bearish_fast_confirm_bars + usa_bearish_fast_slope_lookback:
-            for _fast_i in range(len(closes) - 1, len(closes) - usa_bearish_fast_confirm_bars - 1, -1):
-                _fast_base_i = _fast_i - usa_bearish_fast_slope_lookback
-                if _fast_base_i < 0:
-                    break
-                _fast_close = float(closes.iloc[_fast_i])
-                _fast_e5 = float(ema5.iloc[_fast_i])
-                _fast_e10 = float(ema10.iloc[_fast_i])
-                _fast_e20 = float(ema20.iloc[_fast_i])
-                _fast_base_e20 = float(ema20.iloc[_fast_base_i])
-                if _fast_e20 <= 0 or _fast_base_e20 <= 0:
-                    break
-                _fast_close_gap_pct = ((_fast_close / _fast_e20) - 1.0) * 100.0
-                _fast_slope_pct = ((_fast_e20 / _fast_base_e20) - 1.0) * 100.0
-                _fast_bar_ok = bool(
-                    _fast_e5 < _fast_e10
-                    and _fast_close < _fast_e20
-                    and _fast_close_gap_pct <= -usa_bearish_fast_min_close_gap_pct
-                    and _fast_slope_pct <= -usa_bearish_fast_min_slope_pct
-                )
-                if not _fast_bar_ok:
-                    break
-                usa_bearish_fast_confirm_count += 1
-            usa_bearish_fast_confirmed = (
-                usa_bearish_fast_confirm_count >= usa_bearish_fast_confirm_bars
-            )
-        if usa_bearish_fast_confirmed:
-            # These conditions are already confirmed on completed bars; release the long lock.
-            bearish_structure_blocked = False
-        row=frame.iloc[-1]
-        if "minute_key" in frame.columns:
-            bar_key=str(row.get("minute_key") or "").strip()
-        elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
-            bar_key=str(row.get("stck_bsop_date") or "")+str(row.get("stck_cntg_hour") or "")[:4]
-        elif "datetime" in frame.columns:
-            bar_key=str(row.get("datetime") or "").strip()
-        elif isinstance(frame.index,pd.DatetimeIndex):
-            bar_key=pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
+                direction_1m = _angle_direction(angle_1m)
+                one_minute_ready = angle_1m is not None
         else:
-            bar_key=str(frame.index[-1])
+            warmup_reason = f"완료 1분봉 부족({len(closes)}/{minimum_1m_bars})"
+    except Exception as exc:
+        warmup_reason = f"1분 EMA20 계산 대기({type(exc).__name__}: {exc})"
 
-        # 10.26.02: KOR early BEARISH exception. Check the latest consecutive completed bars
-        # independently, so a lagging 15-bar trend cannot hide a confirmed short-term reversal.
-        kor_bearish_early_enabled = bool(
-            mode == "KOR" and LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_ENABLED", True)
-        )
-        kor_bearish_early_confirm_bars = max(
-            2, int(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS", 2) or 2)
-        )
-        kor_bearish_early_min_close_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT", 0.20) or 0.20)
-        )
-        kor_bearish_early_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT", 0.03) or 0.03)
-        )
-        kor_bearish_early_confirm_count = 0
-        kor_bearish_early_active = False
-        if kor_bearish_early_enabled and len(closes) > slope_n + kor_bearish_early_confirm_bars:
-            for _kor_early_i in range(
-                len(closes) - 1,
-                len(closes) - kor_bearish_early_confirm_bars - 1,
-                -1,
-            ):
-                _kor_early_base_i = _kor_early_i - slope_n
-                if _kor_early_base_i < 0:
-                    break
-                _kor_early_close = float(closes.iloc[_kor_early_i])
-                _kor_early_e5 = float(ema5.iloc[_kor_early_i])
-                _kor_early_e20 = float(ema20.iloc[_kor_early_i])
-                _kor_early_base_e20 = float(ema20.iloc[_kor_early_base_i])
-                if _kor_early_e20 <= 0 or _kor_early_base_e20 <= 0:
-                    break
-                _kor_early_gap_pct = ((_kor_early_close / _kor_early_e20) - 1.0) * 100.0
-                _kor_early_slope_pct = ((_kor_early_e20 / _kor_early_base_e20) - 1.0) * 100.0
-                _kor_early_bar_ok = bool(
-                    _kor_early_e5 < _kor_early_e20
-                    and _kor_early_close < _kor_early_e20
-                    and _kor_early_gap_pct <= -kor_bearish_early_min_close_gap_pct
-                    and _kor_early_slope_pct <= -kor_bearish_early_min_slope_pct
-                )
-                if not _kor_early_bar_ok:
-                    break
-                kor_bearish_early_confirm_count += 1
-            kor_bearish_early_active = (
-                kor_bearish_early_confirm_count >= kor_bearish_early_confirm_bars
-            )
-
-        # 10.27.09: Fast local reversal candidates after a fresh EMA5/EMA10 cross.
-        # Use completed-bar values only. This bypasses lagging trend locks for candidate
-        # review only; Local AI still controls the final active direction and any order.
-        kor_fast_reversal_enabled = bool(
-            mode == "KOR" and LIVE_CONFIG.get("KOR_EMA520_FAST_REVERSAL_ENABLED", True)
-        )
-        kor_fast_candidate_direction = _dir(state.get("ema510_candidate_direction"))
-        kor_fast_candidate_age = max(0, int(state.get("ema510_candidate_age_bars", 0) or 0))
-        kor_fast_candidate_max_age = max(
-            1, int(LIVE_CONFIG.get("KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS", 3) or 3)
-        )
-        kor_fast_candidate_recent = bool(
-            kor_fast_candidate_direction in ("BULLISH", "BEARISH")
-            and kor_fast_candidate_age <= kor_fast_candidate_max_age
-        )
+    # The 5m BOS/CHoCH builder is used only as a source of completed 5m candles
+    # and for its separate risk-management observer. Its structure direction is
+    # never used to confirm or replace the EMA20 direction.
+    source_symbol = str(
+        bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+    ).upper().strip()
+    bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
+    bos_5m = _evaluate_5m_swing_bos(
+        bos_frame,
+        mode,
+        source_symbol=source_symbol,
+        ema_direction=direction_1m,
+    )
+    completed_5m_bars = list(bos_5m.get("completed_bars") or [])
+    closes_5m = []
+    bar_key_5m = ""
+    for item in completed_5m_bars:
+        if not isinstance(item, dict):
+            continue
         try:
-            kor_fast_previous_close = float(closes.iloc[-2]) if len(closes) >= 2 else float(close_now)
-        except Exception:
-            kor_fast_previous_close = float(close_now)
-
-        kor_fast_bearish_min_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT", 0.08) or 0.08)
-        )
-        kor_fast_bearish_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BEARISH_MIN_SLOPE_PCT", 0.005) or 0.005)
-        )
-        kor_fast_bullish_min_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BULLISH_MIN_CLOSE_GAP_PCT", 0.10) or 0.10)
-        )
-        kor_fast_bullish_min_slope_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BULLISH_MIN_SLOPE_PCT", 0.02) or 0.02)
-        )
-        kor_bearish_fast_active = bool(
-            kor_fast_reversal_enabled
-            and previous_direction == "BULLISH"
-            and kor_fast_candidate_recent
-            and kor_fast_candidate_direction == "BEARISH"
-            and e5 < e10
-            and e5 < e20
-            and close_now < e20
-            and close_gap_pct <= -kor_fast_bearish_min_gap_pct
-            and slope_pct <= -kor_fast_bearish_min_slope_pct
-            and close_now < kor_fast_previous_close
-        )
-        kor_bullish_fast_active = bool(
-            kor_fast_reversal_enabled
-            and previous_direction == "BEARISH"
-            and kor_fast_candidate_recent
-            and kor_fast_candidate_direction == "BULLISH"
-            and e5 > e10
-            and e5 > e20
-            and close_now > e20
-            and close_gap_pct >= kor_fast_bullish_min_gap_pct
-            and slope_pct >= kor_fast_bullish_min_slope_pct
-            and close_now > kor_fast_previous_close
-        )
-        # 10.28.03: A fast EMA5/EMA10 candidate may bypass the short EMA20 slope
-        # filter for evaluation. Long-horizon structure remains informational and
-        # cannot override the final EMA5/EMA20 direction.
-
-        golden = e5_prev <= e20_prev and e5 > e20
-        dead = e5_prev >= e20_prev and e5 < e20
-        cross = "BULLISH" if golden else "BEARISH" if dead else ""
-        raw_cross = cross
-        ema510_golden = e5_prev <= e10_prev and e5 > e10
-        ema510_dead = e5_prev >= e10_prev and e5 < e10
-        cross510 = "BULLISH" if ema510_golden else "BEARISH" if ema510_dead else ""
-        ema510_relation = "BULLISH" if e5 > e10 else "BEARISH" if e5 < e10 else ""
-        aligned = ""
-        if e5 > e20 and close_now > e20 and (
-            slope_pct >= min_slope
-            or (mode == "USA" and usa_bullish_early_active)
-            or (mode == "KOR" and kor_bullish_fast_active)
-        ):
-            aligned = "BULLISH"
-        elif e5 < e20 and close_now < e20 and (
-            slope_pct <= -min_slope
-            or (mode == "USA" and usa_bearish_early_active)
-            or (mode == "KOR" and kor_bearish_fast_active)
-        ):
-            aligned = "BEARISH"
-        # 11.11.07: EMA5/EMA20 cross requires no additional percentage separation.
-        # The mathematical crossover is accepted on the completed 1-minute bar.
-        ema520_min_gap_pct = 0.0
-        ema520_gap_allowed = is_ema520_gap_actionable(gap_pct, 0.0)
-        ema520_gap_blocked_direction = ""
-        # FAST and regular cross use the same zero-margin rule.
-        ema520_fast_min_gap_pct = 0.0
-        ema520_fast_gap_allowed = is_ema520_gap_actionable(gap_pct, 0.0)
-        # The 20-bar EMA20 slope remains a confirmation filter for isolated weak crosses.
-        # A sustained early-reversal confirmation may release it; the 60-bar structure
-        # below is diagnostics only and never owns the final EMA5/EMA20 direction.
-        if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
-            if cross and cross != ema20_trend_direction:
-                early_override = (
-                    (cross == "BULLISH" and mode == "USA" and usa_bullish_early_active)
-                    or (cross == "BEARISH" and mode == "USA" and usa_bearish_early_active)
-                    or (cross == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
-                    or (cross == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
-                    or (cross == "BEARISH" and mode == "KOR" and kor_bearish_fast_active)
-                    or (cross == "BULLISH" and mode == "KOR" and kor_bullish_fast_active)
-                )
-                if not early_override:
-                    ema20_trend_blocked_cross = cross
-                    cross = ""
-            if aligned and aligned != ema20_trend_direction:
-                early_override = (
-                    (aligned == "BULLISH" and mode == "USA" and usa_bullish_early_active)
-                    or (aligned == "BEARISH" and mode == "USA" and usa_bearish_early_active)
-                    or (aligned == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
-                    or (aligned == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
-                    or (aligned == "BEARISH" and mode == "KOR" and kor_bearish_fast_active)
-                    or (aligned == "BULLISH" and mode == "KOR" and kor_bullish_fast_active)
-                )
-                if not early_override:
-                    ema20_trend_blocked_alignment = aligned
-                    aligned = ""
-        fast = bool(
-            ema520_fast_gap_allowed
-            and cross == "BULLISH" and aligned == "BULLISH"
-            and close_gap_pct >= fast_distance and slope_pct >= fast_slope
-        ) or bool(
-            ema520_fast_gap_allowed
-            and cross == "BEARISH" and aligned == "BEARISH"
-            and close_gap_pct <= -fast_distance and slope_pct <= -fast_slope
-        )
-
-
-        # 11.12.08: Score opposite-direction KOR/USA FAST candidates identically.
-        # Statistics use completed KIS 1m bars; missing volume/OHLC history blocks skipping confirmation.
-        adaptive_fast_eval = {
-            "mode": "NOT_APPLICABLE", "score": None, "required_bars": 0,
-            "metrics_ready": False, "reasons": [], "relative_volume": None,
-            "impulse_1m_atr": None, "impulse_3m_atr": None, "recent_flip_count": 0,
-        }
-        adaptive_fast_mode = "NOT_APPLICABLE"
-        adaptive_fast_recent_flip_count = 0
-        adaptive_fast_move_1m_pct = None
-        adaptive_fast_move_3m_pct = None
-        adaptive_fast_atr_pct = None
-        adaptive_fast_rvol = None
-        adaptive_fast_prior_5bar_breakout = False
-        adaptive_fast_directional_bars = 0
-        adaptive_fast_metrics_ready = False
-        adaptive_fast_reversal_approved = False
-        adaptive_fast_opposite_candidate = bool(
-            mode in ("KOR", "USA") and fast
-            and cross in ("BULLISH", "BEARISH")
-            and previous_direction in ("BULLISH", "BEARISH")
-            and cross != previous_direction
-            and bool(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_ENABLED", True))
-        )
-        if adaptive_fast_opposite_candidate:
-            try:
-                flip_keys = list(state.get("confirmed_flip_history") or [])
-                last_signal_key = str(state.get("last_signal_bar_key") or "").strip()
-                if last_signal_key:
-                    flip_keys.append(last_signal_key)
-                current_bar_ts = pd.to_datetime(
-                    re.sub(r"\D", "", str(bar_key))[:12],
-                    format="%Y%m%d%H%M", errors="coerce",
-                )
-                if not pd.notna(current_bar_ts):
-                    current_bar_ts = pd.to_datetime(bar_key, errors="coerce")
-                chop_window = max(
-                    1, int(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10) or 10)
-                )
-                unique_flip_keys = []
-                for _flip_key in flip_keys:
-                    _flip_key = str(_flip_key or "").strip()
-                    if _flip_key and _flip_key not in unique_flip_keys:
-                        unique_flip_keys.append(_flip_key)
-                if pd.notna(current_bar_ts):
-                    for _flip_key in unique_flip_keys:
-                        _flip_ts = pd.to_datetime(
-                            re.sub(r"\D", "", _flip_key)[:12],
-                            format="%Y%m%d%H%M", errors="coerce",
-                        )
-                        if not pd.notna(_flip_ts):
-                            _flip_ts = pd.to_datetime(_flip_key, errors="coerce")
-                        if pd.notna(_flip_ts):
-                            _age_min = (current_bar_ts - _flip_ts).total_seconds() / 60.0
-                            if 0.0 <= _age_min <= chop_window:
-                                adaptive_fast_recent_flip_count += 1
-
-                if len(closes) >= 4:
-                    adaptive_fast_move_1m_pct = (
-                        (float(closes.iloc[-1]) / float(closes.iloc[-2]) - 1.0) * 100.0
-                        if float(closes.iloc[-2]) > 0 else None
-                    )
-                    adaptive_fast_move_3m_pct = (
-                        (float(closes.iloc[-1]) / float(closes.iloc[-4]) - 1.0) * 100.0
-                        if float(closes.iloc[-4]) > 0 else None
-                    )
-
-                high_col = next(
-                    (name for name in ("stck_hgpr", "high", "High") if name in frame.columns), None
-                )
-                low_col = next(
-                    (name for name in ("stck_lwpr", "low", "Low") if name in frame.columns), None
-                )
-                volume_col = next(
-                    (name for name in ("cntg_vol", "evol", "volume", "Volume") if name in frame.columns), None
-                )
-                if high_col and low_col:
-                    high_values = pd.to_numeric(frame[high_col], errors="coerce").reset_index(drop=True)
-                    low_values = pd.to_numeric(frame[low_col], errors="coerce").reset_index(drop=True)
-                    prior_close = closes.shift(1)
-                    true_range_values = pd.concat(
-                        [
-                            high_values - low_values,
-                            (high_values - prior_close).abs(),
-                            (low_values - prior_close).abs(),
-                        ], axis=1,
-                    ).max(axis=1)
-                    _atr_value = true_range_values.rolling(14, min_periods=14).mean().iloc[-1]
-                    if pd.notna(_atr_value) and close_now > 0:
-                        adaptive_fast_atr_pct = float(_atr_value) / close_now * 100.0
-                    if len(high_values) >= 6 and len(low_values) >= 6:
-                        _prior_high = high_values.iloc[-6:-1].max()
-                        _prior_low = low_values.iloc[-6:-1].min()
-                        if pd.notna(_prior_high) and pd.notna(_prior_low):
-                            adaptive_fast_prior_5bar_breakout = bool(
-                                close_now > float(_prior_high)
-                                if cross == "BULLISH"
-                                else close_now < float(_prior_low)
-                            )
-
-                if volume_col:
-                    volume_values = pd.to_numeric(frame[volume_col], errors="coerce").reset_index(drop=True)
-                    if len(volume_values) >= 21:
-                        _baseline_volume = float(volume_values.iloc[-21:-1].mean())
-                        _current_volume = float(volume_values.iloc[-1])
-                        if _baseline_volume > 0 and _current_volume > 0:
-                            adaptive_fast_rvol = _current_volume / _baseline_volume
-
-                if len(closes) >= 4:
-                    _direction_sign = 1.0 if cross == "BULLISH" else -1.0
-                    for _idx in range(len(closes) - 3, len(closes)):
-                        _bar_move = float(closes.iloc[_idx]) - float(closes.iloc[_idx - 1])
-                        if _bar_move * _direction_sign > 0:
-                            adaptive_fast_directional_bars += 1
-
-                adaptive_fast_metrics_ready = bool(
-                    adaptive_fast_move_1m_pct is not None
-                    and adaptive_fast_move_3m_pct is not None
-                    and adaptive_fast_atr_pct is not None
-                    and adaptive_fast_rvol is not None
-                    and high_col and low_col and len(closes) >= 21
-                )
-                adaptive_fast_eval = evaluate_adaptive_fast_reversal(
-                    cross,
-                    move_1m_pct=adaptive_fast_move_1m_pct,
-                    move_3m_pct=adaptive_fast_move_3m_pct,
-                    atr_pct=adaptive_fast_atr_pct,
-                    relative_volume=adaptive_fast_rvol,
-                    ema20_slope_3_pct=slope_pct,
-                    ema20_slope_20_pct=ema20_trend_slope_pct,
-                    prior_5bar_breakout=adaptive_fast_prior_5bar_breakout,
-                    ema510_aligned=(ema510_relation == cross),
-                    directional_bars=adaptive_fast_directional_bars,
-                    recent_flip_count=adaptive_fast_recent_flip_count,
-                    metrics_ready=adaptive_fast_metrics_ready,
-                    fast_score_threshold=LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8),
-                )
-                adaptive_fast_mode = str(adaptive_fast_eval.get("mode") or "FAST_BLOCKED")
-            except Exception as _adaptive_fast_error:
-                adaptive_fast_eval = {
-                    **adaptive_fast_eval,
-                    "mode": "FAST_BLOCKED", "score": 0, "required_bars": 3,
-                    "metrics_ready": False,
-                    "reasons": ["ADAPTIVE_EVALUATION_ERROR", type(_adaptive_fast_error).__name__],
-                }
-                adaptive_fast_mode = "FAST_BLOCKED"
-                log_to_file(
-                    f"⚠️ [{mode} EMA ADAPTIVE FAST] fail-closed "
-                    f"| bar={bar_key} | {type(_adaptive_fast_error).__name__}: {_adaptive_fast_error}"
-                )
-
-        # KOR anti-whipsaw: require meaningful EMA20 displacement for opposite-direction flips.
-        # Strong countertrend moves retain a fast-confirm exception.
-        kor_opposite_reversal = bool(
-            mode == "KOR"
-            and previous_direction in ("BULLISH", "BEARISH")
-            and (
-                (cross in ("BULLISH", "BEARISH") and cross != previous_direction)
-                or (aligned in ("BULLISH", "BEARISH") and aligned != previous_direction)
-            )
-        )
-        kor_reversal_min_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT", 0.15) or 0.15)
-        )
-        kor_reversal_fast_slope_pct = max(
-            0.01, float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_FAST_SLOPE_PCT", 0.08) or 0.08)
-        )
-        kor_reversal_fast_gap_pct = max(
-            kor_reversal_min_gap_pct,
-            float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_FAST_GAP_PCT", 0.30) or 0.30)
-        )
-        kor_reversal_fast = bool(
-            mode == "KOR" and kor_opposite_reversal
-            and ema520_fast_gap_allowed
-            and abs(close_gap_pct) >= kor_reversal_fast_gap_pct
-            and abs(slope_pct) >= kor_reversal_fast_slope_pct
-            and (
-                (cross == "BULLISH" and aligned == "BULLISH" and slope_pct > 0)
-                or (cross == "BEARISH" and aligned == "BEARISH" and slope_pct < 0)
-            )
-        )
-        # 11.12.08: The former KOR minimum-gap veto is diagnostic only.
-        # Weak/choppy opposite crosses now use the shared 3-completed-bar path.
-        kor_reversal_gap_context = bool(
-            kor_opposite_reversal
-            and abs(close_gap_pct) < kor_reversal_min_gap_pct
-            and not kor_reversal_fast
-            and not kor_bearish_fast_active
-            and not kor_bullish_fast_active
-        )
-        kor_reversal_blocked = False
-
-        new_bar=bar_key!=str(state.get("last_bar_key") or "")
-        changed=False
-        trigger=str(state.get("last_trigger") or "EMA520_HOLD")
-        pending=_dir(state.get("pending_direction"))
-        count=max(0,int(state.get("pending_count",0) or 0))
-
-        # EMA5/EMA10 creates an early candidate; this alone can never emit a trading signal.
-        candidate_direction = _dir(state.get("ema510_candidate_direction"))
-        candidate_age = max(0,int(state.get("ema510_candidate_age_bars",0) or 0))
-        candidate_bar_key = str(state.get("ema510_candidate_bar_key") or "")
-        if new_bar:
-            if cross510:
-                candidate_direction, candidate_age, candidate_bar_key = cross510, 0, bar_key
-                state["ema510_candidate_direction"] = candidate_direction
-                state["ema510_candidate_age_bars"] = candidate_age
-                state["ema510_candidate_bar_key"] = candidate_bar_key
-            elif candidate_direction in ("BULLISH","BEARISH"):
-                candidate_age += 1
-                if candidate_age > candidate_lookback or ema510_relation != candidate_direction:
-                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                state["ema510_candidate_direction"] = candidate_direction
-                state["ema510_candidate_age_bars"] = candidate_age
-                state["ema510_candidate_bar_key"] = candidate_bar_key
-        candidate_matches_direction = (
-            candidate_direction in ("BULLISH","BEARISH")
-            and candidate_age <= candidate_lookback
-            and ema510_relation == candidate_direction
-        )
-        def _required_confirm_for(target_direction, base_required):
-            candidate_matches = bool(candidate_matches_direction and candidate_direction == target_direction)
-            return max(int(base_required), confirm_n + (1 if not candidate_matches else 0))
-        if new_bar:
-            state["last_bar_key"]=bar_key
-            if cross:
-                if aligned!=cross:
-                    # Don't discard a real opposite crossover just because EMA20 slope lags.
-                    # If EMA5 and the completed close are already across EMA20, begin
-                    # guarded confirmation instead of keeping a stale directional state.
-                    raw_side = (
-                        "BULLISH" if e5 > e20 and close_now > e20
-                        else "BEARISH" if e5 < e20 and close_now < e20
-                        else ""
-                    )
-                    if raw_side == cross and cross != previous_direction and not kor_reversal_blocked:
-                        bars_since_signal = None
-                        try:
-                            signal_key = str(state.get("last_signal_bar_key") or "")
-                            if signal_key:
-                                signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
-                                if not pd.notna(signal_ts):
-                                    signal_ts = pd.to_datetime(signal_key, errors="coerce")
-                                current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
-                                if not pd.notna(current_ts):
-                                    current_ts = pd.to_datetime(bar_key, errors="coerce")
-                                if pd.notna(signal_ts) and pd.notna(current_ts):
-                                    bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
-                        except Exception:
-                            bars_since_signal = None
-                        guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
-                        reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
-                        rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
-                        required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
-                        if cross == "BULLISH" and usa_bullish_early_active:
-                            required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
-                        elif cross == "BEARISH" and usa_bearish_early_active:
-                            required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
-                        required_confirm = _required_confirm_for(cross, required_confirm)
-                        if cross == "BULLISH" and usa_bullish_early_active:
-                            required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
-                        elif cross == "BEARISH" and usa_bearish_early_active:
-                            required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
-                        state["pending_direction"], state["pending_count"], state["pending_bar_key"] = cross, 1, bar_key
-                        state["pending_required_count"] = required_confirm
-                        trigger = f"EMA520_CROSS_PENDING_FILTER_{cross}_1/{required_confirm}"
-                    else:
-                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                        state.pop("pending_required_count", None)
-                        trigger=f"EMA520_REJECTED_FILTER_{cross}"
-                elif cross==previous_direction:
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                    state.pop("pending_required_count", None)
-                    trigger=f"EMA520_SAME_DIRECTION_{cross}"
-                elif mode == "KOR" and kor_reversal_blocked:
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                    state.pop("pending_required_count", None)
-                    trigger=f"EMA520_REVERSAL_GAP_WAIT_{cross}"
-                else:
-                    # Only guard an opposite cross soon after the previous confirmed flip.
-                    bars_since_signal = None
-                    try:
-                        signal_key = str(state.get("last_signal_bar_key") or "")
-                        if signal_key and isinstance(frame.index, pd.DatetimeIndex):
-                            signal_ts = pd.to_datetime(signal_key, errors="coerce")
-                            current_ts = pd.Timestamp(frame.index[-1])
-                            if pd.notna(signal_ts):
-                                bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
-                        elif signal_key:
-                            # KIS buffers often use RangeIndex; parse the stable YYYYMMDDHHmm bar key instead.
-                            signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
-                            current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
-                            if pd.notna(signal_ts) and pd.notna(current_ts):
-                                bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
-                    except Exception:
-                        bars_since_signal = None
-                    # If bar age is unknown (e.g. after restoring a legacy state), do not bypass the guard.
-                    if bars_since_signal is None:
-                        bars_since_signal = 0
-                    guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
-                    reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
-                    rapid_opposite = (
-                        previous_direction in ("BULLISH", "BEARISH")
-                        and cross != previous_direction
-                        and bars_since_signal <= guard_bars
-                    )
-                    required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
-                    if cross == "BULLISH" and usa_bullish_early_active:
-                        required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
-                    required_confirm = _required_confirm_for(cross, required_confirm)
-                    if cross == "BULLISH" and usa_bullish_early_active:
-                        required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
-                    elif cross == "BEARISH" and usa_bearish_early_active:
-                        required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
-
-                    fast_candidate_ok = (
-                        candidate_matches_direction
-                        and candidate_direction == cross
-                    )
-                    # 11.12.08: KOR/USA share the same evidence-scored FAST gate.
-                    # Missing statistics, recent chop, or no EMA510 candidate => 3 completed bars.
-                    adaptive_fast_guard_confirm_bars = (
-                        3
-                        if adaptive_fast_opposite_candidate
-                        and (adaptive_fast_mode != "FAST" or not fast_candidate_ok)
-                        else 0
-                    )
-                    if adaptive_fast_guard_confirm_bars:
-                        required_confirm = max(required_confirm, adaptive_fast_guard_confirm_bars)
-                    _adaptive_fast_execute = bool(
-                        adaptive_fast_opposite_candidate
-                        and adaptive_fast_mode == "FAST"
-                        and fast_candidate_ok
-                        and not rapid_opposite
-                    )
-                    if fast and fast_candidate_ok and _adaptive_fast_execute:
-                        adaptive_fast_reversal_approved = True
-                        state["direction"]=cross
-                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                        state.pop("pending_required_count", None)
-                        state["last_signal_bar_key"]=bar_key
-                        state["ema510_candidate_direction"] = "NEUTRAL"
-                        state["ema510_candidate_age_bars"] = 0
-                        state["ema510_candidate_bar_key"] = ""
-                        candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                        trigger, changed = (
-                            f"EMA520_FAST_{cross}_ADAPTIVE_{int(adaptive_fast_eval.get('score') or 0)}/10",
-                            True,
-                        )
-                    else:
-                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
-                        state["pending_required_count"]=required_confirm
-                        if adaptive_fast_opposite_candidate:
-                            if adaptive_fast_mode == "FAST_BLOCKED":
-                                trigger = f"EMA520_FAST_BLOCKED_{cross}_1/{required_confirm}"
-                            elif rapid_opposite and adaptive_fast_mode == "FAST":
-                                trigger = f"EMA520_FAST_RECENT_FLIP_WAIT_{cross}_1/{required_confirm}"
-                            elif adaptive_fast_mode == "FAST" and not fast_candidate_ok:
-                                trigger = f"EMA520_FAST_CANDIDATE_WAIT_{cross}_1/{required_confirm}"
-                            else:
-                                trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"
-                        elif rapid_opposite:
-                            trigger=f"EMA520_REVERSAL_GUARD_{cross}_1/{required_confirm}"
-                        else:
-                            trigger=f"EMA520_PENDING_{cross}_1/{required_confirm}"
-            elif pending in ("BULLISH","BEARISH"):
-                required_confirm = max(2, int(state.get("pending_required_count", confirm_n) or confirm_n))
-                if aligned==pending and bar_key!=str(state.get("pending_bar_key") or ""):
-                    count+=1
-                    state["pending_count"],state["pending_bar_key"]=count,bar_key
-                    if count>=required_confirm:
-                        state["direction"]=pending
-                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                        state.pop("pending_required_count", None)
-                        state["last_signal_bar_key"]=bar_key
-                        if candidate_direction == pending:
-                            state["ema510_candidate_direction"] = "NEUTRAL"
-                            state["ema510_candidate_age_bars"] = 0
-                            state["ema510_candidate_bar_key"] = ""
-                            candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                        trigger,changed=f"EMA520_CONFIRMED_{pending}",True
-                    else:
-                        trigger=f"EMA520_CONFIRM_{pending}_{count}/{required_confirm}"
-                else:
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                    state.pop("pending_required_count", None)
-                    trigger="EMA520_PENDING_CANCELLED"
-            elif (
-                previous_direction in ("BULLISH","BEARISH")
-                and aligned in ("BULLISH","BEARISH")
-                and aligned != previous_direction
-                and not kor_reversal_blocked
-            ):
-                # A crossover may happen while the process is down or before a truncated buffer starts.
-                # Do not keep a stale direction just because this exact bar no longer contains the cross.
-                signal_key = str(state.get("last_signal_bar_key") or "").strip()
-                bars_since_signal = None
-                try:
-                    if signal_key:
-                        signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
-                        if not pd.notna(signal_ts):
-                            signal_ts = pd.to_datetime(signal_key, errors="coerce")
-                        current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
-                        if not pd.notna(current_ts):
-                            current_ts = pd.to_datetime(bar_key, errors="coerce")
-                        if pd.notna(signal_ts) and pd.notna(current_ts):
-                            bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
-                except Exception:
-                    bars_since_signal = None
-                guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
-                reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
-                # Missing signal age is treated as recent; require the stronger 3-completed-bar confirmation.
-                rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
-                required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
-                required_confirm = _required_confirm_for(aligned, required_confirm)
-                if mode == "USA" and aligned == "BEARISH" and usa_bearish_early_active:
-                    required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
-                state["pending_direction"] = aligned
-                state["pending_count"] = 1
-                state["pending_bar_key"] = bar_key
-                state["pending_required_count"] = required_confirm
-                trigger = f"EMA520_RECONCILE_{aligned}_1/{required_confirm}"
-            elif mode == "KOR" and kor_reversal_blocked:
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-                trigger = "EMA520_REVERSAL_GAP_WAIT"
-            elif previous_direction == "NEUTRAL":
-                # Do not manufacture an initial direction from EMA alignment alone.
-                # Rebuild the most recent real EMA5/EMA20 crossover from completed bars.
-                latest_cross_index = None
-                latest_cross_direction = ""
-                latest_510_cross_index = None
-                latest_510_cross_direction = ""
-                for hist_i in range(1, len(closes)):
-                    hist_e5_prev = float(ema5.iloc[hist_i - 1])
-                    hist_e20_prev = float(ema20.iloc[hist_i - 1])
-                    hist_e5_now = float(ema5.iloc[hist_i])
-                    hist_e20_now = float(ema20.iloc[hist_i])
-                    hist_e10_prev = float(ema10.iloc[hist_i - 1])
-                    hist_e10_now = float(ema10.iloc[hist_i])
-                    if hist_e5_prev <= hist_e20_prev and hist_e5_now > hist_e20_now:
-                        latest_cross_index, latest_cross_direction = hist_i, "BULLISH"
-                    elif hist_e5_prev >= hist_e20_prev and hist_e5_now < hist_e20_now:
-                        latest_cross_index, latest_cross_direction = hist_i, "BEARISH"
-                    if hist_e5_prev <= hist_e10_prev and hist_e5_now > hist_e10_now:
-                        latest_510_cross_index, latest_510_cross_direction = hist_i, "BULLISH"
-                    elif hist_e5_prev >= hist_e10_prev and hist_e5_now < hist_e10_now:
-                        latest_510_cross_index, latest_510_cross_direction = hist_i, "BEARISH"
-
-                history_candidate_matches = (
-                    latest_510_cross_index is not None
-                    and latest_510_cross_direction == latest_cross_direction
-                    and (len(closes) - 1 - latest_510_cross_index) <= candidate_lookback
-                    and ema510_relation == latest_cross_direction
-                )
-                current_candidate_matches = bool(
-                    candidate_matches_direction and candidate_direction == latest_cross_direction
-                )
-                candidate_for_history = history_candidate_matches or current_candidate_matches
-
-                history_chain_valid = False
-                history_aligned_count = 0
-                if latest_cross_index is not None and aligned == latest_cross_direction:
-                    history_chain_valid = True
-                    # Count only consecutive completed bars aligned from the actual
-                    # crossover through the current bar. Any break invalidates recovery.
-                    for hist_i in range(len(closes) - 1, latest_cross_index - 1, -1):
-                        if hist_i < slope_n:
-                            history_chain_valid = False
-                            break
-                        hist_e5 = float(ema5.iloc[hist_i])
-                        hist_e20 = float(ema20.iloc[hist_i])
-                        hist_close = float(closes.iloc[hist_i])
-                        hist_slope_base = float(ema20.iloc[hist_i - slope_n])
-                        hist_slope = (
-                            ((hist_e20 / hist_slope_base) - 1.0) * 100.0
-                            if hist_slope_base else 0.0
-                        )
-                        if latest_cross_direction == "BULLISH":
-                            hist_aligned = (
-                                "BULLISH"
-                                if hist_e5 > hist_e20
-                                and hist_close > hist_e20
-                                and hist_slope >= min_slope
-                                else ""
-                            )
-                        else:
-                            hist_aligned = (
-                                "BEARISH"
-                                if hist_e5 < hist_e20
-                                and hist_close < hist_e20
-                                and hist_slope <= -min_slope
-                                else ""
-                            )
-                        if hist_aligned != latest_cross_direction:
-                            history_chain_valid = False
-                            break
-                        history_aligned_count += 1
-
-                history_required = max(
-                    confirm_n,
-                    confirm_n + (1 if not candidate_for_history else 0),
-                )
-                if history_chain_valid and history_aligned_count >= history_required:
-                    cross_row = frame.iloc[latest_cross_index]
-                    if "minute_key" in frame.columns:
-                        recovered_cross_key = str(cross_row.get("minute_key") or "").strip()
-                    elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
-                        recovered_cross_key = (
-                            str(cross_row.get("stck_bsop_date") or "")
-                            + str(cross_row.get("stck_cntg_hour") or "")[:4]
-                        )
-                    elif "datetime" in frame.columns:
-                        recovered_cross_key = str(cross_row.get("datetime") or "").strip()
-                    elif isinstance(frame.index, pd.DatetimeIndex):
-                        recovered_cross_key = pd.Timestamp(frame.index[latest_cross_index]).strftime("%Y-%m-%d %H:%M:%S")
-                    else:
-                        recovered_cross_key = bar_key
-                    state["direction"] = latest_cross_direction
-                    state["last_signal_bar_key"] = recovered_cross_key or bar_key
-                    state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                    state.pop("pending_required_count", None)
-                    trigger, changed = f"EMA520_HISTORY_RECOVERED_{latest_cross_direction}", True
-                    state["ema510_candidate_direction"] = "NEUTRAL"
-                    state["ema510_candidate_age_bars"] = 0
-                    state["ema510_candidate_bar_key"] = ""
-                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                    log_to_file(
-                        f"🧭 [EMA520_HISTORY_RECOVERY] {mode} recovered={latest_cross_direction} "
-                        f"cross_bar={recovered_cross_key or bar_key} "
-                        f"aligned_bars={history_aligned_count}/{history_required} "
-                        f"candidate={'Y' if candidate_for_history else 'N'} current_bar={bar_key}"
-                    )
-                elif history_chain_valid and history_aligned_count > 0:
-                    # A real crossover exists in the available history, but it has not
-                    # yet met the normal completed-bar confirmation count.
-                    state["pending_direction"] = latest_cross_direction
-                    state["pending_count"] = history_aligned_count
-                    state["pending_bar_key"] = bar_key
-                    state["pending_required_count"] = history_required
-                    trigger = (
-                        f"EMA520_HISTORY_PENDING_{latest_cross_direction}_"
-                        f"{history_aligned_count}/{history_required}"
-                    )
-                else:
-                    # No verifiable cross, or the bars since the cross no longer agree:
-                    # stay NEUTRAL instead of treating EMA ordering as a crossover.
-                    state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                    state.pop("pending_required_count", None)
-                    trigger = "EMA520_WAIT_HISTORICAL_CROSS"
-            else:
-                trigger="EMA520_WAIT_CROSS"
-            if (
-                mode in ("KOR", "USA")
-                and not changed
-                and (ema20_trend_blocked_cross or ema20_trend_blocked_alignment)
-            ):
-                _kor_blocked_direction = (
-                    ema20_trend_blocked_cross or ema20_trend_blocked_alignment
-                )
-                trigger = f"EMA20_TREND_WAIT_{_kor_blocked_direction}"
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-            if mode == "KOR" and not changed and kor_reversal_blocked:
-                trigger = "EMA520_REVERSAL_GAP_WAIT"
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-            state["last_trigger"]=trigger
-
-        # 11.18.19: On process restart, KIS may return the exact same last
-        # completed bar saved before shutdown. In that case new_bar is False,
-        # but the restored direction still needs one reconciliation check.
-        # Seed (never increment) the pending count for this bar so repeated
-        # polling cannot count one completed candle more than once.
-        if (
-            not new_bar
-            and bar_key
-            and previous_direction in ("BULLISH", "BEARISH")
-            and aligned in ("BULLISH", "BEARISH")
-            and aligned != previous_direction
-            and not kor_reversal_blocked
-            and str(state.get("pending_bar_key") or "") != str(bar_key)
-            and str(state.get("last_signal_bar_key") or "") != str(bar_key)
-        ):
-            _restore_signal_key = str(state.get("last_signal_bar_key") or "").strip()
-            _restore_bars_since_signal = None
-            try:
-                if _restore_signal_key:
-                    _restore_signal_ts = pd.to_datetime(
-                        re.sub(r"\D", "", _restore_signal_key)[:12],
-                        format="%Y%m%d%H%M",
-                        errors="coerce",
-                    )
-                    _restore_current_ts = pd.to_datetime(
-                        re.sub(r"\\D", "", str(bar_key))[:12],
-                        format="%Y%m%d%H%M",
-                        errors="coerce",
-                    )
-                    if pd.notna(_restore_signal_ts) and pd.notna(_restore_current_ts):
-                        _restore_bars_since_signal = max(
-                            0,
-                            int((_restore_current_ts - _restore_signal_ts).total_seconds() // 60),
-                        )
-            except Exception:
-                _restore_bars_since_signal = None
-            _restore_guard_bars = max(
-                1,
-                int(
-                    LIVE_CONFIG.get(
-                        "EMA520_REVERSAL_GUARD_BARS",
-                        15 if mode == "KOR" else 5,
-                    )
-                    or (15 if mode == "KOR" else 5)
-                ),
-            )
-            _restore_reversal_bars = max(
-                2,
-                int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3),
-            )
-            _restore_rapid_opposite = (
-                _restore_bars_since_signal is None
-                or _restore_bars_since_signal <= _restore_guard_bars
-            )
-            _restore_required = (
-                _restore_reversal_bars if _restore_rapid_opposite else confirm_n
-            )
-            _restore_required = _required_confirm_for(aligned, _restore_required)
-            if mode == "USA" and aligned == "BEARISH" and usa_bearish_early_active:
-                _restore_required = max(
-                    _restore_required, usa_bearish_early_confirm_bars
-                )
-            state["pending_direction"] = aligned
-            state["pending_count"] = 1
-            state["pending_bar_key"] = str(bar_key)
-            state["pending_required_count"] = _restore_required
-            trigger = f"EMA520_RECONCILE_RESTORED_{aligned}_1/{_restore_required}"
-            state["last_trigger"] = trigger
-            log_to_file(
-                f"🧭 [EMA520 RESTORE RECONCILE] {mode} "
-                f"restored={previous_direction} candidate={aligned} "
-                f"| completed_bar={bar_key} | confirmation=1/{_restore_required} "
-                "| same restored bar counted once; final direction held pending confirmation"
-            )
-
-        direction = previous_direction
-        state["direction"] = previous_direction
-        pending=_dir(state.get("pending_direction"))
-        count=max(0,int(state.get("pending_count",0) or 0))
-
-        # 10.29.03: A new USA DAY session may begin with only a few fresh bars and no
-        # recoverable in-session EMA5/EMA20 crossover. Do not leave a strong, confirmed
-        # direction NEUTRAL simply because the history-recovery path cannot find a cross.
-        usa_initial_direction = ""
-        usa_initial_direction_source = ""
-        if mode == "USA" and direction == "NEUTRAL":
-            usa_initial_confirm_bars = max(
-                2, int(LIVE_CONFIG.get("USA_EMA520_INITIAL_DIRECTION_CONFIRM_BARS", 3) or 3)
-            )
-
-            # Strong downside is already validated over consecutive completed bars and
-            # may establish the first direction even when no earlier bullish position exists.
-            if usa_bearish_fast_confirmed:
-                usa_initial_direction = "BEARISH"
-                usa_initial_direction_source = (
-                    f"FAST_{usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars}"
-                )
-            elif (
-                aligned in ("BULLISH", "BEARISH")
-                and ema20_trend_direction in (aligned, "FLAT")
-                and len(closes) >= usa_initial_confirm_bars + slope_n
-            ):
-                # Symmetric initial-direction recovery: all of the latest N completed bars
-                # must have EMA5, close and short EMA20 slope aligned in the same direction.
-                _initial_aligned_count = 0
-                for _initial_i in range(len(closes) - usa_initial_confirm_bars, len(closes)):
-                    _initial_e5 = float(ema5.iloc[_initial_i])
-                    _initial_e20 = float(ema20.iloc[_initial_i])
-                    _initial_close = float(closes.iloc[_initial_i])
-                    _initial_base_i = _initial_i - slope_n
-                    if _initial_base_i < 0:
-                        break
-                    _initial_base_e20 = float(ema20.iloc[_initial_base_i])
-                    if _initial_base_e20 <= 0 or _initial_e20 <= 0:
-                        break
-                    _initial_slope_pct = ((_initial_e20 / _initial_base_e20) - 1.0) * 100.0
-                    if aligned == "BULLISH":
-                        _initial_bar_aligned = bool(
-                            _initial_e5 > _initial_e20
-                            and _initial_close > _initial_e20
-                            and _initial_slope_pct >= min_slope
-                        )
-                    else:
-                        _initial_bar_aligned = bool(
-                            _initial_e5 < _initial_e20
-                            and _initial_close < _initial_e20
-                            and _initial_slope_pct <= -min_slope
-                        )
-                    if not _initial_bar_aligned:
-                        break
-                    _initial_aligned_count += 1
-
-                if _initial_aligned_count >= usa_initial_confirm_bars:
-                    usa_initial_direction = aligned
-                    usa_initial_direction_source = (
-                        f"ALIGNED_{_initial_aligned_count}/{usa_initial_confirm_bars}"
-                    )
-
-            if usa_initial_direction in ("BULLISH", "BEARISH"):
-                state["direction"] = usa_initial_direction
-                state["pending_direction"] = ""
-                state["pending_count"] = 0
-                state["pending_bar_key"] = ""
-                state.pop("pending_required_count", None)
-                state["last_signal_bar_key"] = bar_key
-                if _dir(state.get("ema510_candidate_direction")) == usa_initial_direction:
-                    state["ema510_candidate_direction"] = "NEUTRAL"
-                    state["ema510_candidate_age_bars"] = 0
-                    state["ema510_candidate_bar_key"] = ""
-                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                direction, pending, count = usa_initial_direction, "NEUTRAL", 0
-                changed = previous_direction != usa_initial_direction
-                trigger = f"USA_INITIAL_DIRECTION_{usa_initial_direction}_{usa_initial_direction_source}"
-                state["last_trigger"] = trigger
-                log_to_file(
-                    f"🧭 [USA INITIAL DIRECTION] bar={bar_key} previous={previous_direction} "
-                    f"direction={usa_initial_direction} source={usa_initial_direction_source} "
-                    f"close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} "
-                    f"EMA20_slope({slope_n})={slope_pct:+.3f}% "
-                    f"trend={ema20_trend_direction}"
-                )
-
-        # Three completed strong-downside bars can trigger BEARISH without a second wait cycle.
-        if mode == "USA" and usa_bearish_fast_confirmed and direction == "BULLISH":
-            state["direction"] = "BEARISH"
-            state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-            state.pop("pending_required_count", None)
-            state["last_signal_bar_key"] = bar_key
-            if _dir(state.get("ema510_candidate_direction")) != "BEARISH":
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-            direction, pending, count = "BEARISH", "NEUTRAL", 0
-            changed = previous_direction != "BEARISH"
-            trigger = "USA_BEARISH_FAST_CONFIRMED_3BAR"
-            state["last_trigger"] = trigger
-            log_to_file(
-                f"⚡ [USA BEARISH FAST] bar={bar_key} close={close_now:.4f} "
-                f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
-                f"close_gap={close_gap_pct:+.3f}% EMA20_slope({slope_n})={slope_pct:+.3f}% "
-                f"confirmed={usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars}; "
-                "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
-            )
-
-        # 11.19.04: Completed-5m symmetric 3-vote swing check is observation-only.
-        # The ordered 30-bar 1m BOS event owns final direction; 5m votes
-        # only report disagreement and cannot delay, veto, or reverse the selected side.
-        _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
-        _bos_source = str(
-            bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
-        ).upper().strip()
-        bos_5m = _evaluate_5m_swing_bos(
-            _bos_frame, mode, source_symbol=_bos_source, ema_direction=direction
-        )
-        swing_vote_ready = bool(bos_5m.get("SWING_3VOTE_READY", False))
-        swing_vote_direction = normalize_bos_direction(
-            bos_5m.get("SWING_3VOTE_DIRECTION")
-        )
-        swing_vote_bullish = int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0)
-        swing_vote_bearish = int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0)
-        swing_vote_conflict = bool(
-            LIVE_CONFIG.get("EMA520_SWING_3VOTE_ENABLED", True)
-            and changed
-            and direction in ("BULLISH", "BEARISH")
-            and swing_vote_ready
-            and swing_vote_direction != direction
-        )
-        # 30-bar ordered BOS is the final-direction authority. 3-VOTE is diagnostic only.
-        swing_vote_blocked = False
-        if swing_vote_conflict and new_bar:
-            log_to_file(
-                f"🟡 [EMA520 SWING 3-VOTE OBSERVE ONLY] {mode} "
-                f"EMA candidate={direction} | structure vote={swing_vote_direction} "
-                f"| bullish={swing_vote_bullish}/3 bearish={swing_vote_bearish}/3 "
-                "| 30-bar swing final direction is not blocked"
-            )
-
-        # 11.18.09: Mid-term anti-whipsaw hold. Ordinary opposite flips need 30 minutes
-        # since the last confirmed direction; fully qualified FAST reversals bypass it.
-        _min_direction_hold_minutes = max(
-            0.0, float(LIVE_CONFIG.get("EMA520_MIN_DIRECTION_HOLD_MINUTES", 30) or 0)
-        )
-        _min_direction_hold_age_minutes = None
-        _min_direction_hold_fast_bypass = bool(
-            adaptive_fast_reversal_approved
-            or (mode == "USA" and direction == "BEARISH" and usa_bearish_fast_confirmed)
-            or (
-                mode == "KOR"
-                and (
-                    (direction == "BEARISH" and kor_bearish_fast_active)
-                    or (direction == "BULLISH" and kor_bullish_fast_active)
-                )
-            )
-        )
-        if (
-            changed
-            and previous_direction in ("BULLISH", "BEARISH")
-            and direction in ("BULLISH", "BEARISH")
-            and direction != previous_direction
-            and _min_direction_hold_minutes > 0
-            and not _min_direction_hold_fast_bypass
-            and previous_signal_bar_key
-        ):
-            try:
-                _signal_digits = re.sub(r"\D", "", str(previous_signal_bar_key))[:12]
-                _current_digits = re.sub(r"\D", "", str(bar_key))[:12]
-                _signal_bar_dt = datetime.strptime(_signal_digits, "%Y%m%d%H%M")
-                _current_bar_dt = datetime.strptime(_current_digits, "%Y%m%d%H%M")
-                _bar_zone = ZoneInfo("America/New_York") if mode == "USA" else ZoneInfo("Asia/Seoul")
-                _signal_bar_kst = _signal_bar_dt.replace(tzinfo=_bar_zone).astimezone(ZoneInfo("Asia/Seoul"))
-                _current_bar_kst = _current_bar_dt.replace(tzinfo=_bar_zone).astimezone(ZoneInfo("Asia/Seoul"))
-                _min_direction_hold_age_minutes = max(
-                    0.0, (_current_bar_kst - _signal_bar_kst).total_seconds() / 60.0
-                )
-            except (TypeError, ValueError, OverflowError):
-                _min_direction_hold_age_minutes = None
-            if (
-                _min_direction_hold_age_minutes is not None
-                and _min_direction_hold_age_minutes < _min_direction_hold_minutes
-            ):
-                _attempted_direction = direction
-                state["direction"] = previous_direction
-                state["last_signal_bar_key"] = previous_signal_bar_key
-                state["pending_direction"] = _attempted_direction
-                state["pending_count"] = 0
-                state["pending_bar_key"] = ""
-                state["pending_required_count"] = max(2, confirm_n)
-                state["last_trigger"] = "EMA520_MIN_DIRECTION_HOLD_WAIT"
-                direction = previous_direction
-                pending = _attempted_direction
-                count = 0
-                changed = False
-                _min_hold_notice_key = previous_signal_bar_key + ":" + _attempted_direction
-                if str(state.get("min_hold_notice_key") or "") != _min_hold_notice_key:
-                    log_to_file(
-                        f"🛡️ [EMA520 MIN DIRECTION HOLD] {mode} "
-                        f"candidate={_attempted_direction} retained={previous_direction} "
-                        f"| elapsed={_min_direction_hold_age_minutes:.1f}/"
-                        f"{_min_direction_hold_minutes:.0f}분 "
-                        "| normal reversal held; qualified FAST reversal bypasses "
-                        f"| bar={bar_key}"
-                    )
-                    state["min_hold_notice_key"] = _min_hold_notice_key
-            else:
-                state.pop("min_hold_notice_key", None)
-
-        # 11.18.19: The 180-bar primary trend is context only. Completed EMA5/EMA20 owns final direction.
-        # Preserve the raw confirmed EMA state before updating the independent 180-bar context.
-        _raw_ema_direction = _dir(direction)
-        _raw_ema_previous_direction = _dir(previous_direction)
-        _raw_ema_direction_changed = bool(changed)
-        _raw_ema_trigger = str(trigger or state.get("last_trigger") or "EMA520_STATE")
-
-        _primary_trend_map = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
-        if not isinstance(_primary_trend_map, dict):
-            _primary_trend_map = {}
-        _primary_previous_state = _primary_trend_map.get(mode)
-        if not isinstance(_primary_previous_state, dict):
-            _primary_previous_state = {}
-        _primary_lookback = max(
-            30, int(LIVE_CONFIG.get("PRIMARY_TREND_LOOKBACK_BARS", 180) or 180)
-        )
-        try:
-            _saved_primary_lookback = int(
-                _primary_previous_state.get("lookback_bars") or _primary_lookback
-            )
+            value = float(item.get("close"))
         except (TypeError, ValueError, OverflowError):
-            _saved_primary_lookback = _primary_lookback
-        if _saved_primary_lookback != _primary_lookback:
-            _primary_previous_state.update({
-                "candidate_direction": "",
-                "candidate_count": 0,
-                "candidate_level": None,
-            })
+            continue
+        if math.isfinite(value) and value > 0:
+            closes_5m.append(value)
+            bar_key_5m = str(item.get("bar_key") or bar_key_5m)
 
-        _primary_fallback_direction = (
-            _raw_ema_previous_direction
-            if _raw_ema_previous_direction in ("BULLISH", "BEARISH")
-            else _raw_ema_direction
-        )
-        if _primary_fallback_direction not in ("BULLISH", "BEARISH"):
-            _primary_fallback_direction = "NEUTRAL"
-        _primary_result = update_primary_trend_state(
-            _primary_previous_state,
-            list(closes.iloc[-(_primary_lookback + 1):]),
-            list(ema20.iloc[-(_primary_lookback + 1):]),
-            ema5_current=e5,
-            ema20_current=e20,
-            short_slope_pct=slope_pct,
-            bar_key=bar_key,
-            lookback_bars=_primary_lookback,
-            min_slope_pct=LIVE_CONFIG.get("PRIMARY_TREND_MIN_SLOPE_PCT", 0.30),
-            break_buffer_pct=LIVE_CONFIG.get("PRIMARY_TREND_BREAK_BUFFER_PCT", 0.10),
-            confirm_bars=LIVE_CONFIG.get("PRIMARY_TREND_BREAK_CONFIRM_BARS", 3),
-            fallback_direction=_primary_fallback_direction,
-        )
-        _primary_trend_state = dict(_primary_result.get("state") or {})
-        _primary_trend_map[mode] = _primary_trend_state
-        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
-
-        _primary_direction = _dir(_primary_result.get("direction"))
-        if _primary_direction not in ("BULLISH", "BEARISH"):
-            _primary_direction = _primary_fallback_direction
-        _primary_previous_direction = _dir(
-            _primary_result.get("previous_direction")
-        )
-        if _primary_previous_direction not in ("BULLISH", "BEARISH"):
-            _primary_previous_direction = _raw_ema_previous_direction
-        _primary_regime_breakout = bool(_primary_result.get("switched", False))
-        _primary_initial_selection = bool(_primary_result.get("initialized", False))
-
-        # 11.20.02: 1m EMA520 is the primary direction. The ordered 30x5m BOS
-        # remains long-horizon context and cannot independently select the ETF.
-        _swing_high_col = next(
-            (column for column in ("stck_hgpr", "high") if column in frame.columns),
-            None,
-        )
-        _swing_low_col = next(
-            (column for column in ("stck_lwpr", "low") if column in frame.columns),
-            None,
-        )
-        _swing_high_series = (
-            pd.to_numeric(frame[_swing_high_col], errors="coerce").reset_index(drop=True)
-            if _swing_high_col else closes.copy()
-        ).fillna(closes)
-        _swing_low_series = (
-            pd.to_numeric(frame[_swing_low_col], errors="coerce").reset_index(drop=True)
-            if _swing_low_col else closes.copy()
-        ).fillna(closes)
-
-        # 20-bar early watcher: one-bar pivot sensitivity, no persistence and no orders.
-        _swing20_early_result = update_20bar_swing_structure_state(
-            {},
-            _swing_high_series.tolist(),
-            _swing_low_series.tolist(),
-            bar_key=bar_key,
-            lookback_bars=LIVE_CONFIG.get("SWING20_EARLY_LOOKBACK_BARS", 20),
-            pivot_width=LIVE_CONFIG.get("SWING20_EARLY_PIVOT_WIDTH", 2),
-            tolerance_pct=LIVE_CONFIG.get("SWING20_EARLY_TOLERANCE_PCT", 0.02),
-            confirm_bars=1,
-        )
-        _swing20_early_direction = _dir(_swing20_early_result.get("structure_direction"))
-
-        # Migrate the prior saved side across the 40-bar to 30-bar BOS upgrade.
-        # Keep the active ETF side; future direction changes require a new ordered BOS close.
-        # Migrate an existing confirmed side; a first-time engine waits for an actual BOS.
-        _swing30_state_migrated = False
-        if _dir(state.get("swing30_direction")) not in ("BULLISH", "BEARISH"):
-            _legacy_saved_direction = _dir(state.get("swing40_direction"))
-            if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
-                _legacy_saved_direction = _selected_previous_direction
-            if _legacy_saved_direction not in ("BULLISH", "BEARISH"):
-                _legacy_saved_direction = _dir(state.get("swing20_direction"))
-            state["swing30_direction"] = _legacy_saved_direction
-            state["swing30_initialized"] = bool(
-                state.get("swing40_initialized", state.get("swing20_initialized", False))
+    lookback_5m = max(
+        1, int(LIVE_CONFIG.get("EMA20_5M_SLOPE_LOOKBACK_BARS", 3) or 3)
+    )
+    threshold_5m = max(
+        0.000001,
+        abs(float(LIVE_CONFIG.get(
+            "EMA20_5M_SLOPE_MIN_PCT",
+            LIVE_CONFIG.get("EMA2020_SLOPE_MIN_PCT", 0.01),
+        ) or 0.01)),
+    )
+    minimum_5m_bars = max(20, lookback_5m + 1)
+    five_minute_ready = False
+    ema20_5m_value = None
+    slope_5m_pct = None
+    angle_5m = None
+    direction_5m = "NEUTRAL"
+    if len(closes_5m) >= minimum_5m_bars:
+        ema20_5m = pd.Series(closes_5m, dtype="float64").ewm(
+            span=20, adjust=False
+        ).mean()
+        ema20_5m_value = float(ema20_5m.iloc[-1])
+        slope_base_5m = float(ema20_5m.iloc[-1 - lookback_5m])
+        if slope_base_5m > 0:
+            slope_5m_pct = (ema20_5m_value / slope_base_5m - 1.0) * 100.0
+            angle_5m = ema_slope_rule_angle_degrees(
+                slope_5m_pct, threshold_5m, threshold_degrees=3.0
             )
-            state["swing30_last_bar_key"] = ""
-            state["swing30_candidate_direction"] = ""
-            state["swing30_candidate_count"] = 0
-            _swing30_state_migrated = True
+            direction_5m = _angle_direction(angle_5m)
+            five_minute_ready = angle_5m is not None
 
-        # Long-horizon context: 30 actual completed 5-minute candles (150 minutes).
-        # This is separate from the recent completed 5m BOS reversal-backup signal.
-        _swing30_completed_bars = list(bos_5m.get("completed_bars") or [])
-        _swing30_highs = [item.get("high") for item in _swing30_completed_bars]
-        _swing30_lows = [item.get("low") for item in _swing30_completed_bars]
-        _swing30_closes = [item.get("close") for item in _swing30_completed_bars]
-        _swing30_bar_key = str(
-            (_swing30_completed_bars[-1].get("bar_key") if _swing30_completed_bars else "")
-            or bar_key
-        )
-        _swing30_result = update_30bar_swing_structure_state(
-            state, _swing30_highs, _swing30_lows, _swing30_closes,
-            bar_key=_swing30_bar_key,
-            lookback_bars=LIVE_CONFIG.get("SWING30_LOOKBACK_BARS", 30),
-            pivot_width=LIVE_CONFIG.get("SWING30_PIVOT_WIDTH", 2),
-            tolerance_pct=LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.10),
-            bos_buffer_pct=LIVE_CONFIG.get("SWING30_BOS_BUFFER_PCT", 0.03),
-        )
-        state.update(dict(_swing30_result.get("state") or {}))
-        _swing1h_context = evaluate_one_hour_structure_context(
-            _swing30_completed_bars,
-            tolerance_pct=LIVE_CONFIG.get("SWING1H_CONTEXT_TOLERANCE_PCT", 0.10),
-        )
-        states[mode] = state
+    confirmation_status = "WAIT_1M_WARMUP"
+    confirmed_direction = "NEUTRAL"
+    if one_minute_ready and direction_1m == "NEUTRAL":
+        confirmation_status = "NEUTRAL_1M_ANGLE"
+    elif one_minute_ready and not five_minute_ready:
+        confirmation_status = "WAIT_5M_WARMUP"
+    elif one_minute_ready and five_minute_ready and direction_5m == "NEUTRAL":
+        confirmation_status = "WAIT_5M_NEUTRAL"
+    elif one_minute_ready and five_minute_ready and direction_1m != direction_5m:
+        confirmation_status = "WAIT_5M_OPPOSITE"
+    elif one_minute_ready and five_minute_ready and direction_1m == direction_5m:
+        confirmation_status = "CONFIRMED"
+        confirmed_direction = direction_1m
 
-        _swing30_direction = _dir(_swing30_result.get("direction"))
-
-        # 11.20.02: 1m EMA5/EMA20 owns direction. Completed 5m BOS is the
-        # backup: it holds an opposite 1m reversal only while the 5m trend
-        # still confirms the previously selected side.
-        _five_minute_backup_direction = _dir(bos_5m.get("direction"))
-        _five_minute_backup_status = str(bos_5m.get("status") or "WAIT").upper().strip()
-        _five_minute_backup_ready = bool(
-            _five_minute_backup_status == "CONFIRMED"
-            and not bool(bos_5m.get("price_action_override", False))
-            and _five_minute_backup_direction in ("BULLISH", "BEARISH")
-        )
-        _five_minute_backup_result = apply_5m_direction_backup(
-            _raw_ema_direction,
-            _selected_previous_direction,
-            _five_minute_backup_direction,
-            backup_ready=_five_minute_backup_ready,
-        )
-        _five_minute_backup_blocked = bool(_five_minute_backup_result.get("blocked", False))
-        direction = _dir(_five_minute_backup_result.get("direction"))
-        previous_direction = _selected_previous_direction
-        changed = bool(
-            direction in ("BULLISH", "BEARISH")
-            and (
-                previous_direction not in ("BULLISH", "BEARISH")
-                or direction != previous_direction
-            )
-        )
-        _actionable_direction_changed = changed
-        trigger = (
-            f"EMA520_5M_BACKUP_HOLD_{_five_minute_backup_direction}"
-            if _five_minute_backup_blocked
-            else _raw_ema_trigger
-        )
-        if _five_minute_backup_blocked:
-            state["ema520_5m_backup_pending_direction"] = _raw_ema_direction
-            state["ema520_5m_backup_pending_bar_key"] = bar_key
-        else:
-            state.pop("ema520_5m_backup_pending_direction", None)
-            state.pop("ema520_5m_backup_pending_bar_key", None)
-
-        if _five_minute_backup_blocked and new_bar:
-            log_to_file(
-                f"🛡️ [EMA520 5M BACKUP HOLD] {mode} "
-                f"1m_confirmed={_raw_ema_direction} | 5m_BOS={_five_minute_backup_direction} "
-                f"| selected={direction} | bar={bar_key} "
-                "| wait for 5m confirmation; stop-loss and risk liquidation remain active"
-            )
-
-        # 11.19.12: Entry-quality metrics are collected as observations only.
-        # They never gate BOS, change the final direction, select an ETF, or submit orders.
-        _swing_entry_observation = evaluate_swing_entry_observation(
-            _swing30_completed_bars,
-            direction,
-            break_level=_swing30_result.get("break_level"),
-            current_close=_swing30_result.get("current_close"),
-            lookback_bars=20,
-            fvg_lookback_bars=30,
-            min_fvg_gap_pct=0.02,
-        )
-        _observation_bar_key = str(_swing_entry_observation.get("bar_key") or "")
-        _observation_logged_keys = LIVE_CONFIG.get("_SWING_ENTRY_OBSERVATION_LAST_BAR_KEY") or {}
-        if not isinstance(_observation_logged_keys, dict):
-            _observation_logged_keys = {}
-        if _observation_bar_key and _observation_logged_keys.get(mode) != _observation_bar_key:
-            _observation_logged_keys[mode] = _observation_bar_key
-            LIVE_CONFIG["_SWING_ENTRY_OBSERVATION_LAST_BAR_KEY"] = _observation_logged_keys
-
-            _fvg_lower = _swing_entry_observation.get("fvg_lower")
-            _fvg_upper = _swing_entry_observation.get("fvg_upper")
-            _fvg_gap = _swing_entry_observation.get("fvg_gap_pct")
-            _fvg_text = (
-                f"{_swing_entry_observation.get('fvg_type')}/"
-                f"{_swing_entry_observation.get('fvg_status')}"
-                + (f" [{float(_fvg_lower):.4f}-{float(_fvg_upper):.4f}]"
-                   if _fvg_lower is not None and _fvg_upper is not None else "")
-                + (f" gap={float(_fvg_gap):.3f}%" if _fvg_gap is not None else "")
-            )
-            _rvol = _swing_entry_observation.get("relative_volume")
-            _rvol_text = (
-                f"{float(_rvol):.2f}x/{_swing_entry_observation.get('volume_status')}"
-                if _rvol is not None else "미확인"
-            )
-            _sweep_level = _swing_entry_observation.get("sweep_level")
-            if isinstance(_sweep_level, (tuple, list)):
-                _sweep_level_text = "/".join(f"{float(value):.4f}" for value in _sweep_level)
-            elif _sweep_level is not None:
-                _sweep_level_text = f"{float(_sweep_level):.4f}"
-            else:
-                _sweep_level_text = "-"
-            _atr_pct = _swing_entry_observation.get("atr14_pct")
-            _bos_atr = _swing_entry_observation.get("bos_distance_atr")
-            _atr_text = f"{float(_atr_pct):.3f}%" if _atr_pct is not None else "미확인"
-            _bos_atr_text = f"{float(_bos_atr):.2f}ATR" if _bos_atr is not None else "미확인"
-            log_to_file(
-                f"👁️ [SWING ENTRY OBSERVATION] {mode} {direction} "
-                f"| 5m={_observation_bar_key} "
-                f"| FVG={_fvg_text} "
-                f"| RVOL={_rvol_text} "
-                f"| Sweep={_swing_entry_observation.get('liquidity_sweep') or '미확인'} "
-                f"level={_sweep_level_text} "
-                f"| ATR14={_atr_text} | BOS 거리={_bos_atr_text} "
-                "| 관찰 전용(방향·주문 변경 없음)"
-            )
-        state["direction"] = direction
-        state["selected_direction"] = direction
-        state["ema520_primary_direction"] = (
-            _raw_ema_direction
-            if _raw_ema_direction in ("BULLISH", "BEARISH")
-            else previous_direction
-        )
-        # Preserve the independent long-horizon 30x5m state.
-        state["swing30_direction"] = _swing30_direction
-        state["last_trigger"] = trigger
+    new_bar = bool(bar_key and bar_key != str(state.get("last_bar_key") or ""))
+    changed = bool(
+        confirmed_direction in ("BULLISH", "BEARISH")
+        and confirmed_direction != previous_direction
+    )
+    if confirmed_direction in ("BULLISH", "BEARISH"):
+        state["last_confirmed_direction"] = confirmed_direction
+        state["selected_direction"] = confirmed_direction
+        state["direction"] = confirmed_direction
         if changed:
             state["last_signal_bar_key"] = bar_key
+    state["engine_id"] = engine_name
+    state["session_date"] = session_date
+    state["last_bar_key"] = bar_key or str(state.get("last_bar_key") or "")
+    state["last_trigger"] = (
+        f"EMA20_1M_5M_CONFIRMED_{confirmed_direction}"
+        if confirmed_direction in ("BULLISH", "BEARISH")
+        else confirmation_status
+    )
+    states[mode] = state
 
-        if changed or _raw_ema_direction_changed or _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
-            try:
-                save_engine_state()
-            except Exception as _swing30_save_error:
-                log_to_file(f"⚠️ [SWING30 STATE SAVE] {mode} {type(_swing30_save_error).__name__}: {_swing30_save_error}")
-
-        if new_bar:
+    if changed:
+        try:
+            save_engine_state()
+        except Exception as save_error:
             log_to_file(
-                f"🧭 [SWING30 LONG-TERM CONTEXT] {mode} direction={_swing30_direction} "
-                f"| high={_swing30_result.get('high_relation')} "
-                f"low={_swing30_result.get('low_relation')} "
-                f"| timeframe=5m bars={len(_swing30_completed_bars)}/30 "
-                f"| event={_swing30_result.get('bos_event') or '-'} "
-                f"| setup={_swing30_result.get('setup_direction') or '-'} "
-                f"| break={_swing30_result.get('break_level')} "
-                f"| close={_swing30_result.get('current_close')} "
-                f"| reason={trigger} | bar={_swing30_bar_key}"
+                f"⚠️ [EMA20 DIRECTION STATE SAVE] {mode} "
+                f"{type(save_error).__name__}: {save_error}"
             )
-            if _swing20_early_direction in ("BULLISH", "BEARISH"):
-                _early_label = "상승" if _swing20_early_direction == "BULLISH" else "하락"
-                _final_label = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "미확정"
-                log_to_file(
-                    f"👀 [SWING20 EARLY WATCH] {mode} 20봉={_early_label} "
-                    f"| 30봉 최종={_final_label} | 관찰 전용·주문 변경 없음 | bar={bar_key}"
-                )
 
-        if new_bar and _primary_initial_selection:
-            log_to_file(
-                f"🧭 [PRIMARY TREND CONTEXT INIT] {mode} context={_primary_direction} "
-                f"| 180bar EMA20 slope={_primary_result.get('trend_slope_pct')}% "
-                f"| SWING30 final={direction} | 180bar context does not control ETF selection"
-            )
-        if (
-            new_bar
-            and _raw_ema_direction in ("BULLISH", "BEARISH")
-            and _primary_direction in ("BULLISH", "BEARISH")
-            and _raw_ema_direction != _primary_direction
-        ):
-            log_to_file(
-                f"🧭 [PRIMARY TREND CONTEXT DIVERGENCE] {mode} "
-                f"EMA520_FINAL={_raw_ema_direction} | 180BAR_CONTEXT={_primary_direction} "
-                f"| 180bar_slope={_primary_result.get('trend_slope_pct')}% "
-                f"| prior_high={_primary_result.get('prior_high')} "
-                f"| prior_low={_primary_result.get('prior_low')} "
-                "| final direction follows completed 20-bar swing structure"
-            )
-        if new_bar and _primary_regime_breakout:
-            log_to_file(
-                f"📊 [PRIMARY TREND CONTEXT UPDATE] {mode} context={_primary_direction} "
-                f"| 180bar range break confirmed "
-                f"| EMA520_FINAL={_raw_ema_direction} | no direction/order override "
-                f"| bar={bar_key}"
-            )
-        if _primary_initial_selection or _primary_regime_breakout:
-            try:
-                save_engine_state()
-            except Exception as _primary_state_save_error:
-                log_to_file(
-                    f"⚠️ [PRIMARY TREND CONTEXT SAVE] {mode} "
-                    f"{type(_primary_state_save_error).__name__}: {_primary_state_save_error}"
-                )
+    def _angle_text(value):
+        return "NA" if value is None else f"{float(value):+.2f}°"
 
-        # 11.19.01: 60-bar trend/price structure remains diagnostic only.
-        # The ordered 30 x 5-minute BOS close event decides the final direction.
-        if (
-            changed
-            and previous_direction in ("BULLISH", "BEARISH")
-            and direction in ("BULLISH", "BEARISH")
-            and previous_direction != direction
-        ):
-            _structure_context = evaluate_countertrend_structure_gate(
-                previous_direction,
-                direction,
-                bullish_structure_blocked=bullish_structure_blocked,
-                bearish_structure_blocked=bearish_structure_blocked,
-                fast_reversal_approved=adaptive_fast_reversal_approved,
-            )
-            if _structure_context.get("structure_conflict", False):
-                _structure_detail = (
-                    f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
-                    f"prior_trough={bearish_structure_prior_trough if bearish_structure_prior_trough is not None else 'NA'} "
-                    f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
-                )
-                log_to_file(
-                    f"🧭 [SWING30 STRUCTURE CONTEXT] {mode} "
-                    f"{previous_direction}→{direction} 30개 5분봉 BOS 방향 확정 "
-                    f"| close={close_now:.4f} | {_structure_detail} "
-                    f"| 60봉 구조는 참고 정보이며 30봉 방향을 덮어쓰지 않음"
-                )
+    reason = (
+        f"1분 EMA20 각도={_angle_text(angle_1m)} ({direction_1m}) "
+        f"| 5분 EMA20 각도={_angle_text(angle_5m)} ({direction_5m}) "
+        f"| 5분 확인={confirmation_status} "
+        f"| 확정 방향={confirmed_direction}"
+    )
+    if warmup_reason:
+        reason += f" | {warmup_reason}"
 
-        if (
-            changed
-            and previous_direction in ("BULLISH", "BEARISH")
-            and direction in ("BULLISH", "BEARISH")
-            and previous_direction != direction
-        ):
-            _confirmed_flip_history = list(state.get("confirmed_flip_history") or [])
-            if not _confirmed_flip_history or str(_confirmed_flip_history[-1]) != str(bar_key):
-                _confirmed_flip_history.append(str(bar_key))
-            state["confirmed_flip_history"] = _confirmed_flip_history[-30:]
-
-        # EMA5/EMA20 is the final direction authority.
-        # The 60-bar structure remains diagnostic context only and may not
-        # reverse, suppress, or rewrite a direction already confirmed by EMA.
-        bullish_structure_context_note = ""
-        if bullish_structure_filter_enabled and bullish_structure_blocked and direction == "BULLISH":
-            _peak_text = (
-                f"{bullish_structure_prior_peak:.4f}"
-                if bullish_structure_prior_peak is not None else "N/A"
-            )
-            _long_slope_text = (
-                f"{bullish_structure_trend_slope_pct:+.3f}%"
-                if bullish_structure_trend_slope_pct is not None else "N/A"
-            )
-            bullish_structure_context_note = (
-                f" | {mode}_BULLISH_STRUCTURE_OBSERVE_ONLY "
-                f"prior_peak={_peak_text} long_slope={_long_slope_text} "
-                "| 60-bar downtrend context only; confirmed EMA direction retained"
-            )
-            if new_bar:
-                log_to_file(
-                    f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
-                    f"bar={bar_key} direction={direction} close={close_now:.4f} "
-                    f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 30-bar swing final direction retained"
-                )
-
-        bearish_structure_context_note = ""
-        if bearish_structure_filter_enabled and bearish_structure_blocked and direction == "BEARISH":
-            _trough_text = (
-                f"{bearish_structure_prior_trough:.4f}"
-                if bearish_structure_prior_trough is not None else "N/A"
-            )
-            _long_slope_text = (
-                f"{bearish_structure_trend_slope_pct:+.3f}%"
-                if bearish_structure_trend_slope_pct is not None else "N/A"
-            )
-            bearish_structure_context_note = (
-                f" | {mode}_BEARISH_STRUCTURE_OBSERVE_ONLY "
-                f"prior_trough={_trough_text} long_slope={_long_slope_text} "
-                "| 60-bar uptrend context only; confirmed EMA direction retained"
-            )
-            if new_bar:
-                log_to_file(
-                    f"🛡️ [{mode}_BEARISH_STRUCTURE_OBSERVE_ONLY] "
-                    f"bar={bar_key} direction={direction} close={close_now:.4f} "
-                    f"prior_trough={_trough_text} long_EMA20_slope={_long_slope_text} "
-                    "| 60-bar context only; 30-bar swing final direction retained"
-                )
-        # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
-        if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
-            state["last_signal_bar_key"] = bar_key
-        entry_allowed,entry_score,entry_min=True,0,0
-        entry_reason="USA_ENTRY_FILTER_DISABLED_EMA520"
-        price_ema20_ok=ema20_50_ok=rsi_ok=False
-        ema50_value=rsi_value=rsi_prev=None
-
-        # 11.11.15: Keep raw EMA50/RSI2 values available; EMA owns direction and the
-        # KOR secondary entry filter is evaluated against the EMA direction.
-        ema50=closes.ewm(span=50,adjust=False).mean()
-        if len(closes)>=52 and pd.notna(ema50.iloc[-1]):
-            ema50_value=float(ema50.iloc[-1])
-        rsi_values=_rsi_wilder(closes,2)
-        if len(rsi_values)>=3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
-            rsi_value,rsi_prev=float(rsi_values.iloc[-1]),float(rsi_values.iloc[-2])
-
-        if direction in ("BULLISH","BEARISH"):
-            price_ema20_ok=close_now>=e20 if direction=="BULLISH" else close_now<=e20
-            if ema50_value is not None:
-                ema20_50_ok=e20>=ema50_value if direction=="BULLISH" else e20<=ema50_value
-            if rsi_value is not None and rsi_prev is not None:
-                rsi_ok=(rsi_value>=50 and rsi_value>=rsi_prev) if direction=="BULLISH" else (rsi_value<=50 and rsi_value<=rsi_prev)
-            if mode=="KOR":
-                entry_score=int(price_ema20_ok)+int(ema20_50_ok)+int(rsi_ok)
-                entry_min=2
-                entry_allowed=entry_score>=entry_min
-                entry_reason=f"Close/EMA20/EMA50/RSI2={entry_score}/3; PRICE={price_ema20_ok} EMA20-50={ema20_50_ok} RSI2={rsi_ok}"
-
-        pending_required_for_log = max(2,int(state.get("pending_required_count",confirm_n) or confirm_n))
-        candidate_direction = _dir(state.get("ema510_candidate_direction"))
-        candidate_age = max(0,int(state.get("ema510_candidate_age_bars",0) or 0))
-        candidate_bar_key = str(state.get("ema510_candidate_bar_key") or "")
-        if candidate_direction not in ("BULLISH","BEARISH") or candidate_age > candidate_lookback:
-            candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-
-        ema_cross_verification = update_ema520_cross_verification(
-            state,
-            bar_key=bar_key,
-            new_bar=new_bar,
-            raw_cross_direction=raw_cross,
-            close_price=close_now,
-            ema5_slope_pct=ema5_slope_pct,
-            min_confirm_bars=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_BARS", 3),
-            max_confirm_bars=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MAX_BARS", 5),
-            min_net_move_pct=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_NET_MOVE_PCT", 0.01),
-            min_ema5_slope_pct=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_MIN_EMA5_SLOPE_PCT", 0.005),
-            directional_ratio=LIVE_CONFIG.get("EMA520_CROSS_VERIFY_DIRECTIONAL_RATIO", 0.60),
+    score = 1 if confirmed_direction == "BULLISH" else -1 if confirmed_direction == "BEARISH" else 0
+    result = {
+        "MARKET_STATE": engine_name,
+        "TREND_DIRECTION": confirmed_direction,
+        "FINAL_SIGNAL_DIRECTION": confirmed_direction,
+        "SIGNAL": confirmed_direction,
+        "SCORE": score,
+        "SIGNAL_ENGINE": engine_name,
+        "RESOLVED_ENGINE": engine_name,
+        "CURRENT_RESOLVED_MARKET_TYPE": engine_name,
+        "ENGINE": engine_name,
+        "DIRECTION_EVENT_SOURCE": engine_name,
+        "BOS_DIRECTION_AUTHORITY": "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM",
+        "EMA_CROSS_ENGINE_ACTIVE": False,
+        "MA10_ENGINE_ACTIVE": False,
+        "EMA2020_WARMUP_ACTIVE": not one_minute_ready or not five_minute_ready,
+        "EMA2020_SESSION_DATE": session_date,
+        "MA10_SESSION_DATE": session_date,
+        "EMA2020_BAR_KEY": bar_key,
+        "EMA2020_SIGNAL_BAR_KEY": str(state.get("last_signal_bar_key") or ""),
+        "EMA2020_CLOSE": close_now,
+        "EMA20_1M_BAR_KEY": bar_key,
+        "EMA20_5M_BAR_KEY": bar_key_5m,
+        "EMA20_1M_CLOSE": close_now,
+        "EMA20_1M_VALUE": ema20_1m_value,
+        "EMA20_5M_VALUE": ema20_5m_value,
+        "EMA20_1M_SLOPE_PCT": slope_1m_pct,
+        "EMA20_5M_SLOPE_PCT": slope_5m_pct,
+        "EMA20_1M_SLOPE_MIN_PCT": threshold_1m,
+        "EMA20_5M_SLOPE_MIN_PCT": threshold_5m,
+        "EMA20_1M_ANGLE_DEG": angle_1m,
+        "EMA20_5M_ANGLE_DEG": angle_5m,
+        "EMA20_1M_ANGLE_LIGHT": _angle_light(direction_1m),
+        "EMA20_5M_ANGLE_LIGHT": _angle_light(direction_5m),
+        "EMA20_1M_DIRECTION": direction_1m,
+        "EMA20_5M_DIRECTION": direction_5m,
+        "EMA20_1M_READY": one_minute_ready,
+        "EMA20_5M_READY": five_minute_ready,
+        "EMA20_5M_CONFIRM_ENABLED": True,
+        "EMA20_5M_CONFIRMED": confirmation_status == "CONFIRMED",
+        "EMA20_CONFIRM_STATUS": confirmation_status,
+        "EMA20_FINAL_DIRECTION": confirmed_direction,
+        "EMA20_PREVIOUS_CONFIRMED_DIRECTION": previous_direction,
+        "EMA2020_CANDIDATE_DIRECTION": confirmed_direction,
+        "EMA2020_RAW_DIRECTION": direction_1m,
+        "EMA2020_RAW_PREVIOUS_DIRECTION": previous_direction,
+        "EMA2020_RAW_DIRECTION_CHANGED": bool(direction_1m in ("BULLISH", "BEARISH") and direction_1m != previous_direction),
+        "EMA2020_DIRECTION_CHANGED": changed,
+        "EMA2020_ACTIONABLE_DIRECTION_CHANGED": changed,
+        "EMA2020_ACTIONABLE_PREVIOUS_DIRECTION": previous_direction,
+        "EMA2020_PREVIOUS_DIRECTION": previous_direction,
+        "EMA2020_TRIGGER": state["last_trigger"],
+        "EMA2020_COMPLETED_BARS": int(len(closes)),
+        "EMA2020_REQUIRED_BARS": int(minimum_1m_bars),
+        "EMA2020_PENDING_DIRECTION": direction_1m if direction_1m != confirmed_direction else "NEUTRAL",
+        "EMA2020_PENDING_COUNT": 0,
+        "EMA2020_CONFIRM_BARS": 1,
+        "EMA2020_REQUIRED_CONFIRM_BARS": 1,
+        "EMA2020_FAST_REVERSAL": False,
+        "EMA2020_ACTIONABLE_DIRECTION_CHANGED": changed,
+        "EMA2020_5M_BACKUP_ENABLED": False,
+        "EMA2020_5M_BACKUP_READY": bool(five_minute_ready),
+        "EMA2020_5M_BACKUP_BLOCKED": False,
+        "EMA2020_5M_BACKUP_DIRECTION": direction_5m,
+        "EMA2020_5M_BACKUP_STATUS": confirmation_status,
+        "SWING_BOS_5M_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
+        "SWING_BOS_5M_FILTER_ENABLED": False,
+        "SWING_BOS_5M_STATUS": bos_5m.get("status", "WAIT"),
+        "SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL"),
+        "SWING_BOS_5M_EVENT": bos_5m.get("event", "NONE"),
+        "SWING_BOS_5M_EVENT_TYPE": bos_5m.get("event_type", "NONE"),
+        "SWING_BOS_5M_PRIOR_DIRECTION": bos_5m.get("prior_direction", "NEUTRAL"),
+        "SWING_BOS_5M_STRUCTURE_BIAS": bos_5m.get("structure_bias", "MIXED"),
+        "SWING_BOS_5M_BREAK_LEVEL": bos_5m.get("break_level"),
+        "SWING_BOS_5M_REASON": bos_5m.get("reason", ""),
+        "SWING_BOS_5M_BAR_KEY": bos_5m.get("bar_key", ""),
+        "SWING_BOS_5M_NEW_EVENT": bool(bos_5m.get("new_event", False) and not bos_5m.get("price_action_override", False)),
+        "SWING_BOS_5M_DIRECTION_EVENT": bool(bos_5m.get("new_event", False)),
+        "SWING_BOS_5M_PRICE_ACTION_OVERRIDE": bool(bos_5m.get("price_action_override", False)),
+        "SWING_BOS_5M_PRICE_ACTION_BAR_KEY": str(bos_5m.get("price_action_bar_key") or ""),
+        "SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY": str(bos_5m.get("price_action_confirm_bar_key") or ""),
+        "SWING_BOS_5M_EVENT_KEY": str(bos_5m.get("event_key") or ""),
+        "SWING_BOS_5M_CLOSE": bos_5m.get("close"),
+        "SWING_BOS_5M_SOURCE_SYMBOL": source_symbol,
+        "SWING_BOS_5M_EMA2020_DIRECTION_AT_EVENT": bos_5m.get("ema520_direction_at_event", ""),
+        "SWING_BOS_5M_EMA2020_RELATION_AT_EVENT": bos_5m.get("ema520_relation_at_event", "NO_BASELINE"),
+        "SWING_BOS_5M_EMA2020_CONTEXT_EVENT_TYPE": bos_5m.get("ema520_context_event_type", "UNCLASSIFIED"),
+        "SWING_3VOTE_READY": bool(bos_5m.get("SWING_3VOTE_READY", False)),
+        "SWING_3VOTE_DIRECTION": str(bos_5m.get("SWING_3VOTE_DIRECTION") or "NEUTRAL"),
+        "SWING_3VOTE_BULLISH": int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0),
+        "SWING_3VOTE_BEARISH": int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0),
+        "COMPLETED_5M_BARS": completed_5m_bars,
+        "MAJOR_SWING_3M_TRIGGER": state["last_trigger"],
+        "MAJOR_SWING_3M_FLIP_CONFIRMED": changed,
+        "MAJOR_SWING_3M_FLIP_BLOCKED": confirmed_direction == "NEUTRAL",
+        "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
+        "MAJOR_SWING_ENTRY_FILTER_ALLOWED": confirmed_direction in ("BULLISH", "BEARISH"),
+        "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
+        "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
+        "MAJOR_SWING_ENTRY_FILTER_REASON": (
+            "EMA20_1M_5M_CONFIRMED" if confirmed_direction in ("BULLISH", "BEARISH")
+            else f"EMA20_CONFIRM_WAIT:{confirmation_status}"
+        ),
+        "REASON": reason,
+    }
+    LIVE_CONFIG["RESOLVED_ENGINE"] = engine_name
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine_name
+    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
+    if mode == "USA":
+        LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
+    if new_bar:
+        log_to_file(
+            f"🧭 [EMA20 1M/5M CONFIRM] {mode} "
+            f"1m={direction_1m} angle={_angle_text(angle_1m)} "
+            f"| 5m={direction_5m} angle={_angle_text(angle_5m)} "
+            f"| status={confirmation_status} | final={confirmed_direction} "
+            f"| 1m_bar={bar_key} | 5m_bar={bar_key_5m or 'WAIT'}"
         )
-        if new_bar and ema_cross_verification.get("event") in (
-            "STARTED", "RESTARTED", "CONFIRMED", "REJECTED_COUNTERTREND", "UNCONFIRMED"
-        ):
-            _verify_price_change = ema_cross_verification.get("price_change_pct")
-            log_to_file(
-                f"👁️ [EMA520 CROSS VERIFY] {mode} "
-                f"event={ema_cross_verification.get('event')} "
-                f"candidate={ema_cross_verification.get('candidate_direction') or '-'} "
-                f"confirmed={ema_cross_verification.get('confirmed_direction') or '-'} "
-                f"age={ema_cross_verification.get('age_bars', 0)}/"
-                f"{ema_cross_verification.get('max_confirm_bars', 5)} "
-                f"price_trend={ema_cross_verification.get('price_trend', 'UNKNOWN')} "
-                f"net={_verify_price_change if _verify_price_change is not None else 'NA'}% "
-                f"EMA5_slope={ema_cross_verification.get('ema5_slope_pct')} "
-                f"status={ema_cross_verification.get('status')} | OBSERVATION_ONLY "
-                "| 30-bar swing final direction/orders unchanged"
-            )
-
-        if new_bar:
-            # 11.12.13: KOR/USA candidate lifecycle narration is handled after the final
-            # direction event and 5m structure context are available.
-            log_to_file(
-                f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} "
-                f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
-                f"gap5/20={gap_pct:+.3f}% close/EMA20={close_gap_pct:+.3f}% "
-                f"EMA20_slope({slope_n})={slope_pct:+.3f}% raw_cross20={raw_cross or '-'} " 
-                f"cross_verify={ema_cross_verification.get('status', 'IDLE')}:"
-                f"{ema_cross_verification.get('age_bars', 0)}/"
-                f"{ema_cross_verification.get('max_confirm_bars', 5)} "
-                f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
-                f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
-                f"raw_ema={_raw_ema_direction} primary={_primary_direction} "
-                f"direction={direction} trigger={trigger} "
-                f"primary_slope={_primary_result.get('trend_slope_pct')} "
-                f"adaptive_fast={adaptive_fast_mode}:"
-                f"{adaptive_fast_eval.get('score', '-')}/10 "
-                f"rvol={adaptive_fast_rvol if adaptive_fast_rvol is not None else 'NA'} "
-                f"impulse1m={adaptive_fast_eval.get('impulse_1m_atr', 'NA')} "
-                f"impulse3m={adaptive_fast_eval.get('impulse_3m_atr', 'NA')} "
-                f"breakout5={adaptive_fast_prior_5bar_breakout} "
-                f"recent_flips={adaptive_fast_recent_flip_count} "
-                f"ema20_trend={ema20_trend_direction} "
-                f"ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
-                f"ema20_rule_angle({ema20_trend_lookback})={ema20_trend_angle_text}{ema20_trend_signal_light} "
-                f"angle_threshold=±3.00°(기존 {ema20_trend_min_slope_pct:.3f}%/{ema20_trend_lookback}봉) "
-                f"ema20_short_rule_angle({slope_n})={ema20_short_angle_text}{ema20_short_angle_light} "
-                f"short_threshold=±3.00°(기존 {min_slope:.3f}%/{slope_n}봉) "
-                f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
-                f"usa_bullish_early={'Y' if usa_bullish_early_active else 'N'} "
-                f"usa_bullish_slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} "
-                f"usa_bearish_early={'Y' if usa_bearish_early_active else 'N'} "
-                f"usa_bearish_slope5={usa_bearish_early_slope_pct if usa_bearish_early_slope_pct is not None else 'NA'} "
-                f"usa_bearish_fast={'Y' if usa_bearish_fast_confirmed else 'N'} "
-                f"fast_confirm={usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars} "
-                f"bull_reversal_lock={'Y' if usa_bullish_reversal_breakout_lock else 'N'} "
-                f"bull_structure={'WAIT' if bullish_structure_blocked and trigger.endswith('BULLISH_STRUCTURE_WAIT') else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
-                f"kor_recovery_override={'Y' if kor_bullish_recovery_override else 'N'} "
-                f"kor_bearish_early={'Y' if kor_bearish_early_active else 'N'} "
-                f"kor_bearish_early_confirm={kor_bearish_early_confirm_count}/{kor_bearish_early_confirm_bars} "
-                f"kor_fast_bearish={'Y' if kor_bearish_fast_active else 'N'} "
-                f"kor_fast_bullish={'Y' if kor_bullish_fast_active else 'N'} "
-                f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
-                f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
-            )
-        LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
-        # 11.20.02: 5m BOS is an active backup only for a confirmed opposite 1m reversal.
-        ema520_5m_structure_gate_blocked = _five_minute_backup_blocked
-        ema520_5m_structure_gate_bias = _five_minute_backup_direction
-        ema520_5m_structure_gate_status = _five_minute_backup_status
-        ema520_5m_structure_gate_event = str(
-            bos_5m.get("event_type") or bos_5m.get("event") or "NONE"
-        ).upper().strip()
-        ema520_5m_structure_gate_enabled = True
-
-        dead_cross_watch = update_bullish_dead_cross_watch(
-            state,
-            bar_key=bar_key,
-            new_bar=new_bar,
-            dead_cross=bool(dead),
-            golden_cross=bool(golden),
-            previous_direction=previous_direction,
-            direction=direction,
-            ema20_trend_direction=ema20_trend_direction,
-            ema20_trend_slope_pct=ema20_trend_slope_pct,
-            ema20_short_slope_pct=slope_pct,
-            gap_pct=gap_pct,
-            bos_status=bos_5m.get("status", "WAIT"),
-            bos_direction=bos_5m.get("direction", "NEUTRAL"),
-            bos_structure_bias=bos_5m.get("structure_bias", "MIXED"),
-            enabled=bool(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED", True)),
-            window_bars=int(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_BARS", 5) or 5),
-        )
-        if new_bar and dead_cross_watch.get("event"):
-            _watch_gap = dead_cross_watch.get("gap_pct")
-            _watch_gap_delta = dead_cross_watch.get("gap_change_pct")
-            log_to_file(
-                f"👁️ [EMA520 BULLISH DEAD-CROSS WATCH] {mode} "
-                f"event={dead_cross_watch.get('event')} "
-                f"status={dead_cross_watch.get('status')} "
-                f"bar={bar_key} age={dead_cross_watch.get('age_bars')}/"
-                f"{dead_cross_watch.get('window_bars')} "
-                f"gap5/20={_watch_gap if _watch_gap is not None else 'NA'} "
-                f"gap_delta={_watch_gap_delta if _watch_gap_delta is not None else 'NA'} "
-                f"gap_trend={dead_cross_watch.get('gap_trend')} "
-                f"EMA20_short_slope={slope_pct:+.3f}% "
-                f"EMA20_long_slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
-                f"BOS_5M={bos_5m.get('status', 'WAIT')}/{bos_5m.get('direction', 'NEUTRAL')} "
-                f"final_direction={direction} | OBSERVATION_ONLY"
-            )
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
-        return {
-            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":direction,"FINAL_SIGNAL_DIRECTION":direction,"SIGNAL":direction,
-            "SCORE":1 if direction=="BULLISH" else -1 if direction=="BEARISH" else 0,
-            "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
-            "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
-            "EMA520_SESSION_DATE":session_date,
-            "EMA520_CANDIDATE_DIRECTION":direction,
-            "EMA520_RAW_DIRECTION":_raw_ema_direction,
-            "EMA520_RAW_PREVIOUS_DIRECTION":_raw_ema_previous_direction,
-            "EMA520_RAW_DIRECTION_CHANGED":_raw_ema_direction_changed,
-            "EMA520_ACTIONABLE_DIRECTION_CHANGED":_actionable_direction_changed,
-            "EMA520_ACTIONABLE_PREVIOUS_DIRECTION":previous_direction,
-            "SWING30_FINAL_AUTHORITY":False,
-            "SWING30_DIRECTION":direction,
-            "SWING30_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
-            "SWING30_READY":bool(_swing30_result.get("structure_ready", False)),
-            "SWING30_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 30),
-            "SWING30_PIVOT_WIDTH":int(_swing30_result.get("pivot_width") or 2),
-            "SWING30_HIGH_RELATION":str(_swing30_result.get("high_relation") or "UNKNOWN"),
-            "SWING30_LOW_RELATION":str(_swing30_result.get("low_relation") or "UNKNOWN"),
-            "SWING30_PREVIOUS_HIGH":_swing30_result.get("previous_high"),
-            "SWING30_CURRENT_HIGH":_swing30_result.get("current_high"),
-            "SWING30_PREVIOUS_LOW":_swing30_result.get("previous_low"),
-            "SWING30_CURRENT_LOW":_swing30_result.get("current_low"),
-            "SWING30_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
-            "SWING30_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
-            "SWING30_REASON":trigger,
-            "SWING30_BOS_EVENT":str(_swing30_result.get("bos_event") or ""),
-            "SWING30_BOS_SETUP_DIRECTION":str(_swing30_result.get("setup_direction") or "NEUTRAL"),
-            "SWING30_BOS_SETUP_PIVOT_TYPE":str(_swing30_result.get("setup_pivot_type") or ""),
-            "SWING30_BOS_SETUP_PIVOT_PRICE":_swing30_result.get("setup_pivot_price"),
-            "SWING30_BOS_PRIOR_PIVOT_PRICE":_swing30_result.get("prior_setup_pivot_price"),
-            "SWING30_BOS_BREAK_LEVEL":_swing30_result.get("break_level"),
-            "SWING30_BOS_PREVIOUS_CLOSE":_swing30_result.get("previous_close"),
-            "SWING30_BOS_CURRENT_CLOSE":_swing30_result.get("current_close"),
-            "SWING30_BOS_BUFFER_PCT":_swing30_result.get("bos_buffer_pct"),
-            "SWING30_TOLERANCE_PCT":float(LIVE_CONFIG.get("SWING30_TOLERANCE_PCT", 0.10) or 0.10),
-            "SWING30_WINDOW_HIGH":_swing30_result.get("window_high"),
-            "SWING30_WINDOW_LOW":_swing30_result.get("window_low"),
-            "SWING30_WINDOW_RANGE_PCT":_swing30_result.get("window_range_pct"),
-            "SWING30_ATR14_PCT":_swing30_result.get("atr14_pct"),
-            "SWING30_RANGE_ATR_MULTIPLE":_swing30_result.get("range_atr_multiple"),
-            "SWING30_CLOSE_POSITION_PCT":_swing30_result.get("close_position_pct"),
-            "SWING30_BAR_INTERVAL_MINUTES":5,
-            "SWING30_WINDOW_READY":bool(_swing30_result.get("ready", False)),
-            "SWING30_COMPLETED_BARS":int(len(_swing30_completed_bars)),
-            "SWING30_BAR_KEY":_swing30_bar_key,
-            "SWING1H_CONTEXT_DIRECTION":str(_swing1h_context.get("direction") or "NEUTRAL"),
-            "SWING1H_CONTEXT_STATUS":str(_swing1h_context.get("status") or "INSUFFICIENT"),
-            "SWING1H_CONTEXT_SEQUENCE":str(_swing1h_context.get("sequence") or ""),
-            "SWING1H_CONTEXT_COMPLETED_BARS":int(_swing1h_context.get("completed_hour_bars") or 0),
-            "SWING1H_CONTEXT_BARS_USED":int(_swing1h_context.get("bars_used") or 0),
-            "SWING1H_CONTEXT_LAST_BAR_KEY":str(_swing1h_context.get("last_bar_key") or ""),
-            "SWING1H_CONTEXT_TOLERANCE_PCT":float(_swing1h_context.get("tolerance_pct") or 0.10),
-            "SWING_ENTRY_OBSERVATION_ONLY":True,
-            "SWING_ENTRY_OBSERVATION_BAR_KEY":str(_swing_entry_observation.get("bar_key") or ""),
-            "SWING_ENTRY_FVG_TYPE":str(_swing_entry_observation.get("fvg_type") or "NONE"),
-            "SWING_ENTRY_FVG_STATUS":str(_swing_entry_observation.get("fvg_status") or "NO_ACTIVE_FVG"),
-            "SWING_ENTRY_FVG_LOWER":_swing_entry_observation.get("fvg_lower"),
-            "SWING_ENTRY_FVG_UPPER":_swing_entry_observation.get("fvg_upper"),
-            "SWING_ENTRY_FVG_GAP_PCT":_swing_entry_observation.get("fvg_gap_pct"),
-            "SWING_ENTRY_FVG_BAR_KEY":str(_swing_entry_observation.get("fvg_bar_key") or ""),
-            "SWING_ENTRY_FVG_TOUCH_BAR_KEY":str(_swing_entry_observation.get("fvg_touch_bar_key") or ""),
-            "SWING_ENTRY_VOLUME_RVOL":_swing_entry_observation.get("relative_volume"),
-            "SWING_ENTRY_VOLUME_STATUS":str(_swing_entry_observation.get("volume_status") or "INSUFFICIENT"),
-            "SWING_ENTRY_VOLUME_SAMPLE_BARS":int(_swing_entry_observation.get("volume_sample_bars") or 0),
-            "SWING_ENTRY_LIQUIDITY_SWEEP":str(_swing_entry_observation.get("liquidity_sweep") or "INSUFFICIENT"),
-            "SWING_ENTRY_SWEEP_LEVEL":_swing_entry_observation.get("sweep_level"),
-            "SWING_ENTRY_ATR14":_swing_entry_observation.get("atr14"),
-            "SWING_ENTRY_ATR14_PCT":_swing_entry_observation.get("atr14_pct"),
-            "SWING_ENTRY_BOS_DISTANCE_ATR":_swing_entry_observation.get("bos_distance_atr"),
-            "SWING20_EARLY_DIRECTION":_swing20_early_direction,
-            "SWING20_EARLY_STRUCTURE_DIRECTION":str(_swing20_early_result.get("structure_direction") or "NEUTRAL"),
-            "SWING20_EARLY_DATA_READY":bool(_swing20_early_result.get("ready", False)),
-            "SWING20_EARLY_READY":bool(_swing20_early_result.get("structure_ready", False)),
-            "SWING20_EARLY_LOOKBACK_BARS":int(_swing20_early_result.get("lookback_bars") or 20),
-            "SWING20_EARLY_PIVOT_WIDTH":int(_swing20_early_result.get("pivot_width") or 2),
-            "SWING20_EARLY_HIGH_RELATION":str(_swing20_early_result.get("high_relation") or "UNKNOWN"),
-            "SWING20_EARLY_LOW_RELATION":str(_swing20_early_result.get("low_relation") or "UNKNOWN"),
-            # Legacy result keys map to the 30-bar final structure.
-            "SWING20_FINAL_AUTHORITY":True,
-            "SWING20_DIRECTION":direction,
-            "SWING20_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
-            "SWING20_READY":bool(_swing30_result.get("structure_ready", False)),
-            "SWING20_LOOKBACK_BARS":int(_swing30_result.get("lookback_bars") or 30),
-            "SWING20_PIVOT_WIDTH":int(_swing30_result.get("pivot_width") or 2),
-            "SWING20_HIGH_RELATION":str(_swing30_result.get("high_relation") or "UNKNOWN"),
-            "SWING20_LOW_RELATION":str(_swing30_result.get("low_relation") or "UNKNOWN"),
-            "SWING20_PREVIOUS_HIGH":_swing30_result.get("previous_high"),
-            "SWING20_CURRENT_HIGH":_swing30_result.get("current_high"),
-            "SWING20_PREVIOUS_LOW":_swing30_result.get("previous_low"),
-            "SWING20_CURRENT_LOW":_swing30_result.get("current_low"),
-            "SWING20_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
-            "SWING20_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
-            "SWING20_REASON":trigger,
-            "DIRECTION_EVENT_SOURCE":"EMA520_CROSS",
-            "PRIMARY_TREND_DIRECTION":_primary_direction,
-            "PRIMARY_TREND_READY":bool(_primary_result.get("ready", False)),
-            "PRIMARY_TREND_LOOKBACK_BARS":int(_primary_result.get("lookback_bars") or _primary_lookback),
-            "PRIMARY_TREND_SLOPE_PCT":_primary_result.get("trend_slope_pct"),
-            "PRIMARY_TREND_PRIOR_HIGH":_primary_result.get("prior_high"),
-            "PRIMARY_TREND_PRIOR_LOW":_primary_result.get("prior_low"),
-            "PRIMARY_TREND_SWITCH_CANDIDATE":str(_primary_result.get("candidate_direction") or "NONE"),
-            "PRIMARY_TREND_SWITCH_COUNT":int(_primary_result.get("candidate_count") or 0),
-            "PRIMARY_TREND_SWITCH_LEVEL":_primary_result.get("candidate_level"),
-            "PRIMARY_TREND_SWITCHED":_primary_regime_breakout,
-            "PRIMARY_TREND_REASON":str(_primary_result.get("reason") or ""),
-            "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
-            "SWING_BOS_5M_FILTER_ENABLED":bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
-            "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
-            "SWING_3VOTE_READY":bool(bos_5m.get("SWING_3VOTE_READY", False)),
-            "SWING_3VOTE_DIRECTION":str(bos_5m.get("SWING_3VOTE_DIRECTION") or "NEUTRAL"),
-            "SWING_3VOTE_BULLISH":int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0),
-            "SWING_3VOTE_BEARISH":int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0),
-            "SWING_3VOTE_HIGHS":list(bos_5m.get("SWING_3VOTE_HIGHS") or []),
-            "SWING_3VOTE_ANCHOR_TYPE":str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or ""),
-            "SWING_3VOTE_ANCHOR_PRICE":bos_5m.get("SWING_3VOTE_ANCHOR_PRICE"),
-            "SWING_3VOTE_BLOCKED_EMA_FLIP":False,
-            "SWING_3VOTE_CONFLICT_OBSERVATION":bool(swing_vote_conflict),
-            "EMA520_MIN_DIRECTION_HOLD_MINUTES":float(_min_direction_hold_minutes),
-            "EMA520_MIN_DIRECTION_HOLD_AGE_MINUTES":_min_direction_hold_age_minutes,
-            "EMA520_5M_STRUCTURE_GATE_ENABLED":ema520_5m_structure_gate_enabled,
-            "EMA520_5M_STRUCTURE_GATE_BLOCKED":ema520_5m_structure_gate_blocked,
-            "EMA520_5M_STRUCTURE_GATE_BIAS":ema520_5m_structure_gate_bias,
-            "EMA520_5M_STRUCTURE_GATE_STATUS":ema520_5m_structure_gate_status,
-            "EMA520_5M_STRUCTURE_GATE_EVENT":ema520_5m_structure_gate_event,
-            "EMA520_5M_BACKUP_ENABLED":True,
-            "EMA520_5M_BACKUP_READY":_five_minute_backup_ready,
-            "EMA520_5M_BACKUP_BLOCKED":_five_minute_backup_blocked,
-            "EMA520_5M_BACKUP_DIRECTION":_five_minute_backup_direction,
-            "EMA520_5M_BACKUP_STATUS":_five_minute_backup_status,
-            "EMA520_5M_BACKUP_BAR_KEY":str(bos_5m.get("bar_key") or ""),
-            "EMA520_5M_BACKUP_REASON":str(_five_minute_backup_result.get("reason") or ""),
-            "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
-            "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
-            "SWING_BOS_5M_EVENT_TYPE":bos_5m.get("event_type", "NONE"),
-            "SWING_BOS_5M_PRIOR_DIRECTION":bos_5m.get("prior_direction", "NEUTRAL"),
-            "SWING_BOS_5M_STRUCTURE_BIAS":bos_5m.get("structure_bias", "MIXED"),
-            "SWING_BOS_5M_BREAK_LEVEL":bos_5m.get("break_level"),
-            "SWING_BOS_5M_REASON":bos_5m.get("reason", ""),
-            "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),
-            "SWING_BOS_5M_NEW_EVENT":bool(bos_5m.get("new_event", False) and not bos_5m.get("price_action_override", False)),
-            "SWING_BOS_5M_DIRECTION_EVENT":bool(bos_5m.get("new_event", False)),
-            "SWING_BOS_5M_PRICE_ACTION_OVERRIDE":bool(bos_5m.get("price_action_override", False)),
-            "SWING_BOS_5M_PRICE_ACTION_BAR_KEY":str(bos_5m.get("price_action_bar_key") or ""),
-            "SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY":str(bos_5m.get("price_action_confirm_bar_key") or ""),
-            "SWING_BOS_5M_PRICE_ACTION_1M_PCT":bos_5m.get("price_action_1m_pct"),
-            "SWING_BOS_5M_PRICE_ACTION_3M_PCT":bos_5m.get("price_action_3m_pct"),
-            "SWING_BOS_5M_PRICE_ACTION_RVOL":bos_5m.get("price_action_relative_volume"),
-            "SWING_BOS_5M_PRICE_ACTION_CONFIRMATION":str(bos_5m.get("price_action_confirmation") or ""),
-            "SWING_BOS_5M_EVENT_KEY":str(bos_5m.get("event_key") or ""),
-            "SWING_BOS_5M_CLOSE":bos_5m.get("close"),
-            "SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT":bos_5m.get("ema520_direction_at_event", ""),
-            "SWING_BOS_5M_EMA520_RELATION_AT_EVENT":bos_5m.get("ema520_relation_at_event", "NO_BASELINE"),
-            "SWING_BOS_5M_EMA520_CONTEXT_EVENT_TYPE":bos_5m.get("ema520_context_event_type", "UNCLASSIFIED"),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED":bool(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED", True)),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_ACTIVE":bool(dead_cross_watch.get("active", False)),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_STATUS":str(dead_cross_watch.get("status") or "IDLE"),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_EVENT":str(dead_cross_watch.get("event") or ""),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_AGE_BARS":int(dead_cross_watch.get("age_bars") or 0),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_WINDOW_BARS":int(dead_cross_watch.get("window_bars") or 5),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_PCT":dead_cross_watch.get("gap_pct"),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_CHANGE_PCT":dead_cross_watch.get("gap_change_pct"),
-            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_TREND":str(dead_cross_watch.get("gap_trend") or "UNKNOWN"),
-            "MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
-            "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,
-            "EMA20_SLOPE_PCT":slope_pct,
-            "EMA20_SLOPE_ANGLE_DEG":ema20_short_angle_deg,
-            "EMA20_TREND_ANGLE_DEG":ema20_trend_angle_deg,
-            "EMA20_TREND_ANGLE_THRESHOLD_DEG":ema20_trend_angle_threshold_deg,
-            "EMA20_TREND_SIGNAL_LIGHT":ema20_trend_signal_light,
-            "EMA20_TREND_FILTER_ENABLED":bool(ema20_trend_filter_enabled),
-            "EMA20_TREND_LOOKBACK_BARS":int(ema20_trend_lookback),
-            "EMA20_TREND_MIN_SLOPE_PCT":float(ema20_trend_min_slope_pct),
-            "EMA20_TREND_SLOPE_PCT":ema20_trend_slope_pct,
-            "EMA20_TREND_DIRECTION":ema20_trend_direction,
-            "EMA20_TREND_BLOCKED_CROSS":ema20_trend_blocked_cross or "NONE",
-            "EMA20_TREND_BLOCKED_ALIGNMENT":ema20_trend_blocked_alignment or "NONE",
-            "USA_EMA20_BULLISH_EARLY_ENABLED":bool(usa_bullish_early_enabled),
-            "USA_EMA20_BULLISH_EARLY_ACTIVE":bool(usa_bullish_early_active),
-            "USA_EMA20_BULLISH_EARLY_SLOPE_PCT":usa_bullish_early_slope_pct,
-            "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS":int(usa_bullish_early_lookback),
-            "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS":int(usa_bullish_early_confirm_bars),
-            "USA_EMA20_BEARISH_EARLY_ENABLED":bool(usa_bearish_early_enabled),
-            "USA_EMA20_BEARISH_EARLY_ACTIVE":bool(usa_bearish_early_active),
-            "USA_EMA20_BEARISH_EARLY_SLOPE_PCT":usa_bearish_early_slope_pct,
-            "USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS":int(usa_bearish_early_lookback),
-            "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(usa_bearish_early_min_close_gap_pct),
-            "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS":int(usa_bearish_early_confirm_bars),
-            "EMA520_RAW_CROSS_DIRECTION":raw_cross or "NONE",
-            "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
-            "EMA520_MIN_GAP_PCT":float(ema520_min_gap_pct),
-            "EMA520_GAP_ALLOWED":bool(ema520_gap_allowed),
-            "EMA520_FAST_MIN_GAP_PCT":float(ema520_fast_min_gap_pct),
-            "EMA520_FAST_GAP_ALLOWED":bool(ema520_fast_gap_allowed),
-            "EMA520_GAP_BLOCKED_DIRECTION":ema520_gap_blocked_direction,
-            "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
-            "EMA510_CROSS_DIRECTION":cross510 or "NONE",
-            "EMA510_CANDIDATE_DIRECTION":candidate_direction,"EMA510_CANDIDATE_AGE_BARS":candidate_age,
-            "EMA510_CANDIDATE_BAR_KEY":candidate_bar_key,"EMA510_CANDIDATE_LOOKBACK_BARS":candidate_lookback,
-            "EMA520_GOLDEN_CROSS":bool(golden),"EMA520_DEAD_CROSS":bool(dead),"EMA520_CROSS_DIRECTION":(cross or "NONE"),"EMA520_ALIGNED_DIRECTION":aligned or "NONE",
-            "EMA520_CONFIRMED_CROSS_DIRECTION":str(ema_cross_verification.get("confirmed_direction") or "NONE"),
-            "EMA520_CROSS_VERIFY_STATUS":str(ema_cross_verification.get("status") or "IDLE"),
-            "EMA520_CROSS_VERIFY_EVENT":str(ema_cross_verification.get("event") or ""),
-            "EMA520_CROSS_VERIFY_CANDIDATE_DIRECTION":str(ema_cross_verification.get("candidate_direction") or "NONE"),
-            "EMA520_CROSS_VERIFY_AGE_BARS":int(ema_cross_verification.get("age_bars") or 0),
-            "EMA520_CROSS_VERIFY_MIN_BARS":int(ema_cross_verification.get("min_confirm_bars") or 3),
-            "EMA520_CROSS_VERIFY_MAX_BARS":int(ema_cross_verification.get("max_confirm_bars") or 5),
-            "EMA520_CROSS_VERIFY_PRICE_TREND":str(ema_cross_verification.get("price_trend") or "UNKNOWN"),
-            "EMA520_CROSS_VERIFY_PRICE_CHANGE_PCT":ema_cross_verification.get("price_change_pct"),
-            "EMA520_CROSS_VERIFY_EMA5_SLOPE_PCT":ema_cross_verification.get("ema5_slope_pct"),
-            "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
-            "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
-            "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(_raw_ema_direction_changed),
-            "EMA520_ACTIONABLE_DIRECTION_CHANGED":bool(_actionable_direction_changed),
-            "EMA520_ADAPTIVE_FAST_MODE":adaptive_fast_mode,
-            "EMA520_ADAPTIVE_FAST_SCORE":adaptive_fast_eval.get("score"),
-            "EMA520_ADAPTIVE_FAST_REASONS":list(adaptive_fast_eval.get("reasons") or []),
-            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(adaptive_fast_eval.get("required_bars") or 0),
-            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(adaptive_fast_eval.get("metrics_ready", False)),
-            "EMA520_ADAPTIVE_FAST_RVOL":adaptive_fast_rvol,
-            "EMA520_ADAPTIVE_FAST_ATR_PCT":adaptive_fast_atr_pct,
-            "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT":adaptive_fast_move_1m_pct,
-            "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT":adaptive_fast_move_3m_pct,
-            "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR":bool(adaptive_fast_prior_5bar_breakout),
-            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(adaptive_fast_recent_flip_count),
-            "KOR_EMA20_BEARISH_EARLY_ENABLED":bool(kor_bearish_early_enabled),
-            "KOR_EMA20_BEARISH_EARLY_ACTIVE":bool(kor_bearish_early_active),
-            "KOR_EMA20_BEARISH_EARLY_CONFIRM_COUNT":int(kor_bearish_early_confirm_count),
-            "KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS":int(kor_bearish_early_confirm_bars),
-            "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(kor_bearish_early_min_close_gap_pct),
-            "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT":float(kor_bearish_early_min_slope_pct),
-            "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
-            "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked),
-            "KOR_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bullish_structure_blocked),
-            "KOR_BULLISH_STRUCTURE_RECOVERY_OVERRIDE":bool(mode == "KOR" and kor_bullish_recovery_override),
-            "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
-            "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
-            "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
-            "KOR_BEARISH_EARLY_REVERSAL_CONFIRMED":False,
-            "KOR_BEARISH_FAST_REVERSAL_CONFIRMED":False,
-            "KOR_BULLISH_FAST_REVERSAL_CONFIRMED":False,
-            "KOR_FAST_REVERSAL_CONFIRMED":False,
-            "EMA520_ADAPTIVE_FAST_ENABLED":bool(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_ENABLED", True)),
-            "EMA520_ADAPTIVE_FAST_MODE":adaptive_fast_mode,
-            "EMA520_ADAPTIVE_FAST_SCORE":adaptive_fast_eval.get("score"),
-            "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD":int(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8) or 8),
-            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(adaptive_fast_eval.get("required_bars") or 0),
-            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(adaptive_fast_eval.get("metrics_ready", False)),
-            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(adaptive_fast_recent_flip_count),
-            "EMA520_ADAPTIVE_FAST_RVOL":adaptive_fast_rvol,
-            "KOR_REVERSAL_GAP_CONTEXT":bool(mode == "KOR" and kor_reversal_gap_context),
-            "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked),
-            "KOR_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bearish_structure_blocked),
-            "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
-            "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
-            "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bullish_structure_filter_enabled),
-            "USA_BULLISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bullish_structure_blocked),
-            "USA_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bullish_structure_blocked),
-            "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "USA" else None,
-            "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "USA" else None,
-            "USA_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bearish_structure_filter_enabled),
-            "USA_BEARISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bearish_structure_blocked),
-            "USA_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bearish_structure_blocked),
-            "USA_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "USA" else None,
-            "USA_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "USA" else None,
-            "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT":bool(usa_bullish_reversal_require_breakout),
-            "USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK":bool(usa_bullish_reversal_breakout_lock),
-            "USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED":bool(usa_bearish_fast_enabled),
-            "USA_EMA520_BEARISH_FAST_CONFIRMED":bool(usa_bearish_fast_confirmed),
-            "USA_EMA520_BEARISH_FAST_CONFIRM_COUNT":int(usa_bearish_fast_confirm_count),
-            "USA_EMA520_BEARISH_FAST_CONFIRM_BARS":int(usa_bearish_fast_confirm_bars),
-            "USA_EMA520_BEARISH_FAST_SLOPE_LOOKBACK_BARS":int(usa_bearish_fast_slope_lookback),
-            "USA_EMA520_BEARISH_FAST_MIN_SLOPE_PCT":float(usa_bearish_fast_min_slope_pct),
-            "USA_EMA520_BEARISH_FAST_MIN_CLOSE_GAP_PCT":float(usa_bearish_fast_min_close_gap_pct),
-            "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
-            "EMA520_RAW_PREVIOUS_DIRECTION":_raw_ema_previous_direction,
-            "EMA520_TRIGGER":trigger,"MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
-            "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
-            "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
-            "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"1분봉 EMA520 PRIMARY={direction} | PRIOR_SELECTED={previous_direction} | 5분 BOS BACKUP={_five_minute_backup_direction} ({_five_minute_backup_status}) | BACKUP_HOLD={'Y' if _five_minute_backup_blocked else 'N'} | 30x5분 LONG_CONTEXT={_swing30_direction} | EVENT={_swing30_result.get('bos_event') or '-'} | 5분 데이터={len(_swing30_completed_bars)}/30 | {trigger}",
-        }
-    except Exception as e:
-        error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
-        log_event_keepalive(f"EMA520_DATA_{mode}",f"⚠️ [EMA520_CROSS] {mode} {error_reason}",interval_sec=60)
-        state["direction"] = _selected_previous_direction
-        return {
-            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":_selected_previous_direction,"FINAL_SIGNAL_DIRECTION":_selected_previous_direction,"SIGNAL":_selected_previous_direction,
-            "SCORE":1 if _selected_previous_direction=="BULLISH" else -1 if _selected_previous_direction=="BEARISH" else 0,
-            "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
-            "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,"EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,
-            "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":_selected_previous_direction,"MA10_PREVIOUS_DIRECTION":_selected_previous_direction,
-            "EMA520_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
-            "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
-            "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"EMA520_BAR_KEY":"","EMA520_SIGNAL_BAR_KEY":"","REASON":error_reason,
-        }
-
-
+    return result
 
 
 def _evaluate_5m_swing_bos(
@@ -11165,7 +9152,7 @@ def _evaluate_5m_swing_bos(
     source_symbol: str = None,
     ema_direction: str = None,
 ) -> dict:
-    """Evaluate completed 5-minute swing events and snapshot their EMA520 context."""
+    """Evaluate completed 5-minute swing events and snapshot their EMA2020 context."""
     mode = str(mode or "KOR").upper().strip()
     source_symbol = str(source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
     ema_direction_snapshot = normalize_bos_direction(ema_direction)
@@ -11344,7 +9331,7 @@ def _evaluate_5m_swing_bos(
                     f"| trigger_bar={shock.get('trigger_bar_key')} "
                     f"| confirm_bar={confirm_bar_key} "
                     f"| confirmation={shock.get('confirmation')} "
-                    "| BOS management context only; EMA520 final unchanged; fresh entry remains blocked"
+                    "| BOS management context only; EMA2020 final unchanged; fresh entry remains blocked"
                 )
                 return result
 
@@ -11754,15 +9741,15 @@ def _evaluate_5m_swing_bos(
             message = (
                 f"🟡 [{mode} 5분 BOS/CHoCH 구조 관찰] {title}\n"
                 f"• 완료 5분봉: {latest_key} | 종가: {latest_close:.4f}\n"
-                f"• EMA520 당시 방향: {saved_state.get('ema520_direction_at_event') or 'NEUTRAL'}\n"
-                f"• EMA520 관계: {_ema_relation_label} | EMA 기준 해석: {saved_state.get('ema520_context_event_type') or 'UNCLASSIFIED'}\n"
+                f"• EMA2020 당시 방향: {saved_state.get('ema520_direction_at_event') or 'NEUTRAL'}\n"
+                f"• EMA2020 관계: {_ema_relation_label} | EMA 기준 해석: {saved_state.get('ema520_context_event_type') or 'UNCLASSIFIED'}\n"
                 f"• 구조 근거: {reason}\n"
-                "• 최종 방향·주문 권한: EMA520 전용"
+                "• 최종 방향·주문 권한: EMA2020 전용"
             )
             log_to_file(
                 f"👁️ [BOS/CHoCH STRUCTURE OBSERVATION] {mode} {active_direction} "
                 f"| event={event_type} "
-                f"| EMA520={saved_state.get('ema520_direction_at_event') or 'NEUTRAL'} "
+                f"| EMA2020={saved_state.get('ema520_direction_at_event') or 'NEUTRAL'} "
                 f"| EMA_relation={saved_state.get('ema520_relation_at_event') or 'NO_BASELINE'} "
                 f"| context={saved_state.get('ema520_context_event_type') or 'UNCLASSIFIED'} "
                 f"| {reason} | close={latest_close:.4f} | bar={latest_key}"
@@ -11793,13 +9780,13 @@ def master_quant_engine(
         bos_df = df
     bos_source_meta = dict(bos_source_meta) if isinstance(bos_source_meta, dict) else {}
 
-    result = _calculate_ema520_cross_1m(
+    result = _calculate_ema20_1m_5m_confirm(
         df, mode, bos_df=bos_df, bos_source_symbol=bos_source_symbol
     )
     if not isinstance(result, dict):
         result = {}
 
-    # Some EMA520 warmup/error paths return before reaching their normal result
+    # Some EMA2020 warmup/error paths return before reaching their normal result
     # assembly. Keep the BOS/CHoCH management observer available on those paths.
     if "SWING_BOS_5M_STATUS" not in result:
         bos_5m = _evaluate_5m_swing_bos(
@@ -11807,12 +9794,12 @@ def master_quant_engine(
             mode,
             source_symbol=bos_source_symbol,
             ema_direction=normalize_bos_direction(
-                result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
+                result.get("EMA2020_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
             ),
         )
         result.update({
             "SWING_BOS_5M_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
-            "SWING_BOS_5M_FILTER_ENABLED": bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
+            "SWING_BOS_5M_FILTER_ENABLED": bool(MAIN_SIGNAL_SOURCE != "EMA20" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS": bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT": bos_5m.get("event", "NONE"),
@@ -11833,9 +9820,9 @@ def master_quant_engine(
             "SWING_BOS_5M_PRICE_ACTION_CONFIRMATION": str(bos_5m.get("price_action_confirmation") or ""),
             "SWING_BOS_5M_EVENT_KEY": str(bos_5m.get("event_key") or ""),
             "SWING_BOS_5M_CLOSE": bos_5m.get("close"),
-            "SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT": bos_5m.get("ema520_direction_at_event", ""),
-            "SWING_BOS_5M_EMA520_RELATION_AT_EVENT": bos_5m.get("ema520_relation_at_event", "NO_BASELINE"),
-            "SWING_BOS_5M_EMA520_CONTEXT_EVENT_TYPE": bos_5m.get("ema520_context_event_type", "UNCLASSIFIED"),
+            "SWING_BOS_5M_EMA2020_DIRECTION_AT_EVENT": bos_5m.get("ema520_direction_at_event", ""),
+            "SWING_BOS_5M_EMA2020_RELATION_AT_EVENT": bos_5m.get("ema520_relation_at_event", "NO_BASELINE"),
+            "SWING_BOS_5M_EMA2020_CONTEXT_EVENT_TYPE": bos_5m.get("ema520_context_event_type", "UNCLASSIFIED"),
         })
 
     result["SWING_BOS_5M_SOURCE_SYMBOL"] = bos_source_symbol
@@ -11851,7 +9838,7 @@ def master_quant_engine(
     )
 
     result.setdefault(
-        "EMA520_CANDIDATE_DIRECTION",
+        "EMA2020_CANDIDATE_DIRECTION",
         normalize_bos_direction(
             result.get("TREND_DIRECTION")
             or result.get("FINAL_SIGNAL_DIRECTION")
@@ -11860,34 +9847,34 @@ def master_quant_engine(
     )
 
     # 11.19.01: The completed 20-bar swing structure is the final side selector.
-    # EMA5/EMA20 remains available as short-term diagnostic data; BOS remains a separate observer.
+    # EMA20 1분봉/5분봉 remains available as short-term diagnostic data; BOS remains a separate observer.
     _ema_primary_direction = normalize_bos_direction(
-        result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
+        result.get("EMA2020_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
     result["TREND_DIRECTION"] = _ema_primary_direction
     result["FINAL_SIGNAL_DIRECTION"] = _ema_primary_direction
     result["SIGNAL"] = _ema_primary_direction
     result["BOS_FINAL_DIRECTION"] = normalize_bos_direction(result.get("SWING_BOS_5M_DIRECTION"))
-    result["BOS_FINAL_DIRECTION_ENABLED"] = False if MAIN_SIGNAL_SOURCE == "EMA520" else bool(
+    result["BOS_FINAL_DIRECTION_ENABLED"] = False if MAIN_SIGNAL_SOURCE == "EMA20" else bool(
         LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", False)
     )
     result["BOS_ENTRY_ALLOWED"] = False
     result["DIRECTION_AUTHORITY"] = (
         "SWING30_STRUCTURE_1M" if bool(result.get("SWING30_FINAL_AUTHORITY", False))
-        else "EMA520_CROSS_1M"
+        else "EMA20_1M_5M_CONFIRM"
     )
     result["BOS_DIRECTION_AUTHORITY"] = (
-        "EMA520_CROSS_1M"
-        if MAIN_SIGNAL_SOURCE == "EMA520"
-        else "SWING_BOS_5M" if result["BOS_FINAL_DIRECTION_ENABLED"] else "EMA520_CROSS_1M"
+        "EMA20_1M_5M_CONFIRM"
+        if MAIN_SIGNAL_SOURCE == "EMA20"
+        else "SWING_BOS_5M" if result["BOS_FINAL_DIRECTION_ENABLED"] else "EMA20_1M_5M_CONFIRM"
     )
-    result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
-    result["ENGINE"] = "EMA520_CROSS_1M"
-    result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
-    result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+    result["SIGNAL_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+    result["ENGINE"] = "EMA20_1M_5M_CONFIRM"
+    result["RESOLVED_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+    result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA20_1M_5M_CONFIRM"
     LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = result["BOS_DIRECTION_AUTHORITY"]
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA20_1M_5M_CONFIRM"
     return result
 
 
@@ -12737,7 +10724,7 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
     bar_key = ""
     if isinstance(quant_result, dict):
         bar_key = str(
-            quant_result.get("EMA520_BAR_KEY")
+            quant_result.get("EMA2020_BAR_KEY")
             or quant_result.get("MAJOR_SWING_3M_BAR_KEY")
             or quant_result.get("MAJOR_SWING_3M_TRIGGER_BAR_KEY")
             or ""
@@ -13244,12 +11231,12 @@ def execute_decision(
 
     if (
         isinstance(quant_result, dict)
-        and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
+        and bool(quant_result.get("EMA2020_WHIPSAW_SHUTDOWN", False))
         and not exit_only
     ):
-        _mark_trade_block("EMA_WHIPSAW_SHUTDOWN", "EMA5/EMA20 휩소 보호 발동 — 당일 신규 자동주문 중단")
+        _mark_trade_block("EMA_WHIPSAW_SHUTDOWN", "EMA20 1분봉/5분봉 휩소 보호 발동 — 당일 신규 자동주문 중단")
         log_event_keepalive(
-            f"EMA520_WHIPSAW_ORDER_BLOCK_{mode}",
+            f"EMA2020_WHIPSAW_ORDER_BLOCK_{mode}",
             f"🛑 [EMA WHIPSAW] {mode} 당일 자동매매 중단 — 전략 신규 주문 차단, 손절/위험관리 별도 유지",
             interval_sec=120,
         )
@@ -13330,13 +11317,13 @@ def execute_decision(
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
         # Exits, hard/soft stops and other risk-management paths remain independent.
         _bos_authority_enabled = bool(
-            MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
+            MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA2020")
             and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         _bos_filter_enabled = bool(
-            MAIN_SIGNAL_SOURCE != "EMA520"
-            and MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
+            MAIN_SIGNAL_SOURCE != "EMA20"
+            and MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA2020")
             and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)
             and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", False)
         )
@@ -13389,15 +11376,15 @@ def execute_decision(
                 f"| {_bos_reason} | 보유 포지션의 손절/익절 관리는 계속 허용",
                 interval_sec=60,
             )
-        if bool(quant_result.get("EMA520_WARMUP_ACTIVE", False)):
-            _mark_trade_block("EMA520_WARMUP", f"EMA 완료봉 워밍업 — {quant_result.get('EMA520_COMPLETED_BARS', 0)}/{quant_result.get('EMA520_REQUIRED_BARS', 24)}개 확보 전")
+        if bool(quant_result.get("EMA2020_WARMUP_ACTIVE", False)):
+            _mark_trade_block("EMA2020_WARMUP", f"EMA 완료봉 워밍업 — {quant_result.get('EMA2020_COMPLETED_BARS', 0)}/{quant_result.get('EMA2020_REQUIRED_BARS', 24)}개 확보 전")
             entry_allowed = False
             entry_filter_allowed = False
             log_event_keepalive(
-                "EMA520_WARMUP_ENTRY_BLOCK",
-                f"⏳ [EMA520 WARMUP] {mode} 신규진입 보류 — "
-                f"{quant_result.get('EMA520_COMPLETED_BARS', 0)}/"
-                f"{quant_result.get('EMA520_REQUIRED_BARS', 24)} 완료봉 확보 전",
+                "EMA2020_WARMUP_ENTRY_BLOCK",
+                f"⏳ [EMA2020 WARMUP] {mode} 신규진입 보류 — "
+                f"{quant_result.get('EMA2020_COMPLETED_BARS', 0)}/"
+                f"{quant_result.get('EMA2020_REQUIRED_BARS', 24)} 완료봉 확보 전",
                 interval_sec=60,
             )
 
@@ -14782,7 +12769,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     if side == "BUY":
         if side == "BUY" and not is_manual:
-            _whipsaw_state_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
+            _whipsaw_state_map = LIVE_CONFIG.get("_EMA2020_WHIPSAW_GUARD_STATE") or {}
             _whipsaw_market_state = (
                 _whipsaw_state_map.get(mode) or {}
                 if isinstance(_whipsaw_state_map, dict) else {}
@@ -14802,7 +12789,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     _whipsaw_market_state.get("cooldown_stage", 0) or 0
                 )
                 log_event_keepalive(
-                    f"EMA520_WHIPSAW_COOLDOWN_{mode}_{ticker}",
+                    f"EMA2020_WHIPSAW_COOLDOWN_{mode}_{ticker}",
                     f"⏳ [EMA WHIPSAW COOLDOWN] {mode} 신규 자동 BUY 대기 "
                     f"| 완료 왕복 단계={_whipsaw_cooldown_stage} "
                     f"| 남은 시간={_whipsaw_remaining_minutes:.1f}분 "
@@ -14810,9 +12797,9 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     interval_sec=15,
                 )
                 return False
-        if not is_manual and bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
+        if not is_manual and bool(LIVE_CONFIG.get("EMA2020_WHIPSAW_BUY_BLOCK", False)):
             log_event_keepalive(
-                f"EMA520_WHIPSAW_BUY_BLOCK_{mode}_{ticker}",
+                f"EMA2020_WHIPSAW_BUY_BLOCK_{mode}_{ticker}",
                 f"🛡️ [EMA WHIPSAW SELL-ONLY] {mode} 신규 자동 BUY 차단: {ticker} "
                 "| 기존 포지션 SELL/손절 보호는 계속 허용",
                 interval_sec=30,
@@ -16564,7 +14551,7 @@ def resolve_session_mode():
             return "AUTO", "USA"
 
         # 미장도 휴장인 날은 현재 적용 중인 시장을 강제로 바꾸지 않는다.
-        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (e.g. EMA520_CROSS_1M),
+        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (e.g. EMA20_1M_5M_CONFIRM),
         # not the active market. Preserve the currently resolved KOR/USA market on holidays.
         current_resolved = str(
             LIVE_CONFIG.get("CURRENT_MODE")
@@ -17261,18 +15248,18 @@ def _capture_quant_snapshot(quant_result, mode=None):
     fields = (
         "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "SIGNAL", "SCORE",
         "SIGNAL_ENGINE", "RESOLVED_ENGINE", "ENGINE", "REASON",
-        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY", "EMA520_CLOSE",
-        "EMA5_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
-        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
-        "EMA520_MIN_GAP_PCT", "EMA520_GAP_ALLOWED",
-        "EMA520_FAST_MIN_GAP_PCT", "EMA520_FAST_GAP_ALLOWED",
-        "EMA510_GOLDEN_CROSS", "EMA510_DEAD_CROSS", "EMA510_CROSS_DIRECTION",
-        "EMA510_CANDIDATE_DIRECTION", "EMA510_CANDIDATE_AGE_BARS",
-        "EMA510_CANDIDATE_LOOKBACK_BARS", "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS",
-        "EMA520_CROSS_DIRECTION", "EMA520_ALIGNED_DIRECTION",
-        "EMA520_PENDING_DIRECTION", "EMA520_PENDING_COUNT", "EMA520_CONFIRM_BARS",
-        "EMA520_REQUIRED_CONFIRM_BARS", "EMA520_FAST_REVERSAL", "EMA520_DIRECTION_CHANGED",
-        "EMA520_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
+        "EMA2020_SESSION_DATE", "EMA2020_BAR_KEY", "EMA2020_SIGNAL_BAR_KEY", "EMA2020_CLOSE",
+        "EMA20_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
+        "EMA20_EMA20_GAP_PCT", "EMA2020_CLOSE_VS_EMA20_PCT",
+        "EMA2020_MIN_GAP_PCT", "EMA2020_GAP_ALLOWED",
+        "EMA2020_FAST_MIN_GAP_PCT", "EMA2020_FAST_GAP_ALLOWED",
+        "EMA2010_GOLDEN_CROSS", "EMA2010_DEAD_CROSS", "EMA2010_CROSS_DIRECTION",
+        "EMA2010_CANDIDATE_DIRECTION", "EMA2010_CANDIDATE_AGE_BARS",
+        "EMA2010_CANDIDATE_LOOKBACK_BARS", "EMA2020_GOLDEN_CROSS", "EMA2020_DEAD_CROSS",
+        "EMA2020_CROSS_DIRECTION", "EMA2020_ALIGNED_DIRECTION",
+        "EMA2020_PENDING_DIRECTION", "EMA2020_PENDING_COUNT", "EMA2020_CONFIRM_BARS",
+        "EMA2020_REQUIRED_CONFIRM_BARS", "EMA2020_FAST_REVERSAL", "EMA2020_DIRECTION_CHANGED",
+        "EMA2020_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
         "KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED",
         "KOR_FINAL_DIRECTION_RECONCILIATION_CANDIDATE",
         "KOR_FINAL_DIRECTION_RECONCILIATION_REASON",
@@ -17281,7 +15268,7 @@ def _capture_quant_snapshot(quant_result, mode=None):
         "MAJOR_SWING_ENTRY_FILTER_SCORE", "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE",
         "MAJOR_SWING_ENTRY_FILTER_REASON", "MAJOR_SWING_ENTRY_BOS_OK",
         "MAJOR_SWING_ENTRY_EMA_OK", "MAJOR_SWING_ENTRY_RSI2_OK",
-        "MAJOR_SWING_ENTRY_EMA20", "MAJOR_SWING_ENTRY_EMA50",
+        "MAJOR_SWING_ENTRY_EMA20", "MAJOR_SWING_ENTRY_EMA200",
         "MAJOR_SWING_ENTRY_RSI2", "MAJOR_SWING_ENTRY_RSI2_PREV",
         "POWER_COLOR_REGIME_BAR_KEY", "POWER_COLOR_REGIME_CLOSE",
         "POWER_COLOR_REGIME_DIRECTION", "POWER_COLOR_REGIME_TRIGGER",
@@ -18013,12 +16000,12 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
     # Preserve the BUY lock, but AUTO OFF must still forbid every automatic real order.
-    LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True
-    LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = "EMA520_WHIPSAW"
+    LIVE_CONFIG["EMA2020_WHIPSAW_BUY_BLOCK"] = True
+    LIVE_CONFIG["EMA2020_WHIPSAW_BUY_BLOCK_REASON"] = "EMA2020_WHIPSAW"
     LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
-    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_MODE"] = mode  # legacy status key
-    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_BAR_KEY"] = str(bar_key or "")
-    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_TS"] = time.time()
+    LIVE_CONFIG["EMA2020_WHIPSAW_AUTO_OFF_MODE"] = mode  # legacy status key
+    LIVE_CONFIG["EMA2020_WHIPSAW_AUTO_OFF_BAR_KEY"] = str(bar_key or "")
+    LIVE_CONFIG["EMA2020_WHIPSAW_AUTO_OFF_TS"] = time.time()
     log_to_file(
         f"🛑 [EMA WHIPSAW SELL-ONLY] {mode} | 신규 자동 BUY 차단, "
         f"자동매매 상태에 따른 SELL 보호 적용 "
@@ -18233,7 +16220,7 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                 for ticker in _ema_whipsaw_strategy_tickers(mode)
             }
 
-    pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
+    pending_map = LIVE_CONFIG.get("EMA2020_WHIPSAW_LIQUIDATION_PENDING") or {}
     if not isinstance(pending_map, dict):
         pending_map = {}
     if remaining_by_ticker:
@@ -18243,12 +16230,12 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
             "updated_at": time.time(),
             "bar_key": str(bar_key or ""),
         }
-        LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
-        LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True
+        LIVE_CONFIG["EMA2020_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
+        LIVE_CONFIG["EMA2020_WHIPSAW_BUY_BLOCK"] = True
     else:
         pending_map.pop(mode, None)
-        LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
-        LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True  # Keep lock until manual /auto on.
+        LIVE_CONFIG["EMA2020_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
+        LIVE_CONFIG["EMA2020_WHIPSAW_BUY_BLOCK"] = True  # Keep lock until manual /auto on.
 
     try:
         save_engine_state()
@@ -18405,14 +16392,14 @@ def handle_telegram_command(text, chat_id):
         if not isinstance(manual_snapshot, dict):
             manual_snapshot = {}
         snapshot_session_date = str(
-            manual_snapshot.get("EMA520_SESSION_DATE") or ""
+            manual_snapshot.get("EMA2020_SESSION_DATE") or ""
         ).strip()
         snapshot_bar_key = str(
-            manual_snapshot.get("EMA520_BAR_KEY") or ""
+            manual_snapshot.get("EMA2020_BAR_KEY") or ""
         ).strip()
         snapshot_close = None
         try:
-            _snapshot_close_value = float(manual_snapshot.get("EMA520_CLOSE"))
+            _snapshot_close_value = float(manual_snapshot.get("EMA2020_CLOSE"))
             if pd.notna(_snapshot_close_value) and _snapshot_close_value > 0 and _snapshot_close_value < float("inf"):
                 snapshot_close = _snapshot_close_value
         except (TypeError, ValueError):
@@ -18424,10 +16411,10 @@ def handle_telegram_command(text, chat_id):
             snapshot_bar_key = ""
             snapshot_close = None
 
-        ema_states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
+        ema_states = LIVE_CONFIG.setdefault("_EMA2020_CROSS_STATE", {})
         if not isinstance(ema_states, dict):
             ema_states = {}
-            LIVE_CONFIG["_EMA520_CROSS_STATE"] = ema_states
+            LIVE_CONFIG["_EMA2020_CROSS_STATE"] = ema_states
         ema_state = ema_states.get(mode)
         if not isinstance(ema_state, dict):
             ema_state = {}
@@ -18617,7 +16604,7 @@ def handle_telegram_command(text, chat_id):
 
             # If emergency liquidation left strategy shares behind, permit SELL/stop
             # protection but keep automated BUYs blocked until a fresh balance is flat.
-            _whipsaw_pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
+            _whipsaw_pending_map = LIVE_CONFIG.get("EMA2020_WHIPSAW_LIQUIDATION_PENDING") or {}
             if not isinstance(_whipsaw_pending_map, dict):
                 _whipsaw_pending_map = {}
             _whipsaw_pending_mode = (
@@ -18667,17 +16654,17 @@ def handle_telegram_command(text, chat_id):
                     _whipsaw_remaining_lines = [
                         "• 잔고 재확인 실패: 잔여 수량 확인 전 신규매수를 차단합니다."
                     ]
-                LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = _whipsaw_pending_map
+                LIVE_CONFIG["EMA2020_WHIPSAW_LIQUIDATION_PENDING"] = _whipsaw_pending_map
 
             _whipsaw_block_remaining = bool(
                 _whipsaw_block_remaining or _whipsaw_pending_map
             )
-            LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = _whipsaw_block_remaining
+            LIVE_CONFIG["EMA2020_WHIPSAW_BUY_BLOCK"] = _whipsaw_block_remaining
             # Manual /auto on is the sole re-arm action after an EMA whipsaw shutdown.
-            _whipsaw_guard_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
+            _whipsaw_guard_states = LIVE_CONFIG.setdefault("_EMA2020_WHIPSAW_GUARD_STATE", {})
             if not isinstance(_whipsaw_guard_states, dict):
                 _whipsaw_guard_states = {}
-                LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_guard_states
+                LIVE_CONFIG["_EMA2020_WHIPSAW_GUARD_STATE"] = _whipsaw_guard_states
             for _whipsaw_mode in ("KOR", "USA"):
                 if _whipsaw_block_remaining and _whipsaw_mode in _whipsaw_pending_map:
                     continue
@@ -18763,7 +16750,7 @@ def handle_telegram_command(text, chat_id):
 
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
-        elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
+        elif bool(LIVE_CONFIG.get("EMA2020_WHIPSAW_BUY_BLOCK", False)):
             buy_status_str = (
                 "🟠 휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음"
                 if is_observation_mode()
@@ -20206,18 +18193,18 @@ def data_thread():
                 bos_source_meta=_bos_source_meta,
             )
             # Keep prev_signal anchored to the prior FINAL direction.
-            # EMA520_PREVIOUS_DIRECTION is internal EMA history; using it here can
+            # EMA2020_PREVIOUS_DIRECTION is internal EMA history; using it here can
             # resurrect a stale BEARISH/BULLISH value after a session reset or BOS override.
             _capture_quant_snapshot(quant_result, mode=mode)
-            ema520_warmup_active = bool(quant_result.get("EMA520_WARMUP_ACTIVE", False))
+            ema520_warmup_active = bool(quant_result.get("EMA2020_WARMUP_ACTIVE", False))
             if ema520_warmup_active:
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
-                    quant_result.get("REASON") or "EMA520 completed-bar warmup"
+                    quant_result.get("REASON") or "EMA2020 completed-bar warmup"
                 )
             if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
-                # 10.23.05: For KOR and USA, the EMA520 state can already contain a reversal
+                # 10.23.05: For KOR and USA, the EMA2020 state can already contain a reversal
                 # candidate before Local AI approves it. FINAL_SIGNAL_DIRECTION remains the
                 # authoritative previous direction for transition comparison.
                 if mode == "KOR" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
@@ -20263,22 +18250,22 @@ def data_thread():
                 and prev_signal in ("BULLISH", "BEARISH")
                 and str(new_signal or "").upper().strip() in ("BULLISH", "BEARISH")
                 and str(new_signal or "").upper().strip() != prev_signal
-                and not bool(quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False)))
+                and not bool(quant_result.get("EMA2020_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA2020_DIRECTION_CHANGED", False)))
                 and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
                 and _kor_gap_override_direction not in ("BULLISH", "BEARISH")
             ):
                 _kor_target_direction = str(new_signal or "").upper().strip()
                 _kor_pending_direction = str(
-                    quant_result.get("EMA520_PENDING_DIRECTION") or "NEUTRAL"
+                    quant_result.get("EMA2020_PENDING_DIRECTION") or "NEUTRAL"
                 ).upper().strip()
                 _kor_aligned_direction = str(
-                    quant_result.get("EMA520_ALIGNED_DIRECTION") or "NEUTRAL"
+                    quant_result.get("EMA2020_ALIGNED_DIRECTION") or "NEUTRAL"
                 ).upper().strip()
                 _kor_candidate_direction = str(
-                    quant_result.get("EMA510_CANDIDATE_DIRECTION") or "NEUTRAL"
+                    quant_result.get("EMA2010_CANDIDATE_DIRECTION") or "NEUTRAL"
                 ).upper().strip()
                 _kor_wait_trigger = str(
-                    quant_result.get("EMA520_TRIGGER")
+                    quant_result.get("EMA2020_TRIGGER")
                     or quant_result.get("MAJOR_SWING_3M_TRIGGER")
                     or ""
                 ).upper().strip()
@@ -20317,7 +18304,7 @@ def data_thread():
                     LIVE_CONFIG["TREND_DIRECTION"] = prev_signal
                     LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = prev_signal
                     _kor_reconciliation_bar = str(
-                        quant_result.get("EMA520_BAR_KEY") or "NA"
+                        quant_result.get("EMA2020_BAR_KEY") or "NA"
                     )
                     _kor_reconciliation_log_key = (
                         f"{_kor_reconciliation_bar}:{prev_signal}:{_kor_target_direction}"
@@ -20337,10 +18324,10 @@ def data_thread():
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Local AI rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if bool(quant_result.get("EMA_CROSS_ENGINE_ACTIVE", False)):
-                _green_track_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
-                _green_track_close = quant_result.get("EMA520_CLOSE")
+                _green_track_bar_key = str(quant_result.get("EMA2020_BAR_KEY") or "")
+                _green_track_close = quant_result.get("EMA2020_CLOSE")
                 _green_track_point = quant_result.get("EMA20_VALUE")
-                _green_track_trigger = str(quant_result.get("EMA520_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_trigger = str(quant_result.get("EMA2020_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
                 _green_track_direction = str(new_signal or "NEUTRAL")
             elif mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
@@ -20365,7 +18352,7 @@ def data_thread():
                     elif "close" in _kor_trace_frame.columns:
                         _green_track_close = _kor_trace_row.get("close")
                 _green_track_point = None
-                _green_track_trigger = str(quant_result.get("EMA520_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_trigger = str(quant_result.get("EMA2020_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
                 _green_track_direction = str(new_signal or "NEUTRAL")
 
             try:
@@ -20399,7 +18386,7 @@ def data_thread():
                     )
                 else:
                     log_to_file(
-                        f"📈 [EMA520_TRACK] KOR bar={_green_track_bar_key} "
+                        f"📈 [EMA2020_TRACK] KOR bar={_green_track_bar_key} "
                         f"direction={_green_track_direction} close={_green_close_text} "
                         f"trigger={_green_track_trigger or '-'}"
                     )
@@ -20582,9 +18569,9 @@ def data_thread():
             # Do not release it merely because the EMA engine still reports its pre-breakout BEARISH direction.
             # The evaluator marks a failure only after the configured number of completed bars closes below the invalidation line.
             usa_resistance_breakout = {"status": "DISABLED", "confirmed": False, "newly_confirmed": False}
-            # EMA520 is the sole USA/KOR final-direction authority in the active strategy.
+            # EMA2020 is the sole USA/KOR final-direction authority in the active strategy.
             # The legacy resistance-breakout hold must never rewrite EMA direction or force BULLISH.
-            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA20":
                 usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
 
                 _rb_fresh_confirm = bool(usa_resistance_breakout.get("newly_confirmed", False))
@@ -20663,17 +18650,17 @@ def data_thread():
                 quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_BLOCKED"] = False
                 if _rb_guard_active:
                     try:
-                        _guard_e5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _guard_e5 = float(quant_result.get("EMA20_VALUE") or 0.0)
                         _guard_e20 = float(quant_result.get("EMA20_VALUE") or 0.0)
-                        _guard_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _guard_close = float(quant_result.get("EMA2020_CLOSE") or 0.0)
                         _guard_short_slope = float(quant_result.get("EMA20_SLOPE_PCT") or 0.0)
                         _guard_long_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
                     except (TypeError, ValueError):
                         _guard_e5 = _guard_e20 = _guard_close = 0.0
                         _guard_short_slope = _guard_long_slope = 0.0
                     _guard_trend = str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip()
-                    _guard_trigger = str(quant_result.get("EMA520_TRIGGER") or "").upper().strip()
-                    _guard_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "").strip()
+                    _guard_trigger = str(quant_result.get("EMA2020_TRIGGER") or "").upper().strip()
+                    _guard_bar_key = str(quant_result.get("EMA2020_BAR_KEY") or "").strip()
                     _guard_bearish_alignment = bool(
                         _guard_e5 > 0 and _guard_e20 > 0 and _guard_close > 0
                         and _guard_e5 < _guard_e20 and _guard_close < _guard_e20
@@ -20705,12 +18692,12 @@ def data_thread():
                     _guard_confirmed_cross = bool(
                         _guard_swing20_bearish
                         or (
-                            quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False)
+                            quant_result.get("EMA2020_ACTIONABLE_DIRECTION_CHANGED", False)
                             and _guard_bearish_alignment
                         )
                     )
                     _guard_fast_confirmed = bool(
-                        quant_result.get("USA_EMA520_BEARISH_FAST_CONFIRMED", False)
+                        quant_result.get("USA_EMA2020_BEARISH_FAST_CONFIRMED", False)
                         and _guard_bearish_alignment
                     )
                     _guard_sustained_downtrend = bool(
@@ -20736,17 +18723,17 @@ def data_thread():
                         _rb_guard["confirmed_bearish_bar_key"] = _guard_bar_key
                         _rb_guard["confirmation_reason"] = (
                             "SWING20_LH_LL_CONFIRMED" if _guard_swing20_bearish else
-                            "EMA520_DIRECTION_CHANGED" if _guard_confirmed_cross else
-                            "USA_EMA520_BEARISH_FAST_CONFIRMED" if _guard_fast_confirmed else
+                            "EMA2020_DIRECTION_CHANGED" if _guard_confirmed_cross else
+                            "USA_EMA2020_BEARISH_FAST_CONFIRMED" if _guard_fast_confirmed else
                             "EMA20_SUSTAINED_DOWNTREND" if _guard_sustained_downtrend else
-                            f"EMA5_BELOW_EMA20_{_alignment_count}_COMPLETED_BARS"
+                            f"EMA20_BELOW_EMA20_{_alignment_count}_COMPLETED_BARS"
                         )
                         LIVE_CONFIG[_rb_guard_key] = _rb_guard
                         quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_ACTIVE"] = False
                         log_to_file(
                             f"✅ [USA RESISTANCE FAILURE GUARD] BEARISH confirmed "
                             f"| reason={_rb_guard['confirmation_reason']} bar={_guard_bar_key} "
-                            f"| close={_guard_close:.4f} EMA5={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
+                            f"| close={_guard_close:.4f} EMA20={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
                             f"| EMA20_slope={_guard_short_slope:+.3f}% "
                             f"| long_trend={_guard_trend} long_slope={_guard_long_slope:+.3f}%"
                         )
@@ -20776,7 +18763,7 @@ def data_thread():
                             log_to_file(
                                 f"🛡️ [USA RESISTANCE FAILURE BEARISH GUARD] "
                                 f"raw=BEARISH held={_hold_direction} bar={_guard_bar_key} "
-                                f"| close={_guard_close:.4f} EMA5={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
+                                f"| close={_guard_close:.4f} EMA20={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
                                 f"| EMA20_slope={_guard_short_slope:+.3f}% long_trend={_guard_trend} "
                                 f"long_slope={_guard_long_slope:+.3f}% aligned_bars={_alignment_count}/"
                                 f"{_required_bearish_bars} trigger={_raw_bearish_trigger}"
@@ -21137,7 +19124,7 @@ def data_thread():
                     })
 
             # 10.23.07: Strong KOR EMA recovery accelerates candidate review, but never approves a trade itself.
-            # Count distinct EMA520 completed-bar keys only; repeated 10-second polling cannot add confirmations.
+            # Count distinct EMA2020 completed-bar keys only; repeated 10-second polling cannot add confirmations.
             _kor_ema_recovery_priority = False
             _kor_ema_recovery_confirm_count = 0
             _kor_ema_recovery_required_bars = max(
@@ -21147,7 +19134,7 @@ def data_thread():
                 ZoneInfo("Asia/Seoul")
             ).strftime("%Y-%m-%d")
             _kor_recovery_bar_key = str(
-                quant_result.get("EMA520_BAR_KEY") or _green_track_bar_key or ""
+                quant_result.get("EMA2020_BAR_KEY") or _green_track_bar_key or ""
             ).strip()
             _kor_recovery_state = LIVE_CONFIG.get("_KOR_EMA_RECOVERY_OVERRIDE_STATE") or {}
             if not isinstance(_kor_recovery_state, dict):
@@ -21163,13 +19150,13 @@ def data_thread():
             _kor_recovery_conditions_ok = False
             if _kor_recovery_candidate_active:
                 try:
-                    _kor_recovery_ema5 = float(quant_result.get("EMA5_VALUE"))
+                    _kor_recovery_ema5 = float(quant_result.get("EMA20_VALUE"))
                     _kor_recovery_ema20 = float(quant_result.get("EMA20_VALUE"))
-                    _kor_recovery_close = float(quant_result.get("EMA520_CLOSE"))
+                    _kor_recovery_close = float(quant_result.get("EMA2020_CLOSE"))
                     _kor_recovery_slope = float(quant_result.get("EMA20_SLOPE_PCT"))
                     _kor_recovery_trend_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT"))
-                    _kor_recovery_gap_pct = float(quant_result.get("EMA5_EMA20_GAP_PCT"))
-                    _kor_recovery_close_gap_pct = float(quant_result.get("EMA520_CLOSE_VS_EMA20_PCT"))
+                    _kor_recovery_gap_pct = float(quant_result.get("EMA20_EMA20_GAP_PCT"))
+                    _kor_recovery_close_gap_pct = float(quant_result.get("EMA2020_CLOSE_VS_EMA20_PCT"))
                     _kor_recovery_conditions_ok = bool(
                         _kor_recovery_ema5 > _kor_recovery_ema20
                         and _kor_recovery_close > _kor_recovery_ema20
@@ -21178,7 +19165,7 @@ def data_thread():
                         and _kor_recovery_gap_pct > 0.0
                         and _kor_recovery_close_gap_pct > 0.0
                         and str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip() == "BULLISH"
-                        and str(quant_result.get("EMA520_ALIGNED_DIRECTION") or "").upper().strip() == "BULLISH"
+                        and str(quant_result.get("EMA2020_ALIGNED_DIRECTION") or "").upper().strip() == "BULLISH"
                         and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False))
                     )
                 except (TypeError, ValueError):
@@ -21397,7 +19384,7 @@ def data_thread():
                 _close_anchor_direction = _close_prefilter_candidate
                 _close_anchor_valid = True
 
-            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520"):
+            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA2020"):
                 _blocked_close_candidate = _close_prefilter_candidate
                 new_signal = (
                     _close_prefilter_previous
@@ -21457,7 +19444,7 @@ def data_thread():
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
-            if MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520") and not ema520_warmup_active:
+            if MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA2020") and not ema520_warmup_active:
                 entry_filter_allowed = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "SWING20_STRUCTURE_PRIMARY"
@@ -21467,7 +19454,7 @@ def data_thread():
                     "Local AI approval gate removed; Quant direction is authoritative"
                 )
 
-            # 11.10.04: Legacy Samsung gap-open override is disabled; EMA520 alone creates first entries.
+            # 11.10.04: Legacy Samsung gap-open override is disabled; EMA2020 alone creates first entries.
             kor_gap_open_entry_active = False
             if (
                 isinstance(_kor_gap_open_entry_ctx, dict)
@@ -21494,7 +19481,7 @@ def data_thread():
                     quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                     quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "KOR opening gap rule; regular entry filter bypassed for this one-time opening order"
-                    quant_result["EMA520_WARMUP_ACTIVE"] = False
+                    quant_result["EMA2020_WARMUP_ACTIVE"] = False
                     quant_result["KOR_GAP_OPEN_ENTRY"] = True
                     quant_result["KOR_GAP_OPEN_ENTRY_DATE"] = str(_kor_gap_open_entry_ctx.get("session_date") or "")
                     quant_result["KOR_GAP_OPEN_GAP_PCT"] = float(_kor_gap_open_entry_ctx.get("gap_pct") or 0)
@@ -21528,7 +19515,7 @@ def data_thread():
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
-            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA2020"):
                 try:
                     if _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
@@ -21582,9 +19569,9 @@ def data_thread():
                                 f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
                                 interval_sec=120,
                             )
-                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520"):
+                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA2020"):
                         _ema_primary_direction = normalize_bos_direction(
-                            quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                            quant_result.get("EMA2020_CANDIDATE_DIRECTION")
                             or quant_result.get("TREND_DIRECTION")
                         )
                         _bos_direction_for_entry = normalize_bos_direction(
@@ -21622,7 +19609,7 @@ def data_thread():
                             and _bos_event_key != str(_action_state.get("last_event_key") or "")
                         )
                         _ema_direction_changed = bool(
-                            quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))
+                            quant_result.get("EMA2020_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA2020_DIRECTION_CHANGED", False))
                             and not ema520_warmup_active
                         )
 
@@ -21651,11 +19638,11 @@ def data_thread():
                         )
                         _direction_event_state = update_final_direction_event_state(
                             _prior_direction_event_state,
-                            session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
+                            session_date=str(quant_result.get("EMA2020_SESSION_DATE") or _session_date(mode)),
                             initial_direction=_initial_event_direction,
                             ema_direction=_ema_primary_direction,
                             ema_direction_changed=_ema_direction_changed,
-                            ema_bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
+                            ema_bar_key=str(quant_result.get("EMA2020_BAR_KEY") or ""),
                             bos_direction=_bos_direction_for_entry,
                             bos_event_type=_bos_event_type,
                             bos_new_event=_bos_direction_event_new,
@@ -21664,7 +19651,7 @@ def data_thread():
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
                             allow_structural_direction=False,
-                            direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA520_CROSS"),
+                            direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA2020_CROSS"),
                         )
                         _direction_event_states[mode] = _direction_event_state
                         LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
@@ -21675,10 +19662,10 @@ def data_thread():
                             _direction_event_state.get("bos_event_applied", False)
                         )
 
-                        _whipsaw_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
+                        _whipsaw_states = LIVE_CONFIG.setdefault("_EMA2020_WHIPSAW_GUARD_STATE", {})
                         if not isinstance(_whipsaw_states, dict):
                             _whipsaw_states = {}
-                            LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_states
+                            LIVE_CONFIG["_EMA2020_WHIPSAW_GUARD_STATE"] = _whipsaw_states
                         _whipsaw_previous_state = _whipsaw_states.get(mode)
                         if not isinstance(_whipsaw_previous_state, dict):
                             _whipsaw_previous_state = {}
@@ -21690,12 +19677,12 @@ def data_thread():
                         )
                         _whipsaw_state = update_ema_whipsaw_state(
                             _whipsaw_previous_state,
-                            session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
-                            previous_direction=quant_result.get("EMA520_ACTIONABLE_PREVIOUS_DIRECTION", quant_result.get("EMA520_PREVIOUS_DIRECTION")),
-                            direction=quant_result.get("EMA520_CANDIDATE_DIRECTION", _ema_primary_direction),
-                            direction_changed=bool(quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False)),
-                            bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
-                            window_minutes=int(LIVE_CONFIG.get("EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
+                            session_date=str(quant_result.get("EMA2020_SESSION_DATE") or _session_date(mode)),
+                            previous_direction=quant_result.get("EMA2020_ACTIONABLE_PREVIOUS_DIRECTION", quant_result.get("EMA2020_PREVIOUS_DIRECTION")),
+                            direction=quant_result.get("EMA2020_CANDIDATE_DIRECTION", _ema_primary_direction),
+                            direction_changed=bool(quant_result.get("EMA2020_ACTIONABLE_DIRECTION_CHANGED", False)),
+                            bar_key=str(quant_result.get("EMA2020_BAR_KEY") or ""),
+                            window_minutes=int(LIVE_CONFIG.get("EMA2020_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
                             max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10),
                         )
@@ -21706,13 +19693,13 @@ def data_thread():
                         _whipsaw_cooldown_remaining_minutes = max(
                             0.0, (_whipsaw_cooldown_until_ts - time.time()) / 60.0
                         )
-                        quant_result["EMA520_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
-                        quant_result["EMA520_WHIPSAW_FLIP_COUNT_10M"] = int(_whipsaw_state.get("flip_count_10m", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_COUNT_10M"] = int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_REMAINING_MINUTES"] = _whipsaw_cooldown_remaining_minutes
-                        quant_result["EMA520_WHIPSAW_COOLDOWN_STAGE"] = int(_whipsaw_state.get("cooldown_stage", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_CONSECUTIVE_CYCLES"] = int(_whipsaw_state.get("consecutive_whipsaw_cycles", 0) or 0)
-                        quant_result["EMA520_WHIPSAW_SHUTDOWN"] = bool(_whipsaw_state.get("shutdown", False))
+                        quant_result["EMA2020_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
+                        quant_result["EMA2020_WHIPSAW_FLIP_COUNT_10M"] = int(_whipsaw_state.get("flip_count_10m", 0) or 0)
+                        quant_result["EMA2020_WHIPSAW_COUNT_10M"] = int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0)
+                        quant_result["EMA2020_WHIPSAW_COOLDOWN_REMAINING_MINUTES"] = _whipsaw_cooldown_remaining_minutes
+                        quant_result["EMA2020_WHIPSAW_COOLDOWN_STAGE"] = int(_whipsaw_state.get("cooldown_stage", 0) or 0)
+                        quant_result["EMA2020_WHIPSAW_CONSECUTIVE_CYCLES"] = int(_whipsaw_state.get("consecutive_whipsaw_cycles", 0) or 0)
+                        quant_result["EMA2020_WHIPSAW_SHUTDOWN"] = bool(_whipsaw_state.get("shutdown", False))
                         if (
                             int(_whipsaw_state.get("cooldown_stage", 0) or 0) != _whipsaw_previous_stage
                             or _whipsaw_cooldown_until_ts != _whipsaw_previous_until_ts
@@ -21744,7 +19731,7 @@ def data_thread():
                             try:
                                 _whipsaw_liquidation = _force_ema_whipsaw_auto_off_and_liquidate(
                                     mode,
-                                    bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
+                                    bar_key=str(quant_result.get("EMA2020_BAR_KEY") or ""),
                                     flip_count=int(_whipsaw_state.get("flip_count_10m", 0) or 0),
                                     whipsaw_count=int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0),
                                 )
@@ -21850,10 +19837,10 @@ def data_thread():
                             _action_states[mode] = _action_state
                         _bos_price = float(
                             quant_result.get("SWING_BOS_5M_CLOSE")
-                            or quant_result.get("EMA520_CLOSE")
+                            or quant_result.get("EMA2020_CLOSE")
                             or 0.0
                         )
-                        _ema_price = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _ema_price = float(quant_result.get("EMA2020_CLOSE") or 0.0)
                         if _whipsaw_state.get("shutdown"):
                             _ema_primary_action = "WHIPSAW_SHUTDOWN"
                             _gainz_event = None
@@ -21872,11 +19859,11 @@ def data_thread():
                                 "interval": "1",
                                 "price": _ema_price,
                                 "bar_close_time_ms": 0,
-                                "event_key": f"EMA_PRIMARY_ENTRY:{mode}:{quant_result.get('EMA520_BAR_KEY') or ''}:{_ema_primary_direction}",
+                                "event_key": f"EMA_PRIMARY_ENTRY:{mode}:{quant_result.get('EMA2020_BAR_KEY') or ''}:{_ema_primary_direction}",
                                 "source": "EMA_PRIMARY_ENTRY",
                                 "event_type": "EMA_CROSS",
-                                "bar_key": str(quant_result.get("EMA520_BAR_KEY") or ""),
-                                "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA5/EMA20 방향 전환"),
+                                "bar_key": str(quant_result.get("EMA2020_BAR_KEY") or ""),
+                                "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA20 1분봉/5분봉 방향 전환"),
                             }
 
                         elif _ema_bos_actions.get("countertrend_structure_observation"):
@@ -22169,11 +20156,11 @@ def data_thread():
                         quant_result.get("USA_BULLISH_STRUCTURE_BLOCKED", False)
                     )
                     _gainz_breakout_lock = bool(
-                        quant_result.get("USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
+                        quant_result.get("USA_EMA2020_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
                     )
                     if _gainz_structure_blocked or _gainz_breakout_lock:
-                        _gainz_trigger = str(quant_result.get("EMA520_TRIGGER") or "NA")
-                        _gainz_pending_count = int(quant_result.get("EMA520_PENDING_COUNT") or 0)
+                        _gainz_trigger = str(quant_result.get("EMA2020_TRIGGER") or "NA")
+                        _gainz_pending_count = int(quant_result.get("EMA2020_PENDING_COUNT") or 0)
                         _gainz_prior_peak = quant_result.get("USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE")
                         log_event_keepalive(
                             "USA_DAY_GAINZ_BULLISH_STRUCTURE_BLOCK",
@@ -22203,13 +20190,13 @@ def data_thread():
                 ):
                     try:
                         _early_pending_direction = str(
-                            quant_result.get("EMA520_PENDING_DIRECTION") or ""
+                            quant_result.get("EMA2020_PENDING_DIRECTION") or ""
                         ).upper().strip()
                         _early_pending_count = int(
-                            quant_result.get("EMA520_PENDING_COUNT") or 0
+                            quant_result.get("EMA2020_PENDING_COUNT") or 0
                         )
                         _early_aligned_direction = str(
-                            quant_result.get("EMA520_ALIGNED_DIRECTION") or ""
+                            quant_result.get("EMA2020_ALIGNED_DIRECTION") or ""
                         ).upper().strip()
                         _early_ema20_trend = str(
                             quant_result.get("EMA20_TREND_DIRECTION") or ""
@@ -22221,13 +20208,13 @@ def data_thread():
                             quant_result.get("USA_BULLISH_STRUCTURE_BLOCKED", False)
                         )
                         _early_breakout_lock = bool(
-                            quant_result.get("USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
+                            quant_result.get("USA_EMA2020_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
                         )
                         _early_trigger = str(
-                            quant_result.get("EMA520_TRIGGER") or ""
+                            quant_result.get("EMA2020_TRIGGER") or ""
                         ).upper().strip()
                         _early_bar_key = str(
-                            quant_result.get("EMA520_BAR_KEY") or ""
+                            quant_result.get("EMA2020_BAR_KEY") or ""
                         ).strip()
                         _early_last_key = str(
                             LIVE_CONFIG.get("_USA_EARLY_BULLISH_ORDER_LAST_BAR_KEY") or ""
@@ -22241,12 +20228,12 @@ def data_thread():
                         _early_day_session = get_usa_session()
                         _early_day_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
                         _early_day_after_1030 = _early_day_now_kst.strftime("%H%M") >= "1030"
-                        _early_day_ema5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _early_day_ema5 = float(quant_result.get("EMA20_VALUE") or 0.0)
                         _early_day_ema10 = float(quant_result.get("EMA10_VALUE") or 0.0)
                         _early_day_ema20 = float(quant_result.get("EMA20_VALUE") or 0.0)
-                        _early_day_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _early_day_close = float(quant_result.get("EMA2020_CLOSE") or 0.0)
                         _early_day_close_gap_pct = float(
-                            quant_result.get("EMA520_CLOSE_VS_EMA20_PCT") or 0.0
+                            quant_result.get("EMA2020_CLOSE_VS_EMA20_PCT") or 0.0
                         )
                         _early_day_short_slope_pct = float(
                             quant_result.get("USA_EMA20_BULLISH_EARLY_SLOPE_PCT") or 0.0
@@ -22289,7 +20276,7 @@ def data_thread():
 
                         # Normal path: wait for the original 60-bar structure lock to release.
                         _early_standard_ok = bool(
-                            LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
+                            LIVE_CONFIG.get("USA_EMA2020_EARLY_BULLISH_ORDER_ENABLED", True)
                             and str(prev_signal or "").upper().strip() != "BULLISH"
                             and _early_pending_direction == "BULLISH"
                             and _early_pending_count >= 2
@@ -22320,11 +20307,11 @@ def data_thread():
                             0.0,
                             float(LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_MIN_EMA20_TREND_SLOPE_PCT", 0.05) or 0.05),
                         )
-                        _early_recovery_ema5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _early_recovery_ema5 = float(quant_result.get("EMA20_VALUE") or 0.0)
                         _early_recovery_ema10 = float(quant_result.get("EMA10_VALUE") or 0.0)
                         _early_recovery_ema20 = float(quant_result.get("EMA20_VALUE") or 0.0)
                         _early_recovery_trend_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
-                        _early_recovery_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _early_recovery_close = float(quant_result.get("EMA2020_CLOSE") or 0.0)
                         _early_recovery_prior_peak = 0.0
                         _early_recovery_breakout = False
                         try:
@@ -22390,7 +20377,7 @@ def data_thread():
                             and str(prev_signal or "").upper().strip() != "BULLISH"
                         )
                         _early_recovery_candidate_ok = bool(
-                            LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
+                            LIVE_CONFIG.get("USA_EMA2020_EARLY_BULLISH_ORDER_ENABLED", True)
                             and LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_ENABLED", True)
                             and _early_recovery_context_ok
                         )
@@ -22426,11 +20413,11 @@ def data_thread():
                                     _early_bar_close_kst.timestamp() * 1000
                                 )
                             _early_price = float(
-                                quant_result.get("EMA520_CLOSE") or 0.0
+                                quant_result.get("EMA2020_CLOSE") or 0.0
                             )
                             if _early_candidate_ok and _early_price > 0:
                                 _early_event_raw = (
-                                    f"EMA520_EARLY_BULLISH|USA|{_session_date('USA')}|"
+                                    f"EMA2020_EARLY_BULLISH|USA|{_session_date('USA')}|"
                                     f"{_early_bar_key}"
                                 )
                                 _early_event_key = hashlib.sha256(
@@ -22445,7 +20432,7 @@ def data_thread():
                                     "price": _early_price,
                                     "bar_close_time_ms": _early_bar_close_ms,
                                     "event_key": _early_event_key,
-                                    "source": "EMA520_EARLY_BULLISH",
+                                    "source": "EMA2020_EARLY_BULLISH",
                                     "early_entry": True,
                                     "early_entry_type": _early_entry_type,
                                     "recovery_lookback_bars": _early_recovery_lookback if _early_entry_type == "20BAR_RECOVERY" else None,
@@ -22470,7 +20457,7 @@ def data_thread():
                                         if _early_entry_type == "20BAR_RECOVERY" else
                                         f"| trigger={_early_trigger} "
                                     )
-                                    + "| final EMA520 confirmation remains independent"
+                                    + "| final EMA2020 confirmation remains independent"
                                 )
                     except Exception as _early_bullish_error:
                         log_to_file(
@@ -22481,7 +20468,7 @@ def data_thread():
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
                     _bos_authority_enabled = bool(
-                        MAIN_SIGNAL_SOURCE != "EMA520"
+                        MAIN_SIGNAL_SOURCE != "EMA20"
                         and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
                     )
                     if (
@@ -22526,7 +20513,7 @@ def data_thread():
                         ).isoformat() if _gainz_bar_ms > 0 else ""
                         _is_usa_early_bullish_event = bool(
                             mode == "USA"
-                            and str(_gainz_event.get("source") or "") == "EMA520_EARLY_BULLISH"
+                            and str(_gainz_event.get("source") or "") == "EMA2020_EARLY_BULLISH"
                             and bool(_gainz_event.get("early_entry", False))
                         )
                         _is_usa_day_sox_event = bool(
@@ -22537,7 +20524,7 @@ def data_thread():
                             str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
                         )
                         if _is_ema_primary_entry_event:
-                            _ema_bar_key = str(_gainz_event.get("bar_key") or quant_result.get("EMA520_BAR_KEY") or "")
+                            _ema_bar_key = str(_gainz_event.get("bar_key") or quant_result.get("EMA2020_BAR_KEY") or "")
                             _ema_bar_time_display = (
                                 format_usa_kis_bar_time(_ema_bar_key, interval_minutes=1)
                                 if mode == "USA" else (_ema_bar_key or "-")
@@ -22548,20 +20535,20 @@ def data_thread():
                                 except (TypeError, ValueError, OverflowError):
                                     return "N/A"
                             _ema_previous_direction = str(
-                                quant_result.get("EMA520_PREVIOUS_DIRECTION") or prev_signal or "UNKNOWN"
+                                quant_result.get("EMA2020_PREVIOUS_DIRECTION") or prev_signal or "UNKNOWN"
                             ).upper().strip()
                             _ema_current_direction = str(
                                 _gainz_event.get("ema_direction") or _ema_primary_direction
                             ).upper().strip()
                             _ema_raw_cross = str(
-                                quant_result.get("EMA520_RAW_CROSS_DIRECTION")
-                                or quant_result.get("EMA520_CROSS_DIRECTION") or "NONE"
+                                quant_result.get("EMA2020_RAW_CROSS_DIRECTION")
+                                or quant_result.get("EMA2020_CROSS_DIRECTION") or "NONE"
                             )
-                            _ema510_cross = str(quant_result.get("EMA510_CROSS_DIRECTION") or "NONE")
-                            _ema_trigger = str(quant_result.get("EMA520_TRIGGER") or "EMA520_CONFIRM")
+                            _ema510_cross = str(quant_result.get("EMA2010_CROSS_DIRECTION") or "NONE")
+                            _ema_trigger = str(quant_result.get("EMA2020_TRIGGER") or "EMA2020_CONFIRM")
                             reason = (
                                 f"최근 20개 완료 1분봉 스윙 구조 방향전환 확정: {_ema_previous_direction} → {_ema_current_direction}\n"
-                                f"• 완료 1분봉: {_ema_bar_time_display} | 종가={_ema_metric_text(quant_result.get('EMA520_CLOSE'))}\n"
+                                f"• 완료 1분봉: {_ema_bar_time_display} | 종가={_ema_metric_text(quant_result.get('EMA2020_CLOSE'))}\n"
                                 f"• 확정 스윙 관계: 고점={quant_result.get('SWING20_HIGH_RELATION') or '미확인'}, "
                                 f"저점={quant_result.get('SWING20_LOW_RELATION') or '미확인'}\n"
                                 f"• 비교 고점: {_ema_metric_text(quant_result.get('SWING20_PREVIOUS_HIGH'))} → "
@@ -22569,18 +20556,18 @@ def data_thread():
                                 f"• 비교 저점: {_ema_metric_text(quant_result.get('SWING20_PREVIOUS_LOW'))} → "
                                 f"{_ema_metric_text(quant_result.get('SWING20_CURRENT_LOW'))}\n"
                                 f"• 확인 조건: 서로 다른 완료봉 2개 구조 확인 | "
-                                f"EMA5/EMA20은 단기 참고만\n"
+                                f"EMA20 1분봉/5분봉은 단기 참고만\n"
                                 f"• 세부 판정: {quant_result.get('REASON') or '30봉 스윙 고점·저점 구조 전환'}"
                             )
                         elif _is_usa_early_bullish_event:
                             reason = (
-                                "USA EMA520 EARLY BULLISH order event "
+                                "USA EMA2020 EARLY BULLISH order event "
                                 f"| pending={int(_gainz_event.get('pending_count') or 0)}/"
-                                f"{int(quant_result.get('EMA520_REQUIRED_CONFIRM_BARS') or 3)} "
+                                f"{int(quant_result.get('EMA2020_REQUIRED_CONFIRM_BARS') or 3)} "
                                 f"| source=SOXL | close={_gainz_price:.4f} "
                                 f"| path={_gainz_event.get('early_entry_type') or 'STANDARD_60BAR_RELEASE'} "
                                 "| allocation=100% of available order quantity "
-                                "| EMA520 final direction confirmation remains separate"
+                                "| EMA2020 final direction confirmation remains separate"
                             )
                         elif _is_usa_day_sox_event:
                             reason = (
@@ -22610,7 +20597,7 @@ def data_thread():
                         quant_result["REASON"] = reason
                         _event_engine_name = (
                             "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
-                            "EMA520_EARLY_BULLISH"
+                            "EMA2020_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
                             if _is_usa_day_sox_event else
@@ -22645,9 +20632,9 @@ def data_thread():
                             if mode == "KOR":
                                 _bos_secondary_filter = evaluate_bos_secondary_entry_filter(
                                     _gainz_direction,
-                                    close=quant_result.get("EMA520_CLOSE"),
+                                    close=quant_result.get("EMA2020_CLOSE"),
                                     ema20=quant_result.get("MAJOR_SWING_ENTRY_EMA20"),
-                                    ema50=quant_result.get("MAJOR_SWING_ENTRY_EMA50"),
+                                    ema50=quant_result.get("MAJOR_SWING_ENTRY_EMA200"),
                                     rsi2=quant_result.get("MAJOR_SWING_ENTRY_RSI2"),
                                     rsi2_previous=quant_result.get("MAJOR_SWING_ENTRY_RSI2_PREV"),
                                     minimum_score=LIVE_CONFIG.get("KOR_BOS_ENTRY_FILTER_MIN_SCORE", 2),
@@ -22690,10 +20677,10 @@ def data_thread():
                             quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                                 "GainzAlgo completed-bar signal accepted"
                             )
-                        quant_result["EMA520_WARMUP_ACTIVE"] = False
+                        quant_result["EMA2020_WARMUP_ACTIVE"] = False
                         if not _is_usa_early_bullish_event:
-                            quant_result["EMA520_ACTIONABLE_DIRECTION_CHANGED"] = bool(
-                                quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False)
+                            quant_result["EMA2020_ACTIONABLE_DIRECTION_CHANGED"] = bool(
+                                quant_result.get("EMA2020_ACTIONABLE_DIRECTION_CHANGED", False)
                                 or new_signal != prev_signal
                             )
                         if not (_is_bos_entry_event or _is_usa_day_sox_event):
@@ -22750,47 +20737,43 @@ def data_thread():
                         _gainz_event = None
 
                 if not _gainz_new_signal_event:
-                    _ema_wait_direction = normalize_bos_direction(
-                        quant_result.get("EMA520_CANDIDATE_DIRECTION")
-                        or quant_result.get("TREND_DIRECTION")
+                    new_signal = normalize_bos_direction(
+                        quant_result.get("EMA20_FINAL_DIRECTION")
+                        or quant_result.get("FINAL_SIGNAL_DIRECTION")
                     )
-                    if _ema_wait_direction in ("BULLISH", "BEARISH"):
-                        new_signal = _ema_wait_direction
-                    elif prev_signal in ("BULLISH", "BEARISH"):
-                        new_signal = prev_signal
-                    else:
+                    if new_signal not in ("BULLISH", "BEARISH"):
                         new_signal = "NEUTRAL"
-                    reason = (
-                        f"30개 5분봉 BOS 방향={new_signal} | "
-                        f"EMA5/EMA20 단기 참고 | "
-                        f"BOS/CHoCH 관리 이벤트={quant_result.get('SWING_BOS_5M_REASON') or '5분 구조 확인 중'}"
+                    reason = str(
+                        quant_result.get("REASON")
+                        or "1분봉 EMA20 방향 후보와 5분봉 EMA20 확인 대기"
                     )
                     quant_result["TREND_DIRECTION"] = new_signal
                     quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                     quant_result["SIGNAL"] = new_signal
                     quant_result["REASON"] = reason
-                    quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
-                    quant_result["ENGINE"] = "EMA520_CROSS_1M"
-                    quant_result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
-                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
-                    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_1M"
-                    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
-                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+                    quant_result["SIGNAL_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+                    quant_result["ENGINE"] = "EMA20_1M_5M_CONFIRM"
+                    quant_result["RESOLVED_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA20_1M_5M_CONFIRM"
+                    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
+                    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA20_1M_5M_CONFIRM"
+                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA20_1M_5M_CONFIRM"
                     quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
                     quant_result["BOS_ENTRY_ALLOWED"] = False
-                    quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = True
+                    quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
                     quant_result["BOS_ENTRY_TRIGGERED"] = False
                     quant_result["BOS_ENTRY_EVENT_SOURCE"] = ""
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = not ema520_warmup_active
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
-                        "SWING20_STRUCTURE_PRIMARY" if not ema520_warmup_active
-                        else "SWING20_WARMUP_WAIT"
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = (
+                        new_signal in ("BULLISH", "BEARISH")
                     )
-                    entry_filter_allowed = not ema520_warmup_active
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                        quant_result.get("EMA20_CONFIRM_STATUS") or "EMA20_CONFIRM_WAIT"
+                    )
+                    entry_filter_allowed = new_signal in ("BULLISH", "BEARISH")
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.19.09: Completed 1m EMA5/EMA20 owns direction; the 5m BOS is a reversal backup and the 30x5m swing remains long-horizon context.
+            # 11.19.09: Completed 1m EMA20 1분봉/5분봉 owns direction; the 5m BOS is a reversal backup and the 30x5m swing remains long-horizon context.
             # 5m BOS/CHoCH stays an independent warning and risk-exit-only observer.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
@@ -22803,17 +20786,11 @@ def data_thread():
                 if isinstance(_final_direction_event_state, dict) else {}
             )
             _ema_final_direction = normalize_bos_direction(
-                _final_direction_event_state.get("direction")
-                or prev_signal
-                or quant_result.get("EMA520_CANDIDATE_DIRECTION")
-                or quant_result.get("TREND_DIRECTION")
+                quant_result.get("EMA20_FINAL_DIRECTION")
+                or quant_result.get("FINAL_SIGNAL_DIRECTION")
             )
             if _ema_final_direction not in ("BULLISH", "BEARISH"):
-                _ema_final_direction = normalize_bos_direction(
-                    quant_result.get("EMA520_CANDIDATE_DIRECTION")
-                    or quant_result.get("TREND_DIRECTION")
-                    or quant_result.get("FINAL_SIGNAL_DIRECTION")
-                )
+                _ema_final_direction = "NEUTRAL"
             _bos_observer_direction = normalize_bos_direction(
                 quant_result.get("SWING_BOS_5M_DIRECTION")
             )
@@ -22827,13 +20804,13 @@ def data_thread():
             quant_result["SCORE"] = (
                 1 if new_signal == "BULLISH" else -1 if new_signal == "BEARISH" else 0
             )
-            quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+            quant_result["SIGNAL_ENGINE"] = "EMA20_1M_5M_CONFIRM"
             quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
             quant_result["BOS_FINAL_DIRECTION"] = _bos_observer_direction
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -22846,10 +20823,10 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
@@ -22857,8 +20834,8 @@ def data_thread():
             )
             if _applied_direction_event_source == "SWING30_STRUCTURE_30":
                 _direction_event_reason = "30봉 Higher Low/Lower High 이후 BOS 종가 돌파 확정"
-            elif _applied_direction_event_source == "EMA520_CROSS":
-                _direction_event_reason = "새 완료 1분봉 EMA5/EMA20 교차"
+            elif _applied_direction_event_source == "EMA2020_CROSS":
+                _direction_event_reason = "새 완료 1분봉 EMA20 1분봉/5분봉 교차"
             else:
                 _direction_event_reason = (
                     f"마지막 확정 이벤트 유지 "
@@ -22871,7 +20848,7 @@ def data_thread():
             if (
                 _ema_reason_parts
                 and (
-                    _ema_reason_parts[0].startswith("EMA5/EMA20 1분 방향=")
+                    _ema_reason_parts[0].startswith("EMA20 1분봉/5분봉 1분 방향=")
                     or _ema_reason_parts[0].startswith("30봉 BOS 방향=")
                 )
             ):
@@ -22896,7 +20873,7 @@ def data_thread():
             ):
                 _bos_relation_display = (
                     "같은 방향" if _ema_final_direction == _bos_observer_direction
-                    else "EMA520과 반대 방향"
+                    else "EMA2020과 반대 방향"
                 )
                 _bos_status_display = "확정 상태 유지"
             else:
@@ -22905,9 +20882,9 @@ def data_thread():
             _quant_diagnostic_reason = (
                 f"최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}\n"
                 f"방향 근거: {_direction_event_reason}\n"
-                f"EMA520 확정 방향: {_ema_direction_display}\n"
+                f"EMA2020 확정 방향: {_ema_direction_display}\n"
                 f"5분 BOS 구조 방향: {_bos_direction_display} ({_bos_status_display})\n"
-                f"EMA520 대비 구조 관계: {_bos_relation_display}\n"
+                f"EMA2020 대비 구조 관계: {_bos_relation_display}\n"
                 f"구조 상세:\n{_ema_reason_detail}"
             )
             _bos_direction_summary = (
@@ -22917,15 +20894,15 @@ def data_thread():
             )
             reason = (
                 f"최종 방향={new_signal} | 방향 근거={_direction_event_reason} "
-                f"| EMA520={_ema_final_direction} | 5분 BOS={_bos_direction_summary} "
-                f"| EMA520 대비 구조={_bos_relation_display} | {_ema_direction_reason}"
+                f"| EMA2020={_ema_final_direction} | 5분 BOS={_bos_direction_summary} "
+                f"| EMA2020 대비 구조={_bos_relation_display} | {_ema_direction_reason}"
             )
             quant_result["REASON"] = reason
             if new_signal not in ("BULLISH", "BEARISH"):
                 entry_filter_allowed = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
             _capture_quant_snapshot(quant_result, mode=mode)
-            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA20":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
                 if _usa_quant_candidate in ("BULLISH", "BEARISH"):
@@ -23147,8 +21124,8 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'EMA520_CROSS_1M')}\n"
-                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'EMA520_CROSS_1M')}\n"
+                        f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'EMA20_1M_5M_CONFIRM')}\n"
+                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'EMA20_1M_5M_CONFIRM')}\n"
                         f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
@@ -23590,10 +21567,10 @@ def data_thread():
                     else:
                         log_to_file(f"⏳ [EMA CANDIDATE STORY] {mode} delivery retry queued")
 
-                _story_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "").strip()
+                _story_bar_key = str(quant_result.get("EMA2020_BAR_KEY") or "").strip()
                 _story_cross = str(
-                    quant_result.get("EMA520_RAW_CROSS_DIRECTION")
-                    or quant_result.get("EMA520_CROSS_DIRECTION")
+                    quant_result.get("EMA2020_RAW_CROSS_DIRECTION")
+                    or quant_result.get("EMA2020_CROSS_DIRECTION")
                     or ""
                 ).upper().strip()
                 _story_active_state = _story_tracker.get("ema_candidate_story")
@@ -23626,13 +21603,13 @@ def data_thread():
                 _story_required_bars = max(
                     1,
                     int(
-                        quant_result.get("EMA520_REQUIRED_CONFIRM_BARS")
-                        or quant_result.get("EMA520_CONFIRM_BARS")
+                        quant_result.get("EMA2020_REQUIRED_CONFIRM_BARS")
+                        or quant_result.get("EMA2020_CONFIRM_BARS")
                         or 2
                     ),
                 )
                 _story_lookback_bars = max(
-                    1, int(quant_result.get("EMA510_CANDIDATE_LOOKBACK_BARS") or 10)
+                    1, int(quant_result.get("EMA2010_CANDIDATE_LOOKBACK_BARS") or 10)
                 )
                 _story_update = update_ema_candidate_story_state(
                     _story_tracker,
@@ -23640,8 +21617,8 @@ def data_thread():
                     session_date=_session_date(mode),
                     bar_key=_story_bar_key,
                     cross_direction=_story_cross,
-                    cross_source="EMA520" if _story_cross in ("BULLISH", "BEARISH") else "NONE",
-                    ema5=float(quant_result.get("EMA5_VALUE") or 0),
+                    cross_source="EMA2020" if _story_cross in ("BULLISH", "BEARISH") else "NONE",
+                    ema5=float(quant_result.get("EMA20_VALUE") or 0),
                     ema10=float(quant_result.get("EMA10_VALUE") or 0),
                     ema20=float(quant_result.get("EMA20_VALUE") or 0),
                     ema20_slope_pct=quant_result.get("EMA20_SLOPE_PCT"),
@@ -23651,7 +21628,7 @@ def data_thread():
                     structure_blocked=_story_structure_blocked,
                     structure_level=_story_structure_level,
                     adaptive_fast_mode=str(
-                        quant_result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE"
+                        quant_result.get("EMA2020_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE"
                     ),
                     required_bars=_story_required_bars,
                     lookback_bars=_story_lookback_bars,
@@ -23660,7 +21637,7 @@ def data_thread():
                     final_source=str(
                         quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
                         or quant_result.get("FINAL_DIRECTION_EVENT_SOURCE")
-                        or "EMA520_CROSS"
+                        or "EMA2020_CROSS"
                     ),
                 )
                 # Raw EMA candidate stories are no longer direction alerts in the
@@ -23688,23 +21665,23 @@ def data_thread():
                         "session": str(
                             LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
                         ).upper() if mode == "USA" else "REGULAR",
-                        "close": quant_result.get("EMA520_CLOSE"),
-                        "ema5": quant_result.get("EMA5_VALUE"),
+                        "close": quant_result.get("EMA2020_CLOSE"),
+                        "ema5": quant_result.get("EMA20_VALUE"),
                         "ema10": quant_result.get("EMA10_VALUE"),
                         "ema20": quant_result.get("EMA20_VALUE"),
                         "gap_510_pct": (
-                            (float(quant_result.get("EMA5_VALUE")) / float(quant_result.get("EMA10_VALUE")) - 1.0) * 100.0
+                            (float(quant_result.get("EMA20_VALUE")) / float(quant_result.get("EMA10_VALUE")) - 1.0) * 100.0
                             if float(quant_result.get("EMA10_VALUE") or 0) > 0
-                            and float(quant_result.get("EMA5_VALUE") or 0) > 0 else None
+                            and float(quant_result.get("EMA20_VALUE") or 0) > 0 else None
                         ),
-                        "gap_520_pct": quant_result.get("EMA5_EMA20_GAP_PCT"),
+                        "gap_520_pct": quant_result.get("EMA20_EMA20_GAP_PCT"),
                         "ema20_slope_pct": quant_result.get("EMA20_SLOPE_PCT"),
                         "ema20_trend_slope_pct": quant_result.get("EMA20_TREND_SLOPE_PCT"),
                         "ema20_trend_direction": quant_result.get("EMA20_TREND_DIRECTION"),
-                        "structure_blocked": bool(_story_structure_blocked and str(quant_result.get("EMA520_ADAPTIVE_FAST_MODE") or "").upper() != "FAST"),
+                        "structure_blocked": bool(_story_structure_blocked and str(quant_result.get("EMA2020_ADAPTIVE_FAST_MODE") or "").upper() != "FAST"),
                         "structure_level": _story_structure_level,
-                        "adaptive_fast_mode": quant_result.get("EMA520_ADAPTIVE_FAST_MODE"),
-                        "adaptive_fast_score": quant_result.get("EMA520_ADAPTIVE_FAST_SCORE"),
+                        "adaptive_fast_mode": quant_result.get("EMA2020_ADAPTIVE_FAST_MODE"),
+                        "adaptive_fast_score": quant_result.get("EMA2020_ADAPTIVE_FAST_SCORE"),
                         "final_direction": new_signal,
                         "final_source": (
                             quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
@@ -23721,7 +21698,7 @@ def data_thread():
                             quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON") or ""
                         ),
                         "ema520_warmup_active": bool(
-                            quant_result.get("EMA520_WARMUP_ACTIVE", False)
+                            quant_result.get("EMA2020_WARMUP_ACTIVE", False)
                         ),
                     }
                     _story_message = build_ema_candidate_story_message(
@@ -23824,7 +21801,7 @@ def data_thread():
                 )
                 _direction_engine_label = (
                     f"최근 20개 완료 1분봉 스윙 고점·저점(HH·HL/LH·LL) 최종 방향 | "
-                    f"EMA5/EMA20=단기 참고 | BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
+                    f"EMA20 1분봉/5분봉=단기 참고 | BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
                 )
                 _price_action_detail = (
                     f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
@@ -23841,7 +21818,7 @@ def data_thread():
                 )
                 _startup_status_detail = (
                     f"• 상태 구분: 저장된 당일 방향 복원 — 20봉 구조 판단용 완료봉 워밍업 "
-                    f"{int(quant_result.get('EMA520_COMPLETED_BARS', 0) or 0)}/20 완료봉 대기\n"
+                    f"{int(quant_result.get('EMA2020_COMPLETED_BARS', 0) or 0)}/20 완료봉 대기\n"
                     "• 조치: 상태 표시 전용; 신규진입/주문 실행 없음\n"
                     if _startup_status_restored else ""
                 )
@@ -23965,7 +21942,7 @@ def data_thread():
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
                 execution_signal = (
                     early_trade_signal
-                    if MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
+                    if MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA2020")
                     and mode == "KOR"
                     and early_trade_signal in ("BULLISH", "BEARISH")
                     else new_signal
@@ -24321,7 +22298,7 @@ def data_thread():
                     )
                     if (
                         str(quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or "").upper().strip()
-                        == "EMA520_CROSS"
+                        == "EMA2020_CROSS"
                     ):
                         _timing_from_signal = resolve_trade_alert_previous_direction(
                             prev_signal, quant_result, new_signal
@@ -24691,7 +22668,7 @@ def data_thread():
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
             elif (
-                MAIN_SIGNAL_SOURCE != "EMA520"
+                MAIN_SIGNAL_SOURCE != "EMA20"
                 and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
             ):
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
@@ -25069,7 +23046,7 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "EMA5/EMA20 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only."
+        "EMA20 1분봉/5분봉 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
