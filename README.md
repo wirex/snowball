@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.19
+## Current production direction engine — 11.20.20
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -60,6 +60,7 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 ## Google Sheets and Telegram
 
 - New direction rows use the single canonical setting `EMA20_1M` in every session. Historical rows are not silently rewritten.
+- TRADING columns D/E are `SYMBOL` and `PRICE`. Direction/startup/trade-signal rows record the target ETF and its KIS current quote at the event: BULLISH → SOXL (USA) / 069500 (KOR); BEARISH → SOXS (USA) / 114800 (KOR). NEUTRAL rows leave both cells blank. If a live quote is unavailable (for example, USA GAP), the symbol is kept and PRICE remains blank. D1/E1 are filled only when their headers are empty; existing headers and historical rows are preserved.
 - Normal direction messages publish only the final direction state.
 - Verified order requests, fills, and order lifecycle rows remain `ORDER_EXECUTION`.
 - The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.MARKET_TYPE` remains the market selector.
@@ -74,4 +75,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.20.19** — confirmed in `VERSION = "11.20.19"` in `server.py`.
+**11.20.20** — confirmed in `VERSION = "11.20.20"` in `server.py`.
