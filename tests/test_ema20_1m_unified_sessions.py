@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.23")
-        self.assertIn("# Version: 11.20.23", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.24")
+        self.assertIn("# Version: 11.20.24", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.23", self.readme)
-        self.assertIn("**11.20.23**", self.readme)
+        self.assertIn("Current production direction engine — 11.20.24", self.readme)
+        self.assertIn("**11.20.24**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -116,9 +116,9 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("day_minute_of_day >= day_start_minute", calculate)
         self.assertNotIn('expected_ny_date = now_ny.strftime("%Y%m%d")', calculate)
 
-    def test_every_session_uses_the_same_plus_minus_two_degree_rule(self):
+    def test_every_session_uses_the_same_plus_minus_two_point_five_degree_rule(self):
         calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("threshold_degrees=2.0", calculate)
+        self.assertIn("threshold_degrees=2.5", calculate)
         classifier = self.helper_functions["classify_ema20_angle_direction"]
         self.assertIn('return "BULLISH"', classifier)
         self.assertIn('return "BEARISH"', classifier)
