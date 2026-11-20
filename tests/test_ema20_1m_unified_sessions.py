@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.25")
-        self.assertIn("# Version: 11.20.25", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.21.01")
+        self.assertIn("# Version: 11.21.01", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.25", self.readme)
-        self.assertIn("**11.20.25**", self.readme)
+        self.assertIn("Current production direction engine — 11.21.01", self.readme)
+        self.assertIn("**11.21.01**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -118,6 +118,18 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("_current_session_alias", self.source)
         self.assertIn("_prior_gainz_context_rows >= 125", self.source)
         self.assertIn("day_minute_of_day >= day_start_minute", calculate)
+
+    def test_direction_requires_two_distinct_completed_bars(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn("update_ema_direction_confirmation(", calculate)
+        self.assertIn("required_confirmations=2", calculate)
+        self.assertIn('"EMA520_REQUIRED_CONFIRM_BARS": 2', calculate)
+        self.assertIn('"EMA520_PENDING_DIRECTION": pending_direction', calculate)
+        self.assertIn('"EMA520_PENDING_COUNT": pending_count', calculate)
+        self.assertIn('bar_key != str(confirmation_state.get("last_bar_key") or "")', calculate)
+        self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.source)
+        self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.functions["save_engine_state"])
+        self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.functions["apply_saved_engine_state"])
 
     def test_non_regular_usa_sessions_keep_their_own_history_isolation(self):
         calculate = self.functions["_calculate_session_ema_direction"]
