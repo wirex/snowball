@@ -25,7 +25,7 @@ Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5
 ## Smart Money Flow observation — 11.20.23
 
 - USA DAY only: observes SOXL/SOXS when the existing KIS quote path receives a fresh snapshot.
-- Reuses the quote's cumulative trading-volume field (`tvol`) and last price. It adds no polling loop or extra REST request.
+- Samples SOXL once every 5 seconds during USA DAY using the existing KIS current-price endpoint, then reuses cumulative volume (`tvol`) and last price. No 2-second extra poll is added.
 - Compares the latest 30-second volume increase with the preceding 180-second observed baseline. A two-check confirmation and 90-second same-event cooldown reduce repeated alerts.
 - Estimates buy/sell pressure only from price upticks/downticks. Unchanged-price volume is kept unclassified.
 - Alerts are observation-only. They do not modify EMA20, QUANT direction, entry filters, or orders.
