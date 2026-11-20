@@ -33,9 +33,9 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.25")
-        self.assertIn("# Version: 11.20.25", self.source.splitlines()[:10])
-        self.assertIn("**11.20.25**", self.readme)
+        self.assertEqual(version_line.split('"')[1], "11.21.01")
+        self.assertIn("# Version: 11.21.01", self.source.splitlines()[:10])
+        self.assertIn("**11.21.01**", self.readme)
 
     def test_target_memory_keeps_last_directional_etf_during_neutral(self):
         remember = self.functions["_remember_last_directional_target"]
@@ -109,6 +109,12 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertIn('saved.get("LAST_DIRECTIONAL_TARGET")', restore)
         self.assertIn('saved.get("SESSION_EMA_LAST_VALID_ANGLE")', restore)
         self.assertIn('ENGINE_SESSION_RESET_INTERVAL_DAYS', restore)
+
+    def test_direction_confirmation_memory_is_cleared_by_full_reset(self):
+        clear = _source(self.source, self.functions["_clear_directional_display_memory"])
+        self.assertIn('_SESSION_EMA_DIRECTION_CONFIRMATION_STATE', clear)
+        full_reset = _source(self.source, self.functions["_reset_engine_session_for_mode"])
+        self.assertIn('_clear_directional_display_memory(mode)', full_reset)
 
     def test_only_manual_or_full_engine_reset_clears_display_memory(self):
         full_reset = _source(
