@@ -18,7 +18,7 @@ def _functions(source):
     }
 
 
-class EMA20OneMinuteUnifiedSessionTests(unittest.TestCase):
+class SessionEMAEngineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
@@ -32,96 +32,102 @@ class EMA20OneMinuteUnifiedSessionTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.12")
-        self.assertIn("# Version: 11.20.12", self.source.splitlines()[:10])
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
-        self.assertIn("Current production direction engine — 11.20.12", self.readme)
-        self.assertIn("**11.20.12**", self.readme)
-        self.assertIn("EMA20_1M", self.readme)
+        self.assertEqual(version_line.split('"')[1], "11.20.13")
+        self.assertIn("# Version: 11.20.13", self.source.splitlines()[:10])
+        self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
+        self.assertIn("Current production direction engine — 11.20.13", self.readme)
+        self.assertIn("**11.20.13**", self.readme)
 
-    def test_all_active_sessions_map_to_ema20_one_minute(self):
-        calculate = self.functions["_calculate_ema20_1m_direction"]
+    def test_exact_session_ema_period_and_candle_mapping(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
         tree = ast.parse(calculate)
-        active_sessions = next(
+        session_specs = next(
             node.value for node in ast.walk(tree)
             if isinstance(node, ast.Assign)
             and any(
-                isinstance(target, ast.Name) and target.id == "active_sessions"
+                isinstance(target, ast.Name) and target.id == "session_specs"
                 for target in node.targets
             )
         )
-        sessions = ast.literal_eval(active_sessions)
         self.assertEqual(
-            sessions,
+            ast.literal_eval(session_specs),
             {
-                ("KOR", "REGULAR"),
-                ("USA", "REGULAR"),
-                ("USA", "AFTER"),
-                ("USA", "DAY"),
-                ("USA", "PREMARKET"),
+                ("KOR", "REGULAR"): (20, 1),
+                ("USA", "REGULAR"): (20, 1),
+                ("USA", "AFTER"): (20, 3),
+                ("USA", "DAY"): (20, 5),
+                ("USA", "PREMARKET"): (30, 3),
             },
         )
-        self.assertIn("spec = (20, 1)", calculate)
-        self.assertIn("ema_period, interval_minutes = 20, 1", calculate)
-        self.assertIn('engine_name = "EMA20_1M"', calculate)
+        self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
+        self.assertIn('"SESSION_EMA_PERIOD": ema_period', calculate)
+        self.assertIn('"SESSION_EMA_INTERVAL_MINUTES": interval_minutes', calculate)
 
-    def test_only_completed_one_minute_ema20_drives_direction(self):
-        calculate = self.functions["_calculate_ema20_1m_direction"]
+    def test_only_the_active_session_ema_selects_direction(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("drop_forming_bar(", calculate)
-        self.assertIn("ewm(", calculate)
         self.assertIn("span=ema_period", calculate)
         self.assertIn("classify_ema20_angle_direction(", calculate)
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG": angle_degrees', calculate)
-        self.assertIn('"EMA20_1M_ANGLE_DEG": angle_degrees', calculate)
+        self.assertIn('"SESSION_EMA_DIRECTION": direction', calculate)
+        self.assertIn('"SESSION_EMA_FINAL_DIRECTION": direction', calculate)
         self.assertIn('"TREND_DIRECTION": direction', calculate)
         self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
         self.assertIn('"SIGNAL": direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
-        self.assertNotIn('EMA20_1M_5M_CONFIRM_ENABLED', calculate)
-        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
-        self.assertNotIn('"EMA20_3M_ANGLE_DEG"', calculate)
-        self.assertNotIn("grouped_5m", calculate)
-        self.assertNotIn("span=30", calculate)
+        self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
+        self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
+        self.assertNotIn("direction_5m", calculate)
+
+    def test_only_exact_completed_aggregated_candles_are_used(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn('groupby("_bucket", sort=True)', calculate)
+        self.assertIn('count=("close", "count")', calculate)
+        self.assertIn("interval_minutes - 1", calculate)
+        self.assertIn('grouped["count"].eq(interval_minutes)', calculate)
+        self.assertIn('grouped["first_ts"].eq(grouped.index)', calculate)
+        self.assertIn('grouped["last_ts"].eq(expected_last)', calculate)
+        self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertIn("direction = \"NEUTRAL\"", calculate)
+
+    def test_sessions_are_isolated_and_same_session_history_can_warm_up_ema(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn('normalized_sessions.isin(normalized_aliases)', calculate)
+        self.assertIn("Keep archived prior dates of this same session as EMA warm-up data.", calculate)
+        self.assertIn("_current_session_alias", self.source)
+        self.assertIn("_prior_gainz_context_rows >= 125", self.source)
+        self.assertIn("day_minute_of_day >= day_start_minute", calculate)
+        self.assertNotIn('expected_ny_date = now_ny.strftime("%Y%m%d")', calculate)
 
     def test_every_session_uses_the_same_plus_minus_three_degree_rule(self):
-        calculate = self.functions["_calculate_ema20_1m_direction"]
-        self.assertIn("classify_ema20_angle_direction(", calculate)
+        calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("threshold_degrees=3.0", calculate)
-        helper = self.helper_functions["classify_ema20_angle_direction"]
-        self.assertIn('return "BULLISH"', helper)
-        self.assertIn('return "BEARISH"', helper)
-        self.assertIn('return "NEUTRAL"', helper)
+        classifier = self.helper_functions["classify_ema20_angle_direction"]
+        self.assertIn('return "BULLISH"', classifier)
+        self.assertIn('return "BEARISH"', classifier)
+        self.assertIn('return "NEUTRAL"', classifier)
 
-    def test_telegram_evidence_has_only_three_direction_fields(self):
+    def test_normal_telegram_evidence_contains_only_one_of_three_directions(self):
         evidence = self.helper_functions["build_ema_telegram_evidence"]
         self.assertIn('if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):', evidence)
-        self.assertIn("• 세션:", evidence)
-        self.assertIn("• 기준: EMA20 1분봉 각도", evidence)
-        self.assertIn("• 최종 방향:", evidence)
-        self.assertNotIn("5분봉 EMA20 각도", evidence)
-        self.assertNotIn("5분봉 확인 상태", evidence)
-        updater = self.helper_functions["update_final_direction_event_state"]
-        self.assertIn('direction_event_source: object = "EMA20_1M"', updater)
-        self.assertIn('"EMA20_1M_ONLY"', updater)
-        self.assertIn('if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")', updater)
+        self.assertIn('lines.append(f"• 최종 방향: {direction}")', evidence)
+        session_branch = evidence[
+            evidence.index('if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):'):
+            evidence.index("    if status_only:")
+        ]
+        self.assertNotIn("BOS", session_branch)
+        self.assertNotIn("CHoCH", session_branch)
+        self.assertNotIn("각도:", session_branch)
+        self.assertNotIn("확인 상태", session_branch)
 
-    def test_five_minute_structure_is_not_a_direction_confirmation(self):
-        calculate = self.functions["_calculate_ema20_1m_direction"]
+    def test_five_minute_bos_is_not_an_ema_direction_confirmation(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
         master = self.functions["master_quant_engine"]
-        self.assertIn('result["DIRECTION_AUTHORITY"] = "EMA20_1M"', master)
-        self.assertIn('result["SIGNAL_ENGINE"] = "EMA20_1M"', master)
-        self.assertIn('result["BOS_FINAL_DIRECTION_ENABLED"] = False if MAIN_SIGNAL_SOURCE == "EMA20_1M"', master)
+        self.assertIn('result["BOS_FINAL_DIRECTION_ENABLED"] = False', master)
         self.assertIn("allow_structural_direction=False", self.source)
-
-    def test_session_specific_ema_and_five_minute_confirm_are_not_active(self):
-        self.assertNotIn('("USA", "AFTER"): (20, 3)', self.source)
-        self.assertNotIn('("USA", "DAY"): (20, 5)', self.source)
-        self.assertNotIn('("USA", "PREMARKET"): (30, 3)', self.source)
-        self.assertNotIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
 
     def test_existing_execution_and_risk_protections_remain(self):
         execute = self.functions["execute_decision"]
