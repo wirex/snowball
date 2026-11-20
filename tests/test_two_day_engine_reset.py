@@ -43,10 +43,10 @@ class TwoDayEngineResetTests(unittest.TestCase):
 
     def test_saved_direction_and_ema_state_can_cross_one_market_date(self):
         restore = self.functions["apply_saved_engine_state"]
-        ema = self.functions["_calculate_ema20_1m_5m_confirm"]
+        ema = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("_engine_reset_age_days", ema)
         self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", ema)
-        self.assertIn('engine_name = "EMA20_1M_5M_CONFIRM"', ema)
+        self.assertIn('engine_name = "EMA20_1M"', ema)
         self.assertIn('state["session_date"] = session_date', ema)
         self.assertIn("_saved_anchor_age_days", restore)
         self.assertIn("and _saved_anchor_age_days < ENGINE_SESSION_RESET_INTERVAL_DAYS", restore)
