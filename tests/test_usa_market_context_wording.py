@@ -37,9 +37,9 @@ class TestUsaMarketContextRetired(unittest.TestCase):
                 self.assertNotIn(marker, self.source)
 
     def test_live_direction_remains_soxl_kis_ema_primary(self):
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA520"', self.source)
-        self.assertIn("def _calculate_ema520_cross_1m(", self.source)
-        self.assertIn('EMA520_CROSS_1M', self.source)
+        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20"', self.source)
+        self.assertIn("def _calculate_ema20_1m_5m_confirm(", self.source)
+        self.assertIn('EMA20_1M_5M_CONFIRM', self.source)
         self.assertIn("def fetch_current_price(", self.source)
 
     def test_source_version_is_current(self):
