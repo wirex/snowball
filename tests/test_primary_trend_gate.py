@@ -48,7 +48,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn(f"**{version}**", readme)
         self.assertIn("EMA20_1M", readme)
 
-    def test_only_ema20_1m_5m_engine_is_the_direction_authority(self):
+    def test_ema20_1m_is_the_only_direction_authority(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
         self.assertIn("def _calculate_ema20_1m_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
@@ -65,7 +65,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertNotIn("grouped_5m", calculate)
         self.assertNotIn("span=30", calculate)
 
-    def test_both_timeframes_use_ema20_and_completed_candles(self):
+    def test_completed_one_minute_ema20_uses_completed_candles(self):
         calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("drop_forming_bar(", calculate)
         self.assertIn('groupby("_bucket", sort=True)', calculate)
@@ -77,7 +77,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
         self.assertIn("classify_ema20_angle_direction(", calculate)
 
-    def test_direction_requires_both_angles_outside_neutral_band_and_same_side(self):
+    def test_one_minute_angle_alone_selects_direction(self):
         calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("classify_ema20_angle_direction(", calculate)
         self.assertIn("threshold_degrees=3.0", calculate)
