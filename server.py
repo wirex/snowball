@@ -9003,7 +9003,7 @@ def _calculate_ema20_1m_direction(
         if work.empty:
             raise ValueError(f"{session} 세션의 완료 1분봉 없음")
 
-        # Build 3m/5m candles from exact consecutive minute observations.
+        # Validate exact one-minute candles; no higher-timeframe resampling is used.
         work["_bucket"] = work["_ts"].dt.floor(f"{interval_minutes}min")
         grouped = work.groupby("_bucket", sort=True).agg(
             close=("close", "last"),
@@ -9129,8 +9129,6 @@ def _calculate_ema20_1m_direction(
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
         "SESSION_EMA_RAW_MINUTE_BARS": raw_minute_count,
-        "EMA20_5M_CONFIRMED": False,
-        "EMA20_CONFIRM_STATUS": "NOT_USED",
         "EMA20_FINAL_DIRECTION": direction,
         "EMA20_1M_ANGLE_DEG": angle_degrees,
         "EMA20_1M_DIRECTION": direction,
@@ -9827,8 +9825,8 @@ def master_quant_engine(
     if not isinstance(result, dict):
         result = {}
 
-    # Some EMA520 warmup/error paths return before reaching their normal result
-    # assembly. Keep the BOS/CHoCH management observer available on those paths.
+    # Keep the separate risk-only structure observer available even when the EMA20
+    # 1-minute calculation returns a warmup/error result.
     if "SWING_BOS_5M_STATUS" not in result:
         bos_5m = _evaluate_5m_swing_bos(
             bos_df,
@@ -9887,7 +9885,7 @@ def master_quant_engine(
         ),
     )
 
-    # 11.20.08: Completed 1m EMA20 selects the candidate; completed 5m EMA20 confirms it. BOS remains risk-only.
+    # 11.20.12: Completed 1-minute EMA20 angle is the sole direction source; structure remains risk-only.
     _ema_primary_direction = normalize_bos_direction(
         result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
@@ -14588,7 +14586,7 @@ def resolve_session_mode():
             return "AUTO", "USA"
 
         # 미장도 휴장인 날은 현재 적용 중인 시장을 강제로 바꾸지 않는다.
-        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (e.g. EMA20_1M_5M_CONFIRM),
+        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (EMA20_1M),
         # not the active market. Preserve the currently resolved KOR/USA market on holidays.
         current_resolved = str(
             LIVE_CONFIG.get("CURRENT_MODE")
@@ -18727,7 +18725,7 @@ def data_thread():
                     except (TypeError, ValueError):
                         _guard_trend_min_slope = 0.05
                     _guard_confirmed_ema20_bearish = bool(
-                        quant_result.get("EMA20_5M_CONFIRMED", False)
+                        quant_result.get("SESSION_EMA_READY", False)
                         and str(quant_result.get("EMA20_FINAL_DIRECTION") or "").upper() == "BEARISH"
                         and _guard_bearish_alignment
                     )
@@ -20716,7 +20714,7 @@ def data_thread():
                         new_signal = "NEUTRAL"
                     reason = str(
                         quant_result.get("REASON")
-                        or "1분봉 EMA20 방향 후보와 5분봉 EMA20 확인 대기"
+                        or "EMA20 1분봉 완료봉 및 각도 계산 대기"
                     )
                     quant_result["TREND_DIRECTION"] = new_signal
                     quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
@@ -20738,14 +20736,13 @@ def data_thread():
                         new_signal in ("BULLISH", "BEARISH")
                     )
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
-                        quant_result.get("EMA20_CONFIRM_STATUS") or "EMA20_CONFIRM_WAIT"
+                        quant_result.get("REASON") or "EMA20_1M_ANGLE_WAIT"
                     )
                     entry_filter_allowed = new_signal in ("BULLISH", "BEARISH")
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.19.09: Completed 1m EMA5/EMA20 owns direction; the 5m BOS is a reversal backup and the 30x5m swing remains long-horizon context.
-            # 5m BOS/CHoCH stays an independent warning and risk-exit-only observer.
+            # 11.20.12: Completed 1-minute EMA20 angle owns direction. The independent structure observer cannot confirm or change it.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
             _final_direction_event_state = (
