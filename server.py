@@ -3857,7 +3857,7 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     }
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
-    ma10_states = LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}
+    ma10_states = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
     if not isinstance(ma10_states, dict):
         ma10_states = {}
     ma10_states[mode] = {
@@ -5701,7 +5701,7 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
 def _format_usa_gap_data_context():
     """Show the last KIS sample as stale context, never as a live GAP quote."""
     now_kst = _as_kst_datetime()
-    state_map = LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}
+    state_map = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
     usa_state = state_map.get("USA") if isinstance(state_map, dict) else {}
     usa_state = usa_state if isinstance(usa_state, dict) else {}
     bar_key = str(usa_state.get("last_bar_key") or "").strip()
@@ -6758,8 +6758,8 @@ def save_engine_state(preserve_last_direction=True):
                     if mode == "USA" else {}
                 ),
                 "EMA2020_CROSS_STATE": dict(
-                    ((LIVE_CONFIG.get("_EMA2020_CROSS_STATE") or {}).get(mode) or {})
-                    if isinstance(LIVE_CONFIG.get("_EMA2020_CROSS_STATE"), dict) else {}
+                    ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
                 ),
                 "PRIMARY_TREND_STATE": dict(
                     ((LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}).get(mode) or {})
@@ -8780,10 +8780,10 @@ def _calculate_ema20_1m_5m_confirm(
         mode = "KOR"
     session_date = str(_session_date(mode) or "").strip()
     engine_name = "EMA20_1M_5M_CONFIRM"
-    states = LIVE_CONFIG.setdefault("_EMA2020_CROSS_STATE", {})
+    states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
     if not isinstance(states, dict):
         states = {}
-        LIVE_CONFIG["_EMA2020_CROSS_STATE"] = states
+        LIVE_CONFIG["_EMA520_CROSS_STATE"] = states
 
     def _direction(value):
         value = str(value or "").upper().strip()
@@ -8811,7 +8811,7 @@ def _calculate_ema20_1m_5m_confirm(
             value = float(angle)
         except (TypeError, ValueError, OverflowError):
             return "NEUTRAL"
-        if not math.isfinite(value):
+        if not np.isfinite(value):
             return "NEUTRAL"
         if value > 3.0:
             return "BULLISH"
@@ -8912,9 +8912,64 @@ def _calculate_ema20_1m_5m_confirm(
     except Exception as exc:
         warmup_reason = f"1분 EMA20 계산 대기({type(exc).__name__}: {exc})"
 
-    # The 5m BOS/CHoCH builder is used only as a source of completed 5m candles
-    # and for its separate risk-management observer. Its structure direction is
-    # never used to confirm or replace the EMA20 direction.
+    # Build the 5-minute EMA series directly from five consecutive completed
+    # 1-minute observations. This confirmation does not depend on BOS being enabled.
+    closes_5m = []
+    bar_key_5m = ""
+    completed_5m_bars = []
+    try:
+        if frame is not None and not frame.empty:
+            if "minute_key" in frame.columns:
+                stamp_5m = pd.to_datetime(
+                    frame["minute_key"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:12],
+                    format="%Y%m%d%H%M", errors="coerce",
+                )
+            elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+                stamp_5m = pd.to_datetime(
+                    frame["stck_bsop_date"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:8]
+                    + frame["stck_cntg_hour"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:4],
+                    format="%Y%m%d%H%M", errors="coerce",
+                )
+            elif "datetime" in frame.columns:
+                stamp_5m = pd.to_datetime(frame["datetime"], errors="coerce")
+            elif isinstance(frame.index, pd.DatetimeIndex):
+                stamp_5m = pd.Series(pd.to_datetime(frame.index), index=frame.index)
+            else:
+                stamp_5m = None
+            if stamp_5m is not None:
+                work_5m = pd.DataFrame({
+                    "_ts": list(stamp_5m),
+                    "close": closes.to_numpy(),
+                }).dropna(subset=["_ts", "close"])
+                work_5m["_bucket"] = work_5m["_ts"].dt.floor("5min")
+                grouped_5m = work_5m.groupby("_bucket", sort=True).agg(
+                    close=("close", "last"),
+                    count=("close", "count"),
+                    last_ts=("_ts", "max"),
+                )
+                grouped_5m = grouped_5m[
+                    grouped_5m["last_ts"].dt.minute.mod(5).eq(4)
+                    & grouped_5m["count"].ge(5)
+                ]
+                completed_5m_bars = [
+                    {
+                        "bar_key": pd.Timestamp(bucket).strftime("%Y%m%d%H%M"),
+                        "close": float(row["close"]),
+                    }
+                    for bucket, row in grouped_5m.iterrows()
+                ]
+                closes_5m = [item["close"] for item in completed_5m_bars]
+                if completed_5m_bars:
+                    bar_key_5m = str(completed_5m_bars[-1]["bar_key"])
+    except Exception as five_minute_build_error:
+        log_event_keepalive(
+            f"EMA20_5M_BUILD_{mode}",
+            f"⚠️ [EMA20 5M CONFIRM] {mode} 완료 5분봉 구성 실패: "
+            f"{type(five_minute_build_error).__name__}: {five_minute_build_error}",
+            interval_sec=60,
+        )
+
+    # The 5m BOS/CHoCH observer remains separate risk-management context only.
     source_symbol = str(
         bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
     ).upper().strip()
@@ -8925,19 +8980,6 @@ def _calculate_ema20_1m_5m_confirm(
         source_symbol=source_symbol,
         ema_direction=direction_1m,
     )
-    completed_5m_bars = list(bos_5m.get("completed_bars") or [])
-    closes_5m = []
-    bar_key_5m = ""
-    for item in completed_5m_bars:
-        if not isinstance(item, dict):
-            continue
-        try:
-            value = float(item.get("close"))
-        except (TypeError, ValueError, OverflowError):
-            continue
-        if math.isfinite(value) and value > 0:
-            closes_5m.append(value)
-            bar_key_5m = str(item.get("bar_key") or bar_key_5m)
 
     lookback_5m = max(
         1, int(LIVE_CONFIG.get("EMA20_5M_SLOPE_LOOKBACK_BARS", 3) or 3)
@@ -16411,10 +16453,10 @@ def handle_telegram_command(text, chat_id):
             snapshot_bar_key = ""
             snapshot_close = None
 
-        ema_states = LIVE_CONFIG.setdefault("_EMA2020_CROSS_STATE", {})
+        ema_states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
         if not isinstance(ema_states, dict):
             ema_states = {}
-            LIVE_CONFIG["_EMA2020_CROSS_STATE"] = ema_states
+            LIVE_CONFIG["_EMA520_CROSS_STATE"] = ema_states
         ema_state = ema_states.get(mode)
         if not isinstance(ema_state, dict):
             ema_state = {}
@@ -20810,7 +20852,7 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -20823,10 +20865,10 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
             if mode == "USA":
                 LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
