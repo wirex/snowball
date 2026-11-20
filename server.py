@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.17
+# Version: 11.20.18
+# 11.20.18: Cache SESSION_EMA Quant results until a new completed 1-minute bar; preserve 2s live monitoring and suppress duplicate QUANT logs.
 # 11.20.17: Stop for the day after six completed whipsaws; notify each event and use unified /reset to unlock.
 # 11.20.16: Measure EMA20 slope over five completed 1-minute candles in every session.
 # 11.20.15: Keep DAY EMA bar keys in NY exchange time after KST session filtering; simplify direction notices and remove obsolete EMA candidate-story processing.
@@ -481,7 +482,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.17"
+VERSION = "11.20.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -17948,6 +17949,46 @@ def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
         return None, ""
 
 
+
+def _latest_completed_1m_bar_cache_key(df: pd.DataFrame, mode: str) -> str:
+    """Return the timestamp key of the newest completed source 1-minute candle."""
+    if df is None or getattr(df, "empty", True):
+        return ""
+    try:
+        completed = drop_forming_bar(df.copy(), mode=mode)
+        if completed is None or completed.empty:
+            return ""
+        last = completed.iloc[-1]
+
+        if "minute_key" in completed.columns:
+            digits = "".join(ch for ch in str(last.get("minute_key") or "") if ch.isdigit())[:12]
+            if len(digits) == 12:
+                return digits
+
+        if "stck_bsop_date" in completed.columns and "stck_cntg_hour" in completed.columns:
+            date_digits = "".join(ch for ch in str(last.get("stck_bsop_date") or "") if ch.isdigit())[:8]
+            time_digits = "".join(ch for ch in str(last.get("stck_cntg_hour") or "") if ch.isdigit())[:4]
+            if len(date_digits) == 8 and len(time_digits) == 4:
+                return date_digits + time_digits
+
+        if "datetime" in completed.columns:
+            stamp = pd.to_datetime(last.get("datetime"), errors="coerce")
+            if not pd.isna(stamp):
+                return pd.Timestamp(stamp).strftime("%Y%m%d%H%M")
+
+        if isinstance(completed.index, pd.DatetimeIndex):
+            stamp = pd.Timestamp(completed.index[-1])
+            if not pd.isna(stamp):
+                return stamp.strftime("%Y%m%d%H%M")
+    except Exception as exc:
+        log_event_keepalive(
+            "QUANT_COMPLETED_BAR_KEY_ERROR",
+            f"⚠️ [QUANT BAR KEY] 완료봉 식별 실패: {type(exc).__name__}: {exc}",
+            interval_sec=300,
+        )
+    return ""
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV, OBSERVATION_MODE
     # 10.06.15: 장전 리포트를 개장 10분 전 1회로 통일하고 /ai와 동일한 실시간 AI 경로를 사용한다.
@@ -17986,6 +18027,9 @@ def data_thread():
     #
     # QUANT/레거시 추세엔진 자체의 상태는 건드리지 않는다.
     buy_signal_seen_session = {}
+    # SESSION_EMA is recalculated only when its completed 1-minute candle advances.
+    last_quant_bar_cache_key = ""
+    last_quant_result_cache = None
 
     while True:
         try:
@@ -18269,12 +18313,62 @@ def data_thread():
                 "context": "KIS_1M_SHARED_SOURCE",
                 "data_age_minutes": None,
             }
-            quant_result = master_quant_engine(
-                df_lev,
-                bos_df=_bos_source_df,
-                bos_source_symbol=_bos_source_symbol,
-                bos_source_meta=_bos_source_meta,
+            _quant_active_session = (
+                str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+                if mode == "USA" else "REGULAR"
             )
+            if _quant_active_session == "PRE":
+                _quant_active_session = "PREMARKET"
+            _quant_completed_bar_key = _latest_completed_1m_bar_cache_key(df_lev, mode)
+            _quant_cache_key = (
+                f"{mode}:{_quant_active_session}:{_session_date(mode)}:"
+                f"{str(CURRENT_LEV or '').upper().strip()}:{_quant_completed_bar_key}"
+                if _quant_completed_bar_key else ""
+            )
+            _quant_cache_enabled = MAIN_SIGNAL_SOURCE == "SESSION_EMA"
+            _quant_recompute = bool(
+                not _quant_cache_enabled
+                or last_quant_result_cache is None
+                or not _quant_cache_key
+                or _quant_cache_key != last_quant_bar_cache_key
+            )
+
+            if _quant_recompute:
+                quant_result = master_quant_engine(
+                    df_lev,
+                    bos_df=_bos_source_df,
+                    bos_source_symbol=_bos_source_symbol,
+                    bos_source_meta=_bos_source_meta,
+                )
+                if _quant_cache_enabled and _quant_cache_key:
+                    last_quant_bar_cache_key = _quant_cache_key
+                    last_quant_result_cache = dict(quant_result or {})
+            else:
+                # Reuse the last completed-bar result; never replay one-shot direction/BOS events.
+                quant_result = dict(last_quant_result_cache)
+                for _pulse_key in (
+                    "EMA520_RAW_DIRECTION_CHANGED",
+                    "EMA520_DIRECTION_CHANGED",
+                    "EMA520_ACTIONABLE_DIRECTION_CHANGED",
+                    "MAJOR_SWING_3M_FLIP_CONFIRMED",
+                    "SWING_BOS_5M_NEW_EVENT",
+                    "SWING_BOS_5M_DIRECTION_EVENT",
+                    "SWING_BOS_5M_PRICE_ACTION_OVERRIDE",
+                ):
+                    quant_result[_pulse_key] = False
+                quant_result["QUANT_REUSED_COMPLETED_BAR_CACHE"] = True
+
+            _quant_should_log = bool(
+                not _quant_cache_enabled or (_quant_recompute and _quant_cache_key)
+            )
+            if _quant_cache_enabled and not _quant_cache_key:
+                log_event_keepalive(
+                    "QUANT_COMPLETED_BAR_KEY_UNAVAILABLE",
+                    f"⚠️ [QUANT BAR KEY] {mode}/{_quant_active_session} 완료 1분봉 시각을 식별하지 못해 "
+                    "안전상 Quant 재계산을 유지합니다.",
+                    interval_sec=300,
+                )
+
             # Keep prev_signal anchored to the prior FINAL direction.
             # EMA520_PREVIOUS_DIRECTION is internal EMA history; using it here can
             # resurrect a stale BEARISH/BULLISH value after a session reset or BOS override.
@@ -21019,12 +21113,13 @@ def data_thread():
                     "DAY": "데이마켓",
                     "PREMARKET": "프리마켓",
                 }.get(_quant_session, _quant_session)
-                log_to_file(
-                    "🔍 [QUANT]\n"
-                    f"• 세션: {_quant_session_name}\n"
-                    f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
-                    f"• 최종 방향: {new_signal}"
-                )
+                if _quant_should_log:
+                    log_to_file(
+                        "🔍 [QUANT]\n"
+                        f"• 세션: {_quant_session_name}\n"
+                        f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
+                        f"• 최종 방향: {new_signal}"
+                    )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
             open_quiet = is_session_open_quiet(mode)

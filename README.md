@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.17
+## Current production direction engine — 11.20.18
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -15,6 +15,12 @@ The direction engine uses exactly one EMA and one candle interval for the active
 | USA | Premarket | EMA20 | 1 minute |
 
 Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5-minute EMA is used for direction, and no other timeframe confirms or delays the signal. The selected session's own completed candles are used. Previous completed candles from the same session type may seed the EMA; candles from other session types are excluded. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
+
+## Runtime polling
+
+- USA live price and risk monitoring continues on the existing 2-second loop.
+- The SESSION_EMA direction engine reuses its last result until a new completed 1-minute candle is available. One-shot direction/BOS event flags are cleared when the cached result is reused.
+- The `[QUANT]` diagnostic is written once for each newly processed completed 1-minute candle.
 
 ## Direction rule
 
@@ -68,4 +74,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.20.17** — confirmed in `VERSION = "11.20.17"` in `server.py`.
+**11.20.18** — confirmed in `VERSION = "11.20.18"` in `server.py`.
