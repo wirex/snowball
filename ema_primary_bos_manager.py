@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from math import ceil, isfinite, sqrt
+from math import atan, ceil, degrees, isfinite, sqrt
 from zoneinfo import ZoneInfo
 
 
@@ -16,6 +16,35 @@ _BOS_TYPES = {"BOS", "BULLISH_BOS", "BEARISH_BOS"}
 def _direction(value: object) -> str:
     value = str(value or "").upper().strip()
     return value if value in _DIRECTIONS else "NEUTRAL"
+
+
+def ema_slope_angle_degrees(slope_pct: object, lookback_bars: object = 1) -> float | None:
+    """Convert cumulative relative slope percent into zoom-independent degrees per bar.
+
+    slope_pct is the percentage change across the complete lookback window.
+    Dividing by completed bars gives the normalized per-bar slope; atan converts
+    that value to an angle. This is not a screen-pixel/chart-zoom angle.
+    """
+    try:
+        slope_value = float(slope_pct)
+        bars = max(1, int(lookback_bars or 1))
+        if not isfinite(slope_value):
+            return None
+        return degrees(atan(slope_value / bars))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def ema_trend_signal_light(direction: object) -> str:
+    """Use the existing EMA20 trend-direction result for its traffic-light color."""
+    trend = str(direction or "").upper().strip()
+    if trend == "BULLISH":
+        return "🟢"
+    if trend == "BEARISH":
+        return "🔴"
+    if trend == "OFF":
+        return "⚪"
+    return "🟡"
 
 
 def apply_5m_direction_backup(
