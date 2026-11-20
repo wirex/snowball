@@ -8833,10 +8833,15 @@ def _calculate_ema20_1m_5m_confirm(
             state = _fresh_state()
             states[mode] = state
 
+    # Compare against the last published direction, including NEUTRAL.
+    # This lets a fresh return from the neutral band emit one new directional event.
     previous_direction = _direction(
-        state.get("last_confirmed_direction")
+        state.get("direction")
         or state.get("selected_direction")
-        or state.get("direction")
+        or state.get("last_confirmed_direction")
+    )
+    previous_confirmed_direction = _direction(
+        state.get("last_confirmed_direction") or previous_direction
     )
 
     frame = None
@@ -8995,16 +9000,19 @@ def _calculate_ema20_1m_5m_confirm(
         confirmed_direction = direction_1m
 
     new_bar = bool(bar_key and bar_key != str(state.get("last_bar_key") or ""))
+    selected_direction_changed = bool(confirmed_direction != previous_direction)
     changed = bool(
         confirmed_direction in ("BULLISH", "BEARISH")
-        and confirmed_direction != previous_direction
+        and selected_direction_changed
     )
+    # Final published state is explicitly NEUTRAL whenever either EMA20 check
+    # is inside the angle band or the 5m confirmation is missing/opposite.
+    state["direction"] = confirmed_direction
+    state["selected_direction"] = confirmed_direction
     if confirmed_direction in ("BULLISH", "BEARISH"):
         state["last_confirmed_direction"] = confirmed_direction
-        state["selected_direction"] = confirmed_direction
-        state["direction"] = confirmed_direction
-        if changed:
-            state["last_signal_bar_key"] = bar_key
+    if changed:
+        state["last_signal_bar_key"] = bar_key
     state["engine_id"] = engine_name
     state["session_date"] = session_date
     state["last_bar_key"] = bar_key or str(state.get("last_bar_key") or "")
@@ -9015,7 +9023,7 @@ def _calculate_ema20_1m_5m_confirm(
     )
     states[mode] = state
 
-    if changed:
+    if selected_direction_changed:
         try:
             save_engine_state()
         except Exception as exc:
@@ -9087,10 +9095,10 @@ def _calculate_ema20_1m_5m_confirm(
         "EMA20_5M_CONFIRMED": confirmation_status == "CONFIRMED",
         "EMA20_CONFIRM_STATUS": confirmation_status,
         "EMA20_FINAL_DIRECTION": confirmed_direction,
-        "EMA20_PREVIOUS_CONFIRMED_DIRECTION": previous_direction,
+        "EMA20_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction,
         "EMA520_CANDIDATE_DIRECTION": confirmed_direction,
         "EMA520_RAW_DIRECTION": direction_1m,
-        "EMA520_RAW_PREVIOUS_DIRECTION": previous_direction,
+        "EMA520_RAW_PREVIOUS_DIRECTION": previous_confirmed_direction,
         "EMA520_RAW_DIRECTION_CHANGED": bool(
             direction_1m in ("BULLISH", "BEARISH") and direction_1m != previous_direction
         ),
