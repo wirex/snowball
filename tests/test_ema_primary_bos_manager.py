@@ -2,8 +2,8 @@ import math
 import unittest
 
 from ema_primary_bos_manager import (
-    ema_slope_angle_degrees,
-    ema_trend_signal_light,
+    ema_slope_rule_angle_degrees,
+    ema_angle_signal_light,
     is_ema520_gap_actionable,
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
@@ -24,26 +24,39 @@ from ema_primary_bos_manager import (
 
 
 class TestEmaSlopeAngleDisplay(unittest.TestCase):
-    def test_angle_is_normalized_per_completed_bar(self):
-        expected = math.degrees(math.atan(0.02 / 15))
-        self.assertAlmostEqual(ema_slope_angle_degrees(0.02, 15), expected)
+    def test_existing_slope_threshold_maps_exactly_to_three_degrees(self):
         self.assertAlmostEqual(
-            ema_slope_angle_degrees(-0.05, 20),
-            math.degrees(math.atan(-0.05 / 20)),
+            ema_slope_rule_angle_degrees(0.02, 0.02), 3.0
+        )
+        self.assertAlmostEqual(
+            ema_slope_rule_angle_degrees(-0.05, 0.05), -3.0
         )
 
-    def test_angle_handles_flat_missing_and_invalid_values(self):
-        self.assertAlmostEqual(ema_slope_angle_degrees(0.0, 3), 0.0)
-        self.assertIsNone(ema_slope_angle_degrees(None, 3))
-        self.assertIsNone(ema_slope_angle_degrees("bad", 3))
-        self.assertIsNone(ema_slope_angle_degrees(float("nan"), 3))
+    def test_angle_strength_scales_around_existing_threshold(self):
+        below = ema_slope_rule_angle_degrees(0.01, 0.02)
+        above = ema_slope_rule_angle_degrees(0.04, 0.02)
+        self.assertGreater(below, 0.0)
+        self.assertLess(below, 3.0)
+        self.assertGreater(above, 3.0)
 
-    def test_angle_traffic_light_uses_existing_market_trend_result(self):
-        self.assertEqual(ema_trend_signal_light("BULLISH"), "🟢")
-        self.assertEqual(ema_trend_signal_light("BEARISH"), "🔴")
-        self.assertEqual(ema_trend_signal_light("FLAT"), "🟡")
-        self.assertEqual(ema_trend_signal_light("WARMUP"), "🟡")
-        self.assertEqual(ema_trend_signal_light("OFF"), "⚪")
+    def test_angle_handles_flat_missing_and_invalid_values(self):
+        self.assertAlmostEqual(ema_slope_rule_angle_degrees(0.0, 0.02), 0.0)
+        self.assertIsNone(ema_slope_rule_angle_degrees(None, 0.02))
+        self.assertIsNone(ema_slope_rule_angle_degrees("bad", 0.02))
+        self.assertIsNone(ema_slope_rule_angle_degrees(0.1, 0.0))
+
+    def test_signal_light_uses_plus_minus_three_degree_rule(self):
+        self.assertEqual(ema_angle_signal_light(3.0), "🟢")
+        self.assertEqual(ema_angle_signal_light(5.0), "🟢")
+        self.assertEqual(ema_angle_signal_light(-3.0), "🔴")
+        self.assertEqual(ema_angle_signal_light(-5.0), "🔴")
+        self.assertEqual(ema_angle_signal_light(2.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(-2.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(0.0), "🟡")
+        self.assertEqual(ema_angle_signal_light(None), "🟡")
+        self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
+
+
 
 
 class TestAdaptiveFastReversal(unittest.TestCase):
