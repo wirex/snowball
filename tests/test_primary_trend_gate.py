@@ -78,6 +78,9 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn("Keep archived prior dates of this same session as EMA warm-up data.", calculate)
         self.assertIn('normalized_sessions.isin(normalized_aliases)', calculate)
         self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertIn("_current_session_alias", self.source)
+        self.assertIn("_prior_gainz_context_rows >= 125", self.source)
+        self.assertIn("day_minute_of_day >= day_start_minute", calculate)
 
     def test_one_active_session_ema_angle_alone_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -118,7 +121,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
 
     def test_main_loop_cannot_replace_neutral_with_previous_direction(self):
         self.assertIn(
-            'quant_result.get("EMA20_FINAL_DIRECTION")',
+            'quant_result.get("SESSION_EMA_DIRECTION")',
             self.source,
         )
         fallback_start = self.source.index("if not _gainz_new_signal_event:")
