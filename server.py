@@ -807,14 +807,14 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "EMA20_1M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "SESSION_EMA",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "EMA20_1M",
+    "RESOLVED_ENGINE": "SESSION_EMA",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -4818,7 +4818,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 확정 방향/시작 방향/매매 신호는 EMA20 1분봉 단일 엔진으로 기록한다.
+        # 확정 방향/시작 방향/매매 신호는 활성 세션의 EMA 주기/분봉 엔진으로 기록한다.
         if (
             is_direction_row
             or is_start_direction_row
@@ -7864,17 +7864,25 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
         # current-session VWAP, pullback, or BOS entry triggers.
         if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "SESSION_EMA"):
+            _current_session_alias = {
+                "PREMARKET": "PRE",
+                "REGULAR": "REG",
+            }.get(current_session, current_session)
             _prior_gainz_context_rows = sum(
                 1 for _row in buf
                 if isinstance(_row, dict)
-                and (
-                    str(_row.get("session_date") or "").strip() != current_date
-                    or str(_row.get("session") or "").upper().strip() != current_session
-                )
+                and str(_row.get("session_date") or "").strip() != current_date
+                and {
+                    "PREMARKET": "PRE",
+                    "REGULAR": "REG",
+                }.get(
+                    str(_row.get("session") or "").upper().strip(),
+                    str(_row.get("session") or "").upper().strip(),
+                ) == _current_session_alias
             )
-            # 125 prior same-session 1-minute bars cover EMA20 + the 3-bar slope lookback
-            # when the selected session interval is 5 minutes (23 complete 5m bars = 115 minutes).
-            # A small leftover fragment from an old rollover must not suppress archive recovery.
+            # Need enough prior bars from this same session type for the longest
+            # configured warm-up: 23 complete 5-minute bars = 115 one-minute bars.
+            # Bars from PRE/REG/DAY/AFTER are never interchangeable.
             _has_prior_gainz_context = _prior_gainz_context_rows >= 125
             _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
             _recovery_key = f"{ticker}:{current_date}"
@@ -20725,7 +20733,7 @@ def data_thread():
                         new_signal in ("BULLISH", "BEARISH")
                     )
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
-                        quant_result.get("REASON") or "EMA20_1M_ANGLE_WAIT"
+                        quant_result.get("REASON") or "SESSION_EMA_ANGLE_WAIT"
                     )
                     entry_filter_allowed = new_signal in ("BULLISH", "BEARISH")
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
@@ -20761,7 +20769,11 @@ def data_thread():
             quant_result["SCORE"] = (
                 1 if new_signal == "BULLISH" else -1 if new_signal == "BEARISH" else 0
             )
-            quant_result["SIGNAL_ENGINE"] = "EMA20_1M"
+            quant_result["SIGNAL_ENGINE"] = str(
+                quant_result.get("SESSION_EMA_ENGINE_NAME")
+                or quant_result.get("SIGNAL_ENGINE")
+                or "SESSION_EMA"
+            )
             quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
             quant_result["BOS_FINAL_DIRECTION"] = _bos_observer_direction
             quant_result["BOS_ENTRY_ALLOWED"] = False
@@ -20778,7 +20790,12 @@ def data_thread():
                 if bool(quant_result.get("SESSION_EMA_READY", False))
                 else ""
             )
+            quant_result["ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            quant_result["RESOLVED_ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
             LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            LIVE_CONFIG["RESOLVED_ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
             if mode == "USA":
                 LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
                 quant_result["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
