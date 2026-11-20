@@ -590,7 +590,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import classify_ema20_angle_direction, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -7866,7 +7866,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
         # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
         # current-session VWAP, pullback, or BOS entry triggers.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "EMA20"):
             _prior_gainz_context_rows = sum(
                 1 for _row in buf
                 if isinstance(_row, dict)
@@ -8013,7 +8013,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 _archive_usa_session_bar(ticker, last)
                 _preserve_gainz_context = bool(
                     mode == "USA"
-                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520")
+                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "EMA20")
                     and last_session in ("DAY", "PRE", "REG", "AFTER")
                     and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
@@ -8157,7 +8157,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         )
         # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
         # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520") and ticker == USA_LEV:
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "EMA20") and ticker == USA_LEV:
             # GainzAlgo's 5-minute VWAP should use as much of the current session as the
             # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
             max_len = max(1000, configured_max_len)
@@ -8887,8 +8887,8 @@ def _calculate_ema20_1m_5m_confirm(
             slope_base = float(ema20_1m.iloc[-1 - lookback_1m])
             if slope_base > 0:
                 slope_1m_pct = (ema20_1m_value / slope_base - 1.0) * 100.0
-                angle_1m = ema_slope_rule_angle_degrees(
-                    slope_1m_pct, threshold_1m, threshold_degrees=3.0
+                angle_1m = ema_pct_slope_angle_degrees(
+                    slope_1m_pct, lookback_bars=lookback_1m
                 )
                 direction_1m = classify_ema20_angle_direction(angle_1m, threshold_degrees=3.0)
                 one_minute_ready = angle_1m is not None
@@ -8977,8 +8977,8 @@ def _calculate_ema20_1m_5m_confirm(
         slope_base_5m = float(ema20_5m.iloc[-1 - lookback_5m])
         if slope_base_5m > 0:
             slope_5m_pct = (ema20_5m_value / slope_base_5m - 1.0) * 100.0
-            angle_5m = ema_slope_rule_angle_degrees(
-                slope_5m_pct, threshold_5m, threshold_degrees=3.0
+            angle_5m = ema_pct_slope_angle_degrees(
+                slope_5m_pct, lookback_bars=lookback_5m
             )
             direction_5m = classify_ema20_angle_direction(angle_5m, threshold_degrees=3.0)
             five_minute_ready = angle_5m is not None
@@ -9878,8 +9878,7 @@ def master_quant_engine(
         ),
     )
 
-    # 11.19.01: The completed 20-bar swing structure is the final side selector.
-    # EMA5/EMA20 remains available as short-term diagnostic data; BOS remains a separate observer.
+    # 11.20.08: Completed 1m EMA20 selects the candidate; completed 5m EMA20 confirms it. BOS remains risk-only.
     _ema_primary_direction = normalize_bos_direction(
         result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
@@ -19486,7 +19485,8 @@ def data_thread():
             # 11.10.04: Legacy Samsung gap-open override is disabled; EMA520 alone creates first entries.
             kor_gap_open_entry_active = False
             if (
-                isinstance(_kor_gap_open_entry_ctx, dict)
+                MAIN_SIGNAL_SOURCE != "EMA20"
+                and isinstance(_kor_gap_open_entry_ctx, dict)
                 and bool(LIVE_CONFIG.get("KOR_GAP_OPEN_OVERRIDE_ENABLED", False))
             ):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
@@ -19530,7 +19530,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.19.08: Ordered 30-bar BOS owns final direction; 20-bar watcher is observation-only; 5m BOS/CHoCH is warning/risk management only.
+            # 11.20.08: 1m EMA20 + 5m EMA20 is the only direction engine; 5m BOS/CHoCH is risk management only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -19544,7 +19544,7 @@ def data_thread():
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
-            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "EMA20"):
                 try:
                     if _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
@@ -19598,7 +19598,7 @@ def data_thread():
                                 f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
                                 interval_sec=120,
                             )
-                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520"):
+                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520", "EMA20"):
                         _ema_primary_direction = normalize_bos_direction(
                             quant_result.get("EMA520_CANDIDATE_DIRECTION")
                             or quant_result.get("TREND_DIRECTION")
@@ -20840,17 +20840,17 @@ def data_thread():
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
             quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
-            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
-                _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
-            )
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = "EMA20_1M_5M_CONFIRM"
             quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(
-                _final_direction_event_state.get("last_event_type") or "BASELINE"
+                quant_result.get("EMA20_CONFIRM_STATUS") or "WAIT"
             )
             quant_result["FINAL_DIRECTION_EVENT_KEY"] = str(
-                _final_direction_event_state.get("last_event_key") or ""
+                quant_result.get("EMA20_1M_BAR_KEY") or ""
             )
-            quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
-                _final_direction_event_state.get("applied_event_source") or ""
+            quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
+                "EMA20_1M_5M_CONFIRM"
+                if bool(quant_result.get("EMA20_5M_CONFIRMED", False))
+                else ""
             )
             LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
             if mode == "USA":
@@ -20859,14 +20859,15 @@ def data_thread():
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
-                _final_direction_event_state.get("applied_event_source") or ""
+                quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or ""
             )
-            if _applied_direction_event_source == "EMA20_1M_5M_CONFIRM":
-                _direction_event_reason = "1분봉 EMA20 각도 방향과 완료 5분봉 EMA20 각도 일치 확인"
+            if quant_result.get("EMA20_CONFIRM_STATUS") == "CONFIRMED":
+                _direction_event_reason = (
+                    "1분봉 EMA20 각도 방향을 5분봉 EMA20이 확인"
+                )
             else:
                 _direction_event_reason = (
-                    f"마지막 확정 이벤트 유지 "
-                    f"({quant_result['FINAL_DIRECTION_EVENT_SOURCE']})"
+                    f"EMA20 5분 확인 대기 ({quant_result.get('EMA20_CONFIRM_STATUS') or 'WAIT'})"
                 )
             _ema_direction_reason = str(quant_result.get("REASON") or reason or "")
             _ema_reason_parts = [
@@ -20906,11 +20907,21 @@ def data_thread():
             else:
                 _bos_relation_display = "아직 비교할 구조 방향 없음"
                 _bos_status_display = "구조 이벤트 대기"
+            _angle_1m_value = quant_result.get("EMA20_1M_ANGLE_DEG")
+            _angle_5m_value = quant_result.get("EMA20_5M_ANGLE_DEG")
+            _angle_1m_display = (
+                "미확인" if _angle_1m_value is None
+                else f"{float(_angle_1m_value):+.2f}°"
+            )
+            _angle_5m_display = (
+                "미확인" if _angle_5m_value is None
+                else f"{float(_angle_5m_value):+.2f}°"
+            )
             _quant_diagnostic_reason = (
                 f"최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}\n"
                 f"방향 근거: {_direction_event_reason}\n"
-                f"1분봉 EMA20 각도: {quant_result.get('EMA20_1M_ANGLE_DEG')}° ({quant_result.get('EMA20_1M_DIRECTION')})\n"
-                f"5분봉 EMA20 각도: {quant_result.get('EMA20_5M_ANGLE_DEG')}° ({quant_result.get('EMA20_5M_DIRECTION')})\n"
+                f"1분봉 EMA20 각도: {_angle_1m_display} ({quant_result.get('EMA20_1M_DIRECTION')})\n"
+                f"5분봉 EMA20 각도: {_angle_5m_display} ({quant_result.get('EMA20_5M_DIRECTION')})\n"
                 f"5분봉 확인 상태: {quant_result.get('EMA20_CONFIRM_STATUS')}\n"
                 f"5분 BOS/CHoCH 위험관리: {_bos_direction_display} ({_bos_status_display})\n"
                 f"구조 상세:\n{_ema_reason_detail}"
@@ -20922,10 +20933,10 @@ def data_thread():
             )
             reason = (
                 f"최종 방향={new_signal} | 방향 근거={_direction_event_reason} "
-                f"| 1분 EMA20={quant_result.get('EMA20_1M_ANGLE_DEG')}° "
-                f"| 5분 EMA20={quant_result.get('EMA20_5M_ANGLE_DEG')}° "
+                f"| 1분 EMA20={_angle_1m_display} "
+                f"| 5분 EMA20={_angle_5m_display} "
                 f"| 5분 확인={quant_result.get('EMA20_CONFIRM_STATUS')} "
-                f"| BOS/CHoCH 위험관리={_bos_direction_summary} | {_ema_direction_reason}"
+                f"| BOS/CHoCH 위험관리={_bos_direction_summary}"
             )
             quant_result["REASON"] = reason
             if new_signal not in ("BULLISH", "BEARISH"):
@@ -22697,10 +22708,7 @@ def data_thread():
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
-            elif (
-                MAIN_SIGNAL_SOURCE != "EMA20"
-                and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
-            ):
+            else:
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
