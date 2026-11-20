@@ -36,7 +36,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("# Version: 11.20.18", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("Current production direction engine — 11.20.18", self.readme)
-        self.assertIn("**11.20.17**", self.readme)
+        self.assertIn("**11.20.18**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
