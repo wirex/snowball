@@ -2280,15 +2280,15 @@ def update_final_direction_event_state(
     bos_confirm_bar_key: object = "",
     source_timezone: object = "Asia/Seoul",
     allow_structural_direction: bool = False,
-    direction_event_source: object = "EMA20_1M",
+    direction_event_source: object = "SESSION_EMA",
 ) -> dict:
     """Persist the completed 1-minute EMA20 direction event; keep structure risk-only."""
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
-    event_source = str(direction_event_source or "EMA20_1M").upper().strip()
-    direction_event_sources = {"EMA20_1M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
+    event_source = str(direction_event_source or "SESSION_EMA").upper().strip()
+    direction_event_sources = {"SESSION_EMA", "EMA20_1M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
     bos = _direction(bos_direction)
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
@@ -2311,7 +2311,7 @@ def update_final_direction_event_state(
             "last_bos_event_key": "",
             "last_bos_event_time_key": "",
             "last_event_time_zone": "KST",
-            "direction_policy": "EMA20_1M_ONLY",
+            "direction_policy": "SESSION_EMA_ONLY",
         }
 
     if str(current.get("last_event_time_zone") or "") != "KST":
@@ -2371,7 +2371,7 @@ def update_final_direction_event_state(
 
     current["direction_policy"] = (
         "EMA520_BOS_CHOCH_EVENT_ORDER"
-        if allow_structural_direction else "EMA20_1M_ONLY"
+        if allow_structural_direction else "SESSION_EMA_ONLY"
     )
     previous_direction = _direction(current.get("direction"))
     if previous_direction not in _DIRECTIONS and baseline in _DIRECTIONS:
@@ -2404,7 +2404,9 @@ def update_final_direction_event_state(
             candidates.append({
                 "source": event_source,
                 "type": (
-                    "EMA20_ANGLE_CONFIRM"
+                    "SESSION_EMA_ANGLE"
+                    if event_source == "SESSION_EMA" or re.fullmatch(r"EMA(?:20|30)_[135]M", event_source)
+                    else "EMA20_ANGLE_CONFIRM"
                     if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
                     else "SWING_STRUCTURE"
                     if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
@@ -2507,8 +2509,8 @@ def update_final_direction_event_state(
         if allow_structural_direction else (
             "SWING20_STRUCTURE_20_ONLY"
             if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
-            else "EMA20_1M_ONLY"
-            if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
+            else "SESSION_EMA_ONLY"
+            if event_source in ("SESSION_EMA", "EMA20_1M", "EMA20_1M_5M_CONFIRM")
             else "EMA520_ONLY"
         )
     )
