@@ -100,9 +100,21 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         buy_index = execute.index("buy_ok = execute_buy(", sell_index)
         self.assertLess(sell_index, buy_index)
 
+    def test_daily_whipsaw_limit_and_reset_are_unified(self):
+        self.assertIn('"MAX_DAILY_TRADES": 6', self.source)
+        self.assertIn('daily_whipsaw_count', self.source)
+        self.assertIn('EMA520_WHIPSAW_SHUTDOWN', self.source)
+        self.assertIn('if _whipsaw_new_completed_cycle:', self.source)
+        self.assertIn('send_telegram_message(_whipsaw_message)', self.source)
+        self.assertIn('reset_market_signal_state(\n                _reset_mode,', self.source)
+        self.assertIn('notify=False', self.source)
+        self.assertIn('if _active_whipsaw_daily_shutdown', self.source)
+        self.assertIn('신규 자동진입은 /reset 전까지 계속 차단', self.source)
+        self.assertIn('시장별 초기화 명령은 제거되었습니다.', self.source)
+
     def test_whipsaw_protection_respects_max_daily_trades_and_auto_off(self):
         self.assertIn("update_ema_whipsaw_state(", self.source)
-        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)', self.source)
+        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 6) or 6)', self.source)
         liquidation = self.functions["_force_ema_whipsaw_auto_off_and_liquidate"]
         self.assertIn("is_observation_mode()", liquidation)
         calls = [
