@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.03
+# Version: 11.20.04
 # 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
 # 11.20.03: Persist separate 1m EMA and selected-direction latches while the 5m BOS backup holds reversals.
 # 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
