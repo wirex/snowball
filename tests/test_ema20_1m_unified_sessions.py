@@ -167,7 +167,7 @@ class SessionEMAEngineTests(unittest.TestCase):
     def test_day_session_filters_in_kst_but_restores_ny_time_for_event_keys(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         day_start = calculate.index('if session == "DAY":')
-        day_end = calculate.index('else:\n                # PRE / REGULAR / AFTER', day_start)
+        day_end = calculate.index('else:\n                    # PREMARKET / AFTER remain isolated', day_start)
         day_block = calculate[day_start:day_end]
         self.assertIn('.tz_convert("Asia/Seoul")', day_block)
         self.assertIn('day_minute_of_day >= day_start_minute', day_block)
