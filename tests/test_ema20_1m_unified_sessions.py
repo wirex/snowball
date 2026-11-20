@@ -32,8 +32,8 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.15")
-        self.assertIn("# Version: 11.20.15", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.16")
+        self.assertIn("# Version: 11.20.16", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("Current production direction engine — 11.20.15", self.readme)
         self.assertIn("**11.20.15**", self.readme)
@@ -62,6 +62,14 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
         self.assertIn('"SESSION_EMA_PERIOD": ema_period', calculate)
         self.assertIn('"SESSION_EMA_INTERVAL_MINUTES": interval_minutes', calculate)
+
+    def test_ema20_angle_uses_fixed_five_completed_candles(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn("lookback_bars = 5", calculate)
+        self.assertIn("base_ema = float(ema_series.iloc[-1 - lookback_bars])", calculate)
+        self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertNotIn("SESSION_EMA_SLOPE_LOOKBACK_BARS", calculate)
+        self.assertIn('f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도', self.source)
 
     def test_only_the_active_session_ema_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
