@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.20.24
+# 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
 # Version: 11.20.23
 # 11.20.23: Add observation-only USA DAY Smart Money Flow alerts with one 5-second SOXL quote sample; no order authority.
 # Version: 11.20.22
@@ -487,7 +489,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.23"
+VERSION = "11.20.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9323,7 +9325,7 @@ def _calculate_session_ema_direction(
                 slope_pct, lookback_bars=lookback_bars
             )
             direction = classify_ema20_angle_direction(
-                angle_degrees, threshold_degrees=2.0
+                angle_degrees, threshold_degrees=2.5
             )
             data_ready = angle_degrees is not None
     except Exception as exc:
