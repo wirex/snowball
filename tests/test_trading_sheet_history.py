@@ -6,9 +6,9 @@ from pathlib import Path
 class TestTradingSheetHistoryPolicy(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (
-            Path(__file__).resolve().parents[1] / "server.py"
-        ).read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        cls.source = (root / "server.py").read_text(encoding="utf-8")
+        cls.helper_source = (root / "ema_primary_bos_manager.py").read_text(encoding="utf-8")
         start = cls.source.index("def log_to_sheet_col(")
         end = cls.source.find("\ndef ", start + 1)
         cls.sheet_logger = cls.source[start:end if end >= 0 else None]
@@ -30,7 +30,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_direction_rows_use_active_session_ema(self):
         self.assertIn(
-            'if is_buy_signal_row:\\n            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")',
+            'if is_buy_signal_row:\n            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")',
             self.sheet_logger,
         )
         direction_start = self.sheet_logger.index(
@@ -126,7 +126,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
     def test_normal_direction_output_exposes_only_the_three_states(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("if bool(result.get(\"SESSION_EMA_ENGINE_ENABLED\", False)):", self.source)
-        self.assertIn('lines.append(f"• 최종 방향: {direction}")', self.source.replace("\\", ""))
+        self.assertIn('lines.append(f"• 최종 방향: {direction}")', self.helper_source.replace("\\", ""))
         self.assertNotIn("BOS/CHoCH 위험관리:", self.source)
         self.assertNotIn("구조 상세:", self.source)
 
