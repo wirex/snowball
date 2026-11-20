@@ -28,26 +28,32 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_buy_signal_row =", self.sheet_logger)
         self.assertIn("is_trade_signal_row =", self.sheet_logger)
 
-    def test_direction_rows_use_swing30_structure_algorithm(self):
+    def test_direction_rows_use_ema520_cross_1m(self):
         self.assertRegex(
             self.sheet_logger,
-            'if is_buy_signal_row:\n            return "SWING30_STRUCTURE_30"',
+            'if is_buy_signal_row:\\n            return "EMA520_CROSS_1M"',
         )
         direction_start = self.sheet_logger.index(
-            "# 확정 방향/시작 방향 행은 30 x 5분봉 BOS 최종 방향 엔진으로 기록한다."
+            "# 확정 방향/시작 방향/매매 신호는 1분봉 EMA5/EMA20 최종 방향 엔진으로 기록한다."
         )
         direction_end = self.sheet_logger.index(
             'if "SOX TREND PULLBACK" in upper', direction_start
         )
         direction_classifier = self.sheet_logger[direction_start:direction_end]
-        self.assertIn('return "SWING30_STRUCTURE_30"', direction_classifier)
-        self.assertNotIn('return "EMA520_CROSS_1M"', direction_classifier)
+        self.assertIn('return "EMA520_CROSS_1M"', direction_classifier)
+        self.assertNotIn('return "SWING30_STRUCTURE_30"', direction_classifier)
 
-    def test_legacy_ema_engine_name_is_normalized_for_direction_rows(self):
-        self.assertIn(
-            'if entry_label == "EMA520_CROSS_1M" and (', self.sheet_logger
+    def test_legacy_swing30_labels_are_normalized_for_direction_rows(self):
+        legacy_start = self.sheet_logger.index(
+            'if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M")'
         )
-        self.assertIn('return "SWING30_STRUCTURE_30"', self.sheet_logger)
+        legacy_end = self.sheet_logger.index(
+            'if entry_label == "EMA520_CROSS_1M"', legacy_start
+        )
+        legacy_classifier = self.sheet_logger[legacy_start:legacy_end]
+        self.assertIn('return "EMA520_CROSS_1M"', legacy_classifier)
+        self.assertIn('return "SWING30_STRUCTURE_30"', legacy_classifier)
+        self.assertIn('or is_buy_signal_row', legacy_classifier)
 
     def test_trading_column_is_renamed_to_direction_algorithm_only(self):
         self.assertIn('sheet.update_cell(1, 3, "DIRECTION_ALGORITHM")', self.sheet_logger)
@@ -80,7 +86,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             timing_pattern.search("📌 [매매] USA | REGULAR")
         )
 
-    def test_startup_direction_notice_is_saved_as_structure_direction_history(self):
+    def test_startup_direction_notice_is_saved_as_ema_direction_history(self):
         self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
         self.assertIn("is_start_direction_row", self.allow_list)
         startup_pattern = re.compile(
