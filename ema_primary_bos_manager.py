@@ -886,23 +886,9 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         or ""
     ).upper().strip()
 
-    # The live engine reports only the session, one-minute EMA20 angle, and final direction.
+    # Normal notifications expose only the three-state direction.
     if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):
-        session = str(result.get("SESSION_EMA_SESSION") or "REGULAR").upper().strip()
-        session_label = {
-            "REGULAR": "정규장",
-            "AFTER": "애프터마켓",
-            "DAY": "데이마켓",
-            "PREMARKET": "프리마켓",
-        }.get(session, session)
-        angle = _number("SESSION_EMA_ANGLE_DEG")
-        angle_text = "미확인" if angle is None else f"{angle:+.2f}°"
-        final_direction = _direction(direction)
-        lines.extend([
-            f"• 세션: {session_label}",
-            f"• 기준: EMA20 1분봉 각도 {angle_text}",
-            f"• 최종 방향: {final_direction} ({direction_word})",
-        ])
+        lines.append(f"• 최종 방향: {direction}")
         return lines
 
     if status_only:
