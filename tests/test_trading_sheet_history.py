@@ -28,7 +28,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_buy_signal_row =", self.sheet_logger)
         self.assertIn("is_trade_signal_row =", self.sheet_logger)
 
-    def test_direction_rows_use_ema20_1m_5m_confirm(self):
+    def test_direction_rows_use_ema20_one_minute(self):
         self.assertRegex(
             self.sheet_logger,
             'if is_buy_signal_row:\\n            return "EMA20_1M"',
