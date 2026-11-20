@@ -31,16 +31,16 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
     def test_direction_rows_use_ema20_1m_5m_confirm(self):
         self.assertRegex(
             self.sheet_logger,
-            'if is_buy_signal_row:\\n            return "EMA20_1M_5M_CONFIRM"',
+            'if is_buy_signal_row:\\n            return "EMA20_1M"',
         )
         direction_start = self.sheet_logger.index(
-            "# 확정 방향/시작 방향/매매 신호는 1분봉 EMA20 + 5분봉 EMA20 확인 엔진으로 기록한다."
+            "# 확정 방향/시작 방향/매매 신호는 EMA20 1분봉 단일 엔진으로 기록한다."
         )
         direction_end = self.sheet_logger.index(
             'if "SOX TREND PULLBACK" in upper', direction_start
         )
         direction_classifier = self.sheet_logger[direction_start:direction_end]
-        self.assertIn('return "EMA20_1M_5M_CONFIRM"', direction_classifier)
+        self.assertIn('return "EMA20_1M"', direction_classifier)
         self.assertNotIn('return "SWING30_STRUCTURE_30"', direction_classifier)
 
     def test_legacy_swing30_labels_are_normalized_not_emitted(self):
@@ -48,10 +48,10 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             'if entry_label in ("SWING30_STRUCTURE_30"'
         )
         legacy_end = self.sheet_logger.index(
-            'if entry_label == "EMA20_1M_5M_CONFIRM"', legacy_start
+            'if entry_label == "EMA20_1M"', legacy_start
         )
         legacy_classifier = self.sheet_logger[legacy_start:legacy_end]
-        self.assertIn('return "EMA20_1M_5M_CONFIRM"', legacy_classifier)
+        self.assertIn('return "EMA20_1M"', legacy_classifier)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', legacy_classifier)
         self.assertNotIn('return "SWING30_STRUCTURE_30"', legacy_classifier)
         self.assertIn('or is_buy_signal_row', legacy_classifier)
@@ -123,11 +123,12 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         ):
             self.assertIsNotNone(operational_pattern.search(message))
 
-    def test_choch_rows_remain_observation_only_not_exit_attempts(self):
-        self.assertIn("5분 BOS/CHoCH 구조 관찰", self.source)
-        self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
-        self.assertIn("• 최종 방향·주문 권한: EMA20_1M_5M_CONFIRM 전용", self.source)
-        self.assertIn("자동 매도/매수는 실행되지 않습니다.", self.source)
+    def test_normal_direction_output_uses_only_ema20_one_minute(self):
+        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
+        self.assertIn("• 기준: EMA20 1분봉 각도", self.source)
+        self.assertIn("• 최종 방향:", self.source)
+        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', self.source)
+        self.assertNotIn('"EMA20_3M_ANGLE_DEG"', self.source)
 
     def test_choch_exit_only_sheet_type_is_removed(self):
         self.assertNotIn("risk_exit_only", self.source)
