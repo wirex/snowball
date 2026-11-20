@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.20.23
-# 11.20.23: Add observation-only USA DAY Smart Money Flow alerts using existing quote/volume snapshots; no order authority or extra polling.
+# 11.20.23: Add observation-only USA DAY Smart Money Flow alerts with one 5-second SOXL quote sample; no order authority.
 # Version: 11.20.22
 # 11.20.22: Retain the last directional ETF target and display-only last valid EMA angle across session changes and warm-up.
 # 11.20.20: Add direction target symbol and event-time KIS quote to TRADING sheet columns D/E.
@@ -679,6 +679,8 @@ KIS_MIN_REQUEST_INTERVAL = 0.5
 
 # 11.04.01: USA data loop target cadence (quotes are separately throttled/cached).
 USA_DATA_LOOP_INTERVAL_SEC = 2.0
+# 11.20.23: One extra current-price sample for flow observation during USA DAY only.
+SMART_MONEY_FLOW_POLL_INTERVAL_SEC = 5.0
 USA_EARLY_WARNING_MIN_MOVE_PCT = 0.20
 USA_EARLY_WARNING_LOOKBACK_SEC = 60.0
 USA_EARLY_WARNING_PRICE_STALE_SEC = 8.0
@@ -18346,6 +18348,7 @@ def data_thread():
     # SESSION_EMA is recalculated only when its completed 1-minute candle advances.
     last_quant_bar_cache_key = ""
     last_quant_result_cache = None
+    last_smart_money_flow_quote_poll_ts = 0.0
 
     while True:
         try:
@@ -18559,6 +18562,22 @@ def data_thread():
                 log_to_file(f"⚠️ [DATA] {mode} {CURRENT_LEV} 분봉 부족 (n={n})")
                 time.sleep(5)
                 continue
+
+            # 11.20.23: Keep flow sampling alive even when flat / observation-only.
+            # One SOXL KIS quote poll every 5s during USA DAY; the quote hook above
+            # consumes its cumulative-volume delta. This is separate from EMA/QUANT.
+            if mode == "USA" and get_usa_session() == "DAY":
+                if now_ts - last_smart_money_flow_quote_poll_ts >= SMART_MONEY_FLOW_POLL_INTERVAL_SEC:
+                    last_smart_money_flow_quote_poll_ts = now_ts
+                    try:
+                        fetch_current_price(USA_LEV, mode="USA")
+                    except Exception as _flow_quote_error:
+                        log_event_keepalive(
+                            "SMART_MONEY_FLOW_QUOTE_POLL_ERROR",
+                            f"⚠️ [SMART MONEY FLOW] SOXL 5초 시세 표본 조회 실패: "
+                            f"{type(_flow_quote_error).__name__}: {_flow_quote_error}",
+                            interval_sec=60,
+                        )
 
             # 10.30.02: Detect rapid moves every data cycle, even without a fresh signal.
             update_rapid_move_guard(mode, df_lev)
