@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.13
-# 11.20.13: Use session-specific completed-bar EMA: REG EMA20/1m, AFTER EMA20/3m, DAY EMA20/5m, PRE EMA30/3m.
+# Version: 11.20.14
+# 11.20.14: Keep DAY EMA bar keys in NY exchange time after KST session filtering; simplify direction notices and remove obsolete EMA candidate-story processing.
 # 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
 # 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
 # 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
@@ -479,7 +479,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.13"
+VERSION = "11.20.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -506,10 +506,6 @@ import hashlib
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from rapid_move_direction import classify_rapid_move_direction
-from ema_cross_alert import (
-    build_ema_candidate_story_message,
-    update_ema_candidate_story_state,
-)
 from telegram_direction_light import (
     format_direction_labels,
     infer_telegram_market,
@@ -519,7 +515,7 @@ from telegram_direction_light import (
 )
 from telegram_html import escape_telegram_html
 
-# 11.20.11: Session EMA settings: REG 20/1m, AFTER 20/3m, DAY 20/5m, PRE 30/3m.
+# 11.20.14: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
@@ -8771,7 +8767,7 @@ def _calculate_session_ema_direction(
     bos_df: pd.DataFrame = None,
     bos_source_symbol: str = None,
 ) -> dict:
-    """Use completed 1-minute EMA20 angle as the sole direction source in every active session."""
+    """Use only the active session EMA period and completed candle interval to select direction."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
@@ -8948,14 +8944,9 @@ def _calculate_session_ema_direction(
             # Keep archived prior dates of this same session as EMA warm-up data.
             # The session label and exchange-clock window below prevent cross-session mixing.
             if session == "DAY":
-                # KIS DAY minute_key is NY-local; convert to KST for the Korean DAY window.
-                day_start = now_kst.replace(
-                    hour=10, minute=0, second=0, microsecond=0
-                ).replace(tzinfo=None)
+                # KIS DAY minute_key is NY-local. Convert to KST only for filtering
+                # the Korean DAY-market window, then restore NY wall time for bar keys.
                 day_end_hour = 17 if bool(now_ny.dst()) else 18
-                day_end = now_kst.replace(
-                    hour=day_end_hour, minute=0, second=0, microsecond=0
-                ).replace(tzinfo=None)
                 ts_kst = (
                     pd.DatetimeIndex(work["_ts"])
                     .tz_localize(
@@ -8974,6 +8965,12 @@ def _calculate_session_ema_direction(
                     (day_minute_of_day >= day_start_minute)
                     & (day_minute_of_day < day_end_minute)
                 ].copy()
+                work["_ts"] = (
+                    pd.DatetimeIndex(work["_ts"])
+                    .tz_localize("Asia/Seoul")
+                    .tz_convert("America/New_York")
+                    .tz_localize(None)
+                )
             else:
                 # PRE / REGULAR / AFTER minute keys are NY-local.
                 minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
@@ -9891,7 +9888,7 @@ def master_quant_engine(
         ),
     )
 
-    # 11.20.12: Completed 1-minute EMA20 angle is the sole direction source; structure remains risk-only.
+    # 11.20.14: Session-specific EMA is the sole direction source; structure remains risk-only.
     _ema_primary_direction = normalize_bos_direction(
         result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
@@ -19653,8 +19650,8 @@ def data_thread():
                             and not ema520_warmup_active
                         )
 
-                        # Persist the final 20-bar swing-structure direction event.
-                        # EMA crosses are diagnostic only; 5m CHoCH/BOS keeps its separate
+                        # Persist the active session EMA direction event.
+                        # Cross-timeframe signals never confirm this direction; 5m risk management keeps its separate
                         # warning and risk-exit-only path.
                         _direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE")
                         if not isinstance(_direction_event_states, dict):
@@ -19784,7 +19781,7 @@ def data_thread():
                                     f"{type(_whipsaw_shutdown_error).__name__}: {_whipsaw_shutdown_error}"
                                 )
                             _whipsaw_message = (
-                                f"🛑 [20봉 구조 방향 휩소 보호 발동] {mode}\n"
+                                f"🛑 [세션 EMA 방향 휩소 보호 발동] {mode}\n"
                                 f"• 최근 10분 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
                                 f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\n"
                                 f"• 연속 휩소 단계: {int(_whipsaw_state.get('wait_stage', 0) or 0)}/"
@@ -19896,14 +19893,18 @@ def data_thread():
                                 "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
                                 "direction": _ema_primary_direction,
                                 "ema_direction": _ema_primary_direction,
-                                "interval": "1",
+                                "interval": str(max(1, int(quant_result.get("SESSION_EMA_INTERVAL_MINUTES") or 1))),
                                 "price": _ema_price,
                                 "bar_close_time_ms": 0,
                                 "event_key": f"EMA_PRIMARY_ENTRY:{mode}:{quant_result.get('EMA520_BAR_KEY') or ''}:{_ema_primary_direction}",
                                 "source": "EMA_PRIMARY_ENTRY",
                                 "event_type": "EMA_CROSS",
                                 "bar_key": str(quant_result.get("EMA520_BAR_KEY") or ""),
-                                "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA20 각도 확정"),
+                                "reason": str(
+                                    quant_result.get("REASON")
+                                    or f"완료 {int(quant_result.get('SESSION_EMA_INTERVAL_MINUTES') or 1)}분봉 "
+                                       f"EMA{int(quant_result.get('SESSION_EMA_PERIOD') or 20)} 각도 확정"
+                                ),
                             }
 
                         elif _ema_bos_actions.get("countertrend_structure_observation"):
@@ -19967,7 +19968,7 @@ def data_thread():
                                 send_telegram_message(_bos_exit_notice)
                             except Exception as _bos_exit_notice_error:
                                 log_to_file(
-                                    f"⚠️ [BOS EXIT SIGNAL TELEGRAM] {mode} "
+                                    f"⚠️ [RISK EXIT TELEGRAM] {mode} "
                                     f"{type(_bos_exit_notice_error).__name__}: {_bos_exit_notice_error}"
                                 )
 
@@ -20496,7 +20497,12 @@ def data_thread():
                         if _is_ema_primary_entry_event:
                             _ema_bar_key = str(_gainz_event.get("bar_key") or quant_result.get("EMA520_BAR_KEY") or "")
                             _ema_bar_time_display = (
-                                format_usa_kis_bar_time(_ema_bar_key, interval_minutes=1)
+                                format_usa_kis_bar_time(
+                                    _ema_bar_key,
+                                    interval_minutes=max(
+                                        1, int(quant_result.get("SESSION_EMA_INTERVAL_MINUTES") or 1)
+                                    ),
+                                )
                                 if mode == "USA" else (_ema_bar_key or "-")
                             )
                             def _ema_metric_text(value, fmt=".4f", suffix=""):
@@ -21460,207 +21466,6 @@ def data_thread():
                 )
             )
 
-            # 11.12.13: Informational EMA candidate stories replace bare direction Telegrams.
-            # This tracker reads only the existing completed KIS bar/EMA/structure outputs;
-            # it never changes Quant direction, entry permission, orders, or position state.
-            try:
-                _story_runtime_map = LIVE_CONFIG.setdefault("_EMA_CANDIDATE_STORY_RUNTIME", {})
-                if not isinstance(_story_runtime_map, dict):
-                    _story_runtime_map = {}
-                    LIVE_CONFIG["_EMA_CANDIDATE_STORY_RUNTIME"] = _story_runtime_map
-                _story_runtime = _story_runtime_map.setdefault(
-                    mode, {"tracker": {}, "pending_messages": [], "last_attempt_ts": 0.0}
-                )
-                if not isinstance(_story_runtime, dict):
-                    _story_runtime = {"tracker": {}, "pending_messages": [], "last_attempt_ts": 0.0}
-                    _story_runtime_map[mode] = _story_runtime
-                _story_tracker = _story_runtime.setdefault("tracker", {})
-                if not isinstance(_story_tracker, dict):
-                    _story_tracker = {}
-                    _story_runtime["tracker"] = _story_tracker
-
-                _story_now = time.time()
-                _story_pending = _story_runtime.setdefault("pending_messages", [])
-                if not isinstance(_story_pending, list):
-                    _story_pending = []
-                    _story_runtime["pending_messages"] = _story_pending
-                if bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False)):
-                    # Drop queued legacy EMA-only candidate alerts on migration.
-                    _story_pending.clear()
-                _story_last_attempt = float(_story_runtime.get("last_attempt_ts", 0) or 0)
-                if (
-                    _story_pending
-                    and not bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False))
-                    and _story_now - _story_last_attempt >= 30.0
-                ):
-                    _pending_story = str(_story_pending[0] or "")
-                    _story_runtime["last_attempt_ts"] = _story_now
-                    if _pending_story and send_telegram_message(_pending_story):
-                        _story_pending.pop(0)
-                        log_to_file(f"✅ [EMA CANDIDATE STORY] {mode} queued report delivered")
-                    else:
-                        log_to_file(f"⏳ [EMA CANDIDATE STORY] {mode} delivery retry queued")
-
-                _story_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "").strip()
-                _story_cross = str(
-                    quant_result.get("EMA520_RAW_CROSS_DIRECTION")
-                    or quant_result.get("EMA520_CROSS_DIRECTION")
-                    or ""
-                ).upper().strip()
-                _story_active_state = _story_tracker.get("ema_candidate_story")
-                _story_active = (
-                    _story_active_state.get("candidate")
-                    if isinstance(_story_active_state, dict) else None
-                )
-                _story_direction = (
-                    _story_cross if _story_cross in ("BULLISH", "BEARISH")
-                    else str((_story_active or {}).get("direction") or "").upper().strip()
-                )
-                _story_structure_blocked = False
-                _story_structure_level = None
-                if _story_direction in ("BULLISH", "BEARISH"):
-                    _story_structure_block_key = (
-                        f"{mode}_BULLISH_STRUCTURE_BLOCKED"
-                        if _story_direction == "BULLISH"
-                        else f"{mode}_BEARISH_STRUCTURE_BLOCKED"
-                    )
-                    _story_structure_level_key = (
-                        f"{mode}_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE"
-                        if _story_direction == "BULLISH"
-                        else f"{mode}_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE"
-                    )
-                    _story_structure_blocked = bool(
-                        quant_result.get(_story_structure_block_key, False)
-                    )
-                    _story_structure_level = quant_result.get(_story_structure_level_key)
-
-                _story_required_bars = max(
-                    1,
-                    int(
-                        quant_result.get("EMA520_REQUIRED_CONFIRM_BARS")
-                        or quant_result.get("EMA520_CONFIRM_BARS")
-                        or 2
-                    ),
-                )
-                _story_lookback_bars = max(
-                    1, int(quant_result.get("EMA510_CANDIDATE_LOOKBACK_BARS") or 10)
-                )
-                _story_update = update_ema_candidate_story_state(
-                    _story_tracker,
-                    market=mode,
-                    session_date=_session_date(mode),
-                    bar_key=_story_bar_key,
-                    cross_direction=_story_cross,
-                    cross_source="EMA520" if _story_cross in ("BULLISH", "BEARISH") else "NONE",
-                    ema5=float(quant_result.get("EMA5_VALUE") or 0),
-                    ema10=float(quant_result.get("EMA10_VALUE") or 0),
-                    ema20=float(quant_result.get("EMA20_VALUE") or 0),
-                    ema20_slope_pct=quant_result.get("EMA20_SLOPE_PCT"),
-                    ema20_trend_direction=str(
-                        quant_result.get("EMA20_TREND_DIRECTION") or "UNKNOWN"
-                    ),
-                    structure_blocked=_story_structure_blocked,
-                    structure_level=_story_structure_level,
-                    adaptive_fast_mode=str(
-                        quant_result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE"
-                    ),
-                    required_bars=_story_required_bars,
-                    lookback_bars=_story_lookback_bars,
-                    final_direction=new_signal,
-                    direction_changed=bool(real_flip),
-                    final_source=str(
-                        quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
-                        or quant_result.get("FINAL_DIRECTION_EVENT_SOURCE")
-                        or "EMA520_CROSS"
-                    ),
-                )
-                # Raw EMA candidate stories are no longer direction alerts in the
-                # 20-bar structure engine. Keep the tracker diagnostic, but do not
-                # enqueue repeated EMA-only Telegram signals.
-                _story_events = (
-                    []
-                    if bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False))
-                    else (_story_update.get("events") or [])
-                )
-                if _story_events:
-                    _story_result_candidate = _story_update.get("candidate")
-                    _story_report_direction = str(
-                        _story_update.get("direction")
-                        or ((_story_result_candidate or {}).get("direction") if isinstance(_story_result_candidate, dict) else "")
-                        or (_story_events[-1].get("direction") if isinstance(_story_events[-1], dict) else "")
-                        or _story_direction
-                        or "NEUTRAL"
-                    ).upper().strip()
-                    _story_snapshot = {
-                        "candidate_direction": _story_report_direction,
-                        "candidate": _story_result_candidate,
-                        "time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
-                        "bar_key": _story_bar_key,
-                        "session": str(
-                            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
-                        ).upper() if mode == "USA" else "REGULAR",
-                        "close": quant_result.get("EMA520_CLOSE"),
-                        "ema5": quant_result.get("EMA5_VALUE"),
-                        "ema10": quant_result.get("EMA10_VALUE"),
-                        "ema20": quant_result.get("EMA20_VALUE"),
-                        "gap_510_pct": (
-                            (float(quant_result.get("EMA5_VALUE")) / float(quant_result.get("EMA10_VALUE")) - 1.0) * 100.0
-                            if float(quant_result.get("EMA10_VALUE") or 0) > 0
-                            and float(quant_result.get("EMA5_VALUE") or 0) > 0 else None
-                        ),
-                        "gap_520_pct": quant_result.get("EMA5_EMA20_GAP_PCT"),
-                        "ema20_slope_pct": quant_result.get("EMA20_SLOPE_PCT"),
-                        "ema20_trend_slope_pct": quant_result.get("EMA20_TREND_SLOPE_PCT"),
-                        "ema20_trend_direction": quant_result.get("EMA20_TREND_DIRECTION"),
-                        "structure_blocked": bool(_story_structure_blocked and str(quant_result.get("EMA520_ADAPTIVE_FAST_MODE") or "").upper() != "FAST"),
-                        "structure_level": _story_structure_level,
-                        "adaptive_fast_mode": quant_result.get("EMA520_ADAPTIVE_FAST_MODE"),
-                        "adaptive_fast_score": quant_result.get("EMA520_ADAPTIVE_FAST_SCORE"),
-                        "final_direction": new_signal,
-                        "final_source": (
-                            quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
-                            or quant_result.get("FINAL_DIRECTION_EVENT_SOURCE")
-                        ),
-                        "required_bars": _story_required_bars,
-                        "lookback_bars": _story_lookback_bars,
-                        "bos_direction": quant_result.get("SWING_BOS_5M_DIRECTION"),
-                        "bos_status": quant_result.get("SWING_BOS_5M_STATUS"),
-                        "bos_event_type": quant_result.get("SWING_BOS_5M_EVENT_TYPE"),
-                        "bos_reason": quant_result.get("SWING_BOS_5M_REASON"),
-                        "entry_filter_allowed": bool(entry_filter_allowed),
-                        "entry_filter_reason": str(
-                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON") or ""
-                        ),
-                        "ema520_warmup_active": bool(
-                            quant_result.get("EMA520_WARMUP_ACTIVE", False)
-                        ),
-                    }
-                    _story_message = build_ema_candidate_story_message(
-                        mode, _story_events, _story_snapshot
-                    )
-                    if _story_message:
-                        log_to_file(_story_message.replace("\n", " | "))
-                        if send_telegram_message(_story_message):
-                            log_to_file(
-                                f"✅ [EMA CANDIDATE STORY] {mode} "
-                                f"event={','.join(str(x.get('type') or '') for x in _story_events)} "
-                                f"direction={_story_report_direction} bar={_story_bar_key}"
-                            )
-                        else:
-                            _story_pending.append(_story_message)
-                            _story_pending[:] = _story_pending[-5:]
-                            _story_runtime["last_attempt_ts"] = _story_now
-                            log_to_file(
-                                f"⏳ [EMA CANDIDATE STORY] {mode} delivery queued "
-                                f"direction={_story_report_direction} bar={_story_bar_key}"
-                            )
-            except Exception as _candidate_story_error:
-                log_to_file(
-                    f"⚠️ [EMA CANDIDATE STORY] {mode} build failed: "
-                    f"{type(_candidate_story_error).__name__}: {_candidate_story_error}"
-                )
-
-
             # 11.10.17: Publish one confirmed startup Direction per process only.
             # Later EMA flips are reported by the existing [매매] transition alert.
             _direction_notice_map = LIVE_CONFIG.setdefault("_LAST_DIRECTION_STATUS_NOTICE", {})
@@ -21670,21 +21475,6 @@ def data_thread():
             _direction_notice_session_key = (
                 f"{_session_date(mode)}:{_direction_notice_session}"
             )
-            _direction_notice_previous = (
-                _direction_notice_map.get(mode)
-                if isinstance(_direction_notice_map, dict) else {}
-            )
-            if not isinstance(_direction_notice_previous, dict):
-                _direction_notice_previous = {}
-            _direction_notice_previous_key = str(
-                _direction_notice_previous.get("key") or ""
-            ).strip()
-            _direction_notice_previous_direction = str(
-                _direction_notice_previous.get("direction") or ""
-            ).upper().strip()
-            # A restart can restore a valid same-session direction before the EMA engine
-            # has collected its 24 completed bars. Report that baseline as STATUS ONLY;
-            # never manufacture an EMA_PRIMARY_ENTRY or submit an order from this path.
             _startup_status_restored = bool(
                 mode == engine_startup_mode
                 and ema520_warmup_active
@@ -21714,23 +21504,10 @@ def data_thread():
                 and time.time() - startup_direction_notice_last_attempt_ts >= 30.0
             ):
                 _direction_notice_dt = datetime.now(ZoneInfo("Asia/Seoul"))
-                _direction_notice_label = (
-                    "BULLISH (상승) 🟢" if new_signal == "BULLISH"
-                    else "BEARISH (하락) 🔴"
-                )
-                _price_action_direction_override = bool(
-                    quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False)
-                )
                 _direction_notice_title = (
                     "🧾 [시작 상태 복원]" if _startup_status_restored
                     else "🚀 [시작 방향]" if mode == engine_startup_mode and not startup_direction_notice_sent
                     else f"🧭 [DIRECTION] {mode} | {_direction_notice_session}"
-                )
-                _startup_status_detail = (
-                    f"• 상태 복원: 저장된 방향 — MA120 워밍업 "
-                    f"{int(quant_result.get('EMA520_COMPLETED_BARS', 0) or 0)}/123 완료 1분봉\n"
-                    "• 신규 주문 신호가 아닌 기존 상태 복원입니다.\n"
-                    if _startup_status_restored else ""
                 )
                 _direction_notice_final_raw = normalize_telegram_direction(new_signal)
                 _direction_notice_final_display = format_direction_labels(
@@ -21742,29 +21519,13 @@ def data_thread():
                     "NEUTRAL": "중립",
                     "UNKNOWN": "확인 불가",
                 }.get(_direction_notice_final_raw, "확인 불가")
-                _direction_notice_previous_raw = str(
-                    _direction_notice_previous_direction or prev_signal or "UNKNOWN"
-                ).upper().strip()
-                _direction_notice_previous_display = {
-                    "BULLISH": "🟢 BULLISH",
-                    "BEARISH": "🔴 BEARISH",
-                    "NEUTRAL": "🟡 NEUTRAL",
-                }.get(
-                    _direction_notice_previous_raw,
-                    _direction_notice_previous_raw if _direction_notice_previous_raw else "확인 불가",
-                )
-                _direction_evidence_lines = build_ema_telegram_evidence(
-                    quant_result, new_signal, status_only=_startup_status_restored
-                )
-                _direction_evidence_text = "\n".join(_direction_evidence_lines)
                 _direction_notice_message = (
                     f"{_direction_notice_title}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
-                    f"• 시장일: {_session_date(mode)}\n"
-                    f"• 이전 방향: {_direction_notice_previous_display}\n"
-                    f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})\n"
-                    f"{_direction_evidence_text}\n"
-                    f"{_startup_status_detail}"
+                    f"• 세션 설정: {quant_result.get('SESSION_EMA_SESSION') or _direction_notice_session} "
+                    f"| EMA{int(quant_result.get('SESSION_EMA_PERIOD') or 20)} "
+                    f"{int(quant_result.get('SESSION_EMA_INTERVAL_MINUTES') or 1)}분봉\n"
+                    f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})"
                 )
                 log_to_file(_direction_notice_message)
                 _direction_sheet_queued = bool(
