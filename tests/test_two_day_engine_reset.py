@@ -41,7 +41,7 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn('"_ENGINE_RESET_DATE"', reset)
         self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
 
-    def test_saved_direction_and_ema_state_can_cross_one_market_date(self):
+    def test_ema20_one_minute_state_can_cross_one_market_date(self):
         restore = self.functions["apply_saved_engine_state"]
         ema = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("_engine_reset_age_days", ema)
