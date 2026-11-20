@@ -91,6 +91,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertIn('"SESSION_EMA_DISPLAY_ANGLE_SESSION": display_angle_session', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DISPLAY_CACHED": display_angle_cached', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_CURRENT_READY": data_ready', calculate)
+        self.assertIn('_cached_age < ENGINE_SESSION_RESET_INTERVAL_DAYS', calculate)
         self.assertIn('classify_ema20_angle_direction(\n                angle_degrees', calculate)
         self.assertLess(
             calculate.index('classify_ema20_angle_direction(\n                angle_degrees'),
