@@ -55,8 +55,8 @@ class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
 
     def test_primary_trading_and_protection_paths_remain(self):
         for marker in (
-            'MAIN_SIGNAL_SOURCE = "EMA520"',
-            "def _calculate_ema520_cross_1m(",
+            'MAIN_SIGNAL_SOURCE = "EMA20"',
+            "def _calculate_ema20_1m_5m_confirm(",
             "def _evaluate_5m_swing_bos(",
             "def execute_decision(",
             "def stop_loss_thread(",
