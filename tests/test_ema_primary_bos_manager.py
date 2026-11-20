@@ -1196,7 +1196,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="202611110900",
         )
         self.assertEqual(state["direction"], "BULLISH")
-        self.assertEqual(state["applied_event_source"], "EMA520_CROSS")
+        self.assertEqual(state["applied_event_source"], "EMA20_1M_5M_CONFIRM")
 
 
     def test_same_direction_bos_is_recorded_as_observation_only(self):
