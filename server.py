@@ -479,7 +479,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.10"
+VERSION = "11.20.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8718,7 +8718,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장의 EMA 방향 엔진을 TRADING 시트 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "EMA520") or "EMA520").upper().strip()
+        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "SESSION_EMA") or "SESSION_EMA").upper().strip()
         if signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
         elif signal_source in ("EMA520", "SWING_BOS_5M"):
@@ -9130,7 +9130,6 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
         "SESSION_EMA_RAW_MINUTE_BARS": raw_minute_count,
-        "SESSION_EMA_ENGINE_ENABLED": True,
         "EMA20_5M_CONFIRMED": False,
         "EMA20_CONFIRM_STATUS": "NOT_USED",
         "EMA20_FINAL_DIRECTION": direction,
@@ -19616,7 +19615,7 @@ def data_thread():
                                 f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
                                 interval_sec=120,
                             )
-                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520", "EMA20"):
+                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520", "SESSION_EMA"):
                         _ema_primary_direction = normalize_bos_direction(
                             quant_result.get("EMA520_CANDIDATE_DIRECTION")
                             or quant_result.get("TREND_DIRECTION")
@@ -20790,11 +20789,9 @@ def data_thread():
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
             quant_result["BOS_DIRECTION_AUTHORITY"] = "SESSION_EMA_ANGLE"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = "SESSION_EMA_ANGLE"
-            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(
-                quant_result.get("EMA20_CONFIRM_STATUS") or "WAIT"
-            )
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = "SESSION_EMA_ANGLE"
             quant_result["FINAL_DIRECTION_EVENT_KEY"] = str(
-                quant_result.get("EMA20_1M_BAR_KEY") or ""
+                quant_result.get("SESSION_EMA_BAR_KEY") or ""
             )
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
                 "SESSION_EMA_ANGLE"
@@ -20808,9 +20805,7 @@ def data_thread():
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = "SESSION_EMA_ANGLE"
-            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(
-                quant_result.get("EMA20_CONFIRM_STATUS") or "WAIT"
-            )
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = "SESSION_EMA_ANGLE"
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
                 "SESSION_EMA_ANGLE"
                 if bool(quant_result.get("SESSION_EMA_READY", False))
@@ -20821,8 +20816,8 @@ def data_thread():
                 _direction_event_reason = str(quant_result.get("REASON") or "SESSION_EMA_ANGLE")
             else:
                 _direction_event_reason = str(quant_result.get("REASON") or "세션 EMA 워밍업 대기")
-            _direction_event_reason = "세션별 EMA 상승 기울기 확인" if new_signal == "BULLISH" else (
-                "세션별 EMA 하락 기울기 확인" if new_signal == "BEARISH" else "EMA 각도 중립 또는 완료봉 대기"
+            _direction_event_reason = str(
+                quant_result.get("REASON") or "세션 EMA 워밍업 또는 각도 중립"
             )
             _quant_diagnostic_reason = (
                 f"방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}"
