@@ -19,6 +19,33 @@ class TestSmartMoneyFlowDetector(unittest.TestCase):
         detector.update("SOXL", 30.1, 1050, 3.0, "DAY")
         self.assertIsNone(detector.update("SOXL", 30.2, 1100, 2.0, "DAY"))
 
+    def test_detects_sustained_bullish_volume_and_price_ticks(self):
+        detector = SmartMoneyFlowDetector()
+        detector.MIN_WARMUP_SEC = 0
+        detector.MIN_WINDOW_VOLUME = 1
+        detector.MIN_RELATIVE_VOLUME = 2.0
+        cumulative = 1000.0
+
+        detector.update("SOXL", 100.0, cumulative, 0.0, "DAY")
+        for stamp in range(5, 181, 5):
+            cumulative += 10.0
+            detector.update("SOXL", 100.0, cumulative, float(stamp), "DAY")
+
+        event = None
+        price = 100.0
+        for stamp in range(182, 216, 2):
+            price += 0.01
+            cumulative += 25.0
+            candidate = detector.update("SOXL", price, cumulative, float(stamp), "DAY")
+            if candidate:
+                event = candidate
+
+        self.assertIsNotNone(event)
+        self.assertEqual(event["event_type"], "BUY_PRESSURE")
+        self.assertEqual(event["direction"], "BULLISH")
+        self.assertTrue(event["observation_only"])
+        self.assertGreaterEqual(event["relative_volume"], 2.0)
+
     def test_cumulative_volume_rollover_resets_history(self):
         detector = SmartMoneyFlowDetector()
         detector.update("SOXL", 30.0, 100000, 1.0, "DAY")
