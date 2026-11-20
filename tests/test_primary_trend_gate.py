@@ -41,7 +41,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.20.18")
+        self.assertEqual(version, "11.20.19")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
@@ -95,7 +95,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
     def test_one_active_session_ema_angle_alone_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("classify_ema20_angle_direction(", calculate)
-        self.assertIn("threshold_degrees=3.0", calculate)
+        self.assertIn("threshold_degrees=2.0", calculate)
         self.assertIn('"TREND_DIRECTION": direction', calculate)
         self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
         self.assertIn('"SIGNAL": direction', calculate)
