@@ -931,15 +931,7 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
-    # 11.19.09: 30 completed 5m BOS candles control final direction; 20 one-minute bars are observation-only.
-    "SWING30_LOOKBACK_BARS": 30,
-    "SWING30_BAR_INTERVAL_MINUTES": 5,
-    "SWING30_PIVOT_WIDTH": 2,
-    "SWING30_TOLERANCE_PCT": 0.10,
-    "SWING30_BOS_BUFFER_PCT": 0.03,
-    "SWING20_EARLY_LOOKBACK_BARS": 20,
-    "SWING20_EARLY_PIVOT_WIDTH": 2,
-    "SWING20_EARLY_TOLERANCE_PCT": 0.02,
+    # Direction is controlled by completed 1m EMA20 and confirmed by completed 5m EMA20.
     # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
     "EMA520_MIN_GAP_PCT": 0.0,
     "EMA520_FAST_MIN_GAP_PCT": 0.0,
@@ -9904,12 +9896,9 @@ def master_quant_engine(
         LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", False)
     )
     result["BOS_ENTRY_ALLOWED"] = False
-    result["DIRECTION_AUTHORITY"] = (
-        "SWING30_STRUCTURE_1M" if bool(result.get("SWING30_FINAL_AUTHORITY", False))
-        else "EMA20_1M_5M_CONFIRM"
-    )
+    result["DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM"
     result["BOS_DIRECTION_AUTHORITY"] = (
-        "EMA20_1M_5M_CONFIRM"
+        "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
         if MAIN_SIGNAL_SOURCE == "EMA20"
         else "SWING_BOS_5M" if result["BOS_FINAL_DIRECTION_ENABLED"] else "EMA20_1M_5M_CONFIRM"
     )
@@ -18729,13 +18718,13 @@ def data_thread():
                         )
                     except (TypeError, ValueError):
                         _guard_trend_min_slope = 0.05
-                    _guard_swing20_bearish = bool(
-                        quant_result.get("SWING30_FINAL_AUTHORITY", False)
-                        and quant_result.get("SWING30_READY", False)
-                        and str(quant_result.get("SWING30_STRUCTURE_DIRECTION") or "").upper() == "BEARISH"
+                    _guard_confirmed_ema20_bearish = bool(
+                        quant_result.get("EMA20_5M_CONFIRMED", False)
+                        and str(quant_result.get("EMA20_FINAL_DIRECTION") or "").upper() == "BEARISH"
+                        and _guard_bearish_alignment
                     )
                     _guard_confirmed_cross = bool(
-                        _guard_swing20_bearish
+                        _guard_confirmed_ema20_bearish
                         or (
                             quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False)
                             and _guard_bearish_alignment
@@ -18754,7 +18743,7 @@ def data_thread():
                         _guard_bearish_alignment and _alignment_count >= _required_bearish_bars
                     )
                     _guard_allow_bearish = bool(
-                        _guard_swing20_bearish
+                        _guard_confirmed_ema20_bearish
                         or _guard_confirmed_cross
                         or _guard_fast_confirmed
                         or _guard_sustained_downtrend
@@ -18767,7 +18756,7 @@ def data_thread():
                         _rb_guard["active"] = False
                         _rb_guard["confirmed_bearish_bar_key"] = _guard_bar_key
                         _rb_guard["confirmation_reason"] = (
-                            "SWING20_LH_LL_CONFIRMED" if _guard_swing20_bearish else
+                            "SWING20_LH_LL_CONFIRMED" if _guard_confirmed_ema20_bearish else
                             "EMA520_DIRECTION_CHANGED" if _guard_confirmed_cross else
                             "USA_EMA520_BEARISH_FAST_CONFIRMED" if _guard_fast_confirmed else
                             "EMA20_SUSTAINED_DOWNTREND" if _guard_sustained_downtrend else
@@ -20855,7 +20844,7 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -20868,10 +20857,10 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_5M_CONFIRM_WITH_5M_BOS_BACKUP"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
@@ -21596,13 +21585,13 @@ def data_thread():
                 if not isinstance(_story_pending, list):
                     _story_pending = []
                     _story_runtime["pending_messages"] = _story_pending
-                if bool(quant_result.get("SWING30_FINAL_AUTHORITY", False)):
+                if bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False)):
                     # Drop queued legacy EMA-only candidate alerts on migration.
                     _story_pending.clear()
                 _story_last_attempt = float(_story_runtime.get("last_attempt_ts", 0) or 0)
                 if (
                     _story_pending
-                    and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))
+                    and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False))
                     and _story_now - _story_last_attempt >= 30.0
                 ):
                     _pending_story = str(_story_pending[0] or "")
