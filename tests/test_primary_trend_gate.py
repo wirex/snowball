@@ -1,4 +1,5 @@
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,15 @@ SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
 
 
-class PrimaryTrendGateIntegrationTests(unittest.TestCase):
+def _function(tree, name):
+    return next(
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == name
+    )
+
+
+class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
@@ -19,165 +28,153 @@ class PrimaryTrendGateIntegrationTests(unittest.TestCase):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
 
-    def test_actual_source_version_is_consistent(self):
-        version_line = next(
+    def test_source_version_and_readme_match(self):
+        line = next(
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        version = version_line.split('"')[1]
+        version = line.split('"')[1]
+        self.assertEqual(version, "11.20.08")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
-
-    def test_180_bar_primary_trend_is_context_only(self):
-        self.assertIn('"PRIMARY_TREND_LOOKBACK_BARS": 180', self.source)
-        self.assertIn('"PRIMARY_TREND_MIN_SLOPE_PCT": 0.30', self.source)
-        self.assertIn('"PRIMARY_TREND_BREAK_CONFIRM_BARS": 3', self.source)
-        calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn("update_primary_trend_state(", calculate)
-        self.assertIn("list(closes.iloc[-(_primary_lookback + 1):])", calculate)
-        self.assertIn("list(ema20.iloc[-(_primary_lookback + 1):])", calculate)
-        self.assertIn('"PRIMARY_TREND_DIRECTION":_primary_direction', calculate)
-        self.assertIn('"PRIMARY_TREND_READY":bool(_primary_result.get("ready", False))', calculate)
-
-    def test_confirmed_one_minute_ema_is_primary_and_5m_context_only_holds_conflict(self):
-        calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn('_raw_ema_direction = _dir(direction)', calculate)
-        self.assertIn('apply_5m_direction_backup(', calculate)
-        self.assertIn('_five_minute_backup_direction = _dir(bos_5m.get("direction"))', calculate)
-        self.assertIn('_five_minute_backup_status == "CONFIRMED"', calculate)
-        self.assertIn('state.get("ema520_primary_direction") or state.get("direction")', calculate)
-        self.assertIn('_five_minute_backup_blocked = bool(_five_minute_backup_result.get("blocked", False))', calculate)
-        self.assertIn('"SWING30_FINAL_AUTHORITY":False', calculate)
-        self.assertIn('"DIRECTION_EVENT_SOURCE":"EMA520_CROSS"', calculate)
-        self.assertIn('update_30bar_swing_structure_state(', calculate)
-
-    def test_restored_same_completed_bar_starts_opposite_ema_reconciliation_once(self):
-        calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn("not new_bar", calculate)
-        self.assertIn("EMA520_RECONCILE_RESTORED_", calculate)
-        self.assertIn(
-            'str(state.get("pending_bar_key") or "") != str(bar_key)',
-            calculate,
-        )
-        self.assertIn(
-            'state["pending_count"] = 1',
-            calculate,
-        )
-        self.assertIn(
-            "same restored bar counted once; final direction held pending confirmation",
-            calculate,
-        )
-
-
-    def test_final_direction_comes_from_one_minute_ema_and_5m_is_backup(self):
-        calculate = self.functions["_calculate_ema520_cross_1m"]
-        self.assertIn('apply_5m_direction_backup(', calculate)
-        self.assertIn('"SWING30_LOOKBACK_BARS": 30', self.source)
-        self.assertIn('"SWING30_FINAL_AUTHORITY":False', calculate)
-        self.assertIn('"DIRECTION_EVENT_SOURCE":"EMA520_CROSS"', calculate)
-        self.assertIn('"EMA520_5M_BACKUP_ENABLED":True', calculate)
-        self.assertIn('"EMA520_5M_BACKUP_BLOCKED":_five_minute_backup_blocked', calculate)
-        self.assertIn('state["ema520_primary_direction"]', calculate)
-        self.assertIn('state["selected_direction"] = direction', calculate)
-
-    def test_order_path_and_whipsaw_use_selected_one_minute_direction(self):
-        self.assertIn(
-            'quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", quant_result.get("EMA520_DIRECTION_CHANGED", False))',
-            self.source,
-        )
-        self.assertIn(
-            'direction=quant_result.get("EMA520_CANDIDATE_DIRECTION", _ema_primary_direction)',
-            self.source,
-        )
-        self.assertIn(
-            'direction_changed=bool(quant_result.get("EMA520_ACTIONABLE_DIRECTION_CHANGED", False))',
-            self.source,
-        )
-        self.assertIn(
-            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA520_CROSS")',
-            self.source,
-        )
-        self.assertIn(
-            'and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))',
-            self.source,
-        )
-        self.assertIn(
-            'bos_ema_reference_direction=_ema_primary_direction',
-            self.source,
-        )
-
-    def test_primary_trend_state_is_saved_restored_and_market_scoped(self):
-        save = self.functions["save_engine_state"]
-        restore = self.functions["apply_saved_engine_state"]
-        reset = self.functions["_reset_engine_session_for_mode"]
-        self.assertIn('"PRIMARY_TREND_STATE": dict(', save)
-        self.assertIn('saved.get("PRIMARY_TREND_STATE")', restore)
-        self.assertIn('_primary_trend_states.pop(mode, None)', reset)
-        self.assertIn('_primary_trend_map[mode] = dict(_saved_primary_trend)', restore)
-
-    def test_whipsaw_cooldown_blocks_automatic_buy_and_survives_restart(self):
-        execute = self.functions["execute_order"]
-        save = self.functions["save_engine_state"]
-        restore = self.functions["apply_saved_engine_state"]
-        self.assertIn('_EMA520_WHIPSAW_GUARD_STATE', execute)
-        self.assertIn('cooldown_until_ts', execute)
-        self.assertIn('side == "BUY" and not is_manual', execute)
-        self.assertIn('"EMA520_WHIPSAW_GUARD_STATE": dict(', save)
-        self.assertIn('saved.get("EMA520_WHIPSAW_GUARD_STATE")', restore)
-        self.assertIn('str(_saved_whipsaw_state.get("session_date") or "").strip() == today', restore)
-
-    def test_whipsaw_state_uses_max_daily_trades_for_exponential_cap(self):
-        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)', self.source)
-        self.assertIn('EMA520_WHIPSAW_COOLDOWN_REMAINING_MINUTES', self.source)
-
-    def test_previous_30_minute_raw_ema_hold_is_disabled(self):
-        self.assertIn('"EMA520_MIN_DIRECTION_HOLD_MINUTES": 0', self.source)
-
-    def test_readme_matches_current_version_and_policy(self):
         readme = README.read_text(encoding="utf-8")
-        version_line = next(
-            line for line in self.source.splitlines()
-            if line.startswith("VERSION = ")
-        )
-        source_version = version_line.split('"')[1]
-        self.assertIn(f"Current source version is **{source_version}**", readme)
-        self.assertIn("20-bar swing", readme.lower())
-        self.assertIn("30 x 5-minute", readme.lower())
-        self.assertIn("180-bar trend context", readme.lower())
-        self.assertIn("1-minute ema5/ema20", readme.lower())
-        self.assertIn("5-minute bos backup", readme.lower())
+        self.assertIn(f"Current version", readme)
+        self.assertIn(f"**{version}**", readme)
+        self.assertIn("EMA20_1M_5M_CONFIRM", readme)
 
+    def test_only_ema20_1m_5m_engine_is_the_direction_authority(self):
+        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20"', self.source)
+        self.assertIn("def _calculate_ema20_1m_5m_confirm(", self.source)
+        self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
+        master = self.functions["master_quant_engine"]
+        self.assertIn("_calculate_ema20_1m_5m_confirm(", master)
+        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        self.assertIn('engine_name = "EMA20_1M_5M_CONFIRM"', calculate)
+        self.assertIn('"DIRECTION_EVENT_SOURCE": engine_name', calculate)
+        self.assertNotIn("EMA5", calculate)
+        self.assertNotIn("EMA10", calculate)
+        self.assertNotIn("golden", calculate.lower())
+        self.assertNotIn("dead", calculate.lower())
+        self.assertNotIn("apply_5m_direction_backup(", calculate)
+        self.assertNotIn("update_30bar_swing_structure_state(", calculate)
+        self.assertNotIn("SWING30", calculate)
 
+    def test_both_timeframes_use_ema20_and_completed_candles(self):
+        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        self.assertGreaterEqual(calculate.count("ewm(span=20"), 2)
+        self.assertIn("drop_forming_bar(", calculate)
+        self.assertIn('groupby("_bucket", sort=True)', calculate)
+        self.assertIn('count=("close", "count")', calculate)
+        self.assertIn('last_ts=(" _ts", "max")'.replace(" ", ""), calculate.replace(" ", ""))
+        self.assertIn('grouped_5m["count"].ge(5)', calculate)
+        self.assertIn('grouped_5m["last_ts"].dt.minute.mod(5).eq(4)', calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": angle_1m', calculate)
+        self.assertIn('"EMA20_5M_ANGLE_DEG": angle_5m', calculate)
+        self.assertIn('"EMA20_5M_CONFIRMED": confirmation_status == "CONFIRMED"', calculate)
 
-    def test_execute_decision_uses_verified_single_position_switch(self):
-        execute = self.functions["execute_decision"]
-        self.assertIn('desired_ticker = (', execute)
-        self.assertIn('sell_positions = [', execute)
-        self.assertIn('if _sell_verify_status != "SOLD":', execute)
-        self.assertIn('if opposite_qty > 0:', execute)
-        self.assertIn('if target_qty > 0:', execute)
-        self.assertIn('buy_ok = execute_buy(', execute)
-        sell = execute.index('for sell_ticker, sell_info, sell_qty in sell_positions:')
-        verification = execute.index('if _sell_verify_status != "SOLD":')
-        buy = execute.index('buy_ok = execute_buy(', verification)
-        self.assertLess(sell, verification)
-        self.assertLess(verification, buy)
+    def test_direction_requires_both_angles_outside_neutral_band_and_same_side(self):
+        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        self.assertIn('if one_minute_ready and direction_1m == "NEUTRAL":', calculate)
+        self.assertIn('confirmation_status = "NEUTRAL_1M_ANGLE"', calculate)
+        self.assertIn('confirmation_status = "WAIT_5M_WARMUP"', calculate)
+        self.assertIn('confirmation_status = "WAIT_5M_NEUTRAL"', calculate)
+        self.assertIn('confirmation_status = "WAIT_5M_OPPOSITE"', calculate)
+        self.assertIn('confirmation_status = "CONFIRMED"', calculate)
+        self.assertIn('confirmed_direction = direction_1m', calculate)
+        self.assertIn('"TREND_DIRECTION": confirmed_direction', calculate)
+        self.assertIn('"FINAL_SIGNAL_DIRECTION": confirmed_direction', calculate)
+        self.assertIn('"SIGNAL": confirmed_direction', calculate)
 
-    def test_neutral_direction_holds_existing_position_and_cannot_default_to_inverse(self):
-        execute = self.functions["execute_decision"]
+    def test_neutral_is_persisted_and_reentry_from_neutral_is_a_new_event(self):
+        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        self.assertIn('state["direction"] = confirmed_direction', calculate)
+        self.assertIn('state["selected_direction"] = confirmed_direction', calculate)
+        self.assertIn("selected_direction_changed = bool(confirmed_direction != previous_direction)", calculate)
+        self.assertIn("and selected_direction_changed", calculate)
+        self.assertIn("if selected_direction_changed:", calculate)
+        self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED": changed', calculate)
+
+    def test_old_swing30_final_authority_config_is_not_active(self):
+        self.assertNotIn('"SWING30_LOOKBACK_BARS"', self.source)
+        self.assertNotIn('"SWING30_STRUCTURE_1M"', self.source)
+        self.assertNotIn('quant_result.get("SWING30_FINAL_AUTHORITY", False)', self.source)
+        # Old labels remain only in the Google Sheets legacy-input normalizer.
+        self.assertIn('"SWING30_STRUCTURE_30"', self.source)
+        self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
+
+    def test_bos_choch_remain_separate_risk_management_observers(self):
+        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        self.assertIn("_evaluate_5m_swing_bos(", calculate)
+        self.assertIn('"SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL")', calculate)
+        self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
+        manager = self.functions["resolve_ema_primary_bos_actions"]
+        self.assertIn("bos_exit_only", manager)
+        self.assertIn("ema_entry", manager)
+        self.assertNotIn("SWING30", manager)
+
+    def test_main_loop_cannot_replace_neutral_with_previous_direction(self):
         self.assertIn(
-            'if not exit_only and trigger_signal not in ("BULLISH", "BEARISH"):',
-            execute,
+            'quant_result.get("EMA20_FINAL_DIRECTION")',
+            self.source,
         )
+        fallback_start = self.source.index("if not _gainz_new_signal_event:")
+        fallback_end = self.source.index("\n            # ", fallback_start)
+        fallback = self.source[fallback_start:fallback_end]
+        self.assertIn('new_signal = "NEUTRAL"', fallback)
+        self.assertNotIn("prev_signal", fallback)
+        final_start = self.source.index("_ema_final_direction = normalize_bos_direction(")
+        final_end = self.source.index("_bos_observer_direction = normalize_bos_direction(", final_start)
+        final_selection = self.source[final_start:final_end]
+        self.assertIn('or quant_result.get("FINAL_SIGNAL_DIRECTION")', final_selection)
+        self.assertIn('if _ema_final_direction not in ("BULLISH", "BEARISH"):', final_selection)
+        self.assertIn('_ema_final_direction = "NEUTRAL"', final_selection)
+        self.assertNotIn("prev_signal", final_selection)
+
+    def test_neutral_execution_holds_position_and_never_defaults_to_inverse(self):
+        execute = self.functions["execute_decision"]
+        self.assertIn('if not exit_only and trigger_signal not in ("BULLISH", "BEARISH"):', execute)
         self.assertIn('"DIRECTION_NEUTRAL_HOLD"', execute)
         self.assertIn('elif trigger_signal not in ("BULLISH", "BEARISH"):', execute)
         self.assertIn('sell_positions = []', execute)
         self.assertIn('entry_signal = "NEUTRAL"', execute)
 
-    def test_five_minute_bos_risk_exit_does_not_select_opposite_etf(self):
+    def test_single_position_switch_still_verifies_sell_before_buy(self):
         execute = self.functions["execute_decision"]
-        self.assertIn('if exit_only:', execute)
+        self.assertIn("sell_positions = [", execute)
+        self.assertIn('if _sell_verify_status != "SOLD":', execute)
+        self.assertIn("if opposite_qty > 0:", execute)
+        self.assertIn("if target_qty > 0:", execute)
+        self.assertIn("buy_ok = execute_buy(", execute)
+        sell = execute.index("for sell_ticker, sell_info, sell_qty in sell_positions:")
+        verified = execute.index('if _sell_verify_status != "SOLD":')
+        buy = execute.index("buy_ok = execute_buy(", verified)
+        self.assertLess(sell, verified)
+        self.assertLess(verified, buy)
+
+    def test_bos_exit_only_never_creates_opposite_buy(self):
+        execute = self.functions["execute_decision"]
+        self.assertIn("if exit_only:", execute)
         self.assertIn('"| opposite BUY skipped"', self.source)
-        self.assertIn('exit_only=True,', self.source)
+        self.assertIn("exit_only=True,", self.source)
+
+    def test_whipsaw_and_auto_off_protections_remain(self):
+        self.assertIn("update_ema_whipsaw_state(", self.source)
+        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)', self.source)
+        fn = self.functions["_force_ema_whipsaw_auto_off_and_liquidate"]
+        self.assertIn("is_observation_mode()", fn)
+        order_calls = [
+            node for node in ast.walk(_function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate"))
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "execute_order"
+        ]
+        self.assertTrue(order_calls)
+        for call in order_calls:
+            kwargs = {item.arg: item.value for item in call.keywords}
+            self.assertIsInstance(kwargs.get("is_manual"), ast.Constant)
+            self.assertIs(kwargs["is_manual"].value, False)
+            self.assertIsInstance(kwargs.get("is_market_close"), ast.Constant)
+            self.assertIs(kwargs["is_market_close"].value, False)
+
 
 if __name__ == "__main__":
     unittest.main()
