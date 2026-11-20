@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.24
+## Current production direction engine — 11.20.25
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -14,7 +14,7 @@ The direction engine uses exactly one EMA and one candle interval for the active
 | USA | DAY market | EMA20 | 1 minute |
 | USA | Premarket | EMA20 | 1 minute |
 
-Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5-minute EMA is used for direction, and no other timeframe confirms or delays the signal. The selected session's own completed candles are used. Previous completed candles from the same session type may seed the EMA; candles from other session types are excluded. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
+Every session uses EMA20 on completed 1-minute candles. No 3-minute or 5-minute EMA is used for direction, and no other timeframe confirms or delays the signal. USA REGULAR is continuous across the PREMARKET→REGULAR boundary: completed PREMARKET candles from the same New York date seed the EMA, and completed REGULAR candles are appended as they arrive. The latest five completed 1-minute candles determine the slope even when that five-candle window straddles the session boundary. This lets the engine calculate a live angle from PREMARKET history immediately at the REGULAR open instead of displaying a stale prior angle while waiting for 25 REGULAR candles. Other USA sessions retain their own session-history isolation. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
 
 ## Runtime polling
 
@@ -33,9 +33,9 @@ Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5
 
 ## Direction rule
 
-- **BULLISH:** session EMA angle is strictly greater than +2°.
-- **BEARISH:** session EMA angle is strictly less than -2°.
-- **NEUTRAL:** angle is between -2.5° and +2.5°, including both boundaries, or the required same-session completed-candle history is not ready.
+- **BULLISH:** session EMA angle is strictly greater than +2.5°.
+- **BEARISH:** session EMA angle is strictly less than -2.5°.
+- **NEUTRAL:** angle is from -2.5° through +2.5°, including both boundaries, or the required completed-candle history is not ready.
 
 The angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 1-minute candles earlier:
 
@@ -43,12 +43,12 @@ The angle is calculated from the EMA percentage slope between the latest EMA20 a
 
 `angle_degrees = atan(slope_pct / 5) × 180 / pi`
 
-This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The slope lookback is fixed at five completed 1-minute candles in every session. The engine needs at least 25 completed candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction.
+This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The slope lookback is fixed at five completed 1-minute candles in every session. The engine needs at least 25 completed candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction. For USA REGULAR, same-date PREMARKET candles count toward this history and continue into the live REGULAR calculation.
 
 ## Retained display state
 
 - The ETF selected by the latest confirmed BULLISH/BEARISH direction is remembered separately from the live direction. A NEUTRAL reading keeps the previous target visible but does not authorize a new entry or change the trading direction.
-- Current-session direction is calculated only from that session's completed EMA20 candles. When the active session is still warming up, the last valid angle from the previous session may be shown with its source session clearly labeled; it is display-only and is never used to classify or execute the current direction.
+- Current-session direction is calculated from the active session's completed EMA20 candles, with the explicit USA PREMARKET→REGULAR continuation described above. A separately restored prior-session angle may still be shown as display-only fallback when no eligible candle history exists; that cached angle is never used to classify or execute the current direction.
 - The remembered target and display angle survive DAY/PREMARKET transitions, daily risk resets, and process restarts inside the two-day engine-memory window. `/reset` and the full two-day engine reset clear both values.
 
 ## Direction and execution
@@ -91,4 +91,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.20.24** — confirmed in `VERSION = "11.20.24"` in `server.py`.
+**11.20.25** — confirmed in `VERSION = "11.20.25"` in `server.py`.
