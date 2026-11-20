@@ -40,7 +40,7 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.14.04
 # 11.14.04: Fix USA REGULAR auto-order start-time comparison after KST midnight by anchoring to the NY session date.
 # Version: 11.14.03
-# 11.14.03: Count one BUY and one SELL per position transaction; ignore split fills/retries; set MAX_DAILY_TRADES default to 6.
+# 11.14.03: Count one BUY and one SELL per position transaction; ignore split fills/retries; set MAX_DAILY_TRADES default to 10.
 # 11.13.09: Fix manual /sw USA sell routing to use the shared Bid1/Last policy; verify pending sells by KIS order number and refreshed balance before buying; reset stuck SELLING status.
 # Version: 11.13.06
 # 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
@@ -16649,7 +16649,8 @@ def handle_telegram_command(text, chat_id):
             + ("• 미확인 청산 잔량이 있어 신규 BUY 잠금 유지\n" if whipsaw_pending
                else "• 휩소 당일 거래중단 잠금: 해제\n")
             + "• 당일 셧다운/연속손실/누적손실: 초기화\n"
-            + "• 매수: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 허용") + "\n"
+            + "• 신규 자동진입: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 휩소 잠금 해제") + "\n"
+            + "• 자동매매 상태: 기존 설정 유지 — 재개가 필요하면 /auto on\n"
             + f"• 연속 손실: 0 / {max_c}\n"
             + f"• 누적 손실률: 0.00% / {max_p:.2f}%\n"
             + "• 당일 손절·매매 횟수: 0\n"
