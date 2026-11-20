@@ -35,7 +35,10 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('ewm(span=20', calculate)
         self.assertIn('"EMA20_1M_ANGLE_DEG"', calculate)
         self.assertIn('"EMA20_5M_ANGLE_DEG"', calculate)
-        self.assertNotIn("EMA5", calculate)
+        self.assertNotIn("EMA5_VALUE", calculate)
+        self.assertNotIn("EMA10_VALUE", calculate)
+        self.assertNotIn("EMA510_", calculate)
+        self.assertNotIn("EMA520_CROSS_DIRECTION", calculate)
         self.assertNotIn("EMA10", calculate)
         self.assertNotIn("apply_5m_direction_backup(", calculate)
 
@@ -69,7 +72,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("EMA20_ANGLE_CONFIRM", updater)
         self.assertIn("allow_structural_direction=False", self.source)
         self.assertIn(
-            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA520_CROSS")',
+            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA20_1M_5M_CONFIRM")',
             self.source,
         )
 
