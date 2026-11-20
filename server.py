@@ -4807,7 +4807,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                         or is_start_direction_row or is_final_direction_row
                         or is_buy_signal_row
                     ):
-                        return "EMA20_1M"
+                        return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
                     return "BOS_CHOCH_WATCH_5M"
                 if entry_label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M", "SESSION_EMA") and (
                     is_trade_signal_row or is_direction_row
@@ -7872,9 +7872,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     or str(_row.get("session") or "").upper().strip() != current_session
                 )
             )
-            # 100 prior 1-minute bars are enough to seed twenty 5-minute EMA bars.
+            # 125 prior same-session 1-minute bars cover EMA20 + the 3-bar slope lookback
+            # when the selected session interval is 5 minutes (23 complete 5m bars = 115 minutes).
             # A small leftover fragment from an old rollover must not suppress archive recovery.
-            _has_prior_gainz_context = _prior_gainz_context_rows >= 100
+            _has_prior_gainz_context = _prior_gainz_context_rows >= 125
             _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
             _recovery_key = f"{ticker}:{current_date}"
             _last_recovery_ts = float(_recovery_state.get(_recovery_key, 0.0) or 0.0)
@@ -8720,13 +8721,12 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
         signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "SESSION_EMA") or "SESSION_EMA").upper().strip()
         if signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
-        elif signal_source in ("EMA20_1M", "EMA520", "SWING_BOS_5M"):
-            # Always overwrite saved legacy engine labels with the canonical live direction source.
-            engine = "EMA20_1M"
+        elif signal_source in ("EMA520", "SWING_BOS_5M"):
+            engine = "SESSION_EMA"
         else:
-            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "EMA20_1M").upper().strip()
-            if engine != "GAINZALGO_PYTHON":
-                engine = "EMA20_1M"
+            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA").upper().strip()
+            if engine in ("SWING_BOS_5M", "EMA520"):
+                engine = "SESSION_EMA"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -9119,12 +9119,13 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_SLOPE_PCT": slope_pct,
         "SESSION_EMA_VALUE": current_ema,
         "SESSION_EMA_DIRECTION": direction,
+        "SESSION_EMA_ENGINE_NAME": engine_name,
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
         "SESSION_EMA_RAW_MINUTE_BARS": raw_minute_count,
         "EMA20_FINAL_DIRECTION": direction,
-        "EMA20_1M_ANGLE_DEG": angle_degrees,
-        "EMA20_1M_DIRECTION": direction,
+        "EMA20_1M_ANGLE_DEG": angle_degrees if interval_minutes == 1 and ema_period == 20 else None,
+        "EMA20_1M_DIRECTION": direction if interval_minutes == 1 and ema_period == 20 else "NEUTRAL",
         "EMA520_WARMUP_ACTIVE": not data_ready,
         "EMA520_SESSION_DATE": session_date,
         "EMA520_BAR_KEY": bar_key,
@@ -20777,22 +20778,22 @@ def data_thread():
                 if bool(quant_result.get("SESSION_EMA_READY", False))
                 else ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA20_1M"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA20_1M"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+                quant_result["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
-            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = "EMA20_1M"
-            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = "EMA20_1M"
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
-                "EMA20_1M"
+                str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
                 if bool(quant_result.get("SESSION_EMA_READY", False))
                 else ""
             )
             _applied_direction_event_source = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
             if bool(quant_result.get("SESSION_EMA_READY", False)):
-                _direction_event_reason = str(quant_result.get("REASON") or "EMA20_1M")
+                _direction_event_reason = str(quant_result.get("REASON") or "SESSION_EMA")
             else:
                 _direction_event_reason = str(quant_result.get("REASON") or "세션 EMA 워밍업 대기")
             _direction_event_reason = str(
