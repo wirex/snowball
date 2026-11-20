@@ -1392,9 +1392,9 @@ class TestEma520GapFilter(unittest.TestCase):
 
 
 class TestEmaWhipsawGuard(unittest.TestCase):
-    def _flip(self, state, previous, direction, bar_key, **kwargs):
+    def _flip(self, state, previous, direction, bar_key, *, session_date="20261110", **kwargs):
         return update_ema_whipsaw_state(
-            state, "20261110", previous, direction, True, bar_key, 10, **kwargs
+            state, session_date, previous, direction, True, bar_key, 10, **kwargs
         )
 
     def _round_trip(self, state, start_minute, **kwargs):
@@ -1404,49 +1404,67 @@ class TestEmaWhipsawGuard(unittest.TestCase):
         state = self._flip(state, "BULLISH", "BEARISH", first_key, **kwargs)
         return self._flip(state, "BEARISH", "BULLISH", second_key, **kwargs)
 
+    def _round_trip_at(self, state, first_key, second_key, *, session_date="20261110", **kwargs):
+        state = self._flip(
+            state, "BULLISH", "BEARISH", first_key,
+            session_date=session_date, **kwargs,
+        )
+        return self._flip(
+            state, "BEARISH", "BULLISH", second_key,
+            session_date=session_date, **kwargs,
+        )
+
+    def test_default_daily_whipsaw_limit_is_six(self):
+        state = self._round_trip({}, 0)
+        self.assertEqual(state["daily_whipsaw_count"], 1)
+        self.assertEqual(state["daily_whipsaw_limit"], 6)
+        self.assertFalse(state["shutdown"])
+
     def test_one_quick_round_trip_starts_first_stage_ten_minute_wait(self):
-        state = self._round_trip({}, 0, max_daily_trades=10)
+        state = self._round_trip({}, 0, max_daily_trades=6)
         self.assertTrue(state["quick_recovery_seen"])
         self.assertEqual(state["flip_count_10m"], 2)
         self.assertEqual(state["whipsaw_count_10m"], 1)
+        self.assertEqual(state["daily_whipsaw_count"], 1)
         self.assertEqual(state["cooldown_stage"], 1)
         self.assertEqual(state["cooldown_duration_minutes"], 10)
         self.assertGreater(state["cooldown_until_ts"], 0)
         self.assertFalse(state["shutdown"])
 
     def test_first_and_second_consecutive_round_trips_both_wait_ten_minutes(self):
-        state = self._round_trip({}, 0, max_daily_trades=10)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
+        state = self._round_trip({}, 0, max_daily_trades=6)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=6)
         self.assertEqual(state["whipsaw_count_10m"], 2)
+        self.assertEqual(state["daily_whipsaw_count"], 2)
         self.assertEqual(state["cooldown_stage"], 2)
         self.assertEqual(state["cooldown_duration_minutes"], 10)
         self.assertFalse(state["shutdown"])
 
     def test_third_and_fourth_consecutive_round_trips_escalate_exponentially(self):
-        state = self._round_trip({}, 0, max_daily_trades=10)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100904", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100905", max_daily_trades=10)
+        state = self._round_trip({}, 0, max_daily_trades=6)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=6)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100904", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100905", max_daily_trades=6)
         self.assertEqual(state["cooldown_stage"], 3)
         self.assertEqual(state["cooldown_duration_minutes"], 20)
 
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100906", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100907", max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100906", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100907", max_daily_trades=6)
         self.assertEqual(state["cooldown_stage"], 4)
         self.assertEqual(state["cooldown_duration_minutes"], 40)
 
-    def test_a_gap_longer_than_recovery_window_restarts_at_first_stage(self):
-        state = self._round_trip({}, 0, max_daily_trades=10)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100912", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100913", max_daily_trades=10)
+    def test_gap_longer_than_recovery_window_resets_only_consecutive_stage(self):
+        state = self._round_trip({}, 0, max_daily_trades=6)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100912", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100913", max_daily_trades=6)
         self.assertEqual(state["whipsaw_count_10m"], 1)
+        self.assertEqual(state["daily_whipsaw_count"], 2)
         self.assertEqual(state["cooldown_stage"], 1)
         self.assertEqual(state["cooldown_duration_minutes"], 10)
 
-    def test_max_daily_trades_caps_exponential_stage(self):
-        # The configured setting, not a hard-coded three-cycle limit, owns the cap.
+    def test_max_daily_trades_caps_stage_and_also_shuts_down_at_same_daily_count(self):
         state = self._round_trip({}, 0, max_daily_trades=4)
         for minute in (2, 4, 6):
             state = self._flip(
@@ -1459,77 +1477,121 @@ class TestEmaWhipsawGuard(unittest.TestCase):
             )
         self.assertEqual(state["cooldown_stage"], 4)
         self.assertEqual(state["cooldown_duration_minutes"], 40)
+        self.assertEqual(state["daily_whipsaw_count"], 4)
+        self.assertTrue(state["shutdown"])
+        self.assertEqual(state["shutdown_reason"], "DAILY_WHIPSAW_LIMIT:4/4")
 
         state = self._flip(state, "BULLISH", "BEARISH", "202611100908", max_daily_trades=4)
         state = self._flip(state, "BEARISH", "BULLISH", "202611100909", max_daily_trades=4)
         self.assertEqual(state["cooldown_stage"], 4)
         self.assertEqual(state["cooldown_duration_minutes"], 40)
-        self.assertFalse(state["shutdown"])
+        self.assertEqual(state["daily_whipsaw_count"], 5)
+        self.assertTrue(state["shutdown"])
 
-    def test_stable_normalization_after_second_whipsaw_clears_counts_and_restarts_at_stage_one(self):
-        state = self._round_trip({}, 0, max_daily_trades=10)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
+    def test_stable_market_clears_recent_window_but_not_daily_count(self):
+        state = self._round_trip({}, 0, max_daily_trades=6)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=6)
+        self.assertEqual(state["daily_whipsaw_count"], 2)
         self.assertEqual(state["cooldown_stage"], 2)
-        self.assertEqual(state["cooldown_duration_minutes"], 10)
 
-        # No direction change for longer than the recovery window normalizes
-        # the rolling history; expiry is processed on ordinary completed bars.
         state = update_ema_whipsaw_state(
             state, "20261110", "BULLISH", "BULLISH", False,
-            "202611100914", 10, max_daily_trades=10,
+            "202611100914", 10, max_daily_trades=6,
         )
         self.assertEqual(state["consecutive_whipsaw_cycles"], 0)
         self.assertEqual(state["flip_count_10m"], 0)
         self.assertEqual(state["whipsaw_count_10m"], 0)
         self.assertFalse(state["quick_recovery_seen"])
+        self.assertEqual(state["daily_whipsaw_count"], 2)
+        self.assertFalse(state["shutdown"])
 
-        state = self._round_trip(state, 15, max_daily_trades=10)
+        state = self._round_trip(state, 15, max_daily_trades=6)
         self.assertEqual(state["cooldown_stage"], 1)
         self.assertEqual(state["cooldown_duration_minutes"], 10)
+        self.assertEqual(state["daily_whipsaw_count"], 3)
+
+    def test_six_whipsaws_across_separate_stable_periods_shutdown_for_the_day(self):
+        state = {}
+        cycles = [
+            ("202611100900", "202611100901"),
+            ("202611100915", "202611100916"),
+            ("202611100930", "202611100931"),
+            ("202611100945", "202611100946"),
+            ("202611101000", "202611101001"),
+            ("202611101015", "202611101016"),
+        ]
+        for expected_count, (first_key, second_key) in enumerate(cycles, start=1):
+            state = self._round_trip_at(
+                state, first_key, second_key, max_daily_trades=6
+            )
+            self.assertEqual(state["daily_whipsaw_count"], expected_count)
+            if expected_count < 6:
+                self.assertFalse(state["shutdown"])
+        self.assertTrue(state["shutdown"])
+        self.assertEqual(state["shutdown_reason"], "DAILY_WHIPSAW_LIMIT:6/6")
+        self.assertEqual(state["cooldown_stage"], 1)
+
+        # A stable completed bar cannot clear today's latched shutdown.
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BULLISH", "BULLISH", False,
+            "202611101030", 10, max_daily_trades=6,
+        )
+        self.assertTrue(state["shutdown"])
+        self.assertEqual(state["daily_whipsaw_count"], 6)
 
     def test_an_unpaired_flip_expiring_before_the_return_does_not_count(self):
-        state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100911", max_daily_trades=10)
+        state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=6)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100911", max_daily_trades=6)
         self.assertEqual(state["flip_count_10m"], 1)
         self.assertEqual(state["whipsaw_count_10m"], 0)
+        self.assertEqual(state["daily_whipsaw_count"], 0)
         self.assertEqual(state["cooldown_stage"], 0)
         self.assertFalse(state["quick_recovery_seen"])
 
     def test_new_york_whipsaw_window_uses_kst_across_midnight(self):
         state = update_ema_whipsaw_state(
             {}, "20261113", "BULLISH", "BEARISH", True, "202611131059", 10,
-            source_timezone="America/New_York", max_daily_trades=10,
+            source_timezone="America/New_York", max_daily_trades=6,
         )
         state = update_ema_whipsaw_state(
             state, "20261113", "BEARISH", "BULLISH", True, "202611131105", 10,
-            source_timezone="America/New_York", max_daily_trades=10,
+            source_timezone="America/New_York", max_daily_trades=6,
         )
         self.assertTrue(state["quick_recovery_seen"])
+        self.assertEqual(state["daily_whipsaw_count"], 1)
         self.assertEqual(state["recovery_elapsed_minutes"], 6)
         self.assertEqual(state["recent_flip_events"][0]["time_key_kst"], "202611140059")
         self.assertEqual(state["recent_flip_events"][1]["time_key_kst"], "202611140105")
         self.assertEqual(state["cooldown_duration_minutes"], 10)
 
-    def test_session_rollover_clears_guard(self):
+    def test_session_rollover_clears_daily_shutdown_and_counter(self):
         state = {
             "session_date": "20261110",
             "recent_flip_events": [{"bar_key": "202611100900", "from": "BULLISH", "to": "BEARISH"}],
+            "recent_whipsaw_cycles": [],
+            "pending_flip_time_key_kst": "",
+            "daily_whipsaw_count": 6,
+            "daily_whipsaw_limit": 6,
             "shutdown": True,
         }
         reset = update_ema_whipsaw_state(
             state, "20261111", "BEARISH", "BULLISH", False, "202611110900", 10
         )
         self.assertFalse(reset["shutdown"])
+        self.assertEqual(reset["daily_whipsaw_count"], 0)
+        self.assertEqual(reset["daily_whipsaw_limit"], 6)
         self.assertEqual(reset["recent_flip_events"], [])
         self.assertEqual(reset["cooldown_stage"], 0)
         self.assertEqual(reset["cooldown_until_ts"], 0.0)
 
     def test_duplicate_bar_is_not_counted_twice(self):
-        state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
-        replay = self._flip(state, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
-        self.assertEqual(replay["flip_count_10m"], 1)
-        self.assertEqual(replay["whipsaw_count_10m"], 0)
+        state = self._round_trip({}, 0, max_daily_trades=6)
+        replay = self._flip(
+            state, "BULLISH", "BEARISH", "202611100901", max_daily_trades=6
+        )
+        self.assertEqual(replay["daily_whipsaw_count"], 1)
+        self.assertEqual(replay["whipsaw_count_10m"], 1)
 
 class TestBullishDeadCrossWatch(unittest.TestCase):
     def _start(self, **overrides):
