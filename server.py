@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.03
+# Version: 11.20.06
+# 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
+# 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
+# 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
 # 11.20.03: Persist separate 1m EMA and selected-direction latches while the 5m BOS backup holds reversals.
 # 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
 # 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
@@ -475,7 +478,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.03"
+VERSION = "11.20.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -586,7 +589,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -9035,6 +9038,38 @@ def _calculate_ema520_cross_1m(
                 else:
                     ema20_trend_direction = "FLAT"
         min_slope = max(0.0,float(LIVE_CONFIG.get("EMA520_SLOPE_MIN_PCT",0.01) or 0.01))
+        # Display-only normalization: the active rule threshold is always +/-3 degrees.
+        ema20_short_angle_deg = ema_slope_rule_angle_degrees(
+            slope_pct, min_slope, threshold_degrees=3.0
+        )
+        ema20_short_signal_light = ema_angle_signal_light(
+            ema20_short_angle_deg, threshold_degrees=3.0
+        )
+        ema20_trend_angle_deg = (
+            ema_slope_rule_angle_degrees(
+                ema20_trend_slope_pct,
+                ema20_trend_min_slope_pct,
+                threshold_degrees=3.0,
+            )
+            if ema20_trend_slope_pct is not None else None
+        )
+        ema20_trend_angle_threshold_deg = 3.0
+        ema20_trend_signal_light = ema_angle_signal_light(
+            ema20_trend_angle_deg,
+            threshold_degrees=ema20_trend_angle_threshold_deg,
+            enabled=ema20_trend_filter_enabled,
+        )
+        ema20_trend_angle_text = (
+            f"{ema20_trend_angle_deg:+.2f}°"
+            if ema20_trend_angle_deg is not None else "NA"
+        )
+        ema20_short_angle_text = (
+            f"{ema20_short_angle_deg:+.2f}°"
+            if ema20_short_angle_deg is not None else "NA"
+        )
+        ema20_short_angle_light = ema_angle_signal_light(
+            ema20_short_angle_deg, threshold_degrees=3.0
+        )
         fast_distance = max(0.05,float(LIVE_CONFIG.get("EMA520_FAST_DISTANCE_PCT",0.30) or 0.30))
         fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
         confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
@@ -10747,6 +10782,10 @@ def _calculate_ema520_cross_1m(
                 f"recent_flips={adaptive_fast_recent_flip_count} "
                 f"ema20_trend={ema20_trend_direction} "
                 f"ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
+                f"ema20_rule_angle({ema20_trend_lookback})={ema20_trend_angle_text}{ema20_trend_signal_light} "
+                f"angle_threshold=±3.00°(기존 {ema20_trend_min_slope_pct:.3f}%/{ema20_trend_lookback}봉) "
+                f"ema20_short_rule_angle({slope_n})={ema20_short_angle_text}{ema20_short_angle_light} "
+                f"short_threshold=±3.00°(기존 {min_slope:.3f}%/{slope_n}봉) "
                 f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
                 f"usa_bullish_early={'Y' if usa_bullish_early_active else 'N'} "
                 f"usa_bullish_slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} "
@@ -10977,6 +11016,10 @@ def _calculate_ema520_cross_1m(
             "MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
             "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,
             "EMA20_SLOPE_PCT":slope_pct,
+            "EMA20_SLOPE_ANGLE_DEG":ema20_short_angle_deg,
+            "EMA20_TREND_ANGLE_DEG":ema20_trend_angle_deg,
+            "EMA20_TREND_ANGLE_THRESHOLD_DEG":ema20_trend_angle_threshold_deg,
+            "EMA20_TREND_SIGNAL_LIGHT":ema20_trend_signal_light,
             "EMA20_TREND_FILTER_ENABLED":bool(ema20_trend_filter_enabled),
             "EMA20_TREND_LOOKBACK_BARS":int(ema20_trend_lookback),
             "EMA20_TREND_MIN_SLOPE_PCT":float(ema20_trend_min_slope_pct),
