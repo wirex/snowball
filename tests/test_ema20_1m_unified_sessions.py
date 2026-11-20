@@ -32,11 +32,19 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.17")
-        self.assertIn("# Version: 11.20.17", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.18")
+        self.assertIn("# Version: 11.20.18", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.17", self.readme)
+        self.assertIn("Current production direction engine — 11.20.18", self.readme)
         self.assertIn("**11.20.17**", self.readme)
+
+    def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
+        data_thread = self.functions["data_thread"]
+        self.assertIn('USA_DATA_LOOP_INTERVAL_SEC if mode == "USA" else 10.0', self.source)
+        self.assertIn("_latest_completed_1m_bar_cache_key(df_lev, mode)", data_thread)
+        self.assertIn("last_quant_result_cache = dict(quant_result or {})", data_thread)
+        self.assertIn("quant_result = dict(last_quant_result_cache)", data_thread)
+        self.assertIn("if _quant_should_log:", data_thread)
 
     def test_exact_session_ema_period_and_candle_mapping(self):
         calculate = self.functions["_calculate_session_ema_direction"]

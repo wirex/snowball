@@ -41,7 +41,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.20.17")
+        self.assertEqual(version, "11.20.18")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
@@ -50,6 +50,14 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertNotIn("EMA20_3M", readme)
         self.assertNotIn("EMA20_5M", readme)
         self.assertNotIn("EMA30_3M", readme)
+
+    def test_quant_result_is_cached_until_a_new_completed_minute_bar(self):
+        data_thread = self.functions["data_thread"]
+        self.assertIn("_latest_completed_1m_bar_cache_key(df_lev, mode)", data_thread)
+        self.assertIn("_quant_cache_key != last_quant_bar_cache_key", data_thread)
+        self.assertIn("quant_result = dict(last_quant_result_cache)", data_thread)
+        self.assertIn("if _quant_should_log:", data_thread)
+        self.assertIn('"SWING_BOS_5M_NEW_EVENT"', data_thread)
 
     def test_session_specific_ema_is_the_only_direction_authority(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
