@@ -216,15 +216,21 @@ class SessionEMAEngineTests(unittest.TestCase):
 
     def test_neutral_band_does_not_reset_last_confirmed_direction_baseline(self):
         calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("direction != previous_confirmed_direction", calculate)
+        self.assertIn('previous_confirmed_direction = _direction(', calculate)
+        self.assertIn('confirmation_state.get("last_confirmed_direction")', calculate)
         self.assertIn(
             '"SESSION_EMA_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction',
             calculate,
         )
         self.assertIn(
-            '"EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_confirmed_direction',
+            '"EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_direction',
             calculate,
         )
+        self.assertIn('"EMA520_REQUIRED_CONFIRM_BARS": 2', calculate)
+        helper = self.helper_functions["update_ema_direction_confirmation"]
+        self.assertIn('if candidate == "NEUTRAL":', helper)
+        self.assertIn('if pending_count >= required:', helper)
+        self.assertIn('key != last_bar_key', helper)
 
     def test_same_direction_gainz_setup_does_not_bypass_telegram_dedupe(self):
         start = self.source.index("            timing_alert_allowed = (")
