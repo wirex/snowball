@@ -1117,7 +1117,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="",
         )
         self.assertEqual(ema_flip["direction"], "BEARISH")
-        self.assertEqual(ema_flip["applied_event_source"], "EMA20_1M_5M_CONFIRM")
+        self.assertEqual(ema_flip["applied_event_source"], "SESSION_EMA")
 
 
     def test_swing20_structure_event_is_persisted_as_final_direction_source(self):
@@ -1179,7 +1179,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="202611110900",
         )
         self.assertEqual(state["direction"], "BULLISH")
-        self.assertEqual(state["applied_event_source"], "EMA20_1M_5M_CONFIRM")
+        self.assertEqual(state["applied_event_source"], "SESSION_EMA")
         self.assertTrue(state["bos_event_applied"])
     def test_newer_ema_cross_wins_over_older_structure_event(self):
         state = update_final_direction_event_state(
@@ -1196,7 +1196,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="202611110900",
         )
         self.assertEqual(state["direction"], "BULLISH")
-        self.assertEqual(state["applied_event_source"], "EMA20_1M_5M_CONFIRM")
+        self.assertEqual(state["applied_event_source"], "SESSION_EMA")
 
 
     def test_same_direction_bos_is_recorded_as_observation_only(self):
@@ -1309,7 +1309,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
         )
         self.assertEqual(state["direction"], "BULLISH")
         self.assertEqual(state["direction_source"], "EMA_BASELINE")
-        self.assertEqual(state["direction_policy"], "EMA520_ONLY")
+        self.assertEqual(state["direction_policy"], "SESSION_EMA_ONLY")
         self.assertNotEqual(state["last_event_source"], "BOS_CHOCH")
 
     def test_legacy_new_york_event_time_is_migrated_to_kst_before_comparison(self):
