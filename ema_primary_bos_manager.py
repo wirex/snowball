@@ -223,7 +223,7 @@ def resolve_trade_alert_previous_direction(
         else result.get("FINAL_SIGNAL_DIRECTION")
     )
     if (
-        source in ("EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
+        source in ("EMA20_1M_5M_CONFIRM", "EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
         and bool(result.get(
             "EMA520_ACTIONABLE_DIRECTION_CHANGED",
             result.get("EMA520_DIRECTION_CHANGED", False),
@@ -834,6 +834,33 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         or result.get("EMA520_RAW_CROSS_DIRECTION")
         or ""
     ).upper().strip()
+
+    # New production engine: report the two EMA20 angles and the actual
+    # 1m-primary / 5m-confirmation status. Do not fall through to legacy EMA5
+    # crossover or swing-structure narratives.
+    if bool(result.get("EMA20_1M_5M_CONFIRM_ENABLED", False)):
+        one_angle = _number("EMA20_1M_ANGLE_DEG")
+        five_angle = _number("EMA20_5M_ANGLE_DEG")
+        one_direction = _direction(result.get("EMA20_1M_DIRECTION"))
+        five_direction = _direction(result.get("EMA20_5M_DIRECTION"))
+        confirmation = str(result.get("EMA20_CONFIRM_STATUS") or "WAIT").upper()
+        final_direction = _direction(result.get("EMA20_FINAL_DIRECTION") or direction)
+        angle_text = lambda value: "미확인" if value is None else f"{value:+.2f}°"
+        if status_only:
+            lines.append("• 방향 상태: 저장된 EMA20 1분/5분 확인 엔진 상태 복원 (신규 주문 신호 아님)")
+        lines.append(
+            f"• 1분봉 EMA20 각도: {angle_text(one_angle)} ({one_direction}) "
+            "| -3° 이하/ +3° 이상이 아닌 구간은 NEUTRAL"
+        )
+        lines.append(
+            f"• 5분봉 EMA20 각도: {angle_text(five_angle)} ({five_direction})"
+        )
+        if confirmation == "CONFIRMED" and final_direction in _DIRECTIONS:
+            word = "상승" if final_direction == "BULLISH" else "하락"
+            lines.append(f"• 방향 확정: 1분봉 주 방향과 5분봉 확인 일치 → {word} ({final_direction})")
+        else:
+            lines.append(f"• 방향 미확정: 5분봉 확인 상태={confirmation} → 신규 방향 매매 보류")
+        return lines
 
     if status_only:
         lines.append("• 방향 상태: 저장된 EMA5/EMA20 1분봉 최종 방향 복원 (신규 주문 신호 아님)")
@@ -2224,7 +2251,7 @@ def update_final_direction_event_state(
     bos_confirm_bar_key: object = "",
     source_timezone: object = "Asia/Seoul",
     allow_structural_direction: bool = False,
-    direction_event_source: object = "EMA520_CROSS",
+    direction_event_source: object = "EMA20_1M_5M_CONFIRM",
 ) -> dict:
     """Persist the selected 1m direction event; keep 5m BOS/CHoCH observation-only by default."""
     current = dict(state) if isinstance(state, dict) else {}
@@ -2232,7 +2259,7 @@ def update_final_direction_event_state(
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
     event_source = str(direction_event_source or "EMA520_CROSS").upper().strip()
-    direction_event_sources = {"EMA520_CROSS", event_source}
+    direction_event_sources = {"EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
     bos = _direction(bos_direction)
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
@@ -2300,10 +2327,10 @@ def update_final_direction_event_state(
             current["direction_source"] = "EMA_BASELINE"
             current["last_event_direction"] = baseline
         current["last_event_source"] = (
-            "EMA520_CROSS" if current.get("last_ema_event_key") else "EMA_BASELINE"
+            "EMA20_1M_5M_CONFIRM" if current.get("last_ema_event_key") else "EMA_BASELINE"
         )
         current["last_event_type"] = (
-            "EMA_CROSS" if current.get("last_ema_event_key") else "BASELINE"
+            "EMA20_ANGLE_CONFIRM" if current.get("last_ema_event_key") else "BASELINE"
         )
         current["last_event_key"] = str(current.get("last_ema_event_key") or "")
         current["last_event_time_key"] = str(
@@ -2316,7 +2343,7 @@ def update_final_direction_event_state(
     current["direction_policy"] = (
         "EMA520_BOS_CHOCH_EVENT_ORDER"
         if allow_structural_direction else (
-            "SWING20_STRUCTURE_20_ONLY"
+            "EMA20_1M_5M_CONFIRM_ONLY"
             if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30") else "EMA520_ONLY"
         )
     )
