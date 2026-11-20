@@ -8967,9 +8967,12 @@ def _calculate_session_ema_direction(
                     .tz_localize(None)
                 )
                 work["_ts"] = ts_kst
+                day_minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
+                day_start_minute = 10 * 60
+                day_end_minute = day_end_hour * 60
                 work = work.loc[
-                    (work["_ts"] >= day_start)
-                    & (work["_ts"] < day_end)
+                    (day_minute_of_day >= day_start_minute)
+                    & (day_minute_of_day < day_end_minute)
                 ].copy()
             else:
                 # PRE / REGULAR / AFTER minute keys are NY-local.
@@ -9127,6 +9130,7 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_SLOPE_PCT": slope_pct,
         "SESSION_EMA_VALUE": current_ema,
         "SESSION_EMA_DIRECTION": direction,
+        "SESSION_EMA_FINAL_DIRECTION": direction,
         "SESSION_EMA_ENGINE_NAME": engine_name,
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
@@ -20751,7 +20755,7 @@ def data_thread():
                 if isinstance(_final_direction_event_state, dict) else {}
             )
             _ema_final_direction = normalize_bos_direction(
-                quant_result.get("EMA20_FINAL_DIRECTION")
+                quant_result.get("SESSION_EMA_DIRECTION")
                 or quant_result.get("FINAL_SIGNAL_DIRECTION")
             )
             if _ema_final_direction not in ("BULLISH", "BEARISH"):
