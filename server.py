@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.20
+# Version: 11.20.21
+# 11.20.21: Send session END and START notices in separate Telegram messages with per-message retry tracking.
 # 11.20.20: Add direction target symbol and event-time KIS quote to TRADING sheet columns D/E.
 # 11.20.19: Use a shared +/-2-degree EMA20 direction band across all sessions and matching signal lights.
 # 11.20.18: Cache SESSION_EMA Quant results until a new completed 1-minute bar; preserve 2s live monitoring and suppress duplicate QUANT logs.
@@ -484,7 +485,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.20"
+VERSION = "11.20.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1392,14 +1393,14 @@ def _usa_session_time_range_label(session) -> str:
 
 
 def notify_market_session_boundaries():
-    """KOR/USA 세션을 감지하되, 명시적 단일 시장 모드에서는 반대 시장 알림을 억제한다."""
+    """Send each session END/START notice as its own Telegram message."""
     try:
         LIVE_CONFIG["_SESSION_BOUNDARY_TELEGRAM_V2"] = True
         now_kst = _as_kst_datetime()
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         now_kst_hm = now_kst.strftime("%H%M")
 
-        # KOR 정규장: 국내 거래일의 09:00~15:30 KST.
+        # KOR regular session: 09:00~15:30 KST on Korean trading days.
         kor_open, _kor_reason = is_trading_day(mode="KOR")
         kor_session = (
             "REGULAR"
@@ -1415,7 +1416,7 @@ def notify_market_session_boundaries():
             "date": kor_date,
         }
 
-        # USA 세션은 KIS DAY(한국 거래일)와 NY 기준 세션을 기존 판정 함수로 통일한다.
+        # USA sessions use the shared KIS DAY / New York session classifier.
         usa_session = get_usa_session(now_kst)
         if usa_session != "CLOSED":
             usa_open, _usa_reason = is_trading_day(mode="USA")
@@ -1430,8 +1431,6 @@ def notify_market_session_boundaries():
             "GAP": "USA GAP 거래 공백",
             "CLOSED": "USA 장외/휴장",
         }
-        # 11.06.05: DAY notice date is the same USA trade date as its preceding
-        # PREMARKET/REGULAR/AFTER cycle, not the next KST calendar date.
         usa_date = _usa_trade_date_for_session(now_ny, usa_session)
         usa_snapshot = {
             "session": usa_session,
@@ -1446,9 +1445,7 @@ def notify_market_session_boundaries():
 
         snapshots = {"KOR": kor_snapshot, "USA": usa_snapshot}
 
-        # 11.13.05: Explicit USA-only selection must not emit unrelated KOR
-        # session START/END notices. AUTO remains dual-market aware and still
-        # reports KOR when AUTO actually selects the Korean market.
+        # Explicit single-market modes suppress notices from the other market.
         manual_mode = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").upper().strip()
         configured_mode = str(
             LIVE_CONFIG.get("RAW_CURRENT_MODE")
@@ -1468,16 +1465,18 @@ def notify_market_session_boundaries():
         attempts = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_ATTEMPTS")
         if not isinstance(attempts, dict):
             attempts = {}
+        partial_transitions = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_PARTIALS")
+        if not isinstance(partial_transitions, dict):
+            partial_transitions = {}
 
         clock_line = (
             f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST"
         )
+
         for market in ("KOR", "USA"):
             current = snapshots[market]
 
-            # Advance the hidden observer state for the non-selected market
-            # without sending/logging START/END notices. This prevents stale
-            # boundaries from being replayed if the selected mode later changes.
+            # Advance the hidden observer state for the non-selected market.
             if (
                 (market == "KOR" and suppress_kor_session_notice)
                 or (market == "USA" and suppress_usa_session_notice)
@@ -1489,8 +1488,7 @@ def notify_market_session_boundaries():
             current_session = str(current.get("session") or "CLOSED").upper()
             current_key = str(current.get("session_key") or "")
 
-            # 11.06.05: Migrate a running legacy DAY notice key from KST date
-            # to the active USA trade date without sending a false END/START pair.
+            # Migrate a running legacy DAY notice key without false END/START messages.
             if (
                 market == "USA"
                 and current_session == "DAY"
@@ -1505,21 +1503,23 @@ def notify_market_session_boundaries():
                     previous["session_key"] = f"USA:{_expected_day_date}:DAY"
                     notice_state[market] = previous
 
-            # 프로세스 시작 시 이미 열린 세션은 START로 오인하지 않고 ACTIVE로 표시한다.
+            # If the server starts inside a session, send one ACTIVE message.
             if previous is None:
                 if current_session == "CLOSED":
                     notice_state[market] = current
                     continue
-                attempt_key = f"{market}:BOOT:{current_key}"
-                first_line = (
-                    f"🔵 [{market}] [SESSION] ACTIVE — "
-                    f"{current.get('label')} 진행 중 (서버 시작 시 감지)"
-                )
-                msg = (
-                    f"{first_line}\n"
-                    f"• 세션 시간: {current.get('range')}\n"
-                    f"{clock_line}"
-                )
+                transition_key = f"{market}:BOOT:{current_key}"
+                message_parts = [
+                    (
+                        "ACTIVE",
+                        "\n".join([
+                            f"🔵 [{market}] [SESSION] ACTIVE — "
+                            f"{current.get('label')} 진행 중 (서버 시작 시 감지)",
+                            f"• 세션 시간: {current.get('range')}",
+                            clock_line,
+                        ]),
+                    )
+                ]
             else:
                 previous_session = str(previous.get("session") or "CLOSED").upper()
                 previous_key = str(previous.get("session_key") or "")
@@ -1529,64 +1529,103 @@ def notify_market_session_boundaries():
                     notice_state[market] = current
                     continue
 
-                lines = []
-                # 이전 세션 종료를 새 세션 시작과 분리해서 명확히 표기한다.
+                transition_key = f"{market}:{previous_key}->{current_key}"
+                message_parts = []
+
+                # END and START are intentionally separate Telegram messages.
                 if previous_session != "CLOSED":
-                    lines.extend([
-                        f"🔵 [{market}] [SESSION] END — "
-                        f"{previous.get('label') or previous_session} 종료",
-                        f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
-                    ])
+                    message_parts.append((
+                        "END",
+                        "\n".join([
+                            f"🔵 [{market}] [SESSION] END — "
+                            f"{previous.get('label') or previous_session} 종료",
+                            f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
+                            clock_line,
+                        ]),
+                    ))
+
                 if current_session != "CLOSED":
-                    lines.extend([
+                    start_lines = [
                         f"🔵 [{market}] [SESSION] START — "
                         f"{current.get('label') or current_session} 시작",
                         f"• 세션 시간: {current.get('range') or '시간 정보 없음'}",
-                    ])
+                    ]
                     if market == "USA" and current_session == "PREMARKET":
-                        lines.append(f"• Snowball 버전: {VERSION}")
-                if not lines:
+                        start_lines.append(f"• Snowball 버전: {VERSION}")
+                    start_lines.append(clock_line)
+                    message_parts.append(("START", "\n".join(start_lines)))
+
+                if not message_parts:
                     notice_state[market] = current
                     continue
-                lines.append(clock_line)
-                msg = "\n".join(lines)
-                attempt_key = f"{market}:{previous_key}->{current_key}"
 
-            # Telegram 오류 시 30초 간격으로만 재시도해 루프/알림 폭주를 막는다.
-            last_attempt = float(attempts.get(attempt_key, 0) or 0)
-            now_ts = time.time()
-            if now_ts - last_attempt < 30.0:
-                continue
-            attempts[attempt_key] = now_ts
+            expected_parts = {part_id for part_id, _message in message_parts}
+            sent_parts = set(partial_transitions.get(transition_key) or [])
 
-            try:
-                sent = bool(send_telegram_message(msg))
-            except Exception as _telegram_session_error:
-                sent = False
-                log_to_file(
-                    f"⚠️ [SESSION NOTICE] {market} Telegram 예외: "
-                    f"{type(_telegram_session_error).__name__}: {_telegram_session_error}"
-                )
+            # Track delivery per message. When one side succeeds and the other
+            # fails, retry only the failed side after 30 seconds.
+            for part_id, message in message_parts:
+                if part_id in sent_parts:
+                    continue
 
-            if sent:
-                log_to_all(COL_SUMM, msg)
+                part_attempt_key = f"{transition_key}:{part_id}"
+                last_attempt = float(attempts.get(part_attempt_key, 0) or 0)
+                now_ts = time.time()
+                if now_ts - last_attempt < 30.0:
+                    continue
+                attempts[part_attempt_key] = now_ts
+
+                try:
+                    sent = bool(send_telegram_message(message))
+                except Exception as _telegram_session_error:
+                    sent = False
+                    log_to_file(
+                        f"⚠️ [SESSION NOTICE] {market} {part_id} Telegram 예외: "
+                        f"{type(_telegram_session_error).__name__}: {_telegram_session_error}"
+                    )
+
+                if sent:
+                    sent_parts.add(part_id)
+                    partial_transitions[transition_key] = sorted(sent_parts)
+                    LIVE_CONFIG["_MARKET_SESSION_NOTICE_PARTIALS"] = partial_transitions
+                    attempts.pop(part_attempt_key, None)
+                    try:
+                        # Log each lifecycle message independently as well.
+                        log_to_all(COL_SUMM, message)
+                    except Exception as _session_sheet_error:
+                        log_to_file(
+                            f"⚠️ [SESSION NOTICE] {market} {part_id} 시트 기록 실패: "
+                            f"{type(_session_sheet_error).__name__}: {_session_sheet_error}"
+                        )
+                    log_to_file(
+                        f"✅ [SESSION NOTICE] {market} {part_id} Telegram 전송 성공 "
+                        f"| session={current_session} key={current_key}"
+                    )
+                else:
+                    log_event_keepalive(
+                        f"SESSION_NOTICE_RETRY_{market}_{part_id}",
+                        f"⚠️ [SESSION NOTICE] {market} {part_id} 전송 실패 — 30초 후 해당 메시지만 재시도",
+                        interval_sec=30,
+                    )
+
+            if expected_parts.issubset(sent_parts):
                 notice_state[market] = current
-                attempts.pop(attempt_key, None)
+                partial_transitions.pop(transition_key, None)
+                for part_id in expected_parts:
+                    attempts.pop(f"{transition_key}:{part_id}", None)
                 if market == "KOR" and current_session == "REGULAR":
                     LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
                 log_to_file(
-                    f"✅ [SESSION NOTICE] {market} Telegram 전송 성공 "
+                    f"✅ [SESSION NOTICE] {market} 세션 경계 알림 완료 "
+                    f"| parts={','.join(sorted(expected_parts))} "
                     f"| session={current_session} key={current_key}"
                 )
             else:
-                log_event_keepalive(
-                    f"SESSION_NOTICE_RETRY_{market}",
-                    f"⚠️ [SESSION NOTICE] {market} START/END 전송 실패 — 30초 후 재시도",
-                    interval_sec=30,
-                )
+                partial_transitions[transition_key] = sorted(sent_parts)
 
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_STATE"] = notice_state
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_ATTEMPTS"] = attempts
+        LIVE_CONFIG["_MARKET_SESSION_NOTICE_PARTIALS"] = partial_transitions
 
     except Exception as e:
         log_event_keepalive(
@@ -1594,6 +1633,7 @@ def notify_market_session_boundaries():
             f"⚠️ [SESSION NOTICE] 경계 감지 실패: {type(e).__name__}: {e}",
             interval_sec=60,
         )
+
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:

@@ -1,0 +1,105 @@
+import ast
+import unittest
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "server.py"
+
+
+class FakeClock:
+    def __init__(self, value):
+        self.value = value
+    def time(self):
+        return self.value
+
+
+class SessionNoticeSeparationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source = SERVER.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "notify_market_session_boundaries"
+        )
+        cls.function_source = ast.get_source_segment(source, function)
+
+    def _namespace(self, send_results):
+        sent = []
+        sheet_rows = []
+        keepalive = []
+        now = datetime(2026, 11, 20, 18, 0, 1, tzinfo=ZoneInfo("Asia/Seoul"))
+        previous = {
+            "session": "DAY",
+            "session_key": "USA:2026-11-20:DAY",
+            "label": "USA DAY 주간거래",
+            "range": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
+            "date": "2026-11-20",
+        }
+        live = {
+            "MANUAL_MODE_OVERRIDE": "USA",
+            "RAW_CURRENT_MODE": "USA",
+            "MarketType": "USA",
+            "_MARKET_SESSION_NOTICE_STATE": {"USA": previous},
+        }
+        clock = FakeClock(1000.0)
+        def send(message):
+            sent.append(message)
+            return send_results.pop(0) if send_results else True
+        namespace = {
+            "LIVE_CONFIG": live,
+            "_as_kst_datetime": lambda: now,
+            "ZoneInfo": ZoneInfo,
+            "is_trading_day": lambda **kwargs: (True, "OPEN"),
+            "get_usa_session": lambda _now=None: "PREMARKET",
+            "_usa_trade_date_for_session": lambda _now, _session: "2026-11-20",
+            "_usa_session_time_range_label": lambda _session: "NY 04:00~09:30 / KST 18:00~23:30 (표준시)",
+            "VERSION": "11.20.21",
+            "time": clock,
+            "send_telegram_message": send,
+            "log_to_all": lambda _col, message: sheet_rows.append(message),
+            "log_to_file": lambda _message: None,
+            "log_event_keepalive": lambda *args, **kwargs: keepalive.append(args),
+            "COL_SUMM": 14,
+        }
+        exec(compile(self.function_source, "server.py", "exec"), namespace)
+        return namespace, sent, sheet_rows, clock, live
+
+    def test_day_end_and_premarket_start_are_two_separate_messages(self):
+        namespace, sent, sheet_rows, _clock, _live = self._namespace([True, True])
+        namespace["notify_market_session_boundaries"]()
+        self.assertEqual(len(sent), 2)
+        self.assertIn("[SESSION] END", sent[0])
+        self.assertNotIn("[SESSION] START", sent[0])
+        self.assertIn("[SESSION] START", sent[1])
+        self.assertNotIn("[SESSION] END", sent[1])
+        self.assertIn("Snowball 버전: 11.20.21", sent[1])
+        self.assertIn("감지 시각:", sent[0])
+        self.assertIn("감지 시각:", sent[1])
+        self.assertEqual(sheet_rows, sent)
+
+    def test_retry_only_resends_the_message_that_failed(self):
+        namespace, sent, _sheet_rows, clock, live = self._namespace([True, False])
+        namespace["notify_market_session_boundaries"]()
+        self.assertEqual(len(sent), 2)
+        self.assertIn("[SESSION] END", sent[0])
+        self.assertIn("[SESSION] START", sent[1])
+        partials = live["_MARKET_SESSION_NOTICE_PARTIALS"]
+        transition_key = next(iter(partials))
+        self.assertEqual(partials[transition_key], ["END"])
+        clock.value = 1031.0
+        sent.clear()
+        namespace["notify_market_session_boundaries"]()
+        self.assertEqual(len(sent), 1)
+        self.assertIn("[SESSION] START", sent[0])
+        self.assertNotIn("[SESSION] END", sent[0])
+        self.assertNotIn(transition_key, live["_MARKET_SESSION_NOTICE_PARTIALS"])
+        self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
+
+
+if __name__ == "__main__":
+    unittest.main()
