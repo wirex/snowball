@@ -24,26 +24,24 @@ from ema_primary_bos_manager import (
 
 
 class TestEmaSlopeAngleDisplay(unittest.TestCase):
-    def test_existing_slope_threshold_maps_exactly_to_three_degrees(self):
-        self.assertAlmostEqual(
-            ema_slope_rule_angle_degrees(0.02, 0.02), 3.0
+    def test_angle_is_percentage_change_per_candle_not_threshold_ratio(self):
+        angle = ema_slope_rule_angle_degrees(
+            0.15712, 0.01, lookback_bars=3
         )
-        self.assertAlmostEqual(
-            ema_slope_rule_angle_degrees(-0.05, 0.05), -3.0
-        )
+        self.assertAlmostEqual(angle, 3.0, places=2)
 
-    def test_angle_strength_scales_around_existing_threshold(self):
-        below = ema_slope_rule_angle_degrees(0.01, 0.02)
-        above = ema_slope_rule_angle_degrees(0.04, 0.02)
-        self.assertGreater(below, 0.0)
-        self.assertLess(below, 3.0)
-        self.assertGreater(above, 3.0)
+    def test_stronger_slope_produces_reasonable_angle_not_50_degrees(self):
+        angle = ema_slope_rule_angle_degrees(
+            0.39, 0.01, lookback_bars=3
+        )
+        self.assertAlmostEqual(angle, math.degrees(math.atan(0.13)), places=8)
+        self.assertLess(angle, 8.0)
+        self.assertGreater(angle, 7.0)
 
     def test_angle_handles_flat_missing_and_invalid_values(self):
         self.assertAlmostEqual(ema_slope_rule_angle_degrees(0.0, 0.02), 0.0)
         self.assertIsNone(ema_slope_rule_angle_degrees(None, 0.02))
         self.assertIsNone(ema_slope_rule_angle_degrees("bad", 0.02))
-        self.assertIsNone(ema_slope_rule_angle_degrees(0.1, 0.0))
 
     def test_signal_light_uses_plus_minus_three_degree_rule(self):
         self.assertEqual(ema_angle_signal_light(3.0), "🟢")
@@ -55,7 +53,6 @@ class TestEmaSlopeAngleDisplay(unittest.TestCase):
         self.assertEqual(ema_angle_signal_light(0.0), "🟡")
         self.assertEqual(ema_angle_signal_light(None), "🟡")
         self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
-
 
 
 
