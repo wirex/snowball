@@ -69,8 +69,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"', self.source)
         self.assertIn("usa_session_from_kst", self.source)
         self.assertIn("def usa_session_from_kst(now_kst: datetime)", self.time_source)
-        self.assertIn('day_end = "1700" if bool(current_ny.dst()) else "1800"', self.source)
-        self.assertIn('if "1000" <= kst_hm < day_end', self.source)
+        self.assertIn('day_end = "1700" if bool(current_ny.dst()) else "1800"', self.time_source)
+        self.assertIn('if "1000" <= kst_hm < day_end', self.time_source)
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
