@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.16
+## Current production direction engine — 11.20.17
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -40,6 +40,17 @@ The verified single-position executor remains in place. On a confirmed direction
 
 BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
 
+## Whipsaw protection and reset
+
+A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BEARISH → BULLISH or BEARISH → BULLISH → BEARISH round-trip within the 10-minute recovery window.
+
+- Every completed whipsaw sends a Telegram alert with the daily count, remaining allowance, and current cooldown.
+- Consecutive completed whipsaws retain the exponential BUY cooldown. A stable interval longer than the recovery window resets only the consecutive cooldown stage; it does not erase the day's accumulated whipsaw count.
+- The daily whipsaw limit uses `MAX_DAILY_TRADES`, whose source default is **6**. A value explicitly set in Google Sheets overrides the source default.
+- When the daily count reaches the configured limit, new automatic entries are stopped for the rest of that market trading date. Existing-position SELL, stop-loss, and risk exits remain available. `/auto on` alone does not clear this daily lock.
+- Use only `/reset` to reset both KOR and USA daily risk, signal, and whipsaw states. Market-specific `/reset KOR` and `/reset USA` options are no longer supported. After resetting, use `/auto on` when ready to resume automatic trading.
+- If emergency liquidation has an unverified remaining position, `/reset` preserves the protective BUY lock until that balance is verified.
+
 ## Google Sheets and Telegram
 
 - New direction rows use the single canonical setting `EMA20_1M` in every session. Historical rows are not silently rewritten.
@@ -57,4 +68,4 @@ BOS/CHoCH do not select or confirm the direction. The separate risk-only exit pa
 
 ## Current version
 
-**11.20.16** — confirmed in `VERSION = "11.20.16"` in `server.py`.
+**11.20.17** — confirmed in `VERSION = "11.20.17"` in `server.py`.
