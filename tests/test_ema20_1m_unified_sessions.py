@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.14")
-        self.assertIn("# Version: 11.20.14", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.15")
+        self.assertIn("# Version: 11.20.15", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.14", self.readme)
-        self.assertIn("**11.20.14**", self.readme)
+        self.assertIn("Current production direction engine — 11.20.15", self.readme)
+        self.assertIn("**11.20.15**", self.readme)
 
     def test_exact_session_ema_period_and_candle_mapping(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -54,9 +54,9 @@ class SessionEMAEngineTests(unittest.TestCase):
             {
                 ("KOR", "REGULAR"): (20, 1),
                 ("USA", "REGULAR"): (20, 1),
-                ("USA", "AFTER"): (20, 3),
-                ("USA", "DAY"): (20, 5),
-                ("USA", "PREMARKET"): (30, 3),
+                ("USA", "AFTER"): (20, 1),
+                ("USA", "DAY"): (20, 1),
+                ("USA", "PREMARKET"): (20, 1),
             },
         )
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
@@ -175,6 +175,26 @@ class SessionEMAEngineTests(unittest.TestCase):
         )
         self.assertIn('interval_minutes=max(', self.source)
 
+
+    def test_neutral_band_does_not_reset_last_confirmed_direction_baseline(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn("direction != previous_confirmed_direction", calculate)
+        self.assertIn(
+            '"SESSION_EMA_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction',
+            calculate,
+        )
+        self.assertIn(
+            '"EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_confirmed_direction',
+            calculate,
+        )
+
+    def test_same_direction_gainz_setup_does_not_bypass_telegram_dedupe(self):
+        start = self.source.index("            timing_alert_allowed = (")
+        end = self.source.index("\n\n            # 11.10.17", start)
+        timing_gate = self.source[start:end]
+        self.assertIn("not timing_same_direction and real_flip", timing_gate)
+        self.assertIn("and _gainz_new_signal_event", timing_gate)
+        self.assertNotIn("or _gainz_new_signal_event", timing_gate)
 
 if __name__ == "__main__":
     unittest.main()

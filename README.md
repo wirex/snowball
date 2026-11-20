@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.14
+## Current production direction engine — 11.20.15
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -10,11 +10,11 @@ The direction engine uses exactly one EMA and one candle interval for the active
 |---|---|---:|---:|
 | KOR | Regular | EMA20 | 1 minute |
 | USA | Regular | EMA20 | 1 minute |
-| USA | After-market | EMA20 | 3 minutes |
-| USA | DAY market | EMA20 | 5 minutes |
-| USA | Premarket | EMA30 | 3 minutes |
+| USA | After-market | EMA20 | 1 minute |
+| USA | DAY market | EMA20 | 1 minute |
+| USA | Premarket | EMA20 | 1 minute |
 
-The selected session's own completed candles are used. Previous completed candles from the same session type may seed the EMA; candles from other session types are excluded. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
+Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5-minute EMA is used for direction, and no other timeframe confirms or delays the signal. The selected session's own completed candles are used. Previous completed candles from the same session type may seed the EMA; candles from other session types are excluded. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
 
 ## Direction rule
 
@@ -42,7 +42,7 @@ BOS/CHoCH do not select or confirm the direction. The separate risk-only exit pa
 
 ## Google Sheets and Telegram
 
-- The Sheets direction algorithm identifies the active setting: `EMA20_1M`, `EMA20_3M`, `EMA20_5M`, or `EMA30_3M`.
+- New direction rows use the single canonical setting `EMA20_1M` in every session. Historical rows are not silently rewritten.
 - Normal direction messages publish only the final direction state.
 - Verified order requests, fills, and order lifecycle rows remain `ORDER_EXECUTION`.
 - The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.MARKET_TYPE` remains the market selector.
@@ -57,4 +57,4 @@ BOS/CHoCH do not select or confirm the direction. The separate risk-only exit pa
 
 ## Current version
 
-**11.20.14** — confirmed in `VERSION = "11.20.14"` in `server.py`.
+**11.20.15** — confirmed in `VERSION = "11.20.15"` in `server.py`.
