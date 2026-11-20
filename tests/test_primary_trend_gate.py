@@ -41,13 +41,15 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.20.14")
+        self.assertEqual(version, "11.20.15")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
         self.assertIn(f"**{version}**", readme)
-        for label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M"):
-            self.assertIn(label, readme)
+        self.assertIn("EMA20_1M", readme)
+        self.assertNotIn("EMA20_3M", readme)
+        self.assertNotIn("EMA20_5M", readme)
+        self.assertNotIn("EMA30_3M", readme)
 
     def test_session_specific_ema_is_the_only_direction_authority(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
@@ -59,9 +61,9 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
         self.assertIn('("KOR", "REGULAR"): (20, 1)', calculate)
         self.assertIn('("USA", "REGULAR"): (20, 1)', calculate)
-        self.assertIn('("USA", "AFTER"): (20, 3)', calculate)
-        self.assertIn('("USA", "DAY"): (20, 5)', calculate)
-        self.assertIn('("USA", "PREMARKET"): (30, 3)', calculate)
+        self.assertIn('("USA", "AFTER"): (20, 1)', calculate)
+        self.assertIn('("USA", "DAY"): (20, 1)', calculate)
+        self.assertIn('("USA", "PREMARKET"): (20, 1)', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG": angle_degrees', calculate)
         self.assertIn("span=ema_period", calculate)
 
@@ -93,11 +95,13 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
 
-    def test_neutral_is_persisted_and_reentry_from_neutral_is_a_new_event(self):
+    def test_neutral_is_persisted_without_resetting_last_confirmed_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn('state["direction"] = direction', calculate)
         self.assertIn('state["last_confirmed_direction"] = direction', calculate)
-        self.assertIn("changed = bool(direction != previous_direction)", calculate)
+        self.assertIn('direction in ("BULLISH", "BEARISH")', calculate)
+        self.assertIn("direction != previous_confirmed_direction", calculate)
+        self.assertIn('"SESSION_EMA_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction', calculate)
         self.assertIn("if changed and direction in (", calculate)
         self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH"))', calculate)
 
