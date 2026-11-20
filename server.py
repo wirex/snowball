@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.20.03
+# 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
 # 11.20.03: Persist separate 1m EMA and selected-direction latches while the 5m BOS backup holds reversals.
 # 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
 # 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
@@ -475,7 +476,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.03"
+VERSION = "11.20.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
