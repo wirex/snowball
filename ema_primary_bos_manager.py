@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from math import atan, ceil, degrees, isfinite, sqrt
+from math import atan, ceil, degrees, isfinite, radians, sqrt, tan
 from zoneinfo import ZoneInfo
 
 
@@ -18,21 +18,56 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
-def ema_slope_angle_degrees(slope_pct: object, lookback_bars: object = 1) -> float | None:
-    """Convert cumulative relative slope percent into zoom-independent degrees per bar.
+def ema_slope_rule_angle_degrees(
+    slope_pct: object,
+    threshold_pct: object,
+    threshold_degrees: float = 3.0,
+) -> float | None:
+    """Map the existing slope rule to a readable, normalized angle scale.
 
-    slope_pct is the percentage change across the complete lookback window.
-    Dividing by completed bars gives the normalized per-bar slope; atan converts
-    that value to an angle. This is not a screen-pixel/chart-zoom angle.
+    The market's existing percentage threshold maps exactly to +/-3 degrees.
+    Values above/below that threshold scale smoothly through atan. This is a
+    rule-display angle, not a geometric angle measured from chart pixels.
     """
     try:
         slope_value = float(slope_pct)
-        bars = max(1, int(lookback_bars or 1))
-        if not isfinite(slope_value):
+        threshold_value = abs(float(threshold_pct))
+        angle_limit = abs(float(threshold_degrees))
+        if (
+            not isfinite(slope_value)
+            or not isfinite(threshold_value)
+            or not isfinite(angle_limit)
+            or threshold_value <= 0.0
+            or angle_limit <= 0.0
+            or angle_limit >= 90.0
+        ):
             return None
-        return degrees(atan(slope_value / bars))
+        normalized_slope = (slope_value / threshold_value) * tan(radians(angle_limit))
+        return degrees(atan(normalized_slope))
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def ema_angle_signal_light(
+    angle_degrees: object,
+    threshold_degrees: float = 3.0,
+    enabled: bool = True,
+) -> str:
+    """Color normalized angles against their rule-calibrated degree threshold."""
+    if not enabled:
+        return "⚪"
+    try:
+        angle = float(angle_degrees)
+        threshold = abs(float(threshold_degrees))
+        if not isfinite(angle) or not isfinite(threshold) or threshold <= 0.0:
+            return "🟡"
+        if angle >= threshold:
+            return "🟢"
+        if angle <= -threshold:
+            return "🔴"
+        return "🟡"
+    except (TypeError, ValueError, OverflowError):
+        return "🟡"
 
 
 def ema_trend_signal_light(direction: object) -> str:
