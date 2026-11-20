@@ -519,7 +519,7 @@ from telegram_direction_light import (
 )
 from telegram_html import escape_telegram_html
 
-# 11.11.15: Completed 1m EMA5/EMA20 owns final direction; 5m BOS/CHoCH is management-only.
+# 11.20.09: Completed 1m EMA20 angle selects direction; completed 5m EMA20 confirms it. 5m BOS/CHoCH is risk-only.
 MAIN_SIGNAL_SOURCE = "EMA20"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
@@ -6688,10 +6688,8 @@ def save_engine_state(preserve_last_direction=True):
             if (
                 effective_direction == "NEUTRAL"
                 and preserve_last_direction
-                and (
-                    MAIN_SIGNAL_SOURCE == "EMA20"
-                    or not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
-                )
+                and MAIN_SIGNAL_SOURCE != "EMA20"
+                and not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
                 and previous_state_within_reset_window
                 and previous_direction in ("BULLISH", "BEARISH")
             ):
@@ -19685,7 +19683,7 @@ def data_thread():
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
                             allow_structural_direction=False,
-                            direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA520_CROSS"),
+                            direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA20_1M_5M_CONFIRM"),
                         )
                         _direction_event_states[mode] = _direction_event_state
                         LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
@@ -23096,7 +23094,7 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "EMA5/EMA20 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only."
+        "1-minute EMA20 angle selects the candidate; completed 5-minute EMA20 confirms it; 5-minute BOS/CHoCH is risk-only."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
