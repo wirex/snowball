@@ -97,7 +97,8 @@ class TestOneHourStructureContext(unittest.TestCase):
         ])
         resumed = _make_5m_bars([(118, 108)])
         for item in resumed:
-            stamp = datetime.strptime(item["bar_key"], "%Y%m%d%H%M") + timedelta(hours=3)
+            # Resume at 14:00 after the last complete 12:00 hour; 13:00 is missing.
+            stamp = datetime.strptime(item["bar_key"], "%Y%m%d%H%M") + timedelta(hours=5)
             item["bar_key"] = stamp.strftime("%Y%m%d%H%M")
         result = evaluate_one_hour_structure_context(bars + resumed)
         self.assertEqual(result["direction"], "NEUTRAL")
