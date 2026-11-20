@@ -121,6 +121,82 @@ def classify_ema20_angle_direction(
         return "NEUTRAL"
 
 
+def update_ema_direction_confirmation(
+    state: object,
+    candidate_direction: object,
+    bar_key: object,
+    required_confirmations: object = 2,
+) -> dict:
+    """Publish directional EMA changes only after consecutive completed-bar confirmations.
+
+    A repeated evaluation of the same completed bar never increments the count.
+    NEUTRAL is applied immediately and clears any pending directional candidate.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+    direction = _direction(current.get("direction"))
+    last_confirmed_direction = _direction(
+        current.get("last_confirmed_direction") or direction
+    )
+    pending_direction = _direction(current.get("pending_direction"))
+    try:
+        pending_count = max(0, int(current.get("pending_count", 0) or 0))
+    except (TypeError, ValueError, OverflowError):
+        pending_count = 0
+    try:
+        required = max(1, int(required_confirmations))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+    key = str(bar_key or "").strip()
+    previous_direction = direction
+    last_bar_key = str(current.get("last_bar_key") or "").strip()
+
+    processed = bool(key and key != last_bar_key)
+    changed = False
+    if processed:
+        candidate = _direction(candidate_direction)
+        if candidate == "NEUTRAL":
+            direction = "NEUTRAL"
+            pending_direction = "NEUTRAL"
+            pending_count = 0
+        elif candidate == direction:
+            direction = candidate
+            last_confirmed_direction = candidate
+            pending_direction = "NEUTRAL"
+            pending_count = 0
+        else:
+            if candidate == pending_direction:
+                pending_count += 1
+            else:
+                pending_direction = candidate
+                pending_count = 1
+
+            if pending_count >= required:
+                direction = candidate
+                last_confirmed_direction = candidate
+                pending_direction = "NEUTRAL"
+                pending_count = 0
+            else:
+                direction = previous_direction
+
+        current["last_bar_key"] = key
+        changed = direction != previous_direction
+
+    current["direction"] = direction
+    current["last_confirmed_direction"] = last_confirmed_direction
+    current["pending_direction"] = pending_direction if pending_count > 0 else ""
+    current["pending_count"] = pending_count
+    return {
+        "state": current,
+        "direction": direction,
+        "last_confirmed_direction": last_confirmed_direction,
+        "pending_direction": pending_direction if pending_count > 0 else "NEUTRAL",
+        "pending_count": pending_count,
+        "processed": processed,
+        "changed": changed,
+        "required_confirmations": required,
+    }
+
+
 def ema_trend_signal_light(direction: object) -> str:
     """Use the existing EMA20 trend-direction result for its traffic-light color."""
     trend = str(direction or "").upper().strip()
