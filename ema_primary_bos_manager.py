@@ -2164,7 +2164,7 @@ def resolve_ema_primary_bos_actions(
     bos_event_is_latest: object = None,
     bos_ema_reference_direction: object = None,
 ) -> dict:
-    """Keep the EMA20 1m/5m confirmed direction in charge; opposite confirmed BOS is exit-only.
+    """Keep the completed EMA20 1-minute angle in charge; opposite confirmed BOS is exit-only.
 
     A countertrend CHoCH is an early warning and never liquidates a position.
     A fresh, latest, confirmed countertrend BOS may liquidate an existing
