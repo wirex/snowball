@@ -4749,7 +4749,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         sheet_trend_direction = _explicit_event_direction
 
     # 11.19.14: Store the final direction algorithm under an explicit Google Sheets column name.
-    # Keep the sheet label aligned with the actual direction authority; EMA5/EMA20 remain diagnostics.
+    # Keep the sheet label aligned with the single completed 1-minute EMA20 direction authority.
     def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -4800,7 +4800,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
                 # Legacy structure labels are aliases only; the actual final
-                # direction authority is the completed 1-minute EMA5/EMA20 signal.
+                # direction authority is the completed 1-minute EMA20 angle.
                 if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
                     if (
                         is_trade_signal_row or is_direction_row
@@ -4818,8 +4818,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 확정 방향/시작 방향/매매 신호는 1분봉 EMA20 + 5분봉 EMA20 확인 엔진으로 기록한다.
-        # 메시지에 5분봉 BOS가 보조 확인 근거로 표시되어도 알고리즘 출처는 EMA다.
+        # 확정 방향/시작 방향/매매 신호는 EMA20 1분봉 단일 엔진으로 기록한다.
         if (
             is_direction_row
             or is_start_direction_row
@@ -19543,7 +19542,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.20.08: 1m EMA20 + 5m EMA20 is the only direction engine; 5m BOS/CHoCH is risk management only.
+            # 11.20.12: EMA20 1m is the only direction engine; the separate structure observer cannot select direction.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -19962,9 +19961,8 @@ def data_thread():
                             )
                             log_to_file(
                                 f"🛡️ [RISK MANAGEMENT EXIT SIGNAL] {mode} "
-                                f"BOS={_risk_observer_direction} "
-                                f"SWING20_FINAL={quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} "
-                                f"event={_bos_event_key} | exit-only queued"
+                                f"direction={quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} "
+                                "exit-only queued; no opposite-side entry"
                             )
                             try:
                                 send_telegram_message(_bos_exit_notice)
