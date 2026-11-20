@@ -1,6 +1,9 @@
+import math
 import unittest
 
 from ema_primary_bos_manager import (
+    ema_slope_angle_degrees,
+    ema_trend_signal_light,
     is_ema520_gap_actionable,
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
@@ -18,6 +21,29 @@ from ema_primary_bos_manager import (
     apply_5m_direction_backup,
 )
 
+
+
+class TestEmaSlopeAngleDisplay(unittest.TestCase):
+    def test_angle_is_normalized_per_completed_bar(self):
+        expected = math.degrees(math.atan(0.02 / 15))
+        self.assertAlmostEqual(ema_slope_angle_degrees(0.02, 15), expected)
+        self.assertAlmostEqual(
+            ema_slope_angle_degrees(-0.05, 20),
+            math.degrees(math.atan(-0.05 / 20)),
+        )
+
+    def test_angle_handles_flat_missing_and_invalid_values(self):
+        self.assertAlmostEqual(ema_slope_angle_degrees(0.0, 3), 0.0)
+        self.assertIsNone(ema_slope_angle_degrees(None, 3))
+        self.assertIsNone(ema_slope_angle_degrees("bad", 3))
+        self.assertIsNone(ema_slope_angle_degrees(float("nan"), 3))
+
+    def test_angle_traffic_light_uses_existing_market_trend_result(self):
+        self.assertEqual(ema_trend_signal_light("BULLISH"), "🟢")
+        self.assertEqual(ema_trend_signal_light("BEARISH"), "🔴")
+        self.assertEqual(ema_trend_signal_light("FLAT"), "🟡")
+        self.assertEqual(ema_trend_signal_light("WARMUP"), "🟡")
+        self.assertEqual(ema_trend_signal_light("OFF"), "⚪")
 
 
 class TestAdaptiveFastReversal(unittest.TestCase):
