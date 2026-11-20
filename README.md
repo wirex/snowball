@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.20.03** (the VERSION variable in server.py). The completed KIS 1-minute EMA5/EMA20 signal is the primary KOR/USA direction and ETF-selection authority. A completed 5-minute BOS is a backup confirmation for an opposite 1-minute reversal: it temporarily holds the previous side while the 5-minute BOS still confirms that side, then releases the 1-minute reversal after the 5-minute BOS confirms the new direction. A separate 30 x 5-minute ordered BOS calculation provides long-horizon structure context only. Stop-loss and urgent risk liquidation remain independent and retain priority. The verified single-position executor still verifies sells and refreshed zero balances before buying the opposite ETF.
+Current source version is **11.20.06** (the VERSION variable in server.py). The completed KIS 1-minute EMA5/EMA20 signal is the primary KOR/USA direction and ETF-selection authority. A completed 5-minute BOS is a backup confirmation for an opposite 1-minute reversal: it temporarily holds the previous side while the 5-minute BOS still confirms that side, then releases the 1-minute reversal after the 5-minute BOS confirms the new direction. A separate 30 x 5-minute ordered BOS calculation provides long-horizon structure context only. Stop-loss and urgent risk liquidation remain independent and retain priority. The verified single-position executor still verifies sells and refreshed zero balances before buying the opposite ETF.
 
 The current production entry point is `server.py`.
 
@@ -27,7 +27,7 @@ Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for research or reintroduction, but the live production path is no longer coupled to the old SLM direction engine.
 
-## Current Trading Engine — Version 11.20.03
+## Current Trading Engine — Version 11.20.06
 
 ### 1-minute EMA520 Primary Direction + 5-minute BOS Backup + 5-minute Risk Management
 
@@ -45,19 +45,35 @@ This backup affects ordinary direction changes only. Stop-losses, urgent risk li
 - **Entry-quality observations:** FVG, relative volume, liquidity sweep, ATR, and the one-hour higher-timeframe summary remain contextual observations. They do not independently authorize an order or change the primary direction.
 - **Execution:** the verified single-position executor sells the old strategy-managed holding first, verifies KIS fills and a fresh zero balance, then buys the target ETF. Manual-position protection, AUTO/session controls, daily risk limits, stop-loss protection, and market-close liquidation remain enforced.
 
+## EMA20 rule angles and signal lights — Version 11.20.06
+
+The angle shown in logs is a **rule-normalized display angle**, not a geometric line angle measured from chart pixels. This prevents chart zoom and price-axis scaling from changing the displayed value.
+
+The existing market-specific percentage rule is retained and mapped to a common degree scale:
+
+- The active slope threshold maps exactly to **+3.00° / -3.00°**.
+- Above +3° the angle lamp is 🟢; below -3° it is 🔴; between them it is 🟡.
+- The same conversion is applied separately to the existing short 3-completed-bar EMA20 slope and the market's longer EMA20 trend slope.
+- KOR trend threshold remains ±0.02% over 15 completed 1-minute bars.
+- USA trend threshold remains ±0.05% over 20 completed 1-minute bars.
+- The short 3-bar EMA slope uses the existing `EMA520_SLOPE_MIN_PCT` threshold (default 0.01%).
+
+This is a display normalization only. It does **not** add a new trading threshold or change EMA5/EMA20 direction, confirmation, BOS backup, or order behavior. The log prints both the normalized angle and the original percentage threshold/window so the relationship is transparent.
+
+
 ### Google Sheets TRADING history
 
 The TRADING tab records verified BUY/SELL fills, order lifecycle events, operational state, and confirmed final-direction decisions. Column C is named `DIRECTION_ALGORITHM`; direction/startup/BUY SIGNAL rows and direction-based `[매매]` notices use `EMA520_CROSS_1M`, the actual final-direction source. On the next successful TRADING write, the server automatically renames the legacy C1 header `MARKET_TYPE` to `DIRECTION_ALGORITHM`. This is separate from `SETTING.MARKET_TYPE` (`AUTO/TREND/SIDEWAYS`), which remains unchanged. Verified order requests, fills, and order-status rows remain `ORDER_EXECUTION`; 5-minute CHoCH observation rows remain `BOS_CHOCH_WATCH_5M`. EMA5/EMA20 1-minute signals are the final direction engine. Observation-only FVG, relative-volume, liquidity-sweep, and ATR records remain in the server log and do not create TRADING rows. Historical values are not rewritten; new direction rows use `EMA520_CROSS_1M`.
 
-## Whipsaw cooldown policy — Version 11.20.03
+## Whipsaw cooldown policy — Version 11.20.06
 
-A whipsaw is counted only after a completed direction round-trip (A→B→A). The first and second consecutive round-trips each apply the base 10-minute BUY cooldown. Starting with the third consecutive round-trip, the cooldown doubles (20, 40, 80 minutes, and so on). A gap longer than the 10-minute recovery window, or a market-session reset, breaks the consecutive sequence and returns the next completed whipsaw to the first-stage wait. The escalation exponent is capped by the live Google Sheets `MAX_DAILY_TRADES` setting; no fixed three-event shutdown threshold is used for new whipsaw events. Automatic BUY orders are held during the cooldown; manual orders, SELL orders, and stop-loss protection are not blocked. The per-market sequence and expiry time are persisted across process restarts.
+A whipsaw is counted only after a completed direction round-trip (A→B→A). The first and second consecutive round-trips each apply the base 10-minute BUY cooldown. Starting with the third consecutive round-trip, the cooldown doubles (20, 40, 80 minutes, and so on). Every completed 1-minute bar ages and prunes the rolling flip/whipsaw history, even when direction does not change: after a stable interval longer than the 10-minute recovery window, the consecutive sequence, rolling counts, and recovery flag clear, and the next whipsaw starts again at stage one. A market-session reset has the same effect. The exponential stage is capped by the live Google Sheets `MAX_DAILY_TRADES` setting; it is not capped at three. Automatic BUY orders are held during the cooldown; manual orders, SELL orders, and stop-loss protection are not blocked. The per-market sequence and expiry time are persisted across process restarts.
 
 ## Current Version
 
-**11.20.03**
+**11.20.06**
 
-### 30-bar ordered swing BOS final direction — Version 11.19.09 (historical; superseded in 11.20.03)
+### 30-bar ordered swing BOS final direction — Version 11.19.09 (historical; superseded in 11.20.06)
 
 The 30 x 5-minute final direction changes only when the ordered structure is complete and a completed 5-minute close breaks the intervening swing resistance/support: Higher Low then resistance break for BULLISH; Lower High then support break for BEARISH. Each 5-minute pivot needs two completed 5-minute candles to its right. A wick alone does not trigger direction. The 20-bar watcher remains observation-only; EMA5/EMA20 and 180-bar trend remain context; 5-minute CHoCH/BOS remains warning and risk-exit-only management.
 

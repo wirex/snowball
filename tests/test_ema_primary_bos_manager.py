@@ -1,6 +1,9 @@
+import math
 import unittest
 
 from ema_primary_bos_manager import (
+    ema_slope_rule_angle_degrees,
+    ema_angle_signal_light,
     is_ema520_gap_actionable,
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
@@ -17,6 +20,42 @@ from ema_primary_bos_manager import (
     update_primary_direction_signal_latch,
     apply_5m_direction_backup,
 )
+
+
+
+class TestEmaSlopeAngleDisplay(unittest.TestCase):
+    def test_existing_slope_threshold_maps_exactly_to_three_degrees(self):
+        self.assertAlmostEqual(
+            ema_slope_rule_angle_degrees(0.02, 0.02), 3.0
+        )
+        self.assertAlmostEqual(
+            ema_slope_rule_angle_degrees(-0.05, 0.05), -3.0
+        )
+
+    def test_angle_strength_scales_around_existing_threshold(self):
+        below = ema_slope_rule_angle_degrees(0.01, 0.02)
+        above = ema_slope_rule_angle_degrees(0.04, 0.02)
+        self.assertGreater(below, 0.0)
+        self.assertLess(below, 3.0)
+        self.assertGreater(above, 3.0)
+
+    def test_angle_handles_flat_missing_and_invalid_values(self):
+        self.assertAlmostEqual(ema_slope_rule_angle_degrees(0.0, 0.02), 0.0)
+        self.assertIsNone(ema_slope_rule_angle_degrees(None, 0.02))
+        self.assertIsNone(ema_slope_rule_angle_degrees("bad", 0.02))
+        self.assertIsNone(ema_slope_rule_angle_degrees(0.1, 0.0))
+
+    def test_signal_light_uses_plus_minus_three_degree_rule(self):
+        self.assertEqual(ema_angle_signal_light(3.0), "🟢")
+        self.assertEqual(ema_angle_signal_light(5.0), "🟢")
+        self.assertEqual(ema_angle_signal_light(-3.0), "🔴")
+        self.assertEqual(ema_angle_signal_light(-5.0), "🔴")
+        self.assertEqual(ema_angle_signal_light(2.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(-2.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(0.0), "🟡")
+        self.assertEqual(ema_angle_signal_light(None), "🟡")
+        self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
+
 
 
 
@@ -1408,19 +1447,47 @@ class TestEmaWhipsawGuard(unittest.TestCase):
         self.assertEqual(state["cooldown_duration_minutes"], 10)
 
     def test_max_daily_trades_caps_exponential_stage(self):
-        state = self._round_trip({}, 0, max_daily_trades=3)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=3)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=3)
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100904", max_daily_trades=3)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100905", max_daily_trades=3)
-        self.assertEqual(state["cooldown_stage"], 3)
-        self.assertEqual(state["cooldown_duration_minutes"], 20)
+        # The configured setting, not a hard-coded three-cycle limit, owns the cap.
+        state = self._round_trip({}, 0, max_daily_trades=4)
+        for minute in (2, 4, 6):
+            state = self._flip(
+                state, "BULLISH", "BEARISH",
+                f"2026111009{minute:02d}", max_daily_trades=4,
+            )
+            state = self._flip(
+                state, "BEARISH", "BULLISH",
+                f"2026111009{minute + 1:02d}", max_daily_trades=4,
+            )
+        self.assertEqual(state["cooldown_stage"], 4)
+        self.assertEqual(state["cooldown_duration_minutes"], 40)
 
-        state = self._flip(state, "BULLISH", "BEARISH", "202611100906", max_daily_trades=3)
-        state = self._flip(state, "BEARISH", "BULLISH", "202611100907", max_daily_trades=3)
-        self.assertEqual(state["cooldown_stage"], 3)
-        self.assertEqual(state["cooldown_duration_minutes"], 20)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100908", max_daily_trades=4)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100909", max_daily_trades=4)
+        self.assertEqual(state["cooldown_stage"], 4)
+        self.assertEqual(state["cooldown_duration_minutes"], 40)
         self.assertFalse(state["shutdown"])
+
+    def test_stable_normalization_after_second_whipsaw_clears_counts_and_restarts_at_stage_one(self):
+        state = self._round_trip({}, 0, max_daily_trades=10)
+        state = self._flip(state, "BULLISH", "BEARISH", "202611100902", max_daily_trades=10)
+        state = self._flip(state, "BEARISH", "BULLISH", "202611100903", max_daily_trades=10)
+        self.assertEqual(state["cooldown_stage"], 2)
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
+
+        # No direction change for longer than the recovery window normalizes
+        # the rolling history; expiry is processed on ordinary completed bars.
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BULLISH", "BULLISH", False,
+            "202611100914", 10, max_daily_trades=10,
+        )
+        self.assertEqual(state["consecutive_whipsaw_cycles"], 0)
+        self.assertEqual(state["flip_count_10m"], 0)
+        self.assertEqual(state["whipsaw_count_10m"], 0)
+        self.assertFalse(state["quick_recovery_seen"])
+
+        state = self._round_trip(state, 15, max_daily_trades=10)
+        self.assertEqual(state["cooldown_stage"], 1)
+        self.assertEqual(state["cooldown_duration_minutes"], 10)
 
     def test_an_unpaired_flip_expiring_before_the_return_does_not_count(self):
         state = self._flip({}, "BULLISH", "BEARISH", "202611100900", max_daily_trades=10)
