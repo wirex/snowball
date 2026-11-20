@@ -43,15 +43,15 @@ class TestEmaSlopeAngleDisplay(unittest.TestCase):
         self.assertIsNone(ema_slope_rule_angle_degrees(None, 0.02))
         self.assertIsNone(ema_slope_rule_angle_degrees("bad", 0.02))
 
-    def test_signal_light_uses_plus_minus_three_degree_rule(self):
-        self.assertEqual(ema_angle_signal_light(3.0), "🟡")
-        self.assertEqual(ema_angle_signal_light(3.000001), "🟢")
+    def test_signal_light_uses_plus_minus_two_degree_rule(self):
+        self.assertEqual(ema_angle_signal_light(2.0), "🟡")
+        self.assertEqual(ema_angle_signal_light(2.000001), "🟢")
         self.assertEqual(ema_angle_signal_light(5.0), "🟢")
-        self.assertEqual(ema_angle_signal_light(-3.0), "🟡")
-        self.assertEqual(ema_angle_signal_light(-3.000001), "🔴")
+        self.assertEqual(ema_angle_signal_light(-2.0), "🟡")
+        self.assertEqual(ema_angle_signal_light(-2.000001), "🔴")
         self.assertEqual(ema_angle_signal_light(-5.0), "🔴")
-        self.assertEqual(ema_angle_signal_light(2.9), "🟡")
-        self.assertEqual(ema_angle_signal_light(-2.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(1.9), "🟡")
+        self.assertEqual(ema_angle_signal_light(-1.9), "🟡")
         self.assertEqual(ema_angle_signal_light(0.0), "🟡")
         self.assertEqual(ema_angle_signal_light(None), "🟡")
         self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
