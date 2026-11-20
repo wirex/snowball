@@ -4019,12 +4019,12 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
     log_to_file(f"🔄 [RESET {mode}] {reason} → 신호/보호/타이밍 상태 초기화")
     if notify:
         send_telegram_message(
-            f"🔄 /reset {mode.lower()} 완료\\n\\n"
-            f"• {mode} 신호 방향: NEUTRAL\\n"
-            f"• {mode} 대기 신호: 초기화\\n"
-            f"• {mode} 가격패턴 후보: 초기화\\n"
-            f"• {mode} 보호/타이밍 상태: 초기화\\n"
-            "• 현재 시장의 메모리 상태: 유지\\n"
+            f"🔄 /reset {mode.lower()} 완료\n\n"
+            f"• {mode} 신호 방향: NEUTRAL\n"
+            f"• {mode} 대기 신호: 초기화\n"
+            f"• {mode} 가격패턴 후보: 초기화\n"
+            f"• {mode} 보호/타이밍 상태: 초기화\n"
+            "• 현재 시장의 메모리 상태: 유지\n"
             "• 당일 리스크 상태: 기존 값 유지"
         )
 
@@ -16613,7 +16613,7 @@ def handle_telegram_command(text, chat_id):
 
     elif cmd in ["/re", "/reset"] and len(parts) >= 2:
         send_telegram_message(
-            "⚠️ 시장별 초기화 명령은 제거되었습니다.\\n"
+            "⚠️ 시장별 초기화 명령은 제거되었습니다.\n"
             "KOR·USA 전체를 초기화하려면 /reset 을 단독으로 입력하세요."
         )
 
@@ -16643,16 +16643,16 @@ def handle_telegram_command(text, chat_id):
         whipsaw_pending = bool(LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {})
         log_to_file("🔄 [RESET] 텔레그램 /reset — 양 시장 신호·당일 리스크·휩소 누적/중단 상태 초기화")
         send_telegram_message(
-            "🔄 /reset 완료 — KOR·USA 전체 상태 초기화\\n\\n"
-            "• 양 시장 방향/신호/보호 상태: 초기화\\n"
-            "• 당일 휩소 누적: 0 / " + str(max_w) + "\\n"
-            + ("• 미확인 청산 잔량이 있어 신규 BUY 잠금 유지\\n" if whipsaw_pending
-               else "• 휩소 당일 거래중단 잠금: 해제\\n")
-            + "• 당일 셧다운/연속손실/누적손실: 초기화\\n"
-            + "• 매수: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 허용") + "\\n"
-            + f"• 연속 손실: 0 / {max_c}\\n"
-            + f"• 누적 손실률: 0.00% / {max_p:.2f}%\\n"
-            + "• 당일 손절·매매 횟수: 0\\n"
+            "🔄 /reset 완료 — KOR·USA 전체 상태 초기화\n\n"
+            "• 양 시장 방향/신호/보호 상태: 초기화\n"
+            "• 당일 휩소 누적: 0 / " + str(max_w) + "\n"
+            + ("• 미확인 청산 잔량이 있어 신규 BUY 잠금 유지\n" if whipsaw_pending
+               else "• 휩소 당일 거래중단 잠금: 해제\n")
+            + "• 당일 셧다운/연속손실/누적손실: 초기화\n"
+            + "• 매수: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 허용") + "\n"
+            + f"• 연속 손실: 0 / {max_c}\n"
+            + f"• 누적 손실률: 0.00% / {max_p:.2f}%\n"
+            + "• 당일 손절·매매 횟수: 0\n"
             + "• 손절 쿨다운·보호종목: 초기화"
         )
 
@@ -19853,24 +19853,24 @@ def data_thread():
                             _whipsaw_return = str(_whipsaw_state.get("recovery_direction") or "-")
                             if _whipsaw_daily_shutdown:
                                 _whipsaw_message = (
-                                    f"🛑 [휩소 누적 한도 도달 — {mode}]\\n"
-                                    f"• 당일 완료 휩소: {_whipsaw_daily_count}/{_whipsaw_daily_limit}회\\n"
-                                    f"• 이번 휩소: {_whipsaw_from} → {_whipsaw_to} → {_whipsaw_return}\\n"
-                                    "• 당일 신규 자동매매: 중단\\n"
-                                    "• 보유 포지션 매도·손절·위험관리: 계속 허용\\n"
-                                    "• 당일 재개: /reset 실행 후 /auto on\\n"
+                                    f"🛑 [휩소 누적 한도 도달 — {mode}]\n"
+                                    f"• 당일 완료 휩소: {_whipsaw_daily_count}/{_whipsaw_daily_limit}회\n"
+                                    f"• 이번 휩소: {_whipsaw_from} → {_whipsaw_to} → {_whipsaw_return}\n"
+                                    "• 당일 신규 자동매매: 중단\n"
+                                    "• 보유 포지션 매도·손절·위험관리: 계속 허용\n"
+                                    "• 당일 재개: /reset 실행 후 /auto on\n"
                                     "• /auto on만으로는 휩소 중단이 해제되지 않습니다."
                                 )
                             else:
                                 _whipsaw_message = (
-                                    f"⚠️ [EMA 방향 휩소 감지 — {mode}]\\n"
-                                    f"• 완료 휩소: {_whipsaw_from} → {_whipsaw_to} → {_whipsaw_return}\\n"
-                                    f"• 당일 누적: {_whipsaw_daily_count}/{_whipsaw_daily_limit}회\\n"
-                                    f"• 연속 휩소 대기 단계: {int(_whipsaw_state.get('cooldown_stage', 0) or 0)}\\n"
-                                    f"• 이번 신규 자동매수 대기: {_whipsaw_wait_minutes}분\\n"
+                                    f"⚠️ [EMA 방향 휩소 감지 — {mode}]\n"
+                                    f"• 완료 휩소: {_whipsaw_from} → {_whipsaw_to} → {_whipsaw_return}\n"
+                                    f"• 당일 누적: {_whipsaw_daily_count}/{_whipsaw_daily_limit}회\n"
+                                    f"• 연속 휩소 대기 단계: {int(_whipsaw_state.get('cooldown_stage', 0) or 0)}\n"
+                                    f"• 이번 신규 자동매수 대기: {_whipsaw_wait_minutes}분\n"
                                     f"• 한도까지 남은 횟수: {max(0, _whipsaw_daily_limit - _whipsaw_daily_count)}회"
                                 )
-                            log_to_file(_whipsaw_message.replace("\\n", " | "))
+                            log_to_file(_whipsaw_message.replace("\n", " | "))
                             try:
                                 send_telegram_message(_whipsaw_message)
                             except Exception as _whipsaw_alert_error:
