@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.20.16")
-        self.assertIn("# Version: 11.20.16", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.20.17")
+        self.assertIn("# Version: 11.20.17", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.20.16", self.readme)
-        self.assertIn("**11.20.16**", self.readme)
+        self.assertIn("Current production direction engine — 11.20.17", self.readme)
+        self.assertIn("**11.20.17**", self.readme)
 
     def test_exact_session_ema_period_and_candle_mapping(self):
         calculate = self.functions["_calculate_session_ema_direction"]
