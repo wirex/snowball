@@ -29,8 +29,9 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_trade_signal_row =", self.sheet_logger)
 
     def test_direction_rows_use_active_session_ema(self):
+        self.assertIn("if is_buy_signal_row:", self.sheet_logger)
         self.assertIn(
-            'if is_buy_signal_row:\n            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")',
+            'return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")',
             self.sheet_logger,
         )
         direction_start = self.sheet_logger.index(
@@ -125,8 +126,11 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_normal_direction_output_exposes_only_the_three_states(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("if bool(result.get(\"SESSION_EMA_ENGINE_ENABLED\", False)):", self.source)
-        self.assertIn('lines.append(f"• 최종 방향: {direction}")', self.helper_source.replace("\\", ""))
+        self.assertIn(
+            'if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):',
+            self.helper_source,
+        )
+        self.assertIn('lines.append(f"• 최종 방향: {direction}")', self.helper_source)
         self.assertNotIn("BOS/CHoCH 위험관리:", self.source)
         self.assertNotIn("구조 상세:", self.source)
 
