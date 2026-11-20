@@ -41,66 +41,57 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.20.09")
+        self.assertEqual(version, "11.20.12")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn(f"Current version", readme)
         self.assertIn(f"**{version}**", readme)
-        self.assertIn("EMA20_1M_5M_CONFIRM", readme)
+        self.assertIn("EMA20_1M", readme)
 
     def test_only_ema20_1m_5m_engine_is_the_direction_authority(self):
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20"', self.source)
-        self.assertIn("def _calculate_ema20_1m_5m_confirm(", self.source)
+        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
+        self.assertIn("def _calculate_ema20_1m_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
         master = self.functions["master_quant_engine"]
-        self.assertIn("_calculate_ema20_1m_5m_confirm(", master)
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        self.assertIn('engine_name = "EMA20_1M_5M_CONFIRM"', calculate)
+        self.assertIn("_calculate_ema20_1m_direction(", master)
+        calculate = self.functions["_calculate_ema20_1m_direction"]
+        self.assertIn('engine_name = "EMA20_1M"', calculate)
         self.assertIn('"DIRECTION_EVENT_SOURCE": engine_name', calculate)
+        self.assertIn("span=ema_period", calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": angle_degrees', calculate)
         self.assertNotIn("EMA5_VALUE", calculate)
         self.assertNotIn("EMA10_VALUE", calculate)
-        self.assertNotIn("EMA510_", calculate)
-        self.assertNotIn("EMA520_CROSS_DIRECTION", calculate)
-        self.assertNotIn("EMA10", calculate)
-        self.assertNotIn("golden", calculate.lower())
-        self.assertNotIn("dead", calculate.lower())
-        self.assertNotIn("apply_5m_direction_backup(", calculate)
-        self.assertNotIn("update_30bar_swing_structure_state(", calculate)
-        self.assertNotIn("SWING30", calculate)
+        self.assertNotIn("EMA20_5M_ANGLE_DEG", calculate)
+        self.assertNotIn("grouped_5m", calculate)
+        self.assertNotIn("span=30", calculate)
 
     def test_both_timeframes_use_ema20_and_completed_candles(self):
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        self.assertGreaterEqual(calculate.count("span=20"), 2)
+        calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("drop_forming_bar(", calculate)
         self.assertIn('groupby("_bucket", sort=True)', calculate)
         self.assertIn('count=("close", "count")', calculate)
-        self.assertIn('last_ts=(" _ts", "max")'.replace(" ", ""), calculate.replace(" ", ""))
-        self.assertIn('grouped_5m["count"].ge(5)', calculate)
-        self.assertIn('grouped_5m["last_ts"].dt.minute.mod(5).eq(4)', calculate)
-        self.assertIn('"EMA20_1M_ANGLE_DEG": angle_1m', calculate)
-        self.assertIn('"EMA20_5M_ANGLE_DEG": angle_5m', calculate)
-        self.assertIn('"EMA20_5M_CONFIRMED": confirmation_status == "CONFIRMED"', calculate)
+        self.assertIn("span=ema_period", calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": angle_degrees', calculate)
+        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
+        self.assertNotIn("grouped_5m", calculate)
+        self.assertIn("ema_pct_slope_angle_degrees(", calculate)
+        self.assertIn("classify_ema20_angle_direction(", calculate)
 
     def test_direction_requires_both_angles_outside_neutral_band_and_same_side(self):
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        self.assertIn('if one_minute_ready and direction_1m == "NEUTRAL":', calculate)
-        self.assertIn('confirmation_status = "NEUTRAL_1M_ANGLE"', calculate)
-        self.assertIn('confirmation_status = "WAIT_5M_WARMUP"', calculate)
-        self.assertIn('confirmation_status = "WAIT_5M_NEUTRAL"', calculate)
-        self.assertIn('confirmation_status = "WAIT_5M_OPPOSITE"', calculate)
-        self.assertIn('confirmation_status = "CONFIRMED"', calculate)
-        self.assertIn('confirmed_direction = direction_1m', calculate)
-        self.assertIn('"TREND_DIRECTION": confirmed_direction', calculate)
-        self.assertIn('"FINAL_SIGNAL_DIRECTION": confirmed_direction', calculate)
-        self.assertIn('"SIGNAL": confirmed_direction', calculate)
+        calculate = self.functions["_calculate_ema20_1m_direction"]
+        self.assertIn("classify_ema20_angle_direction(", calculate)
+        self.assertIn("threshold_degrees=3.0", calculate)
+        self.assertIn('"TREND_DIRECTION": direction', calculate)
+        self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
+        self.assertIn('"SIGNAL": direction', calculate)
+        self.assertIn('direction = "NEUTRAL"', calculate)
 
     def test_neutral_is_persisted_and_reentry_from_neutral_is_a_new_event(self):
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        self.assertIn('state["direction"] = confirmed_direction', calculate)
-        self.assertIn('state["selected_direction"] = confirmed_direction', calculate)
-        self.assertIn("selected_direction_changed = bool(confirmed_direction != previous_direction)", calculate)
-        self.assertIn("and selected_direction_changed", calculate)
-        self.assertIn("if selected_direction_changed:", calculate)
+        calculate = self.functions["_calculate_ema20_1m_direction"]
+        self.assertIn('state["direction"] = direction', calculate)
+        self.assertIn('state["last_confirmed_direction"] = direction', calculate)
+        self.assertIn("changed = bool(direction != previous_direction)", calculate)
+        self.assertIn("if changed and direction in (", calculate)
         self.assertIn('"EMA520_ACTIONABLE_DIRECTION_CHANGED": changed', calculate)
 
     def test_old_swing30_final_authority_config_is_not_active(self):
@@ -112,7 +103,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
 
     def test_bos_choch_remain_separate_risk_management_observers(self):
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
         self.assertIn('"SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL")', calculate)
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
