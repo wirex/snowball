@@ -3,6 +3,7 @@ import unittest
 
 from ema_primary_bos_manager import (
     classify_ema20_angle_direction,
+    ema_pct_slope_angle_degrees,
     ema_slope_rule_angle_degrees,
 )
 
@@ -38,6 +39,33 @@ class TestEMA20AngleDirection(unittest.TestCase):
         self.assertLess(negative, -3.0)
         self.assertEqual(classify_ema20_angle_direction(positive), "BULLISH")
         self.assertEqual(classify_ema20_angle_direction(negative), "BEARISH")
+
+    def test_percentage_slope_is_divided_by_lookback_before_angle_conversion(self):
+        angle = ema_pct_slope_angle_degrees(0.39, lookback_bars=3)
+        self.assertAlmostEqual(angle, math.degrees(math.atan(0.13)), places=10)
+        self.assertLess(angle, 8.0)
+        self.assertGreater(angle, 7.0)
+
+    def test_three_degree_boundary_is_per_bar_percentage_slope(self):
+        threshold_slope = math.tan(math.radians(3.0)) * 3.0
+        self.assertAlmostEqual(
+            ema_pct_slope_angle_degrees(threshold_slope, lookback_bars=3),
+            3.0,
+            places=10,
+        )
+        self.assertEqual(
+            classify_ema20_angle_direction(
+                ema_pct_slope_angle_degrees(threshold_slope, lookback_bars=3)
+            ),
+            "NEUTRAL",
+        )
+        stronger = ema_pct_slope_angle_degrees(threshold_slope * 1.1, lookback_bars=3)
+        self.assertEqual(classify_ema20_angle_direction(stronger), "BULLISH")
+
+    def test_invalid_lookback_returns_none(self):
+        for lookback in (0, -1, None, "bad"):
+            with self.subTest(lookback=lookback):
+                self.assertIsNone(ema_pct_slope_angle_degrees(0.39, lookback))
 
     def test_invalid_inputs_are_neutral(self):
         for value in (None, "bad", float("nan"), float("inf"), -float("inf")):
