@@ -590,7 +590,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import classify_ema20_angle_direction, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -8798,19 +8798,6 @@ def _calculate_ema20_1m_5m_confirm(
             return pd.Timestamp(frame.index[-1]).strftime("%Y%m%d%H%M")
         return str(frame.index[-1])
 
-    def _angle_direction(angle):
-        try:
-            value = float(angle)
-        except (TypeError, ValueError, OverflowError):
-            return "NEUTRAL"
-        if not np.isfinite(value):
-            return "NEUTRAL"
-        if value > 3.0:
-            return "BULLISH"
-        if value < -3.0:
-            return "BEARISH"
-        return "NEUTRAL"
-
     def _angle_light(direction):
         return "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
 
@@ -8898,7 +8885,7 @@ def _calculate_ema20_1m_5m_confirm(
                 angle_1m = ema_slope_rule_angle_degrees(
                     slope_1m_pct, threshold_1m, threshold_degrees=3.0
                 )
-                direction_1m = _angle_direction(angle_1m)
+                direction_1m = classify_ema20_angle_direction(angle_1m, threshold_degrees=3.0)
                 one_minute_ready = angle_1m is not None
         else:
             warmup_reason = f"완료 1분봉 부족({len(closes)}/{minimum_1m_bars})"
@@ -8988,7 +8975,7 @@ def _calculate_ema20_1m_5m_confirm(
             angle_5m = ema_slope_rule_angle_degrees(
                 slope_5m_pct, threshold_5m, threshold_degrees=3.0
             )
-            direction_5m = _angle_direction(angle_5m)
+            direction_5m = classify_ema20_angle_direction(angle_5m, threshold_degrees=3.0)
             five_minute_ready = angle_5m is not None
 
     # A trade direction exists only when both completed-timeframe angles pass the
