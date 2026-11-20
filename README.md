@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production engine — 11.20.08
+## Current production engine — 11.20.09
 
 The only direction-selection engine is **EMA20_1M_5M_CONFIRM**:
 
@@ -16,7 +16,7 @@ A directional result is therefore never produced by EMA5/EMA10 crossover, swing 
 
 ## EMA20 angle calculation
 
-The displayed angle is a normalized rule angle, not a chart-pixel angle. The configured percentage-slope threshold maps to exactly 3°. In other words, the value is independent of chart zoom and price-axis scaling.
+The displayed angle is a normalized per-candle EMA slope angle, not a screen-pixel angle. One candle is the horizontal unit and one percentage point is the vertical unit; the formula is independent of chart zoom and price-axis scaling. The decision band is strictly between -3° and +3° (including both boundary values).
 
 ```text
 EMA = EMA20 of completed closes
@@ -25,7 +25,7 @@ per_bar_slope_pct = slope_pct / N
 angle_degrees = atan(per_bar_slope_pct) * 180 / pi
 ```
 
-Default settings are three completed candles for each timeframe's slope lookback. The angle is calculated from percentage points per candle, not multiplied by an arbitrary configured threshold. For example, a +0.39% EMA20 change across three candles is about +7.43°, not +50°. The strict decision boundary remains unchanged: angles greater than +3° are BULLISH, angles less than -3° are BEARISH, and the inclusive -3° to +3° band is NEUTRAL. This is a stable normalized slope angle, not a pixel angle that changes with chart zoom.
+Default settings are three completed candles for each timeframe's slope lookback. The angle is calculated from percentage points per candle, not multiplied by an arbitrary configured threshold. For example, a +0.39% EMA20 change across three candles is about +7.41°, not +50°. The strict decision boundary remains unchanged: angles greater than +3° are BULLISH, angles less than -3° are BEARISH, and the inclusive -3° to +3° band is NEUTRAL. This is a stable normalized slope angle, not a pixel angle that changes with chart zoom.
 
 ## Direction and order behavior
 
@@ -80,4 +80,4 @@ All live wall-clock comparisons use KST-aware timestamps. USA exchange-local bar
 
 ## Current version
 
-**11.20.08** — confirmed in `VERSION = "11.20.08"` in `server.py`.
+**11.20.09** — confirmed in `VERSION = "11.20.09"` in `server.py`.
