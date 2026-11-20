@@ -2419,7 +2419,7 @@ def update_final_direction_event_state(
                 "source": event_source,
                 "type": (
                     "EMA20_ANGLE_CONFIRM"
-                    if event_source == "EMA20_1M_5M_CONFIRM"
+                    if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
                     else "SWING_STRUCTURE"
                     if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
                     else "EMA_CROSS"
@@ -2520,7 +2520,10 @@ def update_final_direction_event_state(
         "EMA520_BOS_CHOCH_EVENT_ORDER"
         if allow_structural_direction else (
             "SWING20_STRUCTURE_20_ONLY"
-            if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30") else "EMA520_ONLY"
+            if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
+            else "EMA20_1M_ONLY"
+            if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
+            else "EMA520_ONLY"
         )
     )
     return current
