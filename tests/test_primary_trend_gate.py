@@ -41,7 +41,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.20.16")
+        self.assertEqual(version, "11.20.17")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
@@ -171,7 +171,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
 
     def test_whipsaw_and_auto_off_protections_remain(self):
         self.assertIn("update_ema_whipsaw_state(", self.source)
-        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10)', self.source)
+        self.assertIn('max_daily_trades=int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 6) or 6)', self.source)
         fn = self.functions["_force_ema_whipsaw_auto_off_and_liquidate"]
         self.assertIn("is_observation_mode()", fn)
         order_calls = [
