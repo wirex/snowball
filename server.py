@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.21.01
+# 11.21.01: Require two consecutive completed 1m EMA angle confirmations before publishing a directional change; persist pending confirmation.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -490,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.25"
+VERSION = "11.21.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -598,7 +600,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import classify_ema20_angle_direction, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -2607,6 +2609,9 @@ def _clear_directional_display_memory(mode):
     angles = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE")
     if isinstance(angles, dict):
         angles.pop(mode, None)
+    confirmations = LIVE_CONFIG.get("_SESSION_EMA_DIRECTION_CONFIRMATION_STATE")
+    if isinstance(confirmations, dict):
+        confirmations.pop(mode, None)
 
 
 def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
@@ -6837,6 +6842,14 @@ def save_engine_state(preserve_last_direction=True):
                 else {}
             )
 
+            _confirmation_memory = LIVE_CONFIG.get("_SESSION_EMA_DIRECTION_CONFIRMATION_STATE") or {}
+            _saved_ema_confirmation = (
+                dict(_confirmation_memory.get(mode) or {})
+                if isinstance(_confirmation_memory, dict)
+                and isinstance(_confirmation_memory.get(mode), dict)
+                else {}
+            )
+
             current_trend = _ai_norm_direction(
                 LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
             )
@@ -6926,6 +6939,7 @@ def save_engine_state(preserve_last_direction=True):
                 "LAST_DIRECTIONAL_SIGNAL": effective_direction,
                 "LAST_DIRECTIONAL_TARGET": _saved_directional_target,
                 "SESSION_EMA_LAST_VALID_ANGLE": _saved_last_valid_angle,
+                "SESSION_EMA_DIRECTION_CONFIRMATION_STATE": _saved_ema_confirmation,
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
                 ),
@@ -7179,6 +7193,63 @@ def apply_saved_engine_state(current_mode: str) -> str:
         if not isinstance(_angle_map, dict):
             _angle_map = {}
             LIVE_CONFIG["_SESSION_EMA_LAST_VALID_ANGLE"] = _angle_map
+        # 11.21.01: Restore the two-completed-bar EMA direction confirmation latch.
+        _confirmation_map = LIVE_CONFIG.get("_SESSION_EMA_DIRECTION_CONFIRMATION_STATE")
+        if not isinstance(_confirmation_map, dict):
+            _confirmation_map = {}
+        _saved_confirmation = saved.get("SESSION_EMA_DIRECTION_CONFIRMATION_STATE")
+        if isinstance(_saved_confirmation, dict):
+            _restored_confirmation = dict(_saved_confirmation)
+            _restored_direction = _ai_norm_direction(
+                _restored_confirmation.get("direction") or saved_trend
+            )
+            _restored_last_confirmed = _ai_norm_direction(
+                _restored_confirmation.get("last_confirmed_direction")
+                or _restored_direction
+            )
+            _restored_pending = _ai_norm_direction(
+                _restored_confirmation.get("pending_direction")
+            )
+            try:
+                _restored_pending_count = max(
+                    0, int(_restored_confirmation.get("pending_count", 0) or 0)
+                )
+            except (TypeError, ValueError, OverflowError):
+                _restored_pending_count = 0
+            if _restored_pending not in ("BULLISH", "BEARISH") or _restored_pending_count > 1:
+                _restored_pending = "NEUTRAL"
+                _restored_pending_count = 0
+            _confirmation_date = str(
+                _restored_confirmation.get("session_date") or saved_date or ""
+            ).strip()
+            if _confirmation_date != today:
+                _restored_pending = "NEUTRAL"
+                _restored_pending_count = 0
+                _restored_confirmation["last_bar_key"] = ""
+            _restored_confirmation.update({
+                "direction": _restored_direction,
+                "last_confirmed_direction": _restored_last_confirmed,
+                "pending_direction": (
+                    _restored_pending if _restored_pending_count > 0 else ""
+                ),
+                "pending_count": _restored_pending_count,
+                "session_date": today,
+            })
+            _confirmation_map[mode] = _restored_confirmation
+        else:
+            # Migrate existing state files without the two-bar latch.
+            _confirmation_map[mode] = {
+                "direction": saved_trend,
+                "last_confirmed_direction": (
+                    saved_trend if saved_trend in ("BULLISH", "BEARISH") else "NEUTRAL"
+                ),
+                "pending_direction": "",
+                "pending_count": 0,
+                "last_bar_key": "",
+                "session_date": today,
+            }
+        LIVE_CONFIG["_SESSION_EMA_DIRECTION_CONFIRMATION_STATE"] = _confirmation_map
+
         _saved_angle = saved.get("SESSION_EMA_LAST_VALID_ANGLE")
         _angle_restored = False
         if isinstance(_saved_angle, dict):
@@ -9111,9 +9182,40 @@ def _calculate_session_ema_direction(
             state_map[state_key] = state
             _clear_directional_display_memory(mode)
 
-    previous_direction = _direction(state.get("direction"))
+    confirmation_map = LIVE_CONFIG.get("_SESSION_EMA_DIRECTION_CONFIRMATION_STATE")
+    if not isinstance(confirmation_map, dict):
+        confirmation_map = {}
+        LIVE_CONFIG["_SESSION_EMA_DIRECTION_CONFIRMATION_STATE"] = confirmation_map
+    confirmation_state = confirmation_map.get(mode)
+    if not isinstance(confirmation_state, dict):
+        seed_direction = _direction(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"))
+        if seed_direction == "NEUTRAL":
+            seed_direction = _direction(LIVE_CONFIG.get("TREND_DIRECTION"))
+        if seed_direction == "NEUTRAL":
+            seed_direction = _direction(state.get("last_confirmed_direction"))
+        confirmation_state = {
+            "direction": seed_direction,
+            "last_confirmed_direction": (
+                seed_direction if seed_direction in ("BULLISH", "BEARISH") else "NEUTRAL"
+            ),
+            "pending_direction": "",
+            "pending_count": 0,
+            "last_bar_key": str(state.get("last_bar_key") or ""),
+            "session_date": session_date,
+        }
+        confirmation_map[mode] = confirmation_state
+    elif str(confirmation_state.get("session_date") or "") != session_date:
+        # Preserve the published direction across sessions/dates, but never let
+        # one confirmation from a previous market date complete today's change.
+        confirmation_state = dict(confirmation_state)
+        confirmation_state["pending_direction"] = ""
+        confirmation_state["pending_count"] = 0
+        confirmation_state["session_date"] = session_date
+        confirmation_map[mode] = confirmation_state
+
+    previous_direction = _direction(confirmation_state.get("direction"))
     previous_confirmed_direction = _direction(
-        state.get("last_confirmed_direction") or previous_direction
+        confirmation_state.get("last_confirmed_direction") or previous_direction
     )
 
     completed_closes = []
@@ -9121,7 +9223,8 @@ def _calculate_session_ema_direction(
     current_ema = None
     slope_pct = None
     angle_degrees = None
-    direction = "NEUTRAL"
+    raw_direction = "NEUTRAL"
+    direction = previous_direction
     data_ready = False
     warmup_reason = ""
     raw_minute_count = 0
@@ -9337,28 +9440,61 @@ def _calculate_session_ema_direction(
             angle_degrees = ema_pct_slope_angle_degrees(
                 slope_pct, lookback_bars=lookback_bars
             )
-            direction = classify_ema20_angle_direction(
+            raw_direction = classify_ema20_angle_direction(
                 angle_degrees, threshold_degrees=2.5
             )
             data_ready = angle_degrees is not None
     except Exception as exc:
         warmup_reason = f"{type(exc).__name__}: {exc}"
-        direction = "NEUTRAL"
+        raw_direction = "NEUTRAL"
 
-    # Neutral-band returns do not erase the last confirmed directional baseline.
-    # Only a new BULLISH/BEARISH value opposite to that baseline is a direction change.
-    changed = bool(
-        direction in ("BULLISH", "BEARISH")
-        and direction != previous_confirmed_direction
+    # A distinct completed 1-minute bar must pass the same +/-2.5-degree
+    # directional condition twice consecutively before the published direction
+    # changes. Neutral readings immediately clear a pending candidate.
+    new_bar = bool(
+        data_ready
+        and bar_key
+        and bar_key != str(confirmation_state.get("last_bar_key") or "")
     )
-    new_bar = bool(bar_key and bar_key != str(state.get("last_bar_key") or ""))
+    confirmation_result = {
+        "state": confirmation_state,
+        "direction": previous_direction,
+        "last_confirmed_direction": previous_confirmed_direction,
+        "pending_direction": str(confirmation_state.get("pending_direction") or "NEUTRAL"),
+        "pending_count": int(confirmation_state.get("pending_count", 0) or 0),
+        "processed": False,
+        "changed": False,
+        "required_confirmations": 2,
+    }
+    if data_ready and new_bar:
+        confirmation_result = update_ema_direction_confirmation(
+            confirmation_state,
+            raw_direction,
+            bar_key,
+            required_confirmations=2,
+        )
+        confirmation_state = dict(confirmation_result.get("state") or {})
+        confirmation_state["session_date"] = session_date
+        confirmation_state["session"] = session
+        confirmation_map[mode] = confirmation_state
+
+    direction = _direction(confirmation_result.get("direction") or previous_direction)
+    pending_direction = str(
+        confirmation_result.get("pending_direction") or "NEUTRAL"
+    ).upper().strip()
+    pending_count = max(0, int(confirmation_result.get("pending_count", 0) or 0))
+    changed = bool(
+        confirmation_result.get("changed", False)
+        and direction in ("BULLISH", "BEARISH")
+    )
+
     state["engine_id"] = engine_id
     state["session"] = session
     state["session_date"] = session_date
     state["direction"] = direction
     if direction in ("BULLISH", "BEARISH"):
         state["last_confirmed_direction"] = direction
-    if changed and direction in ("BULLISH", "BEARISH"):
+    if changed:
         state["last_signal_bar_key"] = bar_key
     state["last_bar_key"] = bar_key or str(state.get("last_bar_key") or "")
     state_map[state_key] = state
@@ -9432,6 +9568,11 @@ def _calculate_session_ema_direction(
             f" | 표시 참고={display_angle_text} "
             f"(직전 {display_angle_session} 세션 마지막 각도, 매매판단 미사용)"
         )
+    if pending_count > 0:
+        reason += (
+            f" | 방향전환 확인 대기={pending_direction} "
+            f"{pending_count}/2 (서로 다른 완료 1분봉)"
+        )
     if warmup_reason:
         reason += f" | {warmup_reason}"
 
@@ -9489,20 +9630,23 @@ def _calculate_session_ema_direction(
         "EMA520_SIGNAL_BAR_KEY": str(state.get("last_signal_bar_key") or ""),
         "EMA520_CLOSE": completed_closes[-1] if completed_closes else None,
         "EMA520_CANDIDATE_DIRECTION": direction,
-        "EMA520_RAW_DIRECTION": direction,
-        "EMA520_RAW_PREVIOUS_DIRECTION": previous_confirmed_direction,
-        "EMA520_RAW_DIRECTION_CHANGED": changed,
-        "EMA520_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH")),
-        "EMA520_ACTIONABLE_DIRECTION_CHANGED": bool(changed and direction in ("BULLISH", "BEARISH")),
-        "EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_confirmed_direction,
-        "EMA520_PREVIOUS_DIRECTION": previous_confirmed_direction,
+        "EMA520_RAW_DIRECTION": raw_direction,
+        "EMA520_RAW_PREVIOUS_DIRECTION": previous_direction,
+        "EMA520_RAW_DIRECTION_CHANGED": bool(
+            data_ready and raw_direction in ("BULLISH", "BEARISH")
+            and raw_direction != previous_direction
+        ),
+        "EMA520_DIRECTION_CHANGED": bool(changed),
+        "EMA520_ACTIONABLE_DIRECTION_CHANGED": bool(changed),
+        "EMA520_ACTIONABLE_PREVIOUS_DIRECTION": previous_direction,
+        "EMA520_PREVIOUS_DIRECTION": previous_direction,
         "EMA520_TRIGGER": f"{session}_EMA{ema_period}_{interval_minutes}M_{direction}",
         "EMA520_COMPLETED_BARS": int(len(completed_closes)),
         "EMA520_REQUIRED_BARS": int(ema_period + lookback_bars),
-        "EMA520_PENDING_DIRECTION": "NEUTRAL",
-        "EMA520_PENDING_COUNT": 0,
-        "EMA520_CONFIRM_BARS": 1,
-        "EMA520_REQUIRED_CONFIRM_BARS": 1,
+        "EMA520_PENDING_DIRECTION": pending_direction,
+        "EMA520_PENDING_COUNT": pending_count,
+        "EMA520_CONFIRM_BARS": pending_count,
+        "EMA520_REQUIRED_CONFIRM_BARS": 2,
         "EMA520_FAST_REVERSAL": False,
         "EMA520_5M_BACKUP_ENABLED": False,
         "EMA520_5M_BACKUP_READY": False,
@@ -21482,6 +21626,15 @@ def data_thread():
                     "DAY": "데이마켓",
                     "PREMARKET": "프리마켓",
                 }.get(_quant_session, _quant_session)
+                _quant_pending_count = int(quant_result.get("EMA520_PENDING_COUNT") or 0)
+                _quant_pending_direction = str(
+                    quant_result.get("EMA520_PENDING_DIRECTION") or "NEUTRAL"
+                ).upper().strip()
+                if _quant_pending_count > 0:
+                    _quant_angle_text += (
+                        f" | 전환 확인={_quant_pending_direction} "
+                        f"{_quant_pending_count}/2"
+                    )
                 if _quant_should_log:
                     log_to_file(
                         "🔍 [QUANT]\n"
