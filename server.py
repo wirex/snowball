@@ -9350,9 +9350,12 @@ def _calculate_session_ema_direction(
                 _cached_angle = float(previous_angle_record.get("angle_degrees"))
                 _cached_session = str(previous_angle_record.get("session") or "").upper().strip()
                 _cached_date = str(previous_angle_record.get("session_date") or "").strip()
+                _cached_age = _engine_reset_age_days(mode, _cached_date, session_date)
                 if (
                     np.isfinite(_cached_angle)
                     and _cached_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+                    and _cached_age is not None
+                    and _cached_age < ENGINE_SESSION_RESET_INTERVAL_DAYS
                 ):
                     display_angle_degrees = _cached_angle
                     display_angle_session = _cached_session
