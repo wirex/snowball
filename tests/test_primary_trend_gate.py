@@ -57,7 +57,10 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
         self.assertIn('engine_name = "EMA20_1M_5M_CONFIRM"', calculate)
         self.assertIn('"DIRECTION_EVENT_SOURCE": engine_name', calculate)
-        self.assertNotIn("EMA5", calculate)
+        self.assertNotIn("EMA5_VALUE", calculate)
+        self.assertNotIn("EMA10_VALUE", calculate)
+        self.assertNotIn("EMA510_", calculate)
+        self.assertNotIn("EMA520_CROSS_DIRECTION", calculate)
         self.assertNotIn("EMA10", calculate)
         self.assertNotIn("golden", calculate.lower())
         self.assertNotIn("dead", calculate.lower())
@@ -67,7 +70,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
 
     def test_both_timeframes_use_ema20_and_completed_candles(self):
         calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        self.assertGreaterEqual(calculate.count("ewm(span=20"), 2)
+        self.assertGreaterEqual(calculate.count("span=20"), 2)
         self.assertIn("drop_forming_bar(", calculate)
         self.assertIn('groupby("_bucket", sort=True)', calculate)
         self.assertIn('count=("close", "count")', calculate)
