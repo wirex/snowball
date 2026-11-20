@@ -80,9 +80,10 @@ def classify_ema20_angle_direction(
         threshold = abs(float(threshold_degrees))
         if not isfinite(angle) or not isfinite(threshold) or threshold <= 0.0:
             return "NEUTRAL"
-        if angle > threshold:
+        tolerance = 1e-9
+        if angle > threshold + tolerance:
             return "BULLISH"
-        if angle < -threshold:
+        if angle < -threshold - tolerance:
             return "BEARISH"
         return "NEUTRAL"
     except (TypeError, ValueError, OverflowError):
