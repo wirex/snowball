@@ -48,6 +48,27 @@ def ema_slope_rule_angle_degrees(
         return None
 
 
+def ema_pct_slope_angle_degrees(
+    slope_pct: object,
+    lookback_bars: object = 1,
+) -> float | None:
+    """Convert percentage EMA20 change over N bars into a per-bar slope angle.
+
+    slope_pct is expressed in percentage points (e.g. 0.39 means +0.39%).
+    Dividing by the actual lookback avoids inflating a multi-bar move into a
+    chart-like 50-60 degree angle. This is a consistent normalized slope angle,
+    not a pixel angle that depends on chart zoom.
+    """
+    try:
+        slope_value = float(slope_pct)
+        bars = float(lookback_bars)
+        if not isfinite(slope_value) or not isfinite(bars) or bars <= 0:
+            return None
+        return degrees(atan(slope_value / bars))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def ema_angle_signal_light(
     angle_degrees: object,
     threshold_degrees: float = 3.0,
