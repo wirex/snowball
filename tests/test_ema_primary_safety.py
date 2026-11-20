@@ -27,31 +27,27 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.helper_functions = _tree_functions(cls.helper_source)
 
     def test_ema20_angle_confirm_engine_is_the_only_direction_authority(self):
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20"', self.source)
-        self.assertIn("EMA20_1M_5M_CONFIRM", self.source)
+        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
+        self.assertIn("def _calculate_ema20_1m_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
+        calculate = self.functions["_calculate_ema20_1m_direction"]
         self.assertIn("classify_ema20_angle_direction(", calculate)
-        self.assertIn('ewm(span=20', calculate)
+        self.assertIn("span=ema_period", calculate)
         self.assertIn('"EMA20_1M_ANGLE_DEG"', calculate)
-        self.assertIn('"EMA20_5M_ANGLE_DEG"', calculate)
+        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
         self.assertNotIn("EMA5_VALUE", calculate)
         self.assertNotIn("EMA10_VALUE", calculate)
-        self.assertNotIn("EMA510_", calculate)
-        self.assertNotIn("EMA520_CROSS_DIRECTION", calculate)
         self.assertNotIn("EMA10", calculate)
-        self.assertNotIn("apply_5m_direction_backup(", calculate)
 
     def test_five_minute_ema20_is_built_without_bos_dependency(self):
-        calculate = self.functions["_calculate_ema20_1m_5m_confirm"]
-        start = calculate.index("# Build 5m candles directly")
-        end = calculate.index("# A trade direction exists only", start)
-        confirmation_builder = calculate[start:end]
-        self.assertIn('groupby("_bucket", sort=True)', confirmation_builder)
-        self.assertIn('grouped_5m["count"].ge(5)', confirmation_builder)
-        self.assertIn('grouped_5m["last_ts"].dt.minute.mod(5).eq(4)', confirmation_builder)
-        self.assertNotIn("_evaluate_5m_swing_bos(", confirmation_builder)
-        self.assertIn("_evaluate_5m_swing_bos(", calculate[end:])
+        calculate = self.functions["_calculate_ema20_1m_direction"]
+        self.assertIn("drop_forming_bar(", calculate)
+        self.assertIn("ema_pct_slope_angle_degrees(", calculate)
+        self.assertIn("classify_ema20_angle_direction(", calculate)
+        self.assertNotIn("grouped_5m", calculate)
+        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
+        self.assertIn("_evaluate_5m_swing_bos(", calculate)
+        self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
 
     def test_bos_choch_manager_is_exit_only_and_never_selects_opposite_side(self):
         actions = self.helper_functions["resolve_ema_primary_bos_actions"]
@@ -67,12 +63,12 @@ class TestEMA20PrimarySafety(unittest.TestCase):
 
     def test_direction_event_state_is_keyed_to_ema20_confirm_engine(self):
         updater = self.helper_functions["update_final_direction_event_state"]
-        self.assertIn('"EMA20_1M_5M_CONFIRM"', updater)
-        self.assertIn("EMA20_1M_5M_CONFIRM_ONLY", updater)
+        self.assertIn('direction_event_source: object = "EMA20_1M"', updater)
+        self.assertIn("EMA20_1M_ONLY", updater)
         self.assertIn("EMA20_ANGLE_CONFIRM", updater)
         self.assertIn("allow_structural_direction=False", self.source)
         self.assertIn(
-            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA20_1M_5M_CONFIRM")',
+            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA20_1M")',
             self.source,
         )
 
