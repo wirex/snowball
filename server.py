@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.15
+# Version: 11.20.16
+# 11.20.16: Measure EMA20 slope over five completed 1-minute candles in every session.
 # 11.20.15: Keep DAY EMA bar keys in NY exchange time after KST session filtering; simplify direction notices and remove obsolete EMA candidate-story processing.
 # 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
 # 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
@@ -479,7 +480,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.15"
+VERSION = "11.20.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8793,9 +8794,7 @@ def _calculate_session_ema_direction(
     ema_period, interval_minutes = spec if spec else (20, 1)
     session_date = str(_session_date(mode) or "").strip()
     engine_name = f"EMA{ema_period}_{interval_minutes}M"
-    lookback_bars = max(
-        1, min(10, int(LIVE_CONFIG.get("SESSION_EMA_SLOPE_LOOKBACK_BARS", 3) or 3))
-    )
+    lookback_bars = 5  # Fixed slope window: current EMA20 versus EMA20 five completed 1m candles earlier.
 
     state_map = LIVE_CONFIG.setdefault("_SESSION_EMA_DIRECTION_STATE", {})
     if not isinstance(state_map, dict):
@@ -20956,6 +20955,9 @@ def data_thread():
             else:
                 _quant_session = str(quant_result.get("SESSION_EMA_SESSION") or "REGULAR")
                 _quant_angle = quant_result.get("SESSION_EMA_ANGLE_DEG")
+                _quant_lookback_bars = max(
+                    1, int(quant_result.get("SESSION_EMA_LOOKBACK_BARS") or 5)
+                )
                 _quant_angle_text = (
                     "미확인" if _quant_angle is None else f"{float(_quant_angle):+.2f}°"
                 )
@@ -20968,7 +20970,7 @@ def data_thread():
                 log_to_file(
                     "🔍 [QUANT]\n"
                     f"• 세션: {_quant_session_name}\n"
-                    f"• 기준: EMA20 1분봉 각도 {_quant_angle_text}\n"
+                    f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
                     f"• 최종 방향: {new_signal}"
                 )
 
