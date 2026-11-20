@@ -154,9 +154,11 @@ class SmartMoneyFlowDetector:
 
         recent_volume = sum(float(row["volume"]) for row in recent)
         baseline_volume = sum(float(row["volume"]) for row in baseline)
+        # Use the observed baseline span during warm-up instead of pretending
+        # the full 180 seconds were collected after a process restart.
         baseline_seconds = min(
             self.BASELINE_WINDOW_SEC,
-            max(1.0, short_start - baseline_start),
+            max(1.0, short_start - float(baseline[0]["ts"])),
         )
         expected_30s_volume = baseline_volume / baseline_seconds * self.SHORT_WINDOW_SEC
         if expected_30s_volume <= 0:
