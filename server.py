@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.21
-# 11.20.21: Send session END and START notices in separate Telegram messages with per-message retry tracking.
+# Version: 11.20.22
+# 11.20.22: Retain the last directional ETF target and display-only last valid EMA angle across session changes and warm-up.
 # 11.20.20: Add direction target symbol and event-time KIS quote to TRADING sheet columns D/E.
 # 11.20.19: Use a shared +/-2-degree EMA20 direction band across all sessions and matching signal lights.
 # 11.20.18: Cache SESSION_EMA Quant results until a new completed 1-minute bar; preserve 2s live monitoring and suppress duplicate QUANT logs.
@@ -2563,6 +2563,55 @@ def _get_trading_session_label(mode):
         return "UNKNOWN"
 
 
+def _directional_target_ticker(mode, direction):
+    """Return the ETF selected by a confirmed direction, never by a NEUTRAL state."""
+    mode = str(mode or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if mode == "USA":
+        return USA_LEV if direction == "BULLISH" else USA_INV if direction == "BEARISH" else ""
+    if mode == "KOR":
+        return KOR_LEV if direction == "BULLISH" else KOR_INV if direction == "BEARISH" else ""
+    return ""
+
+
+def _remember_last_directional_target(mode, direction):
+    """Remember the last directional ETF independently from the live direction."""
+    mode = str(mode or "").upper().strip()
+    target = _directional_target_ticker(mode, direction)
+    if not target:
+        return ""
+    targets = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE")
+    if not isinstance(targets, dict):
+        targets = {}
+        LIVE_CONFIG["_LAST_DIRECTIONAL_TARGET_BY_MODE"] = targets
+    targets[mode] = str(target).upper().strip()
+    return targets[mode]
+
+
+def _clear_directional_display_memory(mode):
+    """Clear display-only target/angle memory on /reset or a full engine reset."""
+    mode = str(mode or "").upper().strip()
+    targets = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE")
+    if isinstance(targets, dict):
+        targets.pop(mode, None)
+    angles = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE")
+    if isinstance(angles, dict):
+        angles.pop(mode, None)
+    if str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip() == mode:
+        current_ticker = str(TRADING_STATUS.get("ticker") or "").upper().strip()
+        market_tickers = {
+            str(value).upper().strip()
+            for value in (
+                USA_LEV, USA_INV
+            ) if mode == "USA"
+        } if mode == "USA" else {
+            str(value).upper().strip()
+            for value in (KOR_LEV, KOR_INV)
+        }
+        if current_ticker in market_tickers:
+            TRADING_STATUS["ticker"] = ""
+
+
 def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
     """현재 자동매매 단계를 한 줄로 기록. 상태 변경은 즉시, 반복 상태는 30초 간격."""
     global LAST_TRADING_STATUS_LOG_TS
@@ -2589,11 +2638,17 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
         auto = "OFF(관망)" if is_observation_mode() else "ON"
         session = _get_trading_session_label(mode)
-        target = TRADING_STATUS.get("ticker") or (
-            USA_LEV if mode=="USA" and direction=="BULLISH" else
-            USA_INV if mode=="USA" and direction=="BEARISH" else
-            KOR_LEV if mode=="KOR" and direction=="BULLISH" else
-            KOR_INV if mode=="KOR" and direction=="BEARISH" else "-"
+        directional_target = _remember_last_directional_target(mode, direction)
+        target_map = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE") or {}
+        remembered_target = (
+            str(target_map.get(mode) or "").upper().strip()
+            if isinstance(target_map, dict) else ""
+        )
+        target = (
+            directional_target
+            or remembered_target
+            or TRADING_STATUS.get("ticker")
+            or "-"
         )
         stage = TRADING_STATUS.get("state") or "WAIT"
         attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
@@ -3832,6 +3887,7 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
         _engine_reset_dates = dict(_engine_reset_dates)
     _engine_reset_dates[mode] = _session_date(mode)
     LIVE_CONFIG["_ENGINE_RESET_DATE"] = _engine_reset_dates
+    _clear_directional_display_memory(mode)
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
@@ -6738,6 +6794,17 @@ def save_engine_state(preserve_last_direction=True):
     
             now = time.time()
             session_date = _session_date(mode)
+            _target_memory = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE") or {}
+            _saved_directional_target = (
+                str(_target_memory.get(mode) or "").upper().strip()
+                if isinstance(_target_memory, dict) else ""
+            )
+            _angle_memory = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE") or {}
+            _saved_last_valid_angle = (
+                dict(_angle_memory.get(mode) or {})
+                if isinstance(_angle_memory, dict) and isinstance(_angle_memory.get(mode), dict)
+                else {}
+            )
 
             current_trend = _ai_norm_direction(
                 LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
@@ -6826,6 +6893,8 @@ def save_engine_state(preserve_last_direction=True):
                 "TREND_DIRECTION": effective_direction,
                 "FINAL_SIGNAL_DIRECTION": effective_direction,
                 "LAST_DIRECTIONAL_SIGNAL": effective_direction,
+                "LAST_DIRECTIONAL_TARGET": _saved_directional_target,
+                "SESSION_EMA_LAST_VALID_ANGLE": _saved_last_valid_angle,
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
                 ),
@@ -7056,7 +7125,55 @@ def apply_saved_engine_state(current_mode: str) -> str:
             )
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+            _clear_directional_display_memory(mode)
             return "stale"
+        # Restore display memory independently from the current live direction.
+        _target_map = LIVE_CONFIG.get("_LAST_DIRECTIONAL_TARGET_BY_MODE")
+        if not isinstance(_target_map, dict):
+            _target_map = {}
+            LIVE_CONFIG["_LAST_DIRECTIONAL_TARGET_BY_MODE"] = _target_map
+        _saved_target = str(saved.get("LAST_DIRECTIONAL_TARGET") or "").upper().strip()
+        _valid_targets = {
+            str(_directional_target_ticker(mode, "BULLISH")).upper().strip(),
+            str(_directional_target_ticker(mode, "BEARISH")).upper().strip(),
+        }
+        if _saved_target not in _valid_targets:
+            _saved_target = _directional_target_ticker(mode, saved_trend)
+        if _saved_target in _valid_targets:
+            _target_map[mode] = _saved_target
+        else:
+            _target_map.pop(mode, None)
+
+        _angle_map = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE")
+        if not isinstance(_angle_map, dict):
+            _angle_map = {}
+            LIVE_CONFIG["_SESSION_EMA_LAST_VALID_ANGLE"] = _angle_map
+        _saved_angle = saved.get("SESSION_EMA_LAST_VALID_ANGLE")
+        _angle_restored = False
+        if isinstance(_saved_angle, dict):
+            try:
+                _angle_value = float(_saved_angle.get("angle_degrees"))
+                _angle_session = str(_saved_angle.get("session") or "").upper().strip()
+                _angle_date = str(_saved_angle.get("session_date") or saved_date or "").strip()
+                _angle_age = _engine_reset_age_days(mode, _angle_date, today)
+                if (
+                    np.isfinite(_angle_value)
+                    and _angle_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+                    and _angle_age is not None
+                    and _angle_age < ENGINE_SESSION_RESET_INTERVAL_DAYS
+                ):
+                    _angle_map[mode] = {
+                        "angle_degrees": _angle_value,
+                        "session": _angle_session,
+                        "session_date": _angle_date,
+                        "bar_key": str(_saved_angle.get("bar_key") or ""),
+                    }
+                    _angle_restored = True
+            except (TypeError, ValueError, OverflowError):
+                _angle_restored = False
+        if not _angle_restored:
+            _angle_map.pop(mode, None)
+
         if saved_date and saved_date != today:
             log_to_file(
                 f"🔄 [STATE] {mode} 이전 거래일 상태 이어받기 "
@@ -8961,6 +9078,7 @@ def _calculate_session_ema_direction(
         else:
             state = _fresh_state()
             state_map[state_key] = state
+            _clear_directional_display_memory(mode)
 
     previous_direction = _direction(state.get("direction"))
     previous_confirmed_direction = _direction(
@@ -9202,7 +9320,47 @@ def _calculate_session_ema_direction(
     state["last_bar_key"] = bar_key or str(state.get("last_bar_key") or "")
     state_map[state_key] = state
 
-    if changed or (new_bar and not state.get("last_logged_bar_key")):
+    # A neutral reading must not erase the last ETF selected by a confirmed direction.
+    if direction in ("BULLISH", "BEARISH"):
+        _remember_last_directional_target(mode, direction)
+
+    # Keep the latest completed-session angle for display only. It never feeds
+    # the current-session direction classifier above.
+    angle_memory = LIVE_CONFIG.get("_SESSION_EMA_LAST_VALID_ANGLE")
+    if not isinstance(angle_memory, dict):
+        angle_memory = {}
+        LIVE_CONFIG["_SESSION_EMA_LAST_VALID_ANGLE"] = angle_memory
+    previous_angle_record = angle_memory.get(mode)
+    if data_ready and angle_degrees is not None:
+        display_angle_degrees = float(angle_degrees)
+        display_angle_session = session
+        display_angle_cached = False
+        angle_memory[mode] = {
+            "angle_degrees": display_angle_degrees,
+            "session": session,
+            "session_date": session_date,
+            "bar_key": bar_key,
+        }
+    else:
+        display_angle_degrees = None
+        display_angle_session = ""
+        display_angle_cached = False
+        if isinstance(previous_angle_record, dict):
+            try:
+                _cached_angle = float(previous_angle_record.get("angle_degrees"))
+                _cached_session = str(previous_angle_record.get("session") or "").upper().strip()
+                _cached_date = str(previous_angle_record.get("session_date") or "").strip()
+                if (
+                    np.isfinite(_cached_angle)
+                    and _cached_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+                ):
+                    display_angle_degrees = _cached_angle
+                    display_angle_session = _cached_session
+                    display_angle_cached = True
+            except (TypeError, ValueError, OverflowError):
+                display_angle_degrees = None
+
+    if changed or (new_bar and (not state.get("last_logged_bar_key") or data_ready)):
         try:
             save_engine_state()
         except Exception as exc:
@@ -9215,10 +9373,19 @@ def _calculate_session_ema_direction(
 
     score = 1 if direction == "BULLISH" else -1 if direction == "BEARISH" else 0
     angle_text = "미확인" if angle_degrees is None else f"{float(angle_degrees):+.2f}°"
+    display_angle_text = (
+        "미확인" if display_angle_degrees is None
+        else f"{float(display_angle_degrees):+.2f}°"
+    )
     reason = (
-        f"{session} EMA{ema_period} {interval_minutes}분봉 각도={angle_text} "
+        f"{session} EMA{ema_period} {interval_minutes}분봉 현재 각도={angle_text} "
         f"→ {direction}"
     )
+    if not data_ready and display_angle_degrees is not None:
+        reason += (
+            f" | 표시 참고={display_angle_text} "
+            f"(직전 {display_angle_session} 세션 마지막 각도, 매매판단 미사용)"
+        )
     if warmup_reason:
         reason += f" | {warmup_reason}"
 
@@ -9254,6 +9421,10 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_INTERVAL_MINUTES": interval_minutes,
         "SESSION_EMA_LOOKBACK_BARS": lookback_bars,
         "SESSION_EMA_ANGLE_DEG": angle_degrees,
+        "SESSION_EMA_DISPLAY_ANGLE_DEG": display_angle_degrees,
+        "SESSION_EMA_DISPLAY_ANGLE_SESSION": display_angle_session,
+        "SESSION_EMA_ANGLE_DISPLAY_CACHED": display_angle_cached,
+        "SESSION_EMA_ANGLE_CURRENT_READY": data_ready,
         "SESSION_EMA_SLOPE_PCT": slope_pct,
         "SESSION_EMA_VALUE": current_ema,
         "SESSION_EMA_DIRECTION": direction,
@@ -9344,9 +9515,18 @@ def _calculate_session_ema_direction(
         LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = engine_name
 
     if new_bar:
+        if data_ready:
+            _session_angle_log = f"각도={angle_text}"
+        elif display_angle_degrees is not None:
+            _session_angle_log = (
+                f"현재 각도=미확인 | 표시 각도={display_angle_text} "
+                f"(직전 {display_angle_session} 세션 마지막 값, 표시 전용)"
+            )
+        else:
+            _session_angle_log = "각도=미확인 (현재 세션 EMA 워밍업)"
         log_to_file(
             f"🧭 [SESSION EMA] {mode}/{session} "
-            f"EMA{ema_period} {interval_minutes}분 각도={angle_text} "
+            f"EMA{ema_period} {interval_minutes}분 {_session_angle_log} "
             f"| 방향={direction}"
         )
     return result
@@ -21207,13 +21387,32 @@ def data_thread():
                     )
             else:
                 _quant_session = str(quant_result.get("SESSION_EMA_SESSION") or "REGULAR")
-                _quant_angle = quant_result.get("SESSION_EMA_ANGLE_DEG")
+                _quant_current_ready = bool(
+                    quant_result.get("SESSION_EMA_ANGLE_CURRENT_READY", quant_result.get("SESSION_EMA_READY", False))
+                )
+                _quant_angle = (
+                    quant_result.get("SESSION_EMA_ANGLE_DEG")
+                    if _quant_current_ready
+                    else quant_result.get("SESSION_EMA_DISPLAY_ANGLE_DEG")
+                )
+                _quant_angle_session = str(
+                    quant_result.get("SESSION_EMA_DISPLAY_ANGLE_SESSION") or _quant_session
+                ).upper().strip()
                 _quant_lookback_bars = max(
                     1, int(quant_result.get("SESSION_EMA_LOOKBACK_BARS") or 5)
                 )
-                _quant_angle_text = (
-                    "미확인" if _quant_angle is None else f"{float(_quant_angle):+.2f}°"
-                )
+                if _quant_angle is None:
+                    _quant_angle_text = (
+                        "미확인 (현재 세션 데이터 준비 중)"
+                        if not _quant_current_ready else "미확인"
+                    )
+                elif _quant_current_ready:
+                    _quant_angle_text = f"{float(_quant_angle):+.2f}°"
+                else:
+                    _quant_angle_text = (
+                        f"{float(_quant_angle):+.2f}° "
+                        f"(직전 {_quant_angle_session} 세션 마지막 값, 표시 전용)"
+                    )
                 _quant_session_name = {
                     "REGULAR": "정규장",
                     "AFTER": "애프터마켓",
