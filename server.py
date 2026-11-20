@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.20.23
+# 11.20.23: Add observation-only USA DAY Smart Money Flow alerts using existing quote/volume snapshots; no order authority or extra polling.
 # Version: 11.20.22
 # 11.20.22: Retain the last directional ETF target and display-only last valid EMA angle across session changes and warm-up.
 # 11.20.20: Add direction target symbol and event-time KIS quote to TRADING sheet columns D/E.
@@ -485,7 +487,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.22"
+VERSION = "11.20.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -520,6 +522,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
+from smart_money_flow import SmartMoneyFlowDetector
 
 # 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
@@ -757,6 +760,8 @@ USA_PRICE_BUFFER = {}
 # 9.24.07: KIS 해외주식 현재가의 누적 거래량(tvol)으로 1분 거래량을 복원하기 위한 상태.
 USA_LIVE_QUOTE = {}
 USA_VOLUME_STATE = {}
+# 11.20.23: Observation-only Smart Money Flow monitor; consumes existing KIS quote snapshots.
+SMART_MONEY_FLOW_DETECTOR = SmartMoneyFlowDetector()
 MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
@@ -5998,6 +6003,45 @@ def fetch_current_price(ticker, mode="KOR"):
                             "ts": quote_ts,
                             "excd": excd,
                         }
+
+                        # 11.20.23: Observe existing fresh KIS snapshots only. No extra REST request,
+                        # EMA/QUANT mutation, or automatic order is permitted from FLOW alerts.
+                        if ticker_clean in ("SOXL", "SOXS") and tvol is not None:
+                            try:
+                                _flow_event = SMART_MONEY_FLOW_DETECTOR.update(
+                                    ticker=ticker_clean,
+                                    price=price_value,
+                                    cumulative_volume=tvol,
+                                    timestamp=quote_ts,
+                                    session=usa_session,
+                                )
+                                if _flow_event:
+                                    _flow_icon = (
+                                        "🟢" if _flow_event["direction"] == "BULLISH"
+                                        else "🔴" if _flow_event["direction"] == "BEARISH"
+                                        else "🟡"
+                                    )
+                                    _flow_message = (
+                                        f"{_flow_icon} [FLOW WATCH] USA — {_flow_event['ticker']}\\n"
+                                        f"• 탐지: {_flow_event['label']}\\n"
+                                        f"• 최근 30초 거래량: {_flow_event['volume_30s']:,.0f}주 "
+                                        f"(평상시 대비 {_flow_event['relative_volume']:.1f}배)\\n"
+                                        f"• 가격 변화: {_flow_event['price_change_pct']:+.3f}%\\n"
+                                        f"• 가격 틱 기준 매수 비중: {_flow_event['buy_ratio'] * 100:.1f}% "
+                                        f"(매도 {_flow_event['sell_ratio'] * 100:.1f}%)\\n"
+                                        f"• 현재가: USD {_flow_event['price']:.4f}\\n"
+                                        "• 관찰 전용: EMA20/QUANT 및 자동주문에는 영향 없음\\n"
+                                        "• 참고: 누적 거래량 차이와 가격 틱으로 추정한 신호이며, 실제 공격적 체결 방향/L2 호가 분석은 아님"
+                                    )
+                                    log_to_file(_flow_message.replace("\\n", " | "))
+                                    send_telegram_message(_flow_message)
+                            except Exception as _flow_error:
+                                log_event_keepalive(
+                                    f"SMART_MONEY_FLOW_ERROR_{ticker_clean}",
+                                    f"⚠️ [SMART MONEY FLOW] {ticker_clean} 감지 실패: "
+                                    f"{type(_flow_error).__name__}: {_flow_error}",
+                                    interval_sec=120,
+                                )
 
                     return price_value
     except Exception as e:
