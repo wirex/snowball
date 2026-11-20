@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.08
-# 11.20.08: Replace EMA5/EMA20 crossover and SWING30 direction with 1m EMA20 angle + completed 5m EMA20 confirmation.
+# Version: 11.20.09
+# 11.20.09: Use per-candle EMA20 slope angles, enforce the +/-3-degree neutral band, and disable legacy overrides.
 # 11.20.06: Normalize displayed EMA20 rule angles so each existing slope threshold maps to +/-3 degrees.
 # 11.20.05: Log EMA20 slope angles and lights using existing KOR/USA trend thresholds.
 # 11.20.04: Expire rolling whipsaw counts and reset consecutive escalation during stable completed-bar periods.
@@ -479,7 +479,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.08"
+VERSION = "11.20.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8855,13 +8855,6 @@ def _calculate_ema20_1m_5m_confirm(
     lookback_1m = max(
         1, int(LIVE_CONFIG.get("EMA20_1M_SLOPE_LOOKBACK_BARS", 3) or 3)
     )
-    threshold_1m = max(
-        0.000001,
-        abs(float(LIVE_CONFIG.get(
-            "EMA20_1M_SLOPE_MIN_PCT",
-            LIVE_CONFIG.get("EMA520_SLOPE_MIN_PCT", 0.01),
-        ) or 0.01)),
-    )
     minimum_1m_bars = max(20, lookback_1m + 1)
     one_minute_ready = False
     warmup_reason = ""
@@ -8869,6 +8862,13 @@ def _calculate_ema20_1m_5m_confirm(
         frame = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
         if frame is None or frame.empty:
             raise ValueError("완료 1분봉 데이터 없음")
+        if mode == "USA" and "session" in frame.columns:
+            # USA strategy is restricted to DAY-market bars; do not blend PRE/REG/AFTER.
+            frame = frame.loc[
+                frame["session"].astype(str).str.upper().eq("DAY")
+            ].copy()
+            if frame.empty:
+                raise ValueError("USA DAY 세션 완료 1분봉 없음")
         close_col = next(
             (column for column in ("stck_prpr", "close", "Close") if column in frame.columns),
             None,
@@ -8956,19 +8956,16 @@ def _calculate_ema20_1m_5m_confirm(
     lookback_5m = max(
         1, int(LIVE_CONFIG.get("EMA20_5M_SLOPE_LOOKBACK_BARS", 3) or 3)
     )
-    threshold_5m = max(
-        0.000001,
-        abs(float(LIVE_CONFIG.get(
-            "EMA20_5M_SLOPE_MIN_PCT",
-            LIVE_CONFIG.get("EMA520_SLOPE_MIN_PCT", 0.01),
-        ) or 0.01)),
-    )
     minimum_5m_bars = max(20, lookback_5m + 1)
     five_minute_ready = False
     ema20_5m_value = None
     slope_5m_pct = None
     angle_5m = None
     direction_5m = "NEUTRAL"
+    five_minute_warmup_reason = (
+        f"완료 5분봉 부족({len(closes_5m)}/{minimum_5m_bars})"
+        if len(closes_5m) < minimum_5m_bars else ""
+    )
     if len(closes_5m) >= minimum_5m_bars:
         ema20_5m = pd.Series(closes_5m, dtype="float64").ewm(
             span=20, adjust=False
@@ -9041,6 +9038,8 @@ def _calculate_ema20_1m_5m_confirm(
     )
     if warmup_reason:
         reason += f" | {warmup_reason}"
+    if five_minute_warmup_reason:
+        reason += f" | 5분 EMA20 워밍업={five_minute_warmup_reason}"
 
     source_symbol = str(
         bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
@@ -9085,6 +9084,10 @@ def _calculate_ema20_1m_5m_confirm(
         "EMA20_5M_SLOPE_MIN_PCT": threshold_5m,
         "EMA20_1M_ANGLE_DEG": angle_1m,
         "EMA20_5M_ANGLE_DEG": angle_5m,
+        "EMA20_1M_SLOPE_PER_BAR_PCT": None if slope_1m_pct is None else slope_1m_pct / lookback_1m,
+        "EMA20_5M_SLOPE_PER_BAR_PCT": None if slope_5m_pct is None else slope_5m_pct / lookback_5m,
+        "EMA20_1M_ANGLE_THRESHOLD_DEG": 3.0,
+        "EMA20_5M_ANGLE_THRESHOLD_DEG": 3.0,
         "EMA20_1M_ANGLE_LIGHT": _angle_light(direction_1m),
         "EMA20_5M_ANGLE_LIGHT": _angle_light(direction_5m),
         "EMA20_1M_DIRECTION": direction_1m,
@@ -18445,6 +18448,7 @@ def data_thread():
             # 10.18.9: USA fixed-trend engine owns direction; legacy Deep Reversal must not override it. KOR logic is unchanged.
             if (
                 mode == "USA"
+                and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False))
                 and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M"
             ):
@@ -18553,7 +18557,7 @@ def data_thread():
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
             # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
             # 단순 급등/급락이 아니라 구조 돌파가 있어야 방향을 선행 전환한다.
-            if mode == "KOR" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+            if mode == "KOR" and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False)) and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 early_signal, early_reason = _detect_kor_early_structure_reversal(
                     df_lev,
                     new_signal,
@@ -19488,6 +19492,7 @@ def data_thread():
                 MAIN_SIGNAL_SOURCE != "EMA20"
                 and isinstance(_kor_gap_open_entry_ctx, dict)
                 and bool(LIVE_CONFIG.get("KOR_GAP_OPEN_OVERRIDE_ENABLED", False))
+                and not bool(quant_result.get("EMA20_1M_5M_CONFIRM_ENABLED", False))
             ):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
                 kor_gap_open_entry_active = _kor_gap_direction in ("BULLISH", "BEARISH")
@@ -20858,9 +20863,16 @@ def data_thread():
                 quant_result["USA_DIRECTION_AUTHORITY"] = "EMA20_1M_PRIMARY_5M_EMA20_CONFIRM"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
-            _applied_direction_event_source = str(
-                quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or ""
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = "EMA20_1M_5M_CONFIRM"
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(
+                quant_result.get("EMA20_CONFIRM_STATUS") or "WAIT"
             )
+            quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
+                "EMA20_1M_5M_CONFIRM"
+                if quant_result.get("EMA20_CONFIRM_STATUS") == "CONFIRMED"
+                else ""
+            )
+            _applied_direction_event_source = "EMA20_1M_5M_CONFIRM"
             if quant_result.get("EMA20_CONFIRM_STATUS") == "CONFIRMED":
                 _direction_event_reason = (
                     "1분봉 EMA20 각도 방향을 5분봉 EMA20이 확인"
@@ -21841,8 +21853,8 @@ def data_thread():
                     + "\n"
                 )
                 _direction_engine_label = (
-                    f"최근 20개 완료 1분봉 스윙 고점·저점(HH·HL/LH·LL) 최종 방향 | "
-                    f"EMA5/EMA20=단기 참고 | BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
+                    "1분봉 EMA20 주 방향 + 5분봉 EMA20 확인 (각도 ±3° 기준) "
+                    f"| BOS/CHoCH 위험관리={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
                 )
                 _price_action_detail = (
                     f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
