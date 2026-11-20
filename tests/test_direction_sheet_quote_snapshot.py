@@ -34,7 +34,11 @@ class DirectionSheetQuoteTests(unittest.TestCase):
 
     def test_async_writer_records_price_without_blocking_quant_thread(self):
         writer = self.functions["log_to_sheet_col"]
-        worker = next(node for node in ast.parse(writer).body if isinstance(node, ast.FunctionDef) and node.name == "_worker")
+        outer = ast.parse(writer).body[0]
+        worker = next(
+            node for node in ast.walk(outer)
+            if isinstance(node, ast.FunctionDef) and node.name == "_worker"
+        )
         worker_source = ast.get_source_segment(writer, worker)
         self.assertIn("fetch_current_price(event_price_ticker, mode=event_market_mode)", worker_source)
         self.assertIn('new_row_data[3] = event_price_ticker or ""', worker_source)
