@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.15
+## Current production direction engine — 11.20.16
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -22,13 +22,13 @@ Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5
 - **BEARISH:** session EMA angle is strictly less than -3°.
 - **NEUTRAL:** angle is between -3° and +3°, including both boundaries, or the required same-session completed-candle history is not ready.
 
-The angle is calculated from the EMA percentage slope over the configured completed-candle lookback:
+The angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 1-minute candles earlier:
 
-`slope_pct = (latest_EMA / EMA_N_completed_candles_ago - 1) × 100`
+`slope_pct = (latest_EMA / EMA_5_completed_candles_ago - 1) × 100`
 
-`angle_degrees = atan(slope_pct / lookback_candles) × 180 / pi`
+`angle_degrees = atan(slope_pct / 5) × 180 / pi`
 
-This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The default slope lookback is three completed candles.
+This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The slope lookback is fixed at five completed 1-minute candles in every session. The engine needs at least 25 completed candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction.
 
 ## Direction and execution
 
@@ -57,4 +57,4 @@ BOS/CHoCH do not select or confirm the direction. The separate risk-only exit pa
 
 ## Current version
 
-**11.20.15** — confirmed in `VERSION = "11.20.15"` in `server.py`.
+**11.20.16** — confirmed in `VERSION = "11.20.16"` in `server.py`.
