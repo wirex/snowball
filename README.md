@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.20.22
+## Current production direction engine — 11.20.23
 
 The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
 
@@ -21,6 +21,15 @@ Every session uses EMA20 on its own completed 1-minute candles. No 3-minute or 5
 - USA live price and risk monitoring continues on the existing 2-second loop.
 - The SESSION_EMA direction engine reuses its last result until a new completed 1-minute candle is available. One-shot direction/BOS event flags are cleared when the cached result is reused.
 - The `[QUANT]` diagnostic is written once for each newly processed completed 1-minute candle.
+
+## Smart Money Flow observation — 11.20.23
+
+- USA DAY only: observes SOXL/SOXS when the existing KIS quote path receives a fresh snapshot.
+- Reuses the quote's cumulative trading-volume field (`tvol`) and last price. It adds no polling loop or extra REST request.
+- Compares the latest 30-second volume increase with the preceding 180-second observed baseline. A two-check confirmation and 90-second same-event cooldown reduce repeated alerts.
+- Estimates buy/sell pressure only from price upticks/downticks. Unchanged-price volume is kept unclassified.
+- Alerts are observation-only. They do not modify EMA20, QUANT direction, entry filters, or orders.
+- Important limitation: this first pass is based on REST quote snapshots, not every individual trade or Level-2 book updates. It is a rough early-warning signal, not proof of institutional buying or hidden orders. The initial baseline warms up for up to 2 minutes.
 
 ## Direction rule
 
@@ -82,4 +91,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.20.22** — confirmed in `VERSION = "11.20.22"` in `server.py`.
+**11.20.23** — confirmed in `VERSION = "11.20.23"` in `server.py`.
