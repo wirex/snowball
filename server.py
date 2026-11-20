@@ -6022,18 +6022,18 @@ def fetch_current_price(ticker, mode="KOR"):
                                         else "🟡"
                                     )
                                     _flow_message = (
-                                        f"{_flow_icon} [FLOW WATCH] USA — {_flow_event['ticker']}\\n"
-                                        f"• 탐지: {_flow_event['label']}\\n"
+                                        f"{_flow_icon} [FLOW WATCH] USA — {_flow_event['ticker']}\n"
+                                        f"• 탐지: {_flow_event['label']}\n"
                                         f"• 최근 30초 거래량: {_flow_event['volume_30s']:,.0f}주 "
-                                        f"(평상시 대비 {_flow_event['relative_volume']:.1f}배)\\n"
-                                        f"• 가격 변화: {_flow_event['price_change_pct']:+.3f}%\\n"
+                                        f"(평상시 대비 {_flow_event['relative_volume']:.1f}배)\n"
+                                        f"• 가격 변화: {_flow_event['price_change_pct']:+.3f}%\n"
                                         f"• 가격 틱 기준 매수 비중: {_flow_event['buy_ratio'] * 100:.1f}% "
-                                        f"(매도 {_flow_event['sell_ratio'] * 100:.1f}%)\\n"
-                                        f"• 현재가: USD {_flow_event['price']:.4f}\\n"
-                                        "• 관찰 전용: EMA20/QUANT 및 자동주문에는 영향 없음\\n"
+                                        f"(매도 {_flow_event['sell_ratio'] * 100:.1f}%)\n"
+                                        f"• 현재가: USD {_flow_event['price']:.4f}\n"
+                                        "• 관찰 전용: EMA20/QUANT 및 자동주문에는 영향 없음\n"
                                         "• 참고: 누적 거래량 차이와 가격 틱으로 추정한 신호이며, 실제 공격적 체결 방향/L2 호가 분석은 아님"
                                     )
-                                    log_to_file(_flow_message.replace("\\n", " | "))
+                                    log_to_file(_flow_message.replace("\n", " | "))
                                     send_telegram_message(_flow_message)
                             except Exception as _flow_error:
                                 log_event_keepalive(
