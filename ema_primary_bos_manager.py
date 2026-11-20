@@ -91,9 +91,10 @@ def ema_angle_signal_light(
         threshold = abs(float(threshold_degrees))
         if not isfinite(angle) or not isfinite(threshold) or threshold <= 0.0:
             return "🟡"
-        if angle >= threshold:
+        tolerance = 1e-9
+        if angle > threshold + tolerance:
             return "🟢"
-        if angle <= -threshold:
+        if angle < -threshold - tolerance:
             return "🔴"
         return "🟡"
     except (TypeError, ValueError, OverflowError):
