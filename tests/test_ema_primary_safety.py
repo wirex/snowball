@@ -26,28 +26,30 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.functions = _tree_functions(cls.source)
         cls.helper_functions = _tree_functions(cls.helper_source)
 
-    def test_ema20_one_minute_is_the_only_direction_authority(self):
-        self.assertIn('MAIN_SIGNAL_SOURCE = "EMA20_1M"', self.source)
-        self.assertIn("def _calculate_ema20_1m_direction(", self.source)
+    def test_session_specific_ema_is_the_only_direction_authority(self):
+        self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
+        self.assertIn("def _calculate_session_ema_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
-        calculate = self.functions["_calculate_ema20_1m_direction"]
+        calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("classify_ema20_angle_direction(", calculate)
         self.assertIn("span=ema_period", calculate)
-        self.assertIn('"EMA20_1M_ANGLE_DEG"', calculate)
-        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
-        self.assertNotIn("EMA5_VALUE", calculate)
-        self.assertNotIn("EMA10_VALUE", calculate)
-        self.assertNotIn("EMA10", calculate)
+        self.assertIn('("USA", "AFTER"): (20, 3)', calculate)
+        self.assertIn('("USA", "DAY"): (20, 5)', calculate)
+        self.assertIn('("USA", "PREMARKET"): (30, 3)', calculate)
+        self.assertIn('"SESSION_EMA_ANGLE_DEG"', calculate)
+        self.assertNotIn("grouped_5m", calculate)
 
-    def test_direction_path_does_not_build_other_timeframes(self):
-        calculate = self.functions["_calculate_ema20_1m_direction"]
+    def test_direction_path_uses_only_the_active_session_timeframe(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("drop_forming_bar(", calculate)
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
         self.assertIn("classify_ema20_angle_direction(", calculate)
-        self.assertNotIn("grouped_5m", calculate)
-        self.assertNotIn('"EMA20_5M_ANGLE_DEG"', calculate)
+        self.assertIn("interval_minutes", calculate)
+        self.assertIn('grouped["count"].eq(interval_minutes)', calculate)
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
+        self.assertNotIn("direction_5m", calculate)
+        self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
 
     def test_bos_choch_manager_is_exit_only_and_never_selects_opposite_side(self):
         actions = self.helper_functions["resolve_ema_primary_bos_actions"]
@@ -68,7 +70,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("EMA20_ANGLE_CONFIRM", updater)
         self.assertIn("allow_structural_direction=False", self.source)
         self.assertIn(
-            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "EMA20_1M")',
+            'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "SESSION_EMA")',
             self.source,
         )
 
