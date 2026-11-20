@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.24
+# Version: 11.20.25
+# 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
 # Version: 11.20.23
 # 11.20.23: Add observation-only USA DAY Smart Money Flow alerts with one 5-second SOXL quote sample; no order authority.
@@ -489,7 +490,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.24"
+VERSION = "11.20.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9196,68 +9197,80 @@ def _calculate_session_ema_direction(
 
         # Isolate the active session and trading date before resampling.
         if mode == "USA":
-            session_aliases = {
-                "DAY": {"DAY"},
-                "PREMARKET": {"PRE", "PREMARKET"},
-                "REGULAR": {"REG", "REGULAR"},
-                "AFTER": {"AFTER"},
-            }.get(session, set())
-            if session_aliases and work["_session"].ne("").any():
-                normalized_sessions = work["_session"].replace({
-                    "PRE": "PREMARKET",
-                    "REG": "REGULAR",
-                })
-                normalized_aliases = {
-                    "PREMARKET" if item == "PRE" else
-                    "REGULAR" if item == "REG" else item
-                    for item in session_aliases
-                }
-                work = work.loc[normalized_sessions.isin(normalized_aliases)].copy()
-
-            # Keep archived prior dates of this same session as EMA warm-up data.
-            # The session label and exchange-clock window below prevent cross-session mixing.
-            if session == "DAY":
-                # KIS DAY minute_key is NY-local. Convert to KST only for filtering
-                # the Korean DAY-market window, then restore NY wall time for bar keys.
-                day_end_hour = 17 if bool(now_ny.dst()) else 18
-                ts_kst = (
-                    pd.DatetimeIndex(work["_ts"])
-                    .tz_localize(
-                        "America/New_York",
-                        ambiguous="NaT",
-                        nonexistent="NaT",
-                    )
-                    .tz_convert("Asia/Seoul")
-                    .tz_localize(None)
-                )
-                work["_ts"] = ts_kst
-                day_minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
-                day_start_minute = 10 * 60
-                day_end_minute = day_end_hour * 60
+            if session == "REGULAR":
+                # The REGULAR EMA is continuous from the same NY date's PREMARKET.
+                # Use the actual completed PREMARKET candles as EMA history instead
+                # of waiting for 25 new REGULAR candles or reusing a stale angle.
+                # Timestamp filtering is authoritative because KIS can label a
+                # returned batch with the currently requested session.
+                expected_ny_date = now_ny.strftime("%Y%m%d")
                 work = work.loc[
-                    (day_minute_of_day >= day_start_minute)
-                    & (day_minute_of_day < day_end_minute)
+                    work["_ts"].dt.strftime("%Y%m%d") == expected_ny_date
                 ].copy()
-                work["_ts"] = (
-                    pd.DatetimeIndex(work["_ts"])
-                    .tz_localize("Asia/Seoul")
-                    .tz_convert("America/New_York")
-                    .tz_localize(None)
-                )
-            else:
-                # PRE / REGULAR / AFTER minute keys are NY-local.
                 minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
-                if session == "PREMARKET":
-                    start_minute, end_minute = 4 * 60, 9 * 60 + 30
-                elif session == "REGULAR":
-                    start_minute, end_minute = 9 * 60 + 30, 16 * 60
-                else:  # AFTER
-                    start_minute = 16 * 60
-                    end_minute = (18 if bool(now_ny.dst()) else 17) * 60
                 work = work.loc[
-                    (minute_of_day >= start_minute)
-                    & (minute_of_day < end_minute)
+                    (minute_of_day >= 4 * 60)
+                    & (minute_of_day < 16 * 60)
                 ].copy()
+            else:
+                session_aliases = {
+                    "DAY": {"DAY"},
+                    "PREMARKET": {"PRE", "PREMARKET"},
+                    "AFTER": {"AFTER"},
+                }.get(session, set())
+                if session_aliases and work["_session"].ne("").any():
+                    normalized_sessions = work["_session"].replace({
+                        "PRE": "PREMARKET",
+                        "REG": "REGULAR",
+                    })
+                    normalized_aliases = {
+                        "PREMARKET" if item == "PRE" else
+                        "REGULAR" if item == "REG" else item
+                        for item in session_aliases
+                    }
+                    work = work.loc[normalized_sessions.isin(normalized_aliases)].copy()
+
+                # Keep archived prior dates of this same session as EMA warm-up data.
+                if session == "DAY":
+                    # KIS DAY minute_key is NY-local. Convert to KST only for filtering
+                    # the Korean DAY-market window, then restore NY wall time for bar keys.
+                    day_end_hour = 17 if bool(now_ny.dst()) else 18
+                    ts_kst = (
+                        pd.DatetimeIndex(work["_ts"])
+                        .tz_localize(
+                            "America/New_York",
+                            ambiguous="NaT",
+                            nonexistent="NaT",
+                        )
+                        .tz_convert("Asia/Seoul")
+                        .tz_localize(None)
+                    )
+                    work["_ts"] = ts_kst
+                    day_minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
+                    day_start_minute = 10 * 60
+                    day_end_minute = day_end_hour * 60
+                    work = work.loc[
+                        (day_minute_of_day >= day_start_minute)
+                        & (day_minute_of_day < day_end_minute)
+                    ].copy()
+                    work["_ts"] = (
+                        pd.DatetimeIndex(work["_ts"])
+                        .tz_localize("Asia/Seoul")
+                        .tz_convert("America/New_York")
+                        .tz_localize(None)
+                    )
+                else:
+                    # PREMARKET / AFTER remain isolated from REGULAR and DAY.
+                    minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
+                    if session == "PREMARKET":
+                        start_minute, end_minute = 4 * 60, 9 * 60 + 30
+                    else:  # AFTER
+                        start_minute = 16 * 60
+                        end_minute = (18 if bool(now_ny.dst()) else 17) * 60
+                    work = work.loc[
+                        (minute_of_day >= start_minute)
+                        & (minute_of_day < end_minute)
+                    ].copy()
         else:
             # KOR uses today's regular-session completed minutes only.
             expected_kor_date = now_kst.strftime("%Y%m%d")
