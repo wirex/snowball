@@ -53,7 +53,7 @@ class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.source)
 
-    def test_primary_trading_and_protection_paths_remain(self):
+    def test_session_ema_trading_and_protection_paths_remain(self):
         for marker in (
             'MAIN_SIGNAL_SOURCE = "SESSION_EMA"',
             "def _calculate_session_ema_direction(",
