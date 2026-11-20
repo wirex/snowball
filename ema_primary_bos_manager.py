@@ -2140,7 +2140,7 @@ def resolve_ema_primary_bos_actions(
     bos_event_is_latest: object = None,
     bos_ema_reference_direction: object = None,
 ) -> dict:
-    """Keep the selected 20-bar 1m direction in charge; opposite confirmed BOS is exit-only.
+    """Keep the EMA20 1m/5m confirmed direction in charge; opposite confirmed BOS is exit-only.
 
     A countertrend CHoCH is an early warning and never liquidates a position.
     A fresh, latest, confirmed countertrend BOS may liquidate an existing
@@ -2272,12 +2272,12 @@ def update_final_direction_event_state(
     allow_structural_direction: bool = False,
     direction_event_source: object = "EMA20_1M_5M_CONFIRM",
 ) -> dict:
-    """Persist the selected 1m direction event; keep 5m BOS/CHoCH observation-only by default."""
+    """Persist 1m EMA20 + 5m EMA20 direction events; keep BOS/CHoCH observation-only."""
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
-    event_source = str(direction_event_source or "EMA520_CROSS").upper().strip()
+    event_source = str(direction_event_source or "EMA20_1M_5M_CONFIRM").upper().strip()
     direction_event_sources = {"EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
     bos = _direction(bos_direction)
     event_type = str(bos_event_type or "").upper().strip()
@@ -2301,7 +2301,7 @@ def update_final_direction_event_state(
             "last_bos_event_key": "",
             "last_bos_event_time_key": "",
             "last_event_time_zone": "KST",
-            "direction_policy": "EMA520_ONLY",
+            "direction_policy": "EMA20_1M_5M_CONFIRM_ONLY",
         }
 
     if str(current.get("last_event_time_zone") or "") != "KST":
@@ -2361,10 +2361,7 @@ def update_final_direction_event_state(
 
     current["direction_policy"] = (
         "EMA520_BOS_CHOCH_EVENT_ORDER"
-        if allow_structural_direction else (
-            "EMA20_1M_5M_CONFIRM_ONLY"
-            if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30") else "EMA520_ONLY"
-        )
+        if allow_structural_direction else "EMA20_1M_5M_CONFIRM_ONLY"
     )
     previous_direction = _direction(current.get("direction"))
     if previous_direction not in _DIRECTIONS and baseline in _DIRECTIONS:
@@ -2396,7 +2393,13 @@ def update_final_direction_event_state(
             current["last_ema_event_time_key"] = event_time
             candidates.append({
                 "source": event_source,
-                "type": "SWING_STRUCTURE" if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30") else "EMA_CROSS",
+                "type": (
+                    "EMA20_ANGLE_CONFIRM"
+                    if event_source == "EMA20_1M_5M_CONFIRM"
+                    else "SWING_STRUCTURE"
+                    if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
+                    else "EMA_CROSS"
+                ),
                 "key": event_key,
                 "time_key": event_time,
                 "direction": ema,
