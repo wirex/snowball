@@ -18,34 +18,43 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
-def ema_slope_rule_angle_degrees(
+def ema_slope_angle_degrees(
     slope_pct: object,
-    threshold_pct: object,
-    threshold_degrees: float = 3.0,
+    lookback_bars: object = 1,
 ) -> float | None:
-    """Map the existing slope rule to a readable, normalized angle scale.
+    """Convert EMA percentage change per candle to a normalized slope angle.
 
-    The market's existing percentage threshold maps exactly to +/-3 degrees.
-    Values above/below that threshold scale smoothly through atan. This is a
-    rule-display angle, not a geometric angle measured from chart pixels.
+    slope_pct is the percentage change from the EMA20 value lookback_bars ago
+    to the latest EMA20 value. Dividing by the number of candles produces
+    percentage-points per candle; atan() then maps that slope to degrees.
+    Example: +0.39% across 3 candles is atan(0.13) = about +7.41 degrees.
+    This avoids the old threshold-ratio transform that could report 50~80
+    degrees for ordinary percentage changes. It is a consistent indicator
+    angle, not a screen-pixel angle (which changes with chart zoom/axis scale).
     """
     try:
         slope_value = float(slope_pct)
-        threshold_value = abs(float(threshold_pct))
-        angle_limit = abs(float(threshold_degrees))
-        if (
-            not isfinite(slope_value)
-            or not isfinite(threshold_value)
-            or not isfinite(angle_limit)
-            or threshold_value <= 0.0
-            or angle_limit <= 0.0
-            or angle_limit >= 90.0
-        ):
+        bars = max(1, int(lookback_bars))
+        if not isfinite(slope_value):
             return None
-        normalized_slope = (slope_value / threshold_value) * tan(radians(angle_limit))
-        return degrees(atan(normalized_slope))
+        return degrees(atan(slope_value / bars))
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def ema_slope_rule_angle_degrees(
+    slope_pct: object,
+    threshold_pct: object = None,
+    threshold_degrees: float = 3.0,
+    lookback_bars: object = 1,
+) -> float | None:
+    """Backward-compatible name for the percentage-per-candle EMA slope angle.
+
+    threshold_pct and threshold_degrees are retained for callers from older
+    versions, but no longer scale the result. Direction is classified against
+    the explicit +/-3-degree neutral band after the angle is calculated.
+    """
+    return ema_slope_angle_degrees(slope_pct, lookback_bars=lookback_bars)
 
 
 def ema_pct_slope_angle_degrees(
