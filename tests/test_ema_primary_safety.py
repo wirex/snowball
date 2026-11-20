@@ -63,10 +63,10 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("if exit_only:", execute)
         self.assertIn("opposite BUY skipped", self.source)
 
-    def test_direction_event_state_is_keyed_to_ema20_one_minute(self):
+    def test_direction_event_state_is_keyed_to_session_ema(self):
         updater = self.helper_functions["update_final_direction_event_state"]
-        self.assertIn('direction_event_source: object = "EMA20_1M"', updater)
-        self.assertIn("EMA20_1M_ONLY", updater)
+        self.assertIn('direction_event_source: object = "SESSION_EMA"', updater)
+        self.assertIn("SESSION_EMA_ONLY", updater)
         self.assertIn("EMA20_ANGLE_CONFIRM", updater)
         self.assertIn("allow_structural_direction=False", self.source)
         self.assertIn(
