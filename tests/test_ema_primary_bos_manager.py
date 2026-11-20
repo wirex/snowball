@@ -1117,7 +1117,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="",
         )
         self.assertEqual(ema_flip["direction"], "BEARISH")
-        self.assertEqual(ema_flip["applied_event_source"], "EMA520_CROSS")
+        self.assertEqual(ema_flip["applied_event_source"], "EMA20_1M_5M_CONFIRM")
 
 
     def test_swing20_structure_event_is_persisted_as_final_direction_source(self):
@@ -1179,7 +1179,7 @@ class TestFinalDirectionEventState(unittest.TestCase):
             bos_bar_key="202611110900",
         )
         self.assertEqual(state["direction"], "BULLISH")
-        self.assertEqual(state["applied_event_source"], "EMA520_CROSS")
+        self.assertEqual(state["applied_event_source"], "EMA20_1M_5M_CONFIRM")
         self.assertTrue(state["bos_event_applied"])
     def test_newer_ema_cross_wins_over_older_structure_event(self):
         state = update_final_direction_event_state(
