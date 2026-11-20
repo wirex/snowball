@@ -1,0 +1,5914 @@
+[2026-11-20 11:15:00] 📈 [EMA520_CROSS] USA bar=202611192114 close=43.4400 EMA5=43.0977 EMA10=42.9409 EMA20=42.8594 gap5/20=+0.556% close/EMA20=+1.355% EMA20_slope(3)=+0.276% raw_cross20=- cross_verify=CONFIRMED:3/5 cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟢 BULLISH:1/3 raw_ema=🔴 BEARISH primary=🔴 BEARISH direction=🔴 BEARISH trigger=EMA520_RECONCILE_BULLISH_1/3 primary_slope=None adaptive_fast=NOT_APPLICABLE:None/10 rvol=NA impulse1m=None impulse3m=None breakout5=False recent_flips=0 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3081993967503083 ema20_rule_angle(20)=-17.90°🔴 angle_threshold=±3.00°(기존 0.050%/20봉) ema20_short_rule_angle(3)=+55.35°🟢 short_threshold=±3.00°(기존 0.010%/3봉) ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.29769686954359553 usa_bearish_early=N usa_bearish_slope5=0.29769686954359553 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=44.11 long_slope=-1.558372465615776
+[2026-11-20 11:15:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611192114 direction=🔴 BEARISH close=43.4400 REFERENCE=42.8594 trigger=EMA520_RECONCILE_BULLISH_1/3
+[2026-11-20 11:15:00] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 75
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:02] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 75
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:04] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:06] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:08] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:11] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:11] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:15:13] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:15] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:17] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:19] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:21] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:23] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:26] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:28] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:30] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:32] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:34] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:34] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:38] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:40] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:42] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:42] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:42] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:15:44] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:44] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:46] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:48] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:51] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:53] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:56] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:15:58] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:15:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:00] 🧭 [SWING30 LONG-TERM CONTEXT] USA direction=🔴 BEARISH | high=UNKNOWN low=UNKNOWN | timeframe=5m bars=15/30 | event=- | setup=🟡 NEUTRAL | break=None | close=43.44 | reason=EMA520_CONFIRM_BULLISH_2/3 | bar=202611192110
+[2026-11-20 11:16:00] 📈 [EMA520_CROSS] USA bar=202611192115 close=43.1700 EMA5=43.1218 EMA10=42.9826 EMA20=42.8890 gap5/20=+0.543% close/EMA20=+0.655% EMA20_slope(3)=+0.299% raw_cross20=- cross_verify=IDLE:0/5 cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟢 BULLISH:2/3 raw_ema=🔴 BEARISH primary=🔴 BEARISH direction=🔴 BEARISH trigger=EMA520_CONFIRM_BULLISH_2/3 primary_slope=None adaptive_fast=NOT_APPLICABLE:None/10 rvol=NA impulse1m=None impulse3m=None breakout5=False recent_flips=0 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.12392245822332448 ema20_rule_angle(20)=-7.40°🔴 angle_threshold=±3.00°(기존 0.050%/20봉) ema20_short_rule_angle(3)=+57.43°🟢 short_threshold=±3.00°(기존 0.010%/3봉) ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.36964721090453345 usa_bearish_early=N usa_bearish_slope5=0.36964721090453345 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=44.11 long_slope=-1.4899175120703156
+[2026-11-20 11:16:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611192115 direction=🔴 BEARISH close=43.1700 REFERENCE=42.8890 trigger=EMA520_CONFIRM_BULLISH_2/3
+[2026-11-20 11:16:00] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:02] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:04] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 76
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:06] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:09] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:11] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:13] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:13] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:16:15] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:17] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:20] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:22] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:24] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:26] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:28] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:30] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:33] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:35] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:38] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:41] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:43] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:45] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:45] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:16:47] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:49] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:51] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:54] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:56] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:16:58] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:16:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:00] 🧭 [SWING30 LONG-TERM CONTEXT] USA direction=🔴 BEARISH | high=UNKNOWN low=UNKNOWN | timeframe=5m bars=15/30 | event=- | setup=🟡 NEUTRAL | break=None | close=43.44 | reason=EMA520_CONFIRMED_BULLISH | bar=202611192110
+[2026-11-20 11:17:00] 📈 [EMA520_CROSS] USA bar=202611192116 close=43.1300 EMA5=43.1312 EMA10=43.0138 EMA20=42.9145 gap5/20=+0.505% close/EMA20=+0.502% EMA20_slope(3)=+0.272% raw_cross20=- cross_verify=IDLE:0/5 cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 raw_ema=🔴 BEARISH primary=🔴 BEARISH direction=🔴 BEARISH trigger=EMA520_CONFIRMED_BULLISH primary_slope=None adaptive_fast=NOT_APPLICABLE:None/10 rvol=NA impulse1m=None impulse3m=None breakout5=False recent_flips=0 ema20_trend=🟢 BULLISH ema20_slope(20)=0.05142424384025901 ema20_rule_angle(20)=+3.09°🟢 angle_threshold=±3.00°(기존 0.050%/20봉) ema20_short_rule_angle(3)=+54.91°🟢 short_threshold=±3.00°(기존 0.010%/3봉) ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.4050285217950478 usa_bearish_early=N usa_bearish_slope5=0.4050285217950478 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=44.11 long_slope=-1.5064246301612627
+[2026-11-20 11:17:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611192116 direction=🔴 BEARISH close=43.1300 REFERENCE=42.9145 trigger=EMA520_CONFIRMED_BULLISH
+[2026-11-20 11:17:00] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:02] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:04] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:06] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 77
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:09] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:11] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:13] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:15] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:15] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:17:17] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:19] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:21] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:24] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:26] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:28] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:30] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:32] Local AI approval gate removed; Quant direction is authoritative
+[2026-11-20 11:17:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🔴 BEARISH
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 ALLOW
+최종 방향: 🔴 BEARISH
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+EMA520 확정 방향: 🔴 BEARISH
+5분 BOS 구조 방향: 🔴 BEARISH (구조 이벤트 대기)
+EMA520 대비 구조 관계: 아직 비교할 구조 방향 없음
+구조 상세:
+• 30개 5분봉 BOS 방향=🔴 BEARISH
+• EMA5/EMA20 단기 참고
+• BOS/CHoCH 관리 이벤트=확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-20 11:17:34] 🧭 [MAIN SIGNAL SOURCE] EMA20 | EMA5/EMA20 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only.
+[2026-11-20 11:17:34] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-20 11:17:34] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-20 11:17:34] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-20 11:17:34] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.20.08
+[2026-11-20 11:17:34] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-20 11:17:36] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=2.0%, HardStopUSA=2.0%, SoftStopKOR=1.0%, SoftStopUSA=1.0%, MaxTrades=6, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-20 11:17:36] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-20 11:17:37] 📊 [KOR] 잔고 조회 완료: total=44,408원, cash=44,408원, holdings=[]
+[2026-11-20 11:17:37] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,408 | KOR_LATE_START
+[2026-11-20 11:17:37] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-20 11:17:36 KST
+[2026-11-20 11:17:37] ✅ [SESSION NOTICE] USA Telegram 전송 성공 | session=DAY key=USA:2026-11-19:DAY
+[2026-11-20 11:17:37] ✅ [STATE] 5초 전 상태 복원 | USA 🔴 BEARISH | 2026-11-19 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-20 11:17:37] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🔴 BEARISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-20 11:17:38] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=78 | source_timezone=America/New_York | session=DAY
+[2026-11-20 11:17:38] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:78
+[2026-11-20 11:17:38] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=78 | source_timezone=America/New_York | session=DAY
+[2026-11-20 11:17:38] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+55.77° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192116 | 5m_bar=202611192110
+[2026-11-20 11:17:38] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:38] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:17:40] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-20 11:17:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:47] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:49] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:51] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:17:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=-0.07% / 기준=0.15% | 3m=+0.05%/0.25% | 5m=+0.77%/0.60% | 10m=+1.22%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:17:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 55.77218671868203° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=-0.07% / 기준=0.15%
+• 3m=+0.05%/0.25%
+• 5m=+0.77%/0.60%
+• 10m=+1.22%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+49.64° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192117 | 5m_bar=202611192110
+[2026-11-20 11:18:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.32% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=+0.84%/0.60% | 10m=+1.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 49.63951031279263° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.32% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=+0.84%/0.60%
+• 10m=+1.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:02] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.32% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=+0.84%/0.60% | 10m=+1.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 49.63951031279263° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.32% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=+0.84%/0.60%
+• 10m=+1.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:04] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.32% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=+0.84%/0.60% | 10m=+1.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 49.63951031279263° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.32% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=+0.84%/0.60%
+• 10m=+1.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:06] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.32% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=+0.84%/0.60% | 10m=+1.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 78
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 49.63951031279263° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.32% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=+0.84%/0.60%
+• 10m=+1.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:09] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:18:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:13] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:15] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:17] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:19] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:22] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:24] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:26] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:28] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:30] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:30] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:32] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:32] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:38] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:40] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:40] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:18:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:47] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:49] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:51] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:53] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:18:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.39% / 기준=0.15% | 3m=-0.23%/0.25% | 5m=+0.91%/0.60% | 10m=+1.86%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:18:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 50.46470635216897° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.39% / 기준=0.15%
+• 3m=-0.23%/0.25%
+• 5m=+0.91%/0.60%
+• 10m=+1.86%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+52.03° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192118 | 5m_bar=202611192110
+[2026-11-20 11:19:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.05% / 기준=0.15% | 3m=+0.37%/0.25% | 5m=+0.49%/0.60% | 10m=+1.69%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 52.03482608450842° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.05% / 기준=0.15%
+• 3m=+0.37%/0.25%
+• 5m=+0.49%/0.60%
+• 10m=+1.69%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:02] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.05% / 기준=0.15% | 3m=+0.37%/0.25% | 5m=+0.49%/0.60% | 10m=+1.69%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 52.03482608450842° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.05% / 기준=0.15%
+• 3m=+0.37%/0.25%
+• 5m=+0.49%/0.60%
+• 10m=+1.69%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:04] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.05% / 기준=0.15% | 3m=+0.37%/0.25% | 5m=+0.49%/0.60% | 10m=+1.69%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 52.03482608450842° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.05% / 기준=0.15%
+• 3m=+0.37%/0.25%
+• 5m=+0.49%/0.60%
+• 10m=+1.69%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:06] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.05% / 기준=0.15% | 3m=+0.37%/0.25% | 5m=+0.49%/0.60% | 10m=+1.69%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 52.03482608450842° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.05% / 기준=0.15%
+• 3m=+0.37%/0.25%
+• 5m=+0.49%/0.60%
+• 10m=+1.69%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:08] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.05% / 기준=0.15% | 3m=+0.37%/0.25% | 5m=+0.49%/0.60% | 10m=+1.69%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:08] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 79
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 52.03482608450842° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.05% / 기준=0.15%
+• 3m=+0.37%/0.25%
+• 5m=+0.49%/0.60%
+• 10m=+1.69%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:11] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:19:13] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:15] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:17] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:17] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:19] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:19] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:21] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:21] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:24] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:26] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:28] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:39] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:43] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:19:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:47] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:49] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:52] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:19:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH | 1m=+0.00% / 기준=0.15% | 3m=+0.32%/0.25% | 5m=+0.44%/0.60% | 10m=+1.64%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:19:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 51.52442618704976° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🟢 BULLISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=+0.32%/0.25%
+• 5m=+0.44%/0.60%
+• 10m=+1.64%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+46.25° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192119 | 5m_bar=202611192115
+[2026-11-20 11:20:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:02] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:05] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:07] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.58% / 기준=0.15% | 3m=-0.19%/0.25% | 5m=-0.81%/0.60% | 10m=+0.72%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 80
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.252319454894945° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.58% / 기준=0.15%
+• 3m=-0.19%/0.25%
+• 5m=-0.81%/0.60%
+• 10m=+0.72%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:13] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:13] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:20:15] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:18] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:20] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:22] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:24] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:26] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:29] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:39] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:39] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:45] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:20:47] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:49] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:52] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:20:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.53% / 기준=0.15% | 3m=-0.14%/0.25% | 5m=-0.76%/0.60% | 10m=+0.77%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:20:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 81
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 46.88218216940315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.53% / 기준=0.15%
+• 3m=-0.14%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=+0.77%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:21:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+36.67° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192120 | 5m_bar=202611192115
+[2026-11-20 11:21:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:15] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:21:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:26] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:28] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:47] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:21:49] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:51] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:53] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:21:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 36.670955343518315° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=+36.67° (🟢 BULLISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:22:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟢 BULLISH angle=+15.56° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192121 | 5m_bar=202611192115
+[2026-11-20 11:22:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.35% / 기준=0.15% | 3m=-0.78%/0.25% | 5m=-0.39%/0.60% | 10m=+0.37%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 82
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 15.557441243114623° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.35% / 기준=0.15%
+• 3m=-0.78%/0.25%
+• 5m=-0.39%/0.60%
+• 10m=+0.37%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:02] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:02] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:04] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:04] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:06] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:06] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:13] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:15] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:15] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:18] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:18] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:22:20] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:22] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:24] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:24] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:27] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:29] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:37] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:41] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-20 11:22:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:47] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:50] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=83 | source_timezone=America/New_York | session=DAY
+[2026-11-20 11:22:50] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:50] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:22:52] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:22:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.39% / 기준=0.15% | 3m=-0.83%/0.25% | 5m=-0.44%/0.60% | 10m=+0.33%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:22:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 14.315597385157373° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.39% / 기준=0.15%
+• 3m=-0.83%/0.25%
+• 5m=-0.44%/0.60%
+• 10m=+0.33%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🟡 NEUTRAL angle=-0.74° | 5m=🟡 NEUTRAL angle=NA | status=NEUTRAL_1M_ANGLE | final=🟡 NEUTRAL | 1m_bar=202611192122 | 5m_bar=202611192115
+[2026-11-20 11:23:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.19% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-1.02%/0.60% | 10m=-0.12%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -0.7390662933556139° (🟡 NEUTRAL)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: NEUTRAL_1M_ANGLE
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.19% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-1.02%/0.60%
+• 10m=-0.12%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:03] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.19% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-1.02%/0.60% | 10m=-0.12%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 83
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -0.7390662933556139° (🟡 NEUTRAL)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: NEUTRAL_1M_ANGLE
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.19% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-1.02%/0.60%
+• 10m=-0.12%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:05] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:07] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:14] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=84 | source_timezone=America/New_York | session=DAY
+[2026-11-20 11:23:14] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:84
+[2026-11-20 11:23:14] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:16] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:18] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:20] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:20] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:23:22] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:25] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:27] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:29] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:37] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:45] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:48] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:50] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:52] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:52] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:23:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:23:58] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=+0.00% / 기준=0.15% | 3m=-0.30%/0.25% | 5m=-0.83%/0.60% | 10m=+0.07%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:23:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: 4.57093022600054° (🟢 BULLISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=+0.00% / 기준=0.15%
+• 3m=-0.30%/0.25%
+• 5m=-0.83%/0.60%
+• 10m=+0.07%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:01] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🔴 BEARISH angle=-8.43° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192123 | 5m_bar=202611192115
+[2026-11-20 11:24:01] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.05% / 기준=0.15% | 3m=-0.44%/0.25% | 5m=-0.88%/0.60% | 10m=-0.44%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -8.426044622327328° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.05% / 기준=0.15%
+• 3m=-0.44%/0.25%
+• 5m=-0.88%/0.60%
+• 10m=-0.44%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:03] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.05% / 기준=0.15% | 3m=-0.44%/0.25% | 5m=-0.88%/0.60% | 10m=-0.44%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -8.426044622327328° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.05% / 기준=0.15%
+• 3m=-0.44%/0.25%
+• 5m=-0.88%/0.60%
+• 10m=-0.44%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:05] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.05% / 기준=0.15% | 3m=-0.44%/0.25% | 5m=-0.88%/0.60% | 10m=-0.44%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 84
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -8.426044622327328° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.05% / 기준=0.15%
+• 3m=-0.44%/0.25%
+• 5m=-0.88%/0.60%
+• 10m=-0.44%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:07] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:12] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:14] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:16] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:18] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:20] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:22] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:22] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:24:25] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:27] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:29] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:35] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:38] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:38] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:41] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:41] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:43] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:46] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:46] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:48] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:48] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:50] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:52] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:54] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:54] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:24:56] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:24:59] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.09% / 기준=0.15% | 3m=-0.49%/0.25% | 5m=-0.92%/0.60% | 10m=-0.49%/1.20% | Break=N | 조건=2/5 | 완료 1분봉 조기감지
+[2026-11-20 11:24:59] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -9.722430399904177° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.09% / 기준=0.15%
+• 3m=-0.49%/0.25%
+• 5m=-0.92%/0.60%
+• 10m=-0.49%/1.20%
+• Break=N
+• 조건=2/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:25:01] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🔴 BEARISH angle=-11.39° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192124 | 5m_bar=202611192120
+[2026-11-20 11:25:01] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -11.389509042307685° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-11.39° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -11.389509042307685° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-11.39° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -11.389509042307685° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-11.39° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 85
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -11.389509042307685° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-11.39° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:10] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:12] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:14] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:22] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:25] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:25:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:35] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:37] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:40] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:43] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:45] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:47] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:50] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:52] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:54] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:56] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:25:56] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:25:58] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -12.026940544516991° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 1분 EMA20 각도=-12.03° (🔴 BEARISH)
+• 5분 EMA20 각도=NA (🟡 NEUTRAL)
+• 5분 확인=WAIT_5M_WARMUP
+• 확정 방향=🟡 NEUTRAL
+[2026-11-20 11:26:00] 🧭 [EMA20 1M/5M CONFIRM] USA 1m=🔴 BEARISH angle=-20.73° | 5m=🟡 NEUTRAL angle=NA | status=WAIT_5M_WARMUP | final=🟡 NEUTRAL | 1m_bar=202611192125 | 5m_bar=202611192120
+[2026-11-20 11:26:00] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.26% / 기준=0.15% | 3m=-0.37%/0.25% | 5m=-0.76%/0.60% | 10m=-0.88%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:00] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -20.728614517012744° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.26% / 기준=0.15%
+• 3m=-0.37%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=-0.88%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:03] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.26% / 기준=0.15% | 3m=-0.37%/0.25% | 5m=-0.76%/0.60% | 10m=-0.88%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:03] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -20.728614517012744° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.26% / 기준=0.15%
+• 3m=-0.37%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=-0.88%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:05] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.26% / 기준=0.15% | 3m=-0.37%/0.25% | 5m=-0.76%/0.60% | 10m=-0.88%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:05] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -20.728614517012744° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.26% / 기준=0.15%
+• 3m=-0.37%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=-0.88%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:07] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.26% / 기준=0.15% | 3m=-0.37%/0.25% | 5m=-0.76%/0.60% | 10m=-0.88%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:07] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -20.728614517012744° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.26% / 기준=0.15%
+• 3m=-0.37%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=-0.88%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:09] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.26% / 기준=0.15% | 3m=-0.37%/0.25% | 5m=-0.76%/0.60% | 10m=-0.88%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:09] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 86
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -20.728614517012744° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.26% / 기준=0.15%
+• 3m=-0.37%/0.25%
+• 5m=-0.76%/0.60%
+• 10m=-0.88%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:11] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:11] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:13] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:13] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:16] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:16] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:18] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:18] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:20] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:20] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:23] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:23] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:25] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:25] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:27] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:27] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:27] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-20 11:26:29] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:29] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:31] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:31] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
+방향 근거: 마지막 확정 이벤트 유지 (SWING30_STRUCTURE_30)
+1분봉 EMA20 각도: -18.367341387453944° (🔴 BEARISH)
+5분봉 EMA20 각도: None° (🟡 NEUTRAL)
+5분봉 확인 상태: WAIT_5M_WARMUP
+5분 BOS/CHoCH 위험관리: 🔴 BEARISH (구조 이벤트 대기)
+구조 상세:
+• 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH
+• 1m=-0.16% / 기준=0.15%
+• 3m=-0.28%/0.25%
+• 5m=-0.67%/0.60%
+• 10m=-0.79%/1.20%
+• Break=N
+• 조건=3/5
+• 완료 1분봉 조기감지
+[2026-11-20 11:26:33] 🚨 [USA DEEP REVERSAL] 🟡 NEUTRAL → 🔴 BEARISH | 1m=-0.16% / 기준=0.15% | 3m=-0.28%/0.25% | 5m=-0.67%/0.60% | 10m=-0.79%/1.20% | Break=N | 조건=3/5 | 완료 1분봉 조기감지
+[2026-11-20 11:26:33] 🔍 [QUANT]
+• 방향 변화: 🔴 BEARISH → 🟡 NEUTRAL
+• 완료봉 수: 87
+• 시장: USA
+• 진입 필터: 0/0 WAIT
+최종 방향: 🟡 NEUTRAL
