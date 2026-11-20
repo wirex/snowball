@@ -67,7 +67,8 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         updater = self.helper_functions["update_final_direction_event_state"]
         self.assertIn('direction_event_source: object = "SESSION_EMA"', updater)
         self.assertIn("SESSION_EMA_ONLY", updater)
-        self.assertIn("EMA20_ANGLE_CONFIRM", updater)
+        self.assertIn("SESSION_EMA_ANGLE", updater)
+        self.assertIn("SESSION_EMA_ONLY", updater)
         self.assertIn("allow_structural_direction=False", self.source)
         self.assertIn(
             'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "SESSION_EMA")',
