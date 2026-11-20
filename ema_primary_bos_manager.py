@@ -18,6 +18,53 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
+def apply_5m_direction_backup(
+    ema_direction: object,
+    previous_selected_direction: object,
+    backup_direction: object,
+    *,
+    backup_ready: object = False,
+) -> dict:
+    """Use completed 5m BOS only to confirm an opposite 1m primary reversal.
+
+    If the valid 5m BOS still agrees with the previously selected direction,
+    hold an opposite 1m reversal. If 5m confirms the new direction, release it.
+    Missing, neutral, building, or unconfirmed 5m context never blocks 1m.
+    """
+    ema = _direction(ema_direction)
+    previous = _direction(previous_selected_direction)
+    backup = _direction(backup_direction)
+    ready = bool(backup_ready and backup in _DIRECTIONS)
+    blocked = bool(
+        ready and previous in _DIRECTIONS and ema in _DIRECTIONS
+        and ema != previous and backup == previous
+    )
+    final_direction = (
+        previous if blocked
+        else ema if ema in _DIRECTIONS
+        else previous if previous in _DIRECTIONS
+        else "NEUTRAL"
+    )
+    if blocked:
+        reason = "WAITING_FOR_5M_BOS_CONFIRMATION"
+    elif ema in _DIRECTIONS and previous in _DIRECTIONS and ema != previous:
+        reason = "1M_REVERSAL_RELEASED_BY_5M_OR_NO_CONFLICT"
+    elif ema in _DIRECTIONS:
+        reason = "1M_PRIMARY_DIRECTION"
+    else:
+        reason = "HOLD_PREVIOUS_DIRECTION"
+    return {
+        "direction": final_direction,
+        "ema_direction": ema,
+        "previous_direction": previous,
+        "backup_direction": backup,
+        "backup_ready": ready,
+        "blocked": blocked,
+        "reason": reason,
+    }
+
+
+
 
 
 def update_primary_direction_signal_latch(
@@ -725,7 +772,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     ).upper().strip()
 
     if status_only:
-        lines.append("• 방향 상태: 저장된 30봉 스윙 고점·저점 최종 방향 복원 (신규 주문 신호 아님)" if bool(result.get("SWING30_FINAL_AUTHORITY", False)) else "• 방향 상태: 저장된 20봉 스윙 고점·저점 최종 방향 복원 (신규 주문 신호 아님)")
+        lines.append("• 방향 상태: 저장된 EMA5/EMA20 1분봉 최종 방향 복원 (신규 주문 신호 아님)")
     elif applied_source == "SWING30_STRUCTURE_30":
         high_relation = str(result.get("SWING30_HIGH_RELATION") or "미확인")
         low_relation = str(result.get("SWING30_LOW_RELATION") or "미확인")

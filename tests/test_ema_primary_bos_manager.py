@@ -15,6 +15,7 @@ from ema_primary_bos_manager import (
     update_20bar_swing_structure_state,
     update_30bar_swing_structure_state,
     update_primary_direction_signal_latch,
+    apply_5m_direction_backup,
 )
 
 
@@ -755,7 +756,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
             status_only=True,
         )
         text = "\n".join(lines)
-        self.assertIn("저장된 20봉 스윙 고점·저점 최종 방향 복원", text)
+        self.assertIn("저장된 EMA5/EMA20 1분봉 최종 방향 복원", text)
         self.assertNotIn("FAST 승인", text)
         self.assertIn("신규 주문 신호 아님", text)
 
@@ -1646,3 +1647,45 @@ class TestTradeAlertPreviousDirection(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class TestOneMinutePrimaryFiveMinuteBackup(unittest.TestCase):
+    def test_opposite_one_minute_signal_is_held_by_existing_five_minute_bos(self):
+        result = apply_5m_direction_backup(
+            "BEARISH", "BULLISH", "BULLISH", backup_ready=True
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertTrue(result["blocked"])
+        self.assertEqual(result["reason"], "WAITING_FOR_5M_BOS_CONFIRMATION")
+
+    def test_five_minute_bos_confirmation_releases_one_minute_reversal(self):
+        result = apply_5m_direction_backup(
+            "BEARISH", "BULLISH", "BEARISH", backup_ready=True
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertFalse(result["blocked"])
+
+    def test_missing_or_neutral_five_minute_context_never_vetoes_primary_signal(self):
+        missing = apply_5m_direction_backup(
+            "BEARISH", "BULLISH", "BULLISH", backup_ready=False
+        )
+        neutral = apply_5m_direction_backup(
+            "BEARISH", "BULLISH", "NEUTRAL", backup_ready=True
+        )
+        self.assertEqual(missing["direction"], "BEARISH")
+        self.assertEqual(neutral["direction"], "BEARISH")
+        self.assertFalse(missing["blocked"])
+        self.assertFalse(neutral["blocked"])
+
+    def test_initial_direction_and_same_direction_signal_use_one_minute_primary(self):
+        initial = apply_5m_direction_backup(
+            "BULLISH", "NEUTRAL", "BEARISH", backup_ready=True
+        )
+        same = apply_5m_direction_backup(
+            "BULLISH", "BULLISH", "BEARISH", backup_ready=True
+        )
+        self.assertEqual(initial["direction"], "BULLISH")
+        self.assertEqual(same["direction"], "BULLISH")
+        self.assertFalse(initial["blocked"])
+        self.assertFalse(same["blocked"])
