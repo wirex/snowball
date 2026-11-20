@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.20.01
+# Version: 11.20.02
+# 11.20.02: Restore completed 1m EMA5/EMA20 as primary direction; use completed 5m BOS as reversal backup.
 # 11.20.01: Add consecutive whipsaw exponential BUY cooldown; stage cap follows MAX_DAILY_TRADES.
 # 11.19.11: Add completed 1h HH/HL-LH/LL context to valid-BOS alerts; reference-only.
 # 11.19.06: Remove the last legacy 20-bar final-authority references; the 20-bar observer stays read-only.
@@ -473,7 +474,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.20.01"
+VERSION = "11.20.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -584,7 +585,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -8760,7 +8761,7 @@ def _calculate_ema520_cross_1m(
     bos_df: pd.DataFrame = None,
     bos_source_symbol: str = None,
 ) -> dict:
-    """Select KOR/USA final direction from ordered 30-bar BOS; EMA5/EMA20 is diagnostic."""
+    """Select direction from completed 1m EMA5/EMA20; use completed 5m BOS as reversal backup."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
@@ -8826,7 +8827,12 @@ def _calculate_ema520_cross_1m(
                 restored = _dir(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION"))
             state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
         states[mode] = state
-    previous_direction = _dir(state.get("direction"))
+    _selected_previous_direction = _dir(
+        state.get("selected_direction") or state.get("direction")
+    )
+    previous_direction = _dir(
+        state.get("ema520_primary_direction") or state.get("direction")
+    )
     previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
@@ -10302,8 +10308,8 @@ def _calculate_ema520_cross_1m(
         _primary_regime_breakout = bool(_primary_result.get("switched", False))
         _primary_initial_selection = bool(_primary_result.get("initialized", False))
 
-        # 11.19.08: The ordered 30-bar BOS close event owns final direction.
-        # The faster 20-bar swing snapshot is observation-only and cannot trade or override it.
+        # 11.20.02: 1m EMA520 is the primary direction. The ordered 30x5m BOS
+        # remains long-horizon context and cannot independently select the ETF.
         _swing_high_col = next(
             (column for column in ("stck_hgpr", "high") if column in frame.columns),
             None,
@@ -10353,8 +10359,8 @@ def _calculate_ema520_cross_1m(
             state["swing30_candidate_count"] = 0
             _swing30_state_migrated = True
 
-        # Final direction uses 30 actual completed 5-minute candles.
-        # It is neither one 30-minute candle nor 30 one-minute candles.
+        # Long-horizon context: 30 actual completed 5-minute candles (150 minutes).
+        # This is separate from the recent completed 5m BOS reversal-backup signal.
         _swing30_completed_bars = list(bos_5m.get("completed_bars") or [])
         _swing30_highs = [item.get("high") for item in _swing30_completed_bars]
         _swing30_lows = [item.get("low") for item in _swing30_completed_bars]
@@ -10378,11 +10384,54 @@ def _calculate_ema520_cross_1m(
         )
         states[mode] = state
 
-        direction = _dir(_swing30_result.get("direction"))
-        previous_direction = _dir(_swing30_result.get("previous_direction"))
-        changed = bool(_swing30_result.get("changed", False))
+        _swing30_direction = _dir(_swing30_result.get("direction"))
+
+        # 11.20.02: 1m EMA5/EMA20 owns direction. Completed 5m BOS is the
+        # backup: it holds an opposite 1m reversal only while the 5m trend
+        # still confirms the previously selected side.
+        _five_minute_backup_direction = _dir(bos_5m.get("direction"))
+        _five_minute_backup_status = str(bos_5m.get("status") or "WAIT").upper().strip()
+        _five_minute_backup_ready = bool(
+            _five_minute_backup_status == "CONFIRMED"
+            and not bool(bos_5m.get("price_action_override", False))
+            and _five_minute_backup_direction in ("BULLISH", "BEARISH")
+        )
+        _five_minute_backup_result = apply_5m_direction_backup(
+            _raw_ema_direction,
+            _selected_previous_direction,
+            _five_minute_backup_direction,
+            backup_ready=_five_minute_backup_ready,
+        )
+        _five_minute_backup_blocked = bool(_five_minute_backup_result.get("blocked", False))
+        direction = _dir(_five_minute_backup_result.get("direction"))
+        previous_direction = _selected_previous_direction
+        changed = bool(
+            direction in ("BULLISH", "BEARISH")
+            and (
+                previous_direction not in ("BULLISH", "BEARISH")
+                or direction != previous_direction
+            )
+        )
         _actionable_direction_changed = changed
-        trigger = str(_swing30_result.get("reason") or "SWING30_HOLD")
+        trigger = (
+            f"EMA520_5M_BACKUP_HOLD_{_five_minute_backup_direction}"
+            if _five_minute_backup_blocked
+            else _raw_ema_trigger
+        )
+        if _five_minute_backup_blocked:
+            state["ema520_5m_backup_pending_direction"] = _raw_ema_direction
+            state["ema520_5m_backup_pending_bar_key"] = bar_key
+        else:
+            state.pop("ema520_5m_backup_pending_direction", None)
+            state.pop("ema520_5m_backup_pending_bar_key", None)
+
+        if _five_minute_backup_blocked and new_bar:
+            log_to_file(
+                f"🛡️ [EMA520 5M BACKUP HOLD] {mode} "
+                f"1m_confirmed={_raw_ema_direction} | 5m_BOS={_five_minute_backup_direction} "
+                f"| selected={direction} | bar={bar_key} "
+                "| wait for 5m confirmation; stop-loss and risk liquidation remain active"
+            )
 
         # 11.19.12: Entry-quality metrics are collected as observations only.
         # They never gate BOS, change the final direction, select an ETF, or submit orders.
@@ -10440,12 +10489,19 @@ def _calculate_ema520_cross_1m(
                 "| 관찰 전용(방향·주문 변경 없음)"
             )
         state["direction"] = direction
-        state["swing30_direction"] = direction
+        state["selected_direction"] = direction
+        state["ema520_primary_direction"] = (
+            _raw_ema_direction
+            if _raw_ema_direction in ("BULLISH", "BEARISH")
+            else previous_direction
+        )
+        # Preserve the independent long-horizon 30x5m state.
+        state["swing30_direction"] = _swing30_direction
         state["last_trigger"] = trigger
         if changed:
             state["last_signal_bar_key"] = bar_key
 
-        if _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
+        if changed or _swing30_state_migrated or bool(_swing30_result.get("initialized")) or bool(_swing30_result.get("switched")):
             try:
                 save_engine_state()
             except Exception as _swing30_save_error:
@@ -10453,7 +10509,7 @@ def _calculate_ema520_cross_1m(
 
         if new_bar:
             log_to_file(
-                f"🧭 [SWING30 FINAL BOS] {mode} direction={direction} "
+                f"🧭 [SWING30 LONG-TERM CONTEXT] {mode} direction={_swing30_direction} "
                 f"| high={_swing30_result.get('high_relation')} "
                 f"low={_swing30_result.get('low_relation')} "
                 f"| timeframe=5m bars={len(_swing30_completed_bars)}/30 "
@@ -10704,19 +10760,14 @@ def _calculate_ema520_cross_1m(
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
-        # 11.19.01: 5m structure remains a separate diagnostic/management observer. It can never hold, roll back,
-        # or replace a direction confirmed by the completed 20-bar swing structure.
-        ema520_5m_structure_gate_blocked = False
-        ema520_5m_structure_gate_bias = "NEUTRAL"
-        ema520_5m_structure_gate_status = str(bos_5m.get("status") or "WAIT").upper().strip()
-        ema520_5m_structure_gate_event = str(bos_5m.get("event_type") or bos_5m.get("event") or "NONE").upper().strip()
-        ema520_5m_structure_gate_enabled = False
-        _bos_bias = normalize_bos_direction(bos_5m.get("structure_bias"))
-        _bos_direction = normalize_bos_direction(bos_5m.get("direction"))
-        if _bos_bias in ("BULLISH", "BEARISH"):
-            ema520_5m_structure_gate_bias = _bos_bias
-        elif _bos_direction in ("BULLISH", "BEARISH"):
-            ema520_5m_structure_gate_bias = _bos_direction
+        # 11.20.02: 5m BOS is an active backup only for a confirmed opposite 1m reversal.
+        ema520_5m_structure_gate_blocked = _five_minute_backup_blocked
+        ema520_5m_structure_gate_bias = _five_minute_backup_direction
+        ema520_5m_structure_gate_status = _five_minute_backup_status
+        ema520_5m_structure_gate_event = str(
+            bos_5m.get("event_type") or bos_5m.get("event") or "NONE"
+        ).upper().strip()
+        ema520_5m_structure_gate_enabled = True
 
         dead_cross_watch = update_bullish_dead_cross_watch(
             state,
@@ -10766,7 +10817,7 @@ def _calculate_ema520_cross_1m(
             "EMA520_RAW_DIRECTION_CHANGED":_raw_ema_direction_changed,
             "EMA520_ACTIONABLE_DIRECTION_CHANGED":_actionable_direction_changed,
             "EMA520_ACTIONABLE_PREVIOUS_DIRECTION":previous_direction,
-            "SWING30_FINAL_AUTHORITY":True,
+            "SWING30_FINAL_AUTHORITY":False,
             "SWING30_DIRECTION":direction,
             "SWING30_STRUCTURE_DIRECTION":str(_swing30_result.get("structure_direction") or "NEUTRAL"),
             "SWING30_READY":bool(_swing30_result.get("structure_ready", False)),
@@ -10849,7 +10900,7 @@ def _calculate_ema520_cross_1m(
             "SWING20_CANDIDATE_DIRECTION":str(_swing30_result.get("candidate_direction") or "NONE"),
             "SWING20_CANDIDATE_COUNT":int(_swing30_result.get("candidate_count") or 0),
             "SWING20_REASON":trigger,
-            "DIRECTION_EVENT_SOURCE":"SWING30_STRUCTURE_30",
+            "DIRECTION_EVENT_SOURCE":"EMA520_CROSS",
             "PRIMARY_TREND_DIRECTION":_primary_direction,
             "PRIMARY_TREND_READY":bool(_primary_result.get("ready", False)),
             "PRIMARY_TREND_LOOKBACK_BARS":int(_primary_result.get("lookback_bars") or _primary_lookback),
@@ -10880,6 +10931,13 @@ def _calculate_ema520_cross_1m(
             "EMA520_5M_STRUCTURE_GATE_BIAS":ema520_5m_structure_gate_bias,
             "EMA520_5M_STRUCTURE_GATE_STATUS":ema520_5m_structure_gate_status,
             "EMA520_5M_STRUCTURE_GATE_EVENT":ema520_5m_structure_gate_event,
+            "EMA520_5M_BACKUP_ENABLED":True,
+            "EMA520_5M_BACKUP_READY":_five_minute_backup_ready,
+            "EMA520_5M_BACKUP_BLOCKED":_five_minute_backup_blocked,
+            "EMA520_5M_BACKUP_DIRECTION":_five_minute_backup_direction,
+            "EMA520_5M_BACKUP_STATUS":_five_minute_backup_status,
+            "EMA520_5M_BACKUP_BAR_KEY":str(bos_5m.get("bar_key") or ""),
+            "EMA520_5M_BACKUP_REASON":str(_five_minute_backup_result.get("reason") or ""),
             "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
             "SWING_BOS_5M_EVENT_TYPE":bos_5m.get("event_type", "NONE"),
@@ -21355,7 +21413,7 @@ def data_thread():
             kor_gap_open_entry_active = False
             if (
                 isinstance(_kor_gap_open_entry_ctx, dict)
-                and not bool(quant_result.get("SWING30_FINAL_AUTHORITY", False))
+                and bool(LIVE_CONFIG.get("KOR_GAP_OPEN_OVERRIDE_ENABLED", False))
             ):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
                 kor_gap_open_entry_active = _kor_gap_direction in ("BULLISH", "BEARISH")
@@ -22674,7 +22732,7 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.19.09: The ordered 30 x 5-minute swing BOS close is the final-direction authority.
+            # 11.19.09: Completed 1m EMA5/EMA20 owns direction; the 5m BOS is a reversal backup and the 30x5m swing remains long-horizon context.
             # 5m BOS/CHoCH stays an independent warning and risk-exit-only observer.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
@@ -22717,7 +22775,7 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -22730,10 +22788,10 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "SWING30_STRUCTURE_30_BOS_CHOCH_OBSERVATION"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M_WITH_5M_BOS_BACKUP"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
