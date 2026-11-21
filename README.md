@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.04
+## Current production direction engine — 11.21.05
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 selects the final BULLISH/BEARISH/NEUTRAL direction and target ETF. Completed 1-minute EMA20 only times new entries in the 5-minute direction.** A 1-minute movement can never flip the published direction, select the opposite ETF, or by itself close an existing position.
 
@@ -30,6 +30,15 @@ The 5-minute trend EMA is calculated from exact completed 5-minute candles aggre
 - Estimates buy/sell pressure only from price upticks/downticks. Unchanged-price volume is kept unclassified.
 - Alerts are observation-only. They do not modify EMA20, QUANT direction, entry filters, or orders.
 - Important limitation: this first pass is based on REST quote snapshots, not every individual trade or Level-2 book updates. It is a rough early-warning signal, not proof of institutional buying or hidden orders. The initial baseline warms up for up to 2 minutes.
+
+## Accumulation engine observation — 11.21.05
+
+- Added `accumulation_engine.py` as a separate, observation-only detector for SOXL/SOXS.
+- Reuses existing KIS current-price snapshots and cumulative volume (`tvol`) in USA DAY, PREMARKET, REGULAR, and AFTER sessions. It makes no additional market-data request and is disabled during GAP/CLOSED.
+- Compares the latest 3-minute volume with the preceding available baseline (up to 12 minutes) after a 6-minute warm-up. A candidate requires at least 1.8× relative volume and $150,000 of recent notional.
+- Scores accumulation, direction-unknown absorption, and distribution candidates using tick-rule volume, price stability/range, and directional coverage. Requires three consecutive checks and applies a five-minute same-event cooldown.
+- Price upticks/downticks are only a snapshot-based estimate. Unchanged-price volume remains unclassified; this is not proof of institutional activity, aggressor-side trades, or Level-2 order-book imbalance.
+- Alerts are observation-only; they do not change EMA20/QUANT direction, entry gating, positions, or orders. The 0–100 score is a heuristic score, not a probability.
 
 ## 5-minute trend direction rule
 
@@ -106,4 +115,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.04** — confirmed in `VERSION = "11.21.04"` in `server.py`.
+**11.21.05** — confirmed in `VERSION = "11.21.04"` in `server.py`.
