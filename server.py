@@ -21899,7 +21899,7 @@ def data_thread():
                         f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
                         f"• 최종 방향: {new_signal}\n"
-                        f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')} 
+                        f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
                         f"| 후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
                         f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
                         f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
