@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.06
+## Current production direction engine — 11.21.07
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 selects the final BULLISH/BEARISH/NEUTRAL direction and target ETF. Completed 1-minute EMA20 only times new entries in the 5-minute direction.** A 1-minute movement can never flip the published direction, select the opposite ETF, or by itself close an existing position.
 
@@ -77,7 +77,7 @@ BOS/CHoCH do not select or confirm the direction. The separate risk-only exit pa
 ## Emergency Hard Stop protection
 
 - The separate 15-second risk monitor retains only the fixed-percentage Hard Stop as the final emergency guard.
-- USA uses `HARD_STOP_PERCENT_USA` (source default 1.00%); KOR uses `HARD_STOP_PERCENT` (source default 0.40%). These Google Sheets settings remain active.
+- USA uses `HARD_STOP_PERCENT_USA` (source default 5.00%); KOR uses `HARD_STOP_PERCENT` (source default 0.40%). These Google Sheets settings remain active.
 - Before a USA emergency sale, the monitor rechecks a fresh live quote. `STOP_LOSS_COOLDOWN_SEC` is applied only after a fully filled Hard Stop sale.
 - The fixed-percentage secondary stop and its holding timer have been removed. A small adverse price fluctuation or a percentage drawdown alone no longer causes an automatic exit.
 - Normal exits remain governed by the confirmed 5-minute EMA20 direction/switch logic, the existing BOS exit-only path, an explicitly configured `/range` exit, and scheduled market-close liquidation. `MAX_DAILY_LOSS_PERCENT` remains a daily new-entry risk gate.
@@ -123,4 +123,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.06** — confirmed in `VERSION = "11.21.06"` in `server.py`.
+**11.21.07** — confirmed in `VERSION = "11.21.07"` in `server.py`.
