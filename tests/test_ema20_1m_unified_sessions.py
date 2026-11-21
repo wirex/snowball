@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.21.02")
-        self.assertIn("# Version: 11.21.02", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.21.03")
+        self.assertIn("# Version: 11.21.03", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.21.02", self.readme)
-        self.assertIn("**11.21.02**", self.readme)
+        self.assertIn("Current production direction engine — 11.21.03", self.readme)
+        self.assertIn("**11.21.03**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -100,6 +100,11 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertNotIn("direction_5m", calculate)
         previous_direction = self.helper_functions["resolve_trade_alert_previous_direction"]
         self.assertIn('"EMA20_5M"', previous_direction)
+        self.assertIn("classify_ema_trend_persistence(", calculate)
+        self.assertIn('"EMA_TREND_PERSISTENCE_STATUS": str(persistence.get("status") or "WAIT")', calculate)
+        execute = self.functions["execute_decision"]
+        self.assertIn("EMA_TREND_PERSISTENCE", execute)
+        self.assertIn("not exit_only", execute)
 
     def test_only_exact_completed_aggregated_candles_are_used(self):
         calculate = self.functions["_calculate_session_ema_direction"]
