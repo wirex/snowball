@@ -110,6 +110,21 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         buy_index = execute.index("buy_ok = execute_buy(", sell_index)
         self.assertLess(sell_index, buy_index)
 
+    def test_percentage_soft_stop_is_removed_but_emergency_hard_stop_remains(self):
+        stop = self.functions["stop_loss_thread"]
+        self.assertIn("if current_ret <= hard_stop_pct:", stop)
+        self.assertIn('LIVE_CONFIG.get("HARD_STOP_PERCENT_USA"', stop)
+        self.assertIn('LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC"', stop)
+        for removed_key in (
+            "SOFT_STOP_PERCENT",
+            "SOFT_STOP_PERCENT_USA",
+            "SOFT_STOP_HOLD_SEC",
+        ):
+            self.assertNotIn(removed_key, self.source)
+        self.assertNotIn("check_market_trend_reversal", self.source)
+        self.assertNotIn("hold_timers", stop)
+        self.assertNotIn("soft_stop", stop.lower())
+
     def test_daily_whipsaw_limit_and_reset_are_unified(self):
         self.assertIn('"MAX_DAILY_TRADES": 6', self.source)
         self.assertIn('daily_whipsaw_count', self.source)
