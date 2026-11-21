@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.01
-# 11.21.01: Require two consecutive completed 1m EMA angle confirmations before publishing a directional change; persist pending confirmation.
+# Version: 11.21.02
+# 11.21.02: Use completed 5m EMA20 as the sole session direction source; preserve angle formula, thresholds, and two-bar confirmation.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -492,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.01"
+VERSION = "11.21.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -945,7 +945,7 @@ LIVE_CONFIG = {
     "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
     "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
     "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
-    # Direction is controlled by completed 1m EMA20 and confirmed by completed 5m EMA20.
+    # Direction is controlled only by the completed 5m EMA20 angle; 5m BOS remains a separate risk observer.
     # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
     "EMA520_MIN_GAP_PCT": 0.0,
     "EMA520_FAST_MIN_GAP_PCT": 0.0,
@@ -4858,7 +4858,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         sheet_trend_direction = _explicit_event_direction
 
     # 11.19.14: Store the final direction algorithm under an explicit Google Sheets column name.
-    # Keep the sheet label aligned with the single completed 1-minute EMA20 direction authority.
+    # Keep the sheet label aligned with the single completed 5-minute EMA20 direction authority.
     def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -4909,7 +4909,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
                 # Legacy structure labels are aliases only; the actual final
-                # direction authority is the completed 1-minute EMA20 angle.
+                # direction authority is the completed 5-minute EMA20 angle.
                 if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
                     if (
                         is_trade_signal_row or is_direction_row
@@ -9125,19 +9125,19 @@ def _calculate_session_ema_direction(
         session = "PREMARKET"
 
     # Every market session uses the same primary direction source:
-    # EMA20 calculated from completed 1-minute candles.
+    # EMA20 calculated from exact completed 5-minute candles aggregated from 1-minute observations.
     session_specs = {
-        ("KOR", "REGULAR"): (20, 1),
-        ("USA", "REGULAR"): (20, 1),
-        ("USA", "AFTER"): (20, 1),
-        ("USA", "DAY"): (20, 1),
-        ("USA", "PREMARKET"): (20, 1),
+        ("KOR", "REGULAR"): (20, 5),
+        ("USA", "REGULAR"): (20, 5),
+        ("USA", "AFTER"): (20, 5),
+        ("USA", "DAY"): (20, 5),
+        ("USA", "PREMARKET"): (20, 5),
     }
     spec = session_specs.get((mode, session))
-    ema_period, interval_minutes = spec if spec else (20, 1)
+    ema_period, interval_minutes = spec if spec else (20, 5)
     session_date = str(_session_date(mode) or "").strip()
     engine_name = f"EMA{ema_period}_{interval_minutes}M"
-    lookback_bars = 5  # Fixed slope window: current EMA20 versus EMA20 five completed 1m candles earlier.
+    lookback_bars = 5  # Fixed slope window: current EMA20 versus EMA20 five completed 5m candles earlier.
 
     state_map = LIVE_CONFIG.setdefault("_SESSION_EMA_DIRECTION_STATE", {})
     if not isinstance(state_map, dict):
@@ -9194,6 +9194,7 @@ def _calculate_session_ema_direction(
         if seed_direction == "NEUTRAL":
             seed_direction = _direction(state.get("last_confirmed_direction"))
         confirmation_state = {
+            "engine_name": engine_name,
             "direction": seed_direction,
             "last_confirmed_direction": (
                 seed_direction if seed_direction in ("BULLISH", "BEARISH") else "NEUTRAL"
@@ -9210,7 +9211,18 @@ def _calculate_session_ema_direction(
         confirmation_state = dict(confirmation_state)
         confirmation_state["pending_direction"] = ""
         confirmation_state["pending_count"] = 0
+        confirmation_state["last_bar_key"] = ""
         confirmation_state["session_date"] = session_date
+        confirmation_state["engine_name"] = engine_name
+        confirmation_map[mode] = confirmation_state
+    elif str(confirmation_state.get("engine_name") or "") != engine_name:
+        # Discard pending 1m confirmation and wait for two fresh completed 5m bars.
+        # Preserve the last published direction across this engine-timeframe migration.
+        confirmation_state = dict(confirmation_state)
+        confirmation_state["engine_name"] = engine_name
+        confirmation_state["pending_direction"] = ""
+        confirmation_state["pending_count"] = 0
+        confirmation_state["last_bar_key"] = ""
         confirmation_map[mode] = confirmation_state
 
     previous_direction = _direction(confirmation_state.get("direction"))
@@ -9448,7 +9460,7 @@ def _calculate_session_ema_direction(
         warmup_reason = f"{type(exc).__name__}: {exc}"
         raw_direction = "NEUTRAL"
 
-    # A distinct completed 1-minute bar must pass the same +/-2.5-degree
+    # A distinct completed 5-minute bar must pass the same +/-2.5-degree
     # directional condition twice consecutively before the published direction
     # changes. Neutral readings immediately clear a pending candidate.
     new_bar = bool(
@@ -9474,6 +9486,7 @@ def _calculate_session_ema_direction(
             required_confirmations=2,
         )
         confirmation_state = dict(confirmation_result.get("state") or {})
+        confirmation_state["engine_name"] = engine_name
         confirmation_state["session_date"] = session_date
         confirmation_state["session"] = session
         confirmation_map[mode] = confirmation_state
@@ -9516,6 +9529,7 @@ def _calculate_session_ema_direction(
         display_angle_cached = False
         angle_memory[mode] = {
             "angle_degrees": display_angle_degrees,
+            "engine_name": engine_name,
             "session": session,
             "session_date": session_date,
             "bar_key": bar_key,
@@ -9532,6 +9546,7 @@ def _calculate_session_ema_direction(
                 _cached_age = _engine_reset_age_days(mode, _cached_date, session_date)
                 if (
                     np.isfinite(_cached_angle)
+                    and str(previous_angle_record.get("engine_name") or "") == engine_name
                     and _cached_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
                     and _cached_age is not None
                     and _cached_age < ENGINE_SESSION_RESET_INTERVAL_DAYS
@@ -9571,7 +9586,7 @@ def _calculate_session_ema_direction(
     if pending_count > 0:
         reason += (
             f" | 방향전환 확인 대기={pending_direction} "
-            f"{pending_count}/2 (서로 다른 완료 1분봉)"
+            f"{pending_count}/2 (서로 다른 완료 5분봉)"
         )
     if warmup_reason:
         reason += f" | {warmup_reason}"
@@ -9622,8 +9637,8 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
         "SESSION_EMA_RAW_MINUTE_BARS": raw_minute_count,
         "EMA20_FINAL_DIRECTION": direction,
-        "EMA20_1M_ANGLE_DEG": angle_degrees if interval_minutes == 1 and ema_period == 20 else None,
-        "EMA20_1M_DIRECTION": direction if interval_minutes == 1 and ema_period == 20 else "NEUTRAL",
+        "EMA20_5M_ANGLE_DEG": angle_degrees if interval_minutes == 5 and ema_period == 20 else None,
+        "EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL",
         "EMA520_WARMUP_ACTIVE": not data_ready,
         "EMA520_SESSION_DATE": session_date,
         "EMA520_BAR_KEY": bar_key,
@@ -10330,7 +10345,7 @@ def master_quant_engine(
         result = {}
 
     # Keep the separate risk-only structure observer available even when the EMA20
-    # 1-minute calculation returns a warmup/error result.
+    # 5-minute calculation returns a warmup/error result.
     if "SWING_BOS_5M_STATUS" not in result:
         bos_5m = _evaluate_5m_swing_bos(
             bos_df,
@@ -15085,7 +15100,7 @@ def resolve_session_mode():
             return "AUTO", "USA"
 
         # 미장도 휴장인 날은 현재 적용 중인 시장을 강제로 바꾸지 않는다.
-        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (EMA20_1M),
+        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (EMA20_5M),
         # not the active market. Preserve the currently resolved KOR/USA market on holidays.
         current_resolved = str(
             LIVE_CONFIG.get("CURRENT_MODE")
@@ -18504,7 +18519,7 @@ def data_thread():
     #
     # QUANT/레거시 추세엔진 자체의 상태는 건드리지 않는다.
     buy_signal_seen_session = {}
-    # SESSION_EMA is recalculated only when its completed 1-minute candle advances.
+    # SESSION_EMA reads the 1-minute source each minute, but direction advances only on a new completed 5-minute aggregate.
     last_quant_bar_cache_key = ""
     last_quant_result_cache = None
     last_smart_money_flow_quote_poll_ts = 0.0
@@ -20176,7 +20191,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.20.12: EMA20 1m is the only direction engine; the separate structure observer cannot select direction.
+            # 11.20.12: Session EMA20 5m angle is the only direction engine; the separate structure observer cannot select direction.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -21368,7 +21383,7 @@ def data_thread():
                         new_signal = "NEUTRAL"
                     reason = str(
                         quant_result.get("REASON")
-                        or "EMA20 1분봉 완료봉 및 각도 계산 대기"
+                        or "EMA20 5분봉 완료봉 및 각도 계산 대기"
                     )
                     quant_result["TREND_DIRECTION"] = new_signal
                     quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
@@ -21639,7 +21654,7 @@ def data_thread():
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
-                        f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
+                        f"• 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
                         f"• 최종 방향: {new_signal}"
                     )
 
@@ -23383,7 +23398,7 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "USA session EMA only: REGULAR EMA20/1m, AFTER EMA20/3m, DAY EMA20/5m, PREMARKET EMA30/3m. No cross-timeframe confirmation."
+        "KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)

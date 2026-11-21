@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.21.01")
-        self.assertIn("# Version: 11.21.01", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.21.02")
+        self.assertIn("# Version: 11.21.02", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.21.01", self.readme)
-        self.assertIn("**11.21.01**", self.readme)
+        self.assertIn("Current production direction engine — 11.21.02", self.readme)
+        self.assertIn("**11.21.02**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -60,11 +60,11 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertEqual(
             ast.literal_eval(session_specs),
             {
-                ("KOR", "REGULAR"): (20, 1),
-                ("USA", "REGULAR"): (20, 1),
-                ("USA", "AFTER"): (20, 1),
-                ("USA", "DAY"): (20, 1),
-                ("USA", "PREMARKET"): (20, 1),
+                ("KOR", "REGULAR"): (20, 5),
+                ("USA", "REGULAR"): (20, 5),
+                ("USA", "AFTER"): (20, 5),
+                ("USA", "DAY"): (20, 5),
+                ("USA", "PREMARKET"): (20, 5),
             },
         )
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
@@ -76,8 +76,9 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("lookback_bars = 5", calculate)
         self.assertIn("base_ema = float(ema_series.iloc[-1 - lookback_bars])", calculate)
         self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertIn("five completed 5m candles earlier", calculate)
         self.assertNotIn("SESSION_EMA_SLOPE_LOOKBACK_BARS", calculate)
-        self.assertIn('f"• 기준: EMA20 1분봉 / {_quant_lookback_bars}봉 기울기 각도', self.source)
+        self.assertIn('f"• 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 기울기 각도', self.source)
 
     def test_only_the_active_session_ema_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -92,9 +93,13 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
         self.assertIn('"SIGNAL": direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
+        self.assertIn('"EMA20_5M_ANGLE_DEG": angle_degrees', calculate)
+        self.assertNotIn("EMA20_1M_ANGLE_DEG", calculate)
         self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertNotIn("direction_5m", calculate)
+        actions = self.helper_functions["resolve_ema_primary_bos_actions"]
+        self.assertIn('"EMA20_5M"', actions)
 
     def test_only_exact_completed_aggregated_candles_are_used(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -122,6 +127,8 @@ class SessionEMAEngineTests(unittest.TestCase):
     def test_direction_requires_two_distinct_completed_bars(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("update_ema_direction_confirmation(", calculate)
+        self.assertIn("A distinct completed 5-minute bar", calculate)
+        self.assertIn("서로 다른 완료 5분봉", calculate)
         self.assertIn("required_confirmations=2", calculate)
         self.assertIn('"EMA520_REQUIRED_CONFIRM_BARS": 2', calculate)
         self.assertIn('"EMA520_PENDING_DIRECTION": pending_direction', calculate)
@@ -130,6 +137,11 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.source)
         self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.functions["save_engine_state"])
         self.assertIn("SESSION_EMA_DIRECTION_CONFIRMATION_STATE", self.functions["apply_saved_engine_state"])
+        self.assertIn('"engine_name": engine_name', calculate)
+        self.assertIn('confirmation_state.get("engine_name") or ""', calculate)
+        self.assertIn('confirmation_state["pending_count"] = 0', calculate)
+        self.assertIn('confirmation_state["last_bar_key"] = ""', calculate)
+        self.assertIn('previous_angle_record.get("engine_name") or ""', calculate)
 
     def test_non_regular_usa_sessions_keep_their_own_history_isolation(self):
         calculate = self.functions["_calculate_session_ema_direction"]

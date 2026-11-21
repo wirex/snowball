@@ -350,7 +350,7 @@ def resolve_trade_alert_previous_direction(
         else result.get("FINAL_SIGNAL_DIRECTION")
     )
     if (
-        source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
+        source in ("EMA20_1M", "EMA20_5M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
         and bool(result.get(
             "EMA520_ACTIONABLE_DIRECTION_CHANGED",
             result.get("EMA520_DIRECTION_CHANGED", False),
@@ -2364,7 +2364,7 @@ def update_final_direction_event_state(
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
     event_source = str(direction_event_source or "SESSION_EMA").upper().strip()
-    direction_event_sources = {"SESSION_EMA", "EMA20_1M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
+    direction_event_sources = {"SESSION_EMA", "EMA20_1M", "EMA20_5M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", event_source}
     bos = _direction(bos_direction)
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
@@ -2483,7 +2483,7 @@ def update_final_direction_event_state(
                     "SESSION_EMA_ANGLE"
                     if event_source == "SESSION_EMA" or event_source in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M")
                     else "EMA20_ANGLE_CONFIRM"
-                    if event_source in ("EMA20_1M", "EMA20_1M_5M_CONFIRM")
+                    if event_source in ("EMA20_1M", "EMA20_5M", "EMA20_1M_5M_CONFIRM")
                     else "SWING_STRUCTURE"
                     if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
                     else "EMA_CROSS"
