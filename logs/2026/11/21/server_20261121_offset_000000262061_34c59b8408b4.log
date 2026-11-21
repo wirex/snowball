@@ -1,0 +1,1192 @@
+[2026-11-21 05:51:39] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:52:01] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=+3.40° | 방향=🟢 BULLISH
+[2026-11-21 05:52:01] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.40°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 05:52:10] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:52:40] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:53:00] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=+1.91° | 방향=🟡 NEUTRAL
+[2026-11-21 05:53:00] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +1.91°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 05:53:12] 📌 [TRADING STATUS] USA | REGULAR | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:53:42] 📌 [TRADING STATUS] USA | REGULAR | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:53:50] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=479 | source_timezone=America/New_York | session=REGULAR
+[2026-11-21 05:54:02] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-1.17° | 방향=🟡 NEUTRAL
+[2026-11-21 05:54:02] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -1.17°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 05:54:14] 📌 [TRADING STATUS] USA | REGULAR | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:54:18] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=480 | source_timezone=America/New_York | session=REGULAR
+[2026-11-21 05:54:18] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:480
+[2026-11-21 05:54:44] 📌 [TRADING STATUS] USA | REGULAR | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:55:01] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-3.69° | 방향=🔴 BEARISH
+[2026-11-21 05:55:01] ⏳ [EMA WHIPSAW COOLDOWN] USA 완료 왕복=1 | 단계=1 | 이번 대기=10분 | 남은 대기=9.0분 | MAX_DAILY_TRADES=6
+[2026-11-21 05:55:01] ⚠️ [EMA 방향 휩소 감지 — USA] | • 완료 휩소: 🔴 BEARISH → 🟢 BULLISH → 🔴 BEARISH | • 당일 누적: 4/6회 | • 연속 휩소 대기 단계: 1 | • 이번 신규 자동매수 대기: 10분 | • 한도까지 남은 횟수: 2회
+[2026-11-21 05:55:06] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 05:55:06] ✅ [EMA_PRIMARY_DIRECTION] USA 🟡 NEUTRAL→🔴 BEARISH | chart=SOXL interval=1m price=31.0506 | event=EMA_PRIMARY_ENTR | existing risk/order gates retained
+[2026-11-21 05:55:06] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -3.69°
+• 최종 방향: 🔴 BEARISH
+[2026-11-21 05:55:06] 🧭 [SWITCH AUDIT] USA 🟡 NEUTRAL→🔴 BEARISH | KODEX5=-2.799812177179528% 15m=-0.9076112972714268% range15=4.100898109055651% eff15=0.07762856207009543 | count=26
+[2026-11-21 05:55:07] 🛡️ [RAPID MOVE ENTRY BLOCK] USA 신규 자동매수 보류 | 3분 변화 2.55% (기준 2.50%) | 안정 완료봉=0 | 보유 포지션 청산·손절 감시는 계속 허용
+[2026-11-21 05:55:07] 🧪 [USA OBS VIRTUAL CLOSE] SOXL 31.7350→30.7068 | simulated_sell=30.6914 buy=9924.13 sell=9592.99 pnl=-331.14 | reason=SIGNAL_SWITCH slippage=0.050%/side
+[2026-11-21 05:55:07] ⏸️ [USA OBS VIRTUAL] 마감 가드로 신규 가상진입 금지 | direction=🔴 BEARISH | NY=15:55
+[2026-11-21 05:55:07] 👁️ [관망 모드] 🔴 BEARISH 진입 후보
+• 최초 FINAL=🔴 BEARISH
+• LEV=32 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-11-21 05:55:07] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:55:07] 📌 [매매] USA | REGULAR
+• 시각: 2026-11-21 05:55:07 KST
+• 방향: 🟡 NEUTRAL → 🔴 BEARISH (하락)
+• 판단: SOXS 매수 / SOXL 청산 타이밍
+• 최종 방향: 🔴 BEARISH
+• 기준가: SOXL $30.70 | SOXS $83.58
+• 구분: EMA 방향 신호이며 실제 주문·체결과는 별도입니다.
+• 상태: 👁️ 관망모드 · 주문 없음
+[2026-11-21 05:55:12] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 05:55:12] ⚠️ [TIMING SIGNAL TELEGRAM] USA 🔴 BEARISH 전송 실패 | USA | 중복 방지 상태는 성공으로 기록하지 않음
+[2026-11-21 05:55:12] ⚠️ [TIMING ALERT DELIVERY] USA 🔴 BEARISH Telegram 전송 실패; 알림 상태 미확정, 30초 후 재시도 예정
+[2026-11-21 05:55:12] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🔴 BEARISH | 선택기준가=SOXS=83.5800 | 가격조회시각=2026-11-21 05:55:07 KST | 체결가는 별도 체결로그 참조
+[2026-11-21 05:55:15] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=🔴 BEARISH
+[2026-11-21 05:55:38] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:56:00] 🚨 [RAPID MOVE GUARD] USA ON | 🔴 하방 급변동 (-2.80% / 1분 변화 기준) | 1분 변화 2.80% (기준 1.50%) | 1m=-2.80% 3m=-3.10% 5m=-3.85% range=3.32%
+[2026-11-21 05:56:05] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 05:56:05] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-7.48° | 방향=🔴 BEARISH
+[2026-11-21 05:56:05] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -7.48°
+• 최종 방향: 🔴 BEARISH
+[2026-11-21 05:56:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-21 05:56:10] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:56:41] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:57:00] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-10.15° | 방향=🔴 BEARISH
+[2026-11-21 05:57:00] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -10.15°
+• 최종 방향: 🔴 BEARISH
+[2026-11-21 05:57:12] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:57:45] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:58:00] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-12.50° | 방향=🔴 BEARISH
+[2026-11-21 05:58:00] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -12.50°
+• 최종 방향: 🔴 BEARISH
+[2026-11-21 05:58:16] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:58:46] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:59:02] 🧭 [SESSION EMA] USA/REGULAR EMA20 1분 각도=-13.54° | 방향=🔴 BEARISH
+[2026-11-21 05:59:02] 🔍 [QUANT]
+• 세션: 정규장
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54°
+• 최종 방향: 🔴 BEARISH
+[2026-11-21 05:59:04] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=484 | source_timezone=America/New_York | session=REGULAR
+[2026-11-21 05:59:18] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:59:50] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 05:59:55] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=485 | source_timezone=America/New_York | session=REGULAR
+[2026-11-21 05:59:55] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:485
+[2026-11-21 06:00:05] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:00:05] ⚠️ [SESSION NOTICE] USA END 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:00:06] ❌ [TELEGRAM] 발송 실패: 502 Server Error: Bad Gateway for url: https://api.telegram.org/bot8624098101:AAEaeFZu4ZS58simjeDXdA2jrmgXIrPH-fg/sendMessage
+[2026-11-21 06:00:06] ⚠️ [SESSION NOTICE] USA START 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:00:06] 📊 [USA 정규장 통계] 거래일 2026-11-20 | 정규장 종료 NY 16:00 / KST KST 06:00
+
+📊 [당일 가상매매 집계] USA | 거래일 2026-11-20
+• 가상 청산 거래 수: 13건
+• 시작 가상자본: $10,000.00
+• 총 가상 매수원가: $132,405.70
+• 총 가상 청산대금: $131,998.70
+• 당일 누적 가상손익: $-407.01
+• 당일 누적 가상수익률: -4.07%
+• 종료 가상자본(실현 기준): $9,592.99
+※ AUTO OFF 관망모드 가상매매 · 매수/매도 각각 슬리피지 0.050% 가정 · 분할주수 허용 · 수수료/세금 미반영 · 실제 체결/계좌손익과 별도
+[2026-11-21 06:00:07] ❌ [TELEGRAM] 발송 실패: 502 Server Error: Bad Gateway for url: https://api.telegram.org/bot8624098101:AAEaeFZu4ZS58simjeDXdA2jrmgXIrPH-fg/sendMessage
+[2026-11-21 06:00:07] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:00 / KST 06:00
+[2026-11-21 06:00:07] 🧭 [MA PRIMARY RISK MANAGER] USA EMA=🟡 NEUTRAL risk_event=BOS | action=HOLD | event=USA:202611201545:202611201530:202611201555
+[2026-11-21 06:00:07] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:00:21] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:00:37] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:00:37] ⚠️ [SESSION NOTICE] USA END 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:00:42] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:00:42] ⚠️ [SESSION NOTICE] USA START 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:00:51] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:01:00] 🚨 [RAPID MOVE GUARD] USA ON | 🟢 상방 급변동 (+4.33% / 3분 변화 기준) | 3분 변화 4.33% (기준 2.50%) | 1m=+2.15% 3m=+4.33% 5m=+4.85% range=2.62%
+[2026-11-21 06:01:05] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:01:05] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:01:05] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:01:08] ❌ [TELEGRAM] 발송 실패: 502 Server Error: Bad Gateway for url: https://api.telegram.org/bot8624098101:AAEaeFZu4ZS58simjeDXdA2jrmgXIrPH-fg/sendMessage
+[2026-11-21 06:01:08] ⚠️ [SESSION NOTICE] USA END 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:01:08] ❌ [TELEGRAM] 발송 실패: 502 Server Error: Bad Gateway for url: https://api.telegram.org/bot8624098101:AAEaeFZu4ZS58simjeDXdA2jrmgXIrPH-fg/sendMessage
+[2026-11-21 06:01:08] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:01:23] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:01:43] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:01:43] ⚠️ [SESSION NOTICE] USA END 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:01:48] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:01:48] ⚠️ [SESSION NOTICE] USA START 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:01:53] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:02:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:02:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:02:15] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:02:15] ⚠️ [SESSION NOTICE] USA END 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:02:20] ⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵
+[2026-11-21 06:02:20] ⚠️ [SESSION NOTICE] USA START 전송 실패 — 30초 후 해당 메시지만 재시도
+[2026-11-21 06:02:25] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:02:42] 🔵 [USA] [SESSION] END — USA REGULAR 정규장 종료
+• 세션 시간: NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시)
+• 감지 시각: 2026-11-21 06:02:41 KST
+[2026-11-21 06:02:42] ✅ [SESSION NOTICE] USA END Telegram 전송 성공 | session=AFTER key=USA:2026-11-20:AFTER
+[2026-11-21 06:02:47] 🔵 [USA] [SESSION] START — USA AFTER 애프터마켓 시작
+• 세션 시간: NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / NY 16:00~17:00 / KST 06:00~07:00 익일 (표준시)
+• 감지 시각: 2026-11-21 06:02:47 KST
+[2026-11-21 06:02:47] ✅ [SESSION NOTICE] USA START Telegram 전송 성공 | session=AFTER key=USA:2026-11-20:AFTER
+[2026-11-21 06:02:48] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=END,START | session=AFTER key=USA:2026-11-20:AFTER
+[2026-11-21 06:02:55] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:03:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:03:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:03:25] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:03:57] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:04:01] 🚨 [RAPID MOVE GUARD] USA ON | 🟢 상방 급변동 (+5.97% / 5분 변화 기준) | 5분 변화 5.97% (기준 3.50%) | 1m=-0.34% 3m=+1.49% 5m=+5.97% range=0.75%
+[2026-11-21 06:04:03] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:04:03] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:04:16] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=490 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:04:28] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:05:00] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:05:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:05:02] ⏳ [EMA WHIPSAW COOLDOWN] USA 완료 왕복=1 | 단계=0 | 이번 대기=0분 | 남은 대기=0.0분 | MAX_DAILY_TRADES=6
+[2026-11-21 06:05:02] 🧭 [MA PRIMARY RISK MANAGER] USA EMA=🟡 NEUTRAL risk_event=CHOCH | action=HOLD | event=USA:202611201545:202611201530:202611201600
+[2026-11-21 06:05:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:05:08] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:05 / KST 06:05
+[2026-11-21 06:05:30] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:05:32] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=491 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:05:32] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:491
+[2026-11-21 06:06:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:06:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:06:02] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:06:10] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:06:34] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:07:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:07:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:07:06] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:07:36] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:08:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:08:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:08:08] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:08:39] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:09:02] ✅ [RAPID MOVE GUARD] USA OFF | stable_bars=2
+[2026-11-21 06:09:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:09:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:09:09] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:09:20] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=495 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:09:40] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:10:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:10:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:10:09] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:10 / KST 06:10
+[2026-11-21 06:10:14] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:10:46] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:11:00] 🚨 [RAPID MOVE GUARD] USA ON | 🟢 상방 급변동 (+0.25% / 1분 변화 기준) | 1분 고저폭 2.98% (기준 2.00%) | 1m=+0.25% 3m=-0.17% 5m=+1.20% range=2.98%
+[2026-11-21 06:11:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:11:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:11:09] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=497 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:11:09] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:497
+[2026-11-21 06:11:12] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:11:16] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:11:48] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:12:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:12:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:12:19] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:12:51] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:13:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:13:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:13:22] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:13:53] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:14:02] ✅ [RAPID MOVE GUARD] USA OFF | stable_bars=2
+[2026-11-21 06:14:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:14:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:14:25] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=500 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:14:25] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:14:56] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:15:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:15:01] 🧭 [MA PRIMARY RISK MANAGER] USA EMA=🟡 NEUTRAL risk_event=BOS | action=HOLD | event=USA:202611201545:202611201555:202611201610
+[2026-11-21 06:15:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:15:10] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:15 / KST 06:15
+[2026-11-21 06:15:28] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:15:59] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:16:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:16:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:16:13] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:16:29] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:16:43] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=502 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:16:43] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:502
+[2026-11-21 06:17:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:17:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:17:00] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:17:31] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:18:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:18:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:18:02] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:18:33] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:19:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:19:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:19:04] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:19:35] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=505 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:19:36] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:20:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:20:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:20:06] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:20:13] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:20 / KST 06:20
+[2026-11-21 06:20:37] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:21:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:21:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:21:08] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:21:14] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:21:39] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:22:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:22:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:22:10] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:22:21] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=508 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:22:21] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:508
+[2026-11-21 06:22:41] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:23:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:23:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:23:12] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:23:43] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:24:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 현재 각도=미확인 | 표시 각도=-13.54° (직전 REGULAR 세션 마지막 값, 표시 전용) | 방향=🟡 NEUTRAL
+[2026-11-21 06:24:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -13.54° (직전 REGULAR 세션 마지막 값, 표시 전용)
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:24:14] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:24:43] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=510 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:24:45] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:25:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+6.41° | 방향=🟢 BULLISH
+[2026-11-21 06:25:02] ✅ [EMA_PRIMARY_DIRECTION] USA 🟡 NEUTRAL→🟢 BULLISH | chart=SOXL interval=1m price=32.4400 | event=EMA_PRIMARY_ENTR | existing risk/order gates retained
+[2026-11-21 06:25:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +6.41°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:25:02] 🧭 [SWITCH AUDIT] USA 🟡 NEUTRAL→🟢 BULLISH | KODEX5=0.8841356275870016% 15m=1.7575447698692237% range15=3.307086614173227% eff15=0.38431991220247924 | count=1
+[2026-11-21 06:25:03] 👁️ [관망 모드] 🟢 BULLISH 진입 후보
+• 최초 FINAL=🟢 BULLISH
+• LEV=32 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-11-21 06:25:03] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:25:03] 📌 [매매] USA | AFTER
+• 시각: 2026-11-21 06:25:03 KST
+• 방향: 🟡 NEUTRAL → 🟢 BULLISH (상승)
+• 판단: SOXL 매수 타이밍
+• 최종 방향: 🟢 BULLISH
+• 기준가: SOXL $32.45 | SOXS $78.95
+• 구분: EMA 방향 신호이며 실제 주문·체결과는 별도입니다.
+• 상태: 👁️ 관망모드 · 주문 없음
+[2026-11-21 06:25:04] ✅ [TIMING SIGNAL TELEGRAM] USA 🟢 BULLISH 전송 완료 | USA
+[2026-11-21 06:25:04] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🟢 BULLISH | 선택기준가=SOXL=32.4500 | 가격조회시각=2026-11-21 06:25:03 KST | 체결가는 별도 체결로그 참조
+[2026-11-21 06:25:13] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:25 / KST 06:25
+[2026-11-21 06:25:35] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:26:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+6.49° | 방향=🟢 BULLISH
+[2026-11-21 06:26:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +6.49°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:26:06] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:26:16] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:26:38] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:27:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+6.50° | 방향=🟢 BULLISH
+[2026-11-21 06:27:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +6.50°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:27:10] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:27:40] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:27:59] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=513 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:27:59] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:513
+[2026-11-21 06:28:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+5.49° | 방향=🟢 BULLISH
+[2026-11-21 06:28:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +5.49°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:28:12] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:28:42] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:29:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.93° | 방향=🟢 BULLISH
+[2026-11-21 06:29:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.93°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:29:14] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:29:44] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:29:50] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=515 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:30:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.63° | 방향=🟢 BULLISH
+[2026-11-21 06:30:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.63°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:30:14] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:30 / KST 06:30
+[2026-11-21 06:30:14] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:30:44] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:31:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.12° | 방향=🟢 BULLISH
+[2026-11-21 06:31:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.12°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:31:16] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:31:16] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:31:50] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:32:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.03° | 방향=🟢 BULLISH
+[2026-11-21 06:32:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.03°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:32:20] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:32:52] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:33:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.01° | 방향=🟢 BULLISH
+[2026-11-21 06:33:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.01°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:33:22] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:33:36] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=519 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:33:36] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:519
+[2026-11-21 06:33:54] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:34:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+2.48° | 방향=🟡 NEUTRAL
+[2026-11-21 06:34:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +2.48°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:34:25] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:34:56] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:34:58] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=520 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:35:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.05° | 방향=🟢 BULLISH
+[2026-11-21 06:35:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.05°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:35:01] 🧭 [SWITCH AUDIT] USA 🟡 NEUTRAL→🟢 BULLISH | KODEX5=0.7067670561013539% 15m=1.7853755321762366% range15=1.9613947696139666% eff15=0.39970758198147743 | count=2
+[2026-11-21 06:35:15] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:35 / KST 06:35
+[2026-11-21 06:35:27] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:35:59] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:36:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.46° | 방향=🟢 BULLISH
+[2026-11-21 06:36:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.46°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:36:18] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:36:30] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:37:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.10° | 방향=🟢 BULLISH
+[2026-11-21 06:37:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.10°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:37:02] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:37:32] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:38:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.52° | 방향=🟢 BULLISH
+[2026-11-21 06:38:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.52°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:38:03] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:38:34] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:39:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.51° | 방향=🟢 BULLISH
+[2026-11-21 06:39:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.51°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:39:06] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:39:12] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=525 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:39:12] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:525
+[2026-11-21 06:39:36] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:39:59] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=525 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:40:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.02° | 방향=🟢 BULLISH
+[2026-11-21 06:40:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.02°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:40:07] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:40:16] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:40 / KST 06:40
+[2026-11-21 06:40:37] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:41:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.45° | 방향=🟢 BULLISH
+[2026-11-21 06:41:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.45°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:41:08] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:41:19] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:41:38] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:42:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.05° | 방향=🟢 BULLISH
+[2026-11-21 06:42:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.05°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:42:10] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:42:40] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:43:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.57° | 방향=🟢 BULLISH
+[2026-11-21 06:43:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.57°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:43:11] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:43:41] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:44:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.50° | 방향=🟢 BULLISH
+[2026-11-21 06:44:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.50°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:44:13] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:44:43] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:44:48] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=530 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:44:48] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:530
+[2026-11-21 06:45:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.20° | 방향=🟢 BULLISH
+[2026-11-21 06:45:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.20°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:45:10] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=531 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:45:15] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:45:17] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:45 / KST 06:45
+[2026-11-21 06:45:46] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:46:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.00° | 방향=🟢 BULLISH
+[2026-11-21 06:46:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.00°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:46:17] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:46:21] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:46:47] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:47:03] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.05° | 방향=🟢 BULLISH
+[2026-11-21 06:47:03] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.05°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:47:19] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:47:50] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:48:03] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.91° | 방향=🟢 BULLISH
+[2026-11-21 06:48:03] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.91°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:48:22] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:48:52] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:49:03] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.70° | 방향=🟢 BULLISH
+[2026-11-21 06:49:03] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.70°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:49:24] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:49:55] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:50:01] ⏰ [USA AFTER 장마감 청산] 애프터마켓 종료 전 전량 청산 개시
+• 청산 구간: KST 06:50~07:00
+• 신규 자동매수/매도 중단 — 보유 SOXL/SOXS 전략 포지션을 정리합니다.
+[2026-11-21 06:50:02] 👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산(USA) 가상 완료 처리
+
+📊 [당일 가상매매 집계] USA | 거래일 2026-11-20
+• 가상 청산 거래 수: 13건
+• 시작 가상자본: $10,000.00
+• 총 가상 매수원가: $132,405.70
+• 총 가상 청산대금: $131,998.70
+• 당일 누적 가상손익: $-407.01
+• 당일 누적 가상수익률: -4.07%
+• 종료 가상자본(실현 기준): $9,592.99
+※ AUTO OFF 관망모드 가상매매 · 매수/매도 각각 슬리피지 0.050% 가정 · 분할주수 허용 · 수수료/세금 미반영 · 실제 체결/계좌손익과 별도
+[2026-11-21 06:50:03] ❌ [DATA_THREAD] 메인 루프 예외: cannot access local variable 'ZoneInfo' where it is not associated with a value
+Traceback (most recent call last):
+  File "/Users/wirex/src/trading/server.py", line 18489, in data_thread
+    if not force_test_active and not check_market_time():
+                                     ~~~~~~~~~~~~~~~~~^^
+  File "/Users/wirex/src/trading/server.py", line 14870, in check_market_time
+    close_all_positions_at_market_close(close_reason="USA_AFTER")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/wirex/src/trading/server.py", line 13983, in close_all_positions_at_market_close
+    ZoneInfo("America/New_York")
+    ^^^^^^^^
+UnboundLocalError: cannot access local variable 'ZoneInfo' where it is not associated with a value
+
+[2026-11-21 06:50:07] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.98° | 방향=🟢 BULLISH
+[2026-11-21 06:50:07] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.98°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:50:23] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=536 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:50:23] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:536
+[2026-11-21 06:50:26] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=536 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:50:26] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:50:56] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:51:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+5.28° | 방향=🟢 BULLISH
+[2026-11-21 06:51:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +5.28°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:51:23] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:51:28] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:51:59] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:52:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+5.36° | 방향=🟢 BULLISH
+[2026-11-21 06:52:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +5.36°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:52:31] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:53:02] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.95° | 방향=🟢 BULLISH
+[2026-11-21 06:53:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.95°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:53:02] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:53:32] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:54:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+4.00° | 방향=🟢 BULLISH
+[2026-11-21 06:54:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +4.00°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:54:02] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:54:34] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:55:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+3.19° | 방향=🟢 BULLISH
+[2026-11-21 06:55:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +3.19°
+• 최종 방향: 🟢 BULLISH
+[2026-11-21 06:55:05] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:55:37] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=541 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:55:37] 📌 [TRADING STATUS] USA | AFTER | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:55:58] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=541 | source_timezone=America/New_York | session=AFTER
+[2026-11-21 06:55:58] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:541
+[2026-11-21 06:56:01] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+2.07° | 방향=🟡 NEUTRAL
+[2026-11-21 06:56:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +2.07°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:56:08] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:56:24] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-21 06:56:38] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:57:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+1.48° | 방향=🟡 NEUTRAL
+[2026-11-21 06:57:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +1.48°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:57:09] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:57:41] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:58:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=+0.12° | 방향=🟡 NEUTRAL
+[2026-11-21 06:58:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 +0.12°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:58:13] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:58:44] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:59:00] 🧭 [SESSION EMA] USA/AFTER EMA20 1분 각도=-0.96° | 방향=🟡 NEUTRAL
+[2026-11-21 06:59:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 기준: EMA20 1분봉 / 5봉 기울기 각도 -0.96°
+• 최종 방향: 🟡 NEUTRAL
+[2026-11-21 06:59:16] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 06:59:47] 📌 [TRADING STATUS] USA | AFTER | 🟡 NEUTRAL | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-21 07:00:01] ⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 | prefix=🔵 [USA] [SESSION] END — USA AFTER 애프터마켓 종료
+[2026-11-21 07:00:01] 🔵 [USA] [SESSION] END — USA AFTER 애프터마켓 종료
+• 세션 시간: NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / NY 16:00~17:00 / KST 06:00~07:00 익일 (표준시)
+• 감지 시각: 2026-11-21 07:00:01 KST
+[2026-11-21 07:00:01] ✅ [SESSION NOTICE] USA END Telegram 전송 성공 | session=GAP key=USA:2026-11-20:GAP
+[2026-11-21 07:00:01] ⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 | prefix=🔵 [USA] [SESSION] START — USA GAP 거래 공백 시작
+[2026-11-21 07:00:01] 🔵 [USA] [SESSION] START — USA GAP 거래 공백 시작
+• 세션 시간: KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)
+• 감지 시각: 2026-11-21 07:00:01 KST
+[2026-11-21 07:00:01] ✅ [SESSION NOTICE] USA START Telegram 전송 성공 | session=GAP key=USA:2026-11-20:GAP
+[2026-11-21 07:00:01] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=END,START | session=GAP key=USA:2026-11-20:GAP
+[2026-11-21 07:00:01] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=34.9분 (실시간 아님)
+[2026-11-21 07:00:01] 🛑 [USA 장외] now KST=07:00:01 | NY 17:00 / KST 07:00 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:01:34] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:05:08] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=40.1분 (실시간 아님)
+[2026-11-21 07:05:08] 🛑 [USA 장외] now KST=07:05:08 | NY 17:05 / KST 07:05 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:06:40] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:10:14] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=45.2분 (실시간 아님)
+[2026-11-21 07:10:14] 🛑 [USA 장외] now KST=07:10:14 | NY 17:10 / KST 07:10 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:11:47] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:15:21] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=50.3분 (실시간 아님)
+[2026-11-21 07:15:21] 🛑 [USA 장외] now KST=07:15:21 | NY 17:15 / KST 07:15 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:16:54] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:20:28] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=55.4분 (실시간 아님)
+[2026-11-21 07:20:28] 🛑 [USA 장외] now KST=07:20:28 | NY 17:20 / KST 07:20 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:22:00] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:25:34] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=60.5분 (실시간 아님)
+[2026-11-21 07:25:34] 🛑 [USA 장외] now KST=07:25:34 | NY 17:25 / KST 07:25 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:27:07] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:30:41] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=65.6분 (실시간 아님)
+[2026-11-21 07:30:41] 🛑 [USA 장외] now KST=07:30:41 | NY 17:30 / KST 07:30 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:32:15] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:35:49] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=70.8분 (실시간 아님)
+[2026-11-21 07:35:49] 🛑 [USA 장외] now KST=07:35:49 | NY 17:35 / KST 07:35 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:37:22] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:40:56] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=75.9분 (실시간 아님)
+[2026-11-21 07:40:56] 🛑 [USA 장외] now KST=07:40:56 | NY 17:40 / KST 07:40 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:42:29] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:46:03] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=81.0분 (실시간 아님)
+[2026-11-21 07:46:03] 🛑 [USA 장외] now KST=07:46:03 | NY 17:46 / KST 07:46 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:47:36] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:51:10] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=86.1분 (실시간 아님)
+[2026-11-21 07:51:10] 🛑 [USA 장외] now KST=07:51:10 | NY 17:51 / KST 07:51 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:52:43] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 07:56:17] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=91.2분 (실시간 아님)
+[2026-11-21 07:56:17] 🛑 [USA 장외] now KST=07:56:17 | NY 17:56 / KST 07:56 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 07:57:50] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:01:24] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=96.3분 (실시간 아님)
+[2026-11-21 08:01:24] 🛑 [USA 장외] now KST=08:01:24 | NY 18:01 / KST 08:01 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:02:57] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:06:31] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=101.4분 (실시간 아님)
+[2026-11-21 08:06:31] 🛑 [USA 장외] now KST=08:06:31 | NY 18:06 / KST 08:06 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:08:03] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:11:38] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=106.6분 (실시간 아님)
+[2026-11-21 08:11:38] 🛑 [USA 장외] now KST=08:11:38 | NY 18:11 / KST 08:11 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:13:10] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:16:45] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=111.7분 (실시간 아님)
+[2026-11-21 08:16:45] 🛑 [USA 장외] now KST=08:16:45 | NY 18:16 / KST 08:16 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:18:17] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:21:51] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=116.8분 (실시간 아님)
+[2026-11-21 08:21:51] 🛑 [USA 장외] now KST=08:21:51 | NY 18:21 / KST 08:21 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:23:24] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:26:58] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=121.9분 (실시간 아님)
+[2026-11-21 08:26:58] 🛑 [USA 장외] now KST=08:26:58 | NY 18:26 / KST 08:26 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:28:31] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:30:00] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 08:30:00] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 08:30:00] 🛡️ [DAILY RESET ISOLATION] KOR 초기화 요청을 건너뜀 | 활성시장=USA | 활성시장 위험 상태 보존
+[2026-11-21 08:30:00] 🛡️ [KOR DAILY RESET] 활성시장은 USA | 한국장 초기화가 활성시장 타이밍/위험 상태를 변경하지 않음
+[2026-11-21 08:32:05] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=127.0분 (실시간 아님)
+[2026-11-21 08:32:05] 🛑 [USA 장외] now KST=08:32:05 | NY 18:32 / KST 08:32 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:33:38] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:37:12] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=132.1분 (실시간 아님)
+[2026-11-21 08:37:12] 🛑 [USA 장외] now KST=08:37:12 | NY 18:37 / KST 08:37 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:38:45] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:42:19] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=137.2분 (실시간 아님)
+[2026-11-21 08:42:19] 🛑 [USA 장외] now KST=08:42:19 | NY 18:42 / KST 08:42 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:43:52] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:47:26] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=142.4분 (실시간 아님)
+[2026-11-21 08:47:26] 🛑 [USA 장외] now KST=08:47:26 | NY 18:47 / KST 08:47 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:48:59] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:52:33] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=147.5분 (실시간 아님)
+[2026-11-21 08:52:33] 🛑 [USA 장외] now KST=08:52:33 | NY 18:52 / KST 08:52 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:54:06] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 08:57:40] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=152.6분 (실시간 아님)
+[2026-11-21 08:57:40] 🛑 [USA 장외] now KST=08:57:40 | NY 18:57 / KST 08:57 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 08:59:13] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:02:48] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=157.7분 (실시간 아님)
+[2026-11-21 09:02:48] 🛑 [USA 장외] now KST=09:02:48 | NY 19:02 / KST 09:02 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:04:21] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:07:55] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=162.9분 (실시간 아님)
+[2026-11-21 09:07:55] 🛑 [USA 장외] now KST=09:07:55 | NY 19:07 / KST 09:07 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:09:28] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:13:03] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=168.0분 (실시간 아님)
+[2026-11-21 09:13:03] 🛑 [USA 장외] now KST=09:13:03 | NY 19:13 / KST 09:13 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:14:36] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:18:10] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=173.1분 (실시간 아님)
+[2026-11-21 09:18:10] 🛑 [USA 장외] now KST=09:18:10 | NY 19:18 / KST 09:18 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:19:43] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:23:18] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=178.2분 (실시간 아님)
+[2026-11-21 09:23:18] 🛑 [USA 장외] now KST=09:23:18 | NY 19:23 / KST 09:23 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:24:50] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:28:24] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=183.3분 (실시간 아님)
+[2026-11-21 09:28:24] 🛑 [USA 장외] now KST=09:28:24 | NY 19:28 / KST 09:28 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:29:59] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:33:33] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=188.5분 (실시간 아님)
+[2026-11-21 09:33:33] 🛑 [USA 장외] now KST=09:33:33 | NY 19:33 / KST 09:33 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:35:07] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:38:42] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=193.6분 (실시간 아님)
+[2026-11-21 09:38:42] 🛑 [USA 장외] now KST=09:38:42 | NY 19:38 / KST 09:38 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:40:15] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:43:50] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=198.8분 (실시간 아님)
+[2026-11-21 09:43:50] 🛑 [USA 장외] now KST=09:43:50 | NY 19:43 / KST 09:43 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:45:23] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:48:58] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=203.9분 (실시간 아님)
+[2026-11-21 09:48:58] 🛑 [USA 장외] now KST=09:48:58 | NY 19:48 / KST 09:48 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:50:32] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:54:07] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=209.0분 (실시간 아님)
+[2026-11-21 09:54:07] 🛑 [USA 장외] now KST=09:54:07 | NY 19:54 / KST 09:54 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 09:55:40] ℹ️ [MODE] 유지: USA | SESSION=GAP (MarketType=USA)
+[2026-11-21 09:59:15] ⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | 마지막 완료 KIS 1분봉=확인 가능한 기록 없음 | 마지막 KIS 조회가=$32.4200 | 조회=06:25:04 KST | 경과=214.2분 (실시간 아님)
+[2026-11-21 09:59:15] 🛑 [USA 장외] now KST=09:59:15 | NY 19:59 / KST 09:59 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:00:08] 🔵 [USA] [SESSION] END — USA GAP 거래 공백 종료
+• 세션 시간: KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)
+• 감지 시각: 2026-11-21 10:00:07 KST
+[2026-11-21 10:00:08] ✅ [SESSION NOTICE] USA END Telegram 전송 성공 | session=CLOSED key=USA:2026-11-20:CLOSED
+[2026-11-21 10:00:08] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=END | session=CLOSED key=USA:2026-11-20:CLOSED
+[2026-11-21 10:00:50] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:04:24] 🛑 [USA 장외] now KST=10:04:24 | NY 20:04 / KST 10:04 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:05:58] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:09:34] 🛑 [USA 장외] now KST=10:09:34 | NY 20:09 / KST 10:09 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:11:07] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:14:42] 🛑 [USA 장외] now KST=10:14:42 | NY 20:14 / KST 10:14 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:16:15] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:19:50] 🛑 [USA 장외] now KST=10:19:50 | NY 20:19 / KST 10:19 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:21:24] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:24:59] 🛑 [USA 장외] now KST=10:24:59 | NY 20:24 / KST 10:24 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:26:33] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:30:08] 🛑 [USA 장외] now KST=10:30:08 | NY 20:30 / KST 10:30 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:31:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:35:17] 🛑 [USA 장외] now KST=10:35:17 | NY 20:35 / KST 10:35 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:36:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:40:27] 🛑 [USA 장외] now KST=10:40:27 | NY 20:40 / KST 10:40 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:41:51] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:45:36] 🛑 [USA 장외] now KST=10:45:36 | NY 20:45 / KST 10:45 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:46:59] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:50:44] 🛑 [USA 장외] now KST=10:50:44 | NY 20:50 / KST 10:50 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:52:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 10:55:53] 🛑 [USA 장외] now KST=10:55:53 | NY 20:55 / KST 10:55 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 10:57:16] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:01:01] 🛑 [USA 장외] now KST=11:01:01 | NY 21:01 / KST 11:01 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:02:24] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:06:01] 🛑 [USA 장외] now KST=11:06:01 | NY 21:06 / KST 11:06 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:07:26] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:11:10] 🛑 [USA 장외] now KST=11:11:10 | NY 21:11 / KST 11:11 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:12:31] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:16:17] 🛑 [USA 장외] now KST=11:16:17 | NY 21:16 / KST 11:16 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:17:38] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:21:23] 🛑 [USA 장외] now KST=11:21:23 | NY 21:21 / KST 11:21 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:22:45] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:26:30] 🛑 [USA 장외] now KST=11:26:30 | NY 21:26 / KST 11:26 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:27:43] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change.
+[2026-11-21 11:27:43] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-21 11:27:43] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-21 11:27:43] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-21 11:27:43] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.21.03
+[2026-11-21 11:27:43] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 11:27:43] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 11:27:43] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-21 11:27:44] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=50.0%, HardStopUSA=50.0%, SoftStopKOR=50.0%, SoftStopUSA=50.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-21 11:27:44] ✅ [STATE] 16065초 전 상태 복원 | USA 🟡 NEUTRAL | 2026-11-20 | from=NONE
+[2026-11-21 11:27:44] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟡 NEUTRAL | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-21 11:27:44] 🛑 [USA 장외] now KST=11:27:44 | NY 21:27 / KST 11:27 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:27:54] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:32:52] 🛑 [USA 장외] now KST=11:32:52 | NY 21:32 / KST 11:32 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:33:02] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:37:58] 🛑 [USA 장외] now KST=11:37:58 | NY 21:37 / KST 11:37 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:38:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:42:00] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change.
+[2026-11-21 11:42:00] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-21 11:42:00] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-21 11:42:00] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-21 11:42:00] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.21.04
+[2026-11-21 11:42:00] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 11:42:00] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 11:42:00] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-21 11:42:01] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=50.0%, HardStopUSA=50.0%, SoftStopKOR=50.0%, SoftStopUSA=50.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-21 11:42:01] ✅ [STATE] 16922초 전 상태 복원 | USA 🟡 NEUTRAL | 2026-11-20 | from=NONE
+[2026-11-21 11:42:01] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟡 NEUTRAL | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-21 11:42:01] 🛑 [USA 장외] now KST=11:42:01 | NY 21:42 / KST 11:42 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:42:11] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:47:08] 🛑 [USA 장외] now KST=11:47:08 | NY 21:47 / KST 11:47 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:47:18] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:52:15] 🛑 [USA 장외] now KST=11:52:15 | NY 21:52 / KST 11:52 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:52:25] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 11:57:22] 🛑 [USA 장외] now KST=11:57:22 | NY 21:57 / KST 11:57 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 11:57:32] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:02:29] 🛑 [USA 장외] now KST=12:02:29 | NY 22:02 / KST 12:02 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:02:39] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:07:36] 🛑 [USA 장외] now KST=12:07:36 | NY 22:07 / KST 12:07 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:07:46] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:12:43] 🛑 [USA 장외] now KST=12:12:43 | NY 22:12 / KST 12:12 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:12:53] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:17:50] 🛑 [USA 장외] now KST=12:17:50 | NY 22:17 / KST 12:17 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:18:00] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:22:57] 🛑 [USA 장외] now KST=12:22:57 | NY 22:22 / KST 12:22 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:23:07] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:28:04] 🛑 [USA 장외] now KST=12:28:04 | NY 22:28 / KST 12:28 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:28:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:33:12] 🛑 [USA 장외] now KST=12:33:12 | NY 22:33 / KST 12:33 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:33:22] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:38:19] 🛑 [USA 장외] now KST=12:38:19 | NY 22:38 / KST 12:38 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:38:29] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:43:26] 🛑 [USA 장외] now KST=12:43:26 | NY 22:43 / KST 12:43 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:43:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:48:33] 🛑 [USA 장외] now KST=12:48:33 | NY 22:48 / KST 12:48 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:48:43] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:53:40] 🛑 [USA 장외] now KST=12:53:40 | NY 22:53 / KST 12:53 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:53:50] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 12:58:47] 🛑 [USA 장외] now KST=12:58:47 | NY 22:58 / KST 12:58 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 12:58:57] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:03:54] 🛑 [USA 장외] now KST=13:03:54 | NY 23:03 / KST 13:03 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:04:04] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:09:01] 🛑 [USA 장외] now KST=13:09:01 | NY 23:09 / KST 13:09 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:09:11] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:14:08] 🛑 [USA 장외] now KST=13:14:08 | NY 23:14 / KST 13:14 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:14:18] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:19:16] 🛑 [USA 장외] now KST=13:19:16 | NY 23:19 / KST 13:19 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:19:26] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:24:23] 🛑 [USA 장외] now KST=13:24:23 | NY 23:24 / KST 13:24 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:24:33] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:29:30] 🛑 [USA 장외] now KST=13:29:30 | NY 23:29 / KST 13:29 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:29:40] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:34:37] 🛑 [USA 장외] now KST=13:34:37 | NY 23:34 / KST 13:34 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:34:47] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:39:44] 🛑 [USA 장외] now KST=13:39:44 | NY 23:39 / KST 13:39 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:39:54] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:44:51] 🛑 [USA 장외] now KST=13:44:51 | NY 23:44 / KST 13:44 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:45:01] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:49:58] 🛑 [USA 장외] now KST=13:49:58 | NY 23:49 / KST 13:49 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:50:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 13:55:05] 🛑 [USA 장외] now KST=13:55:05 | NY 23:55 / KST 13:55 | 지원 세션 (DAY/PREMARKET/REGULAR/AFTER) 외 시간
+[2026-11-21 13:55:15] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:00:01] ℹ️ [STATE] USA 엔진 상태 만료 | 마지막 초기화=2026-11-19 | 현재=2026-11-21 | 경과=2일 | saved=🟡 NEUTRAL
+[2026-11-21 14:00:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:00:01] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 14:01:02] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:05:07] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:06:09] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:10:15] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:11:16] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:15:21] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:16:23] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:20:28] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:21:30] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:25:35] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:26:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:30:42] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:30:57] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change.
+[2026-11-21 14:30:57] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-21 14:30:57] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-21 14:30:57] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-21 14:30:57] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.21.05
+[2026-11-21 14:30:57] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 14:30:57] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 14:30:57] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-21 14:30:58] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=50.0%, HardStopUSA=50.0%, SoftStopKOR=50.0%, SoftStopUSA=50.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-21 14:30:58] ℹ️ [STATE] USA 엔진 상태 만료 | 마지막 초기화=2026-11-19 | 현재=2026-11-21 | 경과=2일 | saved=🟡 NEUTRAL
+[2026-11-21 14:30:58] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:30:58] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 14:32:00] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:36:05] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:37:07] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:41:12] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:42:13] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:46:19] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:47:20] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:51:26] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:52:27] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 14:56:32] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 14:57:34] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:01:39] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:02:41] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:06:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:07:48] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:11:53] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:12:55] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:17:06] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:18:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:22:13] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:23:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:27:20] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:28:21] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:31:25] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 15:32:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:33:28] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:37:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:38:35] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:42:40] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:43:41] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:47:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:48:48] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:52:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:53:56] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 15:58:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 15:59:03] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:03:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:04:09] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:08:14] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:09:16] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:13:21] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:14:23] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:18:29] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:19:30] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:23:36] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:24:37] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:28:42] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:29:44] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:31:46] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 16:33:49] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:34:50] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:38:56] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:39:57] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:44:03] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:45:04] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:49:10] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:50:11] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:54:16] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 16:55:18] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 16:59:23] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:00:25] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:04:31] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:05:32] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:09:38] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:10:39] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:14:45] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:15:46] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:19:52] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:20:53] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:24:59] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:26:00] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:30:06] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:31:07] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:32:09] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 17:35:14] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:36:15] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:40:20] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:41:22] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:45:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:46:28] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:50:34] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:51:35] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 17:55:41] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 17:56:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:00:25] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change.
+[2026-11-21 18:00:25] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-21 18:00:25] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-21 18:00:25] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-21 18:00:25] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.21.07
+[2026-11-21 18:00:25] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 18:00:26] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 18:00:26] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-21 18:00:27] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=50.0%, HardStopUSA=50.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-21 18:00:27] 🔄 [SESSION] USA 장 초기화 (2일 경과 주기 초기화 | 마지막 초기화=2026-11-19 | 현재=2026-11-21) → 🟡 NEUTRAL | 2026-11-21
+[2026-11-21 18:00:27] 🔄 [ENGINE RESET] USA 방향/EMA/구조 상태 2일 주기 초기화 | 마지막 초기화=2026-11-19 | 현재=2026-11-21
+[2026-11-21 18:00:27] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=USA
+[2026-11-21 18:00:27] ✅ [STATE] 0초 전 상태 복원 | USA 🟡 NEUTRAL | 2026-11-21 | from=NONE
+[2026-11-21 18:00:27] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟡 NEUTRAL | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-21 18:00:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:00:27] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 18:01:28] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:05:34] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:06:35] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:10:40] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:11:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:15:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:16:49] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:20:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:21:57] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:26:02] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:27:03] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:31:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:32:10] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:36:15] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:37:17] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:41:22] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:42:23] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:46:29] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:47:30] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:51:36] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:52:37] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 18:56:42] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 18:57:44] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:00:48] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 19:01:49] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:02:51] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:06:56] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:07:58] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:12:03] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:13:05] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:17:13] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:18:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:22:20] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:23:21] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:27:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:28:28] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:32:34] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:33:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:37:41] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:38:43] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:42:48] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:43:49] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:47:56] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:48:57] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:53:03] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:54:04] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 19:58:10] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 19:59:11] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:01:15] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 20:03:18] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:04:20] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:08:25] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:09:27] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:13:32] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:14:33] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:18:39] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:19:40] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:23:45] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:24:47] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:28:53] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:29:54] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:33:59] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:35:01] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:39:06] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:40:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:44:13] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:45:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:49:20] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:50:21] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:54:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 20:55:28] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 20:59:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:00:35] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:01:36] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 21:04:40] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:05:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:09:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:10:48] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:14:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:15:55] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:20:00] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:21:02] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:25:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:26:09] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:30:14] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:31:16] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:35:21] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:36:23] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:40:28] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:41:30] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:45:35] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:46:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:50:43] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:51:44] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 21:55:49] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 21:56:50] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:00:56] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:01:57] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:01:57] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 22:06:03] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:07:04] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:11:10] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:12:11] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:16:17] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:17:18] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:21:24] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:22:25] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:26:31] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:27:32] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:31:37] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:32:39] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:33:11] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change.
+[2026-11-21 22:33:11] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-21 22:33:11] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-21 22:33:11] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-21 22:33:11] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.21.08
+[2026-11-21 22:33:11] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-21 22:33:11] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-21 22:33:11] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-21 22:33:13] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=50.0%, HardStopUSA=50.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-21 22:33:13] ✅ [STATE] 16365초 전 상태 복원 | USA 🟡 NEUTRAL | 2026-11-21 | from=NONE
+[2026-11-21 22:33:13] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟡 NEUTRAL | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-21 22:33:13] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:33:13] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 22:34:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:38:19] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:39:21] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:43:26] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:44:27] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:48:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:49:35] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:53:40] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:54:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 22:58:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 22:59:49] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:03:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:04:55] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:09:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:10:02] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:14:07] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:15:09] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:19:14] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:20:15] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:24:21] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:25:22] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:29:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:29:30] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-21 23:29:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=926.40 → total=926.40
+[2026-11-21 23:29:32] 📊 [KOR] 잔고 조회 완료: total=44,408원, cash=44,408원, holdings=[]
+[2026-11-21 23:29:32] 💡 [USA] 통합증거금: ₩44,408 - 예비 ₩0 → $32.89 (환율 1350.0)
+[2026-11-21 23:29:32] 📊 [USA] 잔고 조회 완료: total=$926.40, cash=$32.89, holdings=['SOXL']
+[2026-11-21 23:29:32] 📌 [EQUITY BASELINE] USA 거래일 기준 평가금액 = $926.40 | USA_OPEN_SESSION
+[2026-11-21 23:30:29] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:33:33] 🛑 [USA 장 휴장] 주말 (Saturday) — 60초마다 재확인
+[2026-11-21 23:34:34] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:35:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:39:41] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:40:42] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:44:48] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:45:49] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:49:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:50:55] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-11-21 23:55:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 주말 (Saturday)
+[2026-11-21 23:56:02] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
