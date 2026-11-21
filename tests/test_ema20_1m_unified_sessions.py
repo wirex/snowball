@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.21.03")
+        self.assertEqual(version_line.split('"')[1], "11.21.04")
         self.assertIn("# Version: 11.21.04", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.21.03", self.readme)
-        self.assertIn("**11.21.03**", self.readme)
+        self.assertIn("Current production direction engine — 11.21.04", self.readme)
+        self.assertIn("**11.21.04**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -94,7 +94,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('"SIGNAL": direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
         self.assertIn('"EMA20_5M_ANGLE_DEG": angle_degrees', calculate)
-        self.assertNotIn("EMA20_1M_ANGLE_DEG", calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
         self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertNotIn("direction_5m", calculate)
