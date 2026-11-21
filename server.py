@@ -22546,7 +22546,7 @@ def data_thread():
                 execution_signal = (
                     early_trade_signal
                     if MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520", "SESSION_EMA")
-                    and mode == "KOR
+                    and mode == "KOR"
                     and early_trade_signal in ("BULLISH", "BEARISH")
                     else new_signal
                 )
