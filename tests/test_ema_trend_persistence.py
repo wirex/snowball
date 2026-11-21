@@ -106,6 +106,34 @@ class EMATrendPersistenceTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertFalse(result["entry_allowed"])
 
+    def test_confirmed_entry_requires_the_full_1m_angle_threshold(self):
+        result = classify_ema_trend_persistence(
+            published_direction="BULLISH",
+            angle_degrees=2.2,
+            previous_angle_degrees=1.9,
+            previous_angle_2_degrees=1.5,
+            price_aligned_bars=2,
+            higher_low=True,
+            minimum_confirmed_angle_degrees=2.5,
+        )
+        self.assertEqual(result["status"], "EARLY")
+        self.assertFalse(result["entry_allowed"])
+        self.assertFalse(result["angle_threshold_confirmed"])
+
+    def test_confirmed_entry_requires_5m_direction_and_1m_timing_to_align(self):
+        result = classify_ema_trend_persistence(
+            published_direction="BEARISH",
+            angle_degrees=3.1,
+            previous_angle_degrees=2.7,
+            previous_angle_2_degrees=2.1,
+            price_aligned_bars=2,
+            higher_low=True,
+            minimum_confirmed_angle_degrees=2.5,
+        )
+        self.assertEqual(result["candidate_direction"], "BULLISH")
+        self.assertNotEqual(result["status"], "CONFIRMED")
+        self.assertFalse(result["entry_allowed"])
+
     def test_server_keeps_direction_separate_and_applies_entry_only_gate(self):
         source = SERVER.read_text(encoding="utf-8")
         tree = ast.parse(source)
@@ -118,7 +146,9 @@ class EMATrendPersistenceTests(unittest.TestCase):
         execute = functions["execute_decision"]
         self.assertIn('"TREND_DIRECTION": direction', calculate)
         self.assertIn('"SESSION_EMA_DIRECTION": direction', calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"', calculate)
+        self.assertIn("angle_degrees=entry_angle_degrees", calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE"', execute)
         self.assertIn("not exit_only", execute)
 

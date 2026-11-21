@@ -338,6 +338,7 @@ def classify_ema_trend_persistence(
     higher_low: object = False,
     lower_high: object = False,
     aligned_bos: object = False,
+    minimum_confirmed_angle_degrees: object = 2.5,
 ) -> dict:
     """Grade EMA trend persistence without changing the published direction.
 
@@ -378,6 +379,13 @@ def classify_ema_trend_persistence(
     higher = bool(higher_low)
     lower = bool(lower_high)
     bos_aligned = bool(aligned_bos)
+    try:
+        minimum_angle = abs(float(minimum_confirmed_angle_degrees))
+        if not isfinite(minimum_angle):
+            minimum_angle = 2.5
+    except (TypeError, ValueError, OverflowError):
+        minimum_angle = 2.5
+    angle_threshold_confirmed = bool(angle is not None and abs(angle) > minimum_angle)
     structure_support = (
         (higher or bos_aligned) if candidate == "BULLISH"
         else (lower or bos_aligned) if candidate == "BEARISH"
@@ -409,7 +417,7 @@ def classify_ema_trend_persistence(
                 if direction_mismatch else
                 "완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음"
             )
-        elif published == candidate and aligned_bars >= 2 and structure_support:
+        elif published == candidate and angle_threshold_confirmed and aligned_bars >= 2 and structure_support:
             status = "CONFIRMED"
             side_text = "EMA20 위" if candidate == "BULLISH" else "EMA20 아래"
             structure_text = "Higher Low/BOS" if candidate == "BULLISH" else "Lower High/BOS"
@@ -429,6 +437,8 @@ def classify_ema_trend_persistence(
         "lower_high": lower,
         "aligned_bos": bos_aligned,
         "structure_confirmed": bool(structure_support),
+        "minimum_confirmed_angle_degrees": minimum_angle,
+        "angle_threshold_confirmed": angle_threshold_confirmed,
         "entry_allowed": bool(status == "CONFIRMED" and published == candidate),
         "reason": reason,
     }
@@ -455,7 +465,7 @@ def resolve_trade_alert_previous_direction(
         else result.get("FINAL_SIGNAL_DIRECTION")
     )
     if (
-        source in ("EMA20_1M", "EMA20_5M", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
+        source in ("EMA20_1M", "EMA20_5M", "EMA20_5M_1M_HYBRID", "EMA20_1M_5M_CONFIRM", "EMA520_CROSS", "SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")
         and bool(result.get(
             "EMA520_ACTIONABLE_DIRECTION_CHANGED",
             result.get("EMA520_DIRECTION_CHANGED", False),
