@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.21.03")
+        self.assertEqual(version_line.split('"')[1], "11.21.04")
         self.assertIn("# Version: 11.21.03", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.21.03", self.readme)
-        self.assertIn("**11.21.03**", self.readme)
+        self.assertIn("Current production direction engine — 11.21.04", self.readme)
+        self.assertIn("**11.21.04**", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -77,6 +77,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("base_ema = float(ema_series.iloc[-1 - lookback_bars])", calculate)
         self.assertIn("required_bars = ema_period + lookback_bars", calculate)
         self.assertIn("five completed 5m candles earlier", calculate)
+        self.assertIn("entry_lookback_bars = 5", calculate)
         self.assertNotIn("SESSION_EMA_SLOPE_LOOKBACK_BARS", calculate)
         self.assertIn('f"• 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 기울기 각도', self.source)
 
@@ -94,13 +95,18 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('"SIGNAL": direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
         self.assertIn('"EMA20_5M_ANGLE_DEG": angle_degrees', calculate)
-        self.assertNotIn("EMA20_1M_ANGLE_DEG", calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
+        self.assertIn('"EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL"', calculate)
+        self.assertIn('"DIRECTION_EVENT_SOURCE": "SESSION_EMA"', calculate)
         self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertNotIn("direction_5m", calculate)
         previous_direction = self.helper_functions["resolve_trade_alert_previous_direction"]
         self.assertIn('"EMA20_5M"', previous_direction)
         self.assertIn("classify_ema_trend_persistence(", calculate)
+        self.assertIn("angle_degrees=entry_angle_degrees", calculate)
+        self.assertIn("minimum_confirmed_angle_degrees=2.5", calculate)
+        self.assertIn('"EMA_TREND_PERSISTENCE_ANGLE_TIMEFRAME": "1M"', calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE_STATUS": str(persistence.get("status") or "WAIT")', calculate)
         execute = self.functions["execute_decision"]
         self.assertIn("EMA_TREND_PERSISTENCE", execute)

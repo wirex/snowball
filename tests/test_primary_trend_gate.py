@@ -41,14 +41,14 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.21.03")
+        self.assertEqual(version, "11.21.04")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
         self.assertIn(f"**{version}**", readme)
         self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
-        self.assertNotIn("EMA20_1M", readme)
+        self.assertIn("EMA20_5M_1M_HYBRID", readme)
         self.assertNotIn("EMA30_3M", readme)
 
     def test_quant_result_is_cached_until_a_new_completed_minute_bar(self):
@@ -73,6 +73,8 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('("USA", "DAY"): (20, 5)', calculate)
         self.assertIn('("USA", "PREMARKET"): (20, 5)', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG": angle_degrees', calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
+        self.assertIn('"SIGNAL_ENGINE": algorithm_name', calculate)
         self.assertIn("span=ema_period", calculate)
 
     def test_configured_session_interval_uses_only_completed_candles(self):

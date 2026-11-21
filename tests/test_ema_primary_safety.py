@@ -39,6 +39,9 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('("USA", "DAY"): (20, 5)', calculate)
         self.assertIn('("USA", "PREMARKET"): (20, 5)', calculate)
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
+        self.assertIn('algorithm_name = "EMA20_5M_1M_HYBRID"', calculate)
+        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
+        self.assertIn('"EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL"', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG"', calculate)
         self.assertNotIn("grouped_5m", calculate)
 
@@ -52,6 +55,8 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
         self.assertNotIn("direction_5m", calculate)
+        self.assertIn("angle_degrees=entry_angle_degrees", calculate)
+        self.assertIn("minimum_confirmed_angle_degrees=2.5", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertIn("classify_ema_trend_persistence(", calculate)
         self.assertIn("EMA_TREND_PERSISTENCE_STATUS", calculate)
