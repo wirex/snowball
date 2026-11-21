@@ -39,12 +39,12 @@ class TestUsaMarketContextRetired(unittest.TestCase):
     def test_live_direction_remains_soxl_kis_ema_primary(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("def _calculate_session_ema_direction(", self.source)
-        self.assertIn('("KOR", "REGULAR"): (20, 1)', self.source)
-        self.assertIn('("USA", "REGULAR"): (20, 1)', self.source)
-        self.assertIn('("USA", "AFTER"): (20, 1)', self.source)
-        self.assertIn('("USA", "DAY"): (20, 1)', self.source)
-        self.assertIn('("USA", "PREMARKET"): (20, 1)', self.source)
-        self.assertIn('VERSION = "11.21.01"', self.source)
+        self.assertIn('("KOR", "REGULAR"): (20, 5)', self.source)
+        self.assertIn('("USA", "REGULAR"): (20, 5)', self.source)
+        self.assertIn('("USA", "AFTER"): (20, 5)', self.source)
+        self.assertIn('("USA", "DAY"): (20, 5)', self.source)
+        self.assertIn('("USA", "PREMARKET"): (20, 5)', self.source)
+        self.assertIn('VERSION = "11.21.02"', self.source)
         self.assertIn('SESSION_EMA_ENGINE_ENABLED', self.source)
         self.assertIn("def fetch_current_price(", self.source)
 

@@ -2,24 +2,24 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.01
+## Current production direction engine — 11.21.02
 
-The direction engine uses exactly one EMA and one candle interval for the active session. It does not combine timeframes or wait for another timeframe to confirm.
+The direction engine uses one EMA20 calculated from completed 5-minute candles in the active session. Every session uses the same interval; no other timeframe confirms or delays the signal.
 
 | Market | Session | EMA | Candle interval |
 |---|---|---:|---:|
-| KOR | Regular | EMA20 | 1 minute |
-| USA | Regular | EMA20 | 1 minute |
-| USA | After-market | EMA20 | 1 minute |
-| USA | DAY market | EMA20 | 1 minute |
-| USA | Premarket | EMA20 | 1 minute |
+| KOR | Regular | EMA20 | 5 minutes |
+| USA | Regular | EMA20 | 5 minutes |
+| USA | After-market | EMA20 | 5 minutes |
+| USA | DAY market | EMA20 | 5 minutes |
+| USA | Premarket | EMA20 | 5 minutes |
 
-Every session uses EMA20 on completed 1-minute candles. No 3-minute or 5-minute EMA is used for direction, and no other timeframe confirms or delays the signal. USA REGULAR is continuous across the PREMARKET→REGULAR boundary: completed PREMARKET candles from the same New York date seed the EMA, and completed REGULAR candles are appended as they arrive. The latest five completed 1-minute candles determine the slope even when that five-candle window straddles the session boundary. This lets the engine calculate a live angle from PREMARKET history immediately at the REGULAR open instead of displaying a stale prior angle while waiting for 25 REGULAR candles. Other USA sessions retain their own session-history isolation. A forming candle is never included. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
+Every session uses EMA20 on completed 5-minute candles. The system groups the existing 1-minute source observations into exact 5-minute candles and accepts a bucket only when all five consecutive minute observations are present. A forming 5-minute candle is never included. USA REGULAR is continuous across the PREMARKET→REGULAR boundary: completed PREMARKET 5-minute candles from the same New York date seed the EMA, and completed REGULAR candles are appended as they arrive. The latest five completed 5-minute candles determine the slope. This lets the engine calculate from eligible PREMARKET history at the REGULAR open without waiting for 25 new REGULAR candles. Other USA sessions retain their own session-history isolation. For the USA DAY market, the KST window is used for filtering, then candle timestamps are restored to New York exchange time for consistent event and whipsaw time comparisons.
 
 ## Runtime polling
 
 - USA live price and risk monitoring continues on the existing 2-second loop.
-- The SESSION_EMA direction engine reuses its last result until a new completed 1-minute candle is available. One-shot direction/BOS event flags are cleared when the cached result is reused.
+- The SESSION_EMA engine reads the existing 1-minute source as it advances, but recalculates its direction only when a new exact completed 5-minute candle is available. One-shot direction/BOS event flags are cleared when the cached result is reused.
 - The `[QUANT]` diagnostic is written once for each newly processed completed 1-minute candle.
 
 ## Smart Money Flow observation — 11.20.23
@@ -37,15 +37,15 @@ Every session uses EMA20 on completed 1-minute candles. No 3-minute or 5-minute 
 - **BEARISH:** session EMA angle is strictly less than -2.5°.
 - **NEUTRAL:** angle is from -2.5° through +2.5°, including both boundaries, or the required completed-candle history is not ready.
 
-The angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 1-minute candles earlier:
+The angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 5-minute candles earlier:
 
-`slope_pct = (latest_EMA / EMA_5_completed_candles_ago - 1) × 100`
+`slope_pct = (latest_EMA / EMA_5_completed_5m_candles_ago - 1) × 100`
 
 `angle_degrees = atan(slope_pct / 5) × 180 / pi`
 
-This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The slope lookback is fixed at five completed 1-minute candles in every session. The engine needs at least 25 completed candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction. For USA REGULAR, same-date PREMARKET candles count toward this history and continue into the live REGULAR calculation.
+This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The angle formula, EMA20 period, five-bar lookback, and +/-2.5-degree thresholds are unchanged; only the candle interval has changed to 5 minutes. The slope lookback is fixed at five completed 5-minute candles in every session. The engine needs at least 25 completed 5-minute candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction. For USA REGULAR, same-date PREMARKET candles count toward this history and continue into the live REGULAR calculation.
 
-A directional state change requires **two consecutive, distinct completed 1-minute candles** whose calculated angles both satisfy the same directional threshold. The first qualifying candle creates a pending candidate and keeps the currently published direction; the second consecutive qualifying candle confirms the new direction. Repeated processing of the same candle does not increase the count. A NEUTRAL reading clears a pending candidate immediately; a qualifying candle in the other direction restarts the count at 1/2. The pending candidate is saved and restored across process restarts, but is not carried across a new market date.
+A directional state change requires **two consecutive, distinct completed 5-minute candles** whose calculated angles both satisfy the same directional threshold. The first qualifying candle creates a pending candidate and keeps the currently published direction; the second consecutive qualifying candle confirms the new direction. Repeated processing of the same candle does not increase the count. A NEUTRAL reading clears a pending candidate immediately; a qualifying candle in the other direction restarts the count at 1/2. Pending 1-minute confirmation state is discarded during the timeframe migration while the last published direction is preserved. The new pending candidate is saved and restored across process restarts, but is not carried across a new market date.
 
 ## Retained display state
 
@@ -76,7 +76,7 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Google Sheets and Telegram
 
-- New direction rows use the single canonical setting `EMA20_1M` in every session. Historical rows are not silently rewritten.
+- New direction rows use the single canonical setting `EMA20_5M` in every session. Historical rows are not silently rewritten.
 - TRADING columns D/E are `SYMBOL` and `PRICE`. Direction/startup/trade-signal rows record the target ETF and its KIS current quote at the event: BULLISH → SOXL (USA) / 069500 (KOR); BEARISH → SOXS (USA) / 114800 (KOR). NEUTRAL rows leave both cells blank. If a live quote is unavailable (for example, USA GAP), the symbol is kept and PRICE remains blank. D1/E1 are filled only when their headers are empty; existing headers and historical rows are preserved.
 - Normal direction messages publish only the final direction state.
 - USA/KOR session lifecycle changes deliver END and START as separate Telegram messages. Each message includes its own detection time; if one send fails, only that message is retried, without repeating the message already delivered.
@@ -93,4 +93,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.01** — confirmed in `VERSION = "11.21.01"` in `server.py`.
+**11.21.02** — confirmed in `VERSION = "11.21.02"` in `server.py`.

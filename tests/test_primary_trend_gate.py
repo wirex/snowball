@@ -41,14 +41,14 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.21.01")
+        self.assertEqual(version, "11.21.02")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current version", readme)
         self.assertIn(f"**{version}**", readme)
-        self.assertIn("EMA20_1M", readme)
+        self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
-        self.assertNotIn("EMA20_5M", readme)
+        self.assertNotIn("EMA20_1M", readme)
         self.assertNotIn("EMA30_3M", readme)
 
     def test_quant_result_is_cached_until_a_new_completed_minute_bar(self):
@@ -67,11 +67,11 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn("_calculate_session_ema_direction(", master)
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', calculate)
-        self.assertIn('("KOR", "REGULAR"): (20, 1)', calculate)
-        self.assertIn('("USA", "REGULAR"): (20, 1)', calculate)
-        self.assertIn('("USA", "AFTER"): (20, 1)', calculate)
-        self.assertIn('("USA", "DAY"): (20, 1)', calculate)
-        self.assertIn('("USA", "PREMARKET"): (20, 1)', calculate)
+        self.assertIn('("KOR", "REGULAR"): (20, 5)', calculate)
+        self.assertIn('("USA", "REGULAR"): (20, 5)', calculate)
+        self.assertIn('("USA", "AFTER"): (20, 5)', calculate)
+        self.assertIn('("USA", "DAY"): (20, 5)', calculate)
+        self.assertIn('("USA", "PREMARKET"): (20, 5)', calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG": angle_degrees', calculate)
         self.assertIn("span=ema_period", calculate)
 
