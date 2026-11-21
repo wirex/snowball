@@ -6087,7 +6087,7 @@ def fetch_current_price(ticker, mode="KOR"):
                                         "• 관찰 전용: EMA20/QUANT 방향, 진입 필터, 보유수량 및 자동주문에 영향 없음\n"
                                         "• 주의: KIS 누적 거래량 차이와 가격 틱으로 추정한 후보이며 실제 기관 매집/공격적 체결/L2 호가를 증명하지 않음"
                                     )
-                                    log_to_file(_accumulation_message.replace("\\n", " | "))
+                                    log_to_file(_accumulation_message.replace("\n", " | "))
                                     send_telegram_message(_accumulation_message)
                             except Exception as _accumulation_error:
                                 log_event_keepalive(
