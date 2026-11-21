@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.05
-# 11.21.05: Add independent accumulation/absorption watch from existing KIS quote snapshots; observation-only.
+# Version: 11.21.06
+# 11.21.06: Remove fixed-percentage Soft Stop; retain the emergency Hard Stop guard.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -492,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.05"
+VERSION = "11.21.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -782,9 +782,6 @@ LIVE_CONFIG = {
     "EXIT_RANGE_MAX": None,
     "HARD_STOP_PERCENT": 0.40,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 1.00,      # 미장 하드스탑 (%)
-    "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
-    "SOFT_STOP_PERCENT_USA": 0.50,      # 미장 소프트스탑 (%)
-    "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
     "MAX_DAILY_TRADES": 6,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -4518,27 +4515,6 @@ def sync_sheet_settings():
             if LIVE_CONFIG.get("HARD_STOP_PERCENT_USA") != val:
                 LIVE_CONFIG["HARD_STOP_PERCENT_USA"] = val
                 updated_keys.append(f"HardStopUSA={val}%")
-
-        # SOFT_STOP_PERCENT (국장)
-        if "SOFT_STOP_PERCENT" in row:
-            val = abs(parse_num(row["SOFT_STOP_PERCENT"], 0.20))
-            if LIVE_CONFIG.get("SOFT_STOP_PERCENT") != val:
-                LIVE_CONFIG["SOFT_STOP_PERCENT"] = val
-                updated_keys.append(f"SoftStopKOR={val}%")
-
-        # SOFT_STOP_PERCENT_USA (미장)
-        if "SOFT_STOP_PERCENT_USA" in row:
-            val = abs(parse_num(row["SOFT_STOP_PERCENT_USA"], 0.50))
-            if LIVE_CONFIG.get("SOFT_STOP_PERCENT_USA") != val:
-                LIVE_CONFIG["SOFT_STOP_PERCENT_USA"] = val
-                updated_keys.append(f"SoftStopUSA={val}%")
-
-        # SOFT_STOP_HOLD_SEC (유예)
-        if "SOFT_STOP_HOLD_SEC" in row:
-            val = max(0.0, parse_num(row["SOFT_STOP_HOLD_SEC"], 180))
-            if LIVE_CONFIG.get("SOFT_STOP_HOLD_SEC") != val:
-                LIVE_CONFIG["SOFT_STOP_HOLD_SEC"] = val
-                updated_keys.append(f"SoftHold={val}s")
 
         # MAX_DAILY_TRADES
         if "MAX_DAILY_TRADES" in row:
@@ -14612,25 +14588,25 @@ def close_all_positions_at_market_close(close_reason=""):
             log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 전량 청산 처리 시도 완료 — 07:00 일일 초기화 가능")
         BALANCE_REFRESH_REQUESTED = True
 def stop_loss_thread():
-    """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
+    """고정 비율 Hard Stop을 최후의 비상 안전장치로 감시하는 전담 스레드.
 
     세션 정책:
-      - KOR 15:20 이후에는 국내 손절 감시/잔고 조회를 중단한다.
-      - USA DAY/PREMARKET/REGULAR/AFTER에서 Hard/Soft Stop을 감시한다.
-      - USA AFTER에서는 매 감시 주기마다 현재가를 새로 조회하고, 시세 조회 실패 시 오래된 가격으로 손절 판단하지 않는다.
+      - KOR 15:20 이후에는 국내 비상 손절 감시/잔고 조회를 중단한다.
+      - USA DAY/PREMARKET/REGULAR/AFTER에서 비상 Hard Stop만 감시한다.
+      - USA AFTER에서는 매 감시 주기마다 현재가를 새로 조회하고, 오래된 가격으로 손절 판단하지 않는다.
       - 장마감 청산 중(MARKET_CLOSE_IN_PROGRESS)에는 즉시 대기한다.
+      - 고정 비율 보조 손절과 유예 타이머는 사용하지 않는다.
     """
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_COOLDOWN_DICT
 
-    log_to_file("🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)")
-    hold_timers = {}
+    log_to_file("🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)")
 
     while True:
         try:
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
 
-            # Daily shutdown blocks new entries, but hard/soft stop monitoring must
+            # Daily shutdown blocks new entries, but emergency Hard Stop monitoring must
             # continue for existing holdings while the engine is running and AUTO is ON.
             # /auto off intentionally disables automatic stop orders as before.
             if not is_running:
@@ -14644,7 +14620,6 @@ def stop_loss_thread():
                 continue
             # ★ 장마감 강제 청산이 진행 중이면 손절/잔고 조회를 완전히 멈춘다.
             if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
-                hold_timers.clear()
                 time.sleep(5)
                 continue
 
@@ -14654,7 +14629,7 @@ def stop_loss_thread():
                 last_arm_log = float(LIVE_CONFIG.get("_STOP_ARM_LOG_TS", 0) or 0)
                 if time.time() - last_arm_log > 30:
                     LIVE_CONFIG["_STOP_ARM_LOG_TS"] = time.time()
-                    log_to_file(f"🛡️ [STOP_ARM] 관망 해제 후 손절 유예 {remain}s")
+                    log_to_file(f"🛡️ [STOP_ARM] 관망 해제 후 비상 Hard Stop 감시 유예 {remain}s")
                 time.sleep(5)
                 continue
 
@@ -14666,7 +14641,6 @@ def stop_loss_thread():
             if mode == "KOR":
                 kst_hm = now.hour * 100 + now.minute
                 if 1520 <= kst_hm < 1530:
-                    hold_timers.clear()
                     time.sleep(10)
                     continue
 
@@ -14695,7 +14669,6 @@ def stop_loss_thread():
             if bal_mode == "USA":
                 usa_session = get_usa_session()
                 if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
-                    hold_timers.clear()
                     time.sleep(10)
                     continue
             _stop_monitor_session = f"{bal_mode}:{usa_session or 'REGULAR'}"
@@ -14703,12 +14676,11 @@ def stop_loss_thread():
                 LIVE_CONFIG["_STOP_LOSS_MONITOR_SESSION"] = _stop_monitor_session
                 log_to_file(
                     f"🛡️ [STOP_MONITOR_SESSION] 활성 | {_stop_monitor_session} | "
-                    "Hard/Soft Stop 감시 가능"
+                    "비상 Hard Stop 감시 가능"
                 )
 
             _, _, holdings = account_balance(mode=bal_mode, force=False)
             if not holdings:
-                hold_timers.clear()
                 time.sleep(5)
                 continue
 
@@ -14717,29 +14689,18 @@ def stop_loss_thread():
 
             if bal_mode == "USA":
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 1.00) or 1.00))
-                soft_stop_pct = -abs(float(LIVE_CONFIG.get("SOFT_STOP_PERCENT_USA", 0.50) or 0.50))
             else:
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40) or 0.40))
-                soft_stop_pct = -abs(float(LIVE_CONFIG.get("SOFT_STOP_PERCENT", 0.20) or 0.20))
-            # MAX_DAILY_LOSS_COUNT는 폐기된 설정입니다.
-            # 일일 손실 제한은 MAX_DAILY_LOSS_PERCENT로 처리합니다.
+            # _execute_stop_loss_order의 기존 인자 호환을 위해 유지한다.
             max_daily_loss = 0
-            hold_time_limit = float(
-                LIVE_CONFIG.get(
-                    "SOFT_STOP_HOLD_SEC",
-                    LIVE_CONFIG.get("HOLD_TIME_LIMIT_SEC", 180.0),
-                ) or 180.0
-            )
             cooldown_sec = float(LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 150.0))
 
             for ticker in target_tickers:
                 if ticker not in norm_holdings:
-                    hold_timers.pop(ticker, None)
                     continue
 
                 # ★ 장마감 청산이 다른 스레드에서 시작된 순간 즉시 탈출.
                 if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
-                    hold_timers.clear()
                     break
 
                 fail_until = float(
@@ -14821,7 +14782,6 @@ def stop_loss_thread():
                             interval_sec=30,
                         )
                     if _live_stop_price <= 0:
-                        hold_timers.pop(ticker, None)
                         log_event_keepalive(
                             f"STOP_LIVE_PRICE_WAIT_{ticker}",
                             f"⏳ [STOP PRICE WAIT] {ticker} 실시간 현재가 조회 실패 — "
@@ -14834,7 +14794,6 @@ def stop_loss_thread():
                     _quote_ts = float(_quote_snapshot.get("ts", 0) or 0)
                     quote_age_sec = max(0.0, time.time() - _quote_ts) if _quote_ts > 0 else 99999.0
                     if _quote_ts <= 0 or quote_age_sec > 30:
-                        hold_timers.pop(ticker, None)
                         log_event_keepalive(
                             f"STOP_LIVE_PRICE_STALE_{ticker}",
                             f"⏳ [STOP PRICE WAIT] {ticker} 실시간 시세가 없거나 오래됨 "
@@ -14862,7 +14821,6 @@ def stop_loss_thread():
                         f"⚠️ [STOP PRICE INVALID] {bal_mode}/{usa_session or '-'} {ticker} "
                         f"avg={pprice:.4f} current={cprice:.4f} balance_current={balance_cprice:.4f} → 스킵"
                     )
-                    hold_timers.pop(ticker, None)
                     continue
 
                 current_ret = ((cprice - pprice) / pprice) * 100.0
@@ -14872,7 +14830,7 @@ def stop_loss_thread():
                     f"🧮 [STOP_CALC] {bal_mode}/{usa_session or '-'} {ticker} qty={qty:g} "
                     f"| KIS_avg={kis_avg_price:.4f} basis={pprice:.4f}({basis_source}) "
                     f"| current={cprice:.4f}({price_source}) balance_current={balance_cprice:.4f} "
-                    f"| return={current_ret:+.2f}% hard={hard_stop_pct:.2f}% soft={soft_stop_pct:.2f}% "
+                    f"| return={current_ret:+.2f}% hard={hard_stop_pct:.2f}% "
                     f"| quote_age={_quote_age_text}",
                     interval_sec=60,
                 )
@@ -14896,7 +14854,6 @@ def stop_loss_thread():
                             if _execution_quote_ts > 0 else 99999.0
                         )
                         if _execution_price <= 0 or _execution_quote_ts <= 0 or _execution_quote_age > 30:
-                            hold_timers.pop(ticker, None)
                             log_event_keepalive(
                                 f"STOP_ORDER_RECHECK_WAIT_{ticker}",
                                 f"⏳ [STOP ORDER RECHECK] {ticker} 주문 직전 유효한 실시간 가격 없음 "
@@ -14909,7 +14866,7 @@ def stop_loss_thread():
                         log_to_file(
                             f"🔎 [STOP ORDER RECHECK] {bal_mode}/{usa_session} {ticker} "
                             f"basis={pprice:.4f} current={_execution_price:.4f} "
-                            f"return={_execution_ret:+.2f}% hard={hard_stop_pct:.2f}% soft={soft_stop_pct:.2f}%"
+                            f"return={_execution_ret:+.2f}% hard={hard_stop_pct:.2f}%"
                         )
                         if why == "range":
                             _range_min_recheck = LIVE_CONFIG.get("EXIT_RANGE_MIN")
@@ -14925,7 +14882,6 @@ def stop_loss_thread():
                                 and _range_max_recheck is not None
                                 and _range_min_recheck < _execution_price < _range_max_recheck
                             ):
-                                hold_timers.pop(ticker, None)
                                 log_event_keepalive(
                                     f"STOP_RANGE_RECHECK_CANCEL_{ticker}",
                                     f"🛡️ [RANGE RECHECK CANCEL] {ticker} 최신 가격 "
@@ -14936,22 +14892,11 @@ def stop_loss_thread():
                                 return False
 
                         if why == "hard" and _execution_ret > hard_stop_pct:
-                            hold_timers.pop(ticker, None)
                             log_event_keepalive(
                                 f"STOP_HARD_RECHECK_CANCEL_{ticker}",
                                 f"🛡️ [STOP RECHECK CANCEL] {ticker} 최신 수익률 "
                                 f"{_execution_ret:+.2f}%가 하드스탑 {hard_stop_pct:.2f}%보다 양호해 "
                                 "오주문 방지를 위해 긴급매도 취소",
-                                interval_sec=30,
-                            )
-                            return False
-                        if why not in ("hard", "range") and _execution_ret > soft_stop_pct:
-                            hold_timers.pop(ticker, None)
-                            log_event_keepalive(
-                                f"STOP_SOFT_RECHECK_CANCEL_{ticker}",
-                                f"🛡️ [STOP RECHECK CANCEL] {ticker} 최신 수익률 "
-                                f"{_execution_ret:+.2f}%가 소프트스탑 {soft_stop_pct:.2f}%보다 양호해 "
-                                "매도 주문 취소",
                                 interval_sec=30,
                             )
                             return False
@@ -14982,12 +14927,11 @@ def stop_loss_thread():
                                 f"⏳ [COOLDOWN_SKIP] {ticker} 주문 접수/부분체결 상태 "
                                 "→ 전량 청산 확인 전 쿨다운 시작 안 함"
                             )
-                        else:
+                        elif why == "range":
                             log_to_file(
-                                f"🔄 [SOFT_STOP_REENTRY] {ticker} 소프트스탑 청산 후 "
-                                "180초 차단 없이 최신 완료봉·Risk Gate로 재평가"
+                                f"🔄 [RANGE_EXIT_REENTRY] {ticker} 가격 범위 청산 완료 "
+                                "— 다음 신호는 기존 EMA/Risk Gate로 재평가"
                             )
-                        hold_timers.pop(ticker, None)
                     return ok
 
                 # /range 또는 /rg로 등록한 절대 가격 범위는 USA 전략 보유 종목에만 적용한다.
@@ -15022,7 +14966,7 @@ def stop_loss_thread():
                         _stop_and_cool("range")
                         continue
 
-                # Hard Stop은 추세/ST/수동보호보다 우선한다.
+                # Hard Stop은 EMA 방향/일반적인 가격 흔들림과 무관한 최후의 비상 안전장치다.
                 if current_ret <= hard_stop_pct:
                     log_to_all(
                         COL_SUMM,
@@ -15031,39 +14975,6 @@ def stop_loss_thread():
                     _stop_and_cool("hard")
                     continue
 
-                protected_until = float(
-                    (LIVE_CONFIG.get("MANUAL_PROTECTED_UNTIL") or {}).get(ticker, 0) or 0
-                )
-                if ticker in MANUAL_PROTECTED_TICKERS and time.time() < protected_until:
-                    continue
-                if ticker in MANUAL_PROTECTED_TICKERS:
-                    MANUAL_PROTECTED_TICKERS.discard(ticker)
-
-                # Soft Stop
-                if current_ret <= soft_stop_pct:
-                    trend_ok = check_market_trend_reversal(ticker, mode=bal_mode)
-                    if trend_ok:
-                        if ticker not in hold_timers:
-                            hold_timers[ticker] = time.time()
-                            log_to_file(
-                                f"⏳ [SOFT_STOP_HOLD] {ticker} 소프트스탑 범위({current_ret:.2f}%) 진입 → 매도 유예"
-                            )
-                        elapsed = time.time() - hold_timers[ticker]
-                        if elapsed >= hold_time_limit:
-                            log_to_all(
-                                COL_SUMM,
-                                f"⏰ [SOFT_STOP_TIMEOUT] {ticker} 유예시간 초과 → 소프트스탑 매도",
-                            )
-                            _stop_and_cool("soft_timeout")
-                    else:
-                        log_to_all(
-                            COL_SUMM,
-                            f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도",
-                        )
-                        _stop_and_cool("soft")
-                    continue
-                else:
-                    hold_timers.pop(ticker, None)
 
         except Exception as e:
             log_to_file(
@@ -15619,33 +15530,6 @@ def update_hybrid_market_mode():
 # ==============================================================================
 # 13. Risk / Stop-Loss Thread
 # ==============================================================================
-def check_market_trend_reversal(ticker: str, mode: str = "KOR") -> bool:
-    """
-    대장주/지수 추세 확인 → 소프트스탑 매도 유예 여부
-    True = 유예(Hold), False = 즉시 매도
-    """
-    try:
-        ref_ticker = "005930" if mode == "KOR" else "SOXL"
-        df = fetch_market_dataframe(ref_ticker, mode=mode)
-
-        if df is not None and not df.empty and len(df) >= 2:
-            price_col = "stck_prpr" if "stck_prpr" in df.columns else "close"
-            c_now = float(df[price_col].iloc[-1])
-            # open 컬럼이 없을 수 있으므로 이전 종가로 대체
-            o_now = float(df[price_col].iloc[-2]) if len(df) >= 2 else c_now
-
-            is_bullish = c_now > o_now
-            is_bearish = c_now < o_now
-
-            if ticker in (KOR_LEV, USA_LEV):
-                return is_bullish
-            elif ticker in (KOR_INV, USA_INV):
-                return is_bearish
-    except Exception as e:
-        log_to_file(f"⚠️ [TREND_CHECK] 추세 확인 실패: {e}")
-    return False
-
-
 def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=0.0):
     """손절 주문 실행 및 전역 상태 업데이트"""
     global TODAY_LOSS_COUNT, CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
