@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.21.08
+# 11.21.08: Remove legacy USA re-flip delay and long-loss/momentum switch blocker; retain whipsaw and emergency protections.
 # Version: 11.21.07
 # 11.21.07: Widen USA emergency Hard Stop from 1.00% to 5.00%.
 # Version: 11.20.25
@@ -492,7 +494,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.07"
+VERSION = "11.21.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1046,13 +1048,6 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
     # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
     # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
-    # USA 자동매매 전환 후 반대 후보 재전환 잠금(실제 전환 시각 기준).
-    "USA_REFLIP_LOCK_MINUTES": 12,
-    # USA 장기 손실 포지션의 약한 반대전환 방어.
-    "USA_REFLIP_GUARD_ENABLED": True,
-    "USA_REFLIP_GUARD_MIN_HOLD_MINUTES": 120,
-    "USA_REFLIP_GUARD_LOSS_PCT": -2.0,
-    "USA_REFLIP_GUARD_PRE1_REL_PCT": 0.10,
     # 10.03.22: KOR Major Swing 3M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
@@ -11380,55 +11375,6 @@ def preflight_trade(
     return result
 
 
-def _get_usa_reflip_pre1_relative_pct(new_ticker: str, old_ticker: str):
-    """
-    10.04.05: 반대 전환 직전 1분 상대 모멘텀(%p).
-    (새 방향 1분 수익률 - 기존 방향 1분 수익률)
-    현재/직전 1분의 개장가를 사용해 미래 데이터 없이 계산한다.
-    """
-    try:
-        def _open_pair(ticker):
-            buf = USA_PRICE_BUFFER.get(str(ticker).strip().upper()) or []
-            valid = []
-            for row in buf:
-                if not isinstance(row, dict):
-                    continue
-                mk = str(row.get("minute_key") or "").strip()
-                if len(mk) != 12 or not mk.isdigit():
-                    continue
-                try:
-                    opx = float(row.get("stck_oprc", 0) or 0)
-                    if opx > 0:
-                        valid.append((mk, opx))
-                except Exception:
-                    continue
-            # 같은 minute_key 중복은 마지막 값만 사용.
-            uniq = {}
-            for mk, opx in valid:
-                uniq[mk] = opx
-            ordered = sorted(uniq.items())
-            if len(ordered) < 2:
-                return None
-            _, prev_open = ordered[-2]
-            _, curr_open = ordered[-1]
-            if prev_open <= 0:
-                return None
-            return (curr_open / prev_open - 1.0) * 100.0
-
-        new_m = _open_pair(new_ticker)
-        old_m = _open_pair(old_ticker)
-        if new_m is None or old_m is None:
-            return None
-        return float(new_m - old_m)
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [USA REFLIP] 직전 1분 상대 모멘텀 계산 실패: "
-            f"{type(e).__name__}: {e}"
-        )
-        return None
-
-
-
 def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=True):
     """Pause new entries for the rest of the market trade date after two actionable flips inside 45 minutes."""
     mode = str(mode or "").upper().strip()
@@ -12528,114 +12474,9 @@ def execute_decision(
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
 
-    # 10.04.05 USA FLIP 보호
-    #   A) 실제 FLIP 후 12분 동안 반대 FLIP 재전환 금지
-    #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
-    #      상대 모멘텀 +0.10% 미만이면 반대 FLIP 자체를 보류
-    # ----------------------------------------------------------
-    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH") and not exit_only:
-        current_ticker = None
-        target_ticker = None
-        current_info = None
-        current_qty = 0.0
-        if trigger_signal == "BULLISH" and inv_qty > 0 and lev_qty <= 0:
-            current_ticker = target_inv
-            target_ticker = target_lev
-            current_info = inv_info
-            current_qty = inv_qty
-        elif trigger_signal == "BEARISH" and lev_qty > 0 and inv_qty <= 0:
-            current_ticker = target_lev
-            target_ticker = target_inv
-            current_info = lev_info
-            current_qty = lev_qty
-
-        if current_ticker and target_ticker and current_qty > 0:
-            # A) 마지막 실제 FLIP 후 12분 anti-reflip.
-            last_flip_ts = float(
-                LIVE_CONFIG.get("USA_LAST_EXECUTED_FLIP_TS", 0.0) or 0.0
-            )
-            last_flip_dir = _ai_norm_direction(
-                LIVE_CONFIG.get("USA_LAST_EXECUTED_FLIP_DIRECTION", "")
-            )
-            lock_min = max(
-                0.0,
-                float(LIVE_CONFIG.get("USA_REFLIP_LOCK_MINUTES", 12) or 12),
-            )
-            elapsed_min = (
-                (time.time() - last_flip_ts) / 60.0
-                if last_flip_ts > 0
-                else 999999.0
-            )
-            if (
-                last_flip_dir in ("BULLISH", "BEARISH")
-                and trigger_signal != last_flip_dir
-                and elapsed_min < lock_min
-            ):
-                _mark_trade_block("USA_REFLIP_LOCK", f"USA 실제 전환 후 재전환 잠금 — {last_flip_dir} 방향으로 {elapsed_min:.1f}/{lock_min:.0f}분 경과")
-                log_event_keepalive(
-                    "USA_REFLIP_LOCK",
-                    f"🛡️ [USA REFLIP LOCK] {last_flip_dir} 전환 후 "
-                    f"{elapsed_min:.1f}/{lock_min:.0f}분 | "
-                    f"{last_flip_dir}→{trigger_signal} 재전환 보류"
-                )
-                return True
-
-            # B) 장기 손실 + 약한 상대모멘텀 방어.
-            if bool(LIVE_CONFIG.get("USA_REFLIP_GUARD_ENABLED", True)):
-                avg_p = float(current_info.get("avg_price", 0) or 0)
-                cur_p = float(current_info.get("current_price", 0) or 0)
-                position_entry_ts = float(
-                    LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0
-                )
-                hold_min = (
-                    (time.time() - position_entry_ts) / 60.0
-                    if position_entry_ts > 0
-                    else 0.0
-                )
-                loss_thr = float(
-                    LIVE_CONFIG.get("USA_REFLIP_GUARD_LOSS_PCT", -2.0) or -2.0
-                )
-                min_hold = max(
-                    0.0,
-                    float(
-                        LIVE_CONFIG.get(
-                            "USA_REFLIP_GUARD_MIN_HOLD_MINUTES", 120
-                        )
-                        or 120
-                    ),
-                )
-                pre1_thr = float(
-                    LIVE_CONFIG.get(
-                        "USA_REFLIP_GUARD_PRE1_REL_PCT", 0.10
-                    )
-                    or 0.10
-                )
-                old_pnl = (
-                    (cur_p / avg_p - 1.0) * 100.0
-                    if avg_p > 0 and cur_p > 0
-                    else None
-                )
-                if old_pnl is not None and old_pnl < loss_thr and hold_min >= min_hold:
-                    # 양쪽 버퍼가 없으면 이번 보호조건은 적용하지 않고 통과한다.
-                    # 데이터 부족 때문에 정상적인 FLIP을 막지 않는다.
-                    try:
-                        fetch_market_dataframe(current_ticker, mode="USA")
-                        fetch_market_dataframe(target_ticker, mode="USA")
-                    except Exception:
-                        pass
-                    pre1_rel = _get_usa_reflip_pre1_relative_pct(
-                        target_ticker,
-                        current_ticker,
-                    )
-                    if pre1_rel is not None and pre1_rel < pre1_thr:
-                        _mark_trade_block("USA_REFLIP_GUARD", f"장기 보유 손실·상대모멘텀 약세로 전환 대기 — 손익={old_pnl:+.2f}% / 보유={hold_min:.0f}분 / 상대모멘텀={pre1_rel:+.3f}%p")
-                        log_event_keepalive(
-                            "USA_REFLIP_GUARD",
-                            f"🛡️ [USA REFLIP GUARD] {current_ticker}→{target_ticker} "
-                            f"전환 보류 | 손익={old_pnl:+.2f}% | 보유={hold_min:.0f}분 | "
-                            f"직전1분 상대모멘텀={pre1_rel:+.3f}%p"
-                        )
-                        return True
+    # 11.21.08: 확정된 5분 EMA 방향 전환은 기존 포지션을 매도하고 반대 ETF로 전환한다.
+    # 과거 USA 전용 12분 anti-reflip 및 장기손실/상대모멘텀 전환차단은 제거했다.
+    # 휩소 쿨다운, MAX_DAILY_TRADES, Hard Stop, 주문체결·잔고검증은 그대로 유지한다.
 
     # ----------------------------------------------------------
     # 1) 관망 모드(레거시): 실제 자동 주문 금지.
