@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.06
-# 11.21.06: Remove fixed-percentage Soft Stop; retain the emergency Hard Stop guard.
+# Version: 11.21.07
+# 11.21.07: Widen USA emergency Hard Stop from 1.00% to 5.00%.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -492,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.06"
+VERSION = "11.21.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -781,7 +781,7 @@ LIVE_CONFIG = {
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
     "HARD_STOP_PERCENT": 0.40,          # 국장 하드스탑 (%)
-    "HARD_STOP_PERCENT_USA": 1.00,      # 미장 하드스탑 (%)
+    "HARD_STOP_PERCENT_USA": 5.00,      # 미장 비상 하드스탑 (%)
     "MAX_DAILY_TRADES": 6,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -4511,7 +4511,7 @@ def sync_sheet_settings():
 
         # HARD_STOP_PERCENT_USA (미장)
         if "HARD_STOP_PERCENT_USA" in row:
-            val = abs(parse_num(row["HARD_STOP_PERCENT_USA"], 1.00))
+            val = abs(parse_num(row["HARD_STOP_PERCENT_USA"], 5.00))
             if LIVE_CONFIG.get("HARD_STOP_PERCENT_USA") != val:
                 LIVE_CONFIG["HARD_STOP_PERCENT_USA"] = val
                 updated_keys.append(f"HardStopUSA={val}%")
@@ -5085,7 +5085,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                     CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "NONE"
                 ).upper().strip()
                 if actual_market_mode == "USA":
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 1.00)
+                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 5.00)
                 else:
                     actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40)
 
@@ -14688,7 +14688,7 @@ def stop_loss_thread():
             norm_holdings = {str(k).strip().upper(): v for k, v in holdings.items()}
 
             if bal_mode == "USA":
-                hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 1.00) or 1.00))
+                hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 5.00) or 5.00))
             else:
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40) or 0.40))
             # _execute_stop_loss_order의 기존 인자 호환을 위해 유지한다.
