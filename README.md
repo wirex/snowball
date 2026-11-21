@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.02
+## Current production direction engine — 11.21.03
 
 The direction engine uses one EMA20 calculated from completed 5-minute candles in the active session. Every session uses the same interval; no other timeframe confirms or delays the signal.
 
@@ -63,6 +63,17 @@ The verified single-position executor remains in place. On a confirmed direction
 
 BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
 
+## EMA20 trend persistence gate
+
+The final direction remains controlled only by the completed 5-minute EMA20 angle and its existing two-bar confirmation. A separate trend-persistence observer grades entry quality without changing BULLISH/BEARISH/NEUTRAL.
+
+- **EARLY:** the EMA angle improves for two consecutive completed 5-minute bars and at least one completed close or a matching HL/LH structure supports the candidate. This is an early candidate only; new entries remain blocked.
+- **CONFIRMED:** the published EMA direction matches the angle sign, two consecutive completed 5-minute closes remain on the matching side of EMA20, and a matching Higher Low / Lower High or an aligned 5-minute BOS breakout is present. New entries are allowed.
+- **WHIPSAW_RISK:** the angle candidate conflicts with the published direction without early price/structure support, or two completed closes are on the opposite side of EMA20 without a supporting structure. New entries are blocked.
+- **WAIT:** evidence is insufficient. New entries are blocked.
+
+The check is symmetric for bullish and bearish directions. It only changes the new-entry filter; opposite-position sells, sell verification, stop-loss, BOS risk exits, and other risk-management paths remain available. The existing EMA angle formula, 5-bar lookback, +/-2.5-degree band, and two completed 5-minute direction confirmations are unchanged.
+
 ## Whipsaw protection and reset
 
 A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BEARISH → BULLISH or BEARISH → BULLISH → BEARISH round-trip within the 10-minute recovery window.
@@ -93,4 +104,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.02** — confirmed in `VERSION = "11.21.02"` in `server.py`.
+**11.21.03** — confirmed in `VERSION = "11.21.03"` in `server.py`.

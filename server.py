@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.02
-# 11.21.02: Use completed 5m EMA20 as the sole session direction source; preserve angle formula, thresholds, and two-bar confirmation.
+# Version: 11.21.03
+# 11.21.03: Add a separate 5m EMA trend-persistence gate; only aligned EMA/price/HL-BOS setups allow new entries.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -492,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.02"
+VERSION = "11.21.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -600,7 +600,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -9235,6 +9235,8 @@ def _calculate_session_ema_direction(
     current_ema = None
     slope_pct = None
     angle_degrees = None
+    ema_series = None
+    close_series = None
     raw_direction = "NEUTRAL"
     direction = previous_direction
     data_ready = False
@@ -9603,6 +9605,88 @@ def _calculate_session_ema_direction(
         ema_direction=direction,
     )
 
+    # Separate entry-quality observer; it never changes the published EMA direction.
+    def _angle_at_offset(offset):
+        if ema_series is None or len(ema_series) < lookback_bars + int(offset) + 1:
+            return None
+        end_index = len(ema_series) - 1 - int(offset)
+        base_index = end_index - lookback_bars
+        try:
+            end_value = float(ema_series.iloc[end_index])
+            base_value = float(ema_series.iloc[base_index])
+            if not (np.isfinite(end_value) and np.isfinite(base_value)) or base_value <= 0:
+                return None
+            pct = (end_value / base_value - 1.0) * 100.0
+            return ema_pct_slope_angle_degrees(pct, lookback_bars=lookback_bars)
+        except (TypeError, ValueError, IndexError, OverflowError):
+            return None
+
+    _persistence_previous_angle = _angle_at_offset(1)
+    _persistence_previous_2_angle = _angle_at_offset(2)
+    _persistence_candidate = (
+        "BULLISH" if angle_degrees is not None and angle_degrees > 0
+        else "BEARISH" if angle_degrees is not None and angle_degrees < 0
+        else "NEUTRAL"
+    )
+    _price_aligned_bars = 0
+    _price_opposite_bars = 0
+    if ema_series is not None and close_series is not None and _persistence_candidate in ("BULLISH", "BEARISH"):
+        for _offset in range(min(2, len(ema_series), len(close_series))):
+            try:
+                _close_value = float(close_series.iloc[-1 - _offset])
+                _ema_value = float(ema_series.iloc[-1 - _offset])
+                _same_side = (
+                    _close_value > _ema_value if _persistence_candidate == "BULLISH"
+                    else _close_value < _ema_value
+                )
+                _opposite_side = (
+                    _close_value < _ema_value if _persistence_candidate == "BULLISH"
+                    else _close_value > _ema_value
+                )
+                if _same_side and _price_opposite_bars == 0:
+                    _price_aligned_bars += 1
+                elif _opposite_side and _price_aligned_bars == 0:
+                    _price_opposite_bars += 1
+                else:
+                    break
+            except (TypeError, ValueError, IndexError, OverflowError):
+                break
+
+    _persistence_latest_close = float(completed_closes[-1]) if completed_closes else None
+    _bos_direction_for_persistence = normalize_bos_direction(bos_5m.get("direction"))
+    _bos_status_for_persistence = str(bos_5m.get("status") or "WAIT").upper().strip()
+    _aligned_bos = False
+    try:
+        if _persistence_candidate == "BULLISH" and _bos_direction_for_persistence == "BULLISH" and _bos_status_for_persistence == "CONFIRMED":
+            _bullish_break_level = float(bos_5m.get("bullish_break_level"))
+            _aligned_bos = bool(np.isfinite(_bullish_break_level) and _persistence_latest_close is not None and _persistence_latest_close > _bullish_break_level)
+        elif _persistence_candidate == "BEARISH" and _bos_direction_for_persistence == "BEARISH" and _bos_status_for_persistence == "CONFIRMED":
+            _bearish_break_level = float(bos_5m.get("bearish_break_level"))
+            _aligned_bos = bool(np.isfinite(_bearish_break_level) and _persistence_latest_close is not None and _persistence_latest_close < _bearish_break_level)
+    except (TypeError, ValueError, OverflowError):
+        _aligned_bos = False
+
+    persistence = classify_ema_trend_persistence(
+        published_direction=direction,
+        angle_degrees=angle_degrees,
+        previous_angle_degrees=_persistence_previous_angle,
+        previous_angle_2_degrees=_persistence_previous_2_angle,
+        price_aligned_bars=_price_aligned_bars,
+        price_opposite_bars=_price_opposite_bars,
+        higher_low=bool(bos_5m.get("higher_low", False)),
+        lower_high=bool(bos_5m.get("lower_high", False)),
+        aligned_bos=_aligned_bos,
+    )
+    _persistence_entry_allowed = bool(data_ready and persistence.get("entry_allowed", False))
+    if new_bar and persistence.get("status") == "WHIPSAW_RISK":
+        log_event_keepalive(
+            f"EMA_TREND_PERSISTENCE_RISK_{mode}_{session}",
+            f"⚠️ [EMA TREND WHIPSAW RISK] {mode}/{session} 후보={persistence.get('candidate_direction')} "
+            f"| 확정방향={direction} | 각도={angle_text} "
+            f"| EMA20 반대편 완료봉={_price_opposite_bars}/2 | {persistence.get('reason')}",
+            interval_sec=300,
+        )
+
     result = {
         "MARKET_STATE": engine_name,
         "TREND_DIRECTION": direction,
@@ -9639,6 +9723,17 @@ def _calculate_session_ema_direction(
         "EMA20_FINAL_DIRECTION": direction,
         "EMA20_5M_ANGLE_DEG": angle_degrees if interval_minutes == 5 and ema_period == 20 else None,
         "EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL",
+        "EMA_TREND_PERSISTENCE_ENABLED": True,
+        "EMA_TREND_PERSISTENCE_STATUS": str(persistence.get("status") or "WAIT"),
+        "EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION": str(persistence.get("candidate_direction") or "NEUTRAL"),
+        "EMA_TREND_PERSISTENCE_ENTRY_ALLOWED": _persistence_entry_allowed,
+        "EMA_TREND_PERSISTENCE_REASON": str(persistence.get("reason") or ""),
+        "EMA_TREND_PERSISTENCE_ANGLE_IMPROVING": bool(persistence.get("angle_improving", False)),
+        "EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS": int(persistence.get("price_aligned_bars", 0) or 0),
+        "EMA_TREND_PERSISTENCE_PRICE_OPPOSITE_BARS": int(persistence.get("price_opposite_bars", 0) or 0),
+        "EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED": bool(persistence.get("structure_confirmed", False)),
+        "EMA_TREND_PERSISTENCE_PREVIOUS_ANGLE_DEG": _persistence_previous_angle,
+        "EMA_TREND_PERSISTENCE_PREVIOUS_2_ANGLE_DEG": _persistence_previous_2_angle,
         "EMA520_WARMUP_ACTIVE": not data_ready,
         "EMA520_SESSION_DATE": session_date,
         "EMA520_BAR_KEY": bar_key,
@@ -9701,12 +9796,14 @@ def _calculate_session_ema_direction(
         "MAJOR_SWING_3M_FLIP_BLOCKED": direction == "NEUTRAL",
         "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED": bool(
-            data_ready and direction in ("BULLISH", "BEARISH")
+            data_ready and direction in ("BULLISH", "BEARISH") and _persistence_entry_allowed
         ),
         "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
         "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
         "MAJOR_SWING_ENTRY_FILTER_REASON": (
             f"{session}_EMA{ema_period}_{interval_minutes}M_CONFIRMED"
+            if _persistence_entry_allowed
+            else f"추세 지속성 {persistence.get('status')}: {persistence.get('reason')}"
             if data_ready and direction in ("BULLISH", "BEARISH")
             else warmup_reason or "ANGLE_NEUTRAL"
         ),
@@ -11819,6 +11916,27 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
+    if (
+        not exit_only
+        and isinstance(quant_result, dict)
+        and bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
+        and trigger_signal in ("BULLISH", "BEARISH")
+    ):
+        _persistence_status = str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT").upper().strip()
+        _persistence_candidate = str(quant_result.get("EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION") or "NEUTRAL").upper().strip()
+        _persistence_allowed = bool(
+            _persistence_status == "CONFIRMED"
+            and _persistence_candidate == entry_signal
+            and quant_result.get("EMA_TREND_PERSISTENCE_ENTRY_ALLOWED", False)
+        )
+        if not _persistence_allowed:
+            entry_filter_allowed = False
+            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+            _persistence_reason = str(quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "추세 지속성 확인 대기")
+            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                f"추세 지속성 {_persistence_status} (후보={_persistence_candidate}, 진입={entry_signal}) | {_persistence_reason}"
+            )
+            _mark_trade_block("EMA_TREND_PERSISTENCE", str(quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON") or _persistence_reason))
     if not exit_only and trigger_signal not in ("BULLISH", "BEARISH"):
         # Do not interpret NEUTRAL/unknown as BEARISH (the previous implicit else target).
         # Keep any current ETF position and block both a switch sell and a new entry.
@@ -21496,6 +21614,22 @@ def data_thread():
             if new_signal not in ("BULLISH", "BEARISH"):
                 entry_filter_allowed = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+            if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)) and new_signal in ("BULLISH", "BEARISH"):
+                _persistence_candidate_direction = str(quant_result.get("EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION") or "NEUTRAL").upper().strip()
+                _persistence_status = str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT").upper().strip()
+                _persistence_allowed = bool(
+                    _persistence_status == "CONFIRMED"
+                    and _persistence_candidate_direction == new_signal
+                    and quant_result.get("EMA_TREND_PERSISTENCE_ENTRY_ALLOWED", False)
+                )
+                entry_filter_allowed = bool(entry_filter_allowed and _persistence_allowed)
+                quant_result["EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"] = _persistence_allowed
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False) and _persistence_allowed)
+                if not _persistence_allowed:
+                    _persistence_reason = str(quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "상승/하락 지속성 근거 부족")
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                        f"추세 지속성 {_persistence_status} (후보={_persistence_candidate_direction}, 확정={new_signal}) | {_persistence_reason}"
+                    )
             _capture_quant_snapshot(quant_result, mode=mode)
             if mode == "USA" and MAIN_SIGNAL_SOURCE != "SESSION_EMA":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
@@ -21655,7 +21789,12 @@ def data_thread():
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
                         f"• 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 기울기 각도 {_quant_angle_text}\n"
-                        f"• 최종 방향: {new_signal}"
+                        f"• 최종 방향: {new_signal}\n"
+                        f"• 추세 지속성: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')} "
+                        f"| 후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
+                        f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
+                        f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
+                        f"| {quant_result.get('EMA_TREND_PERSISTENCE_REASON', '')}"
                     )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
