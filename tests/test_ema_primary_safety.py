@@ -53,6 +53,11 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
         self.assertNotIn("direction_5m", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
+        self.assertIn("classify_ema_trend_persistence(", calculate)
+        self.assertIn("EMA_TREND_PERSISTENCE_STATUS", calculate)
+        execute = self.functions["execute_decision"]
+        self.assertIn("EMA_TREND_PERSISTENCE", execute)
+        self.assertIn("not exit_only", execute)
 
     def test_bos_choch_manager_is_exit_only_and_never_selects_opposite_side(self):
         actions = self.helper_functions["resolve_ema_primary_bos_actions"]
