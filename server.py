@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.04
-# 11.21.04: Hybrid EMA20 — completed 5m EMA20 sets trend direction; completed 1m EMA20 times entries.
+# Version: 11.21.05
+# 11.21.05: Add independent accumulation/absorption watch from existing KIS quote snapshots; observation-only.
 # Version: 11.20.25
 # 11.20.25: Seed USA REGULAR EMA20 with same-date PREMARKET completed 1m candles, then continue with REGULAR bars.
 # 11.20.24: Widen the EMA20 neutral band to +/-2.5 degrees in every market session; preserve all other direction and trading rules.
@@ -492,7 +492,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.04"
+VERSION = "11.21.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -528,6 +528,7 @@ from telegram_direction_light import (
 )
 from telegram_html import escape_telegram_html
 from smart_money_flow import SmartMoneyFlowDetector
+from accumulation_engine import AccumulationEngine
 
 # 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
@@ -769,6 +770,7 @@ USA_LIVE_QUOTE = {}
 USA_VOLUME_STATE = {}
 # 11.20.23: Observation-only Smart Money Flow monitor; consumes existing KIS quote snapshots.
 SMART_MONEY_FLOW_DETECTOR = SmartMoneyFlowDetector()
+ACCUMULATION_ENGINE = AccumulationEngine()
 MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
@@ -6050,6 +6052,48 @@ def fetch_current_price(ticker, mode="KOR"):
                                     f"SMART_MONEY_FLOW_ERROR_{ticker_clean}",
                                     f"⚠️ [SMART MONEY FLOW] {ticker_clean} 감지 실패: "
                                     f"{type(_flow_error).__name__}: {_flow_error}",
+                                    interval_sec=120,
+                                )
+
+                        # 11.21.05: Independent multi-minute accumulation observer.
+                        # Reuses this KIS quote snapshot; it never changes QUANT or orders.
+                        if ticker_clean in ("SOXL", "SOXS") and tvol is not None:
+                            try:
+                                _accumulation_event = ACCUMULATION_ENGINE.update(
+                                    ticker=ticker_clean,
+                                    price=price_value,
+                                    cumulative_volume=tvol,
+                                    timestamp=quote_ts,
+                                    session=usa_session,
+                                )
+                                if _accumulation_event:
+                                    _accumulation_icon = (
+                                        "🟢" if _accumulation_event["direction"] == "BULLISH"
+                                        else "🔴" if _accumulation_event["direction"] == "BEARISH"
+                                        else "🟡"
+                                    )
+                                    _accumulation_message = (
+                                        f"{_accumulation_icon} [ACCUMULATION WATCH] USA — {_accumulation_event['ticker']}\n"
+                                        f"• 탐지: {_accumulation_event['label']}\n"
+                                        f"• 매집/분산 점수: {_accumulation_event['score']}/100\n"
+                                        f"• 최근 3분 거래량: {_accumulation_event['volume_3m']:,.0f}주 "
+                                        f"(기준 대비 {_accumulation_event['relative_volume']:.1f}배)\n"
+                                        f"• 가격 변화/범위: {_accumulation_event['price_change_pct']:+.3f}% / "
+                                        f"{_accumulation_event['price_range_pct']:.3f}%\n"
+                                        f"• 틱 기준 매수/매도 비중: {_accumulation_event['buy_ratio'] * 100:.1f}% / "
+                                        f"{_accumulation_event['sell_ratio'] * 100:.1f}% "
+                                        f"(방향 분류 가능 {_accumulation_event['directional_coverage'] * 100:.1f}%)\n"
+                                        f"• 현재가: USD {_accumulation_event['price']:.4f} | 세션: {_accumulation_event['session']}\n"
+                                        "• 관찰 전용: EMA20/QUANT 방향, 진입 필터, 보유수량 및 자동주문에 영향 없음\n"
+                                        "• 주의: KIS 누적 거래량 차이와 가격 틱으로 추정한 후보이며 실제 기관 매집/공격적 체결/L2 호가를 증명하지 않음"
+                                    )
+                                    log_to_file(_accumulation_message.replace("\\n", " | "))
+                                    send_telegram_message(_accumulation_message)
+                            except Exception as _accumulation_error:
+                                log_event_keepalive(
+                                    f"ACCUMULATION_ENGINE_ERROR_{ticker_clean}",
+                                    f"⚠️ [ACCUMULATION ENGINE] {ticker_clean} 감지 실패: "
+                                    f"{type(_accumulation_error).__name__}: {_accumulation_error}",
                                     interval_sec=120,
                                 )
 
