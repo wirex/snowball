@@ -328,6 +328,111 @@ def classify_bos_ema_relation(ema_direction: object, bos_direction: object) -> d
     }
 
 
+def classify_ema_trend_persistence(
+    published_direction: object,
+    angle_degrees: object,
+    previous_angle_degrees: object = None,
+    previous_angle_2_degrees: object = None,
+    price_aligned_bars: object = 0,
+    price_opposite_bars: object = 0,
+    higher_low: object = False,
+    lower_high: object = False,
+    aligned_bos: object = False,
+) -> dict:
+    """Grade EMA trend persistence without changing the published direction.
+
+    New entries are allowed only when the published direction matches the EMA
+    angle sign, two completed closes agree with EMA20, and HL/LH or an aligned
+    BOS breakout confirms structure. EARLY is observation-only.
+    """
+    published = _direction(published_direction)
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    angle = _number(angle_degrees)
+    previous = _number(previous_angle_degrees)
+    previous_2 = _number(previous_angle_2_degrees)
+    try:
+        aligned_bars = max(0, min(2, int(price_aligned_bars or 0)))
+    except (TypeError, ValueError, OverflowError):
+        aligned_bars = 0
+    try:
+        opposite_bars = max(0, min(2, int(price_opposite_bars or 0)))
+    except (TypeError, ValueError, OverflowError):
+        opposite_bars = 0
+
+    if angle is None:
+        candidate = "NEUTRAL"
+    elif angle > 0:
+        candidate = "BULLISH"
+    elif angle < 0:
+        candidate = "BEARISH"
+    else:
+        candidate = "NEUTRAL"
+
+    higher = bool(higher_low)
+    lower = bool(lower_high)
+    bos_aligned = bool(aligned_bos)
+    structure_support = (
+        (higher or bos_aligned) if candidate == "BULLISH"
+        else (lower or bos_aligned) if candidate == "BEARISH"
+        else False
+    )
+
+    angle_improving = False
+    if angle is not None and previous is not None and previous_2 is not None:
+        if candidate == "BULLISH":
+            angle_improving = angle > previous > previous_2
+        elif candidate == "BEARISH":
+            angle_improving = angle < previous < previous_2
+
+    status = "WAIT"
+    reason = "각도·EMA 위치·HL/LH/BOS 지속성 근거 대기"
+    if candidate == "NEUTRAL":
+        reason = "EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함"
+    else:
+        direction_mismatch = published in _DIRECTIONS and published != candidate
+        early_evidence = bool(angle_improving and (aligned_bars >= 1 or structure_support))
+        opposite_structure = lower if candidate == "BULLISH" else higher
+        if (opposite_bars >= 2 and not structure_support) or (
+            direction_mismatch and not early_evidence
+            and (opposite_bars >= 1 or opposite_structure)
+        ):
+            status = "WHIPSAW_RISK"
+            reason = (
+                "EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함"
+                if direction_mismatch else
+                "완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음"
+            )
+        elif published == candidate and aligned_bars >= 2 and structure_support:
+            status = "CONFIRMED"
+            side_text = "EMA20 위" if candidate == "BULLISH" else "EMA20 아래"
+            structure_text = "Higher Low/BOS" if candidate == "BULLISH" else "Lower High/BOS"
+            reason = f"확정 방향 일치 + 완료 5분봉 2개 {side_text} 유지 + {structure_text} 확인"
+        elif early_evidence:
+            status = "EARLY"
+            reason = "EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인"
+
+    return {
+        "status": status,
+        "candidate_direction": candidate,
+        "published_direction": published,
+        "angle_improving": bool(angle_improving),
+        "price_aligned_bars": aligned_bars,
+        "price_opposite_bars": opposite_bars,
+        "higher_low": higher,
+        "lower_high": lower,
+        "aligned_bos": bos_aligned,
+        "structure_confirmed": bool(structure_support),
+        "entry_allowed": bool(status == "CONFIRMED" and published == candidate),
+        "reason": reason,
+    }
+
 def resolve_trade_alert_previous_direction(
     previous_final_direction: object,
     quant_result: object,
