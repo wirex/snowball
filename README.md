@@ -74,6 +74,13 @@ The verified single-position executor remains in place. On a confirmed direction
 
 BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
 
+## Confirmed-direction switching — 11.21.08
+
+- A confirmed 5-minute EMA20 direction change drives the normal single-position switch: sell the previous strategy-managed ETF, verify the sell fill and fresh zero balance, then buy the newly selected ETF.
+- Removed the legacy USA-only 12-minute anti-reflip lock and the 120-minute / -2% loss / relative-momentum switch blocker. Those conditions could delay a valid confirmed direction switch.
+- Existing safeguards remain: completed-bar direction confirmation, EMA entry timing, whipsaw cooldown and `MAX_DAILY_TRADES`, daily loss entry gate, AUTO/session controls, order verification, manual-position protection, and emergency Hard Stop.
+- A 5-minute BOS risk-only exit still sells the strategy position without buying the opposite ETF; this is distinct from a confirmed 5-minute EMA direction switch.
+
 ## Emergency Hard Stop protection
 
 - The separate 15-second risk monitor retains only the fixed-percentage Hard Stop as the final emergency guard.
@@ -123,4 +130,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.07** — confirmed in `VERSION = "11.21.07"` in `server.py`.
+**11.21.08** — confirmed in `VERSION = "11.21.08"` in `server.py`.
