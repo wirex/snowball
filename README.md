@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.05
+## Current production direction engine — 11.21.06
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 selects the final BULLISH/BEARISH/NEUTRAL direction and target ETF. Completed 1-minute EMA20 only times new entries in the 5-minute direction.** A 1-minute movement can never flip the published direction, select the opposite ETF, or by itself close an existing position.
 
@@ -70,9 +70,17 @@ The only published direction states are **BULLISH**, **BEARISH**, and **NEUTRAL*
 
 A NEUTRAL result is not BEARISH. It does not select the inverse ETF and does not force-close an existing position. It blocks a new directional entry until the active session EMA leaves the neutral band.
 
-The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, stop-loss handling, order retries, and market-close liquidation remain independent protections.
+The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, emergency Hard Stop, order retries, and market-close liquidation remain independent protections.
 
 BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
+
+## Emergency Hard Stop protection
+
+- The separate 15-second risk monitor retains only the fixed-percentage Hard Stop as the final emergency guard.
+- USA uses `HARD_STOP_PERCENT_USA` (source default 1.00%); KOR uses `HARD_STOP_PERCENT` (source default 0.40%). These Google Sheets settings remain active.
+- Before a USA emergency sale, the monitor rechecks a fresh live quote. `STOP_LOSS_COOLDOWN_SEC` is applied only after a fully filled Hard Stop sale.
+- The fixed-percentage secondary stop and its holding timer have been removed. A small adverse price fluctuation or a percentage drawdown alone no longer causes an automatic exit.
+- Normal exits remain governed by the confirmed 5-minute EMA20 direction/switch logic, the existing BOS exit-only path, an explicitly configured `/range` exit, and scheduled market-close liquidation. `MAX_DAILY_LOSS_PERCENT` remains a daily new-entry risk gate.
 
 ## 1-minute EMA20 entry-timing gate
 
@@ -83,7 +91,7 @@ The 1-minute EMA20 does not change the published direction. It only determines w
 - **WHIPSAW_RISK:** 1-minute price action contradicts the 5-minute direction without adequate supporting structure, or two completed 1-minute closes are on the wrong side of the 1-minute EMA20. New entries are blocked.
 - **WAIT:** required 1-minute bars or supporting evidence are unavailable. New entries are blocked.
 
-The gate is symmetric for bullish and bearish directions. The 5-minute EMA remains the only target-selection and direction authority; an opposite 1-minute candidate cannot trigger an ETF switch. The gate only changes the new-entry filter. Existing-position sells, verified switching, stop-loss, BOS risk exits, and other risk-management paths remain available.
+The gate is symmetric for bullish and bearish directions. The 5-minute EMA remains the only target-selection and direction authority; an opposite 1-minute candidate cannot trigger an ETF switch. The gate only changes the new-entry filter. Existing-position sells, verified switching, emergency Hard Stop, BOS risk exits, and other risk-management paths remain available.
 
 ## Whipsaw protection and reset
 
@@ -92,7 +100,7 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 - Every completed whipsaw sends a Telegram alert with the daily count, remaining allowance, and current cooldown.
 - Consecutive completed whipsaws retain the exponential BUY cooldown. A stable interval longer than the recovery window resets only the consecutive cooldown stage; it does not erase the day's accumulated whipsaw count.
 - The daily whipsaw limit uses `MAX_DAILY_TRADES`, whose source default is **6**. A value explicitly set in Google Sheets overrides the source default.
-- When the daily count reaches the configured limit, new automatic entries are stopped for the rest of that market trading date. Existing-position SELL, stop-loss, and risk exits remain available. `/auto on` alone does not clear this daily lock.
+- When the daily count reaches the configured limit, new automatic entries are stopped for the rest of that market trading date. Existing-position SELL, emergency Hard Stop, and risk exits remain available. `/auto on` alone does not clear this daily lock.
 - Use only `/reset` to reset both KOR and USA daily risk, signal, and whipsaw states. Market-specific `/reset KOR` and `/reset USA` options are no longer supported. After resetting, use `/auto on` when ready to resume automatic trading.
 - If emergency liquidation has an unverified remaining position, `/reset` preserves the protective BUY lock until that balance is verified.
 
@@ -115,4 +123,4 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Current version
 
-**11.21.05** — confirmed in `VERSION = "11.21.04"` in `server.py`.
+**11.21.06** — confirmed in `VERSION = "11.21.06"` in `server.py`.
