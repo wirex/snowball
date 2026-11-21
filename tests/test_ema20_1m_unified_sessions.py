@@ -98,8 +98,8 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertNotIn("EMA20_1M_5M_CONFIRM", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertNotIn("direction_5m", calculate)
-        actions = self.helper_functions["resolve_ema_primary_bos_actions"]
-        self.assertIn('"EMA20_5M"', actions)
+        previous_direction = self.helper_functions["resolve_trade_alert_previous_direction"]
+        self.assertIn('"EMA20_5M"', previous_direction)
 
     def test_only_exact_completed_aggregated_candles_are_used(self):
         calculate = self.functions["_calculate_session_ema_direction"]
