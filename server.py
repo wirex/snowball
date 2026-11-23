@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.02
+# Version: 11.23.04
+# 11.23.04: Add confirmed 1m EMA20 countertrend risk-only exits; retain 5m direction and prohibit reverse-side buys.
+# 11.23.03: Add exact 5m EMA aggregation diagnostics; no trend/entry decision changes.
 # 11.23.02: Seed USA DAY 5m EMA warm-up with archived prior DAY completed minutes; archive live KIS completed minutes.
 # 11.23.01: Fix undefined EMA persistence previous-angle result fields by returning the initialized 1m EMA angle history.
 # 11.21.08: Remove legacy USA re-flip delay and long-loss/momentum switch blocker; retain whipsaw and emergency protections.
@@ -497,7 +499,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.03"
+VERSION = "11.23.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -606,7 +608,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_countertrend_risk_exit
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10082,6 +10084,29 @@ def _calculate_session_ema_direction(
     _persistence_entry_allowed = bool(
         data_ready and entry_data_ready and persistence.get("entry_allowed", False)
     )
+
+    # Strong opposite 1m EMA is a risk-only exit signal. It does not own the
+    # published direction and cannot authorize an opposite-side BUY.
+    _ema_1m_countertrend_state_map = LIVE_CONFIG.setdefault(
+        "_EMA_1M_COUNTERTREND_RISK_EXIT_STATE", {}
+    )
+    if not isinstance(_ema_1m_countertrend_state_map, dict):
+        _ema_1m_countertrend_state_map = {}
+        LIVE_CONFIG["_EMA_1M_COUNTERTREND_RISK_EXIT_STATE"] = _ema_1m_countertrend_state_map
+    _ema_1m_countertrend_risk = update_ema_countertrend_risk_exit(
+        _ema_1m_countertrend_state_map.get(mode, {}),
+        primary_direction=direction,
+        candidate_direction=entry_raw_direction,
+        angle_degrees=entry_angle_degrees,
+        price_aligned_bars=entry_price_aligned_bars,
+        bar_key=entry_bar_key if entry_data_ready else "",
+        context_key=f"{mode}:{session}:{session_date}",
+        threshold_degrees=2.5,
+        required_confirmations=2,
+    )
+    _ema_1m_countertrend_state_map[mode] = dict(
+        _ema_1m_countertrend_risk.get("state") or {}
+    )
     if new_bar and persistence.get("status") == "WHIPSAW_RISK":
         log_event_keepalive(
             f"EMA_TREND_PERSISTENCE_RISK_{mode}_{session}",
@@ -10159,6 +10184,15 @@ def _calculate_session_ema_direction(
         "EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED": bool(persistence.get("structure_confirmed", False)),
         "EMA_TREND_PERSISTENCE_PREVIOUS_ANGLE_DEG": entry_previous_angle_degrees,
         "EMA_TREND_PERSISTENCE_PREVIOUS_2_ANGLE_DEG": entry_previous_2_angle_degrees,
+        "EMA_1M_COUNTERTREND_RISK_EXIT_ENABLED": True,
+        "EMA_1M_COUNTERTREND_RISK_STATUS": str(_ema_1m_countertrend_risk.get("status") or "WAIT"),
+        "EMA_1M_COUNTERTREND_RISK_DIRECTION": str(_ema_1m_countertrend_risk.get("candidate_direction") or "NEUTRAL"),
+        "EMA_1M_COUNTERTREND_RISK_CONFIRM_COUNT": int(_ema_1m_countertrend_risk.get("confirmation_count", 0) or 0),
+        "EMA_1M_COUNTERTREND_RISK_REQUIRED_COUNT": int(_ema_1m_countertrend_risk.get("required_confirmations", 2) or 2),
+        "EMA_1M_COUNTERTREND_RISK_QUALIFYING": bool(_ema_1m_countertrend_risk.get("qualifying", False)),
+        "EMA_1M_COUNTERTREND_EXIT_TRIGGERED": bool(_ema_1m_countertrend_risk.get("triggered_now", False)),
+        "EMA_1M_COUNTERTREND_EXIT_EVENT_KEY": str(_ema_1m_countertrend_risk.get("event_key") or ""),
+        "EMA_1M_COUNTERTREND_RISK_REASON": str(_ema_1m_countertrend_risk.get("reason") or ""),
         "EMA520_WARMUP_ACTIVE": not data_ready,
         "EMA520_SESSION_DATE": session_date,
         "EMA520_BAR_KEY": bar_key,
@@ -20847,6 +20881,10 @@ def data_thread():
                             _ema_primary_action = "BOS_EXIT_ONLY"
                             _ema_primary_countertrend_observation = False
                             _gainz_event = None
+                        elif bool(quant_result.get("EMA_1M_COUNTERTREND_EXIT_TRIGGERED", False)):
+                            _ema_primary_action = "EMA_1M_COUNTERTREND_EXIT_ONLY"
+                            _ema_primary_countertrend_observation = True
+                            _gainz_event = None
                         elif _ema_bos_actions.get("ema_entry"):
                             _ema_primary_action = "EMA_ENTRY"
                             _gainz_event = {
@@ -20883,13 +20921,21 @@ def data_thread():
                         quant_result["EMA_PRIMARY_COUNTERTREND_STRUCTURE_OBSERVATION"] = bool(
                             _ema_primary_countertrend_observation and _bos_fresh_for_action
                         )
+                        _ema_1m_countertrend_exit_triggered = bool(
+                            quant_result.get("EMA_1M_COUNTERTREND_EXIT_TRIGGERED", False)
+                        )
                         quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = bool(
-                            _ema_primary_bos_exit_only and _bos_fresh_for_action
+                            (_ema_primary_bos_exit_only and _bos_fresh_for_action)
+                            or _ema_1m_countertrend_exit_triggered
                         )
                         quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"] = str(
-                            _ema_bos_actions.get("bos_exit_direction")
-                            or _direction_event_state.get("previous_direction")
-                            or prev_signal
+                            _ema_primary_direction
+                            if _ema_1m_countertrend_exit_triggered
+                            else (
+                                _ema_bos_actions.get("bos_exit_direction")
+                                or _direction_event_state.get("previous_direction")
+                                or prev_signal
+                            )
                         ).upper().strip()
                         quant_result["EMA_PRIMARY_BOS_ACTION_EVENT_KEY"] = (
                             _bos_event_key if _bos_fresh_for_action else ""
@@ -20904,35 +20950,82 @@ def data_thread():
                         if not isinstance(_bos_exit_pending_map, dict):
                             _bos_exit_pending_map = {}
                             LIVE_CONFIG["_EMA_PRIMARY_BOS_EXIT_PENDING"] = _bos_exit_pending_map
-                        if _ema_primary_bos_exit_only and _bos_fresh_for_action:
-                            _bos_exit_pending_map[mode] = {
-                                "event_key": str(_bos_event_key or ""),
-                                "direction": quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"],
-                                "created_at": time.time(),
-                                "retry_after": 0.0,
-                                "attempts": 0,
-                                "last_status": "NEW",
-                            }
-                            _bos_exit_notice = (
-                                f"🛡️ 📌 [위험관리 청산 신호] {mode}\n"
-                                f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
-                                f"• 근거: 기존 포지션에 대한 위험관리 청산 조건 확인\n"
-                                f"• 최종 방향은 유지하고 전략 보유분만 청산합니다.\n"
-                                "• 조치: 전략 관리 보유분 전량 매도만 요청, 반대 ETF 신규매수 없음\n"
-                                "• 보호: 수동 보호 종목은 자동청산 대상에서 제외"
+
+                        _ema_1m_risk_event_key = str(
+                            quant_result.get("EMA_1M_COUNTERTREND_EXIT_EVENT_KEY") or ""
+                        ).strip()
+                        _ema_1m_risk_event_handled = LIVE_CONFIG.setdefault(
+                            "_EMA_1M_COUNTERTREND_EXIT_HANDLED", {}
+                        )
+                        if not isinstance(_ema_1m_risk_event_handled, dict):
+                            _ema_1m_risk_event_handled = {}
+                            LIVE_CONFIG["_EMA_1M_COUNTERTREND_EXIT_HANDLED"] = _ema_1m_risk_event_handled
+                        _ema_1m_risk_new_event = bool(
+                            _ema_1m_countertrend_exit_triggered
+                            and _ema_1m_risk_event_key
+                            and _ema_1m_risk_event_handled.get(mode) != _ema_1m_risk_event_key
+                        )
+                        _ema_risk_exit_new_event = bool(
+                            (_ema_primary_bos_exit_only and _bos_fresh_for_action)
+                            or _ema_1m_risk_new_event
+                        )
+                        if _ema_risk_exit_new_event:
+                            if _ema_1m_risk_new_event:
+                                _ema_1m_risk_event_handled[mode] = _ema_1m_risk_event_key
+                            _risk_exit_source = (
+                                "EMA_1M_COUNTERTREND"
+                                if _ema_1m_risk_new_event else "5M_BOS"
                             )
-                            log_to_file(
-                                f"🛡️ [RISK MANAGEMENT EXIT SIGNAL] {mode} "
-                                f"direction={quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} "
-                                "exit-only queued; no opposite-side entry"
+                            _risk_exit_event_key = (
+                                _ema_1m_risk_event_key
+                                if _ema_1m_risk_new_event else str(_bos_event_key or "")
                             )
-                            try:
-                                send_telegram_message(_bos_exit_notice)
-                            except Exception as _bos_exit_notice_error:
-                                log_to_file(
-                                    f"⚠️ [RISK EXIT TELEGRAM] {mode} "
-                                    f"{type(_bos_exit_notice_error).__name__}: {_bos_exit_notice_error}"
+                            _risk_exit_reason = (
+                                str(quant_result.get("EMA_1M_COUNTERTREND_RISK_REASON") or "")
+                                if _ema_1m_risk_new_event else
+                                "최신 완료 5분봉 반대 BOS 확정"
+                            )
+                            # Never replace a sell that is already pending verification/retry.
+                            if not isinstance(_bos_exit_pending_map.get(mode), dict):
+                                _bos_exit_pending_map[mode] = {
+                                    "event_key": _risk_exit_event_key,
+                                    "source": _risk_exit_source,
+                                    "reason": _risk_exit_reason,
+                                    "direction": quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"],
+                                    "created_at": time.time(),
+                                    "retry_after": 0.0,
+                                    "attempts": 0,
+                                    "last_status": "NEW",
+                                }
+                                _risk_title = (
+                                    "1분봉 반대추세 위험청산" if _ema_1m_risk_new_event
+                                    else "5분봉 반대 BOS 위험청산"
                                 )
+                                _risk_detail = (
+                                    f"• 근거: {_risk_exit_reason}\\n"
+                                    if _risk_exit_reason else ""
+                                )
+                                _bos_exit_notice = (
+                                    f"🛡️ 📌 [{_risk_title}] {mode}\\n"
+                                    f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\\n"
+                                    f"{_risk_detail}"
+                                    f"• 5분봉 최종 방향({quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']})은 유지합니다.\\n"
+                                    "• 전략 보유분만 전량 매도 요청하며 반대 ETF는 매수하지 않습니다.\\n"
+                                    "• 수동 보호 종목은 자동청산 대상에서 제외합니다."
+                                )
+                                log_to_file(
+                                    f"🛡️ [RISK MANAGEMENT EXIT SIGNAL] {mode} "
+                                    f"source={_risk_exit_source} "
+                                    f"direction={quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} "
+                                    "exit-only queued; no opposite-side entry"
+                                )
+                                try:
+                                    send_telegram_message(_bos_exit_notice)
+                                except Exception as _bos_exit_notice_error:
+                                    log_to_file(
+                                        f"⚠️ [RISK EXIT TELEGRAM] {mode} "
+                                        f"{type(_bos_exit_notice_error).__name__}: {_bos_exit_notice_error}"
+                                    )
 
                         _bos_exit_pending = _bos_exit_pending_map.get(mode)
                         if isinstance(_bos_exit_pending, dict):
