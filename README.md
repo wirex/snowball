@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.23.06
+## Current production direction engine — 11.23.07
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** A new position is permitted only when the threshold-classified completed 1-minute EMA20 direction (strictly above +2.5° for BULLISH, strictly below -2.5° for BEARISH; otherwise NEUTRAL) agrees with that 5-minute direction. A neutral or countertrend 1-minute reading blocks new entries without changing the published 5-minute trend. Even when both directions agree, the existing two-close price alignment and higher-low/lower-high or aligned-BOS persistence evidence are still required. Separately, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
 
@@ -16,7 +16,7 @@ SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the s
 
 The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
-## 5m trend / 1m entry alignment — 11.23.06
+## 5m trend / 1m entry alignment — 11.23.07
 
 | 5-minute primary trend | 1-minute EMA20 direction | New-entry treatment |
 |---|---|---|
@@ -27,7 +27,7 @@ The 5-minute trend EMA is calculated from exact completed 5-minute candles aggre
 | BULLISH | NEUTRAL | Keep BULLISH as the 5m trend, observe a possible pullback, and block new SOXL entries |
 | BULLISH | BEARISH | Countertrend warning; keep BULLISH as the 5m trend and block new SOXL entries while watching for a genuine trend change |
 
-The Telegram [매매] notice now labels the 5m primary trend and 1m entry direction separately and states why a new entry is waiting/blocked. The execute_decision path repeats the alignment requirement as a defensive order gate. Existing sell/stop/risk-only paths, manual-protection exclusions, and the opposite-ETF no-buy rule remain independent.
+A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyond +/-2.5 degrees, the latest two completed 1m closes are on that candidate's side of EMA20, and the angle is improving or structure supports the move. The watch never changes the published 5m direction. While active, it blocks all new entries until either the 5m primary confirms the watch direction on two distinct completed 5m candles, or the 1m EMA20 and two completed closes realign with the original 5m direction. Watch activation/clearance is sent as a separate Telegram notice. The execute_decision path repeats the watch and alignment requirements as defensive order gates. Existing sell/stop/risk-only paths, manual-protection exclusions, and the opposite-ETF no-buy rule remain independent.
 ## Runtime polling
 
 - USA live price and risk monitoring continues on the existing 2-second loop.
