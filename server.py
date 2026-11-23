@@ -496,7 +496,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.23.02"
+# 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
+VERSION = "11.23.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9456,6 +9457,16 @@ def _calculate_session_ema_direction(
     data_ready = False
     warmup_reason = ""
     raw_minute_count = 0
+    required_bars = int(ema_period + lookback_bars)
+    archive_minute_count = 0
+    current_minute_count = 0
+    total_5m_bucket_count = 0
+    complete_5m_bucket_count = 0
+    incomplete_5m_bucket_count = 0
+    current_complete_5m_bucket_count = 0
+    incomplete_5m_bucket_examples = []
+    first_input_minute = ""
+    last_input_minute = ""
     work = None
     trend_work = None
     current_completed_bar_keys = set()
@@ -9687,6 +9698,13 @@ def _calculate_session_ema_direction(
             .reset_index(drop=True)
         )
         raw_minute_count = int(len(trend_work))
+        if "_is_current_session" in trend_work.columns:
+            _current_session_mask = trend_work["_is_current_session"].fillna(False).astype(bool)
+            current_minute_count = int(_current_session_mask.sum())
+            archive_minute_count = int((~_current_session_mask).sum())
+        if not trend_work.empty:
+            first_input_minute = pd.Timestamp(trend_work["_ts"].iloc[0]).strftime("%Y-%m-%d %H:%M")
+            last_input_minute = pd.Timestamp(trend_work["_ts"].iloc[-1]).strftime("%Y-%m-%d %H:%M")
         if trend_work.empty:
             raise ValueError(f"{session} 세션의 EMA 입력 1분봉 없음")
 
@@ -9708,10 +9726,30 @@ def _calculate_session_ema_direction(
         current_complete_mask = (
             complete_mask & grouped["current_count"].eq(interval_minutes)
         )
+        total_5m_bucket_count = int(len(grouped))
+        complete_5m_bucket_count = int(complete_mask.sum())
+        incomplete_5m_bucket_count = max(
+            0, total_5m_bucket_count - complete_5m_bucket_count
+        )
+        current_complete_5m_bucket_count = int(current_complete_mask.sum())
         current_completed_bar_keys = {
             pd.Timestamp(bucket).strftime("%Y%m%d%H%M")
             for bucket in grouped.index[current_complete_mask]
         }
+        if incomplete_5m_bucket_count:
+            _incomplete_indices = list(grouped.index[~complete_mask])
+            _sample_indices = _incomplete_indices[:2]
+            if len(_incomplete_indices) > 2:
+                _sample_indices.extend(_incomplete_indices[-2:])
+            for _bucket in dict.fromkeys(_sample_indices):
+                _bucket_row = grouped.loc[_bucket]
+                _first = pd.Timestamp(_bucket_row["first_ts"]).strftime("%H:%M")
+                _last = pd.Timestamp(_bucket_row["last_ts"]).strftime("%H:%M")
+                incomplete_5m_bucket_examples.append(
+                    f"{pd.Timestamp(_bucket).strftime('%m-%d %H:%M')} "
+                    f"{int(_bucket_row['count'])}/{interval_minutes}분 "
+                    f"({_first}~{_last})"
+                )
         grouped = grouped.loc[complete_mask]
         if grouped.empty:
             raise ValueError(
@@ -9726,7 +9764,6 @@ def _calculate_session_ema_direction(
         if completed_closes:
             bar_key = pd.Timestamp(grouped.index[-1]).strftime("%Y%m%d%H%M")
 
-        required_bars = ema_period + lookback_bars
         if len(completed_closes) < required_bars:
             warmup_reason = (
                 f"EMA{ema_period} 워밍업({len(completed_closes)}/{required_bars} "
@@ -9749,6 +9786,8 @@ def _calculate_session_ema_direction(
                 angle_degrees, threshold_degrees=2.5
             )
             data_ready = angle_degrees is not None
+            if not data_ready:
+                warmup_reason = "5분봉 EMA 각도 계산 결과 없음"
     except Exception as exc:
         warmup_reason = f"{type(exc).__name__}: {exc}"
         raw_direction = "NEUTRAL"
@@ -10085,6 +10124,17 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_BAR_KEY": bar_key,
         "SESSION_EMA_COMPLETED_BARS": int(len(completed_closes)),
         "SESSION_EMA_RAW_MINUTE_BARS": raw_minute_count,
+        "SESSION_EMA_WARMUP_REASON": str(warmup_reason or ""),
+        "SESSION_EMA_DIAG_ARCHIVE_MINUTES": int(archive_minute_count),
+        "SESSION_EMA_DIAG_CURRENT_MINUTES": int(current_minute_count),
+        "SESSION_EMA_DIAG_TOTAL_5M_BUCKETS": int(total_5m_bucket_count),
+        "SESSION_EMA_DIAG_COMPLETE_5M_BUCKETS": int(complete_5m_bucket_count),
+        "SESSION_EMA_DIAG_INCOMPLETE_5M_BUCKETS": int(incomplete_5m_bucket_count),
+        "SESSION_EMA_DIAG_CURRENT_COMPLETE_5M_BUCKETS": int(current_complete_5m_bucket_count),
+        "SESSION_EMA_DIAG_REQUIRED_5M_BARS": int(required_bars),
+        "SESSION_EMA_DIAG_INCOMPLETE_EXAMPLES": list(incomplete_5m_bucket_examples),
+        "SESSION_EMA_DIAG_FIRST_INPUT_MINUTE": first_input_minute,
+        "SESSION_EMA_DIAG_LAST_INPUT_MINUTE": last_input_minute,
         "EMA20_FINAL_DIRECTION": direction,
         "EMA20_5M_ANGLE_DEG": angle_degrees if interval_minutes == 5 and ema_period == 20 else None,
         "EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL",
@@ -21921,11 +21971,37 @@ def data_thread():
                         f" | 전환 확인={_quant_pending_direction} "
                         f"{_quant_pending_count}/2"
                     )
+                _quant_5m_completed = int(
+                    quant_result.get("SESSION_EMA_DIAG_COMPLETE_5M_BUCKETS", 0) or 0
+                )
+                _quant_5m_required = int(
+                    quant_result.get("SESSION_EMA_DIAG_REQUIRED_5M_BARS", 25) or 25
+                )
+                _quant_5m_diag_text = (
+                    f"• 5분봉 집계: 완료={_quant_5m_completed}/{_quant_5m_required} "
+                    f"| 현재 세션 완료={quant_result.get('SESSION_EMA_DIAG_CURRENT_COMPLETE_5M_BUCKETS', 0)} "
+                    f"| 원본 1분봉={quant_result.get('SESSION_EMA_RAW_MINUTE_BARS', 0)} "
+                    f"(이전={quant_result.get('SESSION_EMA_DIAG_ARCHIVE_MINUTES', 0)}, "
+                    f"현재={quant_result.get('SESSION_EMA_DIAG_CURRENT_MINUTES', 0)}) "
+                    f"| 집계 구간={quant_result.get('SESSION_EMA_DIAG_TOTAL_5M_BUCKETS', 0)} "
+                    f"| 미완료={quant_result.get('SESSION_EMA_DIAG_INCOMPLETE_5M_BUCKETS', 0)}\n"
+                )
+                if not _quant_current_ready:
+                    _quant_5m_diag_text += (
+                        f"• 5분봉 대기 사유: "
+                        f"{quant_result.get('SESSION_EMA_WARMUP_REASON') or '원인 미상'}\n"
+                    )
+                _quant_5m_examples = quant_result.get("SESSION_EMA_DIAG_INCOMPLETE_EXAMPLES") or []
+                if _quant_5m_examples:
+                    _quant_5m_diag_text += (
+                        f"• 미완료 구간 예시: {', '.join(str(x) for x in _quant_5m_examples)}\n"
+                    )
                 if _quant_should_log:
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
                         f"• 추세 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 각도 {_quant_angle_text}\n"
+                        f"{_quant_5m_diag_text}"
                         f"• 진입 타이밍: EMA20 1분봉 / 각도 {_quant_entry_angle_text} "
                         f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
