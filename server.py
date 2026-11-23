@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.21.08
+# Version: 11.23.01
+# 11.23.01: Fix undefined EMA persistence previous-angle result fields by returning the initialized 1m EMA angle history.
 # 11.21.08: Remove legacy USA re-flip delay and long-loss/momentum switch blocker; retain whipsaw and emergency protections.
 # Version: 11.21.07
 # 11.21.07: Widen USA emergency Hard Stop from 1.00% to 5.00%.
@@ -494,7 +495,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.21.08"
+VERSION = "11.23.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9845,8 +9846,8 @@ def _calculate_session_ema_direction(
         "EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS": int(persistence.get("price_aligned_bars", 0) or 0),
         "EMA_TREND_PERSISTENCE_PRICE_OPPOSITE_BARS": int(persistence.get("price_opposite_bars", 0) or 0),
         "EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED": bool(persistence.get("structure_confirmed", False)),
-        "EMA_TREND_PERSISTENCE_PREVIOUS_ANGLE_DEG": _persistence_previous_angle,
-        "EMA_TREND_PERSISTENCE_PREVIOUS_2_ANGLE_DEG": _persistence_previous_2_angle,
+        "EMA_TREND_PERSISTENCE_PREVIOUS_ANGLE_DEG": entry_previous_angle_degrees,
+        "EMA_TREND_PERSISTENCE_PREVIOUS_2_ANGLE_DEG": entry_previous_2_angle_degrees,
         "EMA520_WARMUP_ACTIVE": not data_ready,
         "EMA520_SESSION_DATE": session_date,
         "EMA520_BAR_KEY": bar_key,
