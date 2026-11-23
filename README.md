@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.21.07
+## Current production direction engine — 11.23.02
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 selects the final BULLISH/BEARISH/NEUTRAL direction and target ETF. Completed 1-minute EMA20 only times new entries in the 5-minute direction.** A 1-minute movement can never flip the published direction, select the opposite ETF, or by itself close an existing position.
 
@@ -14,7 +14,7 @@ SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 selects the f
 | USA | DAY market | EMA20 · 5 minutes | EMA20 · 1 minute |
 | USA | Premarket | EMA20 · 5 minutes | EMA20 · 1 minute |
 
-The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. The independent 1-minute entry EMA is calculated from completed, session-filtered KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
 ## Runtime polling
 
