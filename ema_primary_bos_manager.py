@@ -3624,6 +3624,130 @@ def update_ema520_cross_verification(
     tracker["last_result"] = dict(result)
     return result
 
+def update_ema_reversal_watch(
+    state: object,
+    primary_direction: object,
+    candidate_direction: object,
+    angle_degrees: object,
+    angle_improving: object = False,
+    price_aligned_bars: object = 0,
+    structure_confirmed: object = False,
+    bar_key: object = "",
+    context_key: object = "",
+    threshold_degrees: object = 2.5,
+) -> dict:
+    """Track an early 1m countertrend reversal without changing the 5m trend.
+
+    The watch activates only on a distinct completed 1m bar when the opposite
+    EMA20 angle is outside the neutral band, two completed closes are aligned
+    with that candidate, and the angle is improving or structure supports it.
+    Once active, it remains latched until the 5m primary confirms that direction
+    or two completed 1m closes/angle realign with the existing primary trend.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+    primary = _direction(primary_direction)
+    candidate = _direction(candidate_direction)
+    key = str(bar_key or "").strip()
+    context = str(context_key or "").strip()
+
+    try:
+        angle = float(angle_degrees)
+        angle_valid = isfinite(angle)
+    except (TypeError, ValueError, OverflowError):
+        angle = None
+        angle_valid = False
+
+    try:
+        threshold = abs(float(threshold_degrees))
+        if not isfinite(threshold) or threshold <= 0.0:
+            threshold = 2.5
+    except (TypeError, ValueError, OverflowError):
+        threshold = 2.5
+
+    try:
+        aligned_bars = max(0, min(2, int(price_aligned_bars or 0)))
+    except (TypeError, ValueError, OverflowError):
+        aligned_bars = 0
+
+    previous_context = str(current.get("context_key") or "").strip()
+    if context and previous_context and context != previous_context:
+        current = {}
+
+    active = bool(current.get("active", False))
+    watch_direction = _direction(current.get("watch_direction"))
+    previous_bar_key = str(current.get("last_bar_key") or "").strip()
+    processed = bool(key and key != previous_bar_key)
+    triggered_now = False
+    cleared_now = False
+    cleared_by_primary = False
+    reason = str(current.get("reason") or "")
+
+    # A completed 5m primary flip owns the final direction and immediately
+    # resolves the prior watch, even if the newest 1m bar key did not advance.
+    if active and primary in _DIRECTIONS and primary == watch_direction:
+        active = False
+        cleared_now = True
+        cleared_by_primary = True
+        reason = f"5분 주추세가 반전 후보 {watch_direction} 방향으로 확정됨"
+    elif processed:
+        qualifies = bool(
+            primary in _DIRECTIONS
+            and candidate in _DIRECTIONS
+            and candidate != primary
+            and angle_valid
+            and abs(angle) > threshold
+            and aligned_bars >= 2
+            and (bool(angle_improving) or bool(structure_confirmed))
+        )
+        if qualifies:
+            if not active or watch_direction != candidate:
+                triggered_now = True
+            active = True
+            watch_direction = candidate
+            reason = (
+                f"5분 주추세 {primary} 유지 중 1분 EMA20 {candidate} 반전 후보 "
+                f"(각도={angle:+.2f}°, EMA20 같은 편 완료봉={aligned_bars}/2, "
+                f"각도개선={bool(angle_improving)}, 구조확인={bool(structure_confirmed)})"
+            )
+        elif (
+            active
+            and primary in _DIRECTIONS
+            and candidate == primary
+            and angle_valid
+            and abs(angle) > threshold
+            and aligned_bars >= 2
+        ):
+            active = False
+            cleared_now = True
+            cleared_by_primary = False
+            reason = (
+                f"1분 EMA20이 기존 5분 주추세 {primary} 방향으로 복귀하고 "
+                "완료봉 2개가 EMA20 같은 편에 정렬됨"
+            )
+
+    if processed:
+        current["last_bar_key"] = key
+    current.update({
+        "active": bool(active),
+        "watch_direction": watch_direction if active else "",
+        "context_key": context,
+        "reason": reason if active else "",
+    })
+
+    return {
+        "state": current,
+        "active": bool(active),
+        "watch_direction": watch_direction if active else "NEUTRAL",
+        "triggered_now": bool(triggered_now),
+        "cleared_now": bool(cleared_now),
+        "cleared_by_primary": bool(cleared_by_primary),
+        "processed": bool(processed),
+        "reason": reason,
+        "confirmation_bars": aligned_bars,
+        "threshold_degrees": threshold,
+    }
+
+
 def update_ema_countertrend_risk_exit(
     state: object,
     primary_direction: object,
