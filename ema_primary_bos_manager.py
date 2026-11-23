@@ -3564,3 +3564,173 @@ def update_ema520_cross_verification(
 
     tracker["last_result"] = dict(result)
     return result
+
+def update_ema_countertrend_risk_exit(
+    state: object,
+    primary_direction: object,
+    candidate_direction: object,
+    angle_degrees: object,
+    price_aligned_bars: object,
+    bar_key: object,
+    context_key: object = "",
+    threshold_degrees: float = 2.5,
+    required_confirmations: object = 2,
+) -> dict:
+    """Confirm a strong 1m EMA reversal for risk-only liquidation.
+
+    This observer never changes the published 5m direction and never authorizes
+    an opposite-side entry. It triggers only after the same opposite 1m EMA
+    direction has appeared on two consecutive, distinct completed 1m bars,
+    with the latest two closes on the corresponding side of EMA20 and the
+    normalized angle strictly outside the +/- threshold.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+    primary = _direction(primary_direction)
+    candidate = _direction(candidate_direction)
+    key = str(bar_key or "").strip()
+    context = str(context_key or "").strip()
+
+    try:
+        angle = float(angle_degrees)
+        angle_valid = isfinite(angle)
+    except (TypeError, ValueError, OverflowError):
+        angle = None
+        angle_valid = False
+
+    try:
+        aligned_bars = max(0, min(2, int(price_aligned_bars or 0)))
+    except (TypeError, ValueError, OverflowError):
+        aligned_bars = 0
+
+    try:
+        threshold = abs(float(threshold_degrees))
+        if not isfinite(threshold) or threshold <= 0:
+            threshold = 2.5
+    except (TypeError, ValueError, OverflowError):
+        threshold = 2.5
+
+    try:
+        required = max(1, int(required_confirmations))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+
+    previous_context = str(current.get("context_key") or "").strip()
+    previous_primary = _direction(current.get("primary_direction"))
+    if context and previous_context and context != previous_context:
+        current = {}
+        previous_primary = "NEUTRAL"
+
+    if (
+        primary not in _DIRECTIONS
+        or (previous_primary in _DIRECTIONS and previous_primary != primary)
+    ):
+        current["pending_direction"] = ""
+        current["pending_count"] = 0
+        current["triggered"] = False
+        current["triggered_event_key"] = ""
+
+    previous_bar_key = str(current.get("last_bar_key") or "").strip()
+    processed = bool(key and key != previous_bar_key)
+    consecutive_completed_minute = True
+    if processed and previous_bar_key:
+        try:
+            current_bar_time = datetime.strptime(key, "%Y%m%d%H%M")
+            previous_bar_time = datetime.strptime(previous_bar_key, "%Y%m%d%H%M")
+            consecutive_completed_minute = (
+                current_bar_time - previous_bar_time == timedelta(minutes=1)
+            )
+        except (TypeError, ValueError, OverflowError):
+            consecutive_completed_minute = False
+
+    triggered_now = False
+    qualifying = bool(
+        primary in _DIRECTIONS
+        and candidate in _DIRECTIONS
+        and candidate != primary
+        and angle_valid
+        and abs(angle) > threshold
+        and aligned_bars >= 2
+        and (
+            (candidate == "BULLISH" and angle > threshold)
+            or (candidate == "BEARISH" and angle < -threshold)
+        )
+    )
+
+    pending_direction = _direction(current.get("pending_direction"))
+    try:
+        pending_count = max(0, int(current.get("pending_count", 0) or 0))
+    except (TypeError, ValueError, OverflowError):
+        pending_count = 0
+    triggered = bool(current.get("triggered", False))
+    if processed and not consecutive_completed_minute:
+        pending_direction = "NEUTRAL"
+        pending_count = 0
+
+    if processed:
+        if candidate == primary:
+            pending_direction = "NEUTRAL"
+            pending_count = 0
+            triggered = False
+            current["triggered_event_key"] = ""
+        elif qualifying:
+            if pending_direction == candidate:
+                pending_count = min(required, pending_count + 1)
+            else:
+                pending_direction = candidate
+                pending_count = 1
+            if pending_count >= required and not triggered:
+                triggered = True
+                triggered_now = True
+                current["triggered_event_key"] = (
+                    f"{context or 'SESSION'}:{primary}:{candidate}:{key}"
+                )
+        else:
+            pending_direction = "NEUTRAL"
+            pending_count = 0
+
+        current["last_bar_key"] = key
+
+    current["context_key"] = context
+    current["primary_direction"] = primary
+    current["pending_direction"] = pending_direction if pending_count > 0 else ""
+    current["pending_count"] = pending_count
+    current["triggered"] = triggered
+
+    status = (
+        "TRIGGERED" if triggered else
+        "CONFIRMING" if pending_count > 0 else
+        "WAIT"
+    )
+    angle_text = f"{angle:+.2f}°" if angle_valid else "미확인"
+    if triggered:
+        reason = (
+            f"1분 EMA20 반대방향 {pending_count}/{required}회 확인 완료 "
+            f"(각도={angle_text}, EMA20 같은 방향 위/아래 완료봉 2개)"
+        )
+    elif pending_count > 0:
+        reason = (
+            f"1분 EMA20 반대방향 위험 확인 중 "
+            f"({pending_count}/{required}개 서로 다른 연속 완료봉)"
+        )
+    elif candidate == primary:
+        reason = "1분 EMA20이 5분 최종 방향과 다시 일치 — 위험 확인 상태 해제"
+    else:
+        reason = "반대방향 각도 임계값 및 EMA20 같은 방향 완료봉 2개 조건 대기"
+
+    return {
+        "state": current,
+        "primary_direction": primary,
+        "candidate_direction": candidate,
+        "status": status,
+        "processed": processed,
+        "qualifying": qualifying,
+        "confirmation_count": pending_count,
+        "required_confirmations": required,
+        "triggered": triggered,
+        "triggered_now": triggered_now,
+        "event_key": (
+            str(current.get("triggered_event_key") or "") if triggered_now else ""
+        ),
+        "reason": reason,
+    }
+
