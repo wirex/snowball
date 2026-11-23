@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.21.07")
-        self.assertIn("# Version: 11.21.07", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.23.04")
+        self.assertIn("# Version: 11.23.04", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.21.07", self.readme)
-        self.assertIn("**11.21.07**", self.readme)
+        self.assertIn("Current production direction engine — 11.23.04", self.readme)
+        self.assertIn("11.23.04", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -75,7 +75,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("lookback_bars = 5", calculate)
         self.assertIn("base_ema = float(ema_series.iloc[-1 - lookback_bars])", calculate)
-        self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertIn("required_bars = int(ema_period + lookback_bars)", calculate)
         self.assertIn("five completed 5m candles earlier", calculate)
         self.assertNotIn("SESSION_EMA_SLOPE_LOOKBACK_BARS", calculate)
         self.assertIn('f"• 추세 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 각도', self.source)
@@ -114,7 +114,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('grouped["count"].eq(interval_minutes)', calculate)
         self.assertIn('grouped["first_ts"].eq(grouped.index)', calculate)
         self.assertIn('grouped["last_ts"].eq(expected_last)', calculate)
-        self.assertIn("required_bars = ema_period + lookback_bars", calculate)
+        self.assertIn("required_bars = int(ema_period + lookback_bars)", calculate)
         self.assertIn("direction = \"NEUTRAL\"", calculate)
 
     def test_usa_regular_ema_uses_same_date_premarket_history(self):
