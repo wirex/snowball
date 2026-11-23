@@ -20972,6 +20972,8 @@ def data_thread():
                         if _ema_risk_exit_new_event:
                             if _ema_1m_risk_new_event:
                                 _ema_1m_risk_event_handled[mode] = _ema_1m_risk_event_key
+                                # Consume the cached one-shot pulse; the pending record now owns retries.
+                                quant_result["EMA_1M_COUNTERTREND_EXIT_TRIGGERED"] = False
                             _risk_exit_source = (
                                 "EMA_1M_COUNTERTREND"
                                 if _ema_1m_risk_new_event else "5M_BOS"
@@ -21123,6 +21125,7 @@ def data_thread():
                                 if _bos_exit_submit_ok:
                                     _bos_exit_pending_map.pop(mode, None)
                                     quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = False
+                                    quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = False
                                     log_to_file(
                                         f"✅ [RISK EXIT PENDING CLEARED] {mode} "
                                         f"| attempts={_bos_exit_pending['attempts']} "
