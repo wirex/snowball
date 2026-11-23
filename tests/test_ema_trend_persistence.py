@@ -2,7 +2,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from ema_primary_bos_manager import classify_ema_trend_persistence
+from ema_primary_bos_manager import classify_ema_direction_alignment, classify_ema_trend_persistence
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,8 +149,54 @@ class EMATrendPersistenceTests(unittest.TestCase):
         self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"', calculate)
         self.assertIn("angle_degrees=entry_angle_degrees", calculate)
+        self.assertIn("classify_ema_direction_alignment(", calculate)
+        self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
+        self.assertIn("_ema_1m_direction_aligned", calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE"', execute)
         self.assertIn("not exit_only", execute)
+        self.assertIn('get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"', execute)
+        self.assertIn('get("EMA20_1M_DIRECTION") or "NEUTRAL"', execute)
+
+
+
+    def test_5m_bearish_and_1m_neutral_is_neutral_entry_wait(self):
+        result = classify_ema_direction_alignment(
+            primary_direction="BEARISH",
+            entry_direction="NEUTRAL",
+            primary_ready=True,
+            entry_ready=True,
+        )
+        self.assertEqual(result, "NEUTRAL")
+
+    def test_5m_bearish_and_1m_bullish_is_countertrend_entry_block(self):
+        result = classify_ema_direction_alignment(
+            primary_direction="BEARISH",
+            entry_direction="BULLISH",
+            primary_ready=True,
+            entry_ready=True,
+        )
+        self.assertEqual(result, "COUNTERTREND")
+
+    def test_5m_and_1m_matching_directions_are_aligned(self):
+        self.assertEqual(
+            classify_ema_direction_alignment("BEARISH", "BEARISH"),
+            "ALIGNED",
+        )
+        self.assertEqual(
+            classify_ema_direction_alignment("BULLISH", "BULLISH"),
+            "ALIGNED",
+        )
+
+    def test_missing_5m_or_1m_data_blocks_entry_alignment(self):
+        self.assertEqual(
+            classify_ema_direction_alignment("BEARISH", "BEARISH", entry_ready=False),
+            "DATA_WAIT",
+        )
+        self.assertEqual(
+            classify_ema_direction_alignment("NEUTRAL", "BULLISH", primary_ready=True),
+            "DATA_WAIT",
+        )
+
 
 
 if __name__ == "__main__":
