@@ -22021,7 +22021,7 @@ def data_thread():
                 quant_result["EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"] = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
-                    f"REVERSAL_WATCH({_reversal_watch_direction}) — "
+                    f"REVERSAL_WATCH({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}) — "
                     f"{quant_result.get('EMA_REVERSAL_WATCH_REASON') or '5분봉 확정 대기'}"
                 )
 
@@ -22054,16 +22054,16 @@ def data_thread():
                     if _watch_1m_angle is not None else "미확인"
                 )
                 _watch_message = (
-                    f"⚠️ [REVERSAL WATCH — {mode}]\\n"
-                    f"• 5분 주 추세: {_watch_primary_label} (각도 {_watch_5m_angle_text})\\n"
-                    f"• 1분 반전 후보: {_watch_candidate_label} (각도 {_watch_1m_angle_text})\\n"
-                    f"• 완료봉 EMA20 정렬: {int(quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0) or 0)}/2\\n"
+                    f"⚠️ [REVERSAL WATCH — {mode}]\n"
+                    f"• 5분 주 추세: {_watch_primary_label} (각도 {_watch_5m_angle_text})\n"
+                    f"• 1분 반전 후보: {_watch_candidate_label} (각도 {_watch_1m_angle_text})\n"
+                    f"• 완료봉 EMA20 정렬: {int(quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0) or 0)}/2\n"
                     f"• 각도 개선: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_ANGLE_IMPROVING') else '아니오'}"
-                    f" | 구조 확인: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED') else '아니오'}\\n"
-                    "• 판단: 5분 주 추세는 아직 변경하지 않으며 신규진입은 차단합니다.\\n"
+                    f" | 구조 확인: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED') else '아니오'}\n"
+                    "• 판단: 5분 주 추세는 아직 변경하지 않으며 신규진입은 차단합니다.\n"
                     "• 정식 방향 전환은 5분 EMA20 완료봉 2회 확인 후 반영합니다."
                 )
-                log_to_file(_watch_message.replace("\\n", " | "))
+                log_to_file(_watch_message.replace("\n", " | "))
                 try:
                     send_telegram_message(_watch_message)
                 except Exception as _watch_telegram_error:
@@ -22085,12 +22085,12 @@ def data_thread():
                     else "🟡 NEUTRAL"
                 )
                 _watch_clear_message = (
-                    f"✅ [REVERSAL WATCH CLEARED — {mode}]\\n"
-                    f"• 기존 5분 주 추세: {_watch_primary_label}\\n"
-                    f"• 해제 사유: {quant_result.get('EMA_REVERSAL_WATCH_REASON') or '1분 EMA20 방향 복귀'}\\n"
+                    f"✅ [REVERSAL WATCH CLEARED — {mode}]\n"
+                    f"• 기존 5분 주 추세: {_watch_primary_label}\n"
+                    f"• 해제 사유: {quant_result.get('EMA_REVERSAL_WATCH_REASON') or '1분 EMA20 방향 복귀'}\n"
                     "• 신규진입은 기존 5분·1분 추세 지속성 조건을 다시 통과해야 합니다."
                 )
-                log_to_file(_watch_clear_message.replace("\\n", " | "))
+                log_to_file(_watch_clear_message.replace("\n", " | "))
                 try:
                     send_telegram_message(_watch_clear_message)
                 except Exception as _watch_clear_telegram_error:
