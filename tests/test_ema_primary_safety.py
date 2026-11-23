@@ -64,6 +64,26 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("EMA_TREND_PERSISTENCE", execute)
         self.assertIn("not exit_only", execute)
 
+
+    def test_new_entries_require_1m_ema_direction_to_align_with_5m_primary(self):
+        calculate = self.functions["_calculate_session_ema_direction"]
+        self.assertIn("classify_ema_direction_alignment(", calculate)
+        self.assertIn('entry_raw_direction == direction', calculate)
+        self.assertIn('_ema_direction_alignment == "ALIGNED"', calculate)
+        self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
+        self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT_REASON": _ema_direction_alignment_reason', calculate)
+
+        execute = self.functions["execute_decision"]
+        self.assertIn('get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"', execute)
+        self.assertIn('get("EMA20_1M_DIRECTION") or "NEUTRAL"', execute)
+        self.assertIn("if exit_only:", execute)
+        self.assertIn("MANUAL_PROTECTED_TICKERS", execute)
+
+        data_thread = self.functions["data_thread"]
+        self.assertIn('get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"', data_thread)
+        self.assertIn("1분 반대추세 경계 — 신규진입 차단", data_thread)
+
+
     def test_bos_choch_manager_is_exit_only_and_never_selects_opposite_side(self):
         actions = self.helper_functions["resolve_ema_primary_bos_actions"]
         self.assertIn("countertrend_structure_observation", actions)

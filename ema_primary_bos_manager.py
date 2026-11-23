@@ -121,6 +121,28 @@ def classify_ema20_angle_direction(
         return "NEUTRAL"
 
 
+def classify_ema_direction_alignment(
+    primary_direction: object,
+    entry_direction: object,
+    primary_ready: bool = True,
+    entry_ready: bool = True,
+) -> str:
+    """Classify whether the 1m entry direction agrees with the 5m primary trend.
+
+    The 5m direction remains authoritative. A neutral or countertrend 1m
+    reading blocks new entries but never changes the published 5m direction.
+    """
+    if not bool(primary_ready) or not bool(entry_ready):
+        return "DATA_WAIT"
+    primary = _direction(primary_direction)
+    entry = _direction(entry_direction)
+    if primary not in _DIRECTIONS:
+        return "DATA_WAIT"
+    if entry == "NEUTRAL":
+        return "NEUTRAL"
+    return "ALIGNED" if entry == primary else "COUNTERTREND"
+
+
 def update_ema_direction_confirmation(
     state: object,
     candidate_direction: object,
@@ -1077,9 +1099,46 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         or ""
     ).upper().strip()
 
-    # Normal notifications expose only the three-state direction.
+    # SESSION_EMA alerts keep the authoritative 5m trend separate from
+    # the 1m entry direction, so a countertrend/neutral 1m reading cannot be
+    # mistaken for an actionable SOXL/SOXS entry.
     if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):
-        lines.append(f"• 최종 방향: {direction}")
+        lines.append(f"• 최종 방향(5분 주추세): {direction}")
+        one_minute_direction = str(
+            result.get("EMA20_1M_DIRECTION") or "NEUTRAL"
+        ).upper().strip()
+        alignment = str(
+            result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"
+        ).upper().strip()
+        five_angle = _number("EMA20_5M_ANGLE_DEG")
+        one_angle = _number("EMA20_1M_ANGLE_DEG")
+        five_angle_text = "미확인" if five_angle is None else f"{five_angle:+.2f}°"
+        one_angle_text = "미확인" if one_angle is None else f"{one_angle:+.2f}°"
+        lines.append(
+            f"• 5분 주추세: {direction} ({five_angle_text})"
+            f" | 1분 진입방향: {one_minute_direction} ({one_angle_text})"
+        )
+        if alignment == "ALIGNED":
+            if bool(result.get("EMA_TREND_PERSISTENCE_ENTRY_ALLOWED", False)):
+                lines.append("• 신규진입: 허용 조건 확인")
+            else:
+                wait_reason = str(
+                    result.get("MAJOR_SWING_ENTRY_FILTER_REASON")
+                    or result.get("EMA_TREND_PERSISTENCE_REASON")
+                    or "가격·구조 지속성 확인 대기"
+                )
+                lines.append(f"• 신규진입: 대기 — {wait_reason}")
+        elif alignment == "NEUTRAL":
+            lines.append(
+                "• 신규진입: 차단 — 1분 EMA20 중립, 반등/조정 관찰"
+            )
+        elif alignment == "COUNTERTREND":
+            lines.append(
+                f"• 신규진입: 차단 — 1분 {one_minute_direction} 반대추세, "
+                "5분 주추세 전환 여부 관찰"
+            )
+        else:
+            lines.append("• 신규진입: 차단 — 1분/5분 추세 데이터 확인 대기")
         return lines
 
     if status_only:

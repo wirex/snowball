@@ -32,11 +32,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.23.05")
-        self.assertIn("# Version: 11.23.05", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.23.06")
+        self.assertIn("# Version: 11.23.06", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.23.05", self.readme)
-        self.assertIn("11.23.05", self.readme)
+        self.assertIn("Current production direction engine — 11.23.06", self.readme)
+        self.assertIn("11.23.06", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -163,18 +163,19 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('return "BEARISH"', classifier)
         self.assertIn('return "NEUTRAL"', classifier)
 
-    def test_normal_telegram_evidence_contains_only_one_of_three_directions(self):
+    def test_session_telegram_evidence_separates_5m_trend_from_1m_entry_direction(self):
         evidence = self.helper_functions["build_ema_telegram_evidence"]
         self.assertIn('if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):', evidence)
-        self.assertIn('lines.append(f"• 최종 방향: {direction}")', evidence)
         session_branch = evidence[
             evidence.index('if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):'):
             evidence.index("    if status_only:")
         ]
+        self.assertIn("최종 방향(5분 주추세)", session_branch)
+        self.assertIn("1분 진입방향", session_branch)
+        self.assertIn("EMA_TREND_DIRECTION_ALIGNMENT", session_branch)
+        self.assertIn("신규진입: 차단", session_branch)
         self.assertNotIn("BOS", session_branch)
         self.assertNotIn("CHoCH", session_branch)
-        self.assertNotIn("각도:", session_branch)
-        self.assertNotIn("확인 상태", session_branch)
 
     def test_five_minute_bos_is_not_an_ema_direction_confirmation(self):
         calculate = self.functions["_calculate_session_ema_direction"]
