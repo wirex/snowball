@@ -178,8 +178,8 @@ class EMACountertrendRiskExitTests(unittest.TestCase):
             )
 
         combined_literals = "".join(literal_parts)
-        self.assertIn("\\n", combined_literals)
-        self.assertNotIn("\\\\n", combined_literals)
+        self.assertIn("\n", combined_literals)
+        self.assertNotIn("\\n", combined_literals)
 
 
 if __name__ == "__main__":
