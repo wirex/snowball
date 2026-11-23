@@ -2,9 +2,9 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.23.05
+## Current production direction engine — 11.23.06
 
-SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** Completed 1-minute EMA20 times new entries in that direction. As a separate safety rule, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
+SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** A new position is permitted only when the threshold-classified completed 1-minute EMA20 direction (strictly above +2.5° for BULLISH, strictly below -2.5° for BEARISH; otherwise NEUTRAL) agrees with that 5-minute direction. A neutral or countertrend 1-minute reading blocks new entries without changing the published 5-minute trend. Even when both directions agree, the existing two-close price alignment and higher-low/lower-high or aligned-BOS persistence evidence are still required. Separately, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
 
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
@@ -16,6 +16,18 @@ SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the s
 
 The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
+## 5m trend / 1m entry alignment — 11.23.06
+
+| 5-minute primary trend | 1-minute EMA20 direction | New-entry treatment |
+|---|---|---|
+| BEARISH | BEARISH | Direction aligned; SOXS entry may proceed only after the existing price/structure persistence checks pass |
+| BEARISH | NEUTRAL | Keep BEARISH as the 5m trend, observe a possible rebound, and block new SOXS entries |
+| BEARISH | BULLISH | Countertrend warning; keep BEARISH as the 5m trend and block new SOXS entries while watching for a genuine trend change |
+| BULLISH | BULLISH | Direction aligned; SOXL entry may proceed only after the existing price/structure persistence checks pass |
+| BULLISH | NEUTRAL | Keep BULLISH as the 5m trend, observe a possible pullback, and block new SOXL entries |
+| BULLISH | BEARISH | Countertrend warning; keep BULLISH as the 5m trend and block new SOXL entries while watching for a genuine trend change |
+
+The Telegram [매매] notice now labels the 5m primary trend and 1m entry direction separately and states why a new entry is waiting/blocked. The execute_decision path repeats the alignment requirement as a defensive order gate. Existing sell/stop/risk-only paths, manual-protection exclusions, and the opposite-ETF no-buy rule remain independent.
 ## Runtime polling
 
 - USA live price and risk monitoring continues on the existing 2-second loop.
