@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.07
+# Version: 11.23.08
+# 11.23.08: Suppress cached one-shot reversal-watch and countertrend-exit pulses; keep the latched watch and entry block active.
 # 11.23.07: Add latched 1m countertrend REVERSAL_WATCH; block new entries until 5m confirmation or 1m realignment.
 # Version: 11.23.06
 # 11.23.06: Require 1m EMA20 direction to align with 5m primary trend before new entries; report trend and entry direction separately.
@@ -502,7 +503,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.07"
+VERSION = "11.23.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -19300,6 +19301,9 @@ def data_thread():
                     "SWING_BOS_5M_NEW_EVENT",
                     "SWING_BOS_5M_DIRECTION_EVENT",
                     "SWING_BOS_5M_PRICE_ACTION_OVERRIDE",
+                    "EMA_REVERSAL_WATCH_TRIGGERED_NOW",
+                    "EMA_REVERSAL_WATCH_CLEARED_NOW",
+                    "EMA_1M_COUNTERTREND_EXIT_TRIGGERED",
                 ):
                     quant_result[_pulse_key] = False
                 quant_result["QUANT_REUSED_COMPLETED_BAR_CACHE"] = True
