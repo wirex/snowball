@@ -1,3 +1,4 @@
+import ast
 import unittest
 from pathlib import Path
 
@@ -146,11 +147,39 @@ class EMACountertrendRiskExitTests(unittest.TestCase):
 
     def test_server_keeps_5m_direction_and_uses_exit_only_order_path(self):
         server = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "11.23.04"', server)
+        self.assertIn('VERSION = "11.23.05"', server)
         self.assertIn("update_ema_countertrend_risk_exit(", server)
         self.assertIn('"EMA_1M_COUNTERTREND_EXIT_TRIGGERED"', server)
         self.assertIn('exit_only=True,', server)
         self.assertIn('"EMA_PRIMARY_BOS_EXIT_ONLY"] = bool(', server)
+
+
+    def test_bos_risk_telegram_notice_uses_real_line_breaks(self):
+        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        tree = ast.parse(server)
+
+        def assignment_value(name):
+            return next(
+                node.value
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name) and target.id == name
+                    for target in node.targets
+                )
+            )
+
+        literal_parts = []
+        for name in ("_risk_detail", "_bos_exit_notice"):
+            literal_parts.extend(
+                node.value
+                for node in ast.walk(assignment_value(name))
+                if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            )
+
+        combined_literals = "".join(literal_parts)
+        self.assertIn("\\n", combined_literals)
+        self.assertNotIn("\\\\n", combined_literals)
 
 
 if __name__ == "__main__":
