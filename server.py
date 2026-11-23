@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.05
+# Version: 11.23.06
+# 11.23.06: Require 1m EMA20 direction to align with 5m primary trend before new entries; report trend and entry direction separately.
 # 11.23.05: Add confirmed 1m EMA20 countertrend risk-only exits; retain 5m direction and prohibit reverse-side buys.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; no trend/entry decision changes.
 # 11.23.02: Seed USA DAY 5m EMA warm-up with archived prior DAY completed minutes; archive live KIS completed minutes.
@@ -499,7 +500,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.05"
+VERSION = "11.23.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -608,7 +609,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_countertrend_risk_exit
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_countertrend_risk_exit
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10081,8 +10082,63 @@ def _calculate_session_ema_direction(
         aligned_bos=_aligned_bos,
         minimum_confirmed_angle_degrees=2.5,
     )
+    # The final 5m EMA owns direction; the threshold-classified 1m EMA must
+    # agree before a new position can be opened. A neutral/contrary 1m signal
+    # is an entry warning only and never flips the published 5m direction.
+    _ema_direction_alignment = classify_ema_direction_alignment(
+        direction,
+        entry_raw_direction,
+        primary_ready=bool(data_ready and direction in ("BULLISH", "BEARISH")),
+        entry_ready=entry_data_ready,
+    )
+    _ema_1m_direction_aligned = bool(
+        _ema_direction_alignment == "ALIGNED"
+        and entry_raw_direction == direction
+    )
+    if not data_ready or direction not in ("BULLISH", "BEARISH"):
+        _ema_direction_alignment_reason = (
+            f"5분 주추세 미확정 ({direction}) — 신규진입 대기"
+        )
+    elif not entry_data_ready:
+        _ema_direction_alignment_reason = (
+            f"1분 EMA20 데이터 대기 — {entry_warmup_reason or '완료봉 확인 필요'}"
+        )
+    elif _ema_direction_alignment == "NEUTRAL":
+        _ema_direction_alignment_reason = (
+            f"5분 주추세 {direction}, 1분 EMA20 중립 "
+            f"({float(entry_angle_degrees):+.2f}°) — 반등/조정 관찰, 신규진입 대기"
+        )
+    elif _ema_direction_alignment == "COUNTERTREND":
+        _ema_direction_alignment_reason = (
+            f"5분 주추세 {direction}와 1분 진입방향 {entry_raw_direction} 반대 "
+            f"({float(entry_angle_degrees):+.2f}°) — 추세 전환 경계, 신규진입 차단"
+        )
+    elif not persistence.get("entry_allowed", False):
+        _ema_direction_alignment_reason = (
+            f"5분·1분 방향은 {direction} 일치 — "
+            f"{persistence.get('reason') or '완료봉 가격·구조 지속성 확인 대기'}"
+        )
+    else:
+        _ema_direction_alignment_reason = (
+            f"5분 주추세와 1분 진입방향 {direction} 일치 및 진입 지속성 확인"
+        )
     _persistence_entry_allowed = bool(
-        data_ready and entry_data_ready and persistence.get("entry_allowed", False)
+        data_ready
+        and direction in ("BULLISH", "BEARISH")
+        and entry_data_ready
+        and _ema_1m_direction_aligned
+        and persistence.get("entry_allowed", False)
+    )
+    _entry_filter_reason = (
+        f"{algorithm_name}_CONFIRMED"
+        if _persistence_entry_allowed
+        else (
+            str(warmup_reason or "5분 주추세 데이터 준비 중")
+            if not data_ready else
+            str(entry_warmup_reason or "1분 진입 데이터 준비 중")
+            if not entry_data_ready else
+            _ema_direction_alignment_reason
+        )
     )
 
     # Strong opposite 1m EMA is a risk-only exit signal. It does not own the
@@ -10168,6 +10224,10 @@ def _calculate_session_ema_direction(
         "EMA20_1M_SLOPE_PCT": entry_slope_pct,
         "EMA20_1M_DIRECTION": entry_raw_direction,
         "EMA20_1M_BAR_KEY": entry_bar_key,
+        "EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment,
+        "EMA_TREND_DIRECTION_ALIGNMENT_REASON": _ema_direction_alignment_reason,
+        "EMA_TREND_1M_DIRECTION_ALIGNED": _ema_1m_direction_aligned,
+        "EMA_TREND_1M_ENTRY_ALLOWED": _persistence_entry_allowed,
         "EMA20_1M_COMPLETED_BARS": int(len(entry_close_series)) if entry_close_series is not None else 0,
         "EMA20_1M_LOOKBACK_BARS": entry_lookback_bars,
         "EMA20_1M_WARMUP_REASON": entry_warmup_reason,
@@ -10259,16 +10319,7 @@ def _calculate_session_ema_direction(
         ),
         "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
         "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
-        "MAJOR_SWING_ENTRY_FILTER_REASON": (
-            f"{algorithm_name}_CONFIRMED"
-            if _persistence_entry_allowed
-            else (
-                f"1분 진입 타이밍 {persistence.get('status')}: {persistence.get('reason')}"
-                + (f" | {entry_warmup_reason}" if not entry_data_ready else "")
-            )
-            if data_ready and direction in ("BULLISH", "BEARISH")
-            else warmup_reason or "ANGLE_NEUTRAL"
-        ),
+        "MAJOR_SWING_ENTRY_FILTER_REASON": _entry_filter_reason,
         "REASON": reason,
     }
 
@@ -12340,12 +12391,14 @@ def execute_decision(
         _persistence_allowed = bool(
             _persistence_status == "CONFIRMED"
             and _persistence_candidate == entry_signal
+            and str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip() == "ALIGNED"
+            and str(quant_result.get("EMA20_1M_DIRECTION") or "NEUTRAL").upper().strip() == entry_signal
             and quant_result.get("EMA_TREND_PERSISTENCE_ENTRY_ALLOWED", False)
         )
         if not _persistence_allowed:
             entry_filter_allowed = False
             quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-            _persistence_reason = str(quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "추세 지속성 확인 대기")
+            _persistence_reason = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT_REASON") or quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "추세 지속성 확인 대기")
             quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                 f"추세 지속성 {_persistence_status} (후보={_persistence_candidate}, 진입={entry_signal}) | {_persistence_reason}"
             )
@@ -21898,13 +21951,15 @@ def data_thread():
                 _persistence_allowed = bool(
                     _persistence_status == "CONFIRMED"
                     and _persistence_candidate_direction == new_signal
+                    and str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip() == "ALIGNED"
+                    and str(quant_result.get("EMA20_1M_DIRECTION") or "NEUTRAL").upper().strip() == new_signal
                     and quant_result.get("EMA_TREND_PERSISTENCE_ENTRY_ALLOWED", False)
                 )
                 entry_filter_allowed = bool(entry_filter_allowed and _persistence_allowed)
                 quant_result["EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"] = _persistence_allowed
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False) and _persistence_allowed)
                 if not _persistence_allowed:
-                    _persistence_reason = str(quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "상승/하락 지속성 근거 부족")
+                    _persistence_reason = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT_REASON") or quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "상승/하락 지속성 근거 부족")
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                         f"추세 지속성 {_persistence_status} (후보={_persistence_candidate_direction}, 확정={new_signal}) | {_persistence_reason}"
                     )
@@ -22103,7 +22158,9 @@ def data_thread():
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
                         f"• 최종 방향: {new_signal}\n"
                         f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
-                        f"| 후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
+                        f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
+                        f"| 5분/1분 정렬={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
+                        f"| 초기후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
                         f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
                         f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
                         f"| {quant_result.get('EMA_TREND_PERSISTENCE_REASON', '')}"
@@ -23074,7 +23131,19 @@ def data_thread():
                     if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
                         target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
                     elif mode in ("KOR", "USA") and not entry_filter_allowed:
-                        target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
+                        _alignment_status = str(
+                            quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or ""
+                        ).upper().strip()
+                        if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)) and _alignment_status == "NEUTRAL":
+                            target_word = "5분 주추세 유지 / 1분 중립 — 신규진입 대기"
+                        elif bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)) and _alignment_status == "COUNTERTREND":
+                            target_word = "1분 반대추세 경계 — 신규진입 차단"
+                        elif bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)) and _alignment_status == "ALIGNED":
+                            target_word = "5분·1분 방향 일치 / 가격·구조 확인 대기"
+                        elif bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)):
+                            target_word = "추세 데이터 확인 대기 — 신규진입 차단"
+                        else:
+                            target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
                     else:
                         target_word = (
                             "레버리지 매수 타이밍"
