@@ -115,6 +115,19 @@ class EMAReversalWatchTests(unittest.TestCase):
         self.assertFalse(next_session["active"])
         self.assertFalse(next_session["triggered_now"])
 
+    def test_reversal_watch_telegram_uses_real_newlines(self):
+        source = SERVER.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+
+        literals = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if "REVERSAL WATCH" in node.value or "5분 주 추세는 아직 변경하지 않으며" in node.value:
+                    literals.append(node.value)
+        combined = "".join(literals)
+        self.assertIn("\n", combined)
+        self.assertNotIn("\\n", combined)
+
     def test_server_keeps_watch_separate_and_blocks_entries_but_not_exit_only(self):
         source = SERVER.read_text(encoding="utf-8")
         ast.parse(source)
