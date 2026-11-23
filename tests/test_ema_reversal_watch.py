@@ -145,5 +145,30 @@ class EMAReversalWatchTests(unittest.TestCase):
         self.assertIn("EMA_REVERSAL_WATCH_TRIGGERED_NOW", source)
 
 
+    def test_cached_quant_results_clear_one_shot_watch_and_risk_exit_pulses(self):
+        source = SERVER.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        data_thread = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "data_thread"
+        )
+        pulse_loop = next(
+            node for node in ast.walk(data_thread)
+            if isinstance(node, ast.For)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "_pulse_key"
+            and isinstance(node.iter, (ast.Tuple, ast.List))
+        )
+        pulse_keys = {
+            item.value for item in pulse_loop.iter.elts
+            if isinstance(item, ast.Constant) and isinstance(item.value, str)
+        }
+        self.assertIn("EMA_REVERSAL_WATCH_TRIGGERED_NOW", pulse_keys)
+        self.assertIn("EMA_REVERSAL_WATCH_CLEARED_NOW", pulse_keys)
+        self.assertIn("EMA_1M_COUNTERTREND_EXIT_TRIGGERED", pulse_keys)
+        # Persistent watch state must survive cache reuse; only event pulses reset.
+        self.assertNotIn("EMA_REVERSAL_WATCH_ACTIVE", pulse_keys)
+
+
 if __name__ == "__main__":
     unittest.main()
