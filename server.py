@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.01
+# Version: 11.23.02
+# 11.23.02: Seed USA DAY 5m EMA warm-up with archived prior DAY completed minutes; archive live KIS completed minutes.
 # 11.23.01: Fix undefined EMA persistence previous-angle result fields by returning the initialized 1m EMA angle history.
 # 11.21.08: Remove legacy USA re-flip delay and long-loss/momentum switch blocker; retain whipsaw and emergency protections.
 # Version: 11.21.07
@@ -495,7 +496,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.23.01"
+VERSION = "11.23.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6434,6 +6435,142 @@ def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, m
         return []
 
 
+def _load_usa_prior_session_ema_bars_from_archive(
+    ticker, session="DAY", current_session_date=None, max_rows=500
+):
+    """Load only prior completed minutes from the same USA session for EMA warm-up."""
+    try:
+        ticker = str(ticker or "").upper().strip()
+        session = str(session or "").upper().strip()
+        session_alias = {
+            "PREMARKET": "PRE",
+            "REGULAR": "REG",
+        }.get(session, session)
+        if ticker not in (USA_LEV, USA_INV):
+            return []
+        if session_alias not in ("DAY", "PRE", "REG", "AFTER"):
+            return []
+
+        current_session_date = re.sub(
+            r"[^0-9]", "", str(current_session_date or "")
+        )[:8]
+        try:
+            max_rows = max(125, min(1000, int(max_rows or 500)))
+        except (TypeError, ValueError, OverflowError):
+            max_rows = 500
+
+        if not os.path.isdir(LOG_DIR):
+            return []
+
+        archive_names = sorted(
+            name for name in os.listdir(LOG_DIR)
+            if name.startswith("usa_session_bars_")
+            and name.endswith(".jsonl")
+        )[-14:]
+        now_kst = _as_kst_datetime().replace(second=0, microsecond=0)
+        kst_tz = ZoneInfo("Asia/Seoul")
+        ny_tz = ZoneInfo("America/New_York")
+        recovered = {}
+
+        for name in archive_names:
+            path = os.path.join(LOG_DIR, name)
+            try:
+                with open(path, "r", encoding="utf-8") as archive:
+                    for line in archive:
+                        try:
+                            record = json.loads(line)
+                            if not isinstance(record, dict):
+                                continue
+                            if str(record.get("ticker") or "").upper().strip() != ticker:
+                                continue
+
+                            record_session = str(
+                                record.get("session") or ""
+                            ).upper().strip()
+                            record_session = {
+                                "PREMARKET": "PRE",
+                                "REGULAR": "REG",
+                            }.get(record_session, record_session)
+                            if record_session != session_alias:
+                                continue
+
+                            minute_key = str(record.get("minute_key") or "").strip()
+                            if not re.fullmatch(r"\d{12}", minute_key):
+                                continue
+
+                            stamp_kst = None
+                            raw_stamp = str(record.get("ts_kst") or "").strip()
+                            if raw_stamp:
+                                try:
+                                    parsed_stamp = datetime.fromisoformat(raw_stamp)
+                                    if parsed_stamp.tzinfo is None:
+                                        parsed_stamp = parsed_stamp.replace(tzinfo=kst_tz)
+                                    stamp_kst = parsed_stamp.astimezone(kst_tz)
+                                except (TypeError, ValueError, OverflowError):
+                                    stamp_kst = None
+                            if stamp_kst is None:
+                                stamp_kst = minute_key_to_kst(
+                                    minute_key, "America/New_York"
+                                )
+                                if stamp_kst is not None:
+                                    stamp_kst = _as_kst_datetime(stamp_kst)
+
+                            if stamp_kst is None or stamp_kst >= now_kst:
+                                continue
+
+                            record_session_date = re.sub(
+                                r"[^0-9]",
+                                "",
+                                str(record.get("session_date") or ""),
+                            )[:8]
+                            if not record_session_date:
+                                record_session_date = str(
+                                    _usa_trade_date_for_session(
+                                        stamp_kst, session_alias
+                                    ) or ""
+                                ).replace("-", "")
+                            # Never feed current-session rows from the archive back
+                            # into the warm-up set; current KIS rows are supplied live.
+                            if (
+                                current_session_date
+                                and record_session_date >= current_session_date
+                            ):
+                                continue
+
+                            close = _usa_archive_number(record.get("close"))
+                            if close is None or close <= 0:
+                                continue
+
+                            timestamp_key = stamp_kst.isoformat()
+                            stamp_ny = stamp_kst.astimezone(ny_tz).replace(tzinfo=None)
+                            recovered[timestamp_key] = {
+                                "_ts": stamp_ny,
+                                "close": float(close),
+                                "_session": session_alias,
+                                "_session_date": record_session_date,
+                            }
+                        except Exception:
+                            continue
+            except Exception as archive_exc:
+                log_event_keepalive(
+                    "USA_DAY_EMA_ARCHIVE_READ_ERROR",
+                    f"⚠️ [USA EMA CONTEXT] 아카이브 읽기 실패 {name}: "
+                    f"{type(archive_exc).__name__}: {archive_exc}",
+                    interval_sec=300,
+                )
+
+        rows = [recovered[key] for key in sorted(recovered)]
+        return rows[-max_rows:]
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_DAY_EMA_ARCHIVE_LOAD_ERROR",
+            f"⚠️ [USA EMA CONTEXT] 과거 세션 EMA 데이터 복구 실패: "
+            f"{type(exc).__name__}: {exc}",
+            interval_sec=300,
+        )
+        return []
+
+
 def collect_usa_session_history(force=False):
     """Sample both leveraged ETFs at least once per minute in DAY/PREMARKET/REGULAR/AFTER sessions."""
     try:
@@ -7888,6 +8025,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         out = cached["frame"].copy()
         out.attrs["bar_timezone"] = bar_timezone
         out.attrs["kis_source"] = True
+        out.attrs["ticker"] = ticker
         return out
 
     headers = build_headers("HHDFS76950200")
@@ -7999,8 +8137,66 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
 
         for column in ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_prpr", "open", "high", "low", "close", "volume"):
             fresh[column] = pd.to_numeric(fresh[column], errors="coerce")
+
+        # Attach the USA market-cycle date to each exchange-timestamped KIS minute.
+        # Completed rows are archived once so the next DAY session can seed EMA20.
+        archive_session = {
+            "PREMARKET": "PRE",
+            "REGULAR": "REG",
+        }.get(session, session)
+        fresh["session_date"] = ""
+        now_kst_floor = _as_kst_datetime().replace(second=0, microsecond=0)
+        for row_index, row in fresh.iterrows():
+            try:
+                minute_key = str(row.get("minute_key") or "").strip()
+                if not re.fullmatch(r"\d{12}", minute_key):
+                    continue
+                bar_kst = minute_key_to_kst(minute_key, bar_timezone)
+                if bar_kst is None:
+                    continue
+                bar_kst = _as_kst_datetime(bar_kst)
+                bar_session_date = str(
+                    _usa_trade_date_for_session(bar_kst, archive_session) or ""
+                ).replace("-", "")
+                fresh.at[row_index, "session_date"] = bar_session_date
+
+                # Exclude the current forming minute; only finalized KIS bars
+                # are eligible for persistent EMA context.
+                if (
+                    archive_session not in ("DAY", "PRE", "REG", "AFTER")
+                    or bar_kst >= now_kst_floor
+                ):
+                    continue
+
+                bar_ny = datetime.strptime(
+                    minute_key, "%Y%m%d%H%M"
+                ).replace(tzinfo=ZoneInfo(bar_timezone))
+                _archive_usa_session_bar(
+                    ticker,
+                    {
+                        "minute_key": minute_key,
+                        "session": archive_session,
+                        "session_date": bar_session_date,
+                        "ts_kst": bar_kst.isoformat(timespec="seconds"),
+                        "ts_ny": bar_ny.isoformat(timespec="seconds"),
+                        "stck_oprc": row.get("stck_oprc"),
+                        "stck_hgpr": row.get("stck_hgpr"),
+                        "stck_lwpr": row.get("stck_lwpr"),
+                        "stck_prpr": row.get("stck_prpr"),
+                        "volume": row.get("volume"),
+                    },
+                )
+            except Exception as archive_exc:
+                log_event_keepalive(
+                    f"USA_KIS_MINUTE_ARCHIVE_{ticker}",
+                    f"⚠️ [USA KIS ARCHIVE] {ticker} 분봉 저장 실패: "
+                    f"{type(archive_exc).__name__}: {archive_exc}",
+                    interval_sec=300,
+                )
+
         fresh.attrs["bar_timezone"] = bar_timezone
         fresh.attrs["kis_source"] = True
+        fresh.attrs["ticker"] = ticker
         cache[cache_key] = {"fetched_at": now_ts, "frame": fresh.copy()}
         log_event_keepalive(
             f"USA_KIS_MINUTE_SOURCE_{ticker}",
@@ -9261,6 +9457,8 @@ def _calculate_session_ema_direction(
     warmup_reason = ""
     raw_minute_count = 0
     work = None
+    trend_work = None
+    current_completed_bar_keys = set()
     entry_close_series = None
     entry_ema_series = None
     entry_angle_degrees = None
@@ -9342,6 +9540,14 @@ def _calculate_session_ema_direction(
             work["_session_date"] = ""
         work = work.dropna(subset=["_ts", "close"])
         work = work.loc[work["close"].gt(0)].copy()
+        if mode == "USA" and session == "DAY":
+            _current_day_session_date = re.sub(
+                r"[^0-9]", "", str(session_date or "")
+            )[:8]
+            if _current_day_session_date:
+                # These rows came from the live BAA DAY request. Keep them separate
+                # from prior-day archive rows when confirming a fresh 5m candle.
+                work["_session_date"] = _current_day_session_date
 
         # Isolate the active session and trading date before resampling.
         if mode == "USA":
@@ -9434,17 +9640,64 @@ def _calculate_session_ema_direction(
             .drop_duplicates(subset=["_ts"], keep="last")
             .reset_index(drop=True)
         )
-        raw_minute_count = int(len(work))
-        if work.empty:
-            raise ValueError(f"{session} 세션의 완료 1분봉 없음")
+
+        # EMA trend context may include archived completed minutes from the prior
+        # DAY session. Entry timing continues to use only the current session's work.
+        trend_work = work.copy()
+        trend_work["_is_current_session"] = True
+        if mode == "USA" and session == "DAY":
+            _ema_history_ticker = str(
+                (getattr(df, "attrs", {}) or {}).get("ticker")
+                or globals().get("CURRENT_LEV")
+                or USA_LEV
+            ).upper().strip()
+            _prior_day_ema_rows = _load_usa_prior_session_ema_bars_from_archive(
+                _ema_history_ticker,
+                session="DAY",
+                current_session_date=session_date,
+                max_rows=500,
+            )
+            if _prior_day_ema_rows:
+                _prior_day_ema_frame = pd.DataFrame(_prior_day_ema_rows)
+                _prior_day_ema_frame["_is_current_session"] = False
+                trend_work = pd.concat(
+                    [_prior_day_ema_frame, trend_work],
+                    ignore_index=True,
+                )
+                log_event_keepalive(
+                    f"USA_DAY_EMA_CONTEXT_{_ema_history_ticker}",
+                    f"🧩 [USA DAY EMA CONTEXT] {_ema_history_ticker} "
+                    f"| 이전 DAY 완료 1분봉={len(_prior_day_ema_rows)} "
+                    f"| 현재 DAY 1분봉={len(work)} "
+                    f"| EMA 입력 합계={len(trend_work)}",
+                    interval_sec=300,
+                )
+            else:
+                log_event_keepalive(
+                    f"USA_DAY_EMA_CONTEXT_WAIT_{_ema_history_ticker}",
+                    f"⏳ [USA DAY EMA CONTEXT] {_ema_history_ticker} "
+                    f"| 이전 DAY 아카이브 없음/부족 | 현재 DAY 1분봉={len(work)} "
+                    f"| 이번 세션 완료봉을 저장해 다음 DAY부터 재사용",
+                    interval_sec=300,
+                )
+
+        trend_work = (
+            trend_work.sort_values("_ts")
+            .drop_duplicates(subset=["_ts"], keep="last")
+            .reset_index(drop=True)
+        )
+        raw_minute_count = int(len(trend_work))
+        if trend_work.empty:
+            raise ValueError(f"{session} 세션의 EMA 입력 1분봉 없음")
 
         # Aggregate exact consecutive 1-minute observations into the configured session interval.
-        work["_bucket"] = work["_ts"].dt.floor(f"{interval_minutes}min")
-        grouped = work.groupby("_bucket", sort=True).agg(
+        trend_work["_bucket"] = trend_work["_ts"].dt.floor(f"{interval_minutes}min")
+        grouped = trend_work.groupby("_bucket", sort=True).agg(
             close=("close", "last"),
             count=("close", "count"),
             first_ts=("_ts", "min"),
             last_ts=("_ts", "max"),
+            current_count=("_is_current_session", "sum"),
         )
         expected_last = grouped.index + pd.to_timedelta(interval_minutes - 1, unit="min")
         complete_mask = (
@@ -9452,6 +9705,13 @@ def _calculate_session_ema_direction(
             & grouped["first_ts"].eq(grouped.index)
             & grouped["last_ts"].eq(expected_last)
         )
+        current_complete_mask = (
+            complete_mask & grouped["current_count"].eq(interval_minutes)
+        )
+        current_completed_bar_keys = {
+            pd.Timestamp(bucket).strftime("%Y%m%d%H%M")
+            for bucket in grouped.index[current_complete_mask]
+        }
         grouped = grouped.loc[complete_mask]
         if grouped.empty:
             raise ValueError(
@@ -9601,6 +9861,7 @@ def _calculate_session_ema_direction(
     new_bar = bool(
         data_ready
         and bar_key
+        and bar_key in current_completed_bar_keys
         and bar_key != str(confirmation_state.get("last_bar_key") or "")
     )
     confirmation_result = {
