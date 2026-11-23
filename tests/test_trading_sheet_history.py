@@ -130,7 +130,9 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             'if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):',
             self.helper_source,
         )
-        self.assertIn('lines.append(f"• 최종 방향: {direction}")', self.helper_source)
+        self.assertIn('lines.append(f"• 최종 방향(5분 주추세): {direction}")', self.helper_source)
+        self.assertIn("1분 진입방향", self.helper_source)
+        self.assertIn("EMA_TREND_DIRECTION_ALIGNMENT", self.helper_source)
         self.assertNotIn("BOS/CHoCH 위험관리:", self.source)
         self.assertNotIn("구조 상세:", self.source)
 
