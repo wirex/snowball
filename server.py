@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.04
-# 11.23.04: Add confirmed 1m EMA20 countertrend risk-only exits; retain 5m direction and prohibit reverse-side buys.
+# Version: 11.23.05
+# 11.23.05: Add confirmed 1m EMA20 countertrend risk-only exits; retain 5m direction and prohibit reverse-side buys.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; no trend/entry decision changes.
 # 11.23.02: Seed USA DAY 5m EMA warm-up with archived prior DAY completed minutes; archive live KIS completed minutes.
 # 11.23.01: Fix undefined EMA persistence previous-angle result fields by returning the initialized 1m EMA angle history.
@@ -499,7 +499,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.04"
+VERSION = "11.23.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21004,15 +21004,15 @@ def data_thread():
                                     else "5분봉 반대 BOS 위험청산"
                                 )
                                 _risk_detail = (
-                                    f"• 근거: {_risk_exit_reason}\\n"
+                                    f"• 근거: {_risk_exit_reason}\n"
                                     if _risk_exit_reason else ""
                                 )
                                 _bos_exit_notice = (
-                                    f"🛡️ 📌 [{_risk_title}] {mode}\\n"
-                                    f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\\n"
+                                    f"🛡️ 📌 [{_risk_title}] {mode}\n"
+                                    f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                                     f"{_risk_detail}"
-                                    f"• 5분봉 최종 방향({quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']})은 유지합니다.\\n"
-                                    "• 전략 보유분만 전량 매도 요청하며 반대 ETF는 매수하지 않습니다.\\n"
+                                    f"• 5분봉 최종 방향({quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']})은 유지합니다.\n"
+                                    "• 전략 보유분만 전량 매도 요청하며 반대 ETF는 매수하지 않습니다.\n"
                                     "• 수동 보호 종목은 자동청산 대상에서 제외합니다."
                                 )
                                 log_to_file(
