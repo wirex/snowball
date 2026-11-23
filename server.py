@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.23.07
+# 11.23.07: Add latched 1m countertrend REVERSAL_WATCH; block new entries until 5m confirmation or 1m realignment.
 # Version: 11.23.06
 # 11.23.06: Require 1m EMA20 direction to align with 5m primary trend before new entries; report trend and entry direction separately.
 # 11.23.05: Add confirmed 1m EMA20 countertrend risk-only exits; retain 5m direction and prohibit reverse-side buys.
@@ -500,7 +502,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.06"
+VERSION = "11.23.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -609,7 +611,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_countertrend_risk_exit
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10082,6 +10084,32 @@ def _calculate_session_ema_direction(
         aligned_bos=_aligned_bos,
         minimum_confirmed_angle_degrees=2.5,
     )
+    # 11.23.07: Observe a strong opposite 1m reversal separately from the
+    # published 5m trend. This is a watch state, never a direction/ETF selector.
+    _reversal_watch_state_map = LIVE_CONFIG.setdefault(
+        "_EMA_REVERSAL_WATCH_STATE", {}
+    )
+    if not isinstance(_reversal_watch_state_map, dict):
+        _reversal_watch_state_map = {}
+        LIVE_CONFIG["_EMA_REVERSAL_WATCH_STATE"] = _reversal_watch_state_map
+    _reversal_watch = update_ema_reversal_watch(
+        _reversal_watch_state_map.get(mode, {}),
+        primary_direction=direction,
+        candidate_direction=entry_raw_direction,
+        angle_degrees=entry_angle_degrees,
+        angle_improving=bool(persistence.get("angle_improving", False)),
+        price_aligned_bars=entry_price_aligned_bars,
+        structure_confirmed=bool(persistence.get("structure_confirmed", False)),
+        bar_key=entry_bar_key if entry_data_ready else "",
+        context_key=f"{mode}:{session}:{session_date}",
+        threshold_degrees=2.5,
+    )
+    _reversal_watch_state_map[mode] = dict(_reversal_watch.get("state") or {})
+    _reversal_watch_active = bool(_reversal_watch.get("active", False))
+    _reversal_watch_direction = str(
+        _reversal_watch.get("watch_direction") or "NEUTRAL"
+    ).upper().strip()
+    _reversal_watch_reason = str(_reversal_watch.get("reason") or "")
     # The final 5m EMA owns direction; the threshold-classified 1m EMA must
     # agree before a new position can be opened. A neutral/contrary 1m signal
     # is an entry warning only and never flips the published 5m direction.
@@ -10128,6 +10156,7 @@ def _calculate_session_ema_direction(
         and entry_data_ready
         and _ema_1m_direction_aligned
         and persistence.get("entry_allowed", False)
+        and not _reversal_watch_active
     )
     _entry_filter_reason = (
         f"{algorithm_name}_CONFIRMED"
@@ -10140,6 +10169,10 @@ def _calculate_session_ema_direction(
             _ema_direction_alignment_reason
         )
     )
+    if _reversal_watch_active:
+        _entry_filter_reason = (
+            f"REVERSAL_WATCH({_reversal_watch_direction}) — {_reversal_watch_reason}"
+        )
 
     # Strong opposite 1m EMA is a risk-only exit signal. It does not own the
     # published direction and cannot authorize an opposite-side BUY.
@@ -10238,6 +10271,13 @@ def _calculate_session_ema_direction(
         "EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION": str(persistence.get("candidate_direction") or "NEUTRAL"),
         "EMA_TREND_PERSISTENCE_ENTRY_ALLOWED": _persistence_entry_allowed,
         "EMA_TREND_PERSISTENCE_REASON": str(persistence.get("reason") or ""),
+        "EMA_REVERSAL_WATCH_ACTIVE": _reversal_watch_active,
+        "EMA_REVERSAL_WATCH_STATUS": "REVERSAL_WATCH" if _reversal_watch_active else "NONE",
+        "EMA_REVERSAL_WATCH_DIRECTION": _reversal_watch_direction,
+        "EMA_REVERSAL_WATCH_REASON": _reversal_watch_reason,
+        "EMA_REVERSAL_WATCH_TRIGGERED_NOW": bool(_reversal_watch.get("triggered_now", False)),
+        "EMA_REVERSAL_WATCH_CLEARED_NOW": bool(_reversal_watch.get("cleared_now", False)),
+        "EMA_REVERSAL_WATCH_CLEARED_BY_PRIMARY": bool(_reversal_watch.get("cleared_by_primary", False)),
         "EMA_TREND_PERSISTENCE_ANGLE_IMPROVING": bool(persistence.get("angle_improving", False)),
         "EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS": int(persistence.get("price_aligned_bars", 0) or 0),
         "EMA_TREND_PERSISTENCE_PRICE_OPPOSITE_BARS": int(persistence.get("price_opposite_bars", 0) or 0),
@@ -12388,8 +12428,14 @@ def execute_decision(
     ):
         _persistence_status = str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT").upper().strip()
         _persistence_candidate = str(quant_result.get("EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION") or "NEUTRAL").upper().strip()
+        _reversal_watch_active = bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
+        _reversal_watch_reason = str(
+            quant_result.get("EMA_REVERSAL_WATCH_REASON")
+            or "1분 반전 감시 중 — 5분봉 확정 전 신규진입 대기"
+        )
         _persistence_allowed = bool(
-            _persistence_status == "CONFIRMED"
+            not _reversal_watch_active
+            and _persistence_status == "CONFIRMED"
             and _persistence_candidate == entry_signal
             and str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip() == "ALIGNED"
             and str(quant_result.get("EMA20_1M_DIRECTION") or "NEUTRAL").upper().strip() == entry_signal
@@ -12398,7 +12444,11 @@ def execute_decision(
         if not _persistence_allowed:
             entry_filter_allowed = False
             quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-            _persistence_reason = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT_REASON") or quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "추세 지속성 확인 대기")
+            _persistence_reason = (
+                f"REVERSAL_WATCH: {_reversal_watch_reason}"
+                if _reversal_watch_active else
+                str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT_REASON") or quant_result.get("EMA_TREND_PERSISTENCE_REASON") or "추세 지속성 확인 대기")
+            )
             quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                 f"추세 지속성 {_persistence_status} (후보={_persistence_candidate}, 진입={entry_signal}) | {_persistence_reason}"
             )
@@ -21963,6 +22013,92 @@ def data_thread():
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                         f"추세 지속성 {_persistence_status} (후보={_persistence_candidate_direction}, 확정={new_signal}) | {_persistence_reason}"
                     )
+            _reversal_watch_active = bool(
+                quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)
+            )
+            if _reversal_watch_active:
+                entry_filter_allowed = False
+                quant_result["EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"] = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                    f"REVERSAL_WATCH({_reversal_watch_direction}) — "
+                    f"{quant_result.get('EMA_REVERSAL_WATCH_REASON') or '5분봉 확정 대기'}"
+                )
+
+            # Send a separate one-shot observation when the opposite 1m trend becomes actionable.
+            if bool(quant_result.get("EMA_REVERSAL_WATCH_TRIGGERED_NOW", False)):
+                _watch_direction = str(
+                    quant_result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL"
+                ).upper().strip()
+                _watch_primary = str(
+                    quant_result.get("SESSION_EMA_DIRECTION") or new_signal
+                ).upper().strip()
+                _watch_primary_label = (
+                    "🟢 BULLISH" if _watch_primary == "BULLISH"
+                    else "🔴 BEARISH" if _watch_primary == "BEARISH"
+                    else "🟡 NEUTRAL"
+                )
+                _watch_candidate_label = (
+                    "🟢 BULLISH" if _watch_direction == "BULLISH"
+                    else "🔴 BEARISH" if _watch_direction == "BEARISH"
+                    else "🟡 NEUTRAL"
+                )
+                _watch_5m_angle = quant_result.get("EMA20_5M_ANGLE_DEG")
+                _watch_1m_angle = quant_result.get("EMA20_1M_ANGLE_DEG")
+                _watch_5m_angle_text = (
+                    f"{float(_watch_5m_angle):+.2f}°"
+                    if _watch_5m_angle is not None else "미확인"
+                )
+                _watch_1m_angle_text = (
+                    f"{float(_watch_1m_angle):+.2f}°"
+                    if _watch_1m_angle is not None else "미확인"
+                )
+                _watch_message = (
+                    f"⚠️ [REVERSAL WATCH — {mode}]\\n"
+                    f"• 5분 주 추세: {_watch_primary_label} (각도 {_watch_5m_angle_text})\\n"
+                    f"• 1분 반전 후보: {_watch_candidate_label} (각도 {_watch_1m_angle_text})\\n"
+                    f"• 완료봉 EMA20 정렬: {int(quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0) or 0)}/2\\n"
+                    f"• 각도 개선: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_ANGLE_IMPROVING') else '아니오'}"
+                    f" | 구조 확인: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED') else '아니오'}\\n"
+                    "• 판단: 5분 주 추세는 아직 변경하지 않으며 신규진입은 차단합니다.\\n"
+                    "• 정식 방향 전환은 5분 EMA20 완료봉 2회 확인 후 반영합니다."
+                )
+                log_to_file(_watch_message.replace("\\n", " | "))
+                try:
+                    send_telegram_message(_watch_message)
+                except Exception as _watch_telegram_error:
+                    log_to_file(
+                        f"⚠️ [REVERSAL WATCH TELEGRAM] {mode} "
+                        f"{type(_watch_telegram_error).__name__}: {_watch_telegram_error}"
+                    )
+
+            elif (
+                bool(quant_result.get("EMA_REVERSAL_WATCH_CLEARED_NOW", False))
+                and not bool(quant_result.get("EMA_REVERSAL_WATCH_CLEARED_BY_PRIMARY", False))
+            ):
+                _watch_primary = str(
+                    quant_result.get("SESSION_EMA_DIRECTION") or new_signal
+                ).upper().strip()
+                _watch_primary_label = (
+                    "🟢 BULLISH" if _watch_primary == "BULLISH"
+                    else "🔴 BEARISH" if _watch_primary == "BEARISH"
+                    else "🟡 NEUTRAL"
+                )
+                _watch_clear_message = (
+                    f"✅ [REVERSAL WATCH CLEARED — {mode}]\\n"
+                    f"• 기존 5분 주 추세: {_watch_primary_label}\\n"
+                    f"• 해제 사유: {quant_result.get('EMA_REVERSAL_WATCH_REASON') or '1분 EMA20 방향 복귀'}\\n"
+                    "• 신규진입은 기존 5분·1분 추세 지속성 조건을 다시 통과해야 합니다."
+                )
+                log_to_file(_watch_clear_message.replace("\\n", " | "))
+                try:
+                    send_telegram_message(_watch_clear_message)
+                except Exception as _watch_clear_telegram_error:
+                    log_to_file(
+                        f"⚠️ [REVERSAL WATCH CLEAR TELEGRAM] {mode} "
+                        f"{type(_watch_clear_telegram_error).__name__}: {_watch_clear_telegram_error}"
+                    )
+
             _capture_quant_snapshot(quant_result, mode=mode)
             if mode == "USA" and MAIN_SIGNAL_SOURCE != "SESSION_EMA":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
@@ -22163,7 +22299,9 @@ def data_thread():
                         f"| 초기후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
                         f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
                         f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
-                        f"| {quant_result.get('EMA_TREND_PERSISTENCE_REASON', '')}"
+                        f"| 반전감시={quant_result.get('EMA_REVERSAL_WATCH_STATUS', 'NONE')} "
+                        f"({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}) "
+                        f"| {quant_result.get('EMA_REVERSAL_WATCH_REASON') or quant_result.get('EMA_TREND_PERSISTENCE_REASON', '')}"
                     )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
@@ -23130,6 +23268,13 @@ def data_thread():
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
                     if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
                         target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
+                    elif bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)):
+                        _watch_direction = str(
+                            quant_result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL"
+                        ).upper().strip()
+                        target_word = (
+                            f"1분 {_watch_direction} 반전 감시 — 5분봉 확정 전 신규진입 차단"
+                        )
                     elif mode in ("KOR", "USA") and not entry_filter_allowed:
                         _alignment_status = str(
                             quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or ""
