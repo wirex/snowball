@@ -22943,6 +22943,8 @@ def data_thread():
                 and usa_session_now in ("DAY", "PREMARKET", "REGULAR", "AFTER")
                 and new_signal in ("BULLISH", "BEARISH")
                 and entry_filter_allowed
+                and timing_same_direction
+                and not _gainz_new_signal_event
                 and not _market_open_warmup_quiet
             ):
                 _last_usa_actionable_direction = str(
@@ -23019,22 +23021,22 @@ def data_thread():
 
             timing_alert_allowed = (
                 not ema520_warmup_active
-                and (
-                    _gainz_new_signal_event
-                    or kor_entry_ready_release_signal
-                    or usa_entry_ready_release_signal
-                )
                 and new_signal in ("BULLISH", "BEARISH")
                 and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
-                    kor_gap_open_entry_active
+                    (
+                        _gainz_new_signal_event
+                        and (
+                            kor_gap_open_entry_active
+                            or (not timing_same_direction and real_flip)
+                        )
+                    )
                     or startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or usa_entry_ready_release_signal
-                    or (not timing_same_direction and real_flip)
                     # Same-direction GainzAlgo setups remain available to the execution
-                    # path, but they cannot bypass the duplicate-direction Telegram guard.
+                    # path, but cannot bypass the duplicate-direction Telegram guard.
                 )
             )
 
