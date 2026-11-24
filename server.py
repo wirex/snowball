@@ -3,6 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 11.24.21
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
+# 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
 # 11.24.19: Keep the confirmed 5m EMA as the published trend; use 1m alignment/reversal watch only to gate entries and clarify angle-candidate wording.
 # 11.24.18: Restore one startup trend-light notice from the current 5m trend or a fresh same-session saved direction while EMA warm-up is pending.
@@ -524,7 +525,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.20"
+VERSION = "11.24.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21493,35 +21494,35 @@ def data_thread():
                                     f"• 근거: {_risk_exit_reason}\n"
                                     if _risk_exit_reason else ""
                                 )
-                                    _risk_exit_direction_for_ticker = str(
-                                        quant_result.get("EMA_PRIMARY_BOS_EXIT_DIRECTION") or ""
-                                    ).upper().strip()
-                                    _risk_exit_sell_ticker = (
-                                        USA_LEV if _risk_exit_direction_for_ticker == "BULLISH" else
-                                        USA_INV if _risk_exit_direction_for_ticker == "BEARISH" else ""
-                                    ) if mode == "USA" else (
-                                        KOR_LEV if _risk_exit_direction_for_ticker == "BULLISH" else
-                                        KOR_INV if _risk_exit_direction_for_ticker == "BEARISH" else ""
-                                    )
-                                    _risk_exit_opposite_ticker = (
-                                        USA_INV if _risk_exit_sell_ticker == USA_LEV else
-                                        USA_LEV if _risk_exit_sell_ticker == USA_INV else ""
-                                    ) if mode == "USA" else (
-                                        KOR_INV if _risk_exit_sell_ticker == KOR_LEV else
-                                        KOR_LEV if _risk_exit_sell_ticker == KOR_INV else ""
-                                    )
-                                    _risk_exit_position_line = (
-                                        f"• 전략 보유분 전량 매도({_risk_exit_sell_ticker}) 요청하며, "
-                                        f"반대 ETF({_risk_exit_opposite_ticker})는 매수하지 않습니다.\\n"
-                                        if _risk_exit_sell_ticker and _risk_exit_opposite_ticker
-                                        else "• 전략 보유분만 전량 매도 요청하며 반대 ETF는 매수하지 않습니다.\\n"
-                                    )
-                                    _bos_exit_notice = (
+                                _risk_exit_direction_for_ticker = str(
+                                    quant_result.get("EMA_PRIMARY_BOS_EXIT_DIRECTION") or ""
+                                ).upper().strip()
+                                _risk_exit_sell_ticker = (
+                                    USA_LEV if _risk_exit_direction_for_ticker == "BULLISH" else
+                                    USA_INV if _risk_exit_direction_for_ticker == "BEARISH" else ""
+                                ) if mode == "USA" else (
+                                    KOR_LEV if _risk_exit_direction_for_ticker == "BULLISH" else
+                                    KOR_INV if _risk_exit_direction_for_ticker == "BEARISH" else ""
+                                )
+                                _risk_exit_opposite_ticker = (
+                                    USA_INV if _risk_exit_sell_ticker == USA_LEV else
+                                    USA_LEV if _risk_exit_sell_ticker == USA_INV else ""
+                                ) if mode == "USA" else (
+                                    KOR_INV if _risk_exit_sell_ticker == KOR_LEV else
+                                    KOR_LEV if _risk_exit_sell_ticker == KOR_INV else ""
+                                )
+                                _risk_exit_position_line = (
+                                    f"• 전략 보유분 전량 매도({_risk_exit_sell_ticker}) 요청하며, "
+                                    f"반대 ETF({_risk_exit_opposite_ticker})는 매수하지 않습니다.\n"
+                                    if _risk_exit_sell_ticker and _risk_exit_opposite_ticker
+                                    else "• 전략 보유분만 전량 매도 요청하며 반대 ETF는 매수하지 않습니다.\n"
+                                )
+                                _bos_exit_notice = (
                                     f"🛡️ 📌 [{_risk_title}] {mode}\n"
                                     f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                                     f"{_risk_detail}"
                                     f"• 5분봉 최종 방향({quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']})은 유지합니다.\n"
-                                    _risk_exit_position_line
+                                    f"{_risk_exit_position_line}"
                                     "• 수동 보호 종목은 자동청산 대상에서 제외합니다."
                                 )
                                 log_to_file(
