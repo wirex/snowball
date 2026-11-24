@@ -154,4 +154,12 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 
 ## Current version
 
-**11.24.13** — confirmed in `VERSION = "11.24.13"` in `server.py`.
+## Telegram delivery retry — 11.24.16
+
+- Transient connection errors, timeouts, Telegram HTTP 429, and HTTP 5xx responses are retried up to three total attempts (initial attempt, then 1-second and 2-second delays).
+- Telegram 429 uses the returned `retry_after` value when available, capped at 10 seconds.
+- HTML parse-error 400 still falls back to plain-text delivery; the fallback also receives transient-error retries.
+- Delivery is marked successful only after an HTTP success response. A connection reset can be ambiguous: Telegram may have accepted the message before the response was lost, so a retry can rarely produce a duplicate alert.
+- No trend, signal, entry, risk, or order rules are changed.
+
+**11.24.16** — confirmed in `VERSION = "11.24.16"` in `server.py`.
