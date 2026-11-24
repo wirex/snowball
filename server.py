@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.15
+# Version: 11.24.16
+# 11.24.16: Retry transient Telegram delivery failures and redact bot tokens from transport exception logs.
 # 11.24.15: Replace user-facing 5-minute primary trend wording with the clearer '5분 기준 추세'.
 # 11.24.14: Remove only the redundant ACCUMULATION WATCH icon explanation row; retain both title direction lights.
 # 11.24.13: Send USA [매매] alerts when same-direction entry readiness changes from WAIT to CONFIRMED, including an explicit observation-mode status.
@@ -518,7 +519,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.15"
+VERSION = "11.24.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2200,6 +2201,84 @@ def log_to_file(msg):
     except Exception:
         pass
 
+def _telegram_post_with_retry(url, payload, label="HTML", attempts=3, timeout=4):
+    """Retry transient Telegram transport/server errors; return the final response or None.
+
+    A connection failure can happen after Telegram accepted the message but before the
+    response reached us. Retrying is preferable to silently losing critical alerts, but
+    callers should understand that an ambiguous connection reset can rarely duplicate
+    an alert. Telegram sendMessage does not expose an idempotency key.
+    """
+    try:
+        total_attempts = max(1, int(attempts))
+    except (TypeError, ValueError, OverflowError):
+        total_attempts = 3
+    retry_delays = (1.0, 2.0)
+
+    for attempt in range(1, total_attempts + 1):
+        try:
+            response = requests.post(url, json=payload, timeout=timeout)
+            status_code = int(getattr(response, "status_code", 0) or 0)
+            retryable_status = status_code == 429 or 500 <= status_code <= 599
+
+            if retryable_status and attempt < total_attempts:
+                delay = retry_delays[min(attempt - 1, len(retry_delays) - 1)]
+                if status_code == 429:
+                    try:
+                        retry_after = float(
+                            (response.json() or {}).get("parameters", {}).get("retry_after", 0) or 0
+                        )
+                        if retry_after > 0:
+                            delay = min(10.0, max(1.0, retry_after))
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+                log_to_file(
+                    f"⚠️ [TELEGRAM RETRY] {label} 일시 오류 "
+                    f"| status={status_code} | attempt={attempt}/{total_attempts} "
+                    f"| {delay:.1f}초 후 재시도"
+                )
+                time.sleep(delay)
+                continue
+
+            return response
+
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+            error_type = type(exc).__name__
+            if attempt < total_attempts:
+                delay = retry_delays[min(attempt - 1, len(retry_delays) - 1)]
+                log_to_file(
+                    f"⚠️ [TELEGRAM RETRY] {label} 연결 오류 "
+                    f"| {error_type} | attempt={attempt}/{total_attempts} "
+                    f"| 전달 여부 불명확 | {delay:.1f}초 후 재시도"
+                )
+                time.sleep(delay)
+                continue
+
+            log_to_file(
+                f"❌ [TELEGRAM] {label} 전송 실패 "
+                f"| attempts={attempt}/{total_attempts} | {error_type} "
+                f"| 전달 여부 불명확"
+            )
+            return None
+
+        except requests.exceptions.RequestException as exc:
+            # Do not log str(exc): requests may include the full bot-token URL.
+            log_to_file(
+                f"❌ [TELEGRAM] {label} 요청 실패 "
+                f"| {type(exc).__name__} | 재시도 불가"
+            )
+            return None
+
+        except Exception as exc:
+            log_to_file(
+                f"❌ [TELEGRAM] {label} 예기치 않은 전송 예외 "
+                f"| {type(exc).__name__}"
+            )
+            return None
+
+    return None
+
+
 def send_telegram_message(msg, manual_command=False):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
@@ -2357,7 +2436,8 @@ def send_telegram_message(msg, manual_command=False):
     token = CONFIG.get("TELEGRAM_TOKEN")
     chat_id = CONFIG.get("CHAT_ID")
     if not token or not chat_id:
-        return
+        log_to_file("⚠️ [TELEGRAM] BOT TOKEN 또는 CHAT ID 미설정 — 발송 생략")
+        return False
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
 
@@ -2494,37 +2574,59 @@ def send_telegram_message(msg, manual_command=False):
     payload = {"chat_id": chat_id, "text": telegram_msg, "parse_mode": "HTML"}
 
     try:
-        response = requests.post(url, json=payload, timeout=4)
+        response = _telegram_post_with_retry(
+            url, payload, label="HTML", attempts=3, timeout=4
+        )
+        if response is None:
+            return False
         if response.ok:
             return True
 
         # Telegram 400은 대개 HTML parse 오류이므로 원문 오류를 먼저 기록한다.
         if response.status_code == 400:
-            detail = response.text[:500]
+            detail = str(getattr(response, "text", "") or "")[:500]
             log_to_file(f"⚠️ [TELEGRAM] HTML 발송 실패 400 | {detail}")
 
             # parse_mode 제거 후 재전송: 메시지 자체는 그대로 전달
             fallback_payload = {"chat_id": chat_id, "text": telegram_msg}
-            fallback = requests.post(url, json=fallback_payload, timeout=4)
-            if fallback.ok:
+            fallback = _telegram_post_with_retry(
+                url, fallback_payload, label="일반 텍스트", attempts=3, timeout=4
+            )
+            if fallback is not None and fallback.ok:
                 log_to_file("✅ [TELEGRAM] HTML 실패 → 일반 텍스트 재전송 성공")
                 return True
-            log_to_file(
-                f"❌ [TELEGRAM] 일반 텍스트 재전송도 실패 "
-                f"status={fallback.status_code} | {fallback.text[:500]}"
-            )
+
+            if fallback is None:
+                log_to_file("❌ [TELEGRAM] 일반 텍스트 재전송 실패 | 네트워크 오류")
+            else:
+                log_to_file(
+                    f"❌ [TELEGRAM] 일반 텍스트 재전송도 실패 "
+                    f"status={fallback.status_code} | {str(getattr(fallback, 'text', '') or '')[:500]}"
+                )
             return False
 
-        response.raise_for_status()
-        return True
+        log_to_file(
+            f"❌ [TELEGRAM] HTTP 발송 실패 "
+            f"| status={response.status_code} "
+            f"| {str(getattr(response, 'text', '') or '')[:500]}"
+        )
+        return False
 
-    except requests.exceptions.Timeout:
-        log_to_file("⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵")
-    except requests.exceptions.RequestException as e:
-        log_to_file(f"❌ [TELEGRAM] 발송 실패: {e}")
     except Exception as e:
-        log_to_file(f"❌ [TELEGRAM] 알 수 없는 예외: {e}")
-    return False
+        # requests 예외 문자열에는 Telegram bot-token URL이 포함될 수 있으므로 제거한다.
+        safe_error = str(e)
+        safe_error = re.sub(
+            r"https?://api\\.telegram\\.org/bot[^/\\s]+/sendMessage",
+            "https://api.telegram.org/bot<REDACTED>/sendMessage",
+            safe_error,
+        )
+        if token:
+            safe_error = safe_error.replace(str(token), "<REDACTED>")
+        log_to_file(
+            f"❌ [TELEGRAM] 알 수 없는 발송 예외 "
+            f"| {type(e).__name__}: {safe_error[:300]}"
+        )
+        return False
 
 
 def _notify_usa_gap_recovery_direction():
