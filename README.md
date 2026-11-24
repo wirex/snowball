@@ -171,4 +171,14 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 
 ## Current version
 
-**11.24.17** — confirmed in `VERSION = "11.24.17"` in `server.py`.
+## Startup trend restoration notice — 11.24.18
+
+- After process restart, send one initial trend-light notification for the selected startup market.
+- If the current 5-minute EMA primary direction is ready, show that 5-minute direction even when the published final direction is NEUTRAL because the 1-minute entry direction conflicts; clearly show the final state and entry hold.
+- If the 5-minute EMA is still warming up, show the last saved directional state only when it belongs to the same current market session date and is no older than 24 hours. The notification explicitly labels it as the last saved confirmed trend, shows the current warm-up progress/ETA, and says new entries remain WAIT.
+- The restored direction is display-only. It is never copied into current Quant direction, 5-minute confirmation state, order execution, or position management.
+- Display-only restoration notices do not overwrite the saved trading direction. Delivery failure remains eligible for retry; the per-process notice is considered sent only after Telegram confirms success.
+
+## Current version
+
+**11.24.18** — confirmed in `VERSION = "11.24.18"` in `server.py`.
