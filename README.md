@@ -2,9 +2,9 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.01
+## Current production direction engine — 11.25.02
 
-SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** A new position is permitted only when the threshold-classified completed 1-minute EMA20 direction (strictly above +2.5° for BULLISH, strictly below -2.5° for BEARISH; otherwise NEUTRAL) agrees with that 5-minute direction. A neutral or countertrend 1-minute reading blocks new entries without changing the published 5-minute trend. Even when both directions agree, the existing two-close price alignment and higher-low/lower-high or aligned-BOS persistence evidence are still required. Separately, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
+SnowBall now gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. When its 5-minute structure confirms BULLISH or BEARISH, that direction selects the target ETF and remains latched; EMA20 angle changes, EMA crosses, and 1-minute reversal-watch signals cannot reverse it. Only a later, distinct, completed 5-minute BOS/CHoCH event may change the structural direction. Before a confirmed structure direction exists, the existing session EMA20 direction remains the fallback. The separate 1-minute price-shock detector remains observation-only until a 5-minute structural close confirms the change. All existing order verification, AUTO/session windows, whipsaw shutdown, daily risk limits, manual-position protection, and Hard Stop controls remain in force.
 
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
@@ -58,7 +58,7 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - **BEARISH:** 5-minute EMA20 angle is strictly less than -2.5°.
 - **NEUTRAL:** 5-minute angle is from -2.5° through +2.5°, including both boundaries, or the required completed 5-minute history is not ready.
 
-Only this 5-minute result is written to `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and `SIGNAL`, and it alone chooses SOXL/SOXS (or the corresponding KOR ETF).
+A confirmed 5-minute BOS/CHoCH direction is written to `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and `SIGNAL`, and chooses SOXL/SOXS (or the corresponding KOR ETF). The EMA20 session direction is used only until the structural algorithm has a confirmed direction; it cannot override an active BOS/CHoCH direction.
 
 The 5-minute trend angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 5-minute candles earlier:
 
@@ -84,7 +84,7 @@ A NEUTRAL result is not BEARISH. It does not select the inverse ETF and does not
 
 The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, emergency Hard Stop, order retries, and market-close liquidation remain independent protections.
 
-BOS/CHoCH do not select or confirm the direction. The separate risk-only exit path remains independent and cannot buy the opposite ETF.
+A confirmed 5-minute BOS/CHoCH event is the highest-priority direction event. A bullish BOS keeps BULLISH even while EMA is BEARISH, and a bearish BOS/CHoCH keeps BEARISH even while EMA is BULLISH. The structural direction remains latched until a new, opposite completed 5-minute BOS/CHoCH event is confirmed. One-minute price-shock events remain observation-only; they do not release or reverse the 5-minute structural latch.
 
 ## Confirmed-direction switching — 11.21.08
 

@@ -41,10 +41,10 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.24.19")
+        self.assertEqual(version, "11.25.02")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current production direction engine — 11.24.19", readme)
+        self.assertIn("Current production direction engine — 11.25.02", readme)
         self.assertIn(version, readme)
         self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
@@ -126,15 +126,13 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('"SWING30_STRUCTURE_30"', self.source)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
 
-    def test_bos_choch_remain_separate_risk_management_observers(self):
-        calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("_evaluate_5m_swing_bos(", calculate)
-        self.assertIn('"SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL")', calculate)
-        self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
-        manager = self.helper_functions["resolve_ema_primary_bos_actions"]
-        self.assertIn("bos_exit_only", manager)
-        self.assertIn("ema_entry", manager)
-        self.assertNotIn("SWING30", manager)
+    def test_bos_choch_is_the_latched_priority_direction_engine(self):
+        self.assertIn('"BOS_CHOCH_5M_ALGORITHM_ENABLED": True', self.source)
+        self.assertIn('allow_structural_direction=_bos_choch_algorithm_enabled', self.source)
+        self.assertIn('quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)', self.source)
+        self.assertIn('"BOS_CHOCH_5M" if _bos_final_authority_enabled else', self.source)
+        self.assertIn('not bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False))', self.functions["execute_decision"])
+        self.assertIn("bos_exit_only", self.helper_functions["resolve_ema_primary_bos_actions"])
 
     def test_main_loop_cannot_replace_neutral_with_previous_direction(self):
         self.assertIn(

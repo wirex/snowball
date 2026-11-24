@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.01
+# Version: 11.25.02
+# 11.25.02: Add a latched 5m BOS/CHoCH priority algorithm; confirmed structure overrides EMA direction and drives execution while 1m price-shock remains observation-only.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -525,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.01"
+VERSION = "11.25.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -867,6 +868,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
+    # 11.25.02: Confirmed 5m BOS/CHoCH owns direction over every EMA signal until the next structural event.
+    "BOS_CHOCH_5M_ALGORITHM_ENABLED": True,
     "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
     # 11.19.08: Final direction changes only after the ordered 30-bar BOS level is crossed on close.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
@@ -12805,6 +12808,7 @@ def execute_decision(
         not exit_only
         and isinstance(quant_result, dict)
         and bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
+        and not bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False))
         and trigger_signal in ("BULLISH", "BEARISH")
     ):
         _persistence_status = str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT").upper().strip()
@@ -12881,9 +12885,12 @@ def execute_decision(
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
         # Exits, hard/soft stops and other risk-management paths remain independent.
         _bos_authority_enabled = bool(
-            MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
-            and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
-            and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
+            quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)
+            or (
+                MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
+                and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
+            )
         )
         _bos_filter_enabled = bool(
             MAIN_SIGNAL_SOURCE != "SESSION_EMA"
@@ -21122,6 +21129,46 @@ def data_thread():
                             quant_result.get("SWING_BOS_5M_EVENT_KEY")
                             or f"{mode}:{_bos_bar_key}:{_risk_observer_direction}:{_bos_event_type}"
                         )
+                        _bos_price_action_override = bool(
+                            quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False)
+                        )
+                        _bos_status_for_action = str(
+                            quant_result.get("SWING_BOS_5M_STATUS") or "WATCH"
+                        ).upper().strip()
+                        _bos_choch_algorithm_enabled = bool(
+                            LIVE_CONFIG.get("BOS_CHOCH_5M_ALGORITHM_ENABLED", True)
+                            and LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)
+                        )
+                        _prior_final_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+                        _prior_final_state = (
+                            _prior_final_states.get(mode)
+                            if isinstance(_prior_final_states, dict) else {}
+                        )
+                        _prior_final_state = (
+                            _prior_final_state if isinstance(_prior_final_state, dict) else {}
+                        )
+                        _prior_final_source = str(
+                            _prior_final_state.get("direction_source") or ""
+                        ).upper().strip()
+                        _prior_final_bos_direction = normalize_bos_direction(
+                            _prior_final_state.get("direction")
+                        )
+                        _bos_choch_authority_active = bool(
+                            _bos_choch_algorithm_enabled
+                            and (
+                                (
+                                    not _bos_price_action_override
+                                    and _risk_observer_direction in ("BULLISH", "BEARISH")
+                                    and _bos_status_for_action in ("CONFIRMED", "DATA_WAIT")
+                                )
+                                or (
+                                    _prior_final_source == "BOS_CHOCH"
+                                    and _prior_final_bos_direction in ("BULLISH", "BEARISH")
+                                )
+                            )
+                        )
+                        quant_result["BOS_CHOCH_5M_ALGORITHM_ENABLED"] = _bos_choch_algorithm_enabled
+                        quant_result["BOS_CHOCH_5M_AUTHORITY_ACTIVE"] = _bos_choch_authority_active
                         _action_states = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ACTION_STATE", {})
                         _action_state = _action_states.get(mode) if isinstance(_action_states, dict) else {}
                         if not isinstance(_action_state, dict):
@@ -21130,6 +21177,7 @@ def data_thread():
                             _ema_primary_direction in ("BULLISH", "BEARISH")
                             and str(_action_state.get("ema_direction") or "").upper().strip()
                             != _ema_primary_direction
+                            and not _bos_choch_authority_active
                         ):
                             _action_state = {
                                 "ema_direction": _ema_primary_direction,
@@ -21167,7 +21215,22 @@ def data_thread():
                                 "SWING_BOS_5M_DIRECTION_EVENT",
                                 quant_result.get("SWING_BOS_5M_NEW_EVENT", False),
                             )
+                            and not _bos_price_action_override
                         )
+                        _bos_event_type_for_direction = _bos_event_type
+                        # Seed the latch from an already-persisted structural direction
+                        # when the event-state record is absent or being migrated.
+                        if (
+                            _bos_choch_authority_active
+                            and not _bos_price_action_override
+                            and _prior_final_source != "BOS_CHOCH"
+                            and _risk_observer_direction in ("BULLISH", "BEARISH")
+                        ):
+                            _bos_direction_event_new = True
+                            if _bos_event_type_for_direction not in ("BOS", "CHOCH", "IMPULSE"):
+                                _bos_event_type_for_direction = "BOS"
+                            if not _bos_event_key:
+                                _bos_event_key = f"RECOVERED:{mode}:{_bos_bar_key}:{_risk_observer_direction}"
                         _bos_confirm_bar_key_for_direction = (
                             str(quant_result.get("SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY") or "")
                             if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
@@ -21181,17 +21244,32 @@ def data_thread():
                             ema_direction_changed=_ema_direction_changed,
                             ema_bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
                             bos_direction=_risk_observer_direction,
-                            bos_event_type=_bos_event_type,
+                            bos_event_type=_bos_event_type_for_direction,
                             bos_new_event=_bos_direction_event_new,
                             bos_event_key=_bos_event_key,
                             bos_bar_key=_bos_bar_key,
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
-                            allow_structural_direction=False,
+                            allow_structural_direction=_bos_choch_algorithm_enabled,
                             direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "SESSION_EMA"),
                         )
                         _direction_event_states[mode] = _direction_event_state
                         LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
+                        _latched_bos_direction = normalize_bos_direction(
+                            _direction_event_state.get("direction")
+                        )
+                        _bos_latch_active = bool(
+                            _bos_choch_algorithm_enabled
+                            and str(_direction_event_state.get("direction_source") or "").upper().strip() == "BOS_CHOCH"
+                            and _latched_bos_direction in ("BULLISH", "BEARISH")
+                        )
+                        _bos_choch_authority_active = bool(
+                            _bos_choch_authority_active or _bos_latch_active
+                        )
+                        quant_result["BOS_CHOCH_5M_AUTHORITY_ACTIVE"] = _bos_choch_authority_active
+                        quant_result["BOS_CHOCH_5M_DIRECTION"] = (
+                            _latched_bos_direction if _bos_latch_active else _risk_observer_direction
+                        )
                         _ema_event_is_latest = bool(
                             _direction_event_state.get("ema_event_applied", False)
                         )
@@ -21356,6 +21434,7 @@ def data_thread():
                         # is selected in this same completed-bar polling cycle.
                         _ema_primary_bos_exit_only = bool(
                             _ema_bos_actions.get("bos_exit_only")
+                            and not _bos_choch_authority_active
                         )
                         _ema_primary_countertrend_observation = bool(
                             _ema_bos_actions.get("countertrend_structure_observation")
@@ -21390,6 +21469,38 @@ def data_thread():
                         if _whipsaw_state.get("shutdown"):
                             _ema_primary_action = "WHIPSAW_SHUTDOWN"
                             _gainz_event = None
+                        elif _bos_choch_authority_active:
+                            if (
+                                _bos_fresh_for_action
+                                and _bos_status_for_action == "CONFIRMED"
+                                and not _bos_price_action_override
+                                and _risk_observer_direction in ("BULLISH", "BEARISH")
+                            ):
+                                _ema_primary_action = "BOS_CHOCH_ENTRY"
+                                _ema_primary_countertrend_observation = False
+                                _gainz_event = {
+                                    "market": mode,
+                                    "symbol": str(
+                                        quant_result.get("SWING_BOS_5M_SOURCE_SYMBOL")
+                                        or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+                                    ),
+                                    "signal": "BUY" if _risk_observer_direction == "BULLISH" else "SELL",
+                                    "direction": _risk_observer_direction,
+                                    "interval": "5",
+                                    "price": _bos_price,
+                                    "bar_close_time_ms": 0,
+                                    "event_key": f"BOS_CHOCH_5M:{mode}:{_bos_event_key}",
+                                    "source": "BOS_CHOCH_5M",
+                                    "event_type": _bos_event_type,
+                                    "bar_key": _bos_bar_key,
+                                    "reason": (
+                                        f"완료 5분봉 {_bos_event_type} 확정 | "
+                                        f"{quant_result.get('SWING_BOS_5M_REASON') or '스윙 구조 종가 돌파'}"
+                                    ),
+                                }
+                            else:
+                                _ema_primary_action = "BOS_CHOCH_HOLD"
+                                _gainz_event = None
                         elif _ema_primary_bos_exit_only:
                             _ema_primary_action = "BOS_EXIT_ONLY"
                             _ema_primary_countertrend_observation = False
@@ -21436,7 +21547,10 @@ def data_thread():
                         )
                         _ema_1m_countertrend_exit_triggered = bool(
                             quant_result.get("EMA_1M_COUNTERTREND_EXIT_TRIGGERED", False)
+                            and not _bos_choch_authority_active
                         )
+                        if _bos_choch_authority_active:
+                            quant_result["EMA_1M_COUNTERTREND_EXIT_TRIGGERED"] = False
                         quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = bool(
                             (_ema_primary_bos_exit_only and _bos_fresh_for_action)
                             or _ema_1m_countertrend_exit_triggered
@@ -21475,6 +21589,7 @@ def data_thread():
                             LIVE_CONFIG["_EMA_1M_COUNTERTREND_EXIT_HANDLED"] = _ema_1m_risk_event_handled
                         _ema_1m_risk_new_event = bool(
                             _ema_1m_countertrend_exit_triggered
+                            and not _bos_choch_authority_active
                             and _ema_1m_risk_event_key
                             and _ema_1m_risk_event_handled.get(mode) != _ema_1m_risk_event_key
                         )
@@ -22086,7 +22201,10 @@ def data_thread():
                             and str(_gainz_event.get("source") or "") == "SOX_TREND_PULLBACK"
                         )
                         _is_bos_entry_event = bool(
-                            str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
+                            str(_gainz_event.get("source") or "") in ("SWING_BOS_5M", "BOS_CHOCH_5M")
+                        )
+                        _is_bos_choch_priority_event = bool(
+                            str(_gainz_event.get("source") or "") == "BOS_CHOCH_5M"
                         )
                         if _is_ema_primary_entry_event:
                             _ema_bar_key = str(_gainz_event.get("bar_key") or quant_result.get("EMA520_BAR_KEY") or "")
@@ -22166,6 +22284,7 @@ def data_thread():
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
                         _event_engine_name = (
+                            "BOS_CHOCH_5M" if _is_bos_choch_priority_event else
                             "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
@@ -22199,7 +22318,16 @@ def data_thread():
                             )
                             entry_filter_allowed = True
                         elif _is_bos_entry_event:
-                            if mode == "KOR":
+                            if _is_bos_choch_priority_event:
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_ENABLED"] = True
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 1
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 1
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                    "완료 5분봉 BOS/CHoCH 확정 — EMA 보조필터보다 우선"
+                                )
+                                entry_filter_allowed = True
+                            elif mode == "KOR":
                                 _bos_secondary_filter = evaluate_bos_secondary_entry_filter(
                                     _gainz_direction,
                                     close=quant_result.get("EMA520_CLOSE"),
@@ -22272,12 +22400,12 @@ def data_thread():
                         )
                         quant_result["BOS_ENTRY_TRIGGERED"] = bool(
                             _is_ema_primary_entry_event
-                            or False
                             or _is_bos_entry_event
                             or _is_usa_day_sox_event
                         )
                         quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
-                            "SOX_TREND_PULLBACK" if _is_usa_day_sox_event
+                            "BOS_CHOCH_5M" if _is_bos_choch_priority_event
+                            else "SOX_TREND_PULLBACK" if _is_usa_day_sox_event
                             else "SWING_BOS_5M" if _is_bos_entry_event
                             else str(_gainz_event.get("source") or "")
                         )
@@ -22343,8 +22471,11 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.20.12: Completed 1-minute EMA20 angle owns direction. The independent structure observer cannot confirm or change it.
-            _bos_final_authority_enabled = False
+            # 11.25.02: Confirmed 5m BOS/CHoCH owns final direction; EMA is fallback only
+            # until a structural direction is available, and cannot override the latch.
+            _bos_final_authority_enabled = bool(
+                quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)
+            )
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
             _final_direction_event_state = (
                 _final_direction_event_states.get(mode)
@@ -22366,53 +22497,97 @@ def data_thread():
             _bos_observer_status = str(
                 quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
             ).upper().strip()
-            new_signal = _ema_final_direction
+            _bos_price_action_override = bool(
+                quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False)
+            )
+            _bos_state_source = str(
+                _final_direction_event_state.get("direction_source") or ""
+            ).upper().strip()
+            _bos_latched_direction = normalize_bos_direction(
+                _final_direction_event_state.get("direction")
+            )
+            _bos_final_direction = (
+                _bos_latched_direction
+                if _bos_state_source == "BOS_CHOCH" and _bos_latched_direction in ("BULLISH", "BEARISH")
+                else _bos_observer_direction
+            )
+            _bos_final_authority_enabled = bool(
+                _bos_final_authority_enabled
+                and _bos_final_direction in ("BULLISH", "BEARISH")
+                and (
+                    not _bos_price_action_override
+                    or (_bos_state_source == "BOS_CHOCH" and _bos_latched_direction in ("BULLISH", "BEARISH"))
+                )
+            )
+            quant_result["BOS_CHOCH_5M_AUTHORITY_ACTIVE"] = _bos_final_authority_enabled
+            new_signal = (
+                _bos_final_direction if _bos_final_authority_enabled else _ema_final_direction
+            )
             quant_result["TREND_DIRECTION"] = new_signal
             quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
             quant_result["SIGNAL"] = new_signal
             quant_result["SCORE"] = (
                 1 if new_signal == "BULLISH" else -1 if new_signal == "BEARISH" else 0
             )
-            quant_result["SIGNAL_ENGINE"] = str(
-                quant_result.get("SESSION_EMA_ENGINE_NAME")
-                or quant_result.get("SIGNAL_ENGINE")
-                or "SESSION_EMA"
+            _final_direction_engine_name = (
+                "BOS_CHOCH_5M" if _bos_final_authority_enabled else
+                str(
+                    quant_result.get("SESSION_EMA_ENGINE_NAME")
+                    or quant_result.get("SIGNAL_ENGINE")
+                    or "SESSION_EMA"
+                )
             )
-            quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
-            quant_result["BOS_FINAL_DIRECTION"] = _bos_observer_direction
-            quant_result["BOS_ENTRY_ALLOWED"] = False
+            quant_result["SIGNAL_ENGINE"] = _final_direction_engine_name
+            quant_result["BOS_FINAL_DIRECTION_ENABLED"] = _bos_final_authority_enabled
+            quant_result["BOS_FINAL_DIRECTION"] = (
+                _bos_final_direction if _bos_final_authority_enabled else _bos_observer_direction
+            )
+            quant_result["BOS_ENTRY_ALLOWED"] = bool(
+                _bos_final_authority_enabled
+                and _bos_observer_status == "CONFIRMED"
+                and not _bos_price_action_override
+            )
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["FINAL_DIRECTION_EVENT_KEY"] = str(
-                quant_result.get("SESSION_EMA_BAR_KEY") or ""
+            quant_result["BOS_DIRECTION_AUTHORITY"] = _final_direction_engine_name
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = _final_direction_engine_name
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = (
+                str(_final_direction_event_state.get("last_event_type") or quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "BOS/CHoCH")
+                if _bos_final_authority_enabled else _final_direction_engine_name
+            )
+            quant_result["FINAL_DIRECTION_EVENT_KEY"] = (
+                str(_final_direction_event_state.get("last_event_key") or quant_result.get("SWING_BOS_5M_EVENT_KEY") or "")
+                if _bos_final_authority_enabled else str(quant_result.get("SESSION_EMA_BAR_KEY") or "")
             )
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
+                "BOS_CHOCH_5M" if _bos_final_authority_enabled else
                 str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
                 if bool(quant_result.get("SESSION_EMA_READY", False))
                 else ""
             )
-            quant_result["ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["RESOLVED_ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            LIVE_CONFIG["RESOLVED_ENGINE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            quant_result["ENGINE"] = _final_direction_engine_name
+            quant_result["RESOLVED_ENGINE"] = _final_direction_engine_name
+            quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _final_direction_engine_name
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = _final_direction_engine_name
+            LIVE_CONFIG["RESOLVED_ENGINE"] = _final_direction_engine_name
+            LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _final_direction_engine_name
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-                quant_result["USA_DIRECTION_AUTHORITY"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = _final_direction_engine_name
+                quant_result["USA_DIRECTION_AUTHORITY"] = _final_direction_engine_name
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
-            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
-            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = _final_direction_engine_name
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = (
+                str(_final_direction_event_state.get("last_event_type") or "BOS/CHoCH")
+                if _bos_final_authority_enabled else _final_direction_engine_name
+            )
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = (
+                "BOS_CHOCH_5M" if _bos_final_authority_enabled else
                 str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
                 if bool(quant_result.get("SESSION_EMA_READY", False))
                 else ""
             )
-            _applied_direction_event_source = str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            _applied_direction_event_source = _final_direction_engine_name
             if bool(quant_result.get("SESSION_EMA_READY", False)):
                 _direction_event_reason = str(quant_result.get("REASON") or "SESSION_EMA")
             else:
@@ -22423,12 +22598,45 @@ def data_thread():
             _quant_diagnostic_reason = (
                 f"방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}"
             )
-            reason = f"방향={new_signal}"
-            quant_result["REASON"] = reason
+            reason = (
+                f"5분봉 BOS/CHoCH 우선 방향={new_signal} | EMA20={_ema_final_direction} (방향 변경 권한 없음)"
+                if _bos_final_authority_enabled else f"방향={new_signal}"
+            )
+            if _bos_final_authority_enabled:
+                quant_result["REASON"] = (
+                    f"{reason} | {quant_result.get('SWING_BOS_5M_REASON') or '확정 구조 방향 유지'}"
+                )
+            else:
+                quant_result["REASON"] = reason
+            if _bos_final_authority_enabled:
+                _bos_entry_ready = bool(
+                    _bos_observer_status == "CONFIRMED" and not _bos_price_action_override
+                )
+                entry_filter_allowed = _bos_entry_ready
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = _bos_entry_ready
+                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                    "완료 5분봉 BOS/CHoCH 확정 — EMA 진입필터보다 우선"
+                    if _bos_entry_ready else "BOS/CHoCH 구조 데이터 대기 — 신규진입 보류, 기존 방향 유지"
+                )
+                quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = True
+                quant_result["BOS_ENTRY_TRIGGERED"] = bool(
+                    quant_result.get("BOS_ENTRY_TRIGGERED", False)
+                    or (
+                        quant_result.get("SWING_BOS_5M_NEW_EVENT", False)
+                        and not _bos_price_action_override
+                    )
+                )
+                quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
+                    "BOS_CHOCH_5M" if quant_result["BOS_ENTRY_TRIGGERED"] else ""
+                )
             if new_signal not in ("BULLISH", "BEARISH"):
                 entry_filter_allowed = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-            if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False)) and new_signal in ("BULLISH", "BEARISH"):
+            if (
+                not _bos_final_authority_enabled
+                and bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
+                and new_signal in ("BULLISH", "BEARISH")
+            ):
                 _persistence_candidate_direction = str(quant_result.get("EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION") or "NEUTRAL").upper().strip()
                 _persistence_status = str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT").upper().strip()
                 _persistence_allowed = bool(
@@ -22449,7 +22657,7 @@ def data_thread():
             _reversal_watch_active = bool(
                 quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)
             )
-            if _reversal_watch_active:
+            if _reversal_watch_active and not _bos_final_authority_enabled:
                 entry_filter_allowed = False
                 quant_result["EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"] = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
@@ -22464,7 +22672,8 @@ def data_thread():
                     quant_result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL"
                 ).upper().strip()
                 _watch_primary = str(
-                    quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or quant_result.get("SESSION_EMA_DIRECTION") or new_signal
+                    new_signal if _bos_final_authority_enabled else
+                    (quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or quant_result.get("SESSION_EMA_DIRECTION") or new_signal)
                 ).upper().strip()
                 _watch_primary_label = (
                     "🟢 BULLISH" if _watch_primary == "BULLISH"
@@ -22534,7 +22743,7 @@ def data_thread():
                     )
 
             _capture_quant_snapshot(quant_result, mode=mode)
-            if mode == "USA" and MAIN_SIGNAL_SOURCE != "SESSION_EMA":
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "SESSION_EMA" and not _bos_final_authority_enabled:
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
                 if _usa_quant_candidate in ("BULLISH", "BEARISH"):
@@ -22552,7 +22761,7 @@ def data_thread():
             # signal-notification logic, so this is the same confirmed-flip condition.
             # Entry filters and risk gates remain independent.
             real_flip = (
-                not ema520_warmup_active
+                (not ema520_warmup_active or bool(quant_result.get("BOS_ENTRY_TRIGGERED", False)))
                 and new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
             )
@@ -23352,7 +23561,7 @@ def data_thread():
                         )
 
             timing_alert_allowed = (
-                not ema520_warmup_active
+                (not ema520_warmup_active or bool(quant_result.get("BOS_ENTRY_TRIGGERED", False)))
                 and new_signal in ("BULLISH", "BEARISH")
                 and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
@@ -23675,7 +23884,11 @@ def data_thread():
                 )
                 execute_time_allowed = (
                     _session_order_time_allowed
-                    and (mode != "USA" or usa_actionable_flip)
+                    and (
+                        mode != "USA"
+                        or usa_actionable_flip
+                        or bool(quant_result.get("BOS_ENTRY_TRIGGERED", False))
+                    )
                     and "⏳" not in str(reason)
                 )
 
