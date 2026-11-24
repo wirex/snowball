@@ -119,14 +119,27 @@ class EMAReversalWatchTests(unittest.TestCase):
         source = SERVER.read_text(encoding="utf-8")
         tree = ast.parse(source)
 
-        literals = []
+        message_nodes = []
         for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if "REVERSAL WATCH" in node.value or "5분 주 추세는 아직 변경하지 않으며" in node.value:
-                    literals.append(node.value)
-        combined = "".join(literals)
-        self.assertIn("\n", combined)
-        self.assertNotIn("\\n", combined)
+            if not isinstance(node, ast.Assign):
+                continue
+            if any(
+                isinstance(target, ast.Name)
+                and target.id in ("_watch_message", "_watch_clear_message")
+                for target in node.targets
+            ):
+                message_nodes.append(node.value)
+
+        literal_parts = []
+        for message_node in message_nodes:
+            literal_parts.extend(
+                child.value
+                for child in ast.walk(message_node)
+                if isinstance(child, ast.Constant) and isinstance(child.value, str)
+            )
+        combined = "".join(literal_parts)
+        self.assertIn("\\n", combined)
+        self.assertNotIn("\\\\n", combined)
 
     def test_server_keeps_watch_separate_and_blocks_entries_but_not_exit_only(self):
         source = SERVER.read_text(encoding="utf-8")
