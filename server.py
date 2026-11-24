@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.07
+# Version: 11.24.08
+# 11.24.08: Expand Smart Money Flow and Accumulation Watch Telegram alerts with plain-language interpretation, trigger criteria, and score breakdown.
 # 11.24.07: Fix QUANT log argument concatenation and show the +/-2.5 degree threshold beside each EMA angle.
 # 11.24.06: Clarify QUANT angle lookback periods and completed-bar data counts; display-only.
 # 11.24.05: Explain EMA20 angle threshold judgments and the reason for a NEUTRAL QUANT result; display-only.
@@ -510,7 +511,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.07"
+VERSION = "11.24.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6033,17 +6034,36 @@ def fetch_current_price(ticker, mode="KOR"):
                                         _flow_event.get("direction"),
                                         _flow_event.get("ticker"),
                                     )
+                                    _flow_type = str(_flow_event.get("event_type") or "").upper().strip()
+                                    _flow_interpretations = {
+                                        "BUY_PRESSURE": "매수 방향 틱이 우세하고 가격도 상승 기준을 넘어섰습니다. 단기 매수 압력이 가격에 반영되는 모습입니다.",
+                                        "BUY_ABSORPTION": "매수 방향 틱은 우세하지만 가격 상승 반응은 기준에 못 미칩니다. 매수 물량이 관측되지만 가격이 따라오지 않는 흡수 가능성으로 봅니다.",
+                                        "SELL_PRESSURE": "매도 방향 틱이 우세하고 가격도 하락 기준을 넘어섰습니다. 단기 매도 압력이 가격에 반영되는 모습입니다.",
+                                        "SELL_ABSORPTION": "매도 방향 틱은 우세하지만 가격 하락 반응은 기준에 못 미칩니다. 매도 물량에도 가격 하락이 제한되는 흡수 가능성으로 봅니다.",
+                                        "VOLUME_SURGE_UNCONFIRMED": "거래량은 급증했지만 한쪽 방향 비중 또는 방향 분류 가능 물량이 충분하지 않아 매수·매도 방향은 판단하지 않습니다.",
+                                    }
+                                    _flow_interpretation = _flow_interpretations.get(
+                                        _flow_type, "거래량과 가격 틱에서 단기 수급 변화를 감지했습니다."
+                                    )
                                     _flow_message = (
                                         f"{_flow_header}\n"
                                         f"• 탐지: {_flow_event['label']}\n"
+                                        f"• 해석: {_flow_interpretation}\n"
                                         f"• 최근 30초 거래량: {_flow_event['volume_30s']:,.0f}주 "
-                                        f"(평상시 대비 {_flow_event['relative_volume']:.1f}배)\n"
-                                        f"• 가격 변화: {_flow_event['price_change_pct']:+.3f}%\n"
-                                        f"• 가격 틱 기준 매수 비중: {_flow_event['buy_ratio'] * 100:.1f}% "
-                                        f"(매도 {_flow_event['sell_ratio'] * 100:.1f}%)\n"
-                                        f"• 현재가: USD {_flow_event['price']:.4f}\n"
-                                        "• 관찰 전용: EMA20/QUANT 및 자동주문에는 영향 없음\n"
-                                        "• 참고: 누적 거래량 차이와 가격 틱으로 추정한 신호이며, 실제 공격적 체결 방향/L2 호가 분석은 아님"
+                                        f"(평소 대비 {_flow_event['relative_volume']:.1f}배)\n"
+                                        f"• 가격 변화: {_flow_event['price_change_pct']:+.3f}% "
+                                        f"(가격 반응 기준 ±{SmartMoneyFlowDetector.MIN_PRICE_RESPONSE_PCT:.3f}%)\n"
+                                        f"• 틱 기준 매수/매도 비중: {_flow_event['buy_ratio'] * 100:.1f}% / "
+                                        f"{_flow_event['sell_ratio'] * 100:.1f}% "
+                                        f"(방향 분류 가능 {_flow_event['directional_coverage'] * 100:.1f}%)\n"
+                                        f"• 현재가: USD {_flow_event['price']:.4f} | 세션: DAY\n"
+                                        f"• 감지 기준: 최근 {SmartMoneyFlowDetector.SHORT_WINDOW_SEC:.0f}초 거래량 ≥{SmartMoneyFlowDetector.MIN_WINDOW_VOLUME:,.0f}주 "
+                                        f"& 평소 대비 ≥{SmartMoneyFlowDetector.MIN_RELATIVE_VOLUME:.1f}배\n"
+                                        f"  └ 방향 분류 가능 ≥{SmartMoneyFlowDetector.MIN_DIRECTIONAL_COVERAGE * 100:.0f}% | 한쪽 틱 비중 ≥{SmartMoneyFlowDetector.MIN_DIRECTIONAL_RATIO * 100:.0f}%\n"
+                                        f"  └ 동일 이벤트 {_flow_event.get('confirmation_count', 2)}/{_flow_event.get('required_confirmation_count', 2)}회 연속 확인 | 기준 거래량은 직전 {SmartMoneyFlowDetector.BASELINE_WINDOW_SEC:.0f}초 평균\n"
+                                        "• 틱 분류 방법: 가격 상승 틱은 매수, 하락 틱은 매도로 추정하며 가격 변화 없는 거래량은 방향 비중에서 제외\n"
+                                        "• 관찰 전용: EMA20/QUANT 방향, 진입 필터 및 자동주문에 영향 없음\n"
+                                        "• 주의: 실제 공격적 매수·매도 체결량이나 기관 수급, L2 호가를 직접 확인한 데이터가 아닙니다."
                                     )
                                     log_to_file(_flow_message.replace("\n", " | "))
                                     send_telegram_message(_flow_message)
@@ -6072,20 +6092,58 @@ def fetch_current_price(ticker, mode="KOR"):
                                         else "🔴" if _accumulation_event["direction"] == "BEARISH"
                                         else "🟡"
                                     )
+                                    _accumulation_type = str(_accumulation_event.get("event_type") or "").upper().strip()
+                                    _accumulation_score_parts = _accumulation_event.get("score_breakdown") or {}
+                                    _accumulation_imbalance_label = (
+                                        "매수 우위" if _accumulation_type == "ACCUMULATION_CANDIDATE"
+                                        else "매도 우위" if _accumulation_type == "DISTRIBUTION_CANDIDATE"
+                                        else "방향 편중 미확인"
+                                    )
+                                    _accumulation_position = float(_accumulation_event.get("price_position", 0.5) or 0.0) * 100.0
+                                    _accumulation_interpretations = {
+                                        "ACCUMULATION_CANDIDATE": "최근 3분 거래량이 평소보다 늘고 매수 방향 틱이 우세합니다. 가격 하락이 제한되고 있어 매집 후보로 관찰합니다.",
+                                        "DISTRIBUTION_CANDIDATE": "최근 3분 거래량이 평소보다 늘고 매도 방향 틱이 우세합니다. 가격이 관찰 구간의 하단 쪽에 머물러 상승이 제한되는 분산 후보로 관찰합니다.",
+                                        "ABSORPTION_CANDIDATE": "거래량과 가격 안정 조건은 충족했지만 매수·매도 한쪽의 우위가 뚜렷하지 않습니다. 수급 방향을 특정하지 않는 흡수 가능성 후보입니다.",
+                                    }
+                                    _accumulation_interpretation = _accumulation_interpretations.get(
+                                        _accumulation_type, "거래량과 가격 안정 조건에서 매집·분산 후보를 감지했습니다."
+                                    )
+                                    _accumulation_directional_text = (
+                                        f"매수 {_accumulation_event['buy_ratio'] * 100:.1f}% (기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}%)"
+                                        if _accumulation_type == "ACCUMULATION_CANDIDATE" else
+                                        f"매도 {_accumulation_event['sell_ratio'] * 100:.1f}% (기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}%)"
+                                        if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
+                                        "매수·매도 방향 우위 기준 미충족"
+                                    )
+                                    _accumulation_position_rule = (
+                                        f"가격 위치 { _accumulation_position:.1f}% (기준 ≥{AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION * 100:.0f}%)"
+                                        if _accumulation_type == "ACCUMULATION_CANDIDATE" else
+                                        f"가격 위치 { _accumulation_position:.1f}% (분산 기준 ≤{(1.0 - AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION) * 100:.0f}%)"
+                                        if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
+                                        f"가격 위치 {_accumulation_position:.1f}%"
+                                    )
+                                    _accumulation_score_label = (
+                                        "매수 압력" if _accumulation_type == "ACCUMULATION_CANDIDATE"
+                                        else "매도 압력" if _accumulation_type == "DISTRIBUTION_CANDIDATE"
+                                        else "방향 불명"
+                                    )
                                     _accumulation_message = (
                                         f"{_accumulation_icon} [ACCUMULATION WATCH] USA — {_accumulation_event['ticker']}\n"
                                         f"• 탐지: {_accumulation_event['label']}\n"
-                                        f"• 매집/분산 점수: {_accumulation_event['score']}/100\n"
-                                        f"• 최근 3분 거래량: {_accumulation_event['volume_3m']:,.0f}주 "
-                                        f"(기준 대비 {_accumulation_event['relative_volume']:.1f}배)\n"
-                                        f"• 가격 변화/범위: {_accumulation_event['price_change_pct']:+.3f}% / "
-                                        f"{_accumulation_event['price_range_pct']:.3f}%\n"
-                                        f"• 틱 기준 매수/매도 비중: {_accumulation_event['buy_ratio'] * 100:.1f}% / "
-                                        f"{_accumulation_event['sell_ratio'] * 100:.1f}% "
-                                        f"(방향 분류 가능 {_accumulation_event['directional_coverage'] * 100:.1f}%)\n"
+                                        f"• 해석: {_accumulation_interpretation}\n"
+                                        f"• 매집/분산 평가점수: {_accumulation_event['score']}/100 (확률이 아닌 조건별 가중 점수)\n"
+                                        f"  └ 점수 구성: 거래량 {_accumulation_score_parts.get('volume', 0):.1f}/25 | {_accumulation_score_label} {_accumulation_score_parts.get('imbalance', 0):.1f}/25\n"
+                                        f"  └ 방향 분류 {_accumulation_score_parts.get('coverage', 0):.1f}/15 | 가격 안정 {_accumulation_score_parts.get('stability', 0):.1f}/20 | 가격 범위 압축 {_accumulation_score_parts.get('compression', 0):.1f}/15\n"
+                                        f"• 최근 3분 거래량: {_accumulation_event['volume_3m']:,.0f}주 (직전 12분 기준 대비 {_accumulation_event['relative_volume']:.1f}배, 기준 ≥{AccumulationEngine.MIN_RELATIVE_VOLUME:.1f}배)\n"
+                                        f"  └ 최근 3분 거래대금: ${_accumulation_event['recent_notional_usd']:,.0f} (기준 ≥${AccumulationEngine.MIN_WINDOW_NOTIONAL_USD:,.0f})\n"
+                                        f"• 가격 변화/범위: {_accumulation_event['price_change_pct']:+.3f}% / {_accumulation_event['price_range_pct']:.3f}%\n"
+                                        f"• 틱 기준 매수/매도: {_accumulation_event['buy_ratio'] * 100:.1f}% / {_accumulation_event['sell_ratio'] * 100:.1f}% "
+                                        f"(방향 분류 가능 {_accumulation_event['directional_coverage'] * 100:.1f}%, 기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_COVERAGE * 100:.0f}%)\n"
+                                        f"  └ 판정 기준: {_accumulation_directional_text} | 가격 범위 ≤{AccumulationEngine.MAX_PRICE_RANGE_PCT:.2f}% | {_accumulation_position_rule}\n"
+                                        f"  └ 동일 후보 {_accumulation_event.get('confirmation_count', AccumulationEngine.CONFIRMATION_COUNT)}/{AccumulationEngine.CONFIRMATION_COUNT}회 연속 확인\n"
                                         f"• 현재가: USD {_accumulation_event['price']:.4f} | 세션: {_accumulation_event['session']}\n"
                                         "• 관찰 전용: EMA20/QUANT 방향, 진입 필터, 보유수량 및 자동주문에 영향 없음\n"
-                                        "• 주의: KIS 누적 거래량 차이와 가격 틱으로 추정한 후보이며 실제 기관 매집/공격적 체결/L2 호가를 증명하지 않음"
+                                        "• 주의: KIS 누적 거래량과 가격 틱으로 추정한 후보입니다. 실제 기관 매집·분산이나 공격적 체결/L2 호가를 증명하지 않습니다."
                                     )
                                     log_to_file(_accumulation_message.replace("\n", " | "))
                                     send_telegram_message(_accumulation_message)
