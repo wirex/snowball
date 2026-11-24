@@ -60,10 +60,12 @@ class TestUSAEntryReadyTelegramAlert(unittest.TestCase):
         self.assertIn("usa_actionable_alert_map[usa_actionable_alert_key] = new_signal", block)
 
     def test_version_is_bumped(self):
-        self.assertRegex(
-            self.source,
-            r'(?m)^VERSION = "11\.24\.13"$',
+        version_line = next(
+            line for line in self.source.splitlines()
+            if line.startswith('VERSION = "')
         )
+        self.assertEqual(version_line.split('"')[1], "11.24.18")
+
 
 
 if __name__ == "__main__":
