@@ -4,6 +4,7 @@ import unittest
 from ema_primary_bos_manager import (
     classify_ema20_angle_direction,
     ema_pct_slope_angle_degrees,
+    resolve_ema_published_direction,
 )
 
 
@@ -62,6 +63,40 @@ class TestEMA20AngleDirection(unittest.TestCase):
         )
         stronger = ema_pct_slope_angle_degrees(threshold_slope * 1.1, lookback_bars=3)
         self.assertEqual(classify_ema20_angle_direction(stronger), "BULLISH")
+
+    def test_published_direction_requires_5m_and_1m_alignment(self):
+        result = resolve_ema_published_direction("BULLISH", "BULLISH")
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["alignment"], "ALIGNED")
+
+        result = resolve_ema_published_direction("BEARISH", "BEARISH")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["alignment"], "ALIGNED")
+
+    def test_countertrend_1m_changes_published_direction_to_neutral(self):
+        result = resolve_ema_published_direction("BULLISH", "BEARISH")
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["alignment"], "COUNTERTREND")
+        self.assertIn("충돌", result["reason"])
+
+    def test_neutral_1m_changes_published_direction_to_neutral(self):
+        result = resolve_ema_published_direction("BULLISH", "NEUTRAL")
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["alignment"], "NEUTRAL")
+
+    def test_missing_timeframe_data_publishes_neutral(self):
+        result = resolve_ema_published_direction(
+            "BULLISH", "BULLISH", entry_ready=False
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["alignment"], "DATA_WAIT")
+
+    def test_active_reversal_watch_keeps_direction_neutral_until_cleared(self):
+        result = resolve_ema_published_direction(
+            "BULLISH", "BULLISH", reversal_watch_active=True
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertTrue(result["reversal_watch_active"])
 
     def test_invalid_lookback_returns_none(self):
         for lookback in (0, -1, None, "bad"):
