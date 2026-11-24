@@ -26,6 +26,15 @@ class TestUSAEntryReadyTelegramAlert(unittest.TestCase):
         self.assertIn("usa_actionable_flip = True", block)
 
     def test_entry_ready_release_can_send_without_a_new_direction_event(self):
+        outer_start = self.source.index(
+            "            # 11.04.14: /auto on은 USA DAY/PREMARKET/REGULAR/AFTER"
+        )
+        outer_end = self.source.index(
+            "                # 10.03.07: 가격패턴 CORE", outer_start
+        )
+        outer_gate = self.source[outer_start:outer_end]
+        self.assertIn("or usa_entry_ready_release_signal", outer_gate)
+
         start = self.source.index("            timing_alert_allowed = (")
         end = self.source.index(
             "            # 11.10.17: Publish one confirmed startup Direction", start
