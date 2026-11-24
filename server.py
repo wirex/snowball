@@ -22702,11 +22702,9 @@ def data_thread():
                     quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES")
                 )
                 _quant_5m_status_text = (
-                    "데이터 정상" if _quant_current_ready
-                    else (
-                        f"진행률 {_quant_5m_progress_percent}% "
-                        f"| 남은 시간 {_quant_5m_eta_text}"
-                    )
+                    f"진행률 {_quant_5m_progress_percent}% "
+                    f"| 남은 시간 {_quant_5m_eta_text}"
+                    f"{' | 데이터 정상' if _quant_current_ready else ''}"
                 )
                 _quant_5m_diag_text = (
                     f"• 5분봉 집계: 완료={_quant_5m_completed}/{_quant_5m_required} "
