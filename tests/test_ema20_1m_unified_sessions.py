@@ -34,11 +34,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.24.18")
-        self.assertIn("# Version: 11.24.18", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.24.19")
+        self.assertIn("# Version: 11.24.19", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.24.18", self.readme)
-        self.assertIn("11.24.18", self.readme)
+        self.assertIn("Current production direction engine — 11.24.19", self.readme)
+        self.assertIn("11.24.19", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
