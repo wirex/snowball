@@ -2,7 +2,7 @@
 
 ## Changes
 - Seed USA PREMARKET 5-minute EMA20 trend context with archived completed 1-minute bars from earlier PREMARKET sessions for the same ETF.
-- Keep PREMARKET archive history isolated from REGULAR, DAY, and AFTER sessions.
+- Keep PREMARKET archive history isolated from REGULAR, DAY, and AFTER sessions; restrict the live PREMARKET input to the current New York calendar date.
 - Mark archived rows as non-current-session rows. They contribute to EMA20 initialization and slope calculation, but not to the current-session 5-minute direction-confirmation counter.
 - Preserve the requirement for two distinct, fully completed current-session 5-minute candles before confirming a direction change.
 - Add warm-up progress percentage, remaining completed-bar count, and an estimated remaining time to QUANT diagnostics.
