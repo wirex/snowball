@@ -105,7 +105,7 @@ class TestStartupDirectionTelegram(unittest.TestCase):
         self.assertIn("신규 진입 없음", block)
 
     def test_restored_direction_metadata_is_captured_and_cleared_on_reset(self):
-        self.assertIn('LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = saved_date', self.source)
+        self.assertIn('"_STATE_RESTORED_SESSION_DATE"] = (\n            saved_date if saved_trend', self.source)
         self.assertIn('LIVE_CONFIG["_STATE_RESTORED_TS"] = (', self.source)
         self.assertIn('LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = ""', self.source)
         self.assertIn('LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0', self.source)
