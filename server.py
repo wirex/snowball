@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.11
+# Version: 11.24.12
+# 11.24.12: Remove the redundant FLOW WATCH icon explanation line.
 # 11.24.11: Show current QUANT direction and each observer event direction as two explicit Telegram title lights.
 # 11.24.10: Match the Accumulation absorption-candidate explanation exactly to its two alternative direction tests.
 # 11.24.09: Show event-specific price-change and price-position ranges in Accumulation Watch Telegram explanations.
@@ -514,7 +515,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.11"
+VERSION = "11.24.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6050,7 +6051,6 @@ def fetch_current_price(ticker, mode="KOR"):
                                     )
                                     _flow_message = (
                                         f"{_flow_header}\n"
-                                        "• 아이콘: 첫 번째=현재 QUANT 방향 | 두 번째=30초 수급 감지 방향\\n"
                                         f"• 탐지: {_flow_event['label']}\n"
                                         f"• 해석: {_flow_interpretation}\n"
                                         f"• 최근 30초 거래량: {_flow_event['volume_30s']:,.0f}주 "
