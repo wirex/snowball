@@ -22588,12 +22588,6 @@ def data_thread():
                 _quant_lookback_bars = max(
                     1, int(quant_result.get("SESSION_EMA_LOOKBACK_BARS") or 5)
                 )
-                _quant_early_progress = int(
-                    quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0
-                )
-                _quant_early_eta = _format_ema_warmup_eta(
-                    quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES")
-                )
                 if _quant_angle is None:
                     _quant_angle_text = (
                         "미확인 (EMA 워밍업)"
