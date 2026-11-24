@@ -6,6 +6,7 @@
 - Risk-only / exit-only decisions may close an existing virtual position but cannot open a new one.
 - Preserve virtual position switching, reference-price lookup, assumed 0.050% slippage per side, and virtual end-of-session liquidation. No actual orders are sent by the paper-trading path.
 - Send USA regular-session statistics as a standalone Telegram message; do not append a premature virtual P&L report that omits an open position.
+- Send the AUTO OFF / observation-mode status as its own message, separate from the regular-session statistics.
 - Send the observation-mode market-close notice separately from the final virtual daily summary. The final summary is sent after AFTER close and virtual liquidation.
 
 ## Validation
