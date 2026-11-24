@@ -211,7 +211,7 @@ class SessionEMAEngineTests(unittest.TestCase):
             evidence.index('if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):'):
             evidence.index("    if status_only:")
         ]
-        self.assertIn("최종 방향(5분 주추세)", session_branch)
+        self.assertIn("최종 방향(5분 기준 추세)", session_branch)
         self.assertIn("1분 진입방향", session_branch)
         self.assertIn("EMA_TREND_DIRECTION_ALIGNMENT", session_branch)
         self.assertIn("신규진입: 차단", session_branch)
