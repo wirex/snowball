@@ -150,4 +150,4 @@ FLOW WATCH headings always use two direction lights: the first light is the curr
 
 ## Current version
 
-**11.21.08** — confirmed in `VERSION = "11.21.08"` in `server.py`.
+**11.24.12** — confirmed in `VERSION = "11.24.12"` in `server.py`.
