@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.04
+# Version: 11.24.05
+# 11.24.05: Explain EMA20 angle threshold judgments and the reason for a NEUTRAL QUANT result; display-only.
 # 11.24.04: Print 1m and 5m EMA20 angles as separate, explicit lines in the QUANT log; display-only.
 # 11.24.03: Publish NEUTRAL when completed 1m EMA conflicts with or cannot confirm the completed 5m primary; retain raw 5m direction for risk logic.
 # 11.24.02: FLOW WATCH titles show current USA trend light first and detected flow-direction light second.
@@ -507,7 +508,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.04"
+VERSION = "11.24.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10291,9 +10292,11 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_DIAG_LAST_INPUT_MINUTE": last_input_minute,
         "EMA20_FINAL_DIRECTION": published_direction,
         "EMA20_5M_ANGLE_DEG": angle_degrees if interval_minutes == 5 and ema_period == 20 else None,
+        "EMA20_5M_ANGLE_THRESHOLD_DEG": 2.5,
         "EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL",
         "EMA20_1M_READY": entry_data_ready,
         "EMA20_1M_ANGLE_DEG": entry_angle_degrees,
+        "EMA20_1M_ANGLE_THRESHOLD_DEG": 2.5,
         "EMA20_1M_SLOPE_PCT": entry_slope_pct,
         "EMA20_1M_DIRECTION": entry_raw_direction,
         "EMA20_1M_BAR_KEY": entry_bar_key,
@@ -22287,6 +22290,55 @@ def data_thread():
                     f"{float(_quant_entry_angle):+.2f}°"
                     if _quant_entry_angle is not None else "미확인"
                 )
+                _quant_1m_threshold = abs(float(quant_result.get("EMA20_1M_ANGLE_THRESHOLD_DEG", 2.5) or 2.5))
+                _quant_5m_threshold = abs(float(quant_result.get("EMA20_5M_ANGLE_THRESHOLD_DEG", 2.5) or 2.5))
+                _quant_1m_direction = str(quant_result.get("EMA20_1M_DIRECTION") or "NEUTRAL").upper().strip()
+                _quant_5m_direction = str(quant_result.get("EMA20_5M_DIRECTION") or quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or "NEUTRAL").upper().strip()
+                _quant_1m_ready = bool(quant_result.get("EMA20_1M_READY", False))
+                if not _quant_1m_ready or _quant_entry_angle is None:
+                    _quant_1m_angle_judgment = f"미확인 (기준 ±{_quant_1m_threshold:.2f}°)"
+                elif _quant_1m_direction == "BULLISH":
+                    _quant_1m_angle_judgment = f"BULLISH (>{_quant_1m_threshold:.2f}°)"
+                elif _quant_1m_direction == "BEARISH":
+                    _quant_1m_angle_judgment = f"BEARISH (<-{_quant_1m_threshold:.2f}°)"
+                elif float(_quant_entry_angle) > 0:
+                    _quant_1m_angle_judgment = f"양수지만 +{_quant_1m_threshold:.2f}° 이하 → NEUTRAL"
+                elif float(_quant_entry_angle) < 0:
+                    _quant_1m_angle_judgment = f"음수지만 -{_quant_1m_threshold:.2f}° 이상 → NEUTRAL"
+                else:
+                    _quant_1m_angle_judgment = "0° → NEUTRAL"
+                if not _quant_current_ready or _quant_angle is None:
+                    _quant_5m_angle_judgment = f"미확인 (기준 ±{_quant_5m_threshold:.2f}°)"
+                elif _quant_5m_direction == "BULLISH":
+                    _quant_5m_angle_judgment = f"BULLISH (>{_quant_5m_threshold:.2f}°)"
+                elif _quant_5m_direction == "BEARISH":
+                    _quant_5m_angle_judgment = f"BEARISH (<-{_quant_5m_threshold:.2f}°)"
+                elif float(_quant_angle) > 0:
+                    _quant_5m_angle_judgment = f"양수지만 +{_quant_5m_threshold:.2f}° 이하 → NEUTRAL"
+                elif float(_quant_angle) < 0:
+                    _quant_5m_angle_judgment = f"음수지만 -{_quant_5m_threshold:.2f}° 이상 → NEUTRAL"
+                else:
+                    _quant_5m_angle_judgment = "0° → NEUTRAL"
+                _quant_alignment = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip()
+                _quant_primary_direction = str(quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or _quant_5m_direction).upper().strip()
+                _quant_watch_active = bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
+                if _quant_watch_active:
+                    _quant_final_reason = f"1분 반전 감시 활성 ({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}) — 방향 확정 보류"
+                elif _quant_alignment == "NEUTRAL" and _quant_1m_ready and _quant_entry_angle is not None:
+                    _quant_final_reason = (
+                        f"1분봉 각도 {float(_quant_entry_angle):+.2f}°가 중립 범위 "
+                        f"(-{_quant_1m_threshold:.2f}°~+{_quant_1m_threshold:.2f}°) 내에 있어 최종 NEUTRAL"
+                    )
+                elif _quant_alignment == "COUNTERTREND":
+                    _quant_final_reason = f"5분 주추세 {_quant_primary_direction}와 1분 방향 {_quant_1m_direction} 충돌 — 최종 NEUTRAL"
+                elif _quant_alignment == "DATA_WAIT":
+                    _quant_final_reason = "5분 또는 1분 완료봉 데이터 확인 대기 — 최종 NEUTRAL"
+                elif _quant_alignment == "ALIGNED" and _quant_watch_active:
+                    _quant_final_reason = "1분 반전 감시 해제 확인 필요 — 최종 NEUTRAL"
+                elif _quant_alignment == "ALIGNED":
+                    _quant_final_reason = "5분·1분 방향 일치 — 방향 확정 조건 통과"
+                else:
+                    _quant_final_reason = f"방향 확인 대기 ({_quant_alignment})"
                 _quant_session_name = {
                     "REGULAR": "정규장",
                     "AFTER": "애프터마켓",
@@ -22340,8 +22392,10 @@ def data_thread():
                         f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
                         f"• 5분봉 EMA20 각도: {_quant_angle_text} | 기준={_quant_lookback_bars}봉\n"
+                        f"• 각도 판정: 1분={_quant_1m_angle_judgment} | 5분={_quant_5m_angle_judgment}\n"
                         f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
+                        f"• 최종 판정 사유: {_quant_final_reason}\n"
                         f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
                         f"| 5분/1분 정렬={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
