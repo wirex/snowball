@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.08
+# Version: 11.24.09
+# 11.24.09: Show event-specific price-change and price-position ranges in Accumulation Watch Telegram explanations.
 # 11.24.08: Expand Smart Money Flow and Accumulation Watch Telegram alerts with plain-language interpretation, trigger criteria, and score breakdown.
 # 11.24.07: Fix QUANT log argument concatenation and show the +/-2.5 degree threshold beside each EMA angle.
 # 11.24.06: Clarify QUANT angle lookback periods and completed-bar data counts; display-only.
@@ -511,7 +512,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.08"
+VERSION = "11.24.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6113,14 +6114,21 @@ def fetch_current_price(ticker, mode="KOR"):
                                         if _accumulation_type == "ACCUMULATION_CANDIDATE" else
                                         f"매도 {_accumulation_event['sell_ratio'] * 100:.1f}% (기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}%)"
                                         if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
-                                        "매수·매도 방향 우위 기준 미충족"
+                                        f"한쪽 비중 <{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}% 또는 방향 분류 가능 <{AccumulationEngine.MIN_DIRECTIONAL_COVERAGE * 100:.0f}%"
                                     )
                                     _accumulation_position_rule = (
-                                        f"가격 위치 { _accumulation_position:.1f}% (기준 ≥{AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION * 100:.0f}%)"
+                                        f"가격 위치 {_accumulation_position:.1f}% (기준 ≥{AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION * 100:.0f}%)"
                                         if _accumulation_type == "ACCUMULATION_CANDIDATE" else
-                                        f"가격 위치 { _accumulation_position:.1f}% (분산 기준 ≤{(1.0 - AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION) * 100:.0f}%)"
+                                        f"가격 위치 {_accumulation_position:.1f}% (분산 기준 ≤{(1.0 - AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION) * 100:.0f}%)"
                                         if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
-                                        f"가격 위치 {_accumulation_position:.1f}%"
+                                        f"가격 위치 {_accumulation_position:.1f}% (흡수 기준 ≥{AccumulationEngine.MIN_ABSORPTION_PRICE_POSITION * 100:.0f}%)"
+                                    )
+                                    _accumulation_price_change_rule = (
+                                        f"가격변화 허용 {AccumulationEngine.MIN_ACCUMULATION_PRICE_CHANGE_PCT:+.2f}%~{AccumulationEngine.MAX_ACCUMULATION_PRICE_CHANGE_PCT:+.2f}%"
+                                        if _accumulation_type == "ACCUMULATION_CANDIDATE" else
+                                        f"가격변화 허용 {-AccumulationEngine.MAX_ACCUMULATION_PRICE_CHANGE_PCT:+.2f}%~{abs(AccumulationEngine.MIN_ACCUMULATION_PRICE_CHANGE_PCT):+.2f}%"
+                                        if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
+                                        f"흡수 가격변화 {AccumulationEngine.MIN_ABSORPTION_PRICE_CHANGE_PCT:+.2f}%~{AccumulationEngine.MAX_ABSORPTION_PRICE_CHANGE_PCT:+.2f}% | 범위 ≤{AccumulationEngine.MAX_ABSORPTION_PRICE_RANGE_PCT:.2f}%"
                                     )
                                     _accumulation_score_label = (
                                         "매수 압력" if _accumulation_type == "ACCUMULATION_CANDIDATE"
@@ -6139,7 +6147,7 @@ def fetch_current_price(ticker, mode="KOR"):
                                         f"• 가격 변화/범위: {_accumulation_event['price_change_pct']:+.3f}% / {_accumulation_event['price_range_pct']:.3f}%\n"
                                         f"• 틱 기준 매수/매도: {_accumulation_event['buy_ratio'] * 100:.1f}% / {_accumulation_event['sell_ratio'] * 100:.1f}% "
                                         f"(방향 분류 가능 {_accumulation_event['directional_coverage'] * 100:.1f}%, 기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_COVERAGE * 100:.0f}%)\n"
-                                        f"  └ 판정 기준: {_accumulation_directional_text} | 가격 범위 ≤{AccumulationEngine.MAX_PRICE_RANGE_PCT:.2f}% | {_accumulation_position_rule}\n"
+                                        f"  └ 판정 기준: {_accumulation_directional_text} | {_accumulation_price_change_rule} | 가격 범위 ≤{AccumulationEngine.MAX_PRICE_RANGE_PCT:.2f}% | {_accumulation_position_rule} (최근 3분 저가=0%, 고가=100%)\\n"
                                         f"  └ 동일 후보 {_accumulation_event.get('confirmation_count', AccumulationEngine.CONFIRMATION_COUNT)}/{AccumulationEngine.CONFIRMATION_COUNT}회 연속 확인\n"
                                         f"• 현재가: USD {_accumulation_event['price']:.4f} | 세션: {_accumulation_event['session']}\n"
                                         "• 관찰 전용: EMA20/QUANT 방향, 진입 필터, 보유수량 및 자동주문에 영향 없음\n"
