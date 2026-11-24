@@ -148,6 +148,10 @@ FLOW WATCH headings always use two direction lights: the first light is the curr
 | KOR | KODEX 200 (`069500`) | KODEX Inverse 2X (`114800`) |
 | USA | SOXL | SOXS |
 
+## USA entry-ready Telegram alert — 11.24.13
+
+When the USA 5-minute primary direction is already active and the 1-minute/persistence entry filter later changes from WAIT to CONFIRMED, SnowBall sends one `[매매]` Telegram alert for that session even though the published direction did not flip again. The alert explicitly shows the entry status and, when observation mode is ON, states that it is signal-only and no live order was submitted. The one-shot latch is recorded only after Telegram delivery succeeds. Actual order permission remains controlled by observation mode and the existing order/session/risk gates.
+
 ## Current version
 
-**11.24.12** — confirmed in `VERSION = "11.24.12"` in `server.py`.
+**11.24.13** — confirmed in `VERSION = "11.24.13"` in `server.py`.
