@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.02
+# Version: 11.24.03
+# 11.24.03: Publish NEUTRAL when completed 1m EMA conflicts with or cannot confirm the completed 5m primary; retain raw 5m direction for risk logic.
 # 11.24.02: FLOW WATCH titles show current USA trend light first and detected flow-direction light second.
 # 11.24.01: Emphasize [매매] Telegram titles with aligned 5m EMA20 angle strength tiers; display only.
 # 11.23.08: Suppress cached one-shot reversal-watch and countertrend-exit pulses; keep the latched watch and entry block active.
@@ -505,7 +506,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.02"
+VERSION = "11.24.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -614,7 +615,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit, resolve_ema_published_direction
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -10129,11 +10130,30 @@ def _calculate_session_ema_direction(
     # The final 5m EMA owns direction; the threshold-classified 1m EMA must
     # agree before a new position can be opened. A neutral/contrary 1m signal
     # is an entry warning only and never flips the published 5m direction.
-    _ema_direction_alignment = classify_ema_direction_alignment(
+    _published_direction_result = resolve_ema_published_direction(
         direction,
         entry_raw_direction,
         primary_ready=bool(data_ready and direction in ("BULLISH", "BEARISH")),
         entry_ready=entry_data_ready,
+        reversal_watch_active=_reversal_watch_active,
+    )
+    _ema_direction_alignment = str(
+        _published_direction_result.get("alignment") or "DATA_WAIT"
+    ).upper().strip()
+    published_direction = str(
+        _published_direction_result.get("direction") or "NEUTRAL"
+    ).upper().strip()
+    _published_direction_reason = str(
+        _published_direction_result.get("reason") or "방향 근거 부족"
+    )
+    if published_direction != direction:
+        reason = (
+            f"{reason} | 최종표시=NEUTRAL: {_published_direction_reason}"
+        )
+    score = (
+        1 if published_direction == "BULLISH"
+        else -1 if published_direction == "BEARISH"
+        else 0
     )
     _ema_1m_direction_aligned = bool(
         _ema_direction_alignment == "ALIGNED"
@@ -10223,9 +10243,9 @@ def _calculate_session_ema_direction(
 
     result = {
         "MARKET_STATE": algorithm_name,
-        "TREND_DIRECTION": direction,
-        "FINAL_SIGNAL_DIRECTION": direction,
-        "SIGNAL": direction,
+        "TREND_DIRECTION": published_direction,
+        "FINAL_SIGNAL_DIRECTION": published_direction,
+        "SIGNAL": published_direction,
         "SCORE": score,
         "SIGNAL_ENGINE": algorithm_name,
         "RESOLVED_ENGINE": algorithm_name,
@@ -10247,8 +10267,11 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_ANGLE_CURRENT_READY": data_ready,
         "SESSION_EMA_SLOPE_PCT": slope_pct,
         "SESSION_EMA_VALUE": current_ema,
-        "SESSION_EMA_DIRECTION": direction,
-        "SESSION_EMA_FINAL_DIRECTION": direction,
+        "SESSION_EMA_DIRECTION": published_direction,
+        "SESSION_EMA_FINAL_DIRECTION": published_direction,
+        "SESSION_EMA_PRIMARY_DIRECTION": direction,
+        "SESSION_EMA_DIRECTION_STATUS": _ema_direction_alignment,
+        "SESSION_EMA_NEUTRAL_REASON": _published_direction_reason if published_direction == "NEUTRAL" else "",
         "SESSION_EMA_PREVIOUS_CONFIRMED_DIRECTION": previous_confirmed_direction,
         "SESSION_EMA_ENGINE_NAME": engine_name,
         "SESSION_EMA_BAR_KEY": bar_key,
@@ -10265,7 +10288,7 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_DIAG_INCOMPLETE_EXAMPLES": list(incomplete_5m_bucket_examples),
         "SESSION_EMA_DIAG_FIRST_INPUT_MINUTE": first_input_minute,
         "SESSION_EMA_DIAG_LAST_INPUT_MINUTE": last_input_minute,
-        "EMA20_FINAL_DIRECTION": direction,
+        "EMA20_FINAL_DIRECTION": published_direction,
         "EMA20_5M_ANGLE_DEG": angle_degrees if interval_minutes == 5 and ema_period == 20 else None,
         "EMA20_5M_DIRECTION": direction if interval_minutes == 5 and ema_period == 20 else "NEUTRAL",
         "EMA20_1M_READY": entry_data_ready,
@@ -10368,7 +10391,7 @@ def _calculate_session_ema_direction(
         "SWING_BOS_5M_EMA520_CONTEXT_EVENT_TYPE": bos_5m.get("ema520_context_event_type", "UNCLASSIFIED"),
         "MAJOR_SWING_3M_TRIGGER": f"{session}_{algorithm_name}_{direction}",
         "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed and direction in ("BULLISH", "BEARISH")),
-        "MAJOR_SWING_3M_FLIP_BLOCKED": direction == "NEUTRAL",
+        "MAJOR_SWING_3M_FLIP_BLOCKED": published_direction == "NEUTRAL",
         "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED": bool(
             data_ready and direction in ("BULLISH", "BEARISH") and _persistence_entry_allowed
@@ -10398,7 +10421,7 @@ def _calculate_session_ema_direction(
         log_to_file(
             f"🧭 [SESSION EMA] {mode}/{session} "
             f"EMA{ema_period} {interval_minutes}분 {_session_angle_log} "
-            f"| 방향={direction}"
+            f"| 5분 주추세={direction} | 최종 표시={published_direction} ({_ema_direction_alignment})"
         )
     return result
 
@@ -22050,7 +22073,7 @@ def data_thread():
                     quant_result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL"
                 ).upper().strip()
                 _watch_primary = str(
-                    quant_result.get("SESSION_EMA_DIRECTION") or new_signal
+                    quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or quant_result.get("SESSION_EMA_DIRECTION") or new_signal
                 ).upper().strip()
                 _watch_primary_label = (
                     "🟢 BULLISH" if _watch_primary == "BULLISH"
@@ -22079,7 +22102,8 @@ def data_thread():
                     f"• 완료봉 EMA20 정렬: {int(quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0) or 0)}/2\n"
                     f"• 각도 개선: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_ANGLE_IMPROVING') else '아니오'}"
                     f" | 구조 확인: {'예' if quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED') else '아니오'}\n"
-                    "• 판단: 5분 주 추세는 아직 변경하지 않으며 신규진입은 차단합니다.\n"
+                    "• 최종 표시: 🟡 NEUTRAL (5분 주추세와 1분 반전 신호 충돌)\n"
+                    "• 판단: 5분 주 추세는 유지하되 방향이 애매하므로 신규진입은 차단합니다.\n"
                     "• 정식 방향 전환은 5분 EMA20 완료봉 2회 확인 후 반영합니다."
                 )
                 log_to_file(_watch_message.replace("\n", " | "))
@@ -22096,7 +22120,7 @@ def data_thread():
                 and not bool(quant_result.get("EMA_REVERSAL_WATCH_CLEARED_BY_PRIMARY", False))
             ):
                 _watch_primary = str(
-                    quant_result.get("SESSION_EMA_DIRECTION") or new_signal
+                    quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or quant_result.get("SESSION_EMA_DIRECTION") or new_signal
                 ).upper().strip()
                 _watch_primary_label = (
                     "🟢 BULLISH" if _watch_primary == "BULLISH"
