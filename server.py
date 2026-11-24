@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.03
+# Version: 11.24.04
+# 11.24.04: Print 1m and 5m EMA20 angles as separate, explicit lines in the QUANT log; display-only.
 # 11.24.03: Publish NEUTRAL when completed 1m EMA conflicts with or cannot confirm the completed 5m primary; retain raw 5m direction for risk logic.
 # 11.24.02: FLOW WATCH titles show current USA trend light first and detected flow-direction light second.
 # 11.24.01: Emphasize [매매] Telegram titles with aligned 5m EMA20 angle strength tiers; display only.
@@ -506,7 +507,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.03"
+VERSION = "11.24.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22335,11 +22336,11 @@ def data_thread():
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
-                        f"• 추세 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 각도 {_quant_angle_text}\n"
-                        f"{_quant_5m_diag_text}"
-                        f"• 진입 타이밍: EMA20 1분봉 / 각도 {_quant_entry_angle_text} "
+                        f"• 1분봉 EMA20 각도: {_quant_entry_angle_text} "
                         f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
+                        f"• 5분봉 EMA20 각도: {_quant_angle_text} | 기준={_quant_lookback_bars}봉\n"
+                        f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
                         f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
