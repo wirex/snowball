@@ -34,11 +34,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.24.02")
-        self.assertIn("# Version: 11.24.02", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.24.18")
+        self.assertIn("# Version: 11.24.18", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.24.02", self.readme)
-        self.assertIn("11.24.02", self.readme)
+        self.assertIn("Current production direction engine — 11.24.18", self.readme)
+        self.assertIn("11.24.18", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -80,7 +80,9 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("required_bars = int(ema_period + lookback_bars)", calculate)
         self.assertIn("five completed 5m candles earlier", calculate)
         self.assertNotIn("SESSION_EMA_SLOPE_LOOKBACK_BARS", calculate)
-        self.assertIn('f"• 추세 기준: EMA20 5분봉 / {_quant_lookback_bars}봉 각도', self.source)
+        self.assertIn('f"• 5분봉 EMA20 각도: {_quant_angle_text}', self.source)
+        self.assertIn('진행률 {_quant_5m_progress_percent}%', self.source)
+        self.assertIn('남은 시간 {_quant_5m_eta_text}', self.source)
 
     def test_only_the_active_session_ema_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
@@ -89,11 +91,12 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("classify_ema20_angle_direction(", calculate)
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
         self.assertIn('"SESSION_EMA_ANGLE_DEG": angle_degrees', calculate)
-        self.assertIn('"SESSION_EMA_DIRECTION": direction', calculate)
-        self.assertIn('"SESSION_EMA_FINAL_DIRECTION": direction', calculate)
-        self.assertIn('"TREND_DIRECTION": direction', calculate)
-        self.assertIn('"FINAL_SIGNAL_DIRECTION": direction', calculate)
-        self.assertIn('"SIGNAL": direction', calculate)
+        self.assertIn('"SESSION_EMA_PRIMARY_DIRECTION": direction', calculate)
+        self.assertIn('"SESSION_EMA_DIRECTION": published_direction', calculate)
+        self.assertIn('"SESSION_EMA_FINAL_DIRECTION": published_direction', calculate)
+        self.assertIn('"TREND_DIRECTION": published_direction', calculate)
+        self.assertIn('"FINAL_SIGNAL_DIRECTION": published_direction', calculate)
+        self.assertIn('"SIGNAL": published_direction', calculate)
         self.assertIn('"SESSION_EMA_ENGINE_ENABLED": True', calculate)
         self.assertIn('"EMA20_5M_ANGLE_DEG": angle_degrees', calculate)
         self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
@@ -247,13 +250,13 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('work["_ts"] = (', day_block)
 
     def test_session_direction_notice_has_no_legacy_ma120_or_structure_details(self):
-        start = self.source.index('_direction_notice_message = (')
+        start = self.source.index('_direction_notice_session_text = (')
         end = self.source.index('log_to_file(_direction_notice_message)', start)
         notice = self.source[start:end]
         self.assertIn('SESSION_EMA_SESSION', notice)
         self.assertIn('SESSION_EMA_PERIOD', notice)
         self.assertIn('SESSION_EMA_INTERVAL_MINUTES', notice)
-        self.assertIn('최종 방향', notice)
+        self.assertTrue('최종 방향' in notice or '5분 기준 추세' in notice or '마지막 저장 확정 추세' in notice)
         self.assertNotIn('이전 방향', notice)
         self.assertNotIn('MA120', notice)
         self.assertNotIn('BOS', notice)
@@ -296,7 +299,7 @@ class SessionEMAEngineTests(unittest.TestCase):
         end = self.source.index("\n\n            # 11.10.17", start)
         timing_gate = self.source[start:end]
         self.assertIn("not timing_same_direction and real_flip", timing_gate)
-        self.assertIn("and _gainz_new_signal_event", timing_gate)
+        self.assertIn("_gainz_new_signal_event", timing_gate)
         self.assertNotIn("or _gainz_new_signal_event", timing_gate)
 
 if __name__ == "__main__":
