@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.17
+# Version: 11.24.18
+# 11.24.18: Restore one startup trend-light notice from the current 5m trend or a fresh same-session saved direction while EMA warm-up is pending.
 # 11.24.17: Warm up USA PREMARKET 5m EMA from prior PREMARKET archives; report progress and ETA without counting archived bars as today's confirmations.
 # 11.24.16: Retry transient Telegram delivery failures and redact bot tokens from transport exception logs.
 # 11.24.15: Replace user-facing 5-minute primary trend wording with the clearer '5분 기준 추세'.
@@ -520,7 +521,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.17"
+VERSION = "11.24.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4024,6 +4025,8 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     LIVE_CONFIG["_LAST_FLAT_FILL"] = None
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+    LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = ""
+    LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0
 
     _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
     if not isinstance(_final_direction_event_states, dict):
@@ -4138,6 +4141,8 @@ _MARKET_RUNTIME_SHARED_KEYS = (
     "_LAST_FLAT_FILL",
     "_STATE_RESTORED",
     "_STATE_RESTORED_DIRECTION",
+    "_STATE_RESTORED_SESSION_DATE",
+    "_STATE_RESTORED_TS",
     "MARKET_CLOSE_DONE",
     "MARKET_CLOSE_NOTIFIED",
     "MARKET_CLOSE_IN_PROGRESS",
@@ -4190,6 +4195,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
         "_LAST_BUY_SIGNAL_NOTICE",
         "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS", "_PRICE_PATTERN_STATE",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
+        "_STATE_RESTORED_SESSION_DATE", "_STATE_RESTORED_TS",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
         "MARKET_CLOSE_NOTIFIED", "MARKET_CLOSE_IN_PROGRESS", "_ENGINE_SESSION",
     )
@@ -7458,6 +7464,9 @@ def apply_saved_engine_state(current_mode: str) -> str:
     if mode not in ("KOR", "USA"):
         return "invalid_mode"
 
+    LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = ""
+    LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0
+
     if not os.path.exists(STATE_PATH):
         log_to_file(
             f"ℹ️ [STATE] 저장 파일 없음 → {mode} NEUTRAL에서 시작"
@@ -7977,6 +7986,16 @@ def apply_saved_engine_state(current_mode: str) -> str:
             saved_trend in ("BULLISH", "BEARISH")
         )
         LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
+        LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = (
+            saved_date if saved_trend in ("BULLISH", "BEARISH") else ""
+        )
+        try:
+            LIVE_CONFIG["_STATE_RESTORED_TS"] = (
+                float(saved.get("ts", 0) or 0)
+                if saved_trend in ("BULLISH", "BEARISH") else 0.0
+            )
+        except (TypeError, ValueError, OverflowError):
+            LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0
 
         _saved_ema_action_state = saved.get("EMA_PRIMARY_BOS_ACTION_STATE")
         if isinstance(_saved_ema_action_state, dict):
@@ -23294,27 +23313,81 @@ def data_thread():
             _direction_notice_session_key = (
                 f"{_session_date(mode)}:{_direction_notice_session}"
             )
-            _startup_status_restored = bool(
-                mode == engine_startup_mode
-                and ema520_warmup_active
-                and bool(LIVE_CONFIG.get("_STATE_RESTORED", False))
-                and str(LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION") or "").upper().strip()
-                    == str(new_signal or "").upper().strip()
-                and new_signal in ("BULLISH", "BEARISH")
+            _startup_notice_direction = str(new_signal or "").upper().strip()
+            _startup_notice_kind = (
+                "CURRENT_FINAL"
+                if _startup_notice_direction in ("BULLISH", "BEARISH")
+                and not ema520_warmup_active
+                else ""
             )
+            _startup_primary_direction = str(
+                quant_result.get("SESSION_EMA_PRIMARY_DIRECTION")
+                or quant_result.get("EMA20_5M_DIRECTION")
+                or ""
+            ).upper().strip()
+            _startup_primary_ready = bool(
+                quant_result.get(
+                    "SESSION_EMA_ANGLE_CURRENT_READY",
+                    quant_result.get("SESSION_EMA_READY", False),
+                )
+            )
+            if (
+                not _startup_notice_kind
+                and _startup_primary_ready
+                and _startup_primary_direction in ("BULLISH", "BEARISH")
+            ):
+                # The 5m EMA is the primary trend authority. Even when 1m alignment
+                # publishes NEUTRAL, show the actual 5m trend and explain the hold.
+                _startup_notice_direction = _startup_primary_direction
+                _startup_notice_kind = "CURRENT_PRIMARY"
+
+            _startup_restored_direction = str(
+                LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION") or ""
+            ).upper().strip()
+            try:
+                _startup_restored_ts = float(
+                    LIVE_CONFIG.get("_STATE_RESTORED_TS", 0) or 0
+                )
+            except (TypeError, ValueError, OverflowError):
+                _startup_restored_ts = 0.0
+            _startup_restored_date = str(
+                LIVE_CONFIG.get("_STATE_RESTORED_SESSION_DATE") or ""
+            ).strip()
+            _startup_restored_age = (
+                time.time() - _startup_restored_ts if _startup_restored_ts > 0 else None
+            )
+            _startup_restored_state_fresh = bool(
+                mode == engine_startup_mode
+                and bool(LIVE_CONFIG.get("_STATE_RESTORED", False))
+                and _startup_restored_direction in ("BULLISH", "BEARISH")
+                and _startup_restored_date == _session_date(mode)
+                and _startup_restored_age is not None
+                and 0 <= _startup_restored_age <= 24 * 3600
+            )
+            _startup_status_restored = bool(
+                not _startup_notice_kind
+                and ema520_warmup_active
+                and _startup_restored_state_fresh
+            )
+            if _startup_status_restored:
+                # Display-only restoration: never copy this value into new_signal,
+                # order execution, direction confirmation, or the current EMA state.
+                _startup_notice_direction = _startup_restored_direction
+                _startup_notice_kind = "RESTORED_STATE"
+
             _direction_notice_required = bool(
-                # Startup direction is informational only, so it may be shown during
-                # the opening warmup even though new entries remain gated.
-                (not ema520_warmup_active or _startup_status_restored)
-                and mode == engine_startup_mode
+                mode == engine_startup_mode
                 and not startup_direction_notice_sent
-                and new_signal in ("BULLISH", "BEARISH")
+                and _startup_notice_direction in ("BULLISH", "BEARISH")
+                and bool(_startup_notice_kind)
             )
             _direction_notice_record = {
                 "key": _direction_notice_session_key,
                 "session": _direction_notice_session,
                 "session_date": _session_date(mode),
-                "direction": str(new_signal),
+                "direction": str(_startup_notice_direction),
+                "notice_type": str(_startup_notice_kind),
+                "current_quant_direction": str(new_signal or "NEUTRAL"),
                 "ts": time.time(),
             }
             if (
@@ -23323,12 +23396,9 @@ def data_thread():
                 and time.time() - startup_direction_notice_last_attempt_ts >= 30.0
             ):
                 _direction_notice_dt = datetime.now(ZoneInfo("Asia/Seoul"))
-                _direction_notice_title = (
-                    "🧾 [시작 상태 복원]" if _startup_status_restored
-                    else "🚀 [시작 방향]" if mode == engine_startup_mode and not startup_direction_notice_sent
-                    else f"🧭 [DIRECTION] {mode} | {_direction_notice_session}"
+                _direction_notice_final_raw = normalize_telegram_direction(
+                    _startup_notice_direction
                 )
-                _direction_notice_final_raw = normalize_telegram_direction(new_signal)
                 _direction_notice_final_display = format_direction_labels(
                     _direction_notice_final_raw
                 )
@@ -23338,14 +23408,55 @@ def data_thread():
                     "NEUTRAL": "중립",
                     "UNKNOWN": "확인 불가",
                 }.get(_direction_notice_final_raw, "확인 불가")
-                _direction_notice_message = (
-                    f"{_direction_notice_title}\n"
-                    f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
-                    f"• 세션 설정: {quant_result.get('SESSION_EMA_SESSION') or _direction_notice_session} "
-                    f"| EMA{int(quant_result.get('SESSION_EMA_PERIOD') or 20)} "
-                    f"{int(quant_result.get('SESSION_EMA_INTERVAL_MINUTES') or 1)}분봉\n"
-                    f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})"
+                _direction_notice_title = (
+                    "🧾 [시작 상태 복원]"
+                    if _startup_notice_kind == "RESTORED_STATE"
+                    else "🚀 [시작 방향]"
                 )
+                _direction_notice_session_text = (
+                    str(quant_result.get("SESSION_EMA_SESSION") or _direction_notice_session)
+                )
+                if _startup_notice_kind == "RESTORED_STATE":
+                    _warmup_progress = int(
+                        quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0
+                    )
+                    _warmup_eta = _format_ema_warmup_eta(
+                        quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES")
+                    )
+                    _direction_notice_message = (
+                        f"{_direction_notice_title}\n"
+                        f"• 마지막 저장 확정 추세: {_direction_notice_final_display} ({_direction_notice_final_korean})\n"
+                        f"• 저장 시각: {datetime.fromtimestamp(_startup_restored_ts, ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST "
+                        f"({int(_startup_restored_age)}초 전)\n"
+                        f"• 현재 세션: {_direction_notice_session_text}\n"
+                        f"• 현재 5분 EMA20: 워밍업 진행률 {_warmup_progress}% | 남은 시간 {_warmup_eta}\n"
+                        f"• 최신 방향 확인: 대기 — 저장 방향은 현재 Quant 확정값으로 사용하지 않습니다.\n"
+                        "• 진입/주문 판단: WAIT — 최신 5분 EMA20 확인 전 신규 진입 없음"
+                    )
+                elif _startup_notice_kind == "CURRENT_PRIMARY":
+                    _current_final_raw = normalize_telegram_direction(new_signal)
+                    _current_final_display = format_direction_labels(_current_final_raw)
+                    _current_1m_raw = str(
+                        quant_result.get("EMA20_1M_DIRECTION") or "NEUTRAL"
+                    ).upper().strip()
+                    _current_1m_display = format_direction_labels(_current_1m_raw)
+                    _direction_notice_message = (
+                        f"{_direction_notice_title}\n"
+                        f"• 5분 기준 추세: {_direction_notice_final_display} ({_direction_notice_final_korean})\n"
+                        f"• 현재 최종 표시: {_current_final_display}\n"
+                        f"• 1분 진입 방향: {_current_1m_display}\n"
+                        f"• 세션 설정: {_direction_notice_session_text} | EMA20 5분봉 + 1분 진입 확인\n"
+                        "• 판단: 5분 기준 추세는 확인됐지만 최종 방향/진입 필터가 별도로 확인될 때까지 신규 진입 대기"
+                    )
+                else:
+                    _direction_notice_message = (
+                        f"{_direction_notice_title}\n"
+                        f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                        f"• 세션 설정: {_direction_notice_session_text} "
+                        f"| EMA{int(quant_result.get('SESSION_EMA_PERIOD') or 20)} "
+                        f"{int(quant_result.get('SESSION_EMA_INTERVAL_MINUTES') or 5)}분봉\n"
+                        f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})"
+                    )
                 log_to_file(_direction_notice_message)
                 _direction_sheet_queued = bool(
                     log_to_sheet_col(COL_SUMM, _direction_notice_message, dedup_sec=30)
@@ -23369,12 +23480,18 @@ def data_thread():
                     _direction_notice_map[mode] = _direction_notice_record
                     if mode == engine_startup_mode:
                         startup_direction_notice_sent = True
-                    try:
-                        save_engine_state()
-                    except Exception as _direction_state_save_error:
+                    if _startup_notice_kind == "CURRENT_FINAL":
+                        try:
+                            save_engine_state()
+                        except Exception as _direction_state_save_error:
+                            log_to_file(
+                                f"⚠️ [DIRECTION NOTICE] 상태 저장 실패: "
+                                f"{type(_direction_state_save_error).__name__}: {_direction_state_save_error}"
+                            )
+                    else:
                         log_to_file(
-                            f"⚠️ [DIRECTION NOTICE] 상태 저장 실패: "
-                            f"{type(_direction_state_save_error).__name__}: {_direction_state_save_error}"
+                            f"ℹ️ [DIRECTION NOTICE] {_startup_notice_kind} 표시 전용 알림 "
+                            "| 현재 Quant/저장 방향 및 주문 상태 변경 없음"
                         )
                     log_to_file(
                         f"✅ [DIRECTION NOTICE TELEGRAM] {mode} {new_signal} 최초 상태 전송 완료"
