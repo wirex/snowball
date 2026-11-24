@@ -144,12 +144,14 @@ class EMATrendPersistenceTests(unittest.TestCase):
         }
         calculate = functions["_calculate_session_ema_direction"]
         execute = functions["execute_decision"]
-        self.assertIn('"TREND_DIRECTION": direction', calculate)
-        self.assertIn('"SESSION_EMA_DIRECTION": direction', calculate)
+        self.assertIn('"TREND_DIRECTION": published_direction', calculate)
+        self.assertIn('"SESSION_EMA_DIRECTION": published_direction', calculate)
+        self.assertIn('"SESSION_EMA_PRIMARY_DIRECTION": direction', calculate)
         self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"', calculate)
         self.assertIn("angle_degrees=entry_angle_degrees", calculate)
-        self.assertIn("classify_ema_direction_alignment(", calculate)
+        self.assertIn("resolve_ema_published_direction(", calculate)
+        self.assertIn("classify_ema_direction_alignment", source)
         self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
         self.assertIn("_ema_1m_direction_aligned", calculate)
         self.assertIn('"EMA_TREND_PERSISTENCE"', execute)
