@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.06
+# Version: 11.24.07
+# 11.24.07: Fix QUANT log argument concatenation and show the +/-2.5 degree threshold beside each EMA angle.
 # 11.24.06: Clarify QUANT angle lookback periods and completed-bar data counts; display-only.
 # 11.24.05: Explain EMA20 angle threshold judgments and the reason for a NEUTRAL QUANT result; display-only.
 # 11.24.04: Print 1m and 5m EMA20 angles as separate, explicit lines in the QUANT log; display-only.
@@ -509,7 +510,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.06"
+VERSION = "11.24.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22297,29 +22298,37 @@ def data_thread():
                 _quant_5m_direction = str(quant_result.get("EMA20_5M_DIRECTION") or quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or "NEUTRAL").upper().strip()
                 _quant_1m_ready = bool(quant_result.get("EMA20_1M_READY", False))
                 if not _quant_1m_ready or _quant_entry_angle is None:
-                    _quant_1m_angle_judgment = f"미확인 (기준 ±{_quant_1m_threshold:.2f}°)"
+                    _quant_1m_angle_judgment = f"미확인 (판정 기준 ±{_quant_1m_threshold:.2f}°)"
                 elif _quant_1m_direction == "BULLISH":
-                    _quant_1m_angle_judgment = f"BULLISH (>{_quant_1m_threshold:.2f}°)"
+                    _quant_1m_angle_judgment = f"상승 기준 +{_quant_1m_threshold:.2f}° 초과 → BULLISH"
                 elif _quant_1m_direction == "BEARISH":
-                    _quant_1m_angle_judgment = f"BEARISH (<-{_quant_1m_threshold:.2f}°)"
+                    _quant_1m_angle_judgment = f"하락 기준 -{_quant_1m_threshold:.2f}° 미만 → BEARISH"
+                elif float(_quant_entry_angle) > 0 and abs(float(_quant_entry_angle) - _quant_1m_threshold) <= 1e-9:
+                    _quant_1m_angle_judgment = f"상승 기준 +{_quant_1m_threshold:.2f}° 경계값 → NEUTRAL"
                 elif float(_quant_entry_angle) > 0:
-                    _quant_1m_angle_judgment = f"양수지만 +{_quant_1m_threshold:.2f}° 이하 → NEUTRAL"
+                    _quant_1m_angle_judgment = f"양수지만 상승 기준 +{_quant_1m_threshold:.2f}° 미달 → NEUTRAL"
+                elif float(_quant_entry_angle) < 0 and abs(float(_quant_entry_angle) + _quant_1m_threshold) <= 1e-9:
+                    _quant_1m_angle_judgment = f"하락 기준 -{_quant_1m_threshold:.2f}° 경계값 → NEUTRAL"
                 elif float(_quant_entry_angle) < 0:
-                    _quant_1m_angle_judgment = f"음수지만 -{_quant_1m_threshold:.2f}° 이상 → NEUTRAL"
+                    _quant_1m_angle_judgment = f"음수지만 하락 기준 -{_quant_1m_threshold:.2f}° 미달 → NEUTRAL"
                 else:
-                    _quant_1m_angle_judgment = "0° → NEUTRAL"
+                    _quant_1m_angle_judgment = "중립 기준 0° → NEUTRAL"
                 if not _quant_current_ready or _quant_angle is None:
-                    _quant_5m_angle_judgment = f"미확인 (기준 ±{_quant_5m_threshold:.2f}°)"
+                    _quant_5m_angle_judgment = f"미확인 (판정 기준 ±{_quant_5m_threshold:.2f}°)"
                 elif _quant_5m_direction == "BULLISH":
-                    _quant_5m_angle_judgment = f"BULLISH (>{_quant_5m_threshold:.2f}°)"
+                    _quant_5m_angle_judgment = f"상승 기준 +{_quant_5m_threshold:.2f}° 초과 → BULLISH"
                 elif _quant_5m_direction == "BEARISH":
-                    _quant_5m_angle_judgment = f"BEARISH (<-{_quant_5m_threshold:.2f}°)"
+                    _quant_5m_angle_judgment = f"하락 기준 -{_quant_5m_threshold:.2f}° 미만 → BEARISH"
+                elif float(_quant_angle) > 0 and abs(float(_quant_angle) - _quant_5m_threshold) <= 1e-9:
+                    _quant_5m_angle_judgment = f"상승 기준 +{_quant_5m_threshold:.2f}° 경계값 → NEUTRAL"
                 elif float(_quant_angle) > 0:
-                    _quant_5m_angle_judgment = f"양수지만 +{_quant_5m_threshold:.2f}° 이하 → NEUTRAL"
+                    _quant_5m_angle_judgment = f"양수지만 상승 기준 +{_quant_5m_threshold:.2f}° 미달 → NEUTRAL"
+                elif float(_quant_angle) < 0 and abs(float(_quant_angle) + _quant_5m_threshold) <= 1e-9:
+                    _quant_5m_angle_judgment = f"하락 기준 -{_quant_5m_threshold:.2f}° 경계값 → NEUTRAL"
                 elif float(_quant_angle) < 0:
-                    _quant_5m_angle_judgment = f"음수지만 -{_quant_5m_threshold:.2f}° 이상 → NEUTRAL"
+                    _quant_5m_angle_judgment = f"음수지만 하락 기준 -{_quant_5m_threshold:.2f}° 미달 → NEUTRAL"
                 else:
-                    _quant_5m_angle_judgment = "0° → NEUTRAL"
+                    _quant_5m_angle_judgment = "중립 기준 0° → NEUTRAL"
                 _quant_alignment = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip()
                 _quant_primary_direction = str(quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or _quant_5m_direction).upper().strip()
                 _quant_watch_active = bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
@@ -22395,13 +22404,12 @@ def data_thread():
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
-                        f"• 1분봉 EMA20 각도: {_quant_entry_angle_text}\n"
+                        f"• 1분봉 EMA20 각도: {_quant_entry_angle_text} ({_quant_1m_angle_judgment})\n"
                         f"  └ 기울기 비교: 최근 {_quant_1m_lookback_bars}개 1분봉 ({_quant_1m_compare_minutes}분)\n"
                         f"  └ 계산 데이터: 완료봉 {_quant_1m_data_bars}개 | {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
-                        f"• 5분봉 EMA20 각도: {_quant_angle_text}\n"
+                        f"• 5분봉 EMA20 각도: {_quant_angle_text} ({_quant_5m_angle_judgment})\n"
                         f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
-                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개" + (" | 데이터 정상\n" if _quant_current_ready else " | 현재 세션 데이터 준비 중\n"),
-                        f"• 각도 판정: 1분={_quant_1m_angle_judgment} | 5분={_quant_5m_angle_judgment}\n"
+                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | {'데이터 정상' if _quant_current_ready else '현재 세션 데이터 준비 중'}\n"
                         f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
                         f"• 최종 판정 사유: {_quant_final_reason}\n"
