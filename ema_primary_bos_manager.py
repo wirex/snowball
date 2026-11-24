@@ -182,6 +182,54 @@ def classify_ema_direction_alignment(
     return "ALIGNED" if entry == primary else "COUNTERTREND"
 
 
+def resolve_ema_published_direction(
+    primary_direction: object,
+    entry_direction: object,
+    primary_ready: bool = True,
+    entry_ready: bool = True,
+    reversal_watch_active: object = False,
+) -> dict:
+    """Publish a directional signal only when completed 5m and 1m EMA agree.
+
+    The raw 5m primary direction is retained by the caller for trend context and
+    risk management. The externally published direction becomes NEUTRAL when
+    the 1m direction is neutral/opposite, either timeframe is not ready, or a
+    latched countertrend reversal watch remains active.
+    """
+    primary = _direction(primary_direction)
+    entry = _direction(entry_direction)
+    alignment = classify_ema_direction_alignment(
+        primary,
+        entry,
+        primary_ready=primary_ready,
+        entry_ready=entry_ready,
+    )
+    watch_active = bool(reversal_watch_active)
+
+    if alignment == "ALIGNED" and not watch_active:
+        published = primary
+        reason = "완료 5분·1분 EMA 방향 일치"
+    else:
+        published = "NEUTRAL"
+        if watch_active:
+            reason = "1분 반전 감시 활성 — 방향 확정 전 중립 표시"
+        elif alignment == "COUNTERTREND":
+            reason = f"5분 주추세 {primary}와 1분 방향 {entry} 충돌"
+        elif alignment == "NEUTRAL":
+            reason = f"1분 EMA 방향 중립 — 5분 주추세 {primary} 판단 보류"
+        else:
+            reason = "5분 또는 1분 완료봉 데이터 대기 — 방향 판단 보류"
+
+    return {
+        "direction": published,
+        "primary_direction": primary,
+        "entry_direction": entry,
+        "alignment": alignment,
+        "reversal_watch_active": watch_active,
+        "reason": reason,
+    }
+
+
 def update_ema_direction_confirmation(
     state: object,
     candidate_direction: object,
