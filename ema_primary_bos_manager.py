@@ -166,17 +166,19 @@ def classify_ema_direction_alignment(
     primary_ready: bool = True,
     entry_ready: bool = True,
 ) -> str:
-    """Classify whether the 1m entry direction agrees with the 5m primary trend.
+    """Classify 1m entry alignment against the authoritative 5m trend.
 
-    This reports alignment only. The publication policy is applied separately
-    by resolve_ema_published_direction(), which publishes NEUTRAL on conflicts.
+    Alignment is an entry-readiness result only; it never changes the
+    published 5m primary direction.
     """
-    if not bool(primary_ready) or not bool(entry_ready):
+    if not bool(primary_ready):
         return "DATA_WAIT"
     primary = _direction(primary_direction)
-    entry = _direction(entry_direction)
     if primary not in _DIRECTIONS:
         return "DATA_WAIT"
+    if not bool(entry_ready):
+        return "DATA_WAIT"
+    entry = _direction(entry_direction)
     if entry == "NEUTRAL":
         return "NEUTRAL"
     return "ALIGNED" if entry == primary else "COUNTERTREND"
@@ -189,36 +191,38 @@ def resolve_ema_published_direction(
     entry_ready: bool = True,
     reversal_watch_active: object = False,
 ) -> dict:
-    """Publish a directional signal only when completed 5m and 1m EMA agree.
+    """Publish the completed 5m EMA direction; use 1m only as an entry gate.
 
-    The raw 5m primary direction is retained by the caller for trend context and
-    risk management. The externally published direction becomes NEUTRAL when
-    the 1m direction is neutral/opposite, either timeframe is not ready, or a
-    latched countertrend reversal watch remains active.
+    A ready, directional 5m primary remains the published trend even when the
+    1m EMA is neutral/opposite or a countertrend reversal watch is active.
+    Those conditions are reported through alignment/reason metadata so the
+    caller can block new entries and retain risk-only exit handling. If the
+    5m primary is not ready, no directional trend is published.
     """
     primary = _direction(primary_direction)
     entry = _direction(entry_direction)
+    watch_active = bool(reversal_watch_active)
+    primary_is_ready = bool(primary_ready and primary in _DIRECTIONS)
     alignment = classify_ema_direction_alignment(
         primary,
         entry,
-        primary_ready=primary_ready,
+        primary_ready=primary_is_ready,
         entry_ready=entry_ready,
     )
-    watch_active = bool(reversal_watch_active)
 
-    if alignment == "ALIGNED" and not watch_active:
-        published = primary
-        reason = "완료 5분·1분 EMA 방향 일치"
+    published = primary if primary_is_ready else "NEUTRAL"
+    if not primary_is_ready:
+        reason = "5분 완료봉 데이터 대기 — 추세 방향 판단 보류"
+    elif watch_active:
+        reason = f"5분 기준 추세 {primary} 유지 — 1분 반전 감시 중, 신규진입 대기"
+    elif alignment == "ALIGNED":
+        reason = "5분 기준 추세 유지 — 1분 EMA 방향 일치, 진입 가능"
+    elif alignment == "COUNTERTREND":
+        reason = f"5분 기준 추세 {primary} 유지 — 1분 방향 {entry} 역방향, 신규진입 대기"
+    elif alignment == "NEUTRAL":
+        reason = f"5분 기준 추세 {primary} 유지 — 1분 EMA 중립, 신규진입 대기"
     else:
-        published = "NEUTRAL"
-        if watch_active:
-            reason = "1분 반전 감시 활성 — 방향 확정 전 중립 표시"
-        elif alignment == "COUNTERTREND":
-            reason = f"5분 기준 추세 {primary}와 1분 방향 {entry} 충돌"
-        elif alignment == "NEUTRAL":
-            reason = f"1분 EMA 방향 중립 — 5분 기준 추세 {primary} 판단 보류"
-        else:
-            reason = "5분 또는 1분 완료봉 데이터 대기 — 방향 판단 보류"
+        reason = f"5분 기준 추세 {primary} 유지 — 1분 완료봉 데이터 대기, 신규진입 대기"
 
     return {
         "direction": published,
