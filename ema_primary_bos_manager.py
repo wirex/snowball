@@ -2623,7 +2623,7 @@ def update_final_direction_event_state(
     allow_structural_direction: bool = False,
     direction_event_source: object = "SESSION_EMA",
 ) -> dict:
-    """Persist the active session EMA direction event; keep structure risk-only."""
+    """Persist EMA fallback and latch confirmed BOS/CHoCH as the higher-priority direction."""
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
@@ -2805,10 +2805,32 @@ def update_final_direction_event_state(
     except (TypeError, ValueError, OverflowError):
         last_priority = 0
 
-    eligible = [
-        item for item in candidates
-        if not last_time or (item["time_key"], item["priority"]) >= (last_time, last_priority)
-    ]
+    if allow_structural_direction:
+        structural_candidates = [
+            item for item in candidates if item["source"] == "BOS_CHOCH"
+        ]
+        if structural_candidates:
+            # A fresh confirmed 5m BOS/CHoCH always outranks EMA, including
+            # when its timestamp is equal to or older than the latest 1m EMA bar.
+            eligible = structural_candidates
+        elif str(current.get("direction_source") or "").upper().strip() == "BOS_CHOCH":
+            # Once structure owns direction, EMA changes are informational only.
+            # Only another new, confirmed structural event may release/flip it.
+            eligible = []
+        else:
+            eligible = [
+                item for item in candidates
+                if item["source"] != "BOS_CHOCH"
+                and (
+                    not last_time
+                    or (item["time_key"], item["priority"]) >= (last_time, last_priority)
+                )
+            ]
+    else:
+        eligible = [
+            item for item in candidates
+            if not last_time or (item["time_key"], item["priority"]) >= (last_time, last_priority)
+        ]
     if eligible:
         winner = max(eligible, key=lambda item: (item["time_key"], item["priority"]))
         before = _direction(current.get("direction"))
@@ -2846,7 +2868,7 @@ def update_final_direction_event_state(
     current["last_event_time_zone"] = "KST"
     current["direction"] = _direction(current.get("direction"))
     current["direction_policy"] = (
-        "EMA520_BOS_CHOCH_EVENT_ORDER"
+        "BOS_CHOCH_5M_PRIORITY_LATCH"
         if allow_structural_direction else (
             "SWING20_STRUCTURE_20_ONLY"
             if event_source in ("SWING20_STRUCTURE_20", "SWING30_STRUCTURE_30")

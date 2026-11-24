@@ -1775,6 +1775,73 @@ class TestTradeAlertPreviousDirection(unittest.TestCase):
         self.assertEqual(result, "BULLISH")
 
 
+
+
+class TestBosChoChPriorityLatch(unittest.TestCase):
+    def _step(self, state, *, ema_direction, ema_changed, ema_bar_key,
+              bos_direction, bos_type, bos_new, bos_key, bos_bar_key):
+        return update_final_direction_event_state(
+            state,
+            session_date="20261125",
+            initial_direction="BULLISH",
+            ema_direction=ema_direction,
+            ema_direction_changed=ema_changed,
+            ema_bar_key=ema_bar_key,
+            bos_direction=bos_direction,
+            bos_event_type=bos_type,
+            bos_new_event=bos_new,
+            bos_event_key=bos_key,
+            bos_bar_key=bos_bar_key,
+            allow_structural_direction=True,
+            direction_event_source="SESSION_EMA",
+        )
+
+    def test_bullish_bos_overrides_a_later_bearish_ema_event(self):
+        state = self._step(
+            {}, ema_direction="BEARISH", ema_changed=True,
+            ema_bar_key="202611250910", bos_direction="BULLISH",
+            bos_type="BOS", bos_new=True, bos_key="bos-bull-0905",
+            bos_bar_key="202611250905",
+        )
+        self.assertEqual(state["direction"], "BULLISH")
+        self.assertEqual(state["direction_source"], "BOS_CHOCH")
+        self.assertEqual(state["applied_event_source"], "BOS_CHOCH")
+
+    def test_ema_cannot_flip_direction_while_bos_latch_is_active(self):
+        state = self._step(
+            {}, ema_direction="BULLISH", ema_changed=False,
+            ema_bar_key="202611250905", bos_direction="BULLISH",
+            bos_type="BOS", bos_new=True, bos_key="bos-bull-0905",
+            bos_bar_key="202611250905",
+        )
+        held = self._step(
+            state, ema_direction="BEARISH", ema_changed=True,
+            ema_bar_key="202611250915", bos_direction="BULLISH",
+            bos_type="NONE", bos_new=False, bos_key="bos-bull-0905",
+            bos_bar_key="202611250910",
+        )
+        self.assertEqual(held["direction"], "BULLISH")
+        self.assertEqual(held["direction_source"], "BOS_CHOCH")
+        self.assertEqual(held["applied_event_source"], "")
+
+    def test_only_a_new_opposite_choch_can_release_the_bos_latch(self):
+        state = self._step(
+            {}, ema_direction="BEARISH", ema_changed=True,
+            ema_bar_key="202611250910", bos_direction="BULLISH",
+            bos_type="BOS", bos_new=True, bos_key="bos-bull-0905",
+            bos_bar_key="202611250905",
+        )
+        flipped = self._step(
+            state, ema_direction="BULLISH", ema_changed=False,
+            ema_bar_key="202611250915", bos_direction="BEARISH",
+            bos_type="CHOCH", bos_new=True, bos_key="choch-bear-0915",
+            bos_bar_key="202611250915",
+        )
+        self.assertEqual(flipped["direction"], "BEARISH")
+        self.assertEqual(flipped["direction_source"], "BOS_CHOCH")
+        self.assertEqual(flipped["applied_event_source"], "BOS_CHOCH")
+
+
 if __name__ == "__main__":
     unittest.main()
 
