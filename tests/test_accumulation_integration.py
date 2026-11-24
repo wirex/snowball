@@ -30,6 +30,14 @@ class AccumulationEngineIntegrationTests(unittest.TestCase):
         self.assertIn("[ACCUMULATION WATCH]", fetch)
         self.assertIn("send_telegram_message(_accumulation_message)", fetch)
 
+    def test_icon_explanation_is_removed_but_title_direction_lights_remain(self):
+        fetch = self.functions["fetch_current_price"]
+        self.assertIn(
+            'f"{_accumulation_current_icon} {_accumulation_icon} [ACCUMULATION WATCH]',
+            fetch,
+        )
+        self.assertNotIn("• 아이콘: 첫 번째=현재 QUANT 방향", fetch)
+
     def test_observer_does_not_control_direction_or_orders(self):
         fetch = self.functions["fetch_current_price"]
         self.assertNotIn("execute_buy(", fetch)
