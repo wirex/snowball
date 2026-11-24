@@ -160,6 +160,15 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - Delivery is marked successful only after an HTTP success response. A connection reset can be ambiguous: Telegram may have accepted the message before the response was lost, so a retry can rarely produce a duplicate alert.
 - No trend, signal, entry, risk, or order rules are changed.
 
+## USA PREMARKET 5-minute EMA warm-up — 11.24.17
+
+- The USA PREMARKET 5-minute EMA20 trend calculation is seeded with archived, completed 1-minute bars from earlier PREMARKET sessions of the same ticker.
+- PREMARKET history is isolated from REGULAR, DAY, and AFTER history. The current session's 1-minute bars are tagged separately from archived warm-up bars.
+- Archived bars contribute to the EMA20 and its five-completed-5-minute-bar slope only. Direction-flip confirmation remains restricted to two distinct, fully completed 5-minute bars from the current session.
+- The QUANT diagnostic reports the 5-minute warm-up progress percentage and estimated remaining time. The ETA is shown only when the current 1-minute data is contiguous and fresh; otherwise it says that ETA calculation is waiting for continuous minute data.
+- The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
+- No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
+
 ## Current version
 
-**11.24.16** — confirmed in `VERSION = "11.24.16"` in `server.py`.
+**11.24.17** — confirmed in `VERSION = "11.24.17"` in `server.py`.
