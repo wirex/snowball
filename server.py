@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.09
+# Version: 11.24.10
+# 11.24.10: Match the Accumulation absorption-candidate explanation exactly to its two alternative direction tests.
 # 11.24.09: Show event-specific price-change and price-position ranges in Accumulation Watch Telegram explanations.
 # 11.24.08: Expand Smart Money Flow and Accumulation Watch Telegram alerts with plain-language interpretation, trigger criteria, and score breakdown.
 # 11.24.07: Fix QUANT log argument concatenation and show the +/-2.5 degree threshold beside each EMA angle.
@@ -512,7 +513,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.09"
+VERSION = "11.24.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6114,7 +6115,7 @@ def fetch_current_price(ticker, mode="KOR"):
                                         if _accumulation_type == "ACCUMULATION_CANDIDATE" else
                                         f"매도 {_accumulation_event['sell_ratio'] * 100:.1f}% (기준 ≥{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}%)"
                                         if _accumulation_type == "DISTRIBUTION_CANDIDATE" else
-                                        f"한쪽 비중 <{AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}% 또는 방향 분류 가능 <{AccumulationEngine.MIN_DIRECTIONAL_COVERAGE * 100:.0f}%"
+                                        f"매수·매도 어느 쪽도 {AccumulationEngine.MIN_DIRECTIONAL_RATIO * 100:.0f}% 우위가 아니거나 방향 분류 가능 <{AccumulationEngine.MIN_DIRECTIONAL_COVERAGE * 100:.0f}%"
                                     )
                                     _accumulation_position_rule = (
                                         f"가격 위치 {_accumulation_position:.1f}% (기준 ≥{AccumulationEngine.MIN_ACCUMULATION_PRICE_POSITION * 100:.0f}%)"
