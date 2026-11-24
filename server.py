@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.23.08
+# Version: 11.24.01
+# 11.24.01: Emphasize [매매] Telegram titles with aligned 5m EMA20 angle strength tiers; display only.
 # 11.23.08: Suppress cached one-shot reversal-watch and countertrend-exit pulses; keep the latched watch and entry block active.
 # 11.23.07: Add latched 1m countertrend REVERSAL_WATCH; block new entries until 5m confirmation or 1m realignment.
 # Version: 11.23.06
@@ -503,7 +504,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.23.08"
+VERSION = "11.24.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -612,7 +613,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit
+from ema_primary_bos_manager import classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -23424,8 +23425,23 @@ def data_thread():
                     )
                     _timing_evidence_text = "\n".join(_timing_evidence_lines)
 
+                    # Emphasize only the completed 5m primary trend angle.
+                    # The 1m entry angle remains separate and never upgrades this title.
+                    _timing_angle_title = (
+                        build_ema_angle_strength_title(
+                            new_signal, quant_result.get("EMA20_5M_ANGLE_DEG")
+                        )
+                        if bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False))
+                        else ""
+                    )
+                    _timing_title = (
+                        f"📌 [매매] {_timing_angle_title} | {mode} | {_session_display}"
+                        if _timing_angle_title
+                        else f"📌 [매매] {mode} | {_session_display}"
+                    )
+
                     _fresh_timing_msg = (
-                        f"📌 [매매] {mode} | {_session_display}\n"
+                        f"{_timing_title}\n"
                         f"• 시각: {_timing_signal_event_text} KST\n"
                         f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
                         f"• 판단: {target_word}\n"
