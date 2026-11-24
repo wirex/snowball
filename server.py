@@ -22596,7 +22596,7 @@ def data_thread():
                 )
                 if _quant_angle is None:
                     _quant_angle_text = (
-                        f"미확인 (진행률 {_quant_early_progress}% | 남은 시간 {_quant_early_eta})"
+                        "미확인 (EMA 워밍업)"
                         if not _quant_current_ready else "미확인"
                     )
                 elif _quant_current_ready:
@@ -22698,11 +22698,15 @@ def data_thread():
                 _quant_5m_progress_percent = int(
                     quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0
                 )
+                _quant_5m_remaining_bars = int(
+                    quant_result.get("SESSION_EMA_WARMUP_REMAINING_BARS", 0) or 0
+                )
                 _quant_5m_eta_text = _format_ema_warmup_eta(
                     quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES")
                 )
                 _quant_5m_status_text = (
                     f"진행률 {_quant_5m_progress_percent}% "
+                    f"| 남은 완료봉 {_quant_5m_remaining_bars}개 "
                     f"| 남은 시간 {_quant_5m_eta_text}"
                     f"{' | 데이터 정상' if _quant_current_ready else ''}"
                 )
@@ -22717,9 +22721,6 @@ def data_thread():
                 )
                 if not _quant_current_ready:
                     _quant_5m_diag_text += (
-                        f"• 5분봉 워밍업: 진행률 {_quant_5m_progress_percent}% "
-                        f"| 남은 완료봉 {int(quant_result.get('SESSION_EMA_WARMUP_REMAINING_BARS', 0) or 0)}개 "
-                        f"| 남은 시간 {_quant_5m_eta_text}\n"
                         f"• 5분봉 대기 사유: "
                         f"{quant_result.get('SESSION_EMA_WARMUP_REASON') or '원인 미상'}\n"
                     )
