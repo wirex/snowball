@@ -10460,9 +10460,9 @@ def _calculate_session_ema_direction(
         _reversal_watch.get("watch_direction") or "NEUTRAL"
     ).upper().strip()
     _reversal_watch_reason = str(_reversal_watch.get("reason") or "")
-    # The 5m EMA remains the raw primary trend. The published direction is
-    # directional only while completed 1m EMA agrees; conflict or insufficient
-    # evidence publishes NEUTRAL. Raw primary remains available for risk logic.
+    # The confirmed 5m EMA is the published primary trend. Completed 1m EMA
+    # alignment and reversal-watch state gate new entries only; they never
+    # neutralize the primary trend or authorize an opposite-side entry.
     _published_direction_result = resolve_ema_published_direction(
         direction,
         entry_raw_direction,
@@ -10481,7 +10481,7 @@ def _calculate_session_ema_direction(
     )
     if published_direction != direction:
         reason = (
-            f"{reason} | 최종표시=NEUTRAL: {_published_direction_reason}"
+            f"{reason} | 5분 기준 추세 대기: {_published_direction_reason}"
         )
     score = (
         1 if published_direction == "BULLISH"
