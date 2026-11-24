@@ -10042,6 +10042,21 @@ def _calculate_session_ema_direction(
             ):
                 current_partial_5m_minutes = _partial_elapsed
 
+        # At an exact 5m boundary there may not be a row in the new bucket yet.
+        # Use a zero-minute partial only when the latest completed 1m source is fresh.
+        if current_partial_5m_minutes is None and work is not None and not work.empty:
+            _warmup_clock = now_ny if mode == "USA" else now_kst
+            _warmup_clock_naive = _warmup_clock.replace(tzinfo=None)
+            _latest_current_minute = pd.Timestamp(work["_ts"].max())
+            _latest_current_age = (
+                _warmup_clock_naive - _latest_current_minute
+            ).total_seconds() / 60.0
+            if (
+                0.0 <= _latest_current_age <= 2.0
+                and int(_warmup_clock.minute) % interval_minutes == 0
+            ):
+                current_partial_5m_minutes = 0
+
         if incomplete_5m_bucket_count:
             _incomplete_indices = list(grouped.index[~complete_mask])
             _sample_indices = _incomplete_indices[:2]
