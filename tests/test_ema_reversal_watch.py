@@ -138,8 +138,8 @@ class EMAReversalWatchTests(unittest.TestCase):
                 if isinstance(child, ast.Constant) and isinstance(child.value, str)
             )
         combined = "".join(literal_parts)
-        self.assertIn("\\n", combined)
-        self.assertNotIn("\\\\n", combined)
+        self.assertIn("\n", combined)
+        self.assertNotIn("\\n", combined)
 
     def test_server_keeps_watch_separate_and_blocks_entries_but_not_exit_only(self):
         source = SERVER.read_text(encoding="utf-8")
