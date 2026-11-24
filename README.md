@@ -152,8 +152,6 @@ FLOW WATCH headings always use two direction lights: the first light is the curr
 
 When the USA 5-minute primary direction is already active and the 1-minute/persistence entry filter later changes from WAIT to CONFIRMED, SnowBall sends one `[매매]` Telegram alert for that session even though the published direction did not flip again. The alert explicitly shows the entry status and, when observation mode is ON, states that it is signal-only and no live order was submitted. The one-shot latch is recorded only after Telegram delivery succeeds. Actual order permission remains controlled by observation mode and the existing order/session/risk gates.
 
-## Current version
-
 ## Telegram delivery retry — 11.24.16
 
 - Transient connection errors, timeouts, Telegram HTTP 429, and HTTP 5xx responses are retried up to three total attempts (initial attempt, then 1-second and 2-second delays).
@@ -161,5 +159,7 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - HTML parse-error 400 still falls back to plain-text delivery; the fallback also receives transient-error retries.
 - Delivery is marked successful only after an HTTP success response. A connection reset can be ambiguous: Telegram may have accepted the message before the response was lost, so a retry can rarely produce a duplicate alert.
 - No trend, signal, entry, risk, or order rules are changed.
+
+## Current version
 
 **11.24.16** — confirmed in `VERSION = "11.24.16"` in `server.py`.
