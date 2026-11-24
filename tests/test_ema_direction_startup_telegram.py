@@ -75,6 +75,52 @@ class TestStartupDirectionTelegram(unittest.TestCase):
         self.assertNotIn("execute_decision(", block)
         self.assertNotIn("place_order(", block)
 
+    def test_startup_notice_reports_current_5m_primary_when_final_is_neutral(self):
+        start = self.source.index(
+            "            _startup_notice_direction = str(new_signal or \"\").upper().strip()"
+        )
+        end = self.source.index(
+            "            # 10.13.12: [PREMARKET SIGNAL]", start
+        )
+        block = self.source[start:end]
+        self.assertIn("_startup_primary_ready", block)
+        self.assertIn('_startup_notice_kind = "CURRENT_PRIMARY"', block)
+        self.assertIn("• 5분 기준 추세:", block)
+        self.assertIn("• 현재 최종 표시:", block)
+        self.assertIn("• 1분 진입 방향:", block)
+
+    def test_same_session_saved_direction_is_display_only_during_warmup(self):
+        start = self.source.index(
+            "            _startup_notice_direction = str(new_signal or \"\").upper().strip()"
+        )
+        end = self.source.index(
+            "            # 10.13.12: [PREMARKET SIGNAL]", start
+        )
+        block = self.source[start:end]
+        self.assertIn('_startup_restored_date == _session_date(mode)', block)
+        self.assertIn("_startup_restored_age <= 24 * 3600", block)
+        self.assertIn('_startup_notice_kind = "RESTORED_STATE"', block)
+        self.assertIn("마지막 저장 확정 추세:", block)
+        self.assertIn("저장 방향은 현재 Quant 확정값으로 사용하지 않습니다.", block)
+        self.assertIn("신규 진입 없음", block)
+
+    def test_restored_direction_metadata_is_captured_and_cleared_on_reset(self):
+        self.assertIn('LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = saved_date', self.source)
+        self.assertIn('LIVE_CONFIG["_STATE_RESTORED_TS"] = (', self.source)
+        self.assertIn('LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = ""', self.source)
+        self.assertIn('LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0', self.source)
+
+    def test_display_only_startup_notices_do_not_save_or_change_trade_state(self):
+        start = self.source.index(
+            "            if _direction_telegram_sent:\n                    _direction_notice_map[mode] = _direction_notice_record"
+        )
+        end = self.source.index(
+            "                    log_to_file(\n                        f\"✅ [DIRECTION NOTICE TELEGRAM]", start
+        )
+        block = self.source[start:end]
+        self.assertIn('if _startup_notice_kind == "CURRENT_FINAL":', block)
+        self.assertIn("현재 Quant/저장 방향 및 주문 상태 변경 없음", block)
+
     def test_version_is_bumped(self):
         # The regression test should accept the current date-based version format.
         import re
