@@ -10127,9 +10127,9 @@ def _calculate_session_ema_direction(
         _reversal_watch.get("watch_direction") or "NEUTRAL"
     ).upper().strip()
     _reversal_watch_reason = str(_reversal_watch.get("reason") or "")
-    # The final 5m EMA owns direction; the threshold-classified 1m EMA must
-    # agree before a new position can be opened. A neutral/contrary 1m signal
-    # is an entry warning only and never flips the published 5m direction.
+    # The 5m EMA remains the raw primary trend. The published direction is
+    # directional only while completed 1m EMA agrees; conflict or insufficient
+    # evidence publishes NEUTRAL. Raw primary remains available for risk logic.
     _published_direction_result = resolve_ema_published_direction(
         direction,
         entry_raw_direction,
@@ -22327,6 +22327,11 @@ def data_thread():
                         f"• 미완료 구간 예시: {', '.join(str(x) for x in _quant_5m_examples)}\n"
                     )
                 if _quant_should_log:
+                    _quant_final_direction_display = (
+                        "🟢 BULLISH" if new_signal == "BULLISH"
+                        else "🔴 BEARISH" if new_signal == "BEARISH"
+                        else "🟡 NEUTRAL"
+                    )
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
@@ -22335,7 +22340,7 @@ def data_thread():
                         f"• 진입 타이밍: EMA20 1분봉 / 각도 {_quant_entry_angle_text} "
                         f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
                         f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
-                        f"• 최종 방향: {new_signal}\n"
+                        f"• 최종 방향: {_quant_final_direction_display}\n"
                         f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
                         f"| 5분/1분 정렬={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
