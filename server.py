@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.01
+# Version: 11.24.02
+# 11.24.02: FLOW WATCH titles show current USA trend light first and detected flow-direction light second.
 # 11.24.01: Emphasize [매매] Telegram titles with aligned 5m EMA20 angle strength tiers; display only.
 # 11.23.08: Suppress cached one-shot reversal-watch and countertrend-exit pulses; keep the latched watch and entry block active.
 # 11.23.07: Add latched 1m countertrend REVERSAL_WATCH; block new entries until 5m confirmation or 1m realignment.
@@ -504,7 +505,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.01"
+VERSION = "11.24.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -539,7 +540,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
-from smart_money_flow import SmartMoneyFlowDetector
+from smart_money_flow import SmartMoneyFlowDetector, format_flow_watch_header
 from accumulation_engine import AccumulationEngine
 
 # 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
@@ -6009,13 +6010,26 @@ def fetch_current_price(ticker, mode="KOR"):
                                     session=usa_session,
                                 )
                                 if _flow_event:
-                                    _flow_icon = (
-                                        "🟢" if _flow_event["direction"] == "BULLISH"
-                                        else "🔴" if _flow_event["direction"] == "BEARISH"
-                                        else "🟡"
+                                    _flow_current_direction = resolve_telegram_final_direction(
+                                        market="USA",
+                                        current_mode=(
+                                            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+                                        ),
+                                        final_direction=(
+                                            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                                            or LIVE_CONFIG.get("TREND_DIRECTION")
+                                        ),
+                                        usa_last_direction=LIVE_CONFIG.get(
+                                            "_USA_LAST_DIRECTIONAL_SIGNAL"
+                                        ),
+                                    )
+                                    _flow_header = format_flow_watch_header(
+                                        _flow_current_direction,
+                                        _flow_event.get("direction"),
+                                        _flow_event.get("ticker"),
                                     )
                                     _flow_message = (
-                                        f"{_flow_icon} [FLOW WATCH] USA — {_flow_event['ticker']}\n"
+                                        f"{_flow_header}\n"
                                         f"• 탐지: {_flow_event['label']}\n"
                                         f"• 최근 30초 거래량: {_flow_event['volume_30s']:,.0f}주 "
                                         f"(평상시 대비 {_flow_event['relative_volume']:.1f}배)\n"

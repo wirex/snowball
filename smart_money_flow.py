@@ -9,6 +9,24 @@ from collections import deque
 from typing import Deque, Dict, Optional, Any
 
 
+
+_FLOW_DIRECTION_LIGHTS = {
+    "BULLISH": "🟢",
+    "BEARISH": "🔴",
+    "NEUTRAL": "🟡",
+}
+
+
+def format_flow_watch_header(current_direction: Any, event_direction: Any, ticker: Any) -> str:
+    """Format FLOW WATCH as current market state + this flow event direction."""
+    current = str(current_direction or "").upper().strip()
+    event = str(event_direction or "").upper().strip()
+    current_icon = _FLOW_DIRECTION_LIGHTS.get(current, "⚪")
+    event_icon = _FLOW_DIRECTION_LIGHTS.get(event, "⚪")
+    symbol = str(ticker or "").upper().strip() or "UNKNOWN"
+    return f"{current_icon} {event_icon} [FLOW WATCH] USA — {symbol}"
+
+
 class SmartMoneyFlowDetector:
     """Detect unusual short-window volume and price-tick pressure."""
 
