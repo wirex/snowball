@@ -27,6 +27,10 @@ class AccumulationEngine:
     MIN_ACCUMULATION_PRICE_CHANGE_PCT = -0.20
     MAX_PRICE_RANGE_PCT = 0.75
     MIN_ACCUMULATION_PRICE_POSITION = 0.45
+    MIN_ABSORPTION_PRICE_CHANGE_PCT = -0.15
+    MAX_ABSORPTION_PRICE_CHANGE_PCT = 0.30
+    MAX_ABSORPTION_PRICE_RANGE_PCT = 0.50
+    MIN_ABSORPTION_PRICE_POSITION = 0.45
 
     CONFIRMATION_COUNT = 3
     ALERT_COOLDOWN_SEC = 300.0
@@ -215,10 +219,10 @@ class AccumulationEngine:
             enough_activity
             and not accumulation_candidate
             and not distribution_candidate
-            and price_change_pct >= -0.15
-            and price_change_pct <= 0.30
-            and price_range_pct <= 0.50
-            and price_position >= 0.45
+            and self.MIN_ABSORPTION_PRICE_CHANGE_PCT <= price_change_pct
+            <= self.MAX_ABSORPTION_PRICE_CHANGE_PCT
+            and price_range_pct <= self.MAX_ABSORPTION_PRICE_RANGE_PCT
+            and price_position >= self.MIN_ABSORPTION_PRICE_POSITION
             and (
                 directional_coverage < self.MIN_DIRECTIONAL_COVERAGE
                 or (buy_ratio < self.MIN_DIRECTIONAL_RATIO and sell_ratio < self.MIN_DIRECTIONAL_RATIO)
