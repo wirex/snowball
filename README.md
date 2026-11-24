@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.24.19
+## Current production direction engine — 11.24.20
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** A new position is permitted only when the threshold-classified completed 1-minute EMA20 direction (strictly above +2.5° for BULLISH, strictly below -2.5° for BEARISH; otherwise NEUTRAL) agrees with that 5-minute direction. A neutral or countertrend 1-minute reading blocks new entries without changing the published 5-minute trend. Even when both directions agree, the existing two-close price alignment and higher-low/lower-high or aligned-BOS persistence evidence are still required. Separately, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
 
