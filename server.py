@@ -15860,10 +15860,7 @@ def check_market_time():
                     f"| 정규장 종료 NY 16:00 / KST {_usa_ny_kst_time_label(now_ny).split(' / ')[1]}\n"
                 )
                 if is_observation_mode():
-                    stats_msg += (
-                        "• AUTO OFF 관망모드 — 실제 주문/체결 없음\n"
-                        "• 가상매매 손익은 AFTER 장마감 가상청산 후 별도 집계 메시지로 보고합니다.\n"
-                    )
+                    stats_msg += "• 실제 정규장 체결: 0건 (AUTO OFF)\n"
                 else:
                     realized_summary = format_daily_realized_return_summary("USA")
                     if realized_summary:
@@ -15876,6 +15873,14 @@ def check_market_time():
                         )
                 log_to_all(COL_SUMM, stats_msg)
                 send_telegram_message(stats_msg)
+                if is_observation_mode():
+                    observation_status_msg = (
+                        "👁️ [OBSERVATION_MODE] AUTO OFF 관망 모드\n"
+                        "• 실제 주문/체결 없이 확정 방향 신호로 가상매매를 기록합니다.\n"
+                        "• 최종 가상손익은 AFTER 장마감 가상청산 후 별도 메시지로 보고합니다."
+                    )
+                    log_to_all(COL_SUMM, observation_status_msg)
+                    send_telegram_message(observation_status_msg)
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
 
             # USA AFTER 종료 10분 전(KST 06:50~07:00): 자동 주문을 막고 전략 ETF를 전량 청산한다.
