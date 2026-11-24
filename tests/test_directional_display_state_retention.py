@@ -33,9 +33,9 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.24.02")
-        self.assertIn("# Version: 11.24.02", self.source.splitlines()[:10])
-        self.assertIn("Current production direction engine — 11.24.02", self.readme)
+        self.assertEqual(version_line.split('"')[1], "11.24.18")
+        self.assertIn("# Version: 11.24.18", self.source.splitlines()[:10])
+        self.assertIn("Current production direction engine — 11.24.18", self.readme)
 
     def test_target_memory_keeps_last_directional_etf_during_neutral(self):
         remember = self.functions["_remember_last_directional_target"]
@@ -99,7 +99,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
     def test_quant_diagnostic_labels_previous_session_angle_as_display_only(self):
         self.assertIn('quant_result.get("SESSION_EMA_DISPLAY_ANGLE_DEG")', self.source)
         self.assertIn('직전 {_quant_angle_session} 세션 마지막 값, 표시 전용', self.source)
-        self.assertIn('현재 세션 데이터 준비 중', self.source)
+        self.assertIn('진행률 {_quant_5m_progress_percent}%', self.source)
+        self.assertIn('남은 시간 {_quant_5m_eta_text}', self.source)
 
     def test_target_and_angle_are_persisted_and_restored(self):
         save = _source(self.source, self.functions["save_engine_state"])
