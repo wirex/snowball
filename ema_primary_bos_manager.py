@@ -168,8 +168,8 @@ def classify_ema_direction_alignment(
 ) -> str:
     """Classify whether the 1m entry direction agrees with the 5m primary trend.
 
-    The 5m direction remains authoritative. A neutral or countertrend 1m
-    reading blocks new entries but never changes the published 5m direction.
+    This reports alignment only. The publication policy is applied separately
+    by resolve_ema_published_direction(), which publishes NEUTRAL on conflicts.
     """
     if not bool(primary_ready) or not bool(entry_ready):
         return "DATA_WAIT"
