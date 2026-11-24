@@ -1,6 +1,31 @@
 import unittest
 
-from smart_money_flow import SmartMoneyFlowDetector
+from smart_money_flow import SmartMoneyFlowDetector, format_flow_watch_header
+
+
+class TestFlowWatchHeaderLights(unittest.TestCase):
+    def test_first_light_is_current_trend_and_second_is_flow_event(self):
+        cases = (
+            ("BULLISH", "BULLISH", "🟢 🟢 [FLOW WATCH] USA — SOXL"),
+            ("BULLISH", "BEARISH", "🟢 🔴 [FLOW WATCH] USA — SOXL"),
+            ("BEARISH", "BULLISH", "🔴 🟢 [FLOW WATCH] USA — SOXL"),
+            ("BEARISH", "BEARISH", "🔴 🔴 [FLOW WATCH] USA — SOXL"),
+        )
+        for current, event, expected in cases:
+            with self.subTest(current=current, event=event):
+                self.assertEqual(
+                    format_flow_watch_header(current, event, "SOXL"), expected
+                )
+
+    def test_neutral_and_unknown_directions_are_not_miscolored(self):
+        self.assertEqual(
+            format_flow_watch_header("NEUTRAL", "NEUTRAL", "SOXS"),
+            "🟡 🟡 [FLOW WATCH] USA — SOXS",
+        )
+        self.assertEqual(
+            format_flow_watch_header(None, "BULLISH", "SOXL"),
+            "⚪ 🟢 [FLOW WATCH] USA — SOXL",
+        )
 
 
 class TestSmartMoneyFlowDetector(unittest.TestCase):
