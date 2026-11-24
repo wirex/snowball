@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.05
+# Version: 11.24.06
+# 11.24.06: Clarify QUANT angle lookback periods and completed-bar data counts; display-only.
 # 11.24.05: Explain EMA20 angle threshold judgments and the reason for a NEUTRAL QUANT result; display-only.
 # 11.24.04: Print 1m and 5m EMA20 angles as separate, explicit lines in the QUANT log; display-only.
 # 11.24.03: Publish NEUTRAL when completed 1m EMA conflicts with or cannot confirm the completed 5m primary; retain raw 5m direction for risk logic.
@@ -508,7 +509,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.05"
+VERSION = "11.24.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22354,12 +22355,18 @@ def data_thread():
                         f" | 전환 확인={_quant_pending_direction} "
                         f"{_quant_pending_count}/2"
                     )
+                _quant_1m_lookback_bars = max(
+                    1, int(quant_result.get("EMA20_1M_LOOKBACK_BARS") or 5)
+                )
+                _quant_1m_data_bars = int(quant_result.get("EMA20_1M_COMPLETED_BARS", 0) or 0)
                 _quant_5m_completed = int(
                     quant_result.get("SESSION_EMA_DIAG_COMPLETE_5M_BUCKETS", 0) or 0
                 )
                 _quant_5m_required = int(
                     quant_result.get("SESSION_EMA_DIAG_REQUIRED_5M_BARS", 25) or 25
                 )
+                _quant_1m_compare_minutes = _quant_1m_lookback_bars
+                _quant_5m_compare_minutes = _quant_lookback_bars * 5
                 _quant_5m_diag_text = (
                     f"• 5분봉 집계: 완료={_quant_5m_completed}/{_quant_5m_required} "
                     f"| 현재 세션 완료={quant_result.get('SESSION_EMA_DIAG_CURRENT_COMPLETE_5M_BUCKETS', 0)} "
@@ -22388,10 +22395,12 @@ def data_thread():
                     log_to_file(
                         "🔍 [QUANT]\n"
                         f"• 세션: {_quant_session_name}\n"
-                        f"• 1분봉 EMA20 각도: {_quant_entry_angle_text} "
-                        f"| 완료봉={quant_result.get('EMA20_1M_COMPLETED_BARS', 0)} "
-                        f"| {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
-                        f"• 5분봉 EMA20 각도: {_quant_angle_text} | 기준={_quant_lookback_bars}봉\n"
+                        f"• 1분봉 EMA20 각도: {_quant_entry_angle_text}\n"
+                        f"  └ 기울기 비교: 최근 {_quant_1m_lookback_bars}개 1분봉 ({_quant_1m_compare_minutes}분)\n"
+                        f"  └ 계산 데이터: 완료봉 {_quant_1m_data_bars}개 | {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
+                        f"• 5분봉 EMA20 각도: {_quant_angle_text}\n"
+                        f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
+                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개" + (" | 데이터 정상\n" if _quant_current_ready else " | 현재 세션 데이터 준비 중\n"),
                         f"• 각도 판정: 1분={_quant_1m_angle_judgment} | 5분={_quant_5m_angle_judgment}\n"
                         f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
