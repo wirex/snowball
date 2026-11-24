@@ -2616,7 +2616,7 @@ def send_telegram_message(msg, manual_command=False):
         # requests 예외 문자열에는 Telegram bot-token URL이 포함될 수 있으므로 제거한다.
         safe_error = str(e)
         safe_error = re.sub(
-            r"https?://api\\.telegram\\.org/bot[^/\\s]+/sendMessage",
+            r"https?://api\.telegram\.org/bot[^/\s]+/sendMessage",
             "https://api.telegram.org/bot<REDACTED>/sendMessage",
             safe_error,
         )
