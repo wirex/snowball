@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.23.08
+## Current production direction engine — 11.24.01
 
 SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the sole authority for the final BULLISH/BEARISH/NEUTRAL direction and target ETF.** A new position is permitted only when the threshold-classified completed 1-minute EMA20 direction (strictly above +2.5° for BULLISH, strictly below -2.5° for BEARISH; otherwise NEUTRAL) agrees with that 5-minute direction. A neutral or countertrend 1-minute reading blocks new entries without changing the published 5-minute trend. Even when both directions agree, the existing two-close price alignment and higher-low/lower-high or aligned-BOS persistence evidence are still required. Separately, a strong opposite 1-minute EMA20 signal can request risk-only liquidation after it is confirmed on two consecutive, distinct completed 1-minute candles and both latest closes are on the same side of EMA20. This safety exit does not flip the 5-minute direction and never buys the opposite ETF.
 
@@ -16,7 +16,7 @@ SnowBall uses a hybrid EMA20 structure. **Completed 5-minute EMA20 remains the s
 
 The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
-## 5m trend / 1m entry alignment — 11.23.08
+## 5m trend / 1m entry alignment — 11.24.01
 
 | 5-minute primary trend | 1-minute EMA20 direction | New-entry treatment |
 |---|---|---|
@@ -122,6 +122,10 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 - When the daily count reaches the configured limit, new automatic entries are stopped for the rest of that market trading date. Existing-position SELL, emergency Hard Stop, and risk exits remain available. `/auto on` alone does not clear this daily lock.
 - Use only `/reset` to reset both KOR and USA daily risk, signal, and whipsaw states. Market-specific `/reset KOR` and `/reset USA` options are no longer supported. After resetting, use `/auto on` when ready to resume automatic trading.
 - If emergency liquidation has an unverified remaining position, `/reset` preserves the protective BUY lock until that balance is verified.
+
+## Telegram trend-strength titles — 11.24.01
+
+The standard `[매매]` Telegram title adds a display-only strength label from the aligned completed 5-minute EMA20 primary-trend angle: 4° to under 6° = trend strengthening, 6° to under 8° = strong trend, and 8° or more = very strong trend. Bullish and bearish labels are symmetric and include the measured angle. If the 5-minute angle is unavailable, below 4°, or opposite in sign to the published direction, the original title remains. The 1-minute entry angle does not control title strength. These labels do not change direction confirmation, entry permission, risk exits, or order execution; the original `📌 [매매]` prefix is preserved for Google Sheets classification.
 
 ## Google Sheets and Telegram
 

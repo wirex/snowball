@@ -2,6 +2,8 @@ import ast
 import unittest
 from pathlib import Path
 
+from ema_primary_bos_manager import build_ema_angle_strength_title
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
@@ -32,11 +34,11 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.23.08")
-        self.assertIn("# Version: 11.23.08", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.24.01")
+        self.assertIn("# Version: 11.24.01", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.23.08", self.readme)
-        self.assertIn("11.23.08", self.readme)
+        self.assertIn("Current production direction engine — 11.24.01", self.readme)
+        self.assertIn("11.24.01", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
         data_thread = self.functions["data_thread"]
@@ -162,6 +164,45 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('return "BULLISH"', classifier)
         self.assertIn('return "BEARISH"', classifier)
         self.assertIn('return "NEUTRAL"', classifier)
+
+    def test_telegram_title_uses_4_6_8_degree_bands_symmetrically(self):
+        cases = (
+            ("BULLISH", 4.0, "🔥 5분 상승 추세 강화 (+4.00°)"),
+            ("BULLISH", 5.99, "🔥 5분 상승 추세 강화 (+5.99°)"),
+            ("BULLISH", 6.0, "🚀 5분 강한 상승 추세 (+6.00°)"),
+            ("BULLISH", 8.0, "⚡ 5분 매우 강한 상승 추세 (+8.00°)"),
+            ("BEARISH", -4.0, "🔥 5분 하락 추세 강화 (-4.00°)"),
+            ("BEARISH", -6.0, "🚀 5분 강한 하락 추세 (-6.00°)"),
+            ("BEARISH", -8.0, "⚡ 5분 매우 강한 하락 추세 (-8.00°)"),
+        )
+        for direction, angle, expected in cases:
+            with self.subTest(direction=direction, angle=angle):
+                self.assertEqual(
+                    build_ema_angle_strength_title(direction, angle), expected
+                )
+
+    def test_telegram_title_stays_plain_for_weak_or_conflicting_angles(self):
+        for direction, angle in (
+            ("BULLISH", 3.99),
+            ("BEARISH", -3.99),
+            ("BULLISH", -8.5),
+            ("BEARISH", 8.5),
+            ("NEUTRAL", 9.0),
+            ("BULLISH", None),
+            ("BULLISH", "invalid"),
+            ("BULLISH", float("nan")),
+        ):
+            with self.subTest(direction=direction, angle=angle):
+                self.assertEqual(
+                    build_ema_angle_strength_title(direction, angle), ""
+                )
+
+    def test_trade_telegram_title_uses_5m_angle_and_preserves_sheet_prefix(self):
+        self.assertIn("build_ema_angle_strength_title(", self.source)
+        self.assertIn('quant_result.get("EMA20_5M_ANGLE_DEG")', self.source)
+        self.assertIn('if bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False))', self.source)
+        self.assertIn('f"📌 [매매] {_timing_angle_title} | {mode} | {_session_display}"', self.source)
+        self.assertIn('r"(?m)^\\s*📌\\s*\\[매매\\]\\s"', self.source)
 
     def test_session_telegram_evidence_separates_5m_trend_from_1m_entry_direction(self):
         evidence = self.helper_functions["build_ema_telegram_evidence"]

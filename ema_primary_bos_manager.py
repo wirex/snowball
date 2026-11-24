@@ -101,6 +101,45 @@ def ema_angle_signal_light(
         return "🟡"
 
 
+def build_ema_angle_strength_title(direction: object, angle_degrees: object) -> str:
+    """Return a display-only title suffix for an aligned 5m EMA20 trend angle.
+
+    Bands are inclusive at 4, 6 and 8 degrees. This label never changes
+    direction confirmation, entry filters, or order decisions.
+    """
+    trend = _direction(direction)
+    if trend not in _DIRECTIONS:
+        return ""
+
+    try:
+        angle = float(angle_degrees)
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    if not isfinite(angle):
+        return ""
+
+    if (trend == "BULLISH" and angle <= 0.0) or (
+        trend == "BEARISH" and angle >= 0.0
+    ):
+        return ""
+
+    direction_word = "상승" if trend == "BULLISH" else "하락"
+    magnitude = abs(angle)
+    if magnitude >= 8.0:
+        emoji = "⚡"
+        label = f"5분 매우 강한 {direction_word} 추세"
+    elif magnitude >= 6.0:
+        emoji = "🚀"
+        label = f"5분 강한 {direction_word} 추세"
+    elif magnitude >= 4.0:
+        emoji = "🔥"
+        label = f"5분 {direction_word} 추세 강화"
+    else:
+        return ""
+
+    return f"{emoji} {label} ({angle:+.2f}°)"
+
+
 def classify_ema20_angle_direction(
     angle_degrees: object,
     threshold_degrees: float = 2.5,
