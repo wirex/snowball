@@ -22666,6 +22666,19 @@ def data_thread():
                 )
                 _quant_1m_compare_minutes = _quant_1m_lookback_bars
                 _quant_5m_compare_minutes = _quant_lookback_bars * 5
+                _quant_5m_progress_percent = int(
+                    quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0
+                )
+                _quant_5m_eta_text = _format_ema_warmup_eta(
+                    quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES")
+                )
+                _quant_5m_status_text = (
+                    "데이터 정상" if _quant_current_ready
+                    else (
+                        f"진행률 {_quant_5m_progress_percent}% "
+                        f"| 남은 시간 {_quant_5m_eta_text}"
+                    )
+                )
                 _quant_5m_diag_text = (
                     f"• 5분봉 집계: 완료={_quant_5m_completed}/{_quant_5m_required} "
                     f"| 현재 세션 완료={quant_result.get('SESSION_EMA_DIAG_CURRENT_COMPLETE_5M_BUCKETS', 0)} "
@@ -22677,6 +22690,9 @@ def data_thread():
                 )
                 if not _quant_current_ready:
                     _quant_5m_diag_text += (
+                        f"• 5분봉 워밍업: 진행률 {_quant_5m_progress_percent}% "
+                        f"| 남은 완료봉 {int(quant_result.get('SESSION_EMA_WARMUP_REMAINING_BARS', 0) or 0)}개 "
+                        f"| 남은 시간 {_quant_5m_eta_text}\n"
                         f"• 5분봉 대기 사유: "
                         f"{quant_result.get('SESSION_EMA_WARMUP_REASON') or '원인 미상'}\n"
                     )
@@ -22699,8 +22715,7 @@ def data_thread():
                         f"  └ 계산 데이터: 완료봉 {_quant_1m_data_bars}개 | {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
                         f"• 5분봉 EMA20 각도: {_quant_angle_text} ({_quant_5m_angle_judgment})\n"
                         f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
-                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | "
-                        f"{'데이터 정상' if _quant_current_ready else f'진행률 {int(quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0)}% | 남은 시간 {_format_ema_warmup_eta(quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES"))}'}\n"
+                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | {_quant_5m_status_text}\n"
                         f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
                         f"• 최종 판정 사유: {_quant_final_reason}\n"
