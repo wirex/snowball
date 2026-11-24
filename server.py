@@ -9903,6 +9903,14 @@ def _calculate_session_ema_direction(
                     # PREMARKET / AFTER remain isolated from REGULAR and DAY.
                     minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
                     if session == "PREMARKET":
+                        # The live frame may contain extra historical rows. Only
+                        # today's NY premarket is current-session data; prior dates
+                        # enter the EMA context separately through the PRE archive.
+                        expected_ny_date = now_ny.strftime("%Y%m%d")
+                        work = work.loc[
+                            work["_ts"].dt.strftime("%Y%m%d") == expected_ny_date
+                        ].copy()
+                        minute_of_day = work["_ts"].dt.hour * 60 + work["_ts"].dt.minute
                         start_minute, end_minute = 4 * 60, 9 * 60 + 30
                     else:  # AFTER
                         start_minute = 16 * 60
