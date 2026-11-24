@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.18
+# Version: 11.24.19
+# 11.24.19: Keep the confirmed 5m EMA as the published trend; use 1m alignment/reversal watch only to gate entries and clarify angle-candidate wording.
 # 11.24.18: Restore one startup trend-light notice from the current 5m trend or a fresh same-session saved direction while EMA warm-up is pending.
 # 11.24.17: Warm up USA PREMARKET 5m EMA from prior PREMARKET archives; report progress and ETA without counting archived bars as today's confirmations.
 # 11.24.16: Retry transient Telegram delivery failures and redact bot tokens from transport exception logs.
@@ -521,7 +522,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.18"
+VERSION = "11.24.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22631,56 +22632,71 @@ def data_thread():
                 _quant_1m_ready = bool(quant_result.get("EMA20_1M_READY", False))
                 if not _quant_1m_ready or _quant_entry_angle is None:
                     _quant_1m_angle_judgment = f"미확인 (판정 기준 ±{_quant_1m_threshold:.2f}°)"
-                elif _quant_1m_direction == "BULLISH":
-                    _quant_1m_angle_judgment = f"상승 기준 +{_quant_1m_threshold:.2f}° 초과 → BULLISH"
-                elif _quant_1m_direction == "BEARISH":
-                    _quant_1m_angle_judgment = f"하락 기준 -{_quant_1m_threshold:.2f}° 미만 → BEARISH"
-                elif float(_quant_entry_angle) > 0 and abs(float(_quant_entry_angle) - _quant_1m_threshold) <= 1e-9:
-                    _quant_1m_angle_judgment = f"상승 기준 +{_quant_1m_threshold:.2f}° 경계값 → NEUTRAL"
-                elif float(_quant_entry_angle) > 0:
-                    _quant_1m_angle_judgment = f"양수지만 상승 기준 +{_quant_1m_threshold:.2f}° 미달 → NEUTRAL"
-                elif float(_quant_entry_angle) < 0 and abs(float(_quant_entry_angle) + _quant_1m_threshold) <= 1e-9:
-                    _quant_1m_angle_judgment = f"하락 기준 -{_quant_1m_threshold:.2f}° 경계값 → NEUTRAL"
-                elif float(_quant_entry_angle) < 0:
-                    _quant_1m_angle_judgment = f"음수지만 하락 기준 -{_quant_1m_threshold:.2f}° 미달 → NEUTRAL"
+                elif float(_quant_entry_angle) > _quant_1m_threshold:
+                    _quant_1m_angle_judgment = (
+                        f"각도 기준 상승 후보 (+{_quant_1m_threshold:.2f}° 초과) "
+                        f"| 1분 방향={_quant_1m_direction}"
+                    )
+                elif float(_quant_entry_angle) < -_quant_1m_threshold:
+                    _quant_1m_angle_judgment = (
+                        f"각도 기준 하락 후보 (-{_quant_1m_threshold:.2f}° 미만) "
+                        f"| 1분 방향={_quant_1m_direction}"
+                    )
                 else:
-                    _quant_1m_angle_judgment = "중립 기준 0° → NEUTRAL"
+                    _quant_1m_angle_judgment = (
+                        f"중립 범위 (±{_quant_1m_threshold:.2f}°) → NEUTRAL"
+                    )
                 if not _quant_current_ready or _quant_angle is None:
                     _quant_5m_angle_judgment = f"미확인 (판정 기준 ±{_quant_5m_threshold:.2f}°)"
-                elif _quant_5m_direction == "BULLISH":
-                    _quant_5m_angle_judgment = f"상승 기준 +{_quant_5m_threshold:.2f}° 초과 → BULLISH"
-                elif _quant_5m_direction == "BEARISH":
-                    _quant_5m_angle_judgment = f"하락 기준 -{_quant_5m_threshold:.2f}° 미만 → BEARISH"
-                elif float(_quant_angle) > 0 and abs(float(_quant_angle) - _quant_5m_threshold) <= 1e-9:
-                    _quant_5m_angle_judgment = f"상승 기준 +{_quant_5m_threshold:.2f}° 경계값 → NEUTRAL"
-                elif float(_quant_angle) > 0:
-                    _quant_5m_angle_judgment = f"양수지만 상승 기준 +{_quant_5m_threshold:.2f}° 미달 → NEUTRAL"
-                elif float(_quant_angle) < 0 and abs(float(_quant_angle) + _quant_5m_threshold) <= 1e-9:
-                    _quant_5m_angle_judgment = f"하락 기준 -{_quant_5m_threshold:.2f}° 경계값 → NEUTRAL"
-                elif float(_quant_angle) < 0:
-                    _quant_5m_angle_judgment = f"음수지만 하락 기준 -{_quant_5m_threshold:.2f}° 미달 → NEUTRAL"
+                elif float(_quant_angle) > _quant_5m_threshold:
+                    _quant_5m_angle_judgment = (
+                        f"각도 기준 상승 후보 (+{_quant_5m_threshold:.2f}° 초과) "
+                        f"| 5분 확정 추세={_quant_5m_direction}"
+                    )
+                elif float(_quant_angle) < -_quant_5m_threshold:
+                    _quant_5m_angle_judgment = (
+                        f"각도 기준 하락 후보 (-{_quant_5m_threshold:.2f}° 미만) "
+                        f"| 5분 확정 추세={_quant_5m_direction}"
+                    )
                 else:
-                    _quant_5m_angle_judgment = "중립 기준 0° → NEUTRAL"
+                    _quant_5m_angle_judgment = (
+                        f"중립 범위 (±{_quant_5m_threshold:.2f}°) → NEUTRAL"
+                    )
                 _quant_alignment = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip()
                 _quant_primary_direction = str(quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or _quant_5m_direction).upper().strip()
                 _quant_watch_active = bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
-                if _quant_watch_active:
-                    _quant_final_reason = f"1분 반전 감시 활성 ({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}) — 방향 확정 보류"
-                elif _quant_alignment == "NEUTRAL" and _quant_1m_ready and _quant_entry_angle is not None:
+                if not _quant_current_ready or _quant_primary_direction not in ("BULLISH", "BEARISH"):
+                    _quant_final_reason = "5분 완료봉 데이터 대기 — 추세 방향 미확정, 신규진입 대기"
+                elif _quant_watch_active:
                     _quant_final_reason = (
-                        f"1분봉 각도 {float(_quant_entry_angle):+.2f}°가 중립 범위 "
-                        f"(-{_quant_1m_threshold:.2f}°~+{_quant_1m_threshold:.2f}°) 내에 있어 최종 NEUTRAL"
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"1분 반전 감시 ({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}), 신규진입 대기"
+                    )
+                elif _quant_alignment == "NEUTRAL":
+                    _quant_final_reason = (
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        "1분 EMA 중립, 신규진입 대기"
                     )
                 elif _quant_alignment == "COUNTERTREND":
-                    _quant_final_reason = f"5분 주추세 {_quant_primary_direction}와 1분 방향 {_quant_1m_direction} 충돌 — 최종 NEUTRAL"
+                    _quant_final_reason = (
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"1분 방향 {_quant_1m_direction} 역방향, 신규진입 대기"
+                    )
                 elif _quant_alignment == "DATA_WAIT":
-                    _quant_final_reason = "5분 또는 1분 완료봉 데이터 확인 대기 — 최종 NEUTRAL"
-                elif _quant_alignment == "ALIGNED" and _quant_watch_active:
-                    _quant_final_reason = "1분 반전 감시 해제 확인 필요 — 최종 NEUTRAL"
+                    _quant_final_reason = (
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        "1분 완료봉 데이터 대기, 신규진입 대기"
+                    )
                 elif _quant_alignment == "ALIGNED":
-                    _quant_final_reason = "5분·1분 방향 일치 — 방향 확정 조건 통과"
+                    _quant_final_reason = (
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        "1분 방향 일치, 신규진입 조건 통과"
+                    )
                 else:
-                    _quant_final_reason = f"방향 확인 대기 ({_quant_alignment})"
+                    _quant_final_reason = (
+                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"진입 정렬 상태 확인 필요 ({_quant_alignment})"
+                    )
                 _quant_session_name = {
                     "REGULAR": "정규장",
                     "AFTER": "애프터마켓",
