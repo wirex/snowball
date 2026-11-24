@@ -76,6 +76,7 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
         ema_source = ast.get_source_segment(self.source, ema_node)
         self.assertIn('session in ("DAY", "PREMARKET")', ema_source)
         self.assertIn('"PRE" if session == "PREMARKET" else "DAY"', ema_source)
+        self.assertIn('work["_ts"].dt.strftime("%Y%m%d") == expected_ny_date', ema_source)
         self.assertIn('_prior_session_ema_frame["_is_current_session"] = False', ema_source)
         self.assertIn("과거 봉은 EMA 워밍업 전용", ema_source)
 
