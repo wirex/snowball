@@ -284,6 +284,13 @@ class AccumulationEngine:
             ),
             "label": label,
             "score": score,
+            "score_breakdown": {
+                "volume": round(volume_score, 1),
+                "imbalance": round(imbalance_score, 1),
+                "coverage": round(coverage_score, 1),
+                "stability": round(stability_score, 1),
+                "compression": round(compression_score, 1),
+            },
             "price": price_value,
             "volume_3m": recent_volume,
             "expected_volume_3m": expected_volume,
