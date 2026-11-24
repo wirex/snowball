@@ -23159,7 +23159,11 @@ def data_thread():
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
                 new_signal in ("BULLISH", "BEARISH")
-                and _gainz_new_signal_event
+                and (
+                    _gainz_new_signal_event
+                    or kor_entry_ready_release_signal
+                    or usa_entry_ready_release_signal
+                )
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
