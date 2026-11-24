@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.21
-# 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
+# Version: 11.25.01
+# 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
 # 11.24.19: Keep the confirmed 5m EMA as the published trend; use 1m alignment/reversal watch only to gate entries and clarify angle-candidate wording.
@@ -525,7 +525,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.21"
+VERSION = "11.25.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13062,18 +13062,44 @@ def execute_decision(
     # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
     # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
     if is_observation_mode():
-        if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
-            try:
-                record_usa_observation_virtual_signal(
-                    direction=trigger_signal,
-                    prices={},
-                    entry_allowed=bool(initial_entry_allowed and entry_filter_allowed),
-                    signal_time=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+        if mode == "USA":
+            _virtual_direction = trigger_signal if trigger_signal in ("BULLISH", "BEARISH") else "NEUTRAL"
+            if _virtual_direction not in ("BULLISH", "BEARISH") and entry_signal in ("BULLISH", "BEARISH"):
+                _virtual_direction = entry_signal
+            if _virtual_direction not in ("BULLISH", "BEARISH") and isinstance(quant_result, dict):
+                for _virtual_direction_key in (
+                    "EMA_PRIMARY_BOS_EXIT_DIRECTION",
+                    "EMA_TREND_DIRECTION",
+                    "TREND_DIRECTION",
+                ):
+                    _virtual_candidate = _ai_norm_direction(quant_result.get(_virtual_direction_key))
+                    if _virtual_candidate in ("BULLISH", "BEARISH"):
+                        _virtual_direction = _virtual_candidate
+                        break
+            if _virtual_direction not in ("BULLISH", "BEARISH"):
+                _virtual_direction = _ai_norm_direction(
+                    LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
                 )
-            except Exception as _usa_obs_virtual_error:
-                log_to_file(
-                    f"⚠️ [USA OBS VIRTUAL] 결정 루프 기록 실패: "
-                    f"{type(_usa_obs_virtual_error).__name__}: {_usa_obs_virtual_error}"
+            if _virtual_direction in ("BULLISH", "BEARISH"):
+                try:
+                    # Paper trading measures the confirmed directional signal, not whether AUTO/live-order gates permit execution.
+                    # A risk-only decision may close a paper position but must not open a new one.
+                    record_usa_observation_virtual_signal(
+                        direction=_virtual_direction,
+                        prices={},
+                        entry_allowed=not bool(exit_only),
+                        signal_time=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+                    )
+                except Exception as _usa_obs_virtual_error:
+                    log_to_file(
+                        f"⚠️ [USA OBS VIRTUAL] 결정 루프 기록 실패: "
+                        f"{type(_usa_obs_virtual_error).__name__}: {_usa_obs_virtual_error}"
+                    )
+            else:
+                log_event_keepalive(
+                    "USA_OBS_VIRTUAL_NO_DIRECTION",
+                    "⚠️ [USA OBS VIRTUAL] 가상매매 방향 미확정 — 이번 루프 진입/전환 기록 보류",
+                    interval_sec=60,
                 )
         target_lev = USA_LEV if mode == "USA" else KOR_LEV
         target_inv = USA_INV if mode == "USA" else KOR_INV
@@ -15012,35 +15038,40 @@ def close_all_positions_at_market_close(close_reason=""):
         obs_close_msg = (
             f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리"
         )
+        # Keep the observation-mode lifecycle notice separate from the virtual P&L report.
+        _obs_virtual_daily_summary = ""
         if mode == "KOR":
             try:
-                _kor_virtual_daily_summary = format_kor_observation_virtual_daily_summary(
+                _obs_virtual_daily_summary = format_kor_observation_virtual_daily_summary(
                     close_open_position=True
-                )
-                if _kor_virtual_daily_summary:
-                    obs_close_msg += "\n\n" + _kor_virtual_daily_summary
+                ) or ""
             except Exception as _kor_virtual_close_error:
                 log_to_file(
                     f"⚠️ [KOR OBS VIRTUAL] 장마감 집계 실패: "
                     f"{type(_kor_virtual_close_error).__name__}: {_kor_virtual_close_error}"
                 )
-                obs_close_msg += "\n\n📊 [당일 가상매매 집계] KOR\n⚠️ 집계 실패 — 로그를 확인해 주세요."
+                _obs_virtual_daily_summary = (
+                    "📊 [당일 가상매매 집계] KOR\n⚠️ 집계 실패 — 로그를 확인해 주세요."
+                )
         elif mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
             try:
-                _usa_virtual_daily_summary = format_usa_observation_virtual_daily_summary(
+                _obs_virtual_daily_summary = format_usa_observation_virtual_daily_summary(
                     close_open_position=True
-                )
-                if _usa_virtual_daily_summary:
-                    obs_close_msg += "\n\n" + _usa_virtual_daily_summary
+                ) or ""
             except Exception as _usa_virtual_close_error:
                 log_to_file(
                     f"⚠️ [USA OBS VIRTUAL] AFTER 장마감 집계 실패: "
                     f"{type(_usa_virtual_close_error).__name__}: {_usa_virtual_close_error}"
                 )
-                obs_close_msg += "\n\n📊 [당일 가상매매 집계] USA\n⚠️ 집계 실패 — 로그를 확인해 주세요."
+                _obs_virtual_daily_summary = (
+                    "📊 [당일 가상매매 집계] USA\n⚠️ 집계 실패 — 로그를 확인해 주세요."
+                )
         log_to_all(COL_SUMM, obs_close_msg)
         # /auto off(관망) 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
         send_telegram_message(obs_close_msg)
+        if _obs_virtual_daily_summary:
+            log_to_all(COL_SUMM, _obs_virtual_daily_summary)
+            send_telegram_message(_obs_virtual_daily_summary)
         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
         # ★ 핵심: /auto off(관망)에서도 장마감 처리를 1회만 수행
@@ -15829,20 +15860,10 @@ def check_market_time():
                     f"| 정규장 종료 NY 16:00 / KST {_usa_ny_kst_time_label(now_ny).split(' / ')[1]}\n"
                 )
                 if is_observation_mode():
-                    try:
-                        virtual_summary = format_usa_observation_virtual_daily_summary(
-                            close_open_position=False
-                        )
-                        stats_msg += "\n" + virtual_summary
-                    except Exception as _usa_virtual_summary_error:
-                        log_to_file(
-                            f"⚠️ [USA OBS VIRTUAL] 정규장 통계 집계 실패: "
-                            f"{type(_usa_virtual_summary_error).__name__}: {_usa_virtual_summary_error}"
-                        )
-                        stats_msg += (
-                            "\n📊 [당일 가상매매 집계] USA\n"
-                            "⚠️ 통계 집계에 실패했습니다. 로그를 확인해 주세요."
-                        )
+                    stats_msg += (
+                        "• AUTO OFF 관망모드 — 실제 주문/체결 없음\n"
+                        "• 가상매매 손익은 AFTER 장마감 가상청산 후 별도 집계 메시지로 보고합니다.\n"
+                    )
                 else:
                     realized_summary = format_daily_realized_return_summary("USA")
                     if realized_summary:
