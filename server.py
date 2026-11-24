@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.16
+# Version: 11.24.17
+# 11.24.17: Warm up USA PREMARKET 5m EMA from prior PREMARKET archives; report progress and ETA without counting archived bars as today's confirmations.
 # 11.24.16: Retry transient Telegram delivery failures and redact bot tokens from transport exception logs.
 # 11.24.15: Replace user-facing 5-minute primary trend wording with the clearer '5분 기준 추세'.
 # 11.24.14: Remove only the redundant ACCUMULATION WATCH icon explanation row; retain both title direction lights.
@@ -519,7 +520,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.16"
+VERSION = "11.24.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9530,6 +9531,64 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
     return rsi
 
 
+def _session_ema_warmup_metrics(
+    completed_bars,
+    required_bars,
+    interval_minutes=5,
+    current_partial_minutes=None,
+):
+    """Return warm-up progress and an ETA based only on completed bars/current partial bar."""
+    try:
+        required = max(1, int(required_bars))
+    except (TypeError, ValueError, OverflowError):
+        required = 25
+    try:
+        completed = max(0, int(completed_bars))
+    except (TypeError, ValueError, OverflowError):
+        completed = 0
+    try:
+        interval = max(1, int(interval_minutes))
+    except (TypeError, ValueError, OverflowError):
+        interval = 5
+
+    remaining = max(0, required - completed)
+    progress = min(100, int(round(completed * 100.0 / required)))
+    if remaining == 0:
+        eta_minutes = 0
+    elif current_partial_minutes is None:
+        eta_minutes = None
+    else:
+        try:
+            partial = max(0, min(interval - 1, int(current_partial_minutes)))
+            eta_minutes = max(0, remaining * interval - partial)
+        except (TypeError, ValueError, OverflowError):
+            eta_minutes = None
+
+    return {
+        "progress_percent": progress,
+        "completed_bars": completed,
+        "required_bars": required,
+        "remaining_bars": remaining,
+        "eta_minutes": eta_minutes,
+    }
+
+
+def _format_ema_warmup_eta(eta_minutes):
+    """Format a warm-up ETA without implying precision when minute data is discontinuous."""
+    if eta_minutes is None:
+        return "산정 대기(1분봉 연속 데이터 확인)"
+    try:
+        minutes = max(0, int(eta_minutes))
+    except (TypeError, ValueError, OverflowError):
+        return "산정 대기"
+    if minutes <= 0:
+        return "0분"
+    if minutes < 60:
+        return f"약 {minutes}분"
+    hours, remainder = divmod(minutes, 60)
+    return f"약 {hours}시간 {remainder}분" if remainder else f"약 {hours}시간"
+
+
 def _calculate_session_ema_direction(
     df: pd.DataFrame,
     mode: str,
@@ -9677,6 +9736,10 @@ def _calculate_session_ema_direction(
     incomplete_5m_bucket_count = 0
     current_complete_5m_bucket_count = 0
     incomplete_5m_bucket_examples = []
+    current_partial_5m_minutes = None
+    warmup_metrics = _session_ema_warmup_metrics(
+        0, required_bars, interval_minutes, current_partial_5m_minutes
+    )
     first_input_minute = ""
     last_input_minute = ""
     work = None
@@ -9864,43 +9927,49 @@ def _calculate_session_ema_direction(
             .reset_index(drop=True)
         )
 
-        # EMA trend context may include archived completed minutes from the prior
-        # DAY session. Entry timing continues to use only the current session's work.
+        # EMA trend context may include completed minutes from the prior matching USA
+        # session. PREMARKET uses only PRE archives; DAY uses only DAY archives.
+        # Archived bars seed the EMA calculation only. The direction confirmation
+        # counter below still advances exclusively on today's current-session 5m bars.
         trend_work = work.copy()
         trend_work["_is_current_session"] = True
-        if mode == "USA" and session == "DAY":
+        if mode == "USA" and session in ("DAY", "PREMARKET"):
             _ema_history_ticker = str(
                 (getattr(df, "attrs", {}) or {}).get("ticker")
                 or globals().get("CURRENT_LEV")
                 or USA_LEV
             ).upper().strip()
-            _prior_day_ema_rows = _load_usa_prior_session_ema_bars_from_archive(
+            _ema_archive_session = "PRE" if session == "PREMARKET" else "DAY"
+            _ema_session_label = "PREMARKET" if session == "PREMARKET" else "DAY"
+            _prior_session_ema_rows = _load_usa_prior_session_ema_bars_from_archive(
                 _ema_history_ticker,
-                session="DAY",
+                session=_ema_archive_session,
                 current_session_date=session_date,
                 max_rows=500,
             )
-            if _prior_day_ema_rows:
-                _prior_day_ema_frame = pd.DataFrame(_prior_day_ema_rows)
-                _prior_day_ema_frame["_is_current_session"] = False
+            if _prior_session_ema_rows:
+                _prior_session_ema_frame = pd.DataFrame(_prior_session_ema_rows)
+                _prior_session_ema_frame["_is_current_session"] = False
                 trend_work = pd.concat(
-                    [_prior_day_ema_frame, trend_work],
+                    [_prior_session_ema_frame, trend_work],
                     ignore_index=True,
                 )
                 log_event_keepalive(
-                    f"USA_DAY_EMA_CONTEXT_{_ema_history_ticker}",
-                    f"🧩 [USA DAY EMA CONTEXT] {_ema_history_ticker} "
-                    f"| 이전 DAY 완료 1분봉={len(_prior_day_ema_rows)} "
-                    f"| 현재 DAY 1분봉={len(work)} "
-                    f"| EMA 입력 합계={len(trend_work)}",
+                    f"USA_{_ema_archive_session}_EMA_CONTEXT_{_ema_history_ticker}",
+                    f"🧩 [USA {_ema_session_label} EMA CONTEXT] {_ema_history_ticker} "
+                    f"| 이전 {_ema_session_label} 완료 1분봉={len(_prior_session_ema_rows)} "
+                    f"| 오늘 {_ema_session_label} 1분봉={len(work)} "
+                    f"| EMA 입력 합계={len(trend_work)} "
+                    f"| 과거 봉은 EMA 워밍업 전용",
                     interval_sec=300,
                 )
             else:
                 log_event_keepalive(
-                    f"USA_DAY_EMA_CONTEXT_WAIT_{_ema_history_ticker}",
-                    f"⏳ [USA DAY EMA CONTEXT] {_ema_history_ticker} "
-                    f"| 이전 DAY 아카이브 없음/부족 | 현재 DAY 1분봉={len(work)} "
-                    f"| 이번 세션 완료봉을 저장해 다음 DAY부터 재사용",
+                    f"USA_{_ema_archive_session}_EMA_CONTEXT_WAIT_{_ema_history_ticker}",
+                    f"⏳ [USA {_ema_session_label} EMA CONTEXT] {_ema_history_ticker} "
+                    f"| 이전 {_ema_session_label} 아카이브 없음/부족 "
+                    f"| 오늘 데이터로 워밍업 진행 "
+                    f"| 과거 봉 부족분은 오늘 완료봉이 채움",
                     interval_sec=300,
                 )
 
@@ -9948,6 +10017,31 @@ def _calculate_session_ema_direction(
             pd.Timestamp(bucket).strftime("%Y%m%d%H%M")
             for bucket in grouped.index[current_complete_mask]
         }
+        # ETA may subtract only a contiguous partial 5m bucket from the remaining
+        # time. A gap or stale minute feed makes the ETA unknown rather than false.
+        _current_partial_rows = grouped.loc[
+            (~complete_mask) & grouped["current_count"].gt(0)
+        ]
+        if not _current_partial_rows.empty:
+            _partial_bucket = _current_partial_rows.index[-1]
+            _partial_row = _current_partial_rows.iloc[-1]
+            _partial_first = pd.Timestamp(_partial_row["first_ts"])
+            _partial_last = pd.Timestamp(_partial_row["last_ts"])
+            _partial_count = int(_partial_row["current_count"])
+            _partial_elapsed = int(
+                (_partial_last - pd.Timestamp(_partial_bucket)).total_seconds() // 60
+            ) + 1
+            _partial_span_count = int(
+                (_partial_last - _partial_first).total_seconds() // 60
+            ) + 1
+            if (
+                _partial_first == pd.Timestamp(_partial_bucket)
+                and _partial_elapsed == _partial_span_count
+                and _partial_count == _partial_span_count
+                and 0 < _partial_elapsed < interval_minutes
+            ):
+                current_partial_5m_minutes = _partial_elapsed
+
         if incomplete_5m_bucket_count:
             _incomplete_indices = list(grouped.index[~complete_mask])
             _sample_indices = _incomplete_indices[:2]
@@ -9973,6 +10067,12 @@ def _calculate_session_ema_direction(
             float(value) for value in grouped["close"].tolist()
             if pd.notna(value) and float(value) > 0
         ]
+        warmup_metrics = _session_ema_warmup_metrics(
+            len(completed_closes),
+            required_bars,
+            interval_minutes,
+            current_partial_5m_minutes,
+        )
         if completed_closes:
             bar_key = pd.Timestamp(grouped.index[-1]).strftime("%Y%m%d%H%M")
 
@@ -10475,6 +10575,10 @@ def _calculate_session_ema_direction(
         "SESSION_EMA_DIAG_INCOMPLETE_5M_BUCKETS": int(incomplete_5m_bucket_count),
         "SESSION_EMA_DIAG_CURRENT_COMPLETE_5M_BUCKETS": int(current_complete_5m_bucket_count),
         "SESSION_EMA_DIAG_REQUIRED_5M_BARS": int(required_bars),
+        "SESSION_EMA_WARMUP_PROGRESS_PERCENT": int(warmup_metrics["progress_percent"]),
+        "SESSION_EMA_WARMUP_REMAINING_BARS": int(warmup_metrics["remaining_bars"]),
+        "SESSION_EMA_WARMUP_ETA_MINUTES": warmup_metrics["eta_minutes"],
+        "SESSION_EMA_WARMUP_CURRENT_PARTIAL_MINUTES": current_partial_5m_minutes,
         "SESSION_EMA_DIAG_INCOMPLETE_EXAMPLES": list(incomplete_5m_bucket_examples),
         "SESSION_EMA_DIAG_FIRST_INPUT_MINUTE": first_input_minute,
         "SESSION_EMA_DIAG_LAST_INPUT_MINUTE": last_input_minute,
@@ -22595,7 +22699,8 @@ def data_thread():
                         f"  └ 계산 데이터: 완료봉 {_quant_1m_data_bars}개 | {quant_result.get('EMA20_1M_WARMUP_REASON', '') if not quant_result.get('EMA20_1M_READY', False) else '데이터 정상'}\n"
                         f"• 5분봉 EMA20 각도: {_quant_angle_text} ({_quant_5m_angle_judgment})\n"
                         f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
-                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | {'데이터 정상' if _quant_current_ready else '현재 세션 데이터 준비 중'}\n"
+                        f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | "
+                        f"{'데이터 정상' if _quant_current_ready else f'진행률 {int(quant_result.get("SESSION_EMA_WARMUP_PROGRESS_PERCENT", 0) or 0)}% | 남은 시간 {_format_ema_warmup_eta(quant_result.get("SESSION_EMA_WARMUP_ETA_MINUTES"))}'}\n"
                         f"{_quant_5m_diag_text}"
                         f"• 최종 방향: {_quant_final_direction_display}\n"
                         f"• 최종 판정 사유: {_quant_final_reason}\n"
