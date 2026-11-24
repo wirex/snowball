@@ -67,7 +67,8 @@ class TestEMA20PrimarySafety(unittest.TestCase):
 
     def test_new_entries_require_1m_ema_direction_to_align_with_5m_primary(self):
         calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("classify_ema_direction_alignment(", calculate)
+        self.assertIn("resolve_ema_published_direction(", calculate)
+        self.assertIn("classify_ema_direction_alignment", self.source)
         self.assertIn('entry_raw_direction == direction', calculate)
         self.assertIn('_ema_direction_alignment == "ALIGNED"', calculate)
         self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
