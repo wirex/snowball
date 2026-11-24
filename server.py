@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.12
+# Version: 11.24.13
+# 11.24.13: Send USA [매매] alerts when same-direction entry readiness changes from WAIT to CONFIRMED, including an explicit observation-mode status.
 # 11.24.12: Remove the redundant FLOW WATCH icon explanation line.
 # 11.24.11: Show current QUANT direction and each observer event direction as two explicit Telegram title lights.
 # 11.24.10: Match the Accumulation absorption-candidate explanation exactly to its two alternative direction tests.
@@ -515,7 +516,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.12"
+VERSION = "11.24.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22929,6 +22930,31 @@ def data_thread():
                 _market_open_warmup_quiet = bool(
                     kor_open_warmup_active or usa_open_warmup_active
                 )
+
+            # 11.24.13: USA must publish [매매] when the already-active 5m direction
+            # becomes entry-ready later (WAIT -> CONFIRMED), even without a new direction flip.
+            usa_actionable_alert_map = LIVE_CONFIG.setdefault(
+                "_LAST_USA_ACTIONABLE_SIGNAL", {}
+            )
+            usa_actionable_alert_key = f"USA:{_session_date('USA')}:{usa_session_now}"
+            usa_entry_ready_release_signal = False
+            if (
+                mode == "USA"
+                and usa_session_now in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+                and new_signal in ("BULLISH", "BEARISH")
+                and entry_filter_allowed
+                and not _market_open_warmup_quiet
+            ):
+                _last_usa_actionable_direction = str(
+                    usa_actionable_alert_map.get(usa_actionable_alert_key) or ""
+                ).upper().strip()
+                usa_entry_ready_release_signal = (
+                    _last_usa_actionable_direction != new_signal
+                )
+            if usa_entry_ready_release_signal:
+                # This is a new actionable entry event, not a change to the 5m direction.
+                usa_actionable_flip = True
+
             # 10.20.10: 재시작 직후 현재 Quant 방향이 이전 성공 매매 알림과 일치할 때
             # 과거 알림을 1회 복원한다. 이전 알림을 새 주문/전환 신호로 취급하지 않는다.
             startup_replay_signal = False
@@ -22949,7 +22975,7 @@ def data_thread():
             )
             if _startup_restore_first_signal:
                 # 실제 새로운 전환/개장 유예 해제 알림은 기존 경로가 담당하므로 재생하지 않는다.
-                if real_flip or kor_open_release_signal or kor_entry_ready_release_signal or usa_open_release_signal:
+                if real_flip or kor_open_release_signal or kor_entry_ready_release_signal or usa_open_release_signal or usa_entry_ready_release_signal:
                     startup_signal_sent_sessions[mode] = _startup_session_key
                 else:
                     try:
@@ -22993,7 +23019,11 @@ def data_thread():
 
             timing_alert_allowed = (
                 not ema520_warmup_active
-                and _gainz_new_signal_event
+                and (
+                    _gainz_new_signal_event
+                    or kor_entry_ready_release_signal
+                    or usa_entry_ready_release_signal
+                )
                 and new_signal in ("BULLISH", "BEARISH")
                 and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
@@ -23001,6 +23031,7 @@ def data_thread():
                     or startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
+                    or usa_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
                     # Same-direction GainzAlgo setups remain available to the execution
                     # path, but they cannot bypass the duplicate-direction Telegram guard.
@@ -23551,6 +23582,12 @@ def data_thread():
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", 0) or 0
                     )
                     _entry_status = "ALLOW" if entry_filter_allowed else "WAIT"
+                    _entry_status_label = (
+                        str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or _entry_status)
+                        .upper().strip()
+                        if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
+                        else _entry_status
+                    )
                     _entry_reason = str(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON", "") or ""
                     ).strip()
@@ -23565,7 +23602,7 @@ def data_thread():
                     _session_display = _order_gate_session
                     _trade_status = ""
                     if is_observation_mode():
-                        _trade_status = "👁️ 관망모드 · 주문 없음"
+                        _trade_status = "👁️ 관망모드(자동매매 OFF) — 신호만 알림, 실제 주문 미실행"
                     elif not _session_order_time_allowed:
                         _trade_status = (
                             f"⏰ {_session_display} 자동주문 시간 제한 · 주문 없음 "
@@ -23642,6 +23679,7 @@ def data_thread():
                         f"• 시각: {_timing_signal_event_text} KST\n"
                         f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
                         f"• 판단: {target_word}\n"
+                        f"• 진입 판정: {_entry_status_label}\n"
                         f"{_timing_evidence_text}\n"
                         f"{_trade_reason_line}"
                         f"{_telegram_price_line}\n"
@@ -23718,6 +23756,12 @@ def data_thread():
                             and new_signal in ("BULLISH", "BEARISH")
                         ):
                             kor_actionable_alert_map[kor_actionable_alert_key] = new_signal
+                        if (
+                            mode == "USA"
+                            and entry_filter_allowed
+                            and new_signal in ("BULLISH", "BEARISH")
+                        ):
+                            usa_actionable_alert_map[usa_actionable_alert_key] = new_signal
                         if usa_premarket_first_signal_release:
                             try:
                                 save_engine_state()
