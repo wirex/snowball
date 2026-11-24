@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.14
+# Version: 11.24.15
+# 11.24.15: Replace user-facing 5-minute primary trend wording with the clearer '5분 기준 추세'.
 # 11.24.14: Remove only the redundant ACCUMULATION WATCH icon explanation row; retain both title direction lights.
 # 11.24.13: Send USA [매매] alerts when same-direction entry readiness changes from WAIT to CONFIRMED, including an explicit observation-mode status.
 # 11.24.12: Remove the redundant FLOW WATCH icon explanation line.
@@ -517,7 +518,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.24.14"
+VERSION = "11.24.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
