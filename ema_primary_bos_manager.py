@@ -214,9 +214,9 @@ def resolve_ema_published_direction(
         if watch_active:
             reason = "1분 반전 감시 활성 — 방향 확정 전 중립 표시"
         elif alignment == "COUNTERTREND":
-            reason = f"5분 주추세 {primary}와 1분 방향 {entry} 충돌"
+            reason = f"5분 기준 추세 {primary}와 1분 방향 {entry} 충돌"
         elif alignment == "NEUTRAL":
-            reason = f"1분 EMA 방향 중립 — 5분 주추세 {primary} 판단 보류"
+            reason = f"1분 EMA 방향 중립 — 5분 기준 추세 {primary} 판단 보류"
         else:
             reason = "5분 또는 1분 완료봉 데이터 대기 — 방향 판단 보류"
 
@@ -1190,7 +1190,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     # the 1m entry direction, so a countertrend/neutral 1m reading cannot be
     # mistaken for an actionable SOXL/SOXS entry.
     if bool(result.get("SESSION_EMA_ENGINE_ENABLED", False)):
-        lines.append(f"• 최종 방향(5분 주추세): {direction}")
+        lines.append(f"• 최종 방향(5분 기준 추세): {direction}")
         one_minute_direction = str(
             result.get("EMA20_1M_DIRECTION") or "NEUTRAL"
         ).upper().strip()
@@ -1202,7 +1202,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         five_angle_text = "미확인" if five_angle is None else f"{five_angle:+.2f}°"
         one_angle_text = "미확인" if one_angle is None else f"{one_angle:+.2f}°"
         lines.append(
-            f"• 5분 주추세: {direction} ({five_angle_text})"
+            f"• 5분 기준 추세: {direction} ({five_angle_text})"
             f" | 1분 진입방향: {one_minute_direction} ({one_angle_text})"
         )
         if alignment == "ALIGNED":
@@ -1222,7 +1222,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         elif alignment == "COUNTERTREND":
             lines.append(
                 f"• 신규진입: 차단 — 1분 {one_minute_direction} 반대추세, "
-                "5분 주추세 전환 여부 관찰"
+                "5분 기준 추세 전환 여부 관찰"
             )
         else:
             lines.append("• 신규진입: 차단 — 1분/5분 추세 데이터 확인 대기")
@@ -3775,7 +3775,7 @@ def update_ema_reversal_watch(
         active = False
         cleared_now = True
         cleared_by_primary = True
-        reason = f"5분 주추세가 반전 후보 {watch_direction} 방향으로 확정됨"
+        reason = f"5분 기준 추세가 반전 후보 {watch_direction} 방향으로 확정됨"
     elif processed:
         qualifies = bool(
             primary in _DIRECTIONS
@@ -3792,7 +3792,7 @@ def update_ema_reversal_watch(
             active = True
             watch_direction = candidate
             reason = (
-                f"5분 주추세 {primary} 유지 중 1분 EMA20 {candidate} 반전 후보 "
+                f"5분 기준 추세 {primary} 유지 중 1분 EMA20 {candidate} 반전 후보 "
                 f"(각도={angle:+.2f}°, EMA20 같은 편 완료봉={aligned_bars}/2, "
                 f"각도개선={bool(angle_improving)}, 구조확인={bool(structure_confirmed)})"
             )
@@ -3808,7 +3808,7 @@ def update_ema_reversal_watch(
             cleared_now = True
             cleared_by_primary = False
             reason = (
-                f"1분 EMA20이 기존 5분 주추세 {primary} 방향으로 복귀하고 "
+                f"1분 EMA20이 기존 5분 기준 추세 {primary} 방향으로 복귀하고 "
                 "완료봉 2개가 EMA20 같은 편에 정렬됨"
             )
 
