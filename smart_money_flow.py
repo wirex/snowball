@@ -241,11 +241,11 @@ class SmartMoneyFlowDetector:
         state["last_alert_type"] = event_type
         state["last_alert_ts"] = now
         labels = {
-            "BUY_PRESSURE": "매수 체결 우위 + 가격 상승 반응",
-            "BUY_ABSORPTION": "매수 우위 추정, 가격 반응 약함(흡수 가능성)",
-            "SELL_PRESSURE": "매도 체결 우위 + 가격 하락 반응",
-            "SELL_ABSORPTION": "매도 우위 추정, 가격 반응 약함(흡수 가능성)",
-            "VOLUME_SURGE_UNCONFIRMED": "거래량 급증, 매수·매도 방향 불명",
+            "BUY_PRESSURE": "틱 기준 매수 우위 + 가격 상승 반응",
+            "BUY_ABSORPTION": "틱 기준 매수 우위, 가격 반응 약함(흡수 가능성)",
+            "SELL_PRESSURE": "틱 기준 매도 우위 + 가격 하락 반응",
+            "SELL_ABSORPTION": "틱 기준 매도 우위, 가격 반응 약함(흡수 가능성)",
+            "VOLUME_SURGE_UNCONFIRMED": "거래량 급증, 매수·매도 틱 방향 불명",
         }
         return {
             "ticker": symbol,
@@ -262,6 +262,8 @@ class SmartMoneyFlowDetector:
             "sell_ratio": sell_ratio,
             "directional_coverage": directional_coverage,
             "price_change_pct": price_change_pct,
+            "confirmation_count": int(state.get("candidate_count", 0) or 0),
+            "required_confirmation_count": 2,
             "timestamp": now,
             "observation_only": True,
         }
