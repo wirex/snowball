@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.24.19
+# Version: 11.24.20
+# 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
 # 11.24.19: Keep the confirmed 5m EMA as the published trend; use 1m alignment/reversal watch only to gate entries and clarify angle-candidate wording.
 # 11.24.18: Restore one startup trend-light notice from the current 5m trend or a fresh same-session saved direction while EMA warm-up is pending.
 # 11.24.17: Warm up USA PREMARKET 5m EMA from prior PREMARKET archives; report progress and ETA without counting archived bars as today's confirmations.
@@ -12634,9 +12635,9 @@ def update_rapid_move_guard(mode, source_df=None):
                     try:
                         send_telegram_message(
                             f"{direction_info['icon']} [RAPID MOVE GUARD] {mode}\n"
-                            f"• 🚦 가드 방향: {direction_info['icon']} {direction_info['label']} ({_direction_detail})\n"
+                            f"• 급변동 방향: {direction_info['icon']} {direction_info['label']} ({_direction_detail})\n"
                             f"• 1분 {m1:+.2f}% / 3분 {m3:+.2f}% / 5분 {m5:+.2f}%\n"
-                            f"• 최근 1분 고저폭 {rng:.2f}% | 감지: {reason}\n"
+                            f"• 최근 1분 고저폭: {rng:.2f}% | 감지 기준: {reason}\n"
                             f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 완료봉 안정 확인\n"
                             "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다.\n"
                             "• 방향 표시는 급변동 방향이며 BOS 최종 방향 신호와는 별개입니다."
@@ -12652,7 +12653,7 @@ def update_rapid_move_guard(mode, source_df=None):
             try:
                 send_telegram_message(
                     f"✅ [RAPID MOVE GUARD] {mode} 정상화\n"
-                    f"• 완료봉 {required}개 안정 확인 → 신규 자동매수 차단 해제\n"
+                    f"• 최소 차단시간 경과 + 완료봉 {required}개 안정 확인 → 신규 자동매수 차단 해제\n"
                     "• 기존 추세·주문 필터는 그대로 적용됩니다."
                 )
             except Exception as e:

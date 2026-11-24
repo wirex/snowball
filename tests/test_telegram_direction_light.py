@@ -78,6 +78,17 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🟢 🟢 [RAPID MOVE GUARD] USA",
         )
 
+    def test_rapid_move_guard_recovery_is_idempotent_with_three_markers(self):
+        message = "🔴 🟡 ✅ [RAPID MOVE GUARD] USA 정상화"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BEARISH"),
+            message,
+        )
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BULLISH"),
+            "🟢 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
+        )
+
     def test_rapid_move_guard_recovery_uses_market_then_yellow(self):
         message = "✅ [RAPID MOVE GUARD] USA 정상화"
         self.assertEqual(
