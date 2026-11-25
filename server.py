@@ -539,6 +539,7 @@ FORCE_TEST_MARKET = "OFF"
 # ==============================================================================
 import os
 import csv
+import math
 import sys
 import time
 import json
