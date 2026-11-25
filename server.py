@@ -25962,6 +25962,8 @@ def _soxl_loop_close_cycle(state, reason, price=0.0):
     }
     state["last_cycle_summary"] = summary
     state["active_cycle"] = None
+    # Require the directional watcher to reset below BUY1_READY before a new loop.
+    state["await_watcher_reset"] = True
     cooldown_days = max(0, int(LIVE_CONFIG.get("SOXL_LOOP_COOLDOWN_DAYS", 3) or 0))
     state["cooldown_until_ts"] = time.time() + cooldown_days * 86400.0
     _soxl_loop_save_state(state)
@@ -26074,7 +26076,7 @@ def soxl_loop_trading_thread():
                                 _soxl_loop_set_stage_after_fill(cycle, str(cycle.get("pending_stage") or ""))
                             else:
                                 estimated_fill_qty = max(0.0, before_qty - actual_qty)
-                                estimated_fill_price = float(cycle.get("pending_order_price", price if "price" in locals() else 0) or 0)
+                                estimated_fill_price = float(cycle.get("pending_order_price", 0) or 0)
                                 if estimated_fill_price > 0 and estimated_fill_qty > 0:
                                     soxl_loop_apply_sell_fill(cycle, estimated_fill_qty, estimated_fill_price, fx)
                                 cycle["qty"] = actual_qty
@@ -26311,13 +26313,20 @@ def soxl_loop_trading_thread():
                 observed_stage = int((target_watch or {}).get("stage", 0) or 0)
             except (TypeError, ValueError, OverflowError):
                 observed_stage = 0
+            if state.get("await_watcher_reset"):
+                if observed_stage >= 2:
+                    time.sleep(poll_sec)
+                    continue
+                state["await_watcher_reset"] = False
+                _soxl_loop_save_state(state)
+
             if (
                 not isinstance(target_watch, dict)
                 or not target_watch.get("ready")
                 or target_watch.get("entry_risk_block")
                 or target_watch.get("invalidated")
                 or str(target_watch.get("target_direction") or direction) != direction
-                or observed_stage < 2
+                or observed_stage != 2
             ):
                 time.sleep(poll_sec)
                 continue
@@ -26451,7 +26460,6 @@ def soxl_accumulation_watcher_thread():
                     )
                 if (
                     len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS
-                    or len(soxs_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS
                     or len(soxx_daily) < 25
                 ):
                     runtime["retry_after_ts"] = time.time() + 1800.0
@@ -26495,15 +26503,26 @@ def soxl_accumulation_watcher_thread():
                         macro_daily_rows=macro_daily,
                         target_direction="BULLISH",
                     )
-                    soxs_result = SOXL_ACCUMULATION_WATCHER.evaluate(
-                        soxs_daily,
-                        soxx_daily_bars=soxx_daily,
-                        monthly_bars=monthly_soxs,
-                        previous_state=previous_soxs_state,
-                        sox_daily_bars=sox_daily,
-                        macro_daily_rows=macro_daily,
-                        target_direction="BEARISH",
-                    )
+                    if len(soxs_daily) >= SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS:
+                        soxs_result = SOXL_ACCUMULATION_WATCHER.evaluate(
+                            soxs_daily,
+                            soxx_daily_bars=soxx_daily,
+                            monthly_bars=monthly_soxs,
+                            previous_state=previous_soxs_state,
+                            sox_daily_bars=sox_daily,
+                            macro_daily_rows=macro_daily,
+                            target_direction="BEARISH",
+                        )
+                    else:
+                        soxs_result = {
+                            "ready": False,
+                            "status": "DATA_WAIT",
+                            "ticker": "SOXS",
+                            "target_direction": "BEARISH",
+                            "reason": f"SOXS 일봉 워밍업 부족 ({len(soxs_daily)}/{SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS})",
+                            "notify": False,
+                            "state": dict(previous_soxs_state or {}),
+                        }
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
                         runtime["last_data_bar_date"] = str(result.get("bar_date") or "")
