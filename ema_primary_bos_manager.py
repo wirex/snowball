@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from math import atan, ceil, degrees, isfinite, radians, sqrt, tan
+from statistics import median
 from zoneinfo import ZoneInfo
 
 
@@ -138,6 +139,110 @@ def build_ema_angle_strength_title(direction: object, angle_degrees: object) -> 
         return ""
 
     return f"{emoji} {label} ({angle:+.2f}°)"
+
+
+def calculate_atr_percentage_context(
+    bars: object,
+    period: object = 14,
+    baseline_bars: object = 60,
+) -> dict:
+    """Return current ATR% and a trailing median baseline from completed OHLC bars."""
+    try:
+        atr_period = max(2, min(100, int(period)))
+    except (TypeError, ValueError, OverflowError):
+        atr_period = 14
+    try:
+        baseline_window = max(5, min(300, int(baseline_bars)))
+    except (TypeError, ValueError, OverflowError):
+        baseline_window = 60
+    clean = []
+    try:
+        for raw in (bars if bars is not None else []):
+            if not isinstance(raw, dict):
+                continue
+            high, low, close = float(raw.get("high")), float(raw.get("low")), float(raw.get("close"))
+            if not all(isfinite(value) for value in (high, low, close)):
+                continue
+            if close <= 0 or high <= 0 or low <= 0 or high < low:
+                continue
+            clean.append((high, low, close))
+    except (TypeError, ValueError, OverflowError):
+        clean = []
+    if len(clean) < atr_period + 1:
+        return {"ready": False, "atr": None, "atr_pct": None,
+                "baseline_atr_pct": None, "samples": 0, "period": atr_period}
+
+    true_ranges = []
+    for index, (high, low, close) in enumerate(clean):
+        if index == 0:
+            true_range = high - low
+        else:
+            previous_close = clean[index - 1][2]
+            true_range = max(high - low, abs(high - previous_close), abs(low - previous_close))
+        if isfinite(true_range) and true_range >= 0:
+            true_ranges.append(true_range)
+
+    atr_pct_series, atr_series = [], []
+    for end_index in range(atr_period - 1, len(true_ranges)):
+        window = true_ranges[end_index - atr_period + 1:end_index + 1]
+        if len(window) != atr_period:
+            continue
+        atr = sum(window) / atr_period
+        close = clean[end_index][2]
+        if close > 0 and isfinite(atr):
+            atr_series.append(atr)
+            atr_pct_series.append(atr / close * 100.0)
+    if not atr_pct_series:
+        return {"ready": False, "atr": None, "atr_pct": None,
+                "baseline_atr_pct": None, "samples": 0, "period": atr_period}
+
+    current_atr, current_atr_pct = atr_series[-1], atr_pct_series[-1]
+    baseline_values = atr_pct_series[-(baseline_window + 1):-1]
+    if not baseline_values and len(atr_pct_series) > 1:
+        baseline_values = atr_pct_series[:-1]
+    baseline_atr_pct = float(median(baseline_values)) if baseline_values else current_atr_pct
+    if not isfinite(baseline_atr_pct) or baseline_atr_pct <= 0:
+        baseline_atr_pct = current_atr_pct
+    return {
+        "ready": bool(current_atr > 0 and current_atr_pct > 0),
+        "atr": float(current_atr),
+        "atr_pct": float(current_atr_pct),
+        "baseline_atr_pct": float(baseline_atr_pct),
+        "samples": int(len(atr_pct_series)),
+        "period": atr_period,
+    }
+
+
+def calculate_adaptive_ema_angle_threshold(
+    current_atr_pct: object,
+    baseline_atr_pct: object,
+    base_threshold_degrees: object = 2.5,
+    minimum_threshold_degrees: object = 1.5,
+    maximum_threshold_degrees: object = 4.5,
+    adaptive_enabled: bool = True,
+) -> float:
+    """Scale EMA angle threshold by sqrt(current ATR% / trailing baseline ATR%)."""
+    def _positive(value, fallback):
+        try:
+            number = float(value)
+            return number if isfinite(number) and number > 0 else fallback
+        except (TypeError, ValueError, OverflowError):
+            return fallback
+    base = _positive(base_threshold_degrees, 2.5)
+    minimum = _positive(minimum_threshold_degrees, 1.5)
+    maximum = _positive(maximum_threshold_degrees, 4.5)
+    if maximum < minimum:
+        minimum, maximum = maximum, minimum
+    if not adaptive_enabled:
+        return float(min(max(base, minimum), maximum))
+    current = _positive(current_atr_pct, None)
+    baseline = _positive(baseline_atr_pct, None)
+    if current is None or baseline is None:
+        return float(min(max(base, minimum), maximum))
+    ratio = current / baseline
+    if not isfinite(ratio) or ratio <= 0:
+        return float(min(max(base, minimum), maximum))
+    return float(min(max(base * sqrt(ratio), minimum), maximum))
 
 
 def classify_ema20_angle_direction(
