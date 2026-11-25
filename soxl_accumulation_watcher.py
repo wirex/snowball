@@ -929,4 +929,4 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         lines.append("⚠️ 기존 반등 구조 무효화: 기준 저점 - 1.25 ATR 재이탈. 이전 분할 단계는 취소하고 다시 관찰합니다.")
 
     lines.append("• 주문 상태: 자동매수 없음 — 알림 전용 알고리즘")
-    return "\\n".join(lines)
+    return "\n".join(lines)
