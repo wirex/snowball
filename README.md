@@ -2,6 +2,15 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
+## SOXL LOOP Telegram status reporting — 11.25.15
+
+- In addition to immediate cycle-start, confirmed-fill, and cycle-close messages, the LOOP sends a Telegram status report when a meaningful state changes and every 30 minutes while enabled.
+- During an active cycle, the report includes PAPER/LIVE mode, USA session, held SOXL/SOXS position, current QUANT direction, latest price, average price, quantity, return, unrealized/realized/cycle P&L, next tranche budget, and watcher stage/status.
+- The report explains whether the next tranche is waiting, exit conditions have started, a sell is waiting for the next REGULAR session, or KIS fill verification is pending.
+- Without an active cycle, the report explains the wait condition (session, direction, watcher readiness/reset, cooldown, existing unmanaged holdings, account equity, or invalid allocation). Routine status reports remain muted during the intentional USA GAP Telegram quiet window.
+- State-change notifications are deduplicated; periodic updates are limited to one every 30 minutes. Failed/suppressed messages retry no more than once per 60 seconds.
+- This is Telegram visibility only. BUY/SELL rules, tranche sizes, session restrictions, and order execution are unchanged.
+
 ## Current production direction engine — 11.25.14
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
