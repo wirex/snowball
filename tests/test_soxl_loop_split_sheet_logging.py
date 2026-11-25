@@ -145,7 +145,7 @@ class TestSOXLLoopAndSplitSheetLogging(unittest.TestCase):
         for marker in (
             '_soxl_audit_sheet_queue("LOOP"',
             '_soxl_audit_sheet_queue("SPLIT"',
-            'event="CYCLE_STARTED"', 'event="BUY_FILL"', 'event="SELL_FILL"',
+            'event="CYCLE_STARTED"', 'event="BUY_FILL"', 'else "SELL_FILL"',
             'event="CYCLE_CLOSED"', 'event="WATCH_UPDATE"', 'event="WATCH_DATA_WAIT"',
             '"event": "WAIT_STATUS"', '"event": "POSITION_STATUS"',
         ):
