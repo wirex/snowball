@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.04
+## Current production direction engine — 11.25.05
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -172,6 +172,21 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
+## Independent SOXL daily accumulation watcher — 11.25.05
+
+The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
+
+- **Data:** KIS overseas daily-price history for SOXL and SOXX, plus SOXL monthly bars for seasonality. The watcher uses split-adjusted prices and evaluates only after the US regular and extended sessions have ended (KST 10:30 or later), at most once for each New York calendar date.
+- **Warm-up:** At least 220 completed SOXL daily bars are required; SOXX needs at least 25 daily bars. Monthly seasonality is used only when there are at least five observations for a calendar month. Missing monthly history never blocks the technical signal.
+- **WATCH / no buy:** Enter the watch state when the 252-session high drawdown reaches 25% or more, or when RSI14 is deeply oversold while the drawdown is at least 15%. This state is an observation alert, not a buy signal.
+- **BUY1 / 25% of the planned SOXL accumulation budget:** Requires at least a 25% drawdown, RSI14 recovering for two sessions, no fresh low over the recent two-session checks, two higher closes, and a close above the previous three-session high. A volatility shock blocks this tranche.
+- **BUY2 / 35%:** Requires three completed daily closes above EMA20 and a rising EMA20 slope. A volatility shock blocks the tranche.
+- **BUY3 / 40%:** Requires a close above a rising SMA50 and SOXX confirmation (SOXX above a rising EMA20 with positive three-session momentum). A volatility shock blocks the tranche.
+- **Volatility guard:** A daily ATR% ratio of 1.85 or higher versus its recent median, or a single-session SOXL loss of 15% or more, blocks new stage confirmations until conditions cool.
+- **Displayed prices:** The alert shows a dynamic watch band around the recent 20-session low, the prior three-session high for BUY1, EMA20 for BUY2, and SMA50 for BUY3. These are condition levels, not guaranteed fills or fixed price predictions.
+- **Seasonality:** Monthly returns are calculated from KIS SOXL monthly bars. Median return and positive-month frequency are ranked over the next 12 calendar months; the current month receives only a small informational score. Seasonal ranking never triggers a buy by itself.
+- **Notifications only:** 25% / 35% / 40% are percentages of a separately planned SOXL accumulation budget, not of the total account. The watcher never submits orders. Its stage and alert-date latch are persisted to prevent repeated notifications after restart.
+
 ## Current version
 
 ## Startup trend restoration notice — 11.24.19
@@ -184,4 +199,4 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 
 ## Current version
 
-**11.25.04** — confirmed in `VERSION = "11.25.04"` in `server.py`.
+**11.25.05** — confirmed in `VERSION = "11.25.05"` in `server.py`.
