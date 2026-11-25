@@ -164,8 +164,15 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         for pct in (0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04):
             last *= 1.0 + pct
             closes.append(last)
+        third_bars = make_daily_bars(closes)
+        third_without_sox = watcher.evaluate(
+            third_bars, soxx, previous_state=state, sox_daily_bars=[]
+        )
+        self.assertLessEqual(third_without_sox["stage"], 3)
+        self.assertFalse(third_without_sox["buy3_confirmation"]["sox_confirmed"])
+
         third = watcher.evaluate(
-            make_daily_bars(closes), soxx, previous_state=state, sox_daily_bars=sox
+            third_bars, soxx, previous_state=state, sox_daily_bars=sox
         )
         self.assertIn(third["stage"], (3, 4))
         self.assertTrue(third["buy3_confirmation"]["soxx_confirmed"])
