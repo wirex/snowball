@@ -332,7 +332,10 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
     def test_telegram_alert_never_claims_an_order_was_sent(self):
         bars = make_daily_bars(falling_then_reversal())
         soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
-        result = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        macro = make_macro_rows([4.2] * 30, [2.0] * 30, [3.2] * 30)
+        result = SOXLAccumulationWatcher().evaluate(
+            bars, soxx, macro_daily_rows=macro
+        )
         message = format_soxl_accumulation_alert(result)
         self.assertIn("[SOXL 분할매수 감시]", message)
         self.assertIn("매수 매력도 점수:", message)
