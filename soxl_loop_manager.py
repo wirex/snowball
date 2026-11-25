@@ -154,7 +154,7 @@ def next_buy_stage(state: Dict[str, Any], watcher_result: Optional[dict]) -> Opt
         return None
     observed = stage_for_watcher_result(watcher_result)
     last_stage = int(_positive(state.get("last_stage"), 0))
-    wanted = last_stage + 2
+    wanted = 2 if last_stage < 2 else 3 if last_stage < 3 else 4 if last_stage < 4 else 5
     if wanted > 4 or observed < wanted:
         return None
     return STAGE_KEYS[wanted][0]
