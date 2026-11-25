@@ -9,6 +9,7 @@
 - A nominal or real yield is a peak candidate when it is at least 10 basis points below its latest 20-observation high and down at least 5 basis points over five observations.
 - The combined rate-peak candidate requires both nominal and real yields to meet that condition.
 - A combined rate peak is confirmed when both five-observation declines are at least 10 basis points.
+- Require at least 21 valid observations per series before assessing the 20-observation high; insufficient data remains `DATA_WAIT` rather than treating a short sample as a 20-day peak.
 - A rate peak alone does not create a buy stage.
 
 ## Credit-spread risk priority
