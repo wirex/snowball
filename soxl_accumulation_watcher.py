@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from statistics import median
+
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 
@@ -278,6 +279,135 @@ def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
     }
 
 
+def _macro_confirmation(macro_rows: Sequence[dict]) -> dict:
+    """Assess 10Y nominal/real yield direction and HY credit-spread stress."""
+    rows = sorted(
+        [row for row in (macro_rows or []) if isinstance(row, dict)],
+        key=lambda row: _date_key(row.get("date")),
+    )
+
+    def series(key: str) -> List[Tuple[str, float]]:
+        values = []
+        for row in rows:
+            value = _number(row.get(key))
+            date_key = _date_key(row.get("date"))
+            if date_key and value is not None:
+                values.append((date_key, float(value)))
+        return values
+
+    nominal = series("nominal_10y")
+    real = series("real_10y")
+    credit = series("hy_oas")
+
+    def metrics(values: List[Tuple[str, float]]) -> dict:
+        if len(values) < 6:
+            return {"ready": False}
+        latest = values[-1][1]
+        delta_5d = latest - values[-6][1]
+        delta_20d = latest - values[-21][1] if len(values) >= 21 else None
+        peak_20d = max(value for _, value in values[-20:])
+        below_peak = latest <= peak_20d - 0.10
+        return {
+            "ready": True,
+            "date": values[-1][0],
+            "latest": float(latest),
+            "delta_5d": float(delta_5d),
+            "delta_20d": float(delta_20d) if delta_20d is not None else None,
+            "peak_20d": float(peak_20d),
+            "below_20d_peak_by_10bp": bool(below_peak),
+        }
+
+    nominal_m = metrics(nominal)
+    real_m = metrics(real)
+    credit_m = metrics(credit)
+    ready = bool(nominal_m.get("ready") and real_m.get("ready") and credit_m.get("ready"))
+
+    score = 0
+    if nominal_m.get("ready"):
+        if nominal_m["delta_5d"] <= -0.10:
+            score += 2
+        elif nominal_m["delta_5d"] >= 0.10:
+            score -= 2
+    if real_m.get("ready"):
+        if real_m["delta_5d"] <= -0.10:
+            score += 2
+        elif real_m["delta_5d"] >= 0.10:
+            score -= 2
+
+    credit_stress = False
+    if credit_m.get("ready"):
+        delta_5d = credit_m["delta_5d"]
+        delta_20d = credit_m.get("delta_20d")
+        credit_level = credit_m["latest"]
+        if delta_5d <= -0.10:
+            score += 2
+        elif delta_5d >= 0.35:
+            score -= 4
+        elif delta_5d >= 0.15:
+            score -= 2
+        credit_stress = bool(
+            delta_5d >= 0.35
+            or (delta_20d is not None and delta_20d >= 0.60)
+            or credit_level >= 5.00
+        )
+
+    nominal_peak = bool(
+        nominal_m.get("ready")
+        and nominal_m["delta_5d"] <= -0.05
+        and nominal_m["below_20d_peak_by_10bp"]
+    )
+    real_peak = bool(
+        real_m.get("ready")
+        and real_m["delta_5d"] <= -0.05
+        and real_m["below_20d_peak_by_10bp"]
+    )
+    rates_peak_candidate = bool(nominal_peak and real_peak)
+    rates_peak_confirmed = bool(
+        rates_peak_candidate
+        and nominal_m["delta_5d"] <= -0.10
+        and real_m["delta_5d"] <= -0.10
+    )
+
+    if not ready:
+        status = "DATA_WAIT"
+    elif credit_stress:
+        status = "CREDIT_STRESS"
+    elif rates_peak_confirmed:
+        status = "RATES_PEAK_CONFIRMED"
+    elif rates_peak_candidate:
+        status = "RATES_PEAK_CANDIDATE"
+    elif score >= 4:
+        status = "MACRO_SUPPORTIVE"
+    elif score <= -2:
+        status = "MACRO_HEADWIND"
+    else:
+        status = "MIXED"
+
+    return {
+        "ready": ready,
+        "status": status,
+        "score": int(score),
+        "nominal_10y": nominal_m,
+        "real_10y": real_m,
+        "hy_oas": credit_m,
+        "nominal_peak_candidate": nominal_peak,
+        "real_peak_candidate": real_peak,
+        "rates_peak_candidate": rates_peak_candidate,
+        "rates_peak_confirmed": rates_peak_confirmed,
+        "credit_stress": credit_stress,
+        "risk_block": bool(credit_stress),
+        "reason": (
+            "하이일드 신용스프레드 급확대 — 신규 분할진입 보류"
+            if credit_stress else
+            "명목·실질 10년물 동반 하락 — 금리 정점 후보"
+            if rates_peak_candidate else
+            "거시 지표 데이터 부족 — 금리 확인 대기"
+            if not ready else
+            "금리·신용 여건 혼조"
+        ),
+    }
+
+
 def _downside_scenario(anchor_price: Any, current_price: Any) -> dict:
     """Build non-probabilistic downside levels from the first WATCH reference close."""
     anchor = _number(anchor_price)
@@ -361,6 +491,7 @@ class SOXLAccumulationWatcher:
         monthly_bars: Iterable[dict] = (),
         previous_state: Optional[dict] = None,
         sox_daily_bars: Iterable[dict] = (),
+        macro_daily_rows: Iterable[dict] = (),
     ) -> dict:
         bars = normalize_bars(daily_bars)
         if len(bars) < self.MIN_DAILY_BARS:
@@ -543,10 +674,12 @@ class SOXLAccumulationWatcher:
         above_sma50 = close > sma50
         sector = _sector_confirmation(soxx_daily_bars)
         sox = _sox_index_confirmation(sox_daily_bars)
+        macro = _macro_confirmation(list(macro_daily_rows or []))
         risk_shock = bool(
             atr_ratio >= self.MAX_ATR_RATIO_FOR_NEW_STAGE
             or one_day_return <= self.MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT
         )
+        entry_risk_block = bool(risk_shock or macro.get("risk_block"))
 
         seasonal_stats, seasonal_ranked = _monthly_seasonality(monthly_bars)
         current_month = int(bar_date[4:6])
@@ -600,7 +733,7 @@ class SOXLAccumulationWatcher:
             and two_higher_closes
             and first_breakout
         )
-        if buy1_condition and not risk_shock:
+        if buy1_condition and not entry_risk_block:
             stage = 2
 
         buy2_condition = bool(
@@ -609,7 +742,7 @@ class SOXLAccumulationWatcher:
             and above_ema20_three_days
             and ema20_slope_up
         )
-        if buy2_condition and not risk_shock:
+        if buy2_condition and not entry_risk_block:
             stage = 3
 
         buy3_condition = bool(
@@ -621,7 +754,7 @@ class SOXLAccumulationWatcher:
             and sox["ready"]
             and sox["ok"]
         )
-        if buy3_condition and not risk_shock:
+        if buy3_condition and not entry_risk_block:
             stage = 4
 
         # The first completed bar entering WATCH becomes the reference for a relative
@@ -707,6 +840,7 @@ class SOXLAccumulationWatcher:
             "sma50_reclaim": 8 if above_sma50 and sma50_slope_up else 0,
             "sox_index": int(sox.get("score") or 0) if sox.get("ready") else 0,
             "soxx_confirmation": int(sector.get("score") or 0) if sector.get("ready") else 0,
+            "macro_rates_credit": int(macro.get("score") or 0) if macro.get("ready") else 0,
             "seasonality": int(seasonality_bias),
         }
         score = max(0, min(100, sum(score_components.values())))
@@ -720,7 +854,7 @@ class SOXLAccumulationWatcher:
             "status": STAGE_NAMES[stage],
             "score": score,
             "score_components": score_components,
-            "score_complete": bool(sox.get("ready") and sector.get("ready")),
+            "score_complete": bool(sox.get("ready") and sector.get("ready") and macro.get("ready")),
             "close": close,
             "high_252": high_252,
             "low_252": low_252,
@@ -740,6 +874,8 @@ class SOXLAccumulationWatcher:
             "buy2_trigger_price": buy2_price,
             "buy3_trigger_price": buy3_price,
             "risk_shock": risk_shock,
+            "entry_risk_block": entry_risk_block,
+            "macro": macro,
             "downside_scenario": downside_scenario,
             "selling_pressure": selling_pressure,
             "sector": sector,
@@ -874,8 +1010,41 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         f"SMA50 {int(components.get('sma50_reclaim') or 0)}/8 | "
         f"SOX {int(components.get('sox_index') or 0):+d}/12 | "
         f"SOXX {int(components.get('soxx_confirmation') or 0)}/6 | "
+        f"거시 {int(components.get('macro_rates_credit') or 0):+d} | "
         f"계절성 {int(components.get('seasonality') or 0):+d}"
     )
+
+
+    macro = result.get("macro") or {}
+    if macro.get("ready"):
+        nominal = macro.get("nominal_10y") or {}
+        real = macro.get("real_10y") or {}
+        credit = macro.get("hy_oas") or {}
+        lines.append(
+            f"• 미국 10년물 명목금리(DGS10): {float(nominal.get('latest') or 0):.2f}% "
+            f"| 5일 {float(nominal.get('delta_5d') or 0):+.2f}%p "
+            f"| {'정점 후보' if macro.get('nominal_peak_candidate') else '정점 미확인'}"
+        )
+        lines.append(
+            f"• 미국 10년물 실질금리(TIPS): {float(real.get('latest') or 0):.2f}% "
+            f"| 5일 {float(real.get('delta_5d') or 0):+.2f}%p "
+            f"| {'정점 후보' if macro.get('real_peak_candidate') else '정점 미확인'}"
+        )
+        lines.append(
+            f"• 하이일드 신용스프레드(OAS): {float(credit.get('latest') or 0):.2f}% "
+            f"| 5일 {float(credit.get('delta_5d') or 0):+.2f}%p "
+            f"| {'신용위험 확대 — 신규 진입 차단' if macro.get('credit_stress') else '급격한 신용위험 확대 없음'}"
+        )
+        lines.append(
+            f"• 거시 판정: {macro.get('status')} "
+            f"| 금리 정점 {'확인' if macro.get('rates_peak_confirmed') else '후보' if macro.get('rates_peak_candidate') else '미확인'} "
+            f"| 거시 점수 {int(macro.get('score') or 0):+d}"
+        )
+    else:
+        lines.append("• 거시 지표: FRED 데이터 미확인 — 금리·신용 점수 미반영, 기존 기술적 감시 유지")
+
+    if macro.get("credit_stress"):
+        lines.append("⚠️ [거시 위험 차단] 금리 하락과 별개로 하이일드 신용스프레드가 급확대되어 BUY1/2/3 신규 단계 진행을 보류합니다.")
 
     if stage == 1:
         lines.append("• 판정: 급락·과매도 관심 구간. 아직 매수 신호가 아니며 저점 이탈 중인지 관찰합니다.")
