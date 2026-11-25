@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.08
-# 11.25.08: Add anchored SOXL downside stress scenarios and capitulation / selling-pressure easing alerts.
+# Version: 11.25.09
+# 11.25.09: Add FRED 10Y nominal/real yield and high-yield OAS macro confirmation to SOXL bottom watcher.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.08"
+VERSION = "11.25.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -538,6 +538,7 @@ FORCE_TEST_MARKET = "OFF"
 # 1. Imports
 # ==============================================================================
 import os
+import csv
 import sys
 import time
 import json
@@ -25567,7 +25568,7 @@ def _fetch_phlx_sox_daily_rows():
         "events": "history",
         "includeAdjustedClose": "true",
     }
-    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.08"}
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.09"}
     try:
         response = requests.get(url, params=params, headers=headers, timeout=15)
         response.raise_for_status()
@@ -25620,11 +25621,90 @@ def _fetch_phlx_sox_daily_rows():
         return []
 
 
+
+def _fetch_soxl_macro_daily_rows():
+    """Fetch DGS10, DFII10 and high-yield OAS daily observations from public FRED CSV."""
+    series_map = {
+        "DGS10": "nominal_10y",
+        "DFII10": "real_10y",
+        "BAMLH0A0HYM2": "hy_oas",
+    }
+    url = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.09"}
+    merged = {}
+
+    for series_id, field in series_map.items():
+        try:
+            response = requests.get(
+                url,
+                params={"id": series_id, "cosd": "2024-01-01"},
+                headers=headers,
+                timeout=12,
+            )
+            response.raise_for_status()
+            text = str(getattr(response, "text", "") or "")
+            reader = csv.reader(text.splitlines())
+            header = next(reader, [])
+            if (
+                len(header) < 2
+                or str(header[1]).strip().upper() != series_id
+                or "date" not in str(header[0]).strip().lower()
+            ):
+                raise ValueError(
+                    f"FRED {series_id} CSV 헤더 오류: {header!r}"
+                )
+
+            observations = 0
+            for row in reader:
+                if len(row) < 2:
+                    continue
+                date_key = "".join(ch for ch in str(row[0]) if ch.isdigit())[:8]
+                raw_value = str(row[1] or "").strip()
+                if len(date_key) != 8 or raw_value in ("", ".", "nan", "NaN"):
+                    continue
+                try:
+                    value = float(raw_value)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not math.isfinite(value):
+                    continue
+                merged.setdefault(date_key, {"date": date_key})[field] = value
+                observations += 1
+
+            if observations < 25:
+                raise ValueError(
+                    f"FRED {series_id} 관측치 부족: {observations}/25"
+                )
+        except Exception as exc:
+            log_event_keepalive(
+                f"SOXL_DCA_FRED_FETCH_ERROR_{series_id}",
+                f"⚠️ [SOXL DCA MACRO] FRED {series_id} 조회 실패 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=1800,
+            )
+
+    rows = [merged[key] for key in sorted(merged)]
+    ready_series = [
+        key for key in ("nominal_10y", "real_10y", "hy_oas")
+        if sum(1 for row in rows if row.get(key) is not None) >= 6
+    ]
+    if len(ready_series) < 3:
+        log_event_keepalive(
+            "SOXL_DCA_FRED_MACRO_NOT_READY",
+            "⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 "
+            f"| 준비={','.join(ready_series) or '-'} "
+            "| 거시 점수는 미반영",
+            interval_sec=1800,
+        )
+    return rows
+
+
+
 def soxl_accumulation_watcher_thread():
     """Daily post-close SOXL buy-zone observer; separate from intraday trading."""
     log_to_file(
         "🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 "
-        "| KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX 일봉 + SOXL 월별 계절성 "
+        "| KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 "
         "| 주문 권한 없음 | KST 10:30 이후 일 1회 평가"
     )
     runtime = LIVE_CONFIG.setdefault("_SOXL_ACCUMULATION_RUNTIME", {})
@@ -25656,11 +25736,19 @@ def soxl_accumulation_watcher_thread():
                 soxl_daily = _fetch_usa_dailyprice_rows("SOXL", "0", max_pages=4)
                 soxx_daily = _fetch_usa_dailyprice_rows("SOXX", "0", max_pages=4)
                 sox_daily = _fetch_phlx_sox_daily_rows()
+                macro_daily = _fetch_soxl_macro_daily_rows()
                 if len(sox_daily) < 25:
                     log_event_keepalive(
                         "SOXL_DCA_SOX_INDEX_NOT_READY",
                         "⚠️ [SOXL DCA DATA] PHLX ^SOX 미확인 — 지수 12점 미반영, "
                         "BUY3는 지수 확인 전까지 대기",
+                        interval_sec=1800,
+                    )
+                if len(macro_daily) < 6:
+                    log_event_keepalive(
+                        "SOXL_DCA_MACRO_DATA_NOT_READY",
+                        "⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 "
+                        "확인 불가 — 거시 점수 미반영",
                         interval_sec=1800,
                     )
                 if len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS or len(soxx_daily) < 25:
@@ -25687,6 +25775,7 @@ def soxl_accumulation_watcher_thread():
                         monthly_bars=monthly,
                         previous_state=previous_state,
                         sox_daily_bars=sox_daily,
+                        macro_daily_rows=macro_daily,
                     )
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
@@ -25700,6 +25789,8 @@ def soxl_accumulation_watcher_thread():
                             f"| score={int(result.get('score') or 0)}/100 "
                             f"| PHLX_SOX={str((result.get('sox') or {}).get('direction') or 'DATA_WAIT')} "
                             f"({int((result.get('sox') or {}).get('score') or 0):+d}/12) "
+                            f"| MACRO={str((result.get('macro') or {}).get('status') or 'DATA_WAIT')} "
+                            f"({int((result.get('macro') or {}).get('score') or 0):+d}) "
                             f"| bar={result.get('bar_date')}"
                         )
                         log_event_keepalive(
