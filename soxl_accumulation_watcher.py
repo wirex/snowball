@@ -1146,7 +1146,8 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     sector = result.get("sector") or {}
     if sector.get("ready"):
         lines.append(
-            f"• SOXX ETF 확인: {'상승 추세 확인' if sector.get('ok') else '상승 추세 미확인'} "
+            f"• SOXX ETF 확인: {('상승' if direction == 'BULLISH' else '하락')} "
+            f"{'추세 확인' if sector.get('ok') else '추세 미확인'} "
             f"| 종가 USD {float(sector.get('close') or 0):,.2f} "
             f"| 추세 점수 {int(sector.get('score') or 0)}/6"
         )
