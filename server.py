@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.06
-# 11.25.06: Send a scored SOXL accumulation report on every completed US trading day, including WAIT.
+# Version: 11.25.07
+# 11.25.07: Add daily PHLX ^SOX index trend points and require SOX+SOXX for the final accumulation tranche.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.06"
+VERSION = "11.25.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -25558,11 +25558,73 @@ def _fetch_usa_dailyprice_rows(ticker, gubn="0", max_pages=4):
     return [by_date[key] for key in sorted(by_date)]
 
 
+def _fetch_phlx_sox_daily_rows():
+    """Fetch 2y of completed PHLX Semiconductor Index (^SOX) daily OHLC from Yahoo chart."""
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/%5ESOX"
+    params = {
+        "range": "2y",
+        "interval": "1d",
+        "events": "history",
+        "includeAdjustedClose": "true",
+    }
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.07"}
+    try:
+        response = requests.get(url, params=params, headers=headers, timeout=15)
+        response.raise_for_status()
+        payload = response.json() if response is not None else {}
+        chart = payload.get("chart") if isinstance(payload, dict) else {}
+        results = chart.get("result") if isinstance(chart, dict) else None
+        if not results or not isinstance(results[0], dict):
+            error = chart.get("error") if isinstance(chart, dict) else None
+            raise ValueError(f"Yahoo ^SOX 응답 데이터 없음: {error or 'empty result'}")
+
+        result = results[0]
+        timestamps = result.get("timestamp") or []
+        indicators = result.get("indicators") or {}
+        quotes = indicators.get("quote") or []
+        quote = quotes[0] if quotes and isinstance(quotes[0], dict) else {}
+        fields = ("open", "high", "low", "close", "volume")
+        rows = []
+        for index, timestamp in enumerate(timestamps):
+            try:
+                stamp = datetime.fromtimestamp(float(timestamp), timezone.utc).astimezone(
+                    ZoneInfo("America/New_York")
+                )
+                row = {"date": stamp.strftime("%Y%m%d")}
+                for field in fields:
+                    values = quote.get(field) or []
+                    value = values[index] if index < len(values) else None
+                    if value is None and field != "volume":
+                        raise ValueError(f"SOX {field} 값 없음")
+                    row[field] = float(value) if value is not None else 0.0
+                if min(row["open"], row["high"], row["low"], row["close"]) <= 0:
+                    continue
+                if row["high"] < max(row["open"], row["close"], row["low"]):
+                    continue
+                rows.append(row)
+            except (TypeError, ValueError, OverflowError, OSError):
+                continue
+
+        by_date = {row["date"]: row for row in rows}
+        completed = [by_date[key] for key in sorted(by_date)]
+        if len(completed) < 25:
+            raise ValueError(f"Yahoo ^SOX 일봉 부족: {len(completed)}/25")
+        return completed
+    except Exception as exc:
+        log_event_keepalive(
+            "SOXL_DCA_SOX_INDEX_FETCH_ERROR",
+            f"⚠️ [SOXL DCA DATA] PHLX ^SOX 일봉 조회 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=1800,
+        )
+        return []
+
+
 def soxl_accumulation_watcher_thread():
     """Daily post-close SOXL buy-zone observer; separate from intraday trading."""
     log_to_file(
         "🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 "
-        "| KIS SOXL/SOXX 일봉 + SOXL 월별 계절성 "
+        "| KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX 일봉 + SOXL 월별 계절성 "
         "| 주문 권한 없음 | KST 10:30 이후 일 1회 평가"
     )
     runtime = LIVE_CONFIG.setdefault("_SOXL_ACCUMULATION_RUNTIME", {})
@@ -25593,6 +25655,14 @@ def soxl_accumulation_watcher_thread():
                 )
                 soxl_daily = _fetch_usa_dailyprice_rows("SOXL", "0", max_pages=4)
                 soxx_daily = _fetch_usa_dailyprice_rows("SOXX", "0", max_pages=4)
+                sox_daily = _fetch_phlx_sox_daily_rows()
+                if len(sox_daily) < 25:
+                    log_event_keepalive(
+                        "SOXL_DCA_SOX_INDEX_NOT_READY",
+                        "⚠️ [SOXL DCA DATA] PHLX ^SOX 미확인 — 지수 12점 미반영, "
+                        "BUY3는 지수 확인 전까지 대기",
+                        interval_sec=1800,
+                    )
                 if len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS or len(soxx_daily) < 25:
                     runtime["retry_after_ts"] = time.time() + 1800.0
                     log_event_keepalive(
@@ -25616,6 +25686,7 @@ def soxl_accumulation_watcher_thread():
                         soxx_daily_bars=soxx_daily,
                         monthly_bars=monthly,
                         previous_state=previous_state,
+                        sox_daily_bars=sox_daily,
                     )
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
@@ -25627,6 +25698,8 @@ def soxl_accumulation_watcher_thread():
                             f"| RSI14={float(result.get('rsi14') or 0):.1f} "
                             f"| stage={int(result.get('stage') or 0)} "
                             f"| score={int(result.get('score') or 0)}/100 "
+                            f"| PHLX_SOX={str((result.get('sox') or {}).get('direction') or 'DATA_WAIT')} "
+                            f"({int((result.get('sox') or {}).get('score') or 0):+d}/12) "
                             f"| bar={result.get('bar_date')}"
                         )
                         log_event_keepalive(
