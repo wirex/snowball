@@ -20,13 +20,14 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("total =", block)
         self.assertIn("total_eval", block)
 
-    def test_vertical_setting_loop_is_loaded(self):
-        start = self.server.index("def sync_loop_sheet_settings")
-        end = self.server.index("\ndef ", start + 5)
-        block = self.server[start:end]
-        self.assertIn('doc.worksheet("SETTING_LOOP")', block)
-        self.assertIn("key_col, value_col", block)
-        self.assertIn("SOXL_LOOP_MAX_ALLOC_PCT", block)
+    def test_loop_controls_are_read_from_unified_vertical_setting(self):
+        self.assertIn('setting_ws = doc.worksheet("SETTING")', self.server)
+        self.assertIn("def read_setting_sheet_mapping(setting_ws):", self.server)
+        self.assertIn("sync_loop_sheet_settings(row)", self.server)
+        self.assertNotIn('doc.worksheet("SETTING_LOOP")', self.server)
+        self.assertIn('"SOXL_LOOP_MAX_ALLOC_PCT"', self.server)
+        self.assertIn('"SOXL_LOOP_BUY1_PCT"', self.server)
+        self.assertIn('return mapping, "VERTICAL"', self.server)
 
     def test_live_loop_is_off_by_default_and_owns_usa_strategy_tickers(self):
         self.assertIn('"SOXL_LOOP_ENABLED": False', self.server)
