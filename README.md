@@ -33,7 +33,7 @@ The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregate
 
 - The vertical `SETTING` worksheet now supplies both the existing trading controls and the SOXL/SOXS LOOP controls. The source no longer requests a separate `SETTING_LOOP` worksheet.
 - Vertical key/value rows are read from the configured variable-name and value columns, including common Korean/English headings. Existing horizontal `SETTING` layouts remain supported as a compatibility fallback.
-- LOOP variables are parsed from the same `SETTING` mapping: `SOXL_LOOP_ENABLED`, `SOXL_LOOP_PAPER_MODE`, `SOXL_LOOP_MAX_ALLOC_PCT`, `SOXL_LOOP_BUY1_PCT`, `SOXL_LOOP_BUY2_PCT`, `SOXL_LOOP_BUY3_PCT`, `SOXL_LOOP_TP1_PCT`, `SOXL_LOOP_TP2_PCT`, `SOXL_LOOP_TP3_PCT`, `SOXL_LOOP_MAX_CYCLE_LOSS_PCT`, `SOXL_LOOP_COOLDOWN_DAYS`, and `SOXL_LOOP_POLL_SEC`.
+- LOOP variables are parsed from the same `SETTING` mapping: `SOXL_LOOP_ENABLED`, `SOXL_LOOP_PAPER_MODE`, `SOXL_LOOP_MAX_ALLOC_PCT`, `SOXL_LOOP_BUY1_PCT`, `SOXL_LOOP_BUY2_PCT`, `SOXL_LOOP_BUY3_PCT`, `SOXL_LOOP_TP1_PCT` through `SOXL_LOOP_TP5_PCT`, `SOXL_LOOP_TP1_SELL_PCT` through `SOXL_LOOP_TP5_SELL_PCT`, `SOXL_LOOP_MAX_CYCLE_LOSS_PCT`, `SOXL_LOOP_COOLDOWN_DAYS`, and `SOXL_LOOP_POLL_SEC`.
 - After a successful SETTING sync, the log prints all effective LOOP values and identifies each as a SETTING value, an unset row retaining the existing runtime value, or an invalid row retaining the existing runtime value. The LOOP thread startup also reports whether the first SETTING sync is still pending.
 - Missing or blank LOOP rows retain the code defaults. BUY1/BUY2/BUY3 must sum to 100%; otherwise new loop-cycle entries are blocked.
 - Live trading remains opt-in and is disabled by default.
@@ -43,7 +43,7 @@ The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregate
 - The separate swing LOOP reads the **total account equity** (Korean-account total evaluation plus U.S.-account total evaluation converted to KRW), including cash and marked holdings. It is not sized from cash alone.
 - The default allocation is 100% of the whole-account equity, distributed BUY1 25%, BUY2 35%, BUY3 40%. On ₩600,000 equity, the planned tranches are ₩150,000 / ₩210,000 / ₩240,000.
 - BULLISH selects SOXL; BEARISH selects SOXS. Both instruments are independently evaluated using their own completed daily bars, with SOXX/PHLX SOX confirmation aligned to the selected side. A new cycle starts only on a fresh BUY1_READY setup.
-- Exits: sell 1/3 at +8%, another 1/3 at +15%, and the remainder at +22%. A cycle-level loss cap defaults to 2% of the account equity at cycle start. Opposite confirmed direction or invalidated structure also requests liquidation.
+- Exits: five sequential partial-profit stages at +8%, +11.5%, +15%, +18.5%, and +22%. Each stage defaults to 20% of the original position; TP5 clears any whole-share rounding remainder. A cycle-level loss cap defaults to 2% of the account equity at cycle start. Opposite confirmed direction or invalidated structure also requests liquidation.
 - All live buy quantities are capped again by the latest KIS orderable quantity/amount. Total account equity is the allocation denominator; it does **not** imply that securities already held in other tickers are automatically sold to raise cash.
 - State is stored separately in `soxl_loop_state.json`. The LOOP has exclusive ownership of SOXL/SOXS when enabled in LIVE mode; the legacy USA switcher is blocked from issuing conflicting orders and the LOOP swing holding is excluded from legacy session-close liquidation.
 - Live trading is disabled by default: `SOXL_LOOP_ENABLED=FALSE`, `SOXL_LOOP_PAPER_MODE=TRUE`. The vertical `SETTING` worksheet supplies the LOOP variables in the same key/value mapping as the other runtime controls. Enable LIVE only after PAPER behavior and KIS account synchronization have been reviewed.
@@ -256,7 +256,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.25.10** — confirmed in `VERSION = "11.25.10"` in `server.py`.
+**11.26.04** — confirmed in `VERSION = "11.26.04"` in `server.py`.
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
@@ -268,7 +268,16 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXL accumulation alerts remain observation-only; no order is submitted.
 
 
-## LOOP-only automatic execution — 11.26.03
+## SOXL LOOP five-stage partial exits — 11.26.04
+
+- The three-step take-profit ladder is replaced with TP1–TP5 at +8.0%, +11.5%, +15.0%, +18.5%, and +22.0% by default.
+- Each TP stage defaults to 20% of the original position. Cumulative whole-share targets avoid overselling; TP5 sells the remaining balance. Partial fills advance only by confirmed shares, and an incompletely filled TP stage is retried before the next stage.
+- TP targets must be strictly increasing, and the five sell percentages must total 100%. Invalid combinations revert to the safe built-in five-stage defaults and are logged.
+- The exit targets and sale percentages are latched when TP1 first activates, so SETTING edits do not alter an active cycle.
+- The LOOP worksheet automatically appends `EXIT_STAGE`, `EXIT_TARGET_PCT`, `EXIT_SELL_PCT`, `EXIT_REFERENCE_QTY`, and `EXIT_SOLD_QTY` audit columns when missing.
+- Update the existing vertical `SETTING` worksheet with all five target and five sale-percentage variables. No separate worksheet is required.
+
+## LOOP-only automatic execution — 11.26.04
 
 - `SOXL_LOOP_ONLY_MODE = True` reserves automatic order execution exclusively for the SOXL_LOOP thread.
 - Legacy KOR/USA strategy orders (automatic BUY and SELL), automatic stop-loss orders, and automatic market-close orders are blocked at the shared order executor. Signal calculation and Telegram signal reporting remain available.

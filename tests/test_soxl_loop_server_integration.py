@@ -78,6 +78,15 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn('• 다음 분할매수:', self.server)
         self.assertIn('current_price=price, fx_krw_per_usd=fx', self.server)
 
+    def test_loop_five_stage_exit_plan_uses_vertical_setting_values(self):
+        for stage in range(1, 6):
+            self.assertIn(f'"SOXL_LOOP_TP{stage}_PCT"', self.server)
+            self.assertIn(f'"SOXL_LOOP_TP{stage}_SELL_PCT"', self.server)
+            self.assertIn(f'tp{stage}_done', self.server)
+        self.assertIn('"SOXL_LOOP_TP5_SELL_PCT"', self.server)
+        self.assertIn('tp5_pct=LIVE_CONFIG.get("SOXL_LOOP_TP5_PCT", 22.0)', self.server)
+        self.assertIn('staged=action.startswith("TP")', self.server)
+
     def test_loop_config_logs_effective_values_and_setting_sources(self):
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True', self.server)
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources', self.server)

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.02
+# Version: 11.26.04
+# 11.26.04: Expand SOXL LOOP exits to five configurable partial-profit stages; track cumulative confirmed share fills.
+# 11.26.03: Reserve all automatic orders for SOXL LOOP; keep the general algorithm observation-only.
 # 11.26.02: Route SOXL LOOP lifecycle records to LOOP and daily SOXL/SOXS accumulation-watch records to SPLIT worksheets.
 # 11.26.01: Deduplicate unchanged TRADING STATUS logs; throttle repeated RAPID MOVE ENTRY BLOCK logs to 180 seconds.
 # 11.25.15: Add deduplicated SOXL LOOP Telegram live-position, next-tranche, wait-state and periodic status reports.
@@ -537,7 +539,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.03"
+VERSION = "11.26.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -863,8 +865,15 @@ LIVE_CONFIG = {
     "SOXL_LOOP_BUY2_PCT": 35.0,
     "SOXL_LOOP_BUY3_PCT": 40.0,
     "SOXL_LOOP_TP1_PCT": 8.0,
-    "SOXL_LOOP_TP2_PCT": 15.0,
-    "SOXL_LOOP_TP3_PCT": 22.0,
+    "SOXL_LOOP_TP2_PCT": 11.5,
+    "SOXL_LOOP_TP3_PCT": 15.0,
+    "SOXL_LOOP_TP4_PCT": 18.5,
+    "SOXL_LOOP_TP5_PCT": 22.0,
+    "SOXL_LOOP_TP1_SELL_PCT": 20.0,
+    "SOXL_LOOP_TP2_SELL_PCT": 20.0,
+    "SOXL_LOOP_TP3_SELL_PCT": 20.0,
+    "SOXL_LOOP_TP4_SELL_PCT": 20.0,
+    "SOXL_LOOP_TP5_SELL_PCT": 20.0,
     "SOXL_LOOP_MAX_CYCLE_LOSS_PCT": 2.0,
     "SOXL_LOOP_COOLDOWN_DAYS": 3,
     "SOXL_LOOP_POLL_SEC": 5.0,
@@ -4696,8 +4705,15 @@ def sync_loop_sheet_settings(setting_values):
         "SOXL_LOOP_BUY2_PCT": ("num", 35.0),
         "SOXL_LOOP_BUY3_PCT": ("num", 40.0),
         "SOXL_LOOP_TP1_PCT": ("num", 8.0),
-        "SOXL_LOOP_TP2_PCT": ("num", 15.0),
-        "SOXL_LOOP_TP3_PCT": ("num", 22.0),
+        "SOXL_LOOP_TP2_PCT": ("num", 11.5),
+        "SOXL_LOOP_TP3_PCT": ("num", 15.0),
+        "SOXL_LOOP_TP4_PCT": ("num", 18.5),
+        "SOXL_LOOP_TP5_PCT": ("num", 22.0),
+        "SOXL_LOOP_TP1_SELL_PCT": ("num", 20.0),
+        "SOXL_LOOP_TP2_SELL_PCT": ("num", 20.0),
+        "SOXL_LOOP_TP3_SELL_PCT": ("num", 20.0),
+        "SOXL_LOOP_TP4_SELL_PCT": ("num", 20.0),
+        "SOXL_LOOP_TP5_SELL_PCT": ("num", 20.0),
         "SOXL_LOOP_MAX_CYCLE_LOSS_PCT": ("num", 2.0),
         "SOXL_LOOP_COOLDOWN_DAYS": ("int", 3),
         "SOXL_LOOP_POLL_SEC": ("num", 5.0),
@@ -4722,7 +4738,13 @@ def sync_loop_sheet_settings(setting_values):
                 value = min(100.0, max(0.0, float(value)))
             elif key in ("SOXL_LOOP_BUY1_PCT", "SOXL_LOOP_BUY2_PCT", "SOXL_LOOP_BUY3_PCT"):
                 value = min(100.0, max(0.0, float(value)))
-            elif key in ("SOXL_LOOP_TP1_PCT", "SOXL_LOOP_TP2_PCT", "SOXL_LOOP_TP3_PCT"):
+            elif key in (
+                "SOXL_LOOP_TP1_PCT", "SOXL_LOOP_TP2_PCT", "SOXL_LOOP_TP3_PCT",
+                "SOXL_LOOP_TP4_PCT", "SOXL_LOOP_TP5_PCT",
+                "SOXL_LOOP_TP1_SELL_PCT", "SOXL_LOOP_TP2_SELL_PCT",
+                "SOXL_LOOP_TP3_SELL_PCT", "SOXL_LOOP_TP4_SELL_PCT",
+                "SOXL_LOOP_TP5_SELL_PCT",
+            ):
                 value = min(100.0, max(0.1, float(value)))
             elif key == "SOXL_LOOP_MAX_CYCLE_LOSS_PCT":
                 value = min(20.0, max(0.1, float(value)))
@@ -4742,6 +4764,32 @@ def sync_loop_sheet_settings(setting_values):
         if LIVE_CONFIG.get(key) != value:
             LIVE_CONFIG[key] = value
             changed.append(f"{key}={value}")
+
+    tp_target_defaults = {
+        "SOXL_LOOP_TP1_PCT": 8.0, "SOXL_LOOP_TP2_PCT": 11.5,
+        "SOXL_LOOP_TP3_PCT": 15.0, "SOXL_LOOP_TP4_PCT": 18.5,
+        "SOXL_LOOP_TP5_PCT": 22.0,
+    }
+    tp_sell_defaults = {
+        "SOXL_LOOP_TP1_SELL_PCT": 20.0, "SOXL_LOOP_TP2_SELL_PCT": 20.0,
+        "SOXL_LOOP_TP3_SELL_PCT": 20.0, "SOXL_LOOP_TP4_SELL_PCT": 20.0,
+        "SOXL_LOOP_TP5_SELL_PCT": 20.0,
+    }
+    tp_target_values = [float(LIVE_CONFIG.get(key, default) or default) for key, default in tp_target_defaults.items()]
+    tp_sell_values = [float(LIVE_CONFIG.get(key, default) or default) for key, default in tp_sell_defaults.items()]
+    targets_valid = all(0.1 <= value <= 100.0 for value in tp_target_values) and all(
+        tp_target_values[index] < tp_target_values[index + 1] for index in range(4)
+    )
+    sell_weights_valid = all(0.1 <= value <= 100.0 for value in tp_sell_values) and abs(sum(tp_sell_values) - 100.0) <= 0.01
+    if not targets_valid or not sell_weights_valid:
+        for key, default in {**tp_target_defaults, **tp_sell_defaults}.items():
+            LIVE_CONFIG[key] = default
+            sources[key] = "TP 설정 오류·기본값 사용"
+        log_event_keepalive(
+            "SOXL_LOOP_INVALID_TP_PLAN",
+            "🛑 [SETTING] TP1~TP5 목표 수익률은 오름차순, 매도 비율 합계는 100%여야 합니다 — 안전 기본값 적용",
+            interval_sec=300,
+        )
 
     LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True
     LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources
@@ -4785,9 +4833,9 @@ def sync_loop_sheet_settings(setting_values):
             f"• {_loop_value_label('SOXL_LOOP_ENABLED')} | {_loop_value_label('SOXL_LOOP_PAPER_MODE')}\n"
             f"• {_loop_value_label('SOXL_LOOP_MAX_ALLOC_PCT')}\n"
             f"• {_loop_value_label('SOXL_LOOP_BUY1_PCT')} | {_loop_value_label('SOXL_LOOP_BUY2_PCT')} | {_loop_value_label('SOXL_LOOP_BUY3_PCT')}\n"
-            f"• {_loop_value_label('SOXL_LOOP_TP1_PCT')} | {_loop_value_label('SOXL_LOOP_TP2_PCT')} | {_loop_value_label('SOXL_LOOP_TP3_PCT')}\n"
-            f"• {_loop_value_label('SOXL_LOOP_MAX_CYCLE_LOSS_PCT')} | {_loop_value_label('SOXL_LOOP_COOLDOWN_DAYS')} | {_loop_value_label('SOXL_LOOP_POLL_SEC')}"
-        )
+            f"• TP 목표: {_loop_value_label('SOXL_LOOP_TP1_PCT')} | {_loop_value_label('SOXL_LOOP_TP2_PCT')} | {_loop_value_label('SOXL_LOOP_TP3_PCT')} | {_loop_value_label('SOXL_LOOP_TP4_PCT')} | {_loop_value_label('SOXL_LOOP_TP5_PCT')}\n"
+            f"• TP 매도비율: {_loop_value_label('SOXL_LOOP_TP1_SELL_PCT')} | {_loop_value_label('SOXL_LOOP_TP2_SELL_PCT')} | {_loop_value_label('SOXL_LOOP_TP3_SELL_PCT')} | {_loop_value_label('SOXL_LOOP_TP4_SELL_PCT')} | {_loop_value_label('SOXL_LOOP_TP5_SELL_PCT')}\n"
+            f"• {_loop_value_label('SOXL_LOOP_MAX_CYCLE_LOSS_PCT')} | {_loop_value_label('SOXL_LOOP_COOLDOWN_DAYS')} | {_loop_value_label('SOXL_LOOP_POLL_SEC')}"        )
     return True
 
 
@@ -26003,6 +26051,7 @@ SOXL_LOOP_SHEET_HEADERS = [
     "AVG_PRICE_USD", "CURRENT_PRICE_USD", "RETURN_PCT", "TOTAL_EQUITY_KRW",
     "ALLOCATION_PCT", "ALLOCATED_TOTAL_KRW", "TRANCHE_BUDGET_KRW",
     "REALIZED_PNL_KRW", "UNREALIZED_PNL_KRW", "CYCLE_PNL_KRW",
+    "EXIT_STAGE", "EXIT_TARGET_PCT", "EXIT_SELL_PCT", "EXIT_REFERENCE_QTY", "EXIT_SOLD_QTY",
     "WATCH_STATUS", "WATCH_STAGE", "WATCH_SCORE", "DRAWDOWN_PCT", "RSI14",
     "SOXX_DIRECTION", "SOX_DIRECTION", "REASON", "DETAIL_JSON",
 ]
@@ -26140,6 +26189,9 @@ def _soxl_loop_sheet_log(
         return_pct = ((price / avg) - 1.0) * 100.0 if price > 0 and avg > 0 else None
         tranches = cycle_data.get("tranches_krw") if isinstance(cycle_data.get("tranches_krw"), dict) else {}
         action_text = str(action or "")
+        tp_stage_number = int(action_text[2:]) if action_text in ("TP1", "TP2", "TP3", "TP4", "TP5") else 0
+        tp_target_key = f"SOXL_LOOP_TP{tp_stage_number}_PCT" if tp_stage_number else ""
+        tp_sell_key = f"SOXL_LOOP_TP{tp_stage_number}_SELL_PCT" if tp_stage_number else ""
         stage_text = action_text if action_text.startswith("BUY") else {
             2: "BUY1", 3: "BUY2", 4: "BUY3"
         }.get(int(cycle_data.get("last_stage", 0) or 0), "")
@@ -26174,6 +26226,11 @@ def _soxl_loop_sheet_log(
             "TRANCHE_BUDGET_KRW": budget_krw if budget_krw is not None else tranches.get(action_text),
             "REALIZED_PNL_KRW": realized, "UNREALIZED_PNL_KRW": unrealized,
             "CYCLE_PNL_KRW": cycle_pnl,
+            "EXIT_STAGE": action_text if tp_stage_number else "",
+            "EXIT_TARGET_PCT": (cycle_data.get("exit_tp_targets_pct") or [LIVE_CONFIG.get(f"SOXL_LOOP_TP{i}_PCT", d) for i, d in enumerate((8.0, 11.5, 15.0, 18.5, 22.0), start=1)])[tp_stage_number - 1] if tp_stage_number else None,
+            "EXIT_SELL_PCT": (cycle_data.get("exit_sell_pcts") or [LIVE_CONFIG.get(f"SOXL_LOOP_TP{i}_SELL_PCT", 20.0) for i in range(1, 6)])[tp_stage_number - 1] if tp_stage_number else None,
+            "EXIT_REFERENCE_QTY": cycle_data.get("exit_reference_qty"),
+            "EXIT_SOLD_QTY": cycle_data.get("exit_sold_qty"),
             "WATCH_STATUS": str(watch.get("status") or ""), "WATCH_STAGE": watch_stage if watch else None,
             "WATCH_SCORE": watch.get("score"), "DRAWDOWN_PCT": watch.get("drawdown_pct"),
             "RSI14": watch.get("rsi14"), "SOXX_DIRECTION": str(sector.get("direction") or ""),
@@ -26561,14 +26618,14 @@ def _soxl_loop_notify_cycle_status(
             "잔고 변화 확인 전 중복 주문 금지"
         )
     elif exit_started:
-        if pending_exit_reason == "TP1" and cycle.get("tp1_done"):
-            action_text = "1차 익절 완료 — 잔여 수량 보유, 2차 익절(+15%) 또는 본전 보호 감시"
-        elif pending_exit_reason == "TP2" and cycle.get("tp2_done"):
-            action_text = "2차 익절 완료 — 잔여 수량 보유, 3차 익절(+22%) 또는 1차 목표가 보호 감시"
-        elif cycle.get("tp1_done") and not cycle.get("tp2_done"):
-            action_text = "1차 익절 완료 — 잔여 수량의 2차 익절/본전 보호 감시"
-        elif cycle.get("tp2_done") and not cycle.get("tp3_done"):
-            action_text = "2차 익절 완료 — 잔여 수량의 3차 익절/1차 목표가 보호 감시"
+        completed_tp = max((stage for stage in range(1, 6) if cycle.get(f"tp{stage}_done")), default=0)
+        if completed_tp >= 5:
+            action_text = "5차 분할매도 완료 — 잔여 보유수량 및 KIS 잔고 최종 확인"
+        elif completed_tp > 0:
+            next_tp = completed_tp + 1
+            next_target = float((cycle.get("exit_tp_targets_pct") or [8.0, 11.5, 15.0, 18.5, 22.0])[next_tp - 1])
+            next_sell = float((cycle.get("exit_sell_pcts") or [20.0] * 5)[next_tp - 1])
+            action_text = f"{completed_tp}차 익절 완료 — 잔여 수량 보유, {next_tp}차 익절(+{next_target:g}%, 원수량의 {next_sell:g}%) 또는 보호 청산 감시"
         else:
             reason = pending_exit_reason or "청산 조건"
             if session != "REGULAR":
@@ -26630,11 +26687,11 @@ def _soxl_loop_notify_cycle_status(
         f"• 감시 상태: {watch_status}"
         + (" | 진입 위험 차단" if watch.get("entry_risk_block") else "")
         + (" | 구조 무효화" if watch.get("invalidated") else ""),
-        f"• 청산 기준: +{float(LIVE_CONFIG.get('SOXL_LOOP_TP1_PCT', 8.0) or 8.0):.1f}% / "
-        f"+{float(LIVE_CONFIG.get('SOXL_LOOP_TP2_PCT', 15.0) or 15.0):.1f}% / "
-        f"+{float(LIVE_CONFIG.get('SOXL_LOOP_TP3_PCT', 22.0) or 22.0):.1f}% "
-        f"| 사이클 손실 제한 -{float(LIVE_CONFIG.get('SOXL_LOOP_MAX_CYCLE_LOSS_PCT', 2.0) or 2.0):.1f}%",
-        f"• LOOP 판단: {action_text}",
+        "• 청산 기준: " + " / ".join(
+            f"+{float(LIVE_CONFIG.get(f'SOXL_LOOP_TP{i}_PCT', default) or default):.1f}% "
+            f"({float(LIVE_CONFIG.get(f'SOXL_LOOP_TP{i}_SELL_PCT', 20.0) or 20.0):.0f}%)"
+            for i, default in enumerate((8.0, 11.5, 15.0, 18.5, 22.0), start=1)
+        ) + f" | 사이클 손실 제한 -{float(LIVE_CONFIG.get('SOXL_LOOP_MAX_CYCLE_LOSS_PCT', 2.0) or 2.0):.1f}%",        f"• LOOP 판단: {action_text}",
     ])
 
     event_key = json.dumps({
@@ -26658,6 +26715,9 @@ def _soxl_loop_notify_cycle_status(
         "tp1_done": bool(cycle.get("tp1_done")),
         "tp2_done": bool(cycle.get("tp2_done")),
         "tp3_done": bool(cycle.get("tp3_done")),
+        "tp4_done": bool(cycle.get("tp4_done")),
+        "tp5_done": bool(cycle.get("tp5_done")),
+        "exit_sold_qty": float(cycle.get("exit_sold_qty", 0) or 0),
     }, ensure_ascii=False, sort_keys=True)
     return _soxl_loop_send_status(
         state, event_key, "\n".join(lines),
@@ -26880,17 +26940,11 @@ def soxl_loop_trading_thread():
                                 estimated_fill_qty = max(0.0, before_qty - actual_qty)
                                 estimated_fill_price = float(cycle.get("pending_order_price", 0) or 0)
                                 if estimated_fill_price > 0 and estimated_fill_qty > 0:
-                                    soxl_loop_apply_sell_fill(cycle, estimated_fill_qty, estimated_fill_price, fx)
+                                    soxl_loop_apply_sell_fill(
+                                        cycle, estimated_fill_qty, estimated_fill_price, fx,
+                                        staged=str(pending_action).startswith("TP"),
+                                    )
                                 cycle["qty"] = actual_qty
-                                if pending_action == "TP1":
-                                    cycle["tp1_done"] = True
-                                    cycle["exit_started"] = True
-                                elif pending_action == "TP2":
-                                    cycle["tp2_done"] = True
-                                    cycle["exit_started"] = True
-                                elif pending_action == "TP3":
-                                    cycle["tp3_done"] = True
-                                    cycle["exit_started"] = True
                                 if actual_avg > 0:
                                     cycle["avg_price"] = actual_avg
                             cycle["order_pending"] = False
@@ -26970,7 +27024,14 @@ def soxl_loop_trading_thread():
                     max_cycle_loss_pct=LIVE_CONFIG.get("SOXL_LOOP_MAX_CYCLE_LOSS_PCT", 2.0),
                     tp1_pct=LIVE_CONFIG.get("SOXL_LOOP_TP1_PCT", 8.0),
                     tp2_pct=LIVE_CONFIG.get("SOXL_LOOP_TP2_PCT", 15.0),
-                    tp3_pct=LIVE_CONFIG.get("SOXL_LOOP_TP3_PCT", 22.0),
+                    tp3_pct=LIVE_CONFIG.get("SOXL_LOOP_TP3_PCT", 15.0),
+                    tp4_pct=LIVE_CONFIG.get("SOXL_LOOP_TP4_PCT", 18.5),
+                    tp5_pct=LIVE_CONFIG.get("SOXL_LOOP_TP5_PCT", 22.0),
+                    tp1_sell_pct=LIVE_CONFIG.get("SOXL_LOOP_TP1_SELL_PCT", 20.0),
+                    tp2_sell_pct=LIVE_CONFIG.get("SOXL_LOOP_TP2_SELL_PCT", 20.0),
+                    tp3_sell_pct=LIVE_CONFIG.get("SOXL_LOOP_TP3_SELL_PCT", 20.0),
+                    tp4_sell_pct=LIVE_CONFIG.get("SOXL_LOOP_TP4_SELL_PCT", 20.0),
+                    tp5_sell_pct=LIVE_CONFIG.get("SOXL_LOOP_TP5_SELL_PCT", 20.0),
                     structure_invalidated=invalidated,
                 )
                 if exit_action:
@@ -26993,16 +27054,7 @@ def soxl_loop_trading_thread():
                             if request_qty > 0:
                                 if paper:
                                     fill_qty, fill_price = float(request_qty), float(bid)
-                                    soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx)
-                                    if action == "TP1":
-                                        cycle["tp1_done"] = True
-                                        cycle["exit_started"] = True
-                                    elif action == "TP2":
-                                        cycle["tp2_done"] = True
-                                        cycle["exit_started"] = True
-                                    elif action == "TP3":
-                                        cycle["tp3_done"] = True
-                                        cycle["exit_started"] = True
+                                    soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx, staged=action.startswith("TP"))
                                     cycle["last_order_ts"] = now_ts
                                     cycle["last_order_status"] = "PAPER_FILLED"
                                     _soxl_loop_report_order(cycle, "SELL", action, request_qty, fill_qty, fill_price, True)
@@ -27020,16 +27072,7 @@ def soxl_loop_trading_thread():
                                     cycle["last_order_ts"] = now_ts
                                     cycle["last_order_status"] = str(order_result.get("status") or "UNKNOWN")
                                     if ok and fill_qty > 0 and fill_price > 0:
-                                        soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx)
-                                        if action == "TP1":
-                                            cycle["tp1_done"] = True
-                                            cycle["exit_started"] = True
-                                        elif action == "TP2":
-                                            cycle["tp2_done"] = True
-                                            cycle["exit_started"] = True
-                                        elif action == "TP3":
-                                            cycle["tp3_done"] = True
-                                            cycle["exit_started"] = True
+                                        soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx, staged=action.startswith("TP"))
                                         _soxl_loop_report_order(cycle, "SELL", action, request_qty, fill_qty, fill_price, False)
                                         if cycle["qty"] <= 0:
                                             _soxl_loop_close_cycle(state, action, fill_price)

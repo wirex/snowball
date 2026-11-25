@@ -153,12 +153,16 @@ class TestSOXLLoopAndSplitSheetLogging(unittest.TestCase):
         self.assertNotIn('add_worksheet("LOOP")', self.source)
         self.assertNotIn('add_worksheet("SPLIT")', self.source)
 
+    def test_loop_sheet_contains_five_stage_exit_audit_columns(self):
+        for field in ("EXIT_STAGE", "EXIT_TARGET_PCT", "EXIT_SELL_PCT", "EXIT_REFERENCE_QTY", "EXIT_SOLD_QTY"):
+            self.assertIn('"' + field + '"', self.source)
+
     def test_source_version_matches_current_release(self):
         version_line = next(
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.26.02"')
+        self.assertEqual(version_line, 'VERSION = "11.26.04"')
 
 
 if __name__ == "__main__":
