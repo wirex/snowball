@@ -66,6 +66,12 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - Telegram daily reports display the current downside scenario, the next boundary, volume context, and pressure-easing status. All outputs are observation-only; no order is submitted and the main intraday BOS/CHoCH/EMA engine is unchanged.
 - Missing/zero volume data cannot create a capitulation signal. A lack of a detected signal does not mean downside risk is absent.
 
+## SOXL Telegram presentation — 11.25.10
+
+- The SOXL bottom/accumulation observer is not a market-direction signal. Its daily Telegram report skips the global BULLISH/BEARISH traffic-light prefix.
+- All other market-direction, trade, risk, fill, and manual-command Telegram messages retain the normal direction-light behavior.
+- The SOX BULLISH/BEARISH label inside the SOXL report remains because it is an explicit semiconductor-index input, not the main trading engine's global direction.
+
 ## SOXL macro confirmation — 11.25.10
 
 - Fetch daily observations from public FRED CSV for `DGS10` (10-year nominal Treasury yield), `DFII10` (10-year TIPS real yield), and `BAMLH0A0HYM2` (ICE BofA US High Yield Option-Adjusted Spread). No FRED API key is required for the graph CSV endpoint.
