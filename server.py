@@ -2570,58 +2570,32 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     # such as the SOXL accumulation watcher may explicitly opt out.
     if apply_direction_light:
         try:
-        _telegram_current_mode = str(
-            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-        ).upper().strip()
-        _telegram_market = infer_telegram_market(
-            telegram_msg,
-            current_mode=_telegram_current_mode,
-        )
-        _telegram_direction = resolve_telegram_final_direction(
-            market=_telegram_market,
-            current_mode=_telegram_current_mode,
-            final_direction=(
-                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                or LIVE_CONFIG.get("TREND_DIRECTION")
-            ),
-            usa_last_direction=LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL"),
-        )
-        telegram_msg = prepend_telegram_direction_light(
-            telegram_msg,
-            _telegram_direction,
-        )
+            _telegram_current_mode = str(
+                LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+            ).upper().strip()
+            _telegram_market = infer_telegram_market(
+                telegram_msg,
+                current_mode=_telegram_current_mode,
+            )
+            _telegram_direction = resolve_telegram_final_direction(
+                market=_telegram_market,
+                current_mode=_telegram_current_mode,
+                final_direction=(
+                    LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                    or LIVE_CONFIG.get("TREND_DIRECTION")
+                ),
+                usa_last_direction=LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL"),
+            )
+            telegram_msg = prepend_telegram_direction_light(
+                telegram_msg,
+                _telegram_direction,
+            )
         except Exception as _telegram_direction_light_error:
             log_to_file(
                 f"⚠️ [TELEGRAM DIRECTION LIGHT] 적용 실패: "
                 f"{type(_telegram_direction_light_error).__name__}: "
                 f"{_telegram_direction_light_error}"
             )
-        _telegram_current_mode = str(
-            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-        ).upper().strip()
-        _telegram_market = infer_telegram_market(
-            telegram_msg,
-            current_mode=_telegram_current_mode,
-        )
-        _telegram_direction = resolve_telegram_final_direction(
-            market=_telegram_market,
-            current_mode=_telegram_current_mode,
-            final_direction=(
-                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                or LIVE_CONFIG.get("TREND_DIRECTION")
-            ),
-            usa_last_direction=LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL"),
-        )
-        telegram_msg = prepend_telegram_direction_light(
-            telegram_msg,
-            _telegram_direction,
-        )
-    except Exception as _telegram_direction_light_error:
-        log_to_file(
-            f"⚠️ [TELEGRAM DIRECTION LIGHT] 적용 실패: "
-            f"{type(_telegram_direction_light_error).__name__}: "
-            f"{_telegram_direction_light_error}"
-        )
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <i>/<code> tags remain intact; EMA5 < EMA10 comparisons
