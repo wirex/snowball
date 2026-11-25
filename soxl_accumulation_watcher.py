@@ -839,6 +839,18 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         f"| 거래량 평상시 대비 {volume_text} "
         f"| 투매 후 완화 확인 {int(pressure.get('pressure_easing_streak') or 0)}회 연속"
     )
+    if pressure.get("status") in ("CAPITULATION", "EASING_WATCH", "EASING_CONFIRMED", "SELL_PRESSURE_ACTIVE"):
+        flags = pressure.get("pressure_easing_flags") or {}
+        flag_text = " | ".join([
+            f"저점방어 {'O' if flags.get('no_lower_low') else 'X'}",
+            f"거래량감소 {'O' if flags.get('volume_cooling') else 'X'}",
+            f"종가상승 {'O' if flags.get('price_recovery') else 'X'}",
+            f"RSI상승 {'O' if flags.get('rsi_recovery') else 'X'}",
+        ])
+        lines.append(
+            f"• 매도 압력 완화 체크: {flag_text} "
+            f"| 충족 {int(pressure.get('pressure_easing_score') or 0)}/4"
+        )
     if pressure.get("capitulation_detected"):
         lines.append("• 매도 압력 판정: 거래량 급증 + 큰 폭 하락 + 종가가 당일 저가권 — 투매 후보이며 바닥 확정은 아닙니다.")
     elif pressure.get("pressure_easing_confirmed"):
