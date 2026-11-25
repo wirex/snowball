@@ -1295,6 +1295,48 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
         or ""
     ).upper().strip()
 
+    # BOS/CHoCH has explicit priority over EMA direction once the latch is active.
+    # Keep this branch before SESSION_EMA_ENGINE_ENABLED so an EMA-only summary
+    # can never mislabel the final direction in BOS-authority mode.
+    if bool(result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)):
+        bos_direction = str(
+            result.get("BOS_CHOCH_5M_DIRECTION") or direction or "NEUTRAL"
+        ).upper().strip()
+        one_minute_direction = str(
+            result.get("EMA20_1M_DIRECTION") or "NEUTRAL"
+        ).upper().strip()
+        bos_event = str(
+            result.get("SWING_BOS_5M_EVENT_TYPE")
+            or result.get("SWING_BOS_5M_EVENT")
+            or "확정 구조 유지"
+        ).upper().strip()
+        bos_angle = _number("EMA20_1M_ANGLE_DEG")
+        bos_threshold = _number("EMA20_1M_ANGLE_THRESHOLD_DEG")
+        angle_text = "미확인" if bos_angle is None else f"{bos_angle:+.2f}°"
+        threshold_text = "미확인" if bos_threshold is None else f"±{bos_threshold:.2f}°"
+        entry_status = str(result.get("BOS_EMA_ENTRY_STATUS") or "WAIT").upper().strip()
+        entry_allowed = bool(result.get("BOS_EMA_ENTRY_ALLOWED", False))
+        entry_reason = str(
+            result.get("BOS_EMA_ENTRY_REASON")
+            or result.get("MAJOR_SWING_ENTRY_FILTER_REASON")
+            or "1분 EMA 방향·완료봉 지속성 확인 대기"
+        )
+        lines.append(f"• 최종 방향: {bos_direction} — 5분 BOS/CHoCH 확정 방향(EMA가 변경하지 않음)")
+        lines.append(f"• 구조 이벤트: {_event_word(bos_event)} | 상태={str(result.get('SWING_BOS_5M_STATUS') or 'ACTIVE').upper().strip()}")
+        lines.append(
+            f"• 1분 EMA20 진입 방향: {one_minute_direction} "
+            f"| 각도={angle_text} | 가변 기준={threshold_text}"
+        )
+        if entry_allowed:
+            lines.append("• 신규진입 판정: CONFIRMED — BOS 방향과 1분 EMA·완료봉 지속성 일치")
+        else:
+            lines.append(f"• 신규진입 판정: {entry_status} / BLOCKED — {entry_reason}")
+        if bool(result.get("EMA_REVERSAL_WATCH_ACTIVE", False)):
+            watch_direction = str(result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL").upper().strip()
+            lines.append(f"• 반대방향 감시: {watch_direction} — 감시 중에는 신규진입 차단, BOS 최종 방향은 유지")
+        lines.append("• 역할 구분: 5분 BOS/CHoCH=최종 방향·ETF 선택 | 1분 EMA20=신규진입 타이밍·위험 확인")
+        return lines
+
     # SESSION_EMA alerts keep the authoritative 5m trend separate from
     # the 1m entry direction, so a countertrend/neutral 1m reading cannot be
     # mistaken for an actionable SOXL/SOXS entry.
@@ -2596,13 +2638,13 @@ def resolve_ema_primary_bos_actions(
     bos_event_is_latest: object = None,
     bos_ema_reference_direction: object = None,
 ) -> dict:
-    """Keep the completed EMA20 1-minute angle in charge; opposite confirmed BOS is exit-only.
+    """Resolve legacy EMA-primary observer actions and countertrend risk.
 
-    A countertrend CHoCH is an early warning and never liquidates a position.
-    A fresh, latest, confirmed countertrend BOS may liquidate an existing
-    strategy position, but it never changes the 20-bar final direction and never
-    creates an opposite-side entry. A newer confirmed 20-bar structure event
-    takes precedence over a 5-minute structure event.
+    When the BOS_CHOCH_5M priority latch is active, final direction and ETF
+    selection are owned by that separate latch; this helper's EMA/BOS observations
+    must not replace it. In legacy non-latched operation, a countertrend CHoCH
+    remains an early warning, while a fresh confirmed countertrend BOS may
+    request an exit-only liquidation without buying the opposite ETF.
     """
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
