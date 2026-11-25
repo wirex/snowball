@@ -56,7 +56,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
         self.assertNotIn("direction_5m", calculate)
         self.assertIn("angle_degrees=entry_angle_degrees", calculate)
-        self.assertIn("minimum_confirmed_angle_degrees=2.5", calculate)
+        self.assertIn("minimum_confirmed_angle_degrees=entry_angle_threshold_degrees", calculate)
         self.assertNotIn("EMA20_5M_CONFIRMED", calculate)
         self.assertIn("classify_ema_trend_persistence(", calculate)
         self.assertIn("EMA_TREND_PERSISTENCE_STATUS", calculate)
