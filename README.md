@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.05
+## Current production direction engine — 11.25.06
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -172,7 +172,7 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
-## Independent SOXL daily accumulation watcher — 11.25.05
+## Independent SOXL daily accumulation watcher — 11.25.06
 
 The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
 
@@ -199,4 +199,13 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.25.05** — confirmed in `VERSION = "11.25.05"` in `server.py`.
+**11.25.06** — confirmed in `VERSION = "11.25.06"` in `server.py`.
+
+
+## SOXL daily accumulation score alerts — 11.25.06
+
+- Send one Telegram report for every newly completed US trading-day SOXL bar, including `WAIT`; the report always displays the 0–100 accumulation-attractiveness score.
+- The score is a weighted reference indicator built from drawdown, RSI recovery, price structure, moving averages, SOXX confirmation, and seasonality. It is not a probability and never triggers an order by itself.
+- Suppress duplicate reports for the same daily bar. Stage changes and invalidations remain independently notifiable.
+- Retry the daily report after a Telegram delivery failure without losing the daily notification latch.
+- SOXL accumulation alerts remain observation-only; no order is submitted.
