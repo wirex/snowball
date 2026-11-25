@@ -160,9 +160,13 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn('if session == "PREMARKET":', calculate)
         self.assertIn('else:  # AFTER', calculate)
 
-    def test_every_session_uses_the_same_plus_minus_two_point_five_degree_rule(self):
+    def test_every_session_uses_the_same_adaptive_atr_angle_rule(self):
         calculate = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("threshold_degrees=2.5", calculate)
+        self.assertIn("calculate_adaptive_ema_angle_threshold(", calculate)
+        self.assertIn('base_threshold_degrees=LIVE_CONFIG.get("EMA_ANGLE_BASE_THRESHOLD_DEG", 2.5)', calculate)
+        self.assertIn('minimum_threshold_degrees=LIVE_CONFIG.get("EMA_ANGLE_MIN_THRESHOLD_DEG", 1.5)', calculate)
+        self.assertIn('maximum_threshold_degrees=LIVE_CONFIG.get("EMA_ANGLE_MAX_THRESHOLD_DEG", 4.5)', calculate)
+        self.assertIn('adaptive_enabled=bool(LIVE_CONFIG.get("EMA_ANGLE_ADAPTIVE_ENABLED", True))', calculate)
         classifier = self.helper_functions["classify_ema20_angle_direction"]
         self.assertIn('return "BULLISH"', classifier)
         self.assertIn('return "BEARISH"', classifier)
@@ -221,13 +225,15 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertNotIn("BOS", session_branch)
         self.assertNotIn("CHoCH", session_branch)
 
-    def test_five_minute_bos_is_not_an_ema_direction_confirmation(self):
+    def test_bos_choch_owns_direction_and_ema_is_the_entry_confirmation(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("_evaluate_5m_swing_bos(", calculate)
-        self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', calculate)
-        master = self.functions["master_quant_engine"]
-        self.assertIn('result["BOS_FINAL_DIRECTION_ENABLED"] = False', master)
-        self.assertIn("allow_structural_direction=False", self.source)
+        self.assertIn("_risk_primary_direction = direction", calculate)
+        self.assertIn('"BOS_CHOCH_5M_ALGORITHM_ENABLED": True', self.source)
+        self.assertIn("allow_structural_direction=_bos_choch_algorithm_enabled", self.source)
+        self.assertIn('quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)', self.source)
+        self.assertIn('get("BOS_EMA_ENTRY_ALLOWED", False)', self.functions["execute_decision"])
+        self.assertIn("BOS_CHOCH_5M_PRIORITY_LATCH", self.helper_source)
 
     def test_existing_execution_and_risk_protections_remain(self):
         execute = self.functions["execute_decision"]
