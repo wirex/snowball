@@ -22737,7 +22737,7 @@ def data_thread():
                                 _gainz_event.get("event_type") or "BOS/CHoCH"
                             ).upper().strip()
                             _bos_event_price_display = (
-                                f"\${_gainz_price:,.4f}" if mode == "USA"
+                                f"${_gainz_price:,.4f}" if mode == "USA"
                                 else f"{_gainz_price:,.2f}원"
                             )
                             log_to_file(
