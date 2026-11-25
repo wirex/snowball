@@ -891,6 +891,8 @@ class SOXLAccumulationWatcher:
                 "higher_closes": two_higher_closes,
                 "structure_break": first_breakout,
                 "volatility_ok": not risk_shock,
+                "macro_credit_ok": not bool(macro.get("credit_stress")),
+                "entry_risk_ok": not entry_risk_block,
             },
             "buy2_confirmation": {
                 "above_ema20": above_ema20_three_days,
@@ -932,6 +934,9 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         (
             f"• 변동성 상태: {'과열 — 신규 분할진입 보류' if result.get('risk_shock') else '신규 진입 허용 범위'} "
             f"| ATR 상대비={float(result.get('atr_ratio') or 0):.2f}x"
+        ),
+        (
+            f"• 신규진입 리스크 게이트: {'차단 — 변동성 또는 신용스프레드 위험' if result.get('entry_risk_block') else '통과'}"
         ),
         (
             f"• 관심 가격대: USD {float(result.get('watch_zone_low') or 0):,.2f}"
@@ -1046,7 +1051,9 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     if macro.get("credit_stress"):
         lines.append("⚠️ [거시 위험 차단] 금리 하락과 별개로 하이일드 신용스프레드가 급확대되어 BUY1/2/3 신규 단계 진행을 보류합니다.")
 
-    if stage == 1:
+    if result.get("entry_risk_block"):
+        lines.append("• 판정: 신규 분할매수 보류. 기존 단계 확인과 관찰은 유지하지만 변동성/신용위험 해소 전에는 다음 단계로 진행하지 않습니다.")
+    elif stage == 1:
         lines.append("• 판정: 급락·과매도 관심 구간. 아직 매수 신호가 아니며 저점 이탈 중인지 관찰합니다.")
     elif stage == 2:
         lines.append(
