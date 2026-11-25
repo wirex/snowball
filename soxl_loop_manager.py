@@ -19,6 +19,9 @@ STAGE_KEYS = {
     3: ("BUY2", "SOXL_LOOP_BUY2_PCT"),
     4: ("BUY3", "SOXL_LOOP_BUY3_PCT"),
 }
+DEFAULT_TP_TARGETS_PCT = (8.0, 11.5, 15.0, 18.5, 22.0)
+DEFAULT_TP_SELL_PCTS = (20.0, 20.0, 20.0, 20.0, 20.0)
+EXIT_EPSILON = 1e-9
 
 
 def _positive(value: Any, default: float = 0.0) -> float:
@@ -123,10 +126,15 @@ def create_cycle_state(
         "qty": 0,
         "avg_price": 0.0,
         "exit_reference_qty": 0,
+        "exit_sold_qty": 0,
+        "exit_sell_pcts": [],
+        "exit_tp_targets_pct": [],
         "exit_started": False,
         "tp1_done": False,
         "tp2_done": False,
         "tp3_done": False,
+        "tp4_done": False,
+        "tp5_done": False,
         "realized_pnl_krw": 0.0,
         "last_order_status": "",
         "last_order_ts": 0.0,
@@ -186,14 +194,49 @@ def apply_buy_fill(
     return state
 
 
+def _cumulative_sell_target_qty(reference_qty: int, sell_pcts: tuple[float, ...], stage_index: int) -> int:
+    cumulative_pct = sum(sell_pcts[:stage_index])
+    return min(reference_qty, int(math.ceil(reference_qty * cumulative_pct / 100.0 - EXIT_EPSILON)))
+
+
+def _validated_exit_plan(tp_targets: tuple[float, ...], sell_pcts: tuple[float, ...]) -> bool:
+    if len(tp_targets) != 5 or len(sell_pcts) != 5:
+        return False
+    if any(not math.isfinite(v) or v < 0.1 or v > 100.0 for v in tp_targets):
+        return False
+    if any(tp_targets[i] >= tp_targets[i + 1] for i in range(4)):
+        return False
+    if any(not math.isfinite(v) or v < 0.1 or v > 100.0 for v in sell_pcts):
+        return False
+    return abs(sum(sell_pcts) - 100.0) <= 0.01
+
+
+def _sync_exit_stage_flags(state: Dict[str, Any]) -> None:
+    reference_qty = int(_positive(state.get("exit_reference_qty")))
+    if reference_qty <= 0:
+        return
+    try:
+        sell_pcts = tuple(float(v) for v in state.get("exit_sell_pcts"))
+    except (TypeError, ValueError, OverflowError):
+        sell_pcts = DEFAULT_TP_SELL_PCTS
+    if not _validated_exit_plan(DEFAULT_TP_TARGETS_PCT, sell_pcts):
+        sell_pcts = DEFAULT_TP_SELL_PCTS
+    sold_qty = _positive(state.get("exit_sold_qty"))
+    for stage in range(1, 6):
+        target = _cumulative_sell_target_qty(reference_qty, sell_pcts, stage)
+        state[f"tp{stage}_done"] = sold_qty + EXIT_EPSILON >= target
+
+
 def apply_sell_fill(
     state: Dict[str, Any],
     filled_qty: float,
     fill_price: float,
     fx_krw_per_usd: float,
+    staged: bool = False,
 ) -> Dict[str, Any]:
-    """Account for a confirmed partial/full sale using the loop's weighted cost."""
-    qty = min(_positive(filled_qty), _positive(state.get("qty")))
+    """Account for confirmed sale fills; staged TP fills advance only by actual shares sold."""
+    old_qty = _positive(state.get("qty"))
+    qty = min(_positive(filled_qty), old_qty)
     price = _positive(fill_price)
     avg = _positive(state.get("avg_price"))
     fx = _positive(fx_krw_per_usd)
@@ -203,9 +246,18 @@ def apply_sell_fill(
         _positive(state.get("realized_pnl_krw"))
         + (price - avg) * qty * fx
     )
-    state["qty"] = max(0.0, _positive(state.get("qty")) - qty)
+    state["qty"] = max(0.0, old_qty - qty)
     if state["qty"] <= 1e-8:
         state["qty"] = 0
+    if staged:
+        reference_qty = int(_positive(state.get("exit_reference_qty")))
+        if reference_qty > 0:
+            if state.get("exit_sold_qty") is None:
+                state["exit_sold_qty"] = max(0.0, reference_qty - old_qty)
+            state["exit_sold_qty"] = min(
+                float(reference_qty), _positive(state.get("exit_sold_qty")) + qty
+            )
+            _sync_exit_stage_flags(state)
     return state
 
 
@@ -216,11 +268,18 @@ def next_exit_action(
     fx_krw_per_usd: float,
     max_cycle_loss_pct: float = 2.0,
     tp1_pct: float = 8.0,
-    tp2_pct: float = 15.0,
-    tp3_pct: float = 22.0,
+    tp2_pct: float = 11.5,
+    tp3_pct: float = 15.0,
+    tp4_pct: float = 18.5,
+    tp5_pct: float = 22.0,
+    tp1_sell_pct: float = 20.0,
+    tp2_sell_pct: float = 20.0,
+    tp3_sell_pct: float = 20.0,
+    tp4_sell_pct: float = 20.0,
+    tp5_sell_pct: float = 20.0,
     structure_invalidated: bool = False,
 ) -> Optional[Dict[str, Any]]:
-    """Return one sequential exit action; caller executes and confirms its fill."""
+    """Return one sequential TP1..TP5 exit action; caller confirms every fill."""
     qty = _positive(state.get("qty"))
     avg = _positive(state.get("avg_price"))
     price = _positive(current_price)
@@ -237,73 +296,85 @@ def next_exit_action(
     loss_limit_krw = equity * _positive(max_cycle_loss_pct, 2.0) / 100.0
     return_pct = (price / avg - 1.0) * 100.0
 
+    # Emergency exits remain prior to the staged take-profit ladder.
     if cycle_pnl <= -loss_limit_krw:
-        return {
-            "action": "MAX_CYCLE_LOSS",
-            "qty": int(math.ceil(qty)),
-            "return_pct": return_pct,
-            "cycle_pnl_krw": cycle_pnl,
-            "loss_limit_krw": loss_limit_krw,
-        }
+        return {"action": "MAX_CYCLE_LOSS", "qty": int(math.ceil(qty)),
+                "return_pct": return_pct, "cycle_pnl_krw": cycle_pnl,
+                "loss_limit_krw": loss_limit_krw}
     if structure_invalidated:
-        return {
-            "action": "STRUCTURE_INVALIDATED",
-            "qty": int(math.ceil(qty)),
-            "return_pct": return_pct,
-            "cycle_pnl_krw": cycle_pnl,
-        }
+        return {"action": "STRUCTURE_INVALIDATED", "qty": int(math.ceil(qty)),
+                "return_pct": return_pct, "cycle_pnl_krw": cycle_pnl}
     if direction in ("BULLISH", "BEARISH") and direction != held_direction:
-        return {
-            "action": "DIRECTION_REVERSED",
-            "qty": int(math.ceil(qty)),
-            "return_pct": return_pct,
-            "cycle_pnl_krw": cycle_pnl,
-        }
+        return {"action": "DIRECTION_REVERSED", "qty": int(math.ceil(qty)),
+                "return_pct": return_pct, "cycle_pnl_krw": cycle_pnl}
+
+    configured_targets = (float(tp1_pct), float(tp2_pct), float(tp3_pct), float(tp4_pct), float(tp5_pct))
+    configured_sell_pcts = (
+        float(tp1_sell_pct), float(tp2_sell_pct), float(tp3_sell_pct),
+        float(tp4_sell_pct), float(tp5_sell_pct),
+    )
+    if not _validated_exit_plan(configured_targets, configured_sell_pcts):
+        return None
 
     reference_qty = int(_positive(state.get("exit_reference_qty")))
-    if not state.get("tp1_done") and return_pct >= _positive(tp1_pct, 8.0):
-        if reference_qty <= 0:
-            reference_qty = int(math.ceil(qty))
-            state["exit_reference_qty"] = reference_qty
-        state["exit_started"] = True
+    if reference_qty <= 0:
+        if return_pct + EXIT_EPSILON < configured_targets[0]:
+            return None
+        reference_qty = int(math.ceil(qty))
+        state["exit_reference_qty"] = reference_qty
+        state["exit_sold_qty"] = 0.0
+        state["exit_sell_pcts"] = list(configured_sell_pcts)
+        state["exit_tp_targets_pct"] = list(configured_targets)
+    else:
+        # Existing cycles retain their TP plan even if SETTING changes.
+        try:
+            latched_sell_pcts = tuple(float(v) for v in state.get("exit_sell_pcts"))
+        except (TypeError, ValueError, OverflowError):
+            latched_sell_pcts = configured_sell_pcts
+        try:
+            latched_targets = tuple(float(v) for v in state.get("exit_tp_targets_pct"))
+        except (TypeError, ValueError, OverflowError):
+            latched_targets = configured_targets
+        if not _validated_exit_plan(latched_targets, latched_sell_pcts):
+            latched_targets, latched_sell_pcts = configured_targets, configured_sell_pcts
+            state["exit_tp_targets_pct"] = list(latched_targets)
+            state["exit_sell_pcts"] = list(latched_sell_pcts)
+        configured_targets, configured_sell_pcts = latched_targets, latched_sell_pcts
+        if state.get("exit_sold_qty") is None:
+            # One-time migration for cycles saved by the former 3-stage engine.
+            state["exit_sold_qty"] = max(0.0, reference_qty - qty)
+    state["exit_started"] = True
+
+    sold_qty = _positive(state.get("exit_sold_qty"))
+    _sync_exit_stage_flags(state)
+    completed = [stage for stage in range(1, 6) if state.get(f"tp{stage}_done")]
+    last_completed = max(completed, default=0)
+
+    if last_completed:
+        floor_pct = 0.2 if last_completed == 1 else configured_targets[last_completed - 2]
+        if return_pct <= floor_pct + EXIT_EPSILON:
+            protect_action = "PROTECT_BREAK_EVEN" if last_completed == 1 else f"PROTECT_TP{last_completed - 1}"
+            return {"action": protect_action, "qty": int(math.ceil(qty)),
+                    "return_pct": return_pct, "cycle_pnl_krw": cycle_pnl}
+
+    for stage in range(1, 6):
+        target_sold_qty = _cumulative_sell_target_qty(reference_qty, configured_sell_pcts, stage)
+        state[f"tp{stage}_done"] = sold_qty + EXIT_EPSILON >= target_sold_qty
+        if state[f"tp{stage}_done"]:
+            continue
+        if return_pct + EXIT_EPSILON < configured_targets[stage - 1]:
+            return None
+        request_qty = min(
+            int(math.ceil(qty)),
+            max(0, target_sold_qty - int(math.floor(sold_qty + EXIT_EPSILON))),
+        )
+        if request_qty <= 0:
+            continue
         return {
-            "action": "TP1",
-            "qty": min(int(math.ceil(qty)), max(1, reference_qty // 3)),
-            "return_pct": return_pct,
-            "cycle_pnl_krw": cycle_pnl,
+            "action": f"TP{stage}", "qty": request_qty,
+            "return_pct": return_pct, "cycle_pnl_krw": cycle_pnl,
+            "target_pct": configured_targets[stage - 1],
+            "sell_pct": configured_sell_pcts[stage - 1],
+            "reference_qty": reference_qty, "cumulative_target_qty": target_sold_qty,
         }
-
-    if state.get("tp1_done") and not state.get("tp2_done"):
-        # After TP1, protect the remaining position around break-even.
-        if price <= avg * 1.002:
-            return {
-                "action": "PROTECT_BREAK_EVEN",
-                "qty": int(math.ceil(qty)),
-                "return_pct": return_pct,
-                "cycle_pnl_krw": cycle_pnl,
-            }
-        if return_pct >= _positive(tp2_pct, 15.0):
-            return {
-                "action": "TP2",
-                "qty": min(int(math.ceil(qty)), max(1, reference_qty // 3)),
-                "return_pct": return_pct,
-                "cycle_pnl_krw": cycle_pnl,
-            }
-
-    if state.get("tp2_done") and not state.get("tp3_done"):
-        # After TP2, protect at least the first target's gross return.
-        if price <= avg * (1.0 + _positive(tp1_pct, 8.0) / 100.0):
-            return {
-                "action": "PROTECT_FIRST_TARGET",
-                "qty": int(math.ceil(qty)),
-                "return_pct": return_pct,
-                "cycle_pnl_krw": cycle_pnl,
-            }
-        if return_pct >= _positive(tp3_pct, 22.0):
-            return {
-                "action": "TP3",
-                "qty": int(math.ceil(qty)),
-                "return_pct": return_pct,
-                "cycle_pnl_krw": cycle_pnl,
-            }
     return None
