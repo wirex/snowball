@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.25.08
-# 11.25.08: Add daily PHLX ^SOX index trend points and require SOX+SOXX for the final accumulation tranche.
+# 11.25.08: Add anchored SOXL downside stress scenarios and capitulation / selling-pressure easing alerts.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
