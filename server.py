@@ -9636,7 +9636,12 @@ def _calculate_session_ema_direction(
     bos_df: pd.DataFrame = None,
     bos_source_symbol: str = None,
 ) -> dict:
-    """Use 5m EMA20 for final trend direction and 1m EMA20 only for entry timing."""
+    """Provide the 5m EMA20 fallback direction and the independent 1m EMA20 entry context.
+
+    Once a completed BOS/CHoCH direction is latched by the outer direction engine,
+    that structural direction overrides this EMA fallback. The 1m EMA remains the
+    entry-alignment and persistence check; it cannot flip the structural latch.
+    """
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
@@ -9649,8 +9654,8 @@ def _calculate_session_ema_direction(
     if session == "PRE":
         session = "PREMARKET"
 
-    # 5m EMA20 is the only published direction/ETF-selection authority.
-    # 1m EMA20 is calculated separately from completed source minutes and can only gate entries.
+    # 5m EMA20 is the fallback direction until the completed 5m BOS/CHoCH latch is established.
+    # After the latch, BOS/CHoCH owns final direction; 1m EMA20 only confirms new entries.
     session_specs = {
         ("KOR", "REGULAR"): (20, 5),
         ("USA", "REGULAR"): (20, 5),
