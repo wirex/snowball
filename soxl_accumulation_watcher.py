@@ -921,7 +921,7 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     lines = [
         f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
         f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
-        "• 점수 의미: SOXL 기술상태 + PHLX SOX 지수 + SOXX ETF + 계절성을 합산한 참고 지표 (매수 확률 아님)",
+        "• 점수 의미: SOXL 기술상태 + PHLX SOX/SOXX + 미국 금리·신용스프레드 + 계절성을 합산한 참고 지표 (매수 확률 아님)",
         (
             f"• 52주 고점 대비: {float(result.get('drawdown_pct') or 0):+.1f}% "
             f"| 52주 저점 대비: {float(result.get('distance_from_52w_low_pct') or 0):+.1f}%"
@@ -1028,16 +1028,19 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         lines.append(
             f"• 미국 10년물 명목금리(DGS10): {float(nominal.get('latest') or 0):.2f}% "
             f"| 5일 {float(nominal.get('delta_5d') or 0):+.2f}%p "
+            f"| 기준 {nominal.get('date') or '-'} "
             f"| {'정점 후보' if macro.get('nominal_peak_candidate') else '정점 미확인'}"
         )
         lines.append(
             f"• 미국 10년물 실질금리(TIPS): {float(real.get('latest') or 0):.2f}% "
             f"| 5일 {float(real.get('delta_5d') or 0):+.2f}%p "
+            f"| 기준 {real.get('date') or '-'} "
             f"| {'정점 후보' if macro.get('real_peak_candidate') else '정점 미확인'}"
         )
         lines.append(
             f"• 하이일드 신용스프레드(OAS): {float(credit.get('latest') or 0):.2f}% "
             f"| 5일 {float(credit.get('delta_5d') or 0):+.2f}%p "
+            f"| 기준 {credit.get('date') or '-'} "
             f"| {'신용위험 확대 — 신규 진입 차단' if macro.get('credit_stress') else '급격한 신용위험 확대 없음'}"
         )
         lines.append(
