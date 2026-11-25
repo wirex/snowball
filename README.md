@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.07
+## Current production direction engine — 11.25.08
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -55,6 +55,16 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - Scores accumulation, direction-unknown absorption, and distribution candidates using tick-rule volume, price stability/range, and directional coverage. Requires three consecutive checks and applies a five-minute same-event cooldown.
 - Price upticks/downticks are only a snapshot-based estimate. Unchanged-price volume remains unclassified; this is not proof of institutional activity, aggressor-side trades, or Level-2 order-book imbalance.
 - Alerts are observation-only; they do not change EMA20/QUANT direction, entry gating, positions, or orders. The 0–100 score is a heuristic score, not a probability.
+
+## SOXL downside scenario and sell-pressure watch — 11.25.08
+
+- The separate daily SOXL accumulation observer stores the SOXL close on the first WATCH bar as its scenario reference price.
+- Downside stress boundaries are calculated from that reference: 90% (second-stage drawdown), 75% (severe drawdown), 34% and 24% (extreme-tail stress band). For a $29.50 reference these are approximately $26.55, $22.13, and $10.03–$7.08.
+- These boundaries describe hypothetical downside paths. They are not price forecasts, statistically estimated probabilities, technical support levels, or buy signals. The reference is reset when the watcher returns to WAIT and a new WATCH cycle begins.
+- Capitulation candidates require volume at least 2.0× the prior 20-session median, a daily decline of at least 3%, and a close in the bottom 40% of that session's range.
+- After a capitulation candidate, selling-pressure easing is scored from four observations: no lower low versus the capitulation low, volume cooling to 80% or less of the capitulation volume, a positive close, and rising RSI14. Three of four conditions on two consecutive completed daily bars are required for a confirmed easing alert.
+- Telegram daily reports display the current downside scenario, the next boundary, volume context, and pressure-easing status. All outputs are observation-only; no order is submitted and the main intraday BOS/CHoCH/EMA engine is unchanged.
+- Missing/zero volume data cannot create a capitulation signal. A lack of a detected signal does not mean downside risk is absent.
 
 ## Direction authority and entry confirmation
 
