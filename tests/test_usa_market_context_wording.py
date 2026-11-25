@@ -36,8 +36,11 @@ class TestUsaMarketContextRetired(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.source)
 
-    def test_live_direction_remains_soxl_kis_ema_primary(self):
+    def test_bos_choch_owns_final_direction_and_session_ema_is_fallback(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
+        self.assertIn('"BOS_CHOCH_5M_ALGORITHM_ENABLED": True', self.source)
+        self.assertIn("allow_structural_direction=_bos_choch_algorithm_enabled", self.source)
+        self.assertIn('quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)', self.source)
         self.assertIn("def _calculate_session_ema_direction(", self.source)
         self.assertIn('("KOR", "REGULAR"): (20, 5)', self.source)
         self.assertIn('("USA", "REGULAR"): (20, 5)', self.source)
