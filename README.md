@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.08
+## Current production direction engine — 11.25.09
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -56,7 +56,7 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - Price upticks/downticks are only a snapshot-based estimate. Unchanged-price volume remains unclassified; this is not proof of institutional activity, aggressor-side trades, or Level-2 order-book imbalance.
 - Alerts are observation-only; they do not change EMA20/QUANT direction, entry gating, positions, or orders. The 0–100 score is a heuristic score, not a probability.
 
-## SOXL downside scenario and sell-pressure watch — 11.25.08
+## SOXL downside scenario and sell-pressure watch — 11.25.09
 
 - The separate daily SOXL accumulation observer stores the SOXL close on the first WATCH bar as its scenario reference price.
 - Downside stress boundaries are calculated from that reference: 90% (second-stage drawdown), 75% (severe drawdown), 34% and 24% (extreme-tail stress band). For a $29.50 reference these are approximately $26.55, $22.13, and $10.03–$7.08.
@@ -65,6 +65,15 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - After a capitulation candidate, selling-pressure easing is scored from four observations: no lower low versus the capitulation low, volume cooling to 80% or less of the capitulation volume, a positive close, and rising RSI14. Three of four conditions on two consecutive completed daily bars are required for a confirmed easing alert.
 - Telegram daily reports display the current downside scenario, the next boundary, volume context, and pressure-easing status. All outputs are observation-only; no order is submitted and the main intraday BOS/CHoCH/EMA engine is unchanged.
 - Missing/zero volume data cannot create a capitulation signal. A lack of a detected signal does not mean downside risk is absent.
+
+## SOXL macro confirmation — 11.25.09
+
+- Fetch daily observations from public FRED CSV for `DGS10` (10-year nominal Treasury yield), `DFII10` (10-year TIPS real yield), and `BAMLH0A0HYM2` (ICE BofA US High Yield Option-Adjusted Spread). No FRED API key is required for the graph CSV endpoint.
+- A 10-year rate-peak candidate requires both nominal and real yields to be at least 10 basis points below their recent 20-observation highs and each to have declined at least 5 basis points over five observations. It is confirmed when each five-observation decline reaches 10 basis points.
+- Macro scoring: nominal-yield easing +2 / rise -2; real-yield easing +2 / rise -2; high-yield spread tightening +2, moderate widening -2, or sharp widening -4. This is a directional context score, not a probability.
+- Credit stress takes priority over falling yields. New BUY1/BUY2/BUY3 stage advances are blocked when the high-yield OAS widens at least 35 basis points over five observations, widens at least 60 basis points over 20 observations, or reaches 5.00%.
+- Missing FRED series are reported as unavailable and contribute no macro score. The existing SOXL technical stages remain in observation mode; macro data never selects a trading direction or sends an order.
+- Telegram displays each series' latest observation date, current value, five-observation change, rate-peak status, macro score, and credit-risk gate.
 
 ## Direction authority and entry confirmation
 
@@ -182,7 +191,7 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
-## Independent SOXL daily accumulation watcher — 11.25.08
+## Independent SOXL daily accumulation watcher — 11.25.09
 
 The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
 
@@ -212,7 +221,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.25.08** — confirmed in `VERSION = "11.25.08"` in `server.py`.
+**11.25.09** — confirmed in `VERSION = "11.25.09"` in `server.py`.
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
