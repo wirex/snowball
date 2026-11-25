@@ -182,7 +182,7 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
-## Independent SOXL daily accumulation watcher — 11.25.07
+## Independent SOXL daily accumulation watcher — 11.25.08
 
 The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
 
