@@ -46,6 +46,17 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         helper = (ROOT / "snowball_gainz_context.py").read_text(encoding="utf-8")
         self.assertIn("last_direction_notice_record=None", helper)
 
+    def test_loop_telegram_status_reports_position_pnl_and_next_tranche(self):
+        self.assertIn('SOXL_LOOP_TELEGRAM_STATUS_INTERVAL_SEC = 1800', self.server)
+        self.assertIn('def _soxl_loop_send_status', self.server)
+        self.assertIn('def _soxl_loop_notify_cycle_status', self.server)
+        self.assertIn('def _soxl_loop_notify_wait_status', self.server)
+        self.assertIn('• 평가 수익률:', self.server)
+        self.assertIn('• 미실현 손익:', self.server)
+        self.assertIn('• 사이클 합산 손익:', self.server)
+        self.assertIn('• 다음 분할매수:', self.server)
+        self.assertIn('current_price=price, fx_krw_per_usd=fx', self.server)
+
     def test_loop_config_logs_effective_values_and_setting_sources(self):
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True', self.server)
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources', self.server)
