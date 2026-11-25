@@ -537,7 +537,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.02"
+VERSION = "11.26.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -838,6 +838,10 @@ ACCUMULATION_ENGINE = AccumulationEngine()
 # 11.25.05: Independent daily SOXL swing/seasonality observer; no order access.
 SOXL_ACCUMULATION_WATCHER = SOXLAccumulationWatcher()
 MAX_BUFFER_LEN = 180
+
+# 11.26.03: Automatic execution is reserved for SOXL_LOOP only.
+# General strategies remain available for signal analysis, but cannot submit auto orders.
+SOXL_LOOP_ONLY_MODE = True
 
 # 라이브 설정 (구글 시트에서 동기화)
 LIVE_CONFIG = {
@@ -3436,6 +3440,13 @@ def record_kor_observation_virtual_signal(
     when Entry Filter allows, re-invest the entire virtual equity in the new ETF.
     Fractional units are used only for normalized paper calculations.
     """
+    if SOXL_LOOP_ONLY_MODE:
+        log_event_keepalive(
+            "LOOP_ONLY_SUPPRESS_KOR_OBS_VIRTUAL",
+            "🔐 [LOOP ONLY] 일반 KOR 알고리즘 관망모드 가상매매 차단 — SOXL_LOOP만 거래 담당",
+            interval_sec=1800,
+        )
+        return False
     direction = str(direction or "").upper().strip()
     if direction not in ("BULLISH", "BEARISH") or not isinstance(prices, dict):
         return False
@@ -3713,6 +3724,13 @@ def record_usa_observation_virtual_signal(
     decisions do not add to it. Reversals close the old ETF first, then open the
     opposite ETF only if entry filters and USA risk gates permit it.
     """
+    if SOXL_LOOP_ONLY_MODE:
+        log_event_keepalive(
+            "LOOP_ONLY_SUPPRESS_USA_OBS_VIRTUAL",
+            "🔐 [LOOP ONLY] 일반 USA 알고리즘 관망모드 가상매매 차단 — SOXL_LOOP만 거래 담당",
+            interval_sec=1800,
+        )
+        return False
     direction = str(direction or "").upper().strip()
     if direction not in ("BULLISH", "BEARISH"):
         return False
@@ -14660,7 +14678,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False):
+def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_soxl_loop=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -14698,6 +14716,29 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
+        return False
+
+    # 11.26.03: In LOOP-only mode, no legacy strategy/stop/close automation may
+    # submit orders. Explicit Telegram manual orders remain available; the
+    # dedicated SOXL_LOOP thread is the sole automatic order owner.
+    if SOXL_LOOP_ONLY_MODE and not is_manual and not is_soxl_loop:
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": ticker,
+            "side": side,
+            "requested_qty": float(qty),
+            "filled_qty": 0.0,
+            "avg_fill_price": 0.0,
+            "order_no": "",
+            "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "LOOP_ONLY_MODE",
+        }
+        log_event_keepalive(
+            f"LOOP_ONLY_LEGACY_ORDER_BLOCK_{mode}_{ticker}_{side}",
+            f"🔐 [LOOP ONLY] 일반 자동주문 차단: {ticker} {side} "
+            "| SOXL_LOOP 전용 자동매매 정책 적용",
+            interval_sec=300,
+        )
         return False
 
     # 10.13.06: 개장 워밍업 구간은 계산 전용. 수동/자동 모두 실제 주문 전송을 막는다.
@@ -26971,6 +27012,7 @@ def soxl_loop_trading_thread():
                                     ok = execute_order(
                                         ticker, "SELL", request_qty, order_price=float(bid),
                                         is_manual=False, mode="USA", single_attempt=True,
+                                        is_soxl_loop=True,
                                     )
                                     order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
                                     fill_qty = float(order_result.get("filled_qty", 0) or 0)
@@ -27053,6 +27095,7 @@ def soxl_loop_trading_thread():
                                     ok = execute_order(
                                         ticker, "BUY", order_qty, order_price=float(ask),
                                         is_manual=False, mode="USA", single_attempt=True,
+                                        is_soxl_loop=True,
                                     )
                                     order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
                                     fill_qty = float(order_result.get("filled_qty", 0) or 0)
@@ -27471,6 +27514,10 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
         "KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established."
+    )
+    log_to_file(
+        "🔐 [TRADING POLICY] LOOP ONLY — 일반 알고리즘 자동주문/관망모드 가상매매 차단 "
+        "| SOXL_LOOP만 자동 주문 담당 | 텔레그램 수동 주문은 별도 허용"
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)

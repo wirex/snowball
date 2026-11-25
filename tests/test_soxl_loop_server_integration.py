@@ -35,6 +35,27 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("SOXL_LOOP_OWNS_USA_ORDERS", self.server)
         self.assertIn("soxl_loop_trading_thread", self.server)
 
+    def test_loop_only_policy_blocks_legacy_auto_orders_and_virtual_buys(self):
+        self.assertIn("SOXL_LOOP_ONLY_MODE = True", self.server)
+        self.assertIn("is_soxl_loop=False", self.server)
+        execute_start = self.server.index("def execute_order(")
+        execute_end = self.server.index("\ndef ", execute_start + 5)
+        execute_block = self.server[execute_start:execute_end]
+        self.assertIn("if SOXL_LOOP_ONLY_MODE and not is_manual and not is_soxl_loop:", execute_block)
+        self.assertIn("LOOP_ONLY_MODE", execute_block)
+
+        loop_start = self.server.index("def soxl_loop_trading_thread(")
+        loop_end = self.server.index("\ndef ", loop_start + 5)
+        loop_block = self.server[loop_start:loop_end]
+        self.assertEqual(loop_block.count("is_soxl_loop=True"), 2)
+
+        kor_virtual_start = self.server.index("def record_kor_observation_virtual_signal(")
+        kor_virtual_end = self.server.index("\ndef ", kor_virtual_start + 5)
+        self.assertIn("if SOXL_LOOP_ONLY_MODE:", self.server[kor_virtual_start:kor_virtual_end])
+        usa_virtual_start = self.server.index("def record_usa_observation_virtual_signal(")
+        usa_virtual_end = self.server.index("\ndef ", usa_virtual_start + 5)
+        self.assertIn("if SOXL_LOOP_ONLY_MODE:", self.server[usa_virtual_start:usa_virtual_end])
+
     def test_both_daily_watchers_are_directional(self):
         self.assertIn('target_direction="BULLISH"', self.server)
         self.assertIn('target_direction="BEARISH"', self.server)

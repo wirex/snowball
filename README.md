@@ -266,3 +266,13 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - Suppress duplicate reports for the same daily bar. Stage changes and invalidations remain independently notifiable.
 - Retry the daily report after a Telegram delivery failure without losing the daily notification latch.
 - SOXL accumulation alerts remain observation-only; no order is submitted.
+
+
+## LOOP-only automatic execution — 11.26.03
+
+- `SOXL_LOOP_ONLY_MODE = True` reserves automatic order execution exclusively for the SOXL_LOOP thread.
+- Legacy KOR/USA strategy orders (automatic BUY and SELL), automatic stop-loss orders, and automatic market-close orders are blocked at the shared order executor. Signal calculation and Telegram signal reporting remain available.
+- Legacy KOR/USA observation-mode virtual BUY/SELL simulations are suppressed so they cannot be mistaken for LOOP activity.
+- Telegram manual orders remain available and are not part of the LOOP-only automatic policy.
+- PAPER mode continues to simulate LOOP fills. LIVE LOOP orders still require `SOXL_LOOP_ENABLED=TRUE`, `SOXL_LOOP_PAPER_MODE=FALSE`, and the existing AUTO-on/regular-session/order-safety gates.
+- Because legacy automatic stop/close orders are blocked, positions not owned by an active LOOP cycle are not automatically managed by the legacy strategy. Review any existing SOXL/SOXS holdings before enabling LIVE mode.
