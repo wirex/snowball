@@ -182,7 +182,7 @@ def _monthly_seasonality(monthly_bars: Sequence[dict]) -> Tuple[dict, List[dict]
 def _sector_confirmation(soxx_bars: Sequence[dict]) -> dict:
     bars = normalize_bars(soxx_bars)
     if len(bars) < 25:
-        return {"ready": False, "ok": False, "reason": "SOXX 일봉 데이터 부족"}
+        return {"ready": False, "ok": False, "score": 0, "reason": "SOXX 일봉 데이터 부족"}
     closes = [bar["close"] for bar in bars]
     ema20 = _ema(closes, 20)
     latest = len(bars) - 1
@@ -195,15 +195,86 @@ def _sector_confirmation(soxx_bars: Sequence[dict]) -> dict:
     positive_3d = closes[-1] > closes[-4]
     above_ema = current_ema is not None and closes[-1] > current_ema
     ok = bool(slope_up and positive_3d and above_ema)
+    score = 2 * sum((bool(above_ema), bool(slope_up), bool(positive_3d)))
     return {
         "ready": True,
         "ok": ok,
+        "score": int(score),
         "close": closes[-1],
         "ema20": current_ema,
         "slope_up": bool(slope_up),
         "positive_3d": bool(positive_3d),
         "above_ema20": bool(above_ema),
         "reason": "SOXX 추세 확인" if ok else "SOXX 상위 추세 확인 대기",
+    }
+
+
+def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
+    """Score the actual PHLX Semiconductor Index (^SOX), not its ETF proxy."""
+    bars = normalize_bars(sox_bars)
+    if len(bars) < 25:
+        return {
+            "ready": False,
+            "ok": False,
+            "direction": "DATA_WAIT",
+            "score": 0,
+            "reason": f"PHLX SOX 일봉 데이터 부족 ({len(bars)}/25)",
+        }
+
+    closes = [bar["close"] for bar in bars]
+    ema20 = _ema(closes, 20)
+    latest = len(bars) - 1
+    current_ema = ema20[latest]
+    prior_ema = ema20[latest - 5]
+    if current_ema is None or prior_ema is None or current_ema <= 0 or prior_ema <= 0:
+        return {
+            "ready": False,
+            "ok": False,
+            "direction": "DATA_WAIT",
+            "score": 0,
+            "reason": "PHLX SOX EMA20 계산 대기",
+        }
+
+    close = float(closes[-1])
+    above_ema20 = close > float(current_ema)
+    below_ema20 = close < float(current_ema)
+    ema20_rising = float(current_ema) > float(prior_ema)
+    ema20_falling = float(current_ema) < float(prior_ema)
+    change_3d_pct = (close / float(closes[-4]) - 1.0) * 100.0 if closes[-4] > 0 else 0.0
+    positive_3d = change_3d_pct > 0.0
+    negative_3d = change_3d_pct < 0.0
+
+    # Each bullish confirmation contributes +4; each opposing condition contributes -2.
+    # PHLX SOX is weighted at +/-12/-6 and is the primary sector-index input.
+    points = (
+        (4 if above_ema20 else -2 if below_ema20 else 0)
+        + (4 if ema20_rising else -2 if ema20_falling else 0)
+        + (4 if positive_3d else -2 if negative_3d else 0)
+    )
+    bullish = bool(above_ema20 and ema20_rising and positive_3d)
+    bearish = bool(below_ema20 and ema20_falling and negative_3d)
+    direction = "BULLISH" if bullish else "BEARISH" if bearish else "NEUTRAL"
+    latest_bar = bars[-1]["date"]
+    daily_change_pct = (
+        (close / float(closes[-2]) - 1.0) * 100.0 if closes[-2] > 0 else 0.0
+    )
+    return {
+        "ready": True,
+        "ok": bullish,
+        "direction": direction,
+        "score": int(points),
+        "close": close,
+        "ema20": float(current_ema),
+        "ema20_rising": bool(ema20_rising),
+        "above_ema20": bool(above_ema20),
+        "change_1d_pct": float(daily_change_pct),
+        "change_3d_pct": float(change_3d_pct),
+        "bar_date": latest_bar,
+        "reason": (
+            "PHLX SOX 상승 추세 확인" if bullish
+            else "PHLX SOX 하락 추세 확인" if bearish
+            else "PHLX SOX 방향 혼조 — 추가 확인 필요"
+        ),
     }
 
 
@@ -226,6 +297,7 @@ class SOXLAccumulationWatcher:
         soxx_daily_bars: Iterable[dict] = (),
         monthly_bars: Iterable[dict] = (),
         previous_state: Optional[dict] = None,
+        sox_daily_bars: Iterable[dict] = (),
     ) -> dict:
         bars = normalize_bars(daily_bars)
         if len(bars) < self.MIN_DAILY_BARS:
@@ -310,6 +382,7 @@ class SOXLAccumulationWatcher:
         )
         above_sma50 = close > sma50
         sector = _sector_confirmation(soxx_daily_bars)
+        sox = _sox_index_confirmation(sox_daily_bars)
         risk_shock = bool(
             atr_ratio >= self.MAX_ATR_RATIO_FOR_NEW_STAGE
             or one_day_return <= self.MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT
@@ -385,6 +458,8 @@ class SOXLAccumulationWatcher:
             and sma50_slope_up
             and sector["ready"]
             and sector["ok"]
+            and sox["ready"]
+            and sox["ok"]
         )
         if buy3_condition and not risk_shock:
             stage = 4
@@ -424,17 +499,19 @@ class SOXLAccumulationWatcher:
                 reverse=True,
             )
 
-        score = 0
-        score += 25 if drawdown_pct <= -50 else 18 if drawdown_pct <= -35 else 12 if drawdown_pct <= -25 else 0
-        score += 15 if rsi <= 30 else 10 if rsi <= 38 else 5 if rsi <= 45 else 0
-        score += 10 if rsi_rising_two_days and no_fresh_low_two_days else 0
-        score += 10 if two_higher_closes and first_breakout else 0
-        score += 10 if ema20_slope_up else 0
-        score += 10 if above_ema20_three_days else 0
-        score += 10 if above_sma50 and sma50_slope_up else 0
-        score += 5 if sector["ok"] else 0
-        score += seasonality_bias
-        score = max(0, min(100, score))
+        score_components = {
+            "drawdown": 20 if drawdown_pct <= -50 else 15 if drawdown_pct <= -35 else 10 if drawdown_pct <= -25 else 0,
+            "rsi_oversold": 15 if rsi <= 30 else 10 if rsi <= 38 else 5 if rsi <= 45 else 0,
+            "rsi_recovery": 10 if rsi_rising_two_days and no_fresh_low_two_days else 0,
+            "price_structure": 10 if two_higher_closes and first_breakout else 0,
+            "ema20_slope": 8 if ema20_slope_up else 0,
+            "ema20_reclaim": 8 if above_ema20_three_days else 0,
+            "sma50_reclaim": 8 if above_sma50 and sma50_slope_up else 0,
+            "sox_index": int(sox.get("score") or 0) if sox.get("ready") else 0,
+            "soxx_confirmation": int(sector.get("score") or 0) if sector.get("ready") else 0,
+            "seasonality": int(seasonality_bias),
+        }
+        score = max(0, min(100, sum(score_components.values())))
 
         return {
             "ready": True,
@@ -444,6 +521,8 @@ class SOXLAccumulationWatcher:
             "stage": stage,
             "status": STAGE_NAMES[stage],
             "score": score,
+            "score_components": score_components,
+            "score_complete": bool(sox.get("ready") and sector.get("ready")),
             "close": close,
             "high_252": high_252,
             "low_252": low_252,
@@ -464,6 +543,7 @@ class SOXLAccumulationWatcher:
             "buy3_trigger_price": buy3_price,
             "risk_shock": risk_shock,
             "sector": sector,
+            "sox": sox,
             "seasonality_current": current_season,
             "seasonality_bias": seasonality_bias,
             "seasonality_samples": len(normalize_bars(monthly_bars)),
@@ -484,6 +564,7 @@ class SOXLAccumulationWatcher:
                 "above_sma50": above_sma50,
                 "sma50_slope_up": sma50_slope_up,
                 "soxx_confirmed": bool(sector["ready"] and sector["ok"]),
+                "sox_confirmed": bool(sox["ready"] and sox["ok"]),
             },
             "state": state,
         }
@@ -501,7 +582,7 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     lines = [
         f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
         f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
-        "• 점수 의미: 하락폭·RSI 회복·가격구조·이평선·SOXX·계절성을 합산한 참고 지표 (매수 확률 아님)",
+        "• 점수 의미: SOXL 기술상태 + PHLX SOX 지수 + SOXX ETF + 계절성을 합산한 참고 지표 (매수 확률 아님)",
         (
             f"• 52주 고점 대비: {float(result.get('drawdown_pct') or 0):+.1f}% "
             f"| 52주 저점 대비: {float(result.get('distance_from_52w_low_pct') or 0):+.1f}%"
@@ -541,16 +622,31 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     elif stage == 4:
         lines.append(
             f"• 판정: 3차 분할매수 검토 신호 ({allocations[4]}% of planned SOXL budget). "
-            "SMA50 회복·상승 + SOXX 상위 추세 확인"
+            "SMA50 회복·상승 + PHLX SOX 지수 + SOXX ETF 동반 추세 확인"
         )
     else:
         lines.append("• 판정: 신규 분할매수 조건 미충족. 현금 대기.")
 
+    sox = result.get("sox") or {}
+    if sox.get("ready"):
+        lines.append(
+            f"• 필라델피아 반도체 지수(SOX): {sox.get('direction')} "
+            f"| 종가 {float(sox.get('close') or 0):,.2f} "
+            f"| EMA20 {'상승' if sox.get('ema20_rising') else '하락/정체'} "
+            f"| 3일 {float(sox.get('change_3d_pct') or 0):+.2f}% "
+            f"| 점수 {int(sox.get('score') or 0):+d}/12"
+        )
+    else:
+        lines.append(
+            "• 필라델피아 반도체 지수(SOX): 데이터 미확인 — 지수 점수 미반영, BUY3 확인 대기"
+        )
+
     sector = result.get("sector") or {}
     if sector.get("ready"):
         lines.append(
-            f"• SOXX 확인: {'상승 추세 확인' if sector.get('ok') else '아직 확인 안 됨'} "
-            f"| 종가 USD {float(sector.get('close') or 0):,.2f}"
+            f"• SOXX ETF 확인: {'상승 추세 확인' if sector.get('ok') else '상승 추세 미확인'} "
+            f"| 종가 USD {float(sector.get('close') or 0):,.2f} "
+            f"| 추세 점수 {int(sector.get('score') or 0)}/6"
         )
     season = result.get("seasonality_current") or {}
     if season and int(season.get("samples") or 0) >= 5:
