@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.06
+## Current production direction engine — 11.25.07
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -172,16 +172,19 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
-## Independent SOXL daily accumulation watcher — 11.25.06
+## Independent SOXL daily accumulation watcher — 11.25.07
 
 The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
 
-- **Data:** KIS overseas daily-price history for SOXL and SOXX, plus SOXL monthly bars for seasonality. The watcher uses split-adjusted prices and evaluates only after the US regular and extended sessions have ended (KST 10:30 or later), at most once for each New York calendar date.
-- **Warm-up:** At least 220 completed SOXL daily bars are required; SOXX needs at least 25 daily bars. Monthly seasonality is used only when there are at least five observations for a calendar month. Missing monthly history never blocks the technical signal.
+- **Data:** KIS split-adjusted daily history for SOXL and SOXX, Yahoo Finance daily OHLC history for the actual PHLX Semiconductor Index (`^SOX`), and KIS SOXL monthly bars for seasonality. The report runs after the U.S. regular and extended sessions have ended (KST 10:30 or later), at most once for each New York calendar date.
+- **Warm-up:** At least 220 completed SOXL daily bars and 25 daily bars each for SOXX and PHLX SOX are required for a complete score. Missing SOX data does not suppress the daily report; its 12-point component is shown as unavailable and BUY3 remains blocked until the index confirms.
+- **100-point accumulation score:** Drawdown 20, RSI oversold 15, RSI recovery/low stabilization 10, price structure 10, EMA20 slope 8, EMA20 reclaim 8, SMA50 reclaim 8, PHLX SOX index trend -6 to +12, SOXX ETF trend 0 to +6, and monthly seasonality -3 to +3. The final score is clipped to 0–100; it is a weighted reference score, not a purchase probability.
+- **PHLX SOX index score:** +4 each when the index is above EMA20, EMA20 is rising versus five sessions earlier, and three-session momentum is positive. Each opposite condition contributes -2. All three bullish conditions are required for SOX confirmation.
+- **SOXX confirmation:** +2 each for trading above EMA20, a rising EMA20, and positive three-session momentum. It remains a separate ETF cross-check, not a substitute for the SOX index.
 - **WATCH / no buy:** Enter the watch state when the 252-session high drawdown reaches 25% or more, or when RSI14 is deeply oversold while the drawdown is at least 15%. This state is an observation alert, not a buy signal.
 - **BUY1 / 25% of the planned SOXL accumulation budget:** Requires at least a 25% drawdown, RSI14 recovering for two sessions, no fresh low over the recent two-session checks, two higher closes, and a close above the previous three-session high. A volatility shock blocks this tranche.
 - **BUY2 / 35%:** Requires three completed daily closes above EMA20 and a rising EMA20 slope. A volatility shock blocks the tranche.
-- **BUY3 / 40%:** Requires a close above a rising SMA50 and SOXX confirmation (SOXX above a rising EMA20 with positive three-session momentum). A volatility shock blocks the tranche.
+- **BUY3 / 40%:** Requires a close above a rising SMA50 and simultaneous bullish confirmation from both PHLX SOX and SOXX. A volatility shock blocks the tranche.
 - **Volatility guard:** A daily ATR% ratio of 1.85 or higher versus its recent median, or a single-session SOXL loss of 15% or more, blocks new stage confirmations until conditions cool.
 - **Displayed prices:** The alert shows a dynamic watch band around the recent 20-session low, the prior three-session high for BUY1, EMA20 for BUY2, and SMA50 for BUY3. These are condition levels, not guaranteed fills or fixed price predictions.
 - **Seasonality:** Monthly returns are calculated from KIS SOXL monthly bars. Median return and positive-month frequency are ranked over the next 12 calendar months; the current month receives only a small informational score. Seasonal ranking never triggers a buy by itself.
@@ -199,10 +202,10 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.25.06** — confirmed in `VERSION = "11.25.06"` in `server.py`.
+**11.25.07** — confirmed in `VERSION = "11.25.07"` in `server.py`.
 
 
-## SOXL daily accumulation score alerts — 11.25.06
+## SOXL daily accumulation score alerts — 11.25.07
 
 - Send one Telegram report for every newly completed US trading-day SOXL bar, including `WAIT`; the report always displays the 0–100 accumulation-attractiveness score.
 - The score is a weighted reference indicator built from drawdown, RSI recovery, price structure, moving averages, SOXX confirmation, and seasonality. It is not a probability and never triggers an order by itself.
