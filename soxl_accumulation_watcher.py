@@ -801,6 +801,13 @@ def format_soxl_accumulation_alert(result: dict) -> str:
             f"• 관심 가격대: USD {float(result.get('watch_zone_low') or 0):,.2f}"
             f" ~ {float(result.get('watch_zone_high') or 0):,.2f}"
         ),
+        (
+            f"• 1차 확인 가격: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
+            f"| 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
+            f"| 3차 SMA50: USD {float(result.get('buy3_trigger_price') or 0):,.2f}"
+        ),
+    ]
+
     downside = result.get("downside_scenario") or {}
     if downside.get("ready"):
         next_trigger = downside.get("next_trigger_price")
@@ -841,12 +848,6 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     elif pressure.get("status") == "SELL_PRESSURE_ACTIVE":
         lines.append("• 매도 압력 판정: 최근 투매 신호 이후 완화 조건이 충분하지 않습니다.")
 
-        (
-            f"• 1차 확인 가격: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
-            f"| 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
-            f"| 3차 SMA50: USD {float(result.get('buy3_trigger_price') or 0):,.2f}"
-        ),
-    ]
     lines.append(
         "• 점수 내역: "
         f"하락폭 {int(components.get('drawdown') or 0)}/20 | "
@@ -928,4 +929,4 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         lines.append("⚠️ 기존 반등 구조 무효화: 기준 저점 - 1.25 ATR 재이탈. 이전 분할 단계는 취소하고 다시 관찰합니다.")
 
     lines.append("• 주문 상태: 자동매수 없음 — 알림 전용 알고리즘")
-    return "\n".join(lines)
+    return "\\n".join(lines)
