@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.25.14
+# 11.25.14: Deduplicate USA PREMARKET first-direction release using successful startup Direction notice.
 # Version: 11.25.13
 # 11.25.13: Log effective SOXL LOOP settings with their SETTING-sheet/default source at startup and after sync.
 # Version: 11.25.12
@@ -532,7 +534,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.13"
+VERSION = "11.25.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -24061,6 +24063,13 @@ def data_thread():
             _usa_premarket_last_record = (
                 (LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD") or {}).get("USA") or {}
             )
+            # A successful startup [시작 방향] notice also publishes today's direction.
+            # Use it with the [매매] record so the previous-session bypass runs only once.
+            _usa_direction_notice_map = LIVE_CONFIG.get("_LAST_DIRECTION_STATUS_NOTICE") or {}
+            _usa_premarket_notice_record = (
+                (_usa_direction_notice_map.get("USA") or {})
+                if isinstance(_usa_direction_notice_map, dict) else {}
+            )
             usa_premarket_first_signal_release = bool(
                 mode == "USA"
                 and should_release_first_session_direction(
@@ -24068,6 +24077,7 @@ def data_thread():
                     usa_session_now,
                     new_signal,
                     _usa_premarket_last_record,
+                    _usa_premarket_notice_record,
                 )
             )
             if usa_premarket_first_signal_release:
