@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.05
-# 11.25.05: Add independent daily SOXL staged-accumulation watch with KIS history, seasonal statistics, and alert-only stages.
+# Version: 11.25.06
+# 11.25.06: Send a scored SOXL accumulation report on every completed US trading day, including WAIT.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.05"
+VERSION = "11.25.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -25619,9 +25619,7 @@ def soxl_accumulation_watcher_thread():
                     )
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
-                        runtime["last_checked_ny_date"] = now_ny.strftime("%Y%m%d")
                         runtime["last_data_bar_date"] = str(result.get("bar_date") or "")
-                        runtime["retry_after_ts"] = 0.0
                         _dca_log = (
                             f"🧭 [SOXL DCA WATCH] {result.get('status')} "
                             f"| close=USD {float(result.get('close') or 0):,.2f} "
@@ -25636,14 +25634,27 @@ def soxl_accumulation_watcher_thread():
                             _dca_log,
                             interval_sec=60,
                         )
+                        _alert_sent = True
                         if bool(result.get("notify")):
                             message = format_soxl_accumulation_alert(result)
-                            send_telegram_message(message)
+                            _alert_sent = bool(send_telegram_message(message))
                             log_to_file(
-                                "📨 [SOXL DCA TELEGRAM] 알림 전송 요청 "
+                                f"{'✅' if _alert_sent else '⚠️'} [SOXL DCA TELEGRAM] "
+                                f"{'일일 보고 발송 성공' if _alert_sent else '일일 보고 발송 실패 — 재시도 예약'} "
                                 f"| status={result.get('status')} "
+                                f"| score={int(result.get('score') or 0)}/100 "
                                 f"| bar={result.get('bar_date')}"
                             )
+
+                        if _alert_sent:
+                            runtime["last_checked_ny_date"] = now_ny.strftime("%Y%m%d")
+                            runtime["retry_after_ts"] = 0.0
+                        else:
+                            # Keep the old alert-date latch so the same daily report is retried.
+                            _retry_state = dict(LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE") or {})
+                            _retry_state["last_alert_date"] = str(previous_state.get("last_alert_date") or "")
+                            LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = _retry_state
+                            runtime["retry_after_ts"] = time.time() + 600.0
                         save_engine_state()
                     else:
                         runtime["retry_after_ts"] = time.time() + 1800.0
