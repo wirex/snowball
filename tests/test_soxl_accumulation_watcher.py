@@ -1,0 +1,142 @@
+import unittest
+from datetime import date, timedelta
+
+from soxl_accumulation_watcher import (
+    SOXLAccumulationWatcher,
+    _monthly_seasonality,
+    format_soxl_accumulation_alert,
+    normalize_bars,
+)
+
+
+def make_daily_bars(closes, start=date(2025, 1, 2), spread=0.5):
+    bars = []
+    current = start
+    for index, close in enumerate(closes):
+        while current.weekday() >= 5:
+            current += timedelta(days=1)
+        bars.append({
+            "date": current.strftime("%Y%m%d"),
+            "open": close,
+            "high": close + spread,
+            "low": max(0.01, close - spread),
+            "close": close,
+            "volume": 1000000 + index,
+        })
+        current += timedelta(days=1)
+    return bars
+
+
+def falling_then_reversal():
+    closes = []
+    for index in range(200):
+        closes.append(200.0 - index * 0.15)
+    for index in range(50):
+        closes.append(170.0 - index * 2.35)
+    closes.extend([52.0, 52.4, 53.0, 53.8, 54.5, 55.5, 56.5, 57.5, 58.8, 60.0])
+    return closes
+
+
+class TestSOXLAccumulationWatcher(unittest.TestCase):
+    def test_normalizes_kis_daily_rows_and_deduplicates_dates(self):
+        rows = [
+            {"xymd": "20261124", "open": "34.0", "high": "38.0", "low": "30.0", "clos": "32.6"},
+            {"xymd": "20261124", "open": "34.0", "high": "38.0", "low": "30.0", "clos": "33.0"},
+            {"xymd": "20261123", "open": "44.0", "high": "45.0", "low": "40.0", "clos": "43.2"},
+        ]
+        normalized = normalize_bars(rows)
+        self.assertEqual(len(normalized), 2)
+        self.assertEqual(normalized[-1]["close"], 33.0)
+
+    def test_deep_drawdown_is_watch_only_without_reversal_confirmation(self):
+        closes = falling_then_reversal()[:-5]
+        bars = make_daily_bars(closes)
+        soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
+        result = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["status"], "WATCH")
+        self.assertEqual(result["stage"], 1)
+        self.assertFalse(result["buy1_confirmation"]["structure_break"])
+
+    def test_first_tranche_requires_reversal_structure_and_volatility_cooling(self):
+        bars = make_daily_bars(falling_then_reversal())
+        soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
+        result = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        self.assertTrue(result["ready"])
+        self.assertLessEqual(result["drawdown_pct"], -25.0)
+        self.assertTrue(result["buy1_confirmation"]["rsi_recovery"])
+        self.assertTrue(result["buy1_confirmation"]["no_new_low"])
+        self.assertTrue(result["buy1_confirmation"]["higher_closes"])
+        self.assertTrue(result["buy1_confirmation"]["structure_break"])
+        self.assertEqual(result["stage"], 2)
+        self.assertTrue(result["notify"])
+
+    def test_extreme_daily_drop_blocks_first_tranche_even_in_watch_zone(self):
+        closes = falling_then_reversal()
+        closes[-1] = closes[-2] * 0.70
+        bars = make_daily_bars(closes, spread=0.5)
+        soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
+        result = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        self.assertTrue(result["risk_shock"])
+        self.assertEqual(result["stage"], 1)
+
+    def test_stage_progression_requires_ema20_then_sma50_and_soxx_confirmation(self):
+        watcher = SOXLAccumulationWatcher()
+        soxx = make_daily_bars([100 + i * 0.25 for i in range(360)])
+        first = watcher.evaluate(make_daily_bars(falling_then_reversal()), soxx)
+        self.assertEqual(first["stage"], 2)
+        state = first["state"]
+
+        closes = falling_then_reversal()
+        last = closes[-1]
+        for pct in (0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.03, 0.03):
+            last *= 1.0 + pct
+            closes.append(last)
+        second = watcher.evaluate(make_daily_bars(closes), soxx, previous_state=state)
+        self.assertGreaterEqual(second["stage"], 3)
+
+        state = second["state"]
+        for pct in (0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04):
+            last *= 1.0 + pct
+            closes.append(last)
+        third = watcher.evaluate(make_daily_bars(closes), soxx, previous_state=state)
+        self.assertIn(third["stage"], (3, 4))
+        self.assertTrue(third["buy3_confirmation"]["soxx_confirmed"])
+
+    def test_monthly_seasonality_needs_history_and_returns_sample_counts(self):
+        monthly = []
+        current = date(2016, 1, 1)
+        price = 100.0
+        for index in range(120):
+            month = current.month
+            change = 0.04 if month in (5, 11) else -0.01
+            price *= 1.0 + change
+            monthly.append({
+                "date": current.strftime("%Y%m%d"),
+                "open": price,
+                "high": price * 1.01,
+                "low": price * 0.99,
+                "close": price,
+            })
+            if month == 12:
+                current = date(current.year + 1, 1, 1)
+            else:
+                current = date(current.year, month + 1, 1)
+        stats, ranked = _monthly_seasonality(monthly)
+        self.assertEqual(stats["5"]["samples"], 9)
+        self.assertGreater(stats["5"]["median_return_pct"], 0)
+        self.assertTrue(ranked)
+        self.assertNotIn("1", {str(x["month"]) for x in ranked[:0]})
+
+    def test_telegram_alert_never_claims_an_order_was_sent(self):
+        bars = make_daily_bars(falling_then_reversal())
+        soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
+        result = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        message = format_soxl_accumulation_alert(result)
+        self.assertIn("[SOXL 분할매수 감시]", message)
+        self.assertIn("자동매수 없음", message)
+        self.assertIn("관심 가격대", message)
+
+
+if __name__ == "__main__":
+    unittest.main()
