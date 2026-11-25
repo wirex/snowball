@@ -70,6 +70,7 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 
 - Fetch daily observations from public FRED CSV for `DGS10` (10-year nominal Treasury yield), `DFII10` (10-year TIPS real yield), and `BAMLH0A0HYM2` (ICE BofA US High Yield Option-Adjusted Spread). No FRED API key is required for the graph CSV endpoint.
 - A 10-year rate-peak candidate requires both nominal and real yields to be at least 10 basis points below their recent 20-observation highs and each to have declined at least 5 basis points over five observations. It is confirmed when each five-observation decline reaches 10 basis points.
+- Each series needs at least 21 valid daily observations before the 20-observation peak comparison is ready. Insufficient history does not create a rate-peak signal.
 - Macro scoring: nominal-yield easing +2 / rise -2; real-yield easing +2 / rise -2; high-yield spread tightening +2, moderate widening -2, or sharp widening -4. This is a directional context score, not a probability.
 - Credit stress takes priority over falling yields. New BUY1/BUY2/BUY3 stage advances are blocked when the high-yield OAS widens at least 35 basis points over five observations, widens at least 60 basis points over 20 observations, or reaches 5.00%.
 - Missing FRED series are reported as unavailable and contribute no macro score. The existing SOXL technical stages remain in observation mode; macro data never selects a trading direction or sends an order.
