@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.15
+# Version: 11.26.01
+# 11.26.01: Deduplicate unchanged TRADING STATUS logs; throttle repeated RAPID MOVE ENTRY BLOCK logs to 180 seconds.
 # 11.25.15: Add deduplicated SOXL LOOP Telegram live-position, next-tranche, wait-state and periodic status reports.
 # 11.25.14: Deduplicate USA PREMARKET first-direction release using successful startup Direction notice.
 # Version: 11.25.13
@@ -535,7 +536,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.15"
+VERSION = "11.26.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -612,6 +613,7 @@ TRADING_STATUS = {
     "last_update": 0.0,
 }
 LAST_TRADING_STATUS_LOG_TS = 0.0
+LAST_TRADING_STATUS_LOG_SIGNATURE = None
 TRADING_STATUS_LOG_INTERVAL_SEC = 30.0
 
 # 10.05.03: 실제 KOR SWITCH 이후 사후 성과 관측 상태.
@@ -2801,8 +2803,8 @@ def _clear_directional_display_memory(mode):
 
 
 def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
-    """현재 자동매매 단계를 한 줄로 기록. 상태 변경은 즉시, 반복 상태는 30초 간격."""
-    global LAST_TRADING_STATUS_LOG_TS
+    """상태 변경은 즉시 기록하고, 동일 상태의 반복 로그는 30초 간격으로 제한."""
+    global LAST_TRADING_STATUS_LOG_TS, LAST_TRADING_STATUS_LOG_SIGNATURE
     try:
         mode = str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper()
         direction = str(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL").upper()
@@ -2818,12 +2820,9 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
             TRADING_STATUS["attempt"] = int(attempt)
         if filled_qty is not None:
             TRADING_STATUS["filled_qty"] = float(filled_qty or 0)
-        TRADING_STATUS["last_update"] = time.time()
 
         now = time.time()
-        if not force and now - float(LAST_TRADING_STATUS_LOG_TS or 0) < TRADING_STATUS_LOG_INTERVAL_SEC:
-            return
-
+        TRADING_STATUS["last_update"] = now
         auto = "OFF(관망)" if is_observation_mode() else "ON"
         session = _get_trading_session_label(mode)
         directional_target = _remember_last_directional_target(mode, direction)
@@ -2836,12 +2835,24 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
         stage = TRADING_STATUS.get("state") or "WAIT"
         attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
         filled = float(TRADING_STATUS.get("filled_qty") or 0)
+        status_signature = (
+            mode, session, direction, target, stage, attempt_text, filled, auto
+        )
+        same_status = status_signature == LAST_TRADING_STATUS_LOG_SIGNATURE
+        if (
+            not force
+            and same_status
+            and now - float(LAST_TRADING_STATUS_LOG_TS or 0) < TRADING_STATUS_LOG_INTERVAL_SEC
+        ):
+            return
+
         log_to_file(
             f"📌 [TRADING STATUS] {mode} | {session} | {direction} | "
             f"목표={target} | 단계={stage}{attempt_text} | "
             f"체결누적={filled:g}주 | 자동매매={auto}"
         )
         LAST_TRADING_STATUS_LOG_TS = now
+        LAST_TRADING_STATUS_LOG_SIGNATURE = status_signature
     except Exception as e:
         log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
@@ -13409,7 +13420,7 @@ def execute_decision(
             f"| {str(_rapid_state.get('reason') or '급변 안정화 대기')} "
             f"| 안정 완료봉={int(_rapid_state.get('stable', 0) or 0)} "
             "| 보유 포지션 청산·손절 감시는 계속 허용",
-            interval_sec=30,
+            interval_sec=180.0,
         )
     # 10.13.09: 파라미터와 quant_result가 다를 때도 WAIT를 놓치지 않도록
     # 두 값 중 하나라도 False이면 신규진입 차단으로 취급한다.
@@ -13669,7 +13680,7 @@ def execute_decision(
                 f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
                 f"• 자동 매도/매수는 실행되지 않습니다."
             )
-        update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
+        update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=False)
         return True
 
     # 10.13.09: KOR/USA 모두 Entry Filter WAIT이면 실제 신규진입을 차단한다.
