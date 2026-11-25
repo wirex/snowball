@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.03
+## Current production direction engine — 11.25.04
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -12,13 +12,13 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
-| KOR | Regular | EMA20 · 5 minutes | EMA20 · 1 minute |
-| USA | Regular | EMA20 · 5 minutes | EMA20 · 1 minute |
-| USA | After-market | EMA20 · 5 minutes | EMA20 · 1 minute |
-| USA | DAY market | EMA20 · 5 minutes | EMA20 · 1 minute |
-| USA | Premarket | EMA20 · 5 minutes | EMA20 · 1 minute |
+| KOR | Regular | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| USA | Regular | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| USA | After-market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| USA | DAY market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 
-The 5-minute trend EMA is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
 ## 5m trend / 1m entry alignment — 11.24.02
 
@@ -56,23 +56,22 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - Price upticks/downticks are only a snapshot-based estimate. Unchanged-price volume remains unclassified; this is not proof of institutional activity, aggressor-side trades, or Level-2 order-book imbalance.
 - Alerts are observation-only; they do not change EMA20/QUANT direction, entry gating, positions, or orders. The 0–100 score is a heuristic score, not a probability.
 
-## 5-minute trend direction rule
+## Direction authority and entry confirmation
 
-- **BULLISH:** 5-minute EMA20 angle is strictly greater than +2.5°.
-- **BEARISH:** 5-minute EMA20 angle is strictly less than -2.5°.
-- **NEUTRAL:** 5-minute angle is from -2.5° through +2.5°, including both boundaries, or the required completed 5-minute history is not ready.
+- **Final direction:** Once a completed 5-minute BOS/CHoCH passes the break-quality checks and is latched, that structural direction alone selects the target ETF. A later EMA angle, EMA cross, or 1-minute reversal watch cannot flip it.
+- **Fallback direction:** Before the first BOS/CHoCH latch exists, the completed 5-minute EMA20 session direction remains the fallback. Its adaptive angle threshold starts at 2.5° and is bounded between 1.5° and 4.5° while ATR context is available.
+- **New-entry confirmation:** With BOS authority active, the completed 1-minute EMA20 must point in the same direction, clear its adaptive angle threshold, and pass the completed-close/structure-persistence checks. A reversal watch blocks new entries but does not change the latched BOS direction.
+- **Order meaning:** A 5-minute BOS/CHoCH event is a structure/direction event, not an order or fill. The [BOS EMA ENTRY CHECK] log reports whether the 1-minute gate is ready; order submission and verified fills are reported separately.
 
-A confirmed 5-minute BOS/CHoCH direction is written to `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and `SIGNAL`, and chooses SOXL/SOXS (or the corresponding KOR ETF). The EMA20 session direction is used only until the structural algorithm has a confirmed direction; it cannot override an active BOS/CHoCH direction.
+A confirmed 5-minute BOS/CHoCH direction is written to TREND_DIRECTION, FINAL_SIGNAL_DIRECTION, and SIGNAL, and chooses SOXL/SOXS (or the corresponding KOR ETF). EMA20 is only the fallback until the structural latch is first established; after that it cannot override the BOS/CHoCH direction.
 
-The 5-minute trend angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 5-minute candles earlier:
+When the 5-minute EMA20 is used as the fallback, its angle is calculated from the EMA percentage slope between the latest EMA20 and the EMA20 five completed 5-minute candles earlier:
 
-`slope_pct = (latest_EMA / EMA_5_completed_5m_candles_ago - 1) × 100`
+slope_pct = (latest_EMA / EMA_5_completed_5m_candles_ago - 1) × 100
 
-`angle_degrees = atan(slope_pct / 5) × 180 / pi`
+angle_degrees = atan(slope_pct / 5) × 180 / pi
 
-This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The 5-minute angle formula, EMA20 period, five-bar lookback, and +/-2.5-degree thresholds are unchanged. Its slope lookback is fixed at five completed 5-minute candles in every session. The engine needs at least 25 completed 5-minute candles (20 EMA periods + 5 slope-lookback candles) before it can classify direction. For USA REGULAR, same-date PREMARKET candles count toward this history and continue into the live REGULAR calculation.
-
-A directional state change requires **two consecutive, distinct completed 5-minute candles** whose calculated angles both satisfy the same directional threshold. The first qualifying candle creates a pending candidate and keeps the currently published direction; the second consecutive qualifying candle confirms the new direction. Repeated processing of the same candle does not increase the count. A NEUTRAL reading clears a pending candidate immediately; a qualifying candle in the other direction restarts the count at 1/2. Pending 1-minute confirmation state is discarded during the timeframe migration while the last published direction is preserved. The new pending candidate is saved and restored across process restarts, but is not carried across a new market date.
+This is a normalized indicator angle, not the pixel angle seen on a chart. Screen zoom, chart height, and price-axis scaling therefore do not change the calculated value. The five-bar lookback is fixed at five completed 5-minute candles in every session. The engine needs at least 25 completed 5-minute candles (20 EMA periods + 5 slope-lookback candles) before it can classify the fallback direction. For USA REGULAR, same-date PREMARKET candles count toward this history and continue into the live REGULAR calculation.
 
 ## Retained display state
 
@@ -84,7 +83,7 @@ A directional state change requires **two consecutive, distinct completed 5-minu
 
 The only published direction states are **BULLISH**, **BEARISH**, and **NEUTRAL**.
 
-A NEUTRAL result is not BEARISH. It does not select the inverse ETF and does not force-close an existing position. It blocks a new directional entry until the active session EMA leaves the neutral band.
+When the EMA fallback is NEUTRAL and no BOS/CHoCH direction has been latched, the result is not BEARISH: it does not select the inverse ETF or force-close an existing position, and it blocks a new directional entry until the fallback EMA leaves the neutral band.
 
 The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, emergency Hard Stop, order retries, and market-close liquidation remain independent protections.
 
@@ -129,7 +128,7 @@ A whipsaw is counted when the confirmed EMA direction completes a BULLISH → BE
 
 ## Telegram trend-strength titles — 11.24.02
 
-The standard `[매매]` Telegram title adds a display-only strength label from the aligned completed 5-minute EMA20 primary-trend angle: 4° to under 6° = trend strengthening, 6° to under 8° = strong trend, and 8° or more = very strong trend. Bullish and bearish labels are symmetric and include the measured angle. If the 5-minute angle is unavailable, below 4°, or opposite in sign to the published direction, the original title remains. The 1-minute entry angle does not control title strength. These labels do not change direction confirmation, entry permission, risk exits, or order execution; the original `📌 [매매]` prefix is preserved for Google Sheets classification.
+The standard `[매매]` Telegram title may add a display-only strength label from the aligned completed 5-minute EMA20 angle (context only; BOS/CHoCH retains final direction): 4° to under 6° = trend strengthening, 6° to under 8° = strong trend, and 8° or more = very strong trend. Bullish and bearish labels are symmetric and include the measured angle. If the 5-minute angle is unavailable, below 4°, or opposite in sign to the published direction, the original title remains. The 1-minute entry angle does not control title strength. These labels do not change direction confirmation, entry permission, risk exits, or order execution; the original `📌 [매매]` prefix is preserved for Google Sheets classification.
 
 ## FLOW WATCH Telegram signal lights — 11.24.02
 
