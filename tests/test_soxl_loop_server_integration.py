@@ -40,6 +40,12 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn('target_direction="BEARISH"', self.server)
         self.assertIn('ticker = "SOXL" if direction == "BULLISH" else "SOXS"', self.watcher)
 
+    def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
+        self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
+        self.assertIn("_usa_premarket_notice_record", self.server)
+        helper = (ROOT / "snowball_gainz_context.py").read_text(encoding="utf-8")
+        self.assertIn("last_direction_notice_record=None", helper)
+
     def test_loop_config_logs_effective_values_and_setting_sources(self):
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True', self.server)
         self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources', self.server)
