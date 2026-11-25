@@ -26,22 +26,27 @@ def should_release_first_session_direction(
     session: str,
     direction: str,
     last_alert_record,
+    last_direction_notice_record=None,
 ) -> bool:
-    """Allow one first-direction Telegram in a new PREMARKET session.
+    """Allow one first-direction release in a new PREMARKET session.
 
-    The record is updated only after a successful [매매] Telegram send and is
-    persisted with the normal engine-state document.
+    A successful [매매] alert or [시작 방향] notice both count as today's
+    published direction. Both records are persisted with normal engine state.
     """
     session_date = str(session_date or "").strip()
     session = str(session or "").upper().strip()
     direction = str(direction or "").upper().strip()
     if not session_date or session != "PREMARKET" or direction not in ("BULLISH", "BEARISH"):
         return False
-    record = last_alert_record if isinstance(last_alert_record, dict) else {}
-    return not (
-        str(record.get("session_date") or "").strip() == session_date
-        and str(record.get("session") or "").upper().strip() == "PREMARKET"
-    )
+
+    for record in (last_alert_record, last_direction_notice_record):
+        record = record if isinstance(record, dict) else {}
+        if (
+            str(record.get("session_date") or "").strip() == session_date
+            and str(record.get("session") or "").upper().strip() == "PREMARKET"
+        ):
+            return False
+    return True
 
 
 def build_completed_5m_context(
