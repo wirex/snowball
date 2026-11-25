@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.07
-# 11.25.07: Add daily PHLX ^SOX index trend points and require SOX+SOXX for the final accumulation tranche.
+# Version: 11.25.08
+# 11.25.08: Add daily PHLX ^SOX index trend points and require SOX+SOXX for the final accumulation tranche.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.07"
+VERSION = "11.25.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -25567,7 +25567,7 @@ def _fetch_phlx_sox_daily_rows():
         "events": "history",
         "includeAdjustedClose": "true",
     }
-    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.07"}
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.08"}
     try:
         response = requests.get(url, params=params, headers=headers, timeout=15)
         response.raise_for_status()
