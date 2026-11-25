@@ -396,12 +396,12 @@ class SOXLAccumulationWatcher:
                 current_season["median_return_pct"] >= 3.0
                 and current_season["win_rate_pct"] >= 60.0
             ):
-                seasonality_bias = 2
+                seasonality_bias = 3
             elif (
                 current_season["median_return_pct"] <= -3.0
                 and current_season["win_rate_pct"] <= 40.0
             ):
-                seasonality_bias = -2
+                seasonality_bias = -3
             else:
                 seasonality_bias = 0
         else:
@@ -579,6 +579,7 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     price = float(result.get("close") or 0.0)
     status = str(result.get("status") or STAGE_NAMES.get(stage, "WAIT"))
     allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
+    components = result.get("score_components") or {}
     lines = [
         f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
         f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
@@ -606,6 +607,22 @@ def format_soxl_accumulation_alert(result: dict) -> str:
             f"| 3차 SMA50: USD {float(result.get('buy3_trigger_price') or 0):,.2f}"
         ),
     ]
+    lines.append(
+        "• 점수 내역: "
+        f"하락폭 {int(components.get('drawdown') or 0)}/20 | "
+        f"RSI {int(components.get('rsi_oversold') or 0)}/15 | "
+        f"반등 {int(components.get('rsi_recovery') or 0)}/10 | "
+        f"가격구조 {int(components.get('price_structure') or 0)}/10"
+    )
+    lines.append(
+        "• 추세 점수: "
+        f"EMA 기울기 {int(components.get('ema20_slope') or 0)}/8 | "
+        f"EMA 회복 {int(components.get('ema20_reclaim') or 0)}/8 | "
+        f"SMA50 {int(components.get('sma50_reclaim') or 0)}/8 | "
+        f"SOX {int(components.get('sox_index') or 0):+d}/12 | "
+        f"SOXX {int(components.get('soxx_confirmation') or 0)}/6 | "
+        f"계절성 {int(components.get('seasonality') or 0):+d}"
+    )
 
     if stage == 1:
         lines.append("• 판정: 급락·과매도 관심 구간. 아직 매수 신호가 아니며 저점 이탈 중인지 관찰합니다.")
