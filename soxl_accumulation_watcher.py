@@ -278,6 +278,65 @@ def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
     }
 
 
+def _downside_scenario(anchor_price: Any, current_price: Any) -> dict:
+    """Build non-probabilistic downside levels from the first WATCH reference close."""
+    anchor = _number(anchor_price)
+    current = _number(current_price)
+    if anchor is None or current is None or anchor <= 0 or current <= 0:
+        return {"ready": False, "level": 0, "label": "하방 시나리오 기준값 대기"}
+
+    level2 = anchor * 0.90
+    level3 = anchor * 0.75
+    extreme_high = anchor * 0.34
+    extreme_low = anchor * 0.24
+
+    if current > anchor:
+        level = 0
+        label = "WATCH 기준가 회복"
+        next_price = level2
+    elif current <= extreme_low:
+        level = 5
+        label = "초극단 꼬리위험 구간"
+        next_price = None
+    elif current <= extreme_high:
+        level = 4
+        label = "극단적 폭락 위험 구간"
+        next_price = extreme_low
+    elif current <= level3:
+        level = 3
+        label = "심각한 하락 시나리오"
+        next_price = extreme_high
+    elif current <= level2:
+        level = 2
+        label = "2차 하락 시나리오"
+        next_price = level3
+    else:
+        level = 1
+        label = "1차 바닥 후보 감시 구간"
+        next_price = level2
+
+    return {
+        "ready": True,
+        "anchor_price": float(anchor),
+        "current_price": float(current),
+        "level": int(level),
+        "label": label,
+        "level2_price": float(level2),
+        "level3_price": float(level3),
+        "extreme_high_price": float(extreme_high),
+        "extreme_low_price": float(extreme_low),
+        "next_trigger_price": float(next_price) if next_price is not None else None,
+        "next_trigger_drop_pct": (
+            (float(next_price) / float(current) - 1.0) * 100.0
+            if next_price is not None and current > 0 else None
+        ),
+        "interpretation": (
+            "가격 경계는 WATCH 기준가에서 계산한 스트레스 시나리오이며 "
+            "도달 예측이나 지지선·매수 신호가 아닙니다."
+        ),
+    }
+
+
 class SOXLAccumulationWatcher:
     """Daily swing accumulation observer. It has no order or position interface."""
 
@@ -290,6 +349,10 @@ class SOXLAccumulationWatcher:
     MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT = -15.0
     INVALIDATION_ATR_MULTIPLE = 1.25
     ALLOCATION_REFERENCE = {2: 25, 3: 35, 4: 40}
+    CAPITULATION_VOLUME_RATIO = 2.0
+    CAPITULATION_MIN_DROP_PCT = -3.0
+    CAPITULATION_CLOSE_LOCATION_MAX = 0.40
+    CAPITULATION_LOOKBACK_DAYS = 10
 
     def evaluate(
         self,
@@ -358,6 +421,103 @@ class SOXLAccumulationWatcher:
             rsi_prev is not None and rsi_prev2 is not None
             and rsi > rsi_prev > rsi_prev2
         )
+        # Detect a high-volume selloff near the daily low, then watch for pressure to ease.
+        prior_volumes = [
+            float(bar.get("volume") or 0.0)
+            for bar in bars[-21:-1]
+            if float(bar.get("volume") or 0.0) > 0.0
+        ]
+        volume_baseline = float(median(prior_volumes)) if len(prior_volumes) >= 10 else None
+        current_volume = float(latest.get("volume") or 0.0)
+        volume_ratio = (
+            current_volume / volume_baseline
+            if volume_baseline is not None and volume_baseline > 0 and current_volume > 0
+            else None
+        )
+        day_range = max(0.0, float(latest["high"]) - float(latest["low"]))
+        close_location = (
+            (close - float(latest["low"])) / day_range
+            if day_range > 1e-12 else 0.5
+        )
+        close_location = max(0.0, min(1.0, close_location))
+        capitulation_signal = bool(
+            volume_ratio is not None
+            and volume_ratio >= self.CAPITULATION_VOLUME_RATIO
+            and one_day_return <= self.CAPITULATION_MIN_DROP_PCT
+            and close_location <= self.CAPITULATION_CLOSE_LOCATION_MAX
+        )
+        if capitulation_signal:
+            state.update({
+                "capitulation_date": bar_date,
+                "capitulation_low": float(latest["low"]),
+                "capitulation_volume": current_volume,
+                "pressure_easing_streak": 0,
+                "pressure_easing_last_bar_date": bar_date,
+            })
+
+        capitulation_date = str(state.get("capitulation_date") or "")
+        capitulation_index = next(
+            (index for index, bar in enumerate(bars) if bar["date"] == capitulation_date),
+            None,
+        )
+        capitulation_days_ago = (
+            latest_index - capitulation_index if capitulation_index is not None else None
+        )
+        recent_capitulation = bool(
+            capitulation_days_ago is not None
+            and 0 <= capitulation_days_ago <= self.CAPITULATION_LOOKBACK_DAYS
+        )
+        capitulation_low = _number(state.get("capitulation_low"))
+        capitulation_volume = _number(state.get("capitulation_volume"))
+        pressure_flags = {
+            "no_lower_low": bool(
+                recent_capitulation and capitulation_days_ago >= 1
+                and capitulation_low is not None and float(latest["low"]) >= capitulation_low
+            ),
+            "volume_cooling": bool(
+                recent_capitulation and capitulation_days_ago >= 1
+                and capitulation_volume is not None and current_volume > 0
+                and current_volume <= capitulation_volume * 0.80
+            ),
+            "price_recovery": bool(recent_capitulation and capitulation_days_ago >= 1 and close > closes[-2]),
+            "rsi_recovery": bool(recent_capitulation and capitulation_days_ago >= 1 and rsi_prev is not None and rsi > rsi_prev),
+        }
+        pressure_easing_score = sum(1 for flag in pressure_flags.values() if flag)
+        pressure_streak = int(_number(state.get("pressure_easing_streak"), 0.0) or 0)
+        last_pressure_bar = str(state.get("pressure_easing_last_bar_date") or "")
+        if recent_capitulation and not capitulation_signal and last_pressure_bar != bar_date:
+            if pressure_easing_score >= 3:
+                pressure_streak = (
+                    pressure_streak + 1
+                    if last_pressure_bar == bars[-2]["date"] else 1
+                )
+            else:
+                pressure_streak = 0
+            state["pressure_easing_streak"] = pressure_streak
+            state["pressure_easing_last_bar_date"] = bar_date
+        elif not recent_capitulation:
+            pressure_streak = 0
+            state["pressure_easing_streak"] = 0
+
+        pressure_easing_confirmed = bool(
+            recent_capitulation and pressure_easing_score >= 3 and pressure_streak >= 2
+        )
+        if capitulation_signal:
+            pressure_status = "CAPITULATION"
+            pressure_label = "대량 매도·투매 후보 감지"
+        elif pressure_easing_confirmed:
+            pressure_status = "EASING_CONFIRMED"
+            pressure_label = "매도 압력 완화 확인"
+        elif recent_capitulation and pressure_easing_score >= 2:
+            pressure_status = "EASING_WATCH"
+            pressure_label = "매도 압력 완화 조짐"
+        elif recent_capitulation:
+            pressure_status = "SELL_PRESSURE_ACTIVE"
+            pressure_label = "투매 이후 매도 압력 확인 중"
+        else:
+            pressure_status = "NO_RECENT_CAPITULATION"
+            pressure_label = "최근 투매 신호 없음 또는 거래량 데이터 부족"
+
         no_fresh_low_two_days = bool(
             lows[-1] >= min(lows[-3:-1])
             and lows[-2] >= min(lows[-4:-2])
@@ -464,12 +624,50 @@ class SOXLAccumulationWatcher:
         if buy3_condition and not risk_shock:
             stage = 4
 
+        # The first completed bar entering WATCH becomes the reference for a relative
+        # downside stress ladder. These are scenario boundaries, not forecasts or buys.
+        previous_scenario_level = _number(state.get("last_scenario_level"))
+        if stage <= 0:
+            state.pop("scenario_anchor_price", None)
+            state.pop("scenario_anchor_date", None)
+            downside_scenario = {"ready": False, "level": 0, "label": "WATCH 미발동"}
+            scenario_changed = False
+            state.pop("last_scenario_level", None)
+        else:
+            scenario_anchor = _number(state.get("scenario_anchor_price"))
+            if scenario_anchor is None or scenario_anchor <= 0:
+                scenario_anchor = float(close)
+                state["scenario_anchor_price"] = scenario_anchor
+                state["scenario_anchor_date"] = bar_date
+            downside_scenario = _downside_scenario(scenario_anchor, close)
+            scenario_changed = bool(
+                previous_scenario_level is not None
+                and int(previous_scenario_level) != int(downside_scenario.get("level") or 0)
+            )
+            state["last_scenario_level"] = int(downside_scenario.get("level") or 0)
+
+        selling_pressure = {
+            "status": pressure_status,
+            "label": pressure_label,
+            "volume_baseline": volume_baseline,
+            "volume_ratio": volume_ratio,
+            "close_location_pct": close_location * 100.0,
+            "capitulation_detected": capitulation_signal,
+            "capitulation_date": capitulation_date or None,
+            "capitulation_days_ago": capitulation_days_ago,
+            "capitulation_low": capitulation_low,
+            "pressure_easing_score": int(pressure_easing_score),
+            "pressure_easing_flags": pressure_flags,
+            "pressure_easing_streak": int(pressure_streak),
+            "pressure_easing_confirmed": pressure_easing_confirmed,
+        }
+
         stage_changed = stage != int(_number(state.get("stage"), 0.0) or 0)
         last_alert_date = str(state.get("last_alert_date") or "")
         # Send one report for every newly completed SOXL daily bar, including WAIT.
         # Stage changes and invalidations remain immediately notifiable as well.
         daily_report_due = bar_date != last_alert_date
-        notify = bool(stage_changed or invalidated or daily_report_due)
+        notify = bool(stage_changed or invalidated or daily_report_due or scenario_changed)
 
         watch_zone_low = max(low_252, low_20 - 0.25 * atr)
         watch_zone_high = low_20 + 0.50 * atr
@@ -542,6 +740,8 @@ class SOXLAccumulationWatcher:
             "buy2_trigger_price": buy2_price,
             "buy3_trigger_price": buy3_price,
             "risk_shock": risk_shock,
+            "downside_scenario": downside_scenario,
+            "selling_pressure": selling_pressure,
             "sector": sector,
             "sox": sox,
             "seasonality_current": current_season,
@@ -601,6 +801,46 @@ def format_soxl_accumulation_alert(result: dict) -> str:
             f"• 관심 가격대: USD {float(result.get('watch_zone_low') or 0):,.2f}"
             f" ~ {float(result.get('watch_zone_high') or 0):,.2f}"
         ),
+    downside = result.get("downside_scenario") or {}
+    if downside.get("ready"):
+        next_trigger = downside.get("next_trigger_price")
+        next_text = (
+            f"다음 경계 USD {float(next_trigger):,.2f}"
+            if next_trigger is not None else "다음 사전 설정 경계 없음"
+        )
+        lines.append(
+            f"• 하방 시나리오: {downside.get('label')} "
+            f"| WATCH 기준가 USD {float(downside.get('anchor_price') or 0):,.2f} "
+            f"| 현재 {int(downside.get('level') or 0)}단계"
+        )
+        lines.append(
+            f"• 추가 하락 경계: 2차 USD {float(downside.get('level2_price') or 0):,.2f} "
+            f"| 3차 USD {float(downside.get('level3_price') or 0):,.2f} "
+            f"| 극단 구간 USD {float(downside.get('extreme_low_price') or 0):,.2f}"
+            f"~{float(downside.get('extreme_high_price') or 0):,.2f}"
+        )
+        lines.append(f"• 다음 시나리오 경계: {next_text}")
+        lines.append("• 주의: 하방 가격은 기준가 대비 스트레스 시나리오이며 예측·지지선·매수 신호가 아닙니다.")
+    else:
+        lines.append("• 하방 시나리오: WATCH 기준가 설정 대기")
+
+    pressure = result.get("selling_pressure") or {}
+    volume_ratio = pressure.get("volume_ratio")
+    volume_text = f"{float(volume_ratio):.2f}배" if volume_ratio is not None else "거래량 기준 데이터 부족"
+    lines.append(
+        f"• 매도 압력 감시: {pressure.get('label') or '데이터 대기'} "
+        f"| 거래량 평상시 대비 {volume_text} "
+        f"| 투매 후 완화 확인 {int(pressure.get('pressure_easing_streak') or 0)}회 연속"
+    )
+    if pressure.get("capitulation_detected"):
+        lines.append("• 매도 압력 판정: 거래량 급증 + 큰 폭 하락 + 종가가 당일 저가권 — 투매 후보이며 바닥 확정은 아닙니다.")
+    elif pressure.get("pressure_easing_confirmed"):
+        lines.append("• 매도 압력 판정: 저점 방어 + 거래량 감소 + 가격/RSI 회복 조건이 2거래일 확인되었습니다.")
+    elif pressure.get("status") == "EASING_WATCH":
+        lines.append("• 매도 압력 판정: 일부 완화 조짐. 확인 신호가 더 필요합니다.")
+    elif pressure.get("status") == "SELL_PRESSURE_ACTIVE":
+        lines.append("• 매도 압력 판정: 최근 투매 신호 이후 완화 조건이 충분하지 않습니다.")
+
         (
             f"• 1차 확인 가격: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
             f"| 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
