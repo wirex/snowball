@@ -41,10 +41,10 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.25.02")
+        self.assertEqual(version, "11.25.03")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current production direction engine — 11.25.02", readme)
+        self.assertIn("Current production direction engine — 11.25.03", readme)
         self.assertIn(version, readme)
         self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
@@ -59,7 +59,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn("if _quant_should_log:", data_thread)
         self.assertIn('"SWING_BOS_5M_NEW_EVENT"', data_thread)
 
-    def test_session_specific_ema_is_the_only_direction_authority(self):
+    def test_session_ema_is_fallback_until_a_bos_latch_exists(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("def _calculate_session_ema_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
@@ -86,6 +86,8 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('grouped["count"].eq(interval_minutes)', calculate)
         self.assertIn("span=ema_period", calculate)
         self.assertIn("ema_pct_slope_angle_degrees(", calculate)
+        self.assertIn("calculate_atr_percentage_context(", calculate)
+        self.assertIn("calculate_adaptive_ema_angle_threshold(", calculate)
         self.assertIn("classify_ema20_angle_direction(", calculate)
         self.assertIn("Keep archived prior dates of this same session as EMA warm-up data.", calculate)
         self.assertIn('normalized_sessions.isin(normalized_aliases)', calculate)
@@ -97,7 +99,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
     def test_one_active_session_ema_angle_alone_selects_direction(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("classify_ema20_angle_direction(", calculate)
-        self.assertIn("threshold_degrees=2.5", calculate)
+        self.assertIn("threshold_degrees=trend_angle_threshold_degrees", calculate)
         self.assertIn('"TREND_DIRECTION": published_direction', calculate)
         self.assertIn('"FINAL_SIGNAL_DIRECTION": published_direction', calculate)
         self.assertIn('"SIGNAL": published_direction', calculate)
@@ -131,7 +133,8 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('allow_structural_direction=_bos_choch_algorithm_enabled', self.source)
         self.assertIn('quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)', self.source)
         self.assertIn('"BOS_CHOCH_5M" if _bos_final_authority_enabled else', self.source)
-        self.assertIn('not bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False))', self.functions["execute_decision"])
+        self.assertIn('quant_result.get("BOS_EMA_ENTRY_ALLOWED", False)', self.functions["execute_decision"])
+        self.assertIn('quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False', self.source)
         self.assertIn("bos_exit_only", self.helper_functions["resolve_ema_primary_bos_actions"])
 
     def test_main_loop_cannot_replace_neutral_with_previous_direction(self):

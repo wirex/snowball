@@ -26,7 +26,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.functions = _tree_functions(cls.source)
         cls.helper_functions = _tree_functions(cls.helper_source)
 
-    def test_session_specific_ema_is_the_only_direction_authority(self):
+    def test_session_ema_is_fallback_until_a_bos_latch_exists(self):
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("def _calculate_session_ema_direction(", self.source)
         self.assertNotIn("def _calculate_ema520_cross_1m(", self.source)
@@ -65,17 +65,19 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("not exit_only", execute)
 
 
-    def test_new_entries_require_1m_ema_direction_to_align_with_5m_primary(self):
+    def test_bos_direction_requires_1m_ema_entry_alignment_without_5m_ema_veto(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("resolve_ema_published_direction(", calculate)
         self.assertIn("classify_ema_direction_alignment", self.source)
         self.assertIn('entry_raw_direction == direction', calculate)
         self.assertIn('_ema_direction_alignment == "ALIGNED"', calculate)
+        self.assertIn("primary_direction=_risk_primary_direction", calculate)
+        self.assertIn("threshold_degrees=entry_angle_threshold_degrees", calculate)
         self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
         self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT_REASON": _ema_direction_alignment_reason', calculate)
 
         execute = self.functions["execute_decision"]
-        self.assertIn('get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"', execute)
+        self.assertIn('get("BOS_EMA_ENTRY_ALLOWED", False)', execute)
         self.assertIn('get("EMA20_1M_DIRECTION") or "NEUTRAL"', execute)
         self.assertIn("if exit_only:", execute)
         self.assertIn("MANUAL_PROTECTED_TICKERS", execute)
@@ -103,7 +105,7 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("SESSION_EMA_ONLY", updater)
         self.assertIn("SESSION_EMA_ANGLE", updater)
         self.assertIn("SESSION_EMA_ONLY", updater)
-        self.assertIn("allow_structural_direction=False", self.source)
+        self.assertIn("allow_structural_direction=_bos_choch_algorithm_enabled", self.source)
         self.assertIn(
             'direction_event_source=str(quant_result.get("DIRECTION_EVENT_SOURCE") or "SESSION_EMA")',
             self.source,

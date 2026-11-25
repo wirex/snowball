@@ -1,6 +1,7 @@
 """Pure helpers for Snowball BOS direction and completed-bar price-shock confirmation."""
 
 from datetime import datetime, timedelta
+from math import isfinite
 from typing import Any, Iterable, Sequence
 from zoneinfo import ZoneInfo
 
@@ -108,6 +109,139 @@ def resolve_effective_bos_direction(
     if price_action in _VALID_DIRECTIONS:
         return price_action
     return bos
+
+
+def evaluate_bos_break_quality(
+    bars: Sequence[Any],
+    direction: Any,
+    break_level: Any,
+    *,
+    atr_period: int = 10,
+    volume_lookback: int = 10,
+    minimum_break_atr: float = 0.15,
+    minimum_relative_volume: float = 1.20,
+    strong_break_atr: float = 0.40,
+    strong_relative_volume: float = 2.00,
+    missing_volume_minimum_break_atr: float = 0.35,
+) -> dict:
+    """Grade a completed 5m BOS break before it can change final direction."""
+    result = {
+        "qualified": False, "immediate": False, "hold_required": True,
+        "direction": normalize_bos_direction(direction), "break_level": None,
+        "close": None, "atr": None, "break_distance": None, "break_atr": None,
+        "relative_volume": None, "volume_available": False,
+        "status": "WAIT", "reason": "돌파 품질 통계 대기",
+    }
+    target = normalize_bos_direction(direction)
+    if target not in _VALID_DIRECTIONS:
+        result["reason"] = "BOS 방향 미확정"
+        return result
+    try:
+        level = float(break_level)
+        period = max(2, min(50, int(atr_period)))
+        volume_window = max(2, min(100, int(volume_lookback)))
+        min_break = max(0.0, float(minimum_break_atr))
+        min_rvol = max(0.0, float(minimum_relative_volume))
+        strong_break = max(min_break, float(strong_break_atr))
+        strong_rvol = max(min_rvol, float(strong_relative_volume))
+        missing_volume_break = max(min_break, float(missing_volume_minimum_break_atr))
+    except (TypeError, ValueError, OverflowError):
+        result["reason"] = "BOS 품질 설정값 검증 실패"
+        return result
+    if not isfinite(level) or level <= 0:
+        result["reason"] = "BOS 돌파 기준선 없음"
+        return result
+
+    rows = []
+    try:
+        for raw in (bars if bars is not None else []):
+            if not isinstance(raw, dict):
+                continue
+            high, low, close = float(raw.get("high")), float(raw.get("low")), float(raw.get("close"))
+            raw_volume = raw.get("volume")
+            try:
+                volume = float(raw_volume) if raw_volume is not None else None
+            except (TypeError, ValueError, OverflowError):
+                volume = None
+            if not all(isfinite(value) for value in (high, low, close)):
+                continue
+            if high <= 0 or low <= 0 or close <= 0 or high < low:
+                continue
+            if volume is not None and (not isfinite(volume) or volume <= 0):
+                volume = None
+            rows.append({"high": high, "low": low, "close": close, "volume": volume})
+    except (TypeError, ValueError, OverflowError):
+        rows = []
+    if len(rows) < period + 2:
+        result["reason"] = f"ATR 표본 부족({len(rows)}/{period + 2})"
+        return result
+
+    current, history = rows[-1], rows[:-1]
+    true_ranges = []
+    for index in range(1, len(history)):
+        bar, previous_close = history[index], history[index - 1]["close"]
+        true_ranges.append(max(
+            bar["high"] - bar["low"],
+            abs(bar["high"] - previous_close),
+            abs(bar["low"] - previous_close),
+        ))
+    atr_sample = true_ranges[-period:]
+    if len(atr_sample) < period:
+        result["reason"] = f"ATR 계산 표본 부족({len(atr_sample)}/{period})"
+        return result
+    atr = sum(atr_sample) / len(atr_sample)
+    if not isfinite(atr) or atr <= 0:
+        result["reason"] = "ATR 기준값이 0 또는 잘못된 값"
+        return result
+
+    distance = current["close"] - level if target == "BULLISH" else level - current["close"]
+    distance = max(0.0, distance)
+    break_atr = distance / atr
+    prior_volumes = [
+        row["volume"] for row in history[-volume_window:]
+        if row["volume"] is not None and row["volume"] > 0
+    ]
+    relative_volume = None
+    if current["volume"] is not None and len(prior_volumes) >= min(5, volume_window):
+        avg_volume = sum(prior_volumes) / len(prior_volumes)
+        if avg_volume > 0:
+            relative_volume = current["volume"] / avg_volume
+    volume_available = relative_volume is not None and isfinite(relative_volume)
+    result.update({
+        "break_level": float(level), "close": float(current["close"]),
+        "atr": float(atr), "break_distance": float(distance),
+        "break_atr": float(break_atr),
+        "relative_volume": float(relative_volume) if volume_available else None,
+        "volume_available": bool(volume_available),
+    })
+    if break_atr < min_break:
+        result.update({"status": "REJECTED",
+                       "reason": f"돌파 거리 부족({break_atr:.2f} ATR < {min_break:.2f} ATR)"})
+        return result
+    if volume_available and relative_volume < min_rvol:
+        result.update({"status": "REJECTED",
+                       "reason": f"거래량 부족({relative_volume:.2f}x < {min_rvol:.2f}x)"})
+        return result
+    if not volume_available and break_atr < missing_volume_break:
+        result.update({
+            "status": "REJECTED",
+            "reason": f"거래량 미확인 — 강화 돌파 거리 부족 ({break_atr:.2f} ATR < {missing_volume_break:.2f} ATR)",
+        })
+        return result
+
+    immediate = bool(volume_available and break_atr >= strong_break and relative_volume >= strong_rvol)
+    result.update({
+        "qualified": True, "immediate": immediate, "hold_required": not immediate,
+        "status": "STRONG_IMMEDIATE" if immediate else "QUALIFIED_PENDING_HOLD",
+        "reason": (
+            f"강한 돌파({break_atr:.2f} ATR, 거래량 {relative_volume:.2f}x) — 즉시 확정"
+            if immediate else
+            (f"거래량 미확인 — {break_atr:.2f} ATR 강화 돌파, 다음 완료 5분봉 유지 확인"
+             if not volume_available else
+             f"돌파 품질 통과({break_atr:.2f} ATR, 거래량 {relative_volume:.2f}x) — 다음 완료 5분봉 유지 확인")
+        ),
+    })
+    return result
 
 
 def evaluate_bos_structure(

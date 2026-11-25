@@ -2,9 +2,13 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.02
+## Current production direction engine — 11.25.03
 
-SnowBall now gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. When its 5-minute structure confirms BULLISH or BEARISH, that direction selects the target ETF and remains latched; EMA20 angle changes, EMA crosses, and 1-minute reversal-watch signals cannot reverse it. Only a later, distinct, completed 5-minute BOS/CHoCH event may change the structural direction. Before a confirmed structure direction exists, the existing session EMA20 direction remains the fallback. The separate 1-minute price-shock detector remains observation-only until a 5-minute structural close confirms the change. All existing order verification, AUTO/session windows, whipsaw shutdown, daily risk limits, manual-position protection, and Hard Stop controls remain in force.
+SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
+
+The 5-minute BOS break-quality gate uses the prior 10 completed 5-minute candles for ATR and relative-volume context. Normal breaks require at least 0.15 ATR and 1.20x relative volume, then must hold the broken level on the next completed 5-minute close. Strong breaks of at least 0.40 ATR with at least 2.00x relative volume can confirm immediately. When volume data is unavailable, a stricter 0.35 ATR break plus the next-close hold is required. Rejected or failed candidates do not change the latched direction.
+
+The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to a trailing ATR% median. The default 2.5° threshold scales with the square root of that volatility ratio and is bounded between 1.5° and 4.5°. If ATR context is not ready, the base 2.5° threshold is used. Existing order verification, AUTO/session windows, whipsaw shutdown, daily risk limits, manual-position protection, and Hard Stop controls remain in force.
 
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
