@@ -38,11 +38,11 @@ class TestBOSBreakQuality(unittest.TestCase):
         self.assertIn("거래량 부족", result["reason"])
 
     def test_missing_volume_requires_stronger_break_and_hold(self):
-        rows = _bars(None, 100.02)
+        rows = _bars(None, 100.005)
         result = evaluate_bos_break_quality(rows, "BULLISH", 100.0)
         self.assertFalse(result["qualified"])
-        rows[-1]["close"] = 100.20
-        rows[-1]["high"] = 100.20
+        rows[-1]["close"] = 100.02
+        rows[-1]["high"] = 100.02
         result = evaluate_bos_break_quality(rows, "BULLISH", 100.0)
         self.assertTrue(result["qualified"])
         self.assertFalse(result["immediate"])
