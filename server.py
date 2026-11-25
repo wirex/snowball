@@ -26091,6 +26091,10 @@ def soxl_loop_trading_thread():
                 )
                 if exit_action:
                     action = str(exit_action.get("action") or "EXIT")
+                    # Once any exit threshold is reached, freeze additional BUY1/2/3
+                    # tranches immediately, even while the SELL awaits a valid session/fill.
+                    cycle["exit_started"] = True
+                    cycle["pending_exit_reason"] = action
                     if session != "REGULAR":
                         cycle["pending_exit_reason"] = action
                         log_event_keepalive(
