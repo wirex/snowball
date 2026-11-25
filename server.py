@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.25.11
+# 11.25.11: Add total-equity SOXL/SOXS loop trading with vertical SETTING_LOOP controls and staged exits.
 # Version: 11.25.10
 # 11.25.10: Keep the independent SOXL accumulation Telegram report free of market-direction traffic lights.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
@@ -526,7 +528,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.10"
+VERSION = "11.25.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -655,6 +657,18 @@ from usa_market_time import (
 )
 from strategy_liquidation import strategy_sell_retry_prices
 from soxl_accumulation_watcher import SOXLAccumulationWatcher, format_soxl_accumulation_alert
+from soxl_loop_manager import (
+    apply_buy_fill as soxl_loop_apply_buy_fill,
+    apply_sell_fill as soxl_loop_apply_sell_fill,
+    build_tranche_budgets as soxl_loop_build_tranche_budgets,
+    create_cycle_state as soxl_loop_create_cycle_state,
+    next_buy_stage as soxl_loop_next_buy_stage,
+    next_exit_action as soxl_loop_next_exit_action,
+    normalize_direction as soxl_loop_normalize_direction,
+    stage_budget_krw as soxl_loop_stage_budget_krw,
+    target_quantity as soxl_loop_target_quantity,
+    ticker_for_direction as soxl_loop_ticker_for_direction,
+)
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
 import pytz
@@ -693,6 +707,8 @@ _LOG_FILE_LOCK = threading.Lock()
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
+SOXL_LOOP_STATE_PATH = os.path.join(SYS_DIR, "soxl_loop_state.json")
+SOXL_LOOP_STATE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
@@ -825,6 +841,19 @@ LIVE_CONFIG = {
     "MAX_DAILY_TRADES": 6,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
+    # 11.25.11: LOOP percentages are calculated from whole-account equity, not cash alone.
+    "SOXL_LOOP_ENABLED": False,
+    "SOXL_LOOP_PAPER_MODE": True,
+    "SOXL_LOOP_MAX_ALLOC_PCT": 100.0,
+    "SOXL_LOOP_BUY1_PCT": 25.0,
+    "SOXL_LOOP_BUY2_PCT": 35.0,
+    "SOXL_LOOP_BUY3_PCT": 40.0,
+    "SOXL_LOOP_TP1_PCT": 8.0,
+    "SOXL_LOOP_TP2_PCT": 15.0,
+    "SOXL_LOOP_TP3_PCT": 22.0,
+    "SOXL_LOOP_MAX_CYCLE_LOSS_PCT": 2.0,
+    "SOXL_LOOP_COOLDOWN_DAYS": 3,
+    "SOXL_LOOP_POLL_SEC": 5.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
@@ -4618,6 +4647,104 @@ def sheet_get_records(ws):
     return records
 
 
+def sync_loop_sheet_settings(doc):
+    """Read SETTING_LOOP vertically: variable names in column A, values in column B."""
+    if doc is None:
+        return False
+    spec = {
+        "SOXL_LOOP_ENABLED": ("bool", False),
+        "SOXL_LOOP_PAPER_MODE": ("bool", True),
+        "SOXL_LOOP_MAX_ALLOC_PCT": ("num", 100.0),
+        "SOXL_LOOP_BUY1_PCT": ("num", 25.0),
+        "SOXL_LOOP_BUY2_PCT": ("num", 35.0),
+        "SOXL_LOOP_BUY3_PCT": ("num", 40.0),
+        "SOXL_LOOP_TP1_PCT": ("num", 8.0),
+        "SOXL_LOOP_TP2_PCT": ("num", 15.0),
+        "SOXL_LOOP_TP3_PCT": ("num", 22.0),
+        "SOXL_LOOP_MAX_CYCLE_LOSS_PCT": ("num", 2.0),
+        "SOXL_LOOP_COOLDOWN_DAYS": ("int", 3),
+        "SOXL_LOOP_POLL_SEC": ("num", 5.0),
+    }
+    try:
+        ws = doc.worksheet("SETTING_LOOP")
+        values = ws.get_all_values() or []
+        if not values:
+            return False
+        key_col, value_col, first_data = 0, 1, 0
+        header = [str(x or "").strip().upper() for x in (values[0] or [])]
+        key_labels = {"KEY", "VARIABLE", "VARIABLE_NAME", "PARAMETER", "변수", "변수명", "항목"}
+        value_labels = {"VALUE", "SETTING", "값", "설정값"}
+        for idx, label in enumerate(header):
+            if label in key_labels:
+                key_col, first_data = idx, 1
+            if label in value_labels:
+                value_col, first_data = idx, 1
+
+        changed = []
+        for row in values[first_data:]:
+            if not isinstance(row, (list, tuple)) or len(row) <= max(key_col, value_col):
+                continue
+            key = str(row[key_col] or "").strip().upper()
+            raw = str(row[value_col] or "").strip()
+            if key not in spec or not raw:
+                continue
+            kind, default = spec[key]
+            try:
+                if kind == "bool":
+                    value = raw.upper() in ("TRUE", "1", "Y", "YES", "ON")
+                else:
+                    cleaned = raw.replace("%", "").replace("₩", "").replace("$", "").replace(",", "").strip()
+                    number = float(cleaned)
+                    if not math.isfinite(number):
+                        raise ValueError("non-finite value")
+                    value = int(number) if kind == "int" else number
+                if key == "SOXL_LOOP_MAX_ALLOC_PCT":
+                    value = min(100.0, max(0.0, float(value)))
+                elif key in ("SOXL_LOOP_BUY1_PCT", "SOXL_LOOP_BUY2_PCT", "SOXL_LOOP_BUY3_PCT"):
+                    value = min(100.0, max(0.0, float(value)))
+                elif key in ("SOXL_LOOP_TP1_PCT", "SOXL_LOOP_TP2_PCT", "SOXL_LOOP_TP3_PCT"):
+                    value = min(100.0, max(0.1, float(value)))
+                elif key == "SOXL_LOOP_MAX_CYCLE_LOSS_PCT":
+                    value = min(20.0, max(0.1, float(value)))
+                elif key == "SOXL_LOOP_COOLDOWN_DAYS":
+                    value = min(30, max(0, int(value)))
+                elif key == "SOXL_LOOP_POLL_SEC":
+                    value = min(30.0, max(2.0, float(value)))
+            except (TypeError, ValueError, OverflowError):
+                log_event_keepalive(
+                    f"SOXL_LOOP_BAD_SETTING_{key}",
+                    f"⚠️ [SETTING_LOOP] {key} 값 해석 실패({raw!r}) — 기존값 유지",
+                    interval_sec=300,
+                )
+                continue
+            if LIVE_CONFIG.get(key) != value:
+                LIVE_CONFIG[key] = value
+                changed.append(f"{key}={value}")
+
+        if changed:
+            log_to_file("🔄 [SETTING_LOOP] 세로형 설정 동기화: " + ", ".join(changed))
+
+        weights = sum(float(LIVE_CONFIG.get(k, d) or 0) for k, d in (
+            ("SOXL_LOOP_BUY1_PCT", 25.0),
+            ("SOXL_LOOP_BUY2_PCT", 35.0),
+            ("SOXL_LOOP_BUY3_PCT", 40.0),
+        ))
+        if abs(weights - 100.0) > 0.01:
+            log_event_keepalive(
+                "SOXL_LOOP_BAD_STAGE_WEIGHTS",
+                f"🛑 [SETTING_LOOP] BUY1+BUY2+BUY3={weights:.2f}% — 100%가 아니므로 신규 사이클 진입 차단",
+                interval_sec=300,
+            )
+        return True
+    except Exception as exc:
+        log_event_keepalive(
+            "SOXL_LOOP_SHEET_SYNC_ERROR",
+            f"⚠️ [SETTING_LOOP] 시트 조회/동기화 실패: {type(exc).__name__}: {exc}",
+            interval_sec=600,
+        )
+        return False
+
+
 def sync_sheet_settings():
     """구글 시트 SETTING 탭에서 실시간 파라미터 동기화"""
     global LIVE_CONFIG
@@ -4774,6 +4901,7 @@ def sync_sheet_settings():
                 updated_keys.append(f"STMultHigh={val}")
                 updated_keys.append(f"STMultLow={val}")
 
+        sync_loop_sheet_settings(doc)
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
 
@@ -12997,6 +13125,18 @@ def execute_decision(
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
+    if (
+        mode == "USA"
+        and bool(LIVE_CONFIG.get("SOXL_LOOP_ENABLED", False))
+        and not bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
+    ):
+        log_event_keepalive(
+            "SOXL_LOOP_OWNS_USA_ORDERS",
+            "🔐 [SOXL LOOP] 실계좌 모드 — 기존 USA 방향 스위칭 주문을 차단하고 LOOP가 SOXL/SOXS를 단독 관리",
+            interval_sec=300,
+        )
+        return False
+
     exit_only = bool(
         exit_only
         or (
@@ -15413,6 +15553,13 @@ def close_all_positions_at_market_close(close_reason=""):
     )
 
     targets = (target_lev, target_inv)
+    if (
+        mode == "USA"
+        and bool(LIVE_CONFIG.get("SOXL_LOOP_ENABLED", False))
+        and not bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
+    ):
+        targets = tuple(t for t in targets if t not in (USA_LEV, USA_INV))
+        log_to_file("🌙 [SOXL LOOP] LOOP 스윙 보유분은 기존 USA 장마감 강제청산 대상에서 제외")
     order_success = set()
 
     try:
@@ -25478,7 +25625,7 @@ def _fetch_usa_dailyprice_rows(ticker, gubn="0", max_pages=4):
     headers = build_headers("HHDFS76240000")
     if not headers:
         return []
-    exchange = "AMS" if symbol == "SOXL" else "NAS"
+    exchange = "AMS" if symbol in ("SOXL", "SOXS") else "NAS"
     url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/dailyprice"
     current_bymd = _as_kst_datetime().astimezone(
         ZoneInfo("America/New_York")
@@ -25702,6 +25849,480 @@ def _fetch_soxl_macro_daily_rows():
 
 
 
+def _soxl_loop_default_state():
+    return {
+        "version": 1,
+        "active_cycle": None,
+        "watch_states": {"SOXL": {}, "SOXS": {}},
+        "last_cycle_summary": {},
+        "cooldown_until_ts": 0.0,
+    }
+
+
+def _soxl_loop_load_state():
+    try:
+        if not os.path.exists(SOXL_LOOP_STATE_PATH):
+            return _soxl_loop_default_state()
+        with open(SOXL_LOOP_STATE_PATH, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        if not isinstance(data, dict):
+            return _soxl_loop_default_state()
+        data.setdefault("version", 1)
+        data.setdefault("active_cycle", None)
+        data.setdefault("watch_states", {"SOXL": {}, "SOXS": {}})
+        data.setdefault("last_cycle_summary", {})
+        data.setdefault("cooldown_until_ts", 0.0)
+        return data
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [SOXL LOOP STATE] 읽기 실패 — 안전을 위해 신규 실주문 차단: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        failed = _soxl_loop_default_state()
+        failed["state_load_error"] = True
+        return failed
+
+
+def _soxl_loop_save_state(state=None):
+    with SOXL_LOOP_STATE_LOCK:
+        try:
+            current = state if isinstance(state, dict) else LIVE_CONFIG.get("_SOXL_LOOP_STATE")
+            if not isinstance(current, dict):
+                return False
+            os.makedirs(os.path.dirname(SOXL_LOOP_STATE_PATH), exist_ok=True)
+            temp_path = SOXL_LOOP_STATE_PATH + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(current, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, SOXL_LOOP_STATE_PATH)
+            return True
+        except Exception as exc:
+            log_to_file(f"⚠️ [SOXL LOOP STATE] 저장 실패: {type(exc).__name__}: {exc}")
+            return False
+
+
+def _soxl_loop_current_direction():
+    for key in ("FINAL_SIGNAL_DIRECTION", "TREND_DIRECTION", "LAST_CONFIRMED_SIGNAL"):
+        raw = LIVE_CONFIG.get(key)
+        try:
+            value = soxl_loop_normalize_direction(_ai_norm_direction(raw))
+        except Exception:
+            value = soxl_loop_normalize_direction(raw)
+        if value in ("BULLISH", "BEARISH"):
+            return value
+    return "NEUTRAL"
+
+
+def _soxl_loop_total_equity_krw():
+    """Whole-account basis: KOR total evaluation + USA total evaluation converted to KRW."""
+    try:
+        k_total, _, _ = account_balance(mode="KOR", force=False)
+        u_total, _, _ = account_balance(mode="USA", force=False)
+        k_cache = BALANCE_CACHE.get("KOR", {}) or {}
+        u_cache = BALANCE_CACHE.get("USA", {}) or {}
+        now = time.time()
+        k_age = now - float(k_cache.get("timestamp", 0) or 0)
+        u_age = now - float(u_cache.get("timestamp", 0) or 0)
+        if k_age > 120.0 or u_age > 120.0:
+            account_balance(mode="KOR", force=True)
+            account_balance(mode="USA", force=True)
+            k_cache = BALANCE_CACHE.get("KOR", {}) or {}
+            u_cache = BALANCE_CACHE.get("USA", {}) or {}
+            k_total = float(k_cache.get("total_eval", k_total) or 0)
+            u_total = float(u_cache.get("total_eval", u_total) or 0)
+            k_age = time.time() - float(k_cache.get("timestamp", 0) or 0)
+            u_age = time.time() - float(u_cache.get("timestamp", 0) or 0)
+        if k_age > 120.0 or u_age > 120.0:
+            return None, "KIS 계좌 잔고 스냅샷이 120초보다 오래됨"
+        fx = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1450.0) or 1450.0)
+        if fx <= 0:
+            return None, "환율 설정 오류"
+        total = max(0.0, float(k_total or 0)) + max(0.0, float(u_total or 0)) * fx
+        if total <= 0:
+            return None, "KIS 전체 계좌 총 평가금액이 0 또는 미확인"
+        return total, ""
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+def _soxl_loop_close_cycle(state, reason, price=0.0):
+    cycle = state.get("active_cycle") if isinstance(state, dict) else None
+    if not isinstance(cycle, dict):
+        return
+    summary = {
+        "cycle_id": cycle.get("cycle_id"),
+        "ticker": cycle.get("ticker"),
+        "direction": cycle.get("direction"),
+        "reason": str(reason),
+        "realized_pnl_krw": float(cycle.get("realized_pnl_krw", 0) or 0),
+        "closed_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+        "last_price": float(price or 0),
+        "paper": bool(cycle.get("paper", True)),
+    }
+    state["last_cycle_summary"] = summary
+    state["active_cycle"] = None
+    cooldown_days = max(0, int(LIVE_CONFIG.get("SOXL_LOOP_COOLDOWN_DAYS", 3) or 0))
+    state["cooldown_until_ts"] = time.time() + cooldown_days * 86400.0
+    _soxl_loop_save_state(state)
+    mode_text = "가상" if summary["paper"] else "실계좌"
+    message = (
+        f"🏁 [SOXL LOOP] 사이클 종료 ({mode_text})\n"
+        f"• 종목/방향: {summary['ticker']} / {summary['direction']}\n"
+        f"• 종료 사유: {reason}\n"
+        f"• 확정 실현손익: ₩{summary['realized_pnl_krw']:,.0f}\n"
+        f"• 다음 사이클 대기: {cooldown_days}일"
+    )
+    log_to_all(COL_SUMM, message)
+    send_telegram_message(message, apply_direction_light=False)
+
+
+def _soxl_loop_set_stage_after_fill(cycle, stage_key):
+    stage_number = {"BUY1": 2, "BUY2": 3, "BUY3": 4}.get(stage_key)
+    if stage_number is not None:
+        cycle["last_stage"] = stage_number
+    cycle["last_order_status"] = "FILLED"
+    cycle["last_order_ts"] = time.time()
+
+
+def _soxl_loop_report_order(cycle, side, action, requested_qty, fill_qty, fill_price, paper):
+    avg = float(cycle.get("avg_price", 0) or 0)
+    message = (
+        f"{'🧪' if paper else '✅'} [SOXL LOOP] {action} {'가상' if paper else '실제'} 체결\n"
+        f"• 종목: {cycle.get('ticker')} ({cycle.get('direction')})\n"
+        f"• 구분: {side} | 요청 {int(requested_qty)}주 / 체결 {float(fill_qty):g}주\n"
+        f"• 체결가: USD {float(fill_price):,.2f}\n"
+        f"• 현재 평단: USD {avg:,.2f}\n"
+        f"• 현재 보유: {float(cycle.get('qty', 0) or 0):g}주"
+    )
+    log_to_all(COL_SUMM, message)
+    send_telegram_message(message, apply_direction_light=False)
+
+
+def soxl_loop_trading_thread():
+    """Account-equity-sized single-position SOXL/SOXS swing loop."""
+    state = _soxl_loop_load_state()
+    LIVE_CONFIG["_SOXL_LOOP_STATE"] = state
+    log_to_file(
+        "🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 25/35/40 분할 | "
+        "BULLISH=SOXL / BEARISH=SOXS | PAPER 기본값"
+    )
+    while True:
+        try:
+            if not bool(LIVE_CONFIG.get("SOXL_LOOP_ENABLED", False)):
+                time.sleep(5.0)
+                continue
+
+            paper = bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
+            poll_sec = max(2.0, float(LIVE_CONFIG.get("SOXL_LOOP_POLL_SEC", 5.0) or 5.0))
+            now_ts = time.time()
+            session = get_usa_session()
+            direction = _soxl_loop_current_direction()
+            watch_results = LIVE_CONFIG.get("_SOXL_LOOP_WATCH_RESULTS") or {}
+            fx = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1450.0) or 1450.0)
+            if fx <= 0:
+                time.sleep(poll_sec)
+                continue
+
+            cycle = state.get("active_cycle")
+            if isinstance(cycle, dict) and cycle.get("phase") == "ACTIVE":
+                if bool(cycle.get("paper", True)) != paper:
+                    log_event_keepalive(
+                        "SOXL_LOOP_MODE_MISMATCH",
+                        "🛑 [SOXL LOOP] 진행 중 사이클과 PAPER/LIVE 설정이 다름 — 상태 확인 전 주문 중단",
+                        interval_sec=60,
+                    )
+                    time.sleep(poll_sec)
+                    continue
+                ticker = str(cycle.get("ticker") or "").upper()
+                if ticker not in (USA_LEV, USA_INV):
+                    log_to_file("🛑 [SOXL LOOP] 저장된 사이클 종목 오류 — 주문 중단")
+                    time.sleep(poll_sec)
+                    continue
+
+                if not paper:
+                    _, _, holdings = account_balance(mode="USA", force=False)
+                    norm = {str(k).upper(): v for k, v in (holdings or {}).items()}
+                    opposite = USA_INV if ticker == USA_LEV else USA_LEV
+                    opposite_qty = float((norm.get(opposite) or {}).get("qty", 0) or 0)
+                    if opposite_qty > 0:
+                        log_event_keepalive(
+                            "SOXL_LOOP_OPPOSITE_HOLDING",
+                            f"🛑 [SOXL LOOP] 반대 ETF {opposite} {opposite_qty:g}주 확인 — 동시 보유 방지를 위해 신규 LOOP 주문 중단",
+                            interval_sec=30,
+                        )
+                        time.sleep(poll_sec)
+                        continue
+                    actual = norm.get(ticker) or {}
+                    actual_qty = float(actual.get("qty", 0) or 0)
+                    actual_avg = float(actual.get("avg_price", 0) or 0)
+                    if actual_qty <= 0:
+                        if now_ts - float(cycle.get("last_order_ts", 0) or 0) < 60.0:
+                            time.sleep(poll_sec)
+                            continue
+                        _soxl_loop_close_cycle(state, "KIS 잔고에서 보유수량 0 확인 (외부/수동 청산 포함)")
+                        time.sleep(poll_sec)
+                        continue
+                    cycle["qty"] = actual_qty
+                    if actual_avg > 0:
+                        cycle["avg_price"] = actual_avg
+
+                qty = float(cycle.get("qty", 0) or 0)
+                avg_price = float(cycle.get("avg_price", 0) or 0)
+                price = float(fetch_current_price(ticker, mode="USA") or 0)
+                if price <= 0 or qty <= 0 or avg_price <= 0:
+                    time.sleep(poll_sec)
+                    continue
+
+                target_watch = watch_results.get(ticker) or {}
+                invalidated = bool(
+                    isinstance(target_watch, dict) and target_watch.get("invalidated")
+                )
+                exit_action = soxl_loop_next_exit_action(
+                    cycle,
+                    current_price=price,
+                    current_direction=direction,
+                    fx_krw_per_usd=fx,
+                    max_cycle_loss_pct=LIVE_CONFIG.get("SOXL_LOOP_MAX_CYCLE_LOSS_PCT", 2.0),
+                    tp1_pct=LIVE_CONFIG.get("SOXL_LOOP_TP1_PCT", 8.0),
+                    tp2_pct=LIVE_CONFIG.get("SOXL_LOOP_TP2_PCT", 15.0),
+                    tp3_pct=LIVE_CONFIG.get("SOXL_LOOP_TP3_PCT", 22.0),
+                    structure_invalidated=invalidated,
+                )
+                if exit_action:
+                    action = str(exit_action.get("action") or "EXIT")
+                    if session != "REGULAR":
+                        cycle["pending_exit_reason"] = action
+                        log_event_keepalive(
+                            f"SOXL_LOOP_EXIT_WAIT_{ticker}",
+                            f"⏳ [SOXL LOOP] {ticker} {action} 조건 발생 | 세션={session} — 정규장 자동 주문 가능 시 실행",
+                            interval_sec=60,
+                        )
+                    elif now_ts - float(cycle.get("last_order_ts", 0) or 0) >= 10.0:
+                        bid, ask = fetch_usa_bid_ask(ticker)
+                        if bid > 0:
+                            request_qty = min(int(math.ceil(qty)), int(exit_action.get("qty") or 0))
+                            if request_qty > 0:
+                                if paper:
+                                    fill_qty, fill_price = float(request_qty), float(bid)
+                                    soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx)
+                                    if action == "TP1":
+                                        cycle["tp1_done"] = True
+                                        cycle["exit_started"] = True
+                                    elif action == "TP2":
+                                        cycle["tp2_done"] = True
+                                        cycle["exit_started"] = True
+                                    elif action == "TP3":
+                                        cycle["tp3_done"] = True
+                                        cycle["exit_started"] = True
+                                    cycle["last_order_ts"] = now_ts
+                                    cycle["last_order_status"] = "PAPER_FILLED"
+                                    _soxl_loop_report_order(cycle, "SELL", action, request_qty, fill_qty, fill_price, True)
+                                    if cycle["qty"] <= 0:
+                                        _soxl_loop_close_cycle(state, action, fill_price)
+                                elif not is_observation_mode():
+                                    ok = execute_order(
+                                        ticker, "SELL", request_qty, order_price=float(bid),
+                                        is_manual=False, mode="USA", single_attempt=True,
+                                    )
+                                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                                    fill_qty = float(order_result.get("filled_qty", 0) or 0)
+                                    fill_price = float(order_result.get("avg_fill_price", 0) or 0)
+                                    cycle["last_order_ts"] = now_ts
+                                    cycle["last_order_status"] = str(order_result.get("status") or "UNKNOWN")
+                                    if ok and fill_qty > 0 and fill_price > 0:
+                                        soxl_loop_apply_sell_fill(cycle, fill_qty, fill_price, fx)
+                                        if action == "TP1":
+                                            cycle["tp1_done"] = True
+                                            cycle["exit_started"] = True
+                                        elif action == "TP2":
+                                            cycle["tp2_done"] = True
+                                            cycle["exit_started"] = True
+                                        elif action == "TP3":
+                                            cycle["tp3_done"] = True
+                                            cycle["exit_started"] = True
+                                        _soxl_loop_report_order(cycle, "SELL", action, request_qty, fill_qty, fill_price, False)
+                                        if cycle["qty"] <= 0:
+                                            _soxl_loop_close_cycle(state, action, fill_price)
+                                    else:
+                                        log_event_keepalive(
+                                            f"SOXL_LOOP_SELL_PENDING_{ticker}",
+                                            f"⚠️ [SOXL LOOP] {ticker} {action} 매도 체결 미확인 | status={cycle['last_order_status']} — 중복 주문 방지",
+                                            interval_sec=30,
+                                        )
+                                else:
+                                    log_event_keepalive(
+                                        "SOXL_LOOP_AUTO_OFF",
+                                        "👁️ [SOXL LOOP] 실계좌 설정이지만 /auto off(관망) — 실주문 보류",
+                                        interval_sec=60,
+                                    )
+                        else:
+                            log_event_keepalive(
+                                f"SOXL_LOOP_EXIT_BID_WAIT_{ticker}",
+                                f"⏳ [SOXL LOOP] {ticker} 매도 1호가 미확인 — 주문 보류",
+                                interval_sec=30,
+                            )
+
+                cycle = state.get("active_cycle")
+                if isinstance(cycle, dict) and cycle.get("phase") == "ACTIVE" and not cycle.get("exit_started"):
+                    target_watch = watch_results.get(str(cycle.get("ticker") or "").upper()) or {}
+                    stage_key = soxl_loop_next_buy_stage(cycle, target_watch)
+                    if (
+                        stage_key
+                        and direction == cycle.get("direction")
+                        and session == "REGULAR"
+                        and now_ts - float(cycle.get("last_order_ts", 0) or 0) >= 10.0
+                    ):
+                        amount_krw = soxl_loop_stage_budget_krw(cycle, stage_key)
+                        bid, ask = fetch_usa_bid_ask(ticker)
+                        if ask > 0 and amount_krw > 0:
+                            wanted_qty = soxl_loop_target_quantity(amount_krw, ask, fx)
+                            if paper:
+                                if wanted_qty > 0:
+                                    soxl_loop_apply_buy_fill(cycle, wanted_qty, float(ask))
+                                    _soxl_loop_set_stage_after_fill(cycle, stage_key)
+                                    _soxl_loop_report_order(cycle, "BUY", stage_key, wanted_qty, wanted_qty, ask, True)
+                            elif not is_observation_mode():
+                                available_qty = int(get_buy_possible_qty(
+                                    ticker, float(ask), mode="USA", reserve_cash=0
+                                ) or 0)
+                                order_qty = min(int(wanted_qty), available_qty)
+                                if order_qty > 0:
+                                    ok = execute_order(
+                                        ticker, "BUY", order_qty, order_price=float(ask),
+                                        is_manual=False, mode="USA", single_attempt=True,
+                                    )
+                                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                                    fill_qty = float(order_result.get("filled_qty", 0) or 0)
+                                    fill_price = float(order_result.get("avg_fill_price", 0) or 0)
+                                    cycle["last_order_ts"] = now_ts
+                                    cycle["last_order_status"] = str(order_result.get("status") or "UNKNOWN")
+                                    if ok and fill_qty > 0 and fill_price > 0:
+                                        soxl_loop_apply_buy_fill(cycle, fill_qty, fill_price)
+                                        _soxl_loop_set_stage_after_fill(cycle, stage_key)
+                                        _soxl_loop_report_order(cycle, "BUY", stage_key, order_qty, fill_qty, fill_price, False)
+                                    else:
+                                        log_event_keepalive(
+                                            f"SOXL_LOOP_BUY_PENDING_{ticker}_{stage_key}",
+                                            f"⚠️ [SOXL LOOP] {ticker} {stage_key} 매수 체결 미확인 | status={cycle['last_order_status']} — 중복 주문 방지",
+                                            interval_sec=30,
+                                        )
+                                else:
+                                    log_event_keepalive(
+                                        f"SOXL_LOOP_BUYING_POWER_{ticker}_{stage_key}",
+                                        f"⏳ [SOXL LOOP] {ticker} {stage_key} 주문가능수량 0 | 예산 ₩{amount_krw:,.0f} — KIS 주문가능금액 확인 대기",
+                                        interval_sec=120,
+                                    )
+                            else:
+                                log_event_keepalive(
+                                    "SOXL_LOOP_AUTO_OFF",
+                                    "👁️ [SOXL LOOP] 실계좌 설정이지만 /auto off(관망) — 실주문 보류",
+                                    interval_sec=60,
+                                )
+                _soxl_loop_save_state(state)
+                time.sleep(poll_sec)
+                continue
+
+            # New cycle: one side only, after a cooldown, with matching daily setup and main QUANT direction.
+            cooldown_until = float(state.get("cooldown_until_ts", 0) or 0)
+            if now_ts < cooldown_until or session != "REGULAR":
+                time.sleep(poll_sec)
+                continue
+            if direction not in ("BULLISH", "BEARISH"):
+                time.sleep(poll_sec)
+                continue
+            ticker = soxl_loop_ticker_for_direction(direction)
+            target_watch = watch_results.get(ticker) or {}
+            try:
+                observed_stage = int((target_watch or {}).get("stage", 0) or 0)
+            except (TypeError, ValueError, OverflowError):
+                observed_stage = 0
+            if (
+                not isinstance(target_watch, dict)
+                or not target_watch.get("ready")
+                or target_watch.get("entry_risk_block")
+                or target_watch.get("invalidated")
+                or str(target_watch.get("target_direction") or direction) != direction
+                or observed_stage < 2
+            ):
+                time.sleep(poll_sec)
+                continue
+
+            if not paper:
+                _, _, holdings = account_balance(mode="USA", force=False)
+                normalized = {str(k).upper(): v for k, v in (holdings or {}).items()}
+                soxl_qty = float((normalized.get(USA_LEV) or {}).get("qty", 0) or 0)
+                soxs_qty = float((normalized.get(USA_INV) or {}).get("qty", 0) or 0)
+                if soxl_qty > 0 or soxs_qty > 0:
+                    log_event_keepalive(
+                        "SOXL_LOOP_UNMANAGED_HOLDING",
+                        f"🛑 [SOXL LOOP] 기존 보유 미인수 포지션 확인 | SOXL={soxl_qty:g}주 SOXS={soxs_qty:g}주 — 신규 LOOP 주문 차단",
+                        interval_sec=60,
+                    )
+                    time.sleep(poll_sec)
+                    continue
+
+            total_equity_krw, equity_error = _soxl_loop_total_equity_krw()
+            if total_equity_krw is None:
+                log_event_keepalive(
+                    "SOXL_LOOP_EQUITY_WAIT",
+                    f"⏳ [SOXL LOOP] 전체 계좌 총 평가금액 확인 대기: {equity_error}",
+                    interval_sec=60,
+                )
+                time.sleep(poll_sec)
+                continue
+
+            budgets = soxl_loop_build_tranche_budgets(
+                total_equity_krw,
+                max_alloc_pct=LIVE_CONFIG.get("SOXL_LOOP_MAX_ALLOC_PCT", 100.0),
+                buy1_pct=LIVE_CONFIG.get("SOXL_LOOP_BUY1_PCT", 25.0),
+                buy2_pct=LIVE_CONFIG.get("SOXL_LOOP_BUY2_PCT", 35.0),
+                buy3_pct=LIVE_CONFIG.get("SOXL_LOOP_BUY3_PCT", 40.0),
+            )
+            if not budgets.get("ready"):
+                log_event_keepalive(
+                    "SOXL_LOOP_BUDGET_INVALID",
+                    f"🛑 [SOXL LOOP] 투자배분 오류: {budgets.get('reason')} | 합계={budgets.get('weight_total')}",
+                    interval_sec=300,
+                )
+                time.sleep(poll_sec)
+                continue
+
+            cycle_id = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y%m%d-%H%M%S")
+            cycle = soxl_loop_create_cycle_state(
+                cycle_id=cycle_id,
+                ticker=ticker,
+                direction=direction,
+                budgets=budgets,
+                started_at=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+                paper=paper,
+            )
+            cycle["last_signal_bar"] = str(target_watch.get("bar_date") or "")
+            state["active_cycle"] = cycle
+            LIVE_CONFIG["_SOXL_LOOP_STATE"] = state
+            _soxl_loop_save_state(state)
+            message = (
+                f"🔁 [SOXL LOOP] 새 사이클 시작 ({'가상 검증' if paper else '실계좌'})\n"
+                f"• 방향: {direction} → {ticker}\n"
+                f"• 전체 계좌 평가금액: ₩{total_equity_krw:,.0f}\n"
+                f"• 투자 한도: {float(budgets['allocation_pct']):.1f}% "
+                f"(₩{float(budgets['allocated_total_krw']):,.0f})\n"
+                f"• BUY1/2/3: ₩{budgets['tranches_krw']['BUY1']:,.0f} / "
+                f"₩{budgets['tranches_krw']['BUY2']:,.0f} / "
+                f"₩{budgets['tranches_krw']['BUY3']:,.0f}"
+            )
+            log_to_all(COL_SUMM, message)
+            send_telegram_message(message, apply_direction_light=False)
+            time.sleep(poll_sec)
+        except Exception as exc:
+            log_event_keepalive(
+                "SOXL_LOOP_THREAD_ERROR",
+                f"⚠️ [SOXL LOOP] 처리 예외: {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            time.sleep(5.0)
+
+
 def soxl_accumulation_watcher_thread():
     """Daily post-close SOXL buy-zone observer; separate from intraday trading."""
     log_to_file(
@@ -25736,6 +26357,7 @@ def soxl_accumulation_watcher_thread():
                     interval_sec=600,
                 )
                 soxl_daily = _fetch_usa_dailyprice_rows("SOXL", "0", max_pages=4)
+                soxs_daily = _fetch_usa_dailyprice_rows("SOXS", "0", max_pages=4)
                 soxx_daily = _fetch_usa_dailyprice_rows("SOXX", "0", max_pages=4)
                 sox_daily = _fetch_phlx_sox_daily_rows()
                 macro_daily = _fetch_soxl_macro_daily_rows()
@@ -25753,24 +26375,43 @@ def soxl_accumulation_watcher_thread():
                         "확인 불가 — 거시 점수 미반영",
                         interval_sec=1800,
                     )
-                if len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS or len(soxx_daily) < 25:
+                if (
+                    len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS
+                    or len(soxs_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS
+                    or len(soxx_daily) < 25
+                ):
                     runtime["retry_after_ts"] = time.time() + 1800.0
                     log_event_keepalive(
                         "SOXL_DCA_DAILY_WARMUP",
-                        f"⏳ [SOXL DCA DATA] 일봉 데이터 준비 부족 "
-                        f"| SOXL={len(soxl_daily)} | SOXX={len(soxx_daily)} "
+                        f"⏳ [SOXL/SOXS LOOP DATA] 일봉 데이터 준비 부족 "
+                        f"| SOXL={len(soxl_daily)} SOXS={len(soxs_daily)} SOXX={len(soxx_daily)} "
                         "| 30분 후 재확인",
                         interval_sec=1800,
                     )
                 else:
                     monthly = runtime.get("monthly_bars") or []
+                    monthly_soxs = runtime.get("monthly_soxs_bars") or []
                     monthly_fetched_ts = float(runtime.get("monthly_fetched_ts") or 0.0)
-                    if not monthly or time.time() - monthly_fetched_ts >= 7 * 86400:
+                    if not monthly or not monthly_soxs or time.time() - monthly_fetched_ts >= 7 * 86400:
                         monthly = _fetch_usa_dailyprice_rows("SOXL", "2", max_pages=3)
+                        monthly_soxs = _fetch_usa_dailyprice_rows("SOXS", "2", max_pages=3)
                         runtime["monthly_bars"] = monthly
+                        runtime["monthly_soxs_bars"] = monthly_soxs
                         runtime["monthly_fetched_ts"] = time.time()
 
-                    previous_state = LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE") or {}
+                    loop_state = LIVE_CONFIG.get("_SOXL_LOOP_STATE")
+                    if not isinstance(loop_state, dict):
+                        loop_state = _soxl_loop_load_state()
+                        LIVE_CONFIG["_SOXL_LOOP_STATE"] = loop_state
+                    watch_states = loop_state.setdefault("watch_states", {})
+                    previous_state = (
+                        LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE")
+                        or watch_states.get("SOXL") or {}
+                    )
+                    previous_soxs_state = (
+                        LIVE_CONFIG.get("_SOXS_ACCUMULATION_WATCH_STATE")
+                        or watch_states.get("SOXS") or {}
+                    )
                     result = SOXL_ACCUMULATION_WATCHER.evaluate(
                         soxl_daily,
                         soxx_daily_bars=soxx_daily,
@@ -25778,10 +26419,29 @@ def soxl_accumulation_watcher_thread():
                         previous_state=previous_state,
                         sox_daily_bars=sox_daily,
                         macro_daily_rows=macro_daily,
+                        target_direction="BULLISH",
+                    )
+                    soxs_result = SOXL_ACCUMULATION_WATCHER.evaluate(
+                        soxs_daily,
+                        soxx_daily_bars=soxx_daily,
+                        monthly_bars=monthly_soxs,
+                        previous_state=previous_soxs_state,
+                        sox_daily_bars=sox_daily,
+                        macro_daily_rows=macro_daily,
+                        target_direction="BEARISH",
                     )
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
                         runtime["last_data_bar_date"] = str(result.get("bar_date") or "")
+                        if isinstance(soxs_result, dict) and soxs_result.get("ready"):
+                            LIVE_CONFIG["_SOXS_ACCUMULATION_WATCH_STATE"] = dict(soxs_result.get("state") or {})
+                            watch_states["SOXL"] = dict(result.get("state") or {})
+                            watch_states["SOXS"] = dict(soxs_result.get("state") or {})
+                            LIVE_CONFIG["_SOXL_LOOP_WATCH_RESULTS"] = {
+                                "SOXL": dict(result),
+                                "SOXS": dict(soxs_result),
+                            }
+                            _soxl_loop_save_state(loop_state)
                         _dca_log = (
                             f"🧭 [SOXL DCA WATCH] {result.get('status')} "
                             f"| close=USD {float(result.get('close') or 0):,.2f} "
@@ -25810,6 +26470,20 @@ def soxl_accumulation_watcher_thread():
                                 f"| status={result.get('status')} "
                                 f"| score={int(result.get('score') or 0)}/100 "
                                 f"| bar={result.get('bar_date')}"
+                            )
+
+                        if isinstance(soxs_result, dict) and soxs_result.get("ready") and bool(soxs_result.get("notify")):
+                            _soxs_alert_sent = bool(send_telegram_message(
+                                format_soxl_accumulation_alert(soxs_result),
+                                apply_direction_light=False,
+                            ))
+                            _alert_sent = bool(_alert_sent and _soxs_alert_sent)
+                            log_to_file(
+                                f"{'✅' if _soxs_alert_sent else '⚠️'} [SOXS DCA TELEGRAM] "
+                                f"{'일일 보고 발송 성공' if _soxs_alert_sent else '일일 보고 발송 실패'} "
+                                f"| status={soxs_result.get('status')} "
+                                f"| score={int(soxs_result.get('score') or 0)}/100 "
+                                f"| bar={soxs_result.get('bar_date')}"
                             )
 
                         if _alert_sent:
@@ -25852,10 +26526,12 @@ if __name__ == "__main__":
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
+    t_soxl_loop = threading.Thread(target=soxl_loop_trading_thread, name="SOXLLoopTrading", daemon=True)
     t_data.start()
     t_stop.start()
     t_tele.start()
     t_soxl_dca.start()
+    t_soxl_loop.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
