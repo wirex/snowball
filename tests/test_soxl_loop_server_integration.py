@@ -40,6 +40,14 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn('target_direction="BEARISH"', self.server)
         self.assertIn('ticker = "SOXL" if direction == "BULLISH" else "SOXS"', self.watcher)
 
+    def test_loop_config_logs_effective_values_and_setting_sources(self):
+        self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True', self.server)
+        self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources', self.server)
+        self.assertIn('LIVE_CONFIG["_SOXL_LOOP_SETTING_LAYOUT"] = setting_layout', self.server)
+        self.assertIn("[SOXL LOOP CONFIG]", self.server)
+        self.assertIn("첫 시트 동기화 대기", self.server)
+        self.assertIn("PAPER_MODE=", self.server)
+
 
 if __name__ == "__main__":
     unittest.main()
