@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.25.12
+# 11.25.12: Read SOXL/SOXS LOOP controls from the same vertical SETTING worksheet; retain legacy horizontal compatibility.
 # Version: 11.25.11
 # 11.25.11: Add total-equity SOXL/SOXS loop trading with vertical SETTING_LOOP controls and staged exits.
 # Version: 11.25.10
@@ -528,7 +530,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.11"
+VERSION = "11.25.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4647,9 +4649,9 @@ def sheet_get_records(ws):
     return records
 
 
-def sync_loop_sheet_settings(doc):
-    """Read SETTING_LOOP vertically: variable names in column A, values in column B."""
-    if doc is None:
+def sync_loop_sheet_settings(setting_values):
+    """Apply LOOP variables already read from the unified SETTING worksheet."""
+    if not isinstance(setting_values, dict):
         return False
     spec = {
         "SOXL_LOOP_ENABLED": ("bool", False),
@@ -4665,84 +4667,119 @@ def sync_loop_sheet_settings(doc):
         "SOXL_LOOP_COOLDOWN_DAYS": ("int", 3),
         "SOXL_LOOP_POLL_SEC": ("num", 5.0),
     }
-    try:
-        ws = doc.worksheet("SETTING_LOOP")
-        values = ws.get_all_values() or []
-        if not values:
-            return False
-        key_col, value_col, first_data = 0, 1, 0
-        header = [str(x or "").strip().upper() for x in (values[0] or [])]
-        key_labels = {"KEY", "VARIABLE", "VARIABLE_NAME", "PARAMETER", "변수", "변수명", "항목"}
-        value_labels = {"VALUE", "SETTING", "값", "설정값"}
-        for idx, label in enumerate(header):
-            if label in key_labels:
-                key_col, first_data = idx, 1
-            if label in value_labels:
-                value_col, first_data = idx, 1
-
-        changed = []
-        for row in values[first_data:]:
-            if not isinstance(row, (list, tuple)) or len(row) <= max(key_col, value_col):
-                continue
-            key = str(row[key_col] or "").strip().upper()
-            raw = str(row[value_col] or "").strip()
-            if key not in spec or not raw:
-                continue
-            kind, default = spec[key]
-            try:
-                if kind == "bool":
-                    value = raw.upper() in ("TRUE", "1", "Y", "YES", "ON")
-                else:
-                    cleaned = raw.replace("%", "").replace("₩", "").replace("$", "").replace(",", "").strip()
-                    number = float(cleaned)
-                    if not math.isfinite(number):
-                        raise ValueError("non-finite value")
-                    value = int(number) if kind == "int" else number
-                if key == "SOXL_LOOP_MAX_ALLOC_PCT":
-                    value = min(100.0, max(0.0, float(value)))
-                elif key in ("SOXL_LOOP_BUY1_PCT", "SOXL_LOOP_BUY2_PCT", "SOXL_LOOP_BUY3_PCT"):
-                    value = min(100.0, max(0.0, float(value)))
-                elif key in ("SOXL_LOOP_TP1_PCT", "SOXL_LOOP_TP2_PCT", "SOXL_LOOP_TP3_PCT"):
-                    value = min(100.0, max(0.1, float(value)))
-                elif key == "SOXL_LOOP_MAX_CYCLE_LOSS_PCT":
-                    value = min(20.0, max(0.1, float(value)))
-                elif key == "SOXL_LOOP_COOLDOWN_DAYS":
-                    value = min(30, max(0, int(value)))
-                elif key == "SOXL_LOOP_POLL_SEC":
-                    value = min(30.0, max(2.0, float(value)))
-            except (TypeError, ValueError, OverflowError):
-                log_event_keepalive(
-                    f"SOXL_LOOP_BAD_SETTING_{key}",
-                    f"⚠️ [SETTING_LOOP] {key} 값 해석 실패({raw!r}) — 기존값 유지",
-                    interval_sec=300,
-                )
-                continue
-            if LIVE_CONFIG.get(key) != value:
-                LIVE_CONFIG[key] = value
-                changed.append(f"{key}={value}")
-
-        if changed:
-            log_to_file("🔄 [SETTING_LOOP] 세로형 설정 동기화: " + ", ".join(changed))
-
-        weights = sum(float(LIVE_CONFIG.get(k, d) or 0) for k, d in (
-            ("SOXL_LOOP_BUY1_PCT", 25.0),
-            ("SOXL_LOOP_BUY2_PCT", 35.0),
-            ("SOXL_LOOP_BUY3_PCT", 40.0),
-        ))
-        if abs(weights - 100.0) > 0.01:
+    changed = []
+    for key, (kind, default) in spec.items():
+        raw = setting_values.get(key)
+        if raw is None or str(raw).strip() == "":
+            continue
+        try:
+            if kind == "bool":
+                value = str(raw).strip().upper() in ("TRUE", "1", "Y", "YES", "ON")
+            else:
+                cleaned = str(raw).replace("%", "").replace("₩", "").replace("$", "").replace(",", "").strip()
+                number = float(cleaned)
+                if not math.isfinite(number):
+                    raise ValueError("non-finite value")
+                value = int(number) if kind == "int" else number
+            if key == "SOXL_LOOP_MAX_ALLOC_PCT":
+                value = min(100.0, max(0.0, float(value)))
+            elif key in ("SOXL_LOOP_BUY1_PCT", "SOXL_LOOP_BUY2_PCT", "SOXL_LOOP_BUY3_PCT"):
+                value = min(100.0, max(0.0, float(value)))
+            elif key in ("SOXL_LOOP_TP1_PCT", "SOXL_LOOP_TP2_PCT", "SOXL_LOOP_TP3_PCT"):
+                value = min(100.0, max(0.1, float(value)))
+            elif key == "SOXL_LOOP_MAX_CYCLE_LOSS_PCT":
+                value = min(20.0, max(0.1, float(value)))
+            elif key == "SOXL_LOOP_COOLDOWN_DAYS":
+                value = min(30, max(0, int(value)))
+            elif key == "SOXL_LOOP_POLL_SEC":
+                value = min(30.0, max(2.0, float(value)))
+        except (TypeError, ValueError, OverflowError):
             log_event_keepalive(
-                "SOXL_LOOP_BAD_STAGE_WEIGHTS",
-                f"🛑 [SETTING_LOOP] BUY1+BUY2+BUY3={weights:.2f}% — 100%가 아니므로 신규 사이클 진입 차단",
+                f"SOXL_LOOP_BAD_SETTING_{key}",
+                f"⚠️ [SETTING] {key} 값 해석 실패({raw!r}) — 기존값 유지",
                 interval_sec=300,
             )
-        return True
-    except Exception as exc:
+            continue
+        if LIVE_CONFIG.get(key) != value:
+            LIVE_CONFIG[key] = value
+            changed.append(f"{key}={value}")
+
+    if changed:
+        log_to_file("🔄 [SETTING] LOOP 변수 동기화: " + ", ".join(changed))
+
+    weights = sum(float(LIVE_CONFIG.get(k, d) or 0) for k, d in (
+        ("SOXL_LOOP_BUY1_PCT", 25.0),
+        ("SOXL_LOOP_BUY2_PCT", 35.0),
+        ("SOXL_LOOP_BUY3_PCT", 40.0),
+    ))
+    if abs(weights - 100.0) > 0.01:
         log_event_keepalive(
-            "SOXL_LOOP_SHEET_SYNC_ERROR",
-            f"⚠️ [SETTING_LOOP] 시트 조회/동기화 실패: {type(exc).__name__}: {exc}",
-            interval_sec=600,
+            "SOXL_LOOP_BAD_STAGE_WEIGHTS",
+            f"🛑 [SETTING] BUY1+BUY2+BUY3={weights:.2f}% — 합계 100%가 아니므로 신규 LOOP 진입 차단",
+            interval_sec=300,
         )
-        return False
+    return True
+
+
+def read_setting_sheet_mapping(setting_ws):
+    """Read unified vertical SETTING rows or fall back to the legacy horizontal layout."""
+    values = setting_ws.get_all_values() or []
+    if not values:
+        return {}, "EMPTY"
+
+    key_labels = {
+        "KEY", "VARIABLE", "VARIABLE_NAME", "PARAMETER",
+        "변수", "변수명", "항목", "설정명",
+    }
+    value_labels = {
+        "VALUE", "SETTING", "CURRENT_VALUE", "설정값", "현재값", "값",
+    }
+    key_col, value_col, data_start = 0, 1, 0
+    header_found = False
+
+    for row_idx, raw_row in enumerate(values[:5]):
+        labels = [str(item or "").strip().upper() for item in raw_row]
+        found_key = next((i for i, item in enumerate(labels) if item in key_labels), None)
+        found_value = next((i for i, item in enumerate(labels) if item in value_labels), None)
+        if found_key is not None and found_value is not None:
+            key_col, value_col = found_key, found_value
+            data_start = row_idx + 1
+            header_found = True
+            break
+
+    vertical_layout = header_found
+    if not header_found:
+        nonempty_rows = [r for r in values if any(str(x or "").strip() for x in r)]
+        first_width = max((len(r) for r in nonempty_rows), default=0)
+        first_cells = [str(r[0] or "").strip() for r in nonempty_rows if r]
+        key_like_count = sum(
+            1 for key in first_cells
+            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{1,80}", key)
+        )
+        vertical_layout = bool(
+            len(nonempty_rows) >= 2 and first_width <= 3 and key_like_count >= 2
+        )
+
+    if vertical_layout:
+        mapping = {}
+        for raw_row in values[data_start:]:
+            if len(raw_row) <= max(key_col, value_col):
+                continue
+            key = str(raw_row[key_col] or "").strip().upper()
+            value = str(raw_row[value_col] or "").strip()
+            if key:
+                mapping[key] = value
+        return mapping, "VERTICAL"
+
+    records = sheet_get_records(setting_ws)
+    if not records:
+        return {}, "EMPTY"
+    mapping = {
+        str(key or "").strip().upper(): value
+        for key, value in (records[0] or {}).items()
+    }
+    return mapping, "HORIZONTAL"
+
 
 
 def sync_sheet_settings():
@@ -4763,11 +4800,19 @@ def sync_sheet_settings():
         sheet_id = CONFIG.get("SPREADSHEET_ID")
         doc = client.open_by_key(sheet_id)
         setting_ws = doc.worksheet("SETTING")
-        records = sheet_get_records(setting_ws)
-        if not records:
+        row, setting_layout = read_setting_sheet_mapping(setting_ws)
+        if not row:
+            log_event_keepalive(
+                "SETTING_EMPTY_OR_UNRECOGNIZED",
+                "⚠️ [SETTING] 시트에서 설정값을 읽지 못함 — 기존 런타임 설정 유지",
+                interval_sec=600,
+            )
             return
-
-        row = records[0]
+        log_event_keepalive(
+            f"SETTING_LAYOUT_{setting_layout}",
+            f"✅ [SETTING] {setting_layout} 형식으로 설정값 읽기 완료",
+            interval_sec=1800,
+        )
 
         def parse_num(v, default=0.0):
             if v is None or str(v).strip() == "":
@@ -4781,7 +4826,7 @@ def sync_sheet_settings():
         def parse_bool(v, default=False):
             if v is None:
                 return default
-            return str(v).strip().upper() in ["TRUE", "1", "Y", "YES"]
+            return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
 
@@ -4901,7 +4946,7 @@ def sync_sheet_settings():
                 updated_keys.append(f"STMultHigh={val}")
                 updated_keys.append(f"STMultLow={val}")
 
-        sync_loop_sheet_settings(doc)
+        sync_loop_sheet_settings(row)
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
 
