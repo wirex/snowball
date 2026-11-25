@@ -300,7 +300,7 @@ def _macro_confirmation(macro_rows: Sequence[dict]) -> dict:
     credit = series("hy_oas")
 
     def metrics(values: List[Tuple[str, float]]) -> dict:
-        if len(values) < 6:
+        if len(values) < 21:
             return {"ready": False}
         latest = values[-1][1]
         delta_5d = latest - values[-6][1]
