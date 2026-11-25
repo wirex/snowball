@@ -180,45 +180,75 @@ def _monthly_seasonality(monthly_bars: Sequence[dict]) -> Tuple[dict, List[dict]
     return stats, ranked
 
 
-def _sector_confirmation(soxx_bars: Sequence[dict]) -> dict:
+def _sector_confirmation(
+    soxx_bars: Sequence[dict], target_direction: str = "BULLISH"
+) -> dict:
+    """Confirm SOXX in the direction of the ETF being accumulated."""
+    direction = str(target_direction or "BULLISH").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        direction = "BULLISH"
+    bullish_target = direction == "BULLISH"
     bars = normalize_bars(soxx_bars)
     if len(bars) < 25:
-        return {"ready": False, "ok": False, "score": 0, "reason": "SOXX 일봉 데이터 부족"}
+        return {
+            "ready": False, "ok": False, "score": 0,
+            "direction": direction, "reason": "SOXX 일봉 데이터 부족",
+        }
     closes = [bar["close"] for bar in bars]
     ema20 = _ema(closes, 20)
     latest = len(bars) - 1
     current_ema = ema20[latest]
-    slope_up = (
-        current_ema is not None
-        and ema20[latest - 5] is not None
-        and current_ema > ema20[latest - 5]
-    )
+    prior_ema = ema20[latest - 5]
+    if current_ema is None or prior_ema is None:
+        return {
+            "ready": False, "ok": False, "score": 0,
+            "direction": direction, "reason": "SOXX EMA20 계산 대기",
+        }
+    slope_up = current_ema > prior_ema
+    slope_down = current_ema < prior_ema
     positive_3d = closes[-1] > closes[-4]
-    above_ema = current_ema is not None and closes[-1] > current_ema
-    ok = bool(slope_up and positive_3d and above_ema)
-    score = 2 * sum((bool(above_ema), bool(slope_up), bool(positive_3d)))
+    negative_3d = closes[-1] < closes[-4]
+    above_ema = closes[-1] > current_ema
+    below_ema = closes[-1] < current_ema
+    flags = (
+        (above_ema, slope_up, positive_3d)
+        if bullish_target else (below_ema, slope_down, negative_3d)
+    )
+    ok = all(bool(item) for item in flags)
+    score = 2 * sum(bool(item) for item in flags)
     return {
         "ready": True,
-        "ok": ok,
+        "ok": bool(ok),
         "score": int(score),
+        "direction": direction,
         "close": closes[-1],
         "ema20": current_ema,
         "slope_up": bool(slope_up),
+        "slope_down": bool(slope_down),
         "positive_3d": bool(positive_3d),
+        "negative_3d": bool(negative_3d),
         "above_ema20": bool(above_ema),
-        "reason": "SOXX 추세 확인" if ok else "SOXX 상위 추세 확인 대기",
+        "below_ema20": bool(below_ema),
+        "reason": (
+            f"SOXX {direction} 추세 확인"
+            if ok else f"SOXX {direction} 상위 추세 확인 대기"
+        ),
     }
 
 
-def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
-    """Score the actual PHLX Semiconductor Index (^SOX), not its ETF proxy."""
+def _sox_index_confirmation(
+    sox_bars: Sequence[dict], target_direction: str = "BULLISH"
+) -> dict:
+    """Score the completed PHLX SOX index in the selected ETF direction."""
+    direction = str(target_direction or "BULLISH").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        direction = "BULLISH"
+    bullish_target = direction == "BULLISH"
     bars = normalize_bars(sox_bars)
     if len(bars) < 25:
         return {
-            "ready": False,
-            "ok": False,
-            "direction": "DATA_WAIT",
-            "score": 0,
+            "ready": False, "ok": False, "direction": "DATA_WAIT",
+            "target_direction": direction, "score": 0,
             "reason": f"PHLX SOX 일봉 데이터 부족 ({len(bars)}/25)",
         }
 
@@ -229,10 +259,8 @@ def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
     prior_ema = ema20[latest - 5]
     if current_ema is None or prior_ema is None or current_ema <= 0 or prior_ema <= 0:
         return {
-            "ready": False,
-            "ok": False,
-            "direction": "DATA_WAIT",
-            "score": 0,
+            "ready": False, "ok": False, "direction": "DATA_WAIT",
+            "target_direction": direction, "score": 0,
             "reason": "PHLX SOX EMA20 계산 대기",
         }
 
@@ -245,42 +273,56 @@ def _sox_index_confirmation(sox_bars: Sequence[dict]) -> dict:
     positive_3d = change_3d_pct > 0.0
     negative_3d = change_3d_pct < 0.0
 
-    # Each bullish confirmation contributes +4; each opposing condition contributes -2.
-    # PHLX SOX is weighted at +/-12/-6 and is the primary sector-index input.
-    points = (
-        (4 if above_ema20 else -2 if below_ema20 else 0)
-        + (4 if ema20_rising else -2 if ema20_falling else 0)
-        + (4 if positive_3d else -2 if negative_3d else 0)
+    favorable = (
+        (above_ema20, ema20_rising, positive_3d)
+        if bullish_target else (below_ema20, ema20_falling, negative_3d)
     )
-    bullish = bool(above_ema20 and ema20_rising and positive_3d)
-    bearish = bool(below_ema20 and ema20_falling and negative_3d)
-    direction = "BULLISH" if bullish else "BEARISH" if bearish else "NEUTRAL"
+    opposing = (
+        (below_ema20, ema20_falling, negative_3d)
+        if bullish_target else (above_ema20, ema20_rising, positive_3d)
+    )
+    points = sum(
+        4 if good else -2 if bad else 0
+        for good, bad in zip(favorable, opposing)
+    )
+    confirmed = all(bool(item) for item in favorable)
+    actual_direction = (
+        "BULLISH" if above_ema20 and ema20_rising and positive_3d
+        else "BEARISH" if below_ema20 and ema20_falling and negative_3d
+        else "NEUTRAL"
+    )
     latest_bar = bars[-1]["date"]
     daily_change_pct = (
         (close / float(closes[-2]) - 1.0) * 100.0 if closes[-2] > 0 else 0.0
     )
     return {
         "ready": True,
-        "ok": bullish,
-        "direction": direction,
+        "ok": bool(confirmed),
+        "direction": actual_direction,
+        "target_direction": direction,
         "score": int(points),
         "close": close,
         "ema20": float(current_ema),
         "ema20_rising": bool(ema20_rising),
+        "ema20_falling": bool(ema20_falling),
         "above_ema20": bool(above_ema20),
+        "below_ema20": bool(below_ema20),
         "change_1d_pct": float(daily_change_pct),
         "change_3d_pct": float(change_3d_pct),
         "bar_date": latest_bar,
         "reason": (
-            "PHLX SOX 상승 추세 확인" if bullish
-            else "PHLX SOX 하락 추세 확인" if bearish
-            else "PHLX SOX 방향 혼조 — 추가 확인 필요"
+            f"PHLX SOX {direction} 추세 확인" if confirmed
+            else f"PHLX SOX {direction} 확인 대기"
         ),
     }
 
 
-def _macro_confirmation(macro_rows: Sequence[dict]) -> dict:
-    """Assess 10Y nominal/real yield direction and HY credit-spread stress."""
+def _macro_confirmation(
+    macro_rows: Sequence[dict], target_direction: str = "BULLISH"
+) -> dict:
+    """Score rates in the selected ETF direction; credit stress remains an entry block."""
+    bullish_target = str(target_direction or "BULLISH").upper().strip() != "BEARISH"
+
     rows = sorted(
         [row for row in (macro_rows or []) if isinstance(row, dict)],
         key=lambda row: _date_key(row.get("date")),
@@ -325,14 +367,14 @@ def _macro_confirmation(macro_rows: Sequence[dict]) -> dict:
     score = 0
     if nominal_m.get("ready"):
         if nominal_m["delta_5d"] <= -0.10:
-            score += 2
+            score += 2 if bullish_target else -2
         elif nominal_m["delta_5d"] >= 0.10:
-            score -= 2
+            score += -2 if bullish_target else 2
     if real_m.get("ready"):
         if real_m["delta_5d"] <= -0.10:
-            score += 2
+            score += 2 if bullish_target else -2
         elif real_m["delta_5d"] >= 0.10:
-            score -= 2
+            score += -2 if bullish_target else 2
 
     credit_stress = False
     if credit_m.get("ready"):
@@ -492,13 +534,20 @@ class SOXLAccumulationWatcher:
         previous_state: Optional[dict] = None,
         sox_daily_bars: Iterable[dict] = (),
         macro_daily_rows: Iterable[dict] = (),
+        target_direction: str = "BULLISH",
     ) -> dict:
+        direction = str(target_direction or "BULLISH").upper().strip()
+        if direction not in ("BULLISH", "BEARISH"):
+            direction = "BULLISH"
+        ticker = "SOXL" if direction == "BULLISH" else "SOXS"
         bars = normalize_bars(daily_bars)
         if len(bars) < self.MIN_DAILY_BARS:
             return {
                 "ready": False,
                 "status": "DATA_WAIT",
-                "reason": f"SOXL 일봉 워밍업 부족 ({len(bars)}/{self.MIN_DAILY_BARS})",
+                "ticker": ticker,
+                "target_direction": direction,
+                "reason": f"{ticker} 일봉 워밍업 부족 ({len(bars)}/{self.MIN_DAILY_BARS})",
                 "state": dict(previous_state or {}),
                 "notify": False,
             }
@@ -672,9 +721,9 @@ class SOXLAccumulationWatcher:
             sma50_series[-11] is not None and sma50 > sma50_series[-11]
         )
         above_sma50 = close > sma50
-        sector = _sector_confirmation(soxx_daily_bars)
-        sox = _sox_index_confirmation(sox_daily_bars)
-        macro = _macro_confirmation(list(macro_daily_rows or []))
+        sector = _sector_confirmation(soxx_daily_bars, target_direction=direction)
+        sox = _sox_index_confirmation(sox_daily_bars, target_direction=direction)
+        macro = _macro_confirmation(list(macro_daily_rows or []), target_direction=direction)
         risk_shock = bool(
             atr_ratio >= self.MAX_ATR_RATIO_FOR_NEW_STAGE
             or one_day_return <= self.MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT
@@ -850,6 +899,8 @@ class SOXLAccumulationWatcher:
             "notify": bool(notify),
             "invalidated": invalidated,
             "bar_date": bar_date,
+            "ticker": ticker,
+            "target_direction": direction,
             "stage": stage,
             "status": STAGE_NAMES[stage],
             "score": score,
@@ -916,12 +967,14 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     stage = int(result.get("stage", 0) or 0)
     price = float(result.get("close") or 0.0)
     status = str(result.get("status") or STAGE_NAMES.get(stage, "WAIT"))
+    ticker = str(result.get("ticker") or "SOXL").upper()
+    direction = str(result.get("target_direction") or ("BEARISH" if ticker == "SOXS" else "BULLISH"))
     allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
     components = result.get("score_components") or {}
     lines = [
-        f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
+        f"🧭 [{ticker} 분할매수 감시] {status} | {result.get('bar_date')}",
         f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
-        "• 점수 의미: SOXL 기술상태 + PHLX SOX/SOXX + 미국 금리·신용스프레드 + 계절성을 합산한 참고 지표 (매수 확률 아님)",
+        f"• 판단 방향: {direction} | {ticker} 자체 일봉 + PHLX SOX/SOXX + 미국 금리·신용스프레드 + 계절성 (매수 확률 아님)",
         (
             f"• 52주 고점 대비: {float(result.get('drawdown_pct') or 0):+.1f}% "
             f"| 52주 저점 대비: {float(result.get('distance_from_52w_low_pct') or 0):+.1f}%"
