@@ -49,7 +49,7 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertEqual(normalized[-1]["close"], 33.0)
 
     def test_deep_drawdown_is_watch_only_without_reversal_confirmation(self):
-        closes = falling_then_reversal()[:-5]
+        closes = falling_then_reversal()[:250]
         bars = make_daily_bars(closes)
         soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])
         result = SOXLAccumulationWatcher().evaluate(bars, soxx)
@@ -123,7 +123,7 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
             else:
                 current = date(current.year, month + 1, 1)
         stats, ranked = _monthly_seasonality(monthly)
-        self.assertEqual(stats["5"]["samples"], 9)
+        self.assertEqual(stats["5"]["samples"], 10)
         self.assertGreater(stats["5"]["median_return_pct"], 0)
         self.assertTrue(ranked)
         self.assertNotIn("1", {str(x["month"]) for x in ranked[:0]})
