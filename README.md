@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.11
+## Current production direction engine — 11.25.12
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -19,6 +19,14 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 | USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 
 The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+
+## Unified vertical SETTING and SOXL/SOXS LOOP controls — 11.25.12
+
+- The vertical `SETTING` worksheet now supplies both the existing trading controls and the SOXL/SOXS LOOP controls. The source no longer requests a separate `SETTING_LOOP` worksheet.
+- Vertical key/value rows are read from the configured variable-name and value columns, including common Korean/English headings. Existing horizontal `SETTING` layouts remain supported as a compatibility fallback.
+- LOOP variables are parsed from the same `SETTING` mapping: `SOXL_LOOP_ENABLED`, `SOXL_LOOP_PAPER_MODE`, `SOXL_LOOP_MAX_ALLOC_PCT`, `SOXL_LOOP_BUY1_PCT`, `SOXL_LOOP_BUY2_PCT`, `SOXL_LOOP_BUY3_PCT`, `SOXL_LOOP_TP1_PCT`, `SOXL_LOOP_TP2_PCT`, `SOXL_LOOP_TP3_PCT`, `SOXL_LOOP_MAX_CYCLE_LOSS_PCT`, `SOXL_LOOP_COOLDOWN_DAYS`, and `SOXL_LOOP_POLL_SEC`.
+- Missing or blank LOOP rows retain the code defaults. BUY1/BUY2/BUY3 must sum to 100%; otherwise new loop-cycle entries are blocked.
+- Live trading remains opt-in and is disabled by default.
 
 ## SOXL / SOXS whole-account loop trading — 11.25.11
 
