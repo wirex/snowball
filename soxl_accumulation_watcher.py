@@ -356,9 +356,10 @@ class SOXLAccumulationWatcher:
             previous_pivot = low_20
         if not watch_condition and drawdown_pct > -15.0 and rsi > 50.0 and stage == 1:
             stage = 0
+        stage_at_start_of_day = stage
 
         buy1_condition = bool(
-            stage == 1
+            stage_at_start_of_day == 1
             and drawdown_pct <= -self.BUY1_MIN_DRAWDOWN_PCT
             and rsi <= 48.0
             and rsi_rising_two_days
@@ -370,22 +371,22 @@ class SOXLAccumulationWatcher:
             stage = 2
 
         buy2_condition = bool(
-            stage == 2
+            stage_at_start_of_day == 2
             and above_ema20_two_days
             and above_ema20_three_days
             and ema20_slope_up
         )
-        if buy2_condition:
+        if buy2_condition and not risk_shock:
             stage = 3
 
         buy3_condition = bool(
-            stage == 3
+            stage_at_start_of_day == 3
             and above_sma50
             and sma50_slope_up
             and sector["ready"]
             and sector["ok"]
         )
-        if buy3_condition:
+        if buy3_condition and not risk_shock:
             stage = 4
 
         stage_changed = stage != int(_number(state.get("stage"), 0.0) or 0)
