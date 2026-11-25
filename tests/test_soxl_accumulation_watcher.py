@@ -38,6 +38,42 @@ def falling_then_reversal():
 
 
 class TestSOXLAccumulationWatcher(unittest.TestCase):
+    def test_daily_report_is_sent_in_wait_and_once_per_new_bar(self):
+        bars = make_daily_bars([100.0 + index * 0.1 for index in range(260)])
+        soxx = make_daily_bars([100.0 + index * 0.1 for index in range(260)])
+
+        first = SOXLAccumulationWatcher().evaluate(bars, soxx)
+        self.assertEqual(first["status"], "WAIT")
+        self.assertTrue(first["notify"])
+        self.assertIn("score", first)
+
+        same_bar = SOXLAccumulationWatcher().evaluate(
+            bars, soxx, previous_state=first["state"]
+        )
+        self.assertFalse(same_bar["notify"])
+
+        last_date = date(
+            int(bars[-1]["date"][:4]),
+            int(bars[-1]["date"][4:6]),
+            int(bars[-1]["date"][6:8]),
+        )
+        next_date = last_date + timedelta(days=1)
+        while next_date.weekday() >= 5:
+            next_date += timedelta(days=1)
+        next_close = bars[-1]["close"] * 1.001
+        next_bar = {
+            "date": next_date.strftime("%Y%m%d"),
+            "open": bars[-1]["close"],
+            "high": next_close + 0.5,
+            "low": bars[-1]["close"] - 0.5,
+            "close": next_close,
+            "volume": 1000000,
+        }
+        next_day = SOXLAccumulationWatcher().evaluate(
+            bars + [next_bar], soxx, previous_state=first["state"]
+        )
+        self.assertTrue(next_day["notify"])
+
     def test_normalizes_kis_daily_rows_and_deduplicates_dates(self):
         rows = [
             {"xymd": "20261124", "open": "34.0", "high": "38.0", "low": "30.0", "clos": "32.6"},
@@ -134,6 +170,8 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         result = SOXLAccumulationWatcher().evaluate(bars, soxx)
         message = format_soxl_accumulation_alert(result)
         self.assertIn("[SOXL 분할매수 감시]", message)
+        self.assertIn("매수 매력도 점수:", message)
+        self.assertIn("매수 확률 아님", message)
         self.assertIn("자동매수 없음", message)
         self.assertIn("관심 가격대", message)
 
