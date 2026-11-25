@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.09
-# 11.25.09: Add FRED 10Y nominal/real yield and high-yield OAS macro confirmation to SOXL bottom watcher.
+# Version: 11.25.10
+# 11.25.10: Keep the independent SOXL accumulation Telegram report free of market-direction traffic lights.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.09"
+VERSION = "11.25.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2308,7 +2308,7 @@ def _telegram_post_with_retry(url, payload, label="HTML", attempts=3, timeout=4)
     return None
 
 
-def send_telegram_message(msg, manual_command=False):
+def send_telegram_message(msg, manual_command=False, apply_direction_light=True):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
     # Other non-trading/background message policy remains unchanged.
@@ -2566,9 +2566,36 @@ def send_telegram_message(msg, manual_command=False):
             f"{type(_telegram_title_error).__name__}: {_telegram_title_error}"
         )
 
-    # 11.11.01: EMA5/EMA20 is the final direction authority. BOS/CHoCH is
-    # management-only and must never choose the Telegram header color.
-    try:
+    # Direction lights are for market-direction messages. Independent observers
+    # such as the SOXL accumulation watcher may explicitly opt out.
+    if apply_direction_light:
+        try:
+        _telegram_current_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
+        _telegram_market = infer_telegram_market(
+            telegram_msg,
+            current_mode=_telegram_current_mode,
+        )
+        _telegram_direction = resolve_telegram_final_direction(
+            market=_telegram_market,
+            current_mode=_telegram_current_mode,
+            final_direction=(
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                or LIVE_CONFIG.get("TREND_DIRECTION")
+            ),
+            usa_last_direction=LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL"),
+        )
+        telegram_msg = prepend_telegram_direction_light(
+            telegram_msg,
+            _telegram_direction,
+        )
+        except Exception as _telegram_direction_light_error:
+            log_to_file(
+                f"⚠️ [TELEGRAM DIRECTION LIGHT] 적용 실패: "
+                f"{type(_telegram_direction_light_error).__name__}: "
+                f"{_telegram_direction_light_error}"
+            )
         _telegram_current_mode = str(
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
         ).upper().strip()
@@ -25569,7 +25596,7 @@ def _fetch_phlx_sox_daily_rows():
         "events": "history",
         "includeAdjustedClose": "true",
     }
-    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.09"}
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.10"}
     try:
         response = requests.get(url, params=params, headers=headers, timeout=15)
         response.raise_for_status()
@@ -25631,7 +25658,7 @@ def _fetch_soxl_macro_daily_rows():
         "BAMLH0A0HYM2": "hy_oas",
     }
     url = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.09"}
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.10"}
     merged = {}
 
     for series_id, field in series_map.items():
@@ -25802,7 +25829,7 @@ def soxl_accumulation_watcher_thread():
                         _alert_sent = True
                         if bool(result.get("notify")):
                             message = format_soxl_accumulation_alert(result)
-                            _alert_sent = bool(send_telegram_message(message))
+                            _alert_sent = bool(send_telegram_message(message, apply_direction_light=False))
                             log_to_file(
                                 f"{'✅' if _alert_sent else '⚠️'} [SOXL DCA TELEGRAM] "
                                 f"{'일일 보고 발송 성공' if _alert_sent else '일일 보고 발송 실패 — 재시도 예약'} "
