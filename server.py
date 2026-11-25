@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.04
-# 11.25.04: Clarify BOS structure events, EMA entry checks, trade alerts, and direction-authority descriptions.
+# Version: 11.25.05
+# 11.25.05: Add independent daily SOXL staged-accumulation watch with KIS history, seasonal statistics, and alert-only stages.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.04"
+VERSION = "11.25.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -652,6 +652,7 @@ from usa_market_time import (
     usa_after_market_close_window_label_kst,
 )
 from strategy_liquidation import strategy_sell_retry_prices
+from soxl_accumulation_watcher import SOXLAccumulationWatcher, format_soxl_accumulation_alert
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
 import pytz
@@ -806,6 +807,8 @@ USA_VOLUME_STATE = {}
 # 11.20.23: Observation-only Smart Money Flow monitor; consumes existing KIS quote snapshots.
 SMART_MONEY_FLOW_DETECTOR = SmartMoneyFlowDetector()
 ACCUMULATION_ENGINE = AccumulationEngine()
+# 11.25.05: Independent daily SOXL swing/seasonality observer; no order access.
+SOXL_ACCUMULATION_WATCHER = SOXLAccumulationWatcher()
 MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
@@ -7464,6 +7467,14 @@ def save_engine_state(preserve_last_direction=True):
                 ZoneInfo("Asia/Seoul")
             ).isoformat()
             state["sessions"] = sessions
+            _soxl_watch_state = LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE") or {}
+            if isinstance(_soxl_watch_state, dict):
+                # Persist only the tiny stage/pivot/alert latch, never the price history.
+                state["SOXL_ACCUMULATION_WATCH_STATE"] = {
+                    key: _soxl_watch_state.get(key)
+                    for key in ("stage", "pivot_low", "last_bar_date", "last_alert_date")
+                    if key in _soxl_watch_state
+                }
     
             tmp = STATE_PATH + ".tmp"
             os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
@@ -7499,6 +7510,9 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
     try:
         state = _load_engine_state_document()
+        _saved_soxl_watch_state = state.get("SOXL_ACCUMULATION_WATCH_STATE")
+        if isinstance(_saved_soxl_watch_state, dict):
+            LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(_saved_soxl_watch_state)
         sessions = state.get("sessions") or {}
         saved = sessions.get(mode)
 
@@ -25450,6 +25464,205 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         return None
 
 
+
+def _fetch_usa_dailyprice_rows(ticker, gubn="0", max_pages=4):
+    """Fetch split-adjusted USA daily/monthly bars via KIS HHDFS76240000."""
+    symbol = str(ticker or "").upper().strip()
+    period = str(gubn or "0").strip()
+    if not symbol or period not in ("0", "1", "2"):
+        return []
+
+    headers = build_headers("HHDFS76240000")
+    if not headers:
+        return []
+    exchange = "AMS" if symbol == "SOXL" else "NAS"
+    url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/dailyprice"
+    current_bymd = _as_kst_datetime().astimezone(
+        ZoneInfo("America/New_York")
+    ).strftime("%Y%m%d")
+    collected = []
+    seen_oldest = set()
+
+    for page in range(max(1, int(max_pages))):
+        request_headers = dict(headers)
+        if page > 0:
+            request_headers["tr_cont"] = "N"
+        params = {
+            "AUTH": "",
+            "EXCD": exchange,
+            "SYMB": symbol,
+            "GUBN": period,
+            "BYMD": current_bymd,
+            "MODP": "1",
+        }
+        try:
+            response = kis_request(
+                "GET", url, headers=request_headers, params=params, timeout=8
+            )
+            payload = response.json() if response is not None else {}
+        except Exception as exc:
+            log_event_keepalive(
+                f"SOXL_DAILYPRICE_EXCEPTION_{symbol}_{period}",
+                f"⚠️ [SOXL DCA DATA] {symbol} 일/월봉 조회 예외 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=1800,
+            )
+            break
+
+        if (
+            response is None
+            or getattr(response, "status_code", 0) != 200
+            or str(payload.get("rt_cd") or "") != "0"
+        ):
+            log_event_keepalive(
+                f"SOXL_DAILYPRICE_ERROR_{symbol}_{period}",
+                f"⚠️ [SOXL DCA DATA] {symbol} 조회 실패 "
+                f"| {payload.get('msg_cd') or '-'} {payload.get('msg1') or ''}",
+                interval_sec=1800,
+            )
+            break
+
+        rows = payload.get("output2") or payload.get("output") or []
+        if isinstance(rows, dict):
+            rows = [rows]
+        if not isinstance(rows, list) or not rows:
+            break
+        collected.extend(row for row in rows if isinstance(row, dict))
+
+        date_keys = [
+            "".join(ch for ch in str(row.get("xymd") or row.get("date") or "") if ch.isdigit())[:8]
+            for row in rows if isinstance(row, dict)
+        ]
+        date_keys = [key for key in date_keys if len(key) == 8]
+        if not date_keys:
+            break
+        oldest_date = min(date_keys)
+        if oldest_date in seen_oldest:
+            break
+        seen_oldest.add(oldest_date)
+
+        tr_cont = ""
+        try:
+            tr_cont = str(response.headers.get("tr_cont") or response.headers.get("TR_CONT") or "").upper().strip()
+        except Exception:
+            tr_cont = ""
+        if tr_cont not in ("M", "F"):
+            break
+        current_bymd = oldest_date
+
+    by_date = {}
+    for row in collected:
+        key = "".join(ch for ch in str(row.get("xymd") or row.get("date") or "") if ch.isdigit())[:8]
+        if len(key) == 8:
+            by_date[key] = row
+    return [by_date[key] for key in sorted(by_date)]
+
+
+def soxl_accumulation_watcher_thread():
+    """Daily post-close SOXL buy-zone observer; separate from intraday trading."""
+    log_to_file(
+        "🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 "
+        "| KIS SOXL/SOXX 일봉 + SOXL 월별 계절성 "
+        "| 주문 권한 없음 | KST 10:30 이후 일 1회 평가"
+    )
+    runtime = LIVE_CONFIG.setdefault("_SOXL_ACCUMULATION_RUNTIME", {})
+    if not isinstance(runtime, dict):
+        runtime = {}
+        LIVE_CONFIG["_SOXL_ACCUMULATION_RUNTIME"] = runtime
+
+    while True:
+        try:
+            now_kst = _as_kst_datetime()
+            now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+            after_extended_close = (
+                now_kst.hour > 10 or (now_kst.hour == 10 and now_kst.minute >= 30)
+            )
+            retry_after = float(runtime.get("retry_after_ts") or 0.0)
+            last_checked_ny_date = str(runtime.get("last_checked_ny_date") or "")
+
+            if (
+                after_extended_close
+                and now_ny.strftime("%Y%m%d") != last_checked_ny_date
+                and time.time() >= retry_after
+            ):
+                log_event_keepalive(
+                    "SOXL_DCA_DAILY_REFRESH",
+                    "📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 "
+                    f"| NY={now_ny:%Y-%m-%d} | KST={now_kst:%Y-%m-%d %H:%M}",
+                    interval_sec=600,
+                )
+                soxl_daily = _fetch_usa_dailyprice_rows("SOXL", "0", max_pages=4)
+                soxx_daily = _fetch_usa_dailyprice_rows("SOXX", "0", max_pages=4)
+                if len(soxl_daily) < SOXL_ACCUMULATION_WATCHER.MIN_DAILY_BARS or len(soxx_daily) < 25:
+                    runtime["retry_after_ts"] = time.time() + 1800.0
+                    log_event_keepalive(
+                        "SOXL_DCA_DAILY_WARMUP",
+                        f"⏳ [SOXL DCA DATA] 일봉 데이터 준비 부족 "
+                        f"| SOXL={len(soxl_daily)} | SOXX={len(soxx_daily)} "
+                        "| 30분 후 재확인",
+                        interval_sec=1800,
+                    )
+                else:
+                    monthly = runtime.get("monthly_bars") or []
+                    monthly_fetched_ts = float(runtime.get("monthly_fetched_ts") or 0.0)
+                    if not monthly or time.time() - monthly_fetched_ts >= 7 * 86400:
+                        monthly = _fetch_usa_dailyprice_rows("SOXL", "2", max_pages=3)
+                        runtime["monthly_bars"] = monthly
+                        runtime["monthly_fetched_ts"] = time.time()
+
+                    previous_state = LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE") or {}
+                    result = SOXL_ACCUMULATION_WATCHER.evaluate(
+                        soxl_daily,
+                        soxx_daily_bars=soxx_daily,
+                        monthly_bars=monthly,
+                        previous_state=previous_state,
+                    )
+                    if result.get("ready"):
+                        LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
+                        runtime["last_checked_ny_date"] = now_ny.strftime("%Y%m%d")
+                        runtime["last_data_bar_date"] = str(result.get("bar_date") or "")
+                        runtime["retry_after_ts"] = 0.0
+                        _dca_log = (
+                            f"🧭 [SOXL DCA WATCH] {result.get('status')} "
+                            f"| close=USD {float(result.get('close') or 0):,.2f} "
+                            f"| drawdown={float(result.get('drawdown_pct') or 0):+.1f}% "
+                            f"| RSI14={float(result.get('rsi14') or 0):.1f} "
+                            f"| stage={int(result.get('stage') or 0)} "
+                            f"| score={int(result.get('score') or 0)}/100 "
+                            f"| bar={result.get('bar_date')}"
+                        )
+                        log_event_keepalive(
+                            f"SOXL_DCA_EVALUATED_{result.get('bar_date')}_{result.get('stage')}",
+                            _dca_log,
+                            interval_sec=60,
+                        )
+                        if bool(result.get("notify")):
+                            message = format_soxl_accumulation_alert(result)
+                            send_telegram_message(message)
+                            log_to_file(
+                                "📨 [SOXL DCA TELEGRAM] 알림 전송 요청 "
+                                f"| status={result.get('status')} "
+                                f"| bar={result.get('bar_date')}"
+                            )
+                        save_engine_state()
+                    else:
+                        runtime["retry_after_ts"] = time.time() + 1800.0
+                        log_event_keepalive(
+                            "SOXL_DCA_INDICATOR_WARMUP",
+                            f"⏳ [SOXL DCA DATA] 지표 워밍업 대기: {result.get('reason') or '데이터 부족'}",
+                            interval_sec=1800,
+                        )
+        except Exception as exc:
+            runtime["retry_after_ts"] = time.time() + 1800.0
+            log_event_keepalive(
+                "SOXL_DCA_WATCHER_ERROR",
+                f"⚠️ [SOXL DCA WATCHER] 처리 예외 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=600,
+            )
+        time.sleep(300)
+
+
 # ==============================================================================
 # 9.23.01: 완료봉 식별 유틸리티
 # ==============================================================================
@@ -25461,9 +25674,11 @@ if __name__ == "__main__":
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
+    t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
     t_data.start()
     t_stop.start()
     t_tele.start()
+    t_soxl_dca.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
