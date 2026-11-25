@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.14
+# Version: 11.25.15
+# 11.25.15: Add deduplicated SOXL LOOP Telegram live-position, next-tranche, wait-state and periodic status reports.
 # 11.25.14: Deduplicate USA PREMARKET first-direction release using successful startup Direction notice.
 # Version: 11.25.13
 # 11.25.13: Log effective SOXL LOOP settings with their SETTING-sheet/default source at startup and after sync.
@@ -534,7 +535,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.14"
+VERSION = "11.25.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -26094,6 +26095,279 @@ def _soxl_loop_report_order(cycle, side, action, requested_qty, fill_qty, fill_p
     send_telegram_message(message, apply_direction_light=False)
 
 
+
+SOXL_LOOP_TELEGRAM_STATUS_INTERVAL_SEC = 1800
+SOXL_LOOP_TELEGRAM_STATUS_RETRY_SEC = 60
+
+
+def _soxl_loop_send_status(state, event_key, message):
+    """Send LOOP status on meaningful state changes and at a 30-minute heartbeat."""
+    if not isinstance(state, dict):
+        return False
+    now_ts = time.time()
+    event_key = str(event_key or "")
+    last_key = str(state.get("_telegram_status_key") or "")
+    last_sent_ts = float(state.get("_telegram_status_sent_ts", 0.0) or 0.0)
+    last_attempt_ts = float(state.get("_telegram_status_attempt_ts", 0.0) or 0.0)
+    changed = event_key != last_key
+    periodic_due = now_ts - last_sent_ts >= SOXL_LOOP_TELEGRAM_STATUS_INTERVAL_SEC
+    if not changed and not periodic_due:
+        return False
+    if now_ts - last_attempt_ts < SOXL_LOOP_TELEGRAM_STATUS_RETRY_SEC:
+        return False
+
+    notice_type = "상태 변경" if changed else "30분 정기 현황"
+    message_lines = str(message or "").splitlines()
+    if message_lines:
+        message_lines[0] = f"{message_lines[0]} · {notice_type}"
+    outgoing = "\n".join(message_lines).strip()
+    state["_telegram_status_attempt_ts"] = now_ts
+    try:
+        sent = bool(send_telegram_message(outgoing, apply_direction_light=False))
+    except Exception as exc:
+        sent = False
+        log_to_file(
+            f"⚠️ [SOXL LOOP TELEGRAM] 전송 예외: {type(exc).__name__}: {exc}"
+        )
+    if sent:
+        state["_telegram_status_key"] = event_key
+        state["_telegram_status_sent_ts"] = now_ts
+        log_to_file(f"✅ [SOXL LOOP TELEGRAM] {notice_type} 발송 | key={event_key[:180]}")
+    else:
+        log_to_file(
+            f"⚠️ [SOXL LOOP TELEGRAM] {notice_type} 발송 보류/실패 "
+            f"| 다음 재시도는 {SOXL_LOOP_TELEGRAM_STATUS_RETRY_SEC}초 후"
+        )
+    _soxl_loop_save_state(state)
+    return sent
+
+
+def _soxl_loop_notify_cycle_status(
+    state,
+    cycle,
+    session,
+    current_direction,
+    watch_result=None,
+    current_price=None,
+    fx_krw_per_usd=None,
+):
+    """Compose an actionable position report without changing any order decision."""
+    if not isinstance(cycle, dict) or str(session) == "GAP":
+        return False
+    ticker = str(cycle.get("ticker") or "").upper()
+    if ticker not in (USA_LEV, USA_INV):
+        return False
+
+    paper = bool(cycle.get("paper", True))
+    held_direction = str(cycle.get("direction") or "NEUTRAL").upper()
+    current_direction = str(current_direction or "NEUTRAL").upper()
+    qty = float(cycle.get("qty", 0.0) or 0.0)
+    avg_price = float(cycle.get("avg_price", 0.0) or 0.0)
+    realized_krw = float(cycle.get("realized_pnl_krw", 0.0) or 0.0)
+    fx = float(fx_krw_per_usd or LIVE_CONFIG.get("EXCHANGE_RATE", 1450.0) or 1450.0)
+    price = float(current_price or 0.0)
+    has_quote = price > 0 and qty > 0 and avg_price > 0 and fx > 0
+
+    unrealized_usd = (price - avg_price) * qty if has_quote else None
+    unrealized_krw = unrealized_usd * fx if unrealized_usd is not None else None
+    return_pct = ((price / avg_price) - 1.0) * 100.0 if has_quote else None
+    total_cycle_pnl = realized_krw + unrealized_krw if unrealized_krw is not None else None
+
+    watch = watch_result if isinstance(watch_result, dict) else {}
+    try:
+        watch_stage = int(watch.get("stage", 0) or 0)
+    except (TypeError, ValueError, OverflowError):
+        watch_stage = 0
+    watch_status = str(watch.get("status") or "DATA_WAIT")
+    try:
+        last_stage = int(cycle.get("last_stage", 0) or 0)
+    except (TypeError, ValueError, OverflowError):
+        last_stage = 0
+    next_stage_key = (
+        "BUY1" if last_stage < 2
+        else "BUY2" if last_stage < 3
+        else "BUY3" if last_stage < 4
+        else "완료"
+    )
+    stage_needed = {"BUY1": 2, "BUY2": 3, "BUY3": 4}.get(next_stage_key)
+    next_stage_budget = (
+        soxl_loop_stage_budget_krw(cycle, next_stage_key)
+        if next_stage_key in ("BUY1", "BUY2", "BUY3") else 0.0
+    )
+    ready_stage = soxl_loop_next_buy_stage(cycle, watch)
+    order_pending = bool(cycle.get("order_pending"))
+    exit_started = bool(cycle.get("exit_started"))
+    pending_exit_reason = str(cycle.get("pending_exit_reason") or "")
+
+    if order_pending:
+        action_text = (
+            f"KIS {str(cycle.get('pending_side') or '주문')} 체결 확인 대기 중 — "
+            "잔고 변화 확인 전 중복 주문 금지"
+        )
+    elif exit_started:
+        reason = pending_exit_reason or "청산 조건"
+        if session == "REGULAR":
+            action_text = f"{reason} 발생 — 정규장 매도 실행/체결 확인 단계"
+        else:
+            action_text = f"{reason} 발생 — 현재 {session}, 정규장 매도 가능 시 실행 대기"
+    elif current_direction != held_direction and current_direction in ("BULLISH", "BEARISH"):
+        action_text = (
+            f"주 방향 {current_direction} 감지 — 기존 {held_direction} 보유분 위험청산 조건 감시, "
+            "반대 ETF 신규 매수는 하지 않음"
+        )
+    elif session != "REGULAR":
+        action_text = f"{session} 세션 — 추가 분할매수 주문은 정규장까지 대기, 보유 위험/익절 조건은 계속 감시"
+    elif next_stage_key == "완료":
+        action_text = "BUY1/BUY2/BUY3 분할매수 완료 — 익절/손실 제한 조건 감시 중"
+    elif ready_stage == next_stage_key:
+        action_text = f"{next_stage_key} 관찰 조건 충족 — 정규장 주문 조건 확인 중"
+    else:
+        action_text = (
+            f"{next_stage_key} 대기 — 감시 단계 {watch_stage}/{stage_needed or 4} "
+            f"({watch_status})"
+        )
+
+    now_text = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S KST")
+    mode_text = "가상(PAPER)" if paper else "실계좌(LIVE)"
+    lines = [
+        f"📊 [SOXL LOOP] USA 보유 현황 — {mode_text}",
+        f"• 확인 시각: {now_text} | 세션: {session}",
+        f"• 보유 종목/방향: {ticker} / {held_direction}",
+        f"• 현재 QUANT 방향: {current_direction}",
+        f"• 현재가: USD {price:,.2f}" if price > 0 else "• 현재가: 시세 확인 대기",
+        f"• 평균 매수가: USD {avg_price:,.2f} | 보유 수량: {qty:g}주",
+    ]
+    if return_pct is not None:
+        lines.extend([
+            f"• 평가 수익률: {return_pct:+.2f}%",
+            f"• 미실현 손익: ₩{unrealized_krw:+,.0f} (USD {unrealized_usd:+,.2f})",
+            f"• 확정 실현 손익: ₩{realized_krw:+,.0f}",
+            f"• 사이클 합산 손익: ₩{total_cycle_pnl:+,.0f}",
+        ])
+    else:
+        lines.append("• 평가손익: 현재가/평단/수량 확인 후 계산")
+    if next_stage_key in ("BUY1", "BUY2", "BUY3"):
+        lines.append(
+            f"• 다음 분할매수: {next_stage_key} | 예산 ₩{next_stage_budget:,.0f} "
+            f"| 감시 단계 {watch_stage}/{stage_needed}"
+        )
+    else:
+        lines.append("• 다음 분할매수: 없음 (3단계 완료)")
+    lines.extend([
+        f"• 감시 상태: {watch_status}"
+        + (" | 진입 위험 차단" if watch.get("entry_risk_block") else "")
+        + (" | 구조 무효화" if watch.get("invalidated") else ""),
+        f"• LOOP 판단: {action_text}",
+    ])
+
+    event_key = json.dumps({
+        "phase": "ACTIVE",
+        "ticker": ticker,
+        "session": str(session),
+        "direction": current_direction,
+        "last_stage": last_stage,
+        "qty": round(qty, 4),
+        "exit_started": exit_started,
+        "pending_exit_reason": pending_exit_reason,
+        "order_pending": order_pending,
+        "pending_side": str(cycle.get("pending_side") or ""),
+        "pending_stage": str(cycle.get("pending_stage") or ""),
+        "last_order_status": str(cycle.get("last_order_status") or ""),
+        "watch_stage": watch_stage,
+        "watch_status": watch_status,
+        "watch_risk": bool(watch.get("entry_risk_block")),
+        "watch_invalidated": bool(watch.get("invalidated")),
+    }, ensure_ascii=False, sort_keys=True)
+    return _soxl_loop_send_status(state, event_key, "\n".join(lines))
+
+
+def _soxl_loop_notify_wait_status(
+    state, session, direction, watch_results, now_ts, reason_override=None
+):
+    """Report why a new LOOP cycle is waiting, without implying an order is active."""
+    if str(session) == "GAP":
+        return False
+    direction = str(direction or "NEUTRAL").upper()
+    ticker = soxl_loop_ticker_for_direction(direction) if direction in ("BULLISH", "BEARISH") else ""
+    watch_map = watch_results if isinstance(watch_results, dict) else {}
+    watch = watch_map.get(ticker) if ticker else None
+    watch = watch if isinstance(watch, dict) else {}
+    try:
+        watch_stage = int(watch.get("stage", 0) or 0)
+    except (TypeError, ValueError, OverflowError):
+        watch_stage = 0
+    watch_status = str(watch.get("status") or "DATA_WAIT")
+    try:
+        cooldown_until = float(state.get("cooldown_until_ts", 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        cooldown_until = 0.0
+    cooldown_remaining = max(0.0, cooldown_until - float(now_ts or time.time()))
+
+    if reason_override:
+        reason = str(reason_override)
+    elif session != "REGULAR":
+        reason = f"현재 {session} 세션 — 신규 사이클/매수 주문은 USA 정규장에서만 시작"
+    elif cooldown_remaining > 0:
+        reason = "사이클 종료 후 쿨다운 중"
+    elif direction not in ("BULLISH", "BEARISH"):
+        reason = "주 방향 BULLISH/BEARISH 확정 대기"
+    elif state.get("await_watcher_reset") and watch_stage >= 2:
+        reason = "직전 사이클 종료 후 감시 엔진이 BUY1_READY 아래로 초기화되기를 기다리는 중"
+    elif watch.get("invalidated"):
+        reason = "감시 구조 무효화 — 신규 사이클 차단"
+    elif watch.get("entry_risk_block"):
+        reason = "감시 엔진의 진입 위험 차단 상태"
+    elif not watch.get("ready"):
+        reason = f"{ticker} 감시 데이터/조건 준비 대기 — {watch_status}"
+    elif str(watch.get("target_direction") or direction) != direction:
+        reason = "감시 방향과 현재 주 방향 불일치"
+    elif watch_stage != 2:
+        reason = f"BUY1_READY 대기 — 현재 감시 단계 {watch_stage}/2 이상 필요"
+    else:
+        # The caller will create the cycle immediately after its account/equity checks.
+        return False
+
+    if not ticker:
+        soxl_watch = watch_map.get("SOXL")
+        soxl_watch = soxl_watch if isinstance(soxl_watch, dict) else {}
+        soxs_watch = watch_map.get("SOXS")
+        soxs_watch = soxs_watch if isinstance(soxs_watch, dict) else {}
+        watch_summary = (
+            f"SOXL stage {int(soxl_watch.get('stage', 0) or 0)}"
+            f" / SOXS stage {int(soxs_watch.get('stage', 0) or 0)}"
+        )
+    else:
+        watch_summary = f"{ticker} {watch_status} | stage {watch_stage}"
+    now_text = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S KST")
+    paper = bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
+    mode_text = "가상(PAPER)" if paper else "실계좌(LIVE)"
+    lines = [
+        f"🔎 [SOXL LOOP] 신규 사이클 대기 — {mode_text}",
+        f"• 확인 시각: {now_text} | USA 세션: {session}",
+        f"• 현재 QUANT 방향: {direction}",
+        f"• 감시 대상: {ticker or 'SOXL / SOXS'}",
+        f"• 감시 진행: {watch_summary}",
+        f"• 대기 사유: {reason}",
+        "• 진입 조건: 정규장 + 방향 일치 + 감시 엔진 BUY1_READY + 계좌/예산 확인",
+    ]
+    event_key = json.dumps({
+        "phase": "WAIT",
+        "session": str(session),
+        "direction": direction,
+        "ticker": ticker,
+        "watch_stage": watch_stage,
+        "watch_status": watch_status,
+        "watch_ready": bool(watch.get("ready")),
+        "watch_risk": bool(watch.get("entry_risk_block")),
+        "watch_invalidated": bool(watch.get("invalidated")),
+        "await_watcher_reset": bool(state.get("await_watcher_reset")),
+        "cooldown": cooldown_until > float(now_ts or time.time()),
+        "reason": reason,
+    }, ensure_ascii=False, sort_keys=True)
+    return _soxl_loop_send_status(state, event_key, "\n".join(lines))
+
+
+
 def soxl_loop_trading_thread():
     """Account-equity-sized single-position SOXL/SOXS swing loop."""
     state = _soxl_loop_load_state()
@@ -26129,6 +26403,8 @@ def soxl_loop_trading_thread():
                 continue
 
             cycle = state.get("active_cycle")
+            if not (isinstance(cycle, dict) and cycle.get("phase") == "ACTIVE"):
+                _soxl_loop_notify_wait_status(state, session, direction, watch_results, now_ts)
             if isinstance(cycle, dict) and cycle.get("phase") == "ACTIVE":
                 if bool(cycle.get("paper", True)) != paper:
                     log_event_keepalive(
@@ -26213,6 +26489,10 @@ def soxl_loop_trading_thread():
                                 f"| side={pending_side} | age={pending_age:.0f}s | 잔고 변화 대기/수동 확인 필요",
                                 interval_sec=60,
                             )
+                            _soxl_loop_notify_cycle_status(
+                                state, cycle, session, direction,
+                                watch_results.get(ticker), current_price=None, fx_krw_per_usd=fx,
+                            )
                             _soxl_loop_save_state(state)
                             time.sleep(poll_sec)
                             continue
@@ -26231,6 +26511,10 @@ def soxl_loop_trading_thread():
                 avg_price = float(cycle.get("avg_price", 0) or 0)
                 price = float(fetch_current_price(ticker, mode="USA") or 0)
                 if price <= 0 or qty <= 0 or avg_price <= 0:
+                    _soxl_loop_notify_cycle_status(
+                        state, cycle, session, direction,
+                        watch_results.get(ticker), current_price=None, fx_krw_per_usd=fx,
+                    )
                     time.sleep(poll_sec)
                     continue
 
@@ -26397,6 +26681,11 @@ def soxl_loop_trading_thread():
                                     "👁️ [SOXL LOOP] 실계좌 설정이지만 /auto off(관망) — 실주문 보류",
                                     interval_sec=60,
                                 )
+                _soxl_loop_notify_cycle_status(
+                    state, cycle, session, direction,
+                    watch_results.get(str(cycle.get("ticker") or "").upper()) if isinstance(cycle, dict) else None,
+                    current_price=price, fx_krw_per_usd=fx,
+                )
                 _soxl_loop_save_state(state)
                 time.sleep(poll_sec)
                 continue
@@ -26439,6 +26728,13 @@ def soxl_loop_trading_thread():
                 soxl_qty = float((normalized.get(USA_LEV) or {}).get("qty", 0) or 0)
                 soxs_qty = float((normalized.get(USA_INV) or {}).get("qty", 0) or 0)
                 if soxl_qty > 0 or soxs_qty > 0:
+                    _soxl_loop_notify_wait_status(
+                        state, session, direction, watch_results, now_ts,
+                        reason_override=(
+                            f"기존 보유 미인수 포지션 확인 — SOXL={soxl_qty:g}주 / "
+                            f"SOXS={soxs_qty:g}주, 신규 LOOP 주문 차단"
+                        ),
+                    )
                     log_event_keepalive(
                         "SOXL_LOOP_UNMANAGED_HOLDING",
                         f"🛑 [SOXL LOOP] 기존 보유 미인수 포지션 확인 | SOXL={soxl_qty:g}주 SOXS={soxs_qty:g}주 — 신규 LOOP 주문 차단",
@@ -26449,6 +26745,10 @@ def soxl_loop_trading_thread():
 
             total_equity_krw, equity_error = _soxl_loop_total_equity_krw()
             if total_equity_krw is None:
+                _soxl_loop_notify_wait_status(
+                    state, session, direction, watch_results, now_ts,
+                    reason_override=f"전체 계좌 평가금액 확인 실패 — {equity_error}",
+                )
                 log_event_keepalive(
                     "SOXL_LOOP_EQUITY_WAIT",
                     f"⏳ [SOXL LOOP] 전체 계좌 총 평가금액 확인 대기: {equity_error}",
@@ -26465,6 +26765,13 @@ def soxl_loop_trading_thread():
                 buy3_pct=LIVE_CONFIG.get("SOXL_LOOP_BUY3_PCT", 40.0),
             )
             if not budgets.get("ready"):
+                _soxl_loop_notify_wait_status(
+                    state, session, direction, watch_results, now_ts,
+                    reason_override=(
+                        f"투자배분 설정 오류 — {budgets.get('reason')} "
+                        f"(합계={budgets.get('weight_total')})"
+                    ),
+                )
                 log_event_keepalive(
                     "SOXL_LOOP_BUDGET_INVALID",
                     f"🛑 [SOXL LOOP] 투자배분 오류: {budgets.get('reason')} | 합계={budgets.get('weight_total')}",
