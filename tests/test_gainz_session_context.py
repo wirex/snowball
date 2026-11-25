@@ -101,6 +101,38 @@ class TestGainzSessionContext(unittest.TestCase):
             )
         )
 
+    def test_first_premarket_release_is_suppressed_after_startup_direction_notice(self):
+        from snowball_gainz_context import should_release_first_session_direction
+
+        previous_timing_alert = {
+            "session_date": "2026-11-04", "session": "AFTER", "direction": "BULLISH"
+        }
+        current_startup_notice = {
+            "session_date": "2026-11-05", "session": "PREMARKET", "direction": "BULLISH"
+        }
+        self.assertFalse(
+            should_release_first_session_direction(
+                "2026-11-05", "PREMARKET", "BULLISH",
+                previous_timing_alert, current_startup_notice
+            )
+        )
+
+    def test_first_premarket_release_remains_available_until_current_notice_exists(self):
+        from snowball_gainz_context import should_release_first_session_direction
+
+        previous_timing_alert = {
+            "session_date": "2026-11-04", "session": "AFTER", "direction": "BULLISH"
+        }
+        previous_startup_notice = {
+            "session_date": "2026-11-04", "session": "PREMARKET", "direction": "BULLISH"
+        }
+        self.assertTrue(
+            should_release_first_session_direction(
+                "2026-11-05", "PREMARKET", "BULLISH",
+                previous_timing_alert, previous_startup_notice
+            )
+        )
+
     def test_premarket_vwap_resets_and_uses_only_current_session_volume(self):
         bars = self._bars()
         result = build_completed_5m_context(
