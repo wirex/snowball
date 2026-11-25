@@ -6,6 +6,7 @@ from soxl_accumulation_watcher import (
     _monthly_seasonality,
     format_soxl_accumulation_alert,
     normalize_bars,
+    _sox_index_confirmation,
 )
 
 
@@ -38,6 +39,29 @@ def falling_then_reversal():
 
 
 class TestSOXLAccumulationWatcher(unittest.TestCase):
+    def test_phlx_sox_index_scores_bullish_and_bearish_daily_trends(self):
+        bullish = make_daily_bars([100.0 + index * 0.5 for index in range(260)], spread=0.2)
+        bearish = make_daily_bars([300.0 - index * 0.5 for index in range(260)], spread=0.2)
+
+        bullish_result = _sox_index_confirmation(bullish)
+        bearish_result = _sox_index_confirmation(bearish)
+
+        self.assertTrue(bullish_result["ready"])
+        self.assertTrue(bullish_result["ok"])
+        self.assertEqual(bullish_result["direction"], "BULLISH")
+        self.assertEqual(bullish_result["score"], 12)
+
+        self.assertTrue(bearish_result["ready"])
+        self.assertFalse(bearish_result["ok"])
+        self.assertEqual(bearish_result["direction"], "BEARISH")
+        self.assertEqual(bearish_result["score"], -6)
+
+    def test_phlx_sox_index_missing_data_is_not_falsely_bullish(self):
+        result = _sox_index_confirmation(make_daily_bars([100.0 + i for i in range(20)]))
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["direction"], "DATA_WAIT")
+        self.assertEqual(result["score"], 0)
+
     def test_daily_report_is_sent_in_wait_and_once_per_new_bar(self):
         bars = make_daily_bars([100.0 + index * 0.1 for index in range(260)])
         soxx = make_daily_bars([100.0 + index * 0.1 for index in range(260)])
@@ -119,7 +143,10 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
     def test_stage_progression_requires_ema20_then_sma50_and_soxx_confirmation(self):
         watcher = SOXLAccumulationWatcher()
         soxx = make_daily_bars([100 + i * 0.25 for i in range(360)])
-        first = watcher.evaluate(make_daily_bars(falling_then_reversal()), soxx)
+        sox = make_daily_bars([100 + i * 0.25 for i in range(360)])
+        first = watcher.evaluate(
+            make_daily_bars(falling_then_reversal()), soxx, sox_daily_bars=sox
+        )
         self.assertEqual(first["stage"], 2)
         state = first["state"]
 
@@ -128,16 +155,21 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         for pct in (0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.03, 0.03):
             last *= 1.0 + pct
             closes.append(last)
-        second = watcher.evaluate(make_daily_bars(closes), soxx, previous_state=state)
+        second = watcher.evaluate(
+            make_daily_bars(closes), soxx, previous_state=state, sox_daily_bars=sox
+        )
         self.assertGreaterEqual(second["stage"], 3)
 
         state = second["state"]
         for pct in (0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04):
             last *= 1.0 + pct
             closes.append(last)
-        third = watcher.evaluate(make_daily_bars(closes), soxx, previous_state=state)
+        third = watcher.evaluate(
+            make_daily_bars(closes), soxx, previous_state=state, sox_daily_bars=sox
+        )
         self.assertIn(third["stage"], (3, 4))
         self.assertTrue(third["buy3_confirmation"]["soxx_confirmed"])
+        self.assertTrue(third["buy3_confirmation"]["sox_confirmed"])
 
     def test_monthly_seasonality_needs_history_and_returns_sample_counts(self):
         monthly = []
