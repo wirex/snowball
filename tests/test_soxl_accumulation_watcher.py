@@ -7,6 +7,7 @@ from soxl_accumulation_watcher import (
     format_soxl_accumulation_alert,
     normalize_bars,
     _sox_index_confirmation,
+    _downside_scenario,
 )
 
 
@@ -55,6 +56,68 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertFalse(bearish_result["ok"])
         self.assertEqual(bearish_result["direction"], "BEARISH")
         self.assertEqual(bearish_result["score"], -6)
+
+    def test_downside_scenario_ladder_scales_from_first_watch_reference(self):
+        base = _downside_scenario(29.50, 29.50)
+        self.assertTrue(base["ready"])
+        self.assertEqual(base["level"], 1)
+        self.assertAlmostEqual(base["level2_price"], 26.55, places=2)
+        self.assertAlmostEqual(base["level3_price"], 22.125, places=3)
+        self.assertAlmostEqual(base["extreme_high_price"], 10.03, places=2)
+        self.assertAlmostEqual(base["extreme_low_price"], 7.08, places=2)
+
+        self.assertEqual(_downside_scenario(29.50, 26.50)["level"], 2)
+        self.assertEqual(_downside_scenario(29.50, 22.00)["level"], 3)
+        self.assertEqual(_downside_scenario(29.50, 9.00)["level"], 4)
+        self.assertEqual(_downside_scenario(29.50, 6.90)["level"], 5)
+        self.assertEqual(_downside_scenario(29.50, 29.50)["interpretation"][:4], "가격 경계")
+
+    def test_capitulation_and_two_day_selling_pressure_easing(self):
+        watcher = SOXLAccumulationWatcher()
+        soxx = make_daily_bars([100 + index * 0.1 for index in range(260)])
+        closes = [200.0 - index * 0.1 for index in range(250)] + [150.0]
+        bars = make_daily_bars(closes)
+        bars[-1].update({
+            "open": 170.0,
+            "high": 171.0,
+            "low": 145.0,
+            "close": 150.0,
+            "volume": 5000000.0,
+        })
+
+        capitulation = watcher.evaluate(bars, soxx)
+        self.assertTrue(capitulation["selling_pressure"]["capitulation_detected"])
+        self.assertEqual(capitulation["selling_pressure"]["status"], "CAPITULATION")
+        self.assertEqual(capitulation["selling_pressure"]["pressure_easing_streak"], 0)
+
+        next_bars = make_daily_bars(closes + [153.0])
+        next_bars[-2].update({
+            "open": 170.0,
+            "high": 171.0,
+            "low": 145.0,
+            "close": 150.0,
+            "volume": 5000000.0,
+        })
+        first_easing = watcher.evaluate(
+            next_bars, soxx, previous_state=capitulation["state"]
+        )
+        self.assertEqual(first_easing["selling_pressure"]["pressure_easing_score"], 4)
+        self.assertFalse(first_easing["selling_pressure"]["pressure_easing_confirmed"])
+
+        second_recovery_bars = make_daily_bars(closes + [153.0, 156.0])
+        second_recovery_bars[-3].update({
+            "open": 170.0,
+            "high": 171.0,
+            "low": 145.0,
+            "close": 150.0,
+            "volume": 5000000.0,
+        })
+        confirmed = watcher.evaluate(
+            second_recovery_bars, soxx, previous_state=first_easing["state"]
+        )
+        self.assertTrue(confirmed["selling_pressure"]["pressure_easing_confirmed"])
+        self.assertEqual(confirmed["selling_pressure"]["pressure_easing_streak"], 2)
+        self.assertEqual(confirmed["selling_pressure"]["status"], "EASING_CONFIRMED")
 
     def test_phlx_sox_index_missing_data_is_not_falsely_bullish(self):
         result = _sox_index_confirmation(make_daily_bars([100.0 + i for i in range(20)]))
@@ -213,6 +276,8 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertIn("매수 확률 아님", message)
         self.assertIn("자동매수 없음", message)
         self.assertIn("관심 가격대", message)
+        self.assertIn("하방 시나리오", message)
+        self.assertIn("매도 압력 감시", message)
 
 
 if __name__ == "__main__":
