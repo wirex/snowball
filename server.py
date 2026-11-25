@@ -27023,7 +27023,7 @@ def soxl_loop_trading_thread():
                     fx_krw_per_usd=fx,
                     max_cycle_loss_pct=LIVE_CONFIG.get("SOXL_LOOP_MAX_CYCLE_LOSS_PCT", 2.0),
                     tp1_pct=LIVE_CONFIG.get("SOXL_LOOP_TP1_PCT", 8.0),
-                    tp2_pct=LIVE_CONFIG.get("SOXL_LOOP_TP2_PCT", 15.0),
+                    tp2_pct=LIVE_CONFIG.get("SOXL_LOOP_TP2_PCT", 11.5),
                     tp3_pct=LIVE_CONFIG.get("SOXL_LOOP_TP3_PCT", 15.0),
                     tp4_pct=LIVE_CONFIG.get("SOXL_LOOP_TP4_PCT", 18.5),
                     tp5_pct=LIVE_CONFIG.get("SOXL_LOOP_TP5_PCT", 22.0),
