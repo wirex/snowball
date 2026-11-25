@@ -8,6 +8,7 @@ from soxl_accumulation_watcher import (
     normalize_bars,
     _sox_index_confirmation,
     _downside_scenario,
+    _macro_confirmation,
 )
 
 
@@ -39,6 +40,20 @@ def falling_then_reversal():
     return closes
 
 
+def make_macro_rows(nominal, real, credit):
+    start = date(2026, 1, 2)
+    rows = []
+    for index, (n, r, c) in enumerate(zip(nominal, real, credit)):
+        current = start + timedelta(days=index)
+        rows.append({
+            "date": current.strftime("%Y%m%d"),
+            "nominal_10y": n,
+            "real_10y": r,
+            "hy_oas": c,
+        })
+    return rows
+
+
 class TestSOXLAccumulationWatcher(unittest.TestCase):
     def test_phlx_sox_index_scores_bullish_and_bearish_daily_trends(self):
         bullish = make_daily_bars([100.0 + index * 0.5 for index in range(260)], spread=0.2)
@@ -56,6 +71,54 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertFalse(bearish_result["ok"])
         self.assertEqual(bearish_result["direction"], "BEARISH")
         self.assertEqual(bearish_result["score"], -6)
+
+    def test_macro_rate_peak_needs_nominal_real_yields_and_non_stressed_credit(self):
+        nominal = [4.30 + index * 0.01 for index in range(24)] + [4.53, 4.48, 4.42, 4.35, 4.28, 4.20]
+        real = [2.10 + index * 0.01 for index in range(24)] + [2.33, 2.28, 2.22, 2.15, 2.08, 2.00]
+        credit = [3.20] * 30
+        result = _macro_confirmation(make_macro_rows(nominal, real, credit))
+
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["nominal_peak_candidate"])
+        self.assertTrue(result["real_peak_candidate"])
+        self.assertTrue(result["rates_peak_candidate"])
+        self.assertTrue(result["rates_peak_confirmed"])
+        self.assertFalse(result["credit_stress"])
+        self.assertFalse(result["risk_block"])
+        self.assertEqual(result["status"], "RATES_PEAK_CONFIRMED")
+        self.assertGreaterEqual(result["score"], 4)
+
+    def test_macro_credit_spread_widening_overrides_rate_peak(self):
+        nominal = [4.30 + index * 0.01 for index in range(24)] + [4.53, 4.48, 4.42, 4.35, 4.28, 4.20]
+        real = [2.10 + index * 0.01 for index in range(24)] + [2.33, 2.28, 2.22, 2.15, 2.08, 2.00]
+        credit = [3.20] * 25 + [3.25, 3.30, 3.35, 3.45, 3.55]
+        result = _macro_confirmation(make_macro_rows(nominal, real, credit))
+
+        self.assertTrue(result["rates_peak_candidate"])
+        self.assertTrue(result["credit_stress"])
+        self.assertTrue(result["risk_block"])
+        self.assertEqual(result["status"], "CREDIT_STRESS")
+
+    def test_macro_missing_series_returns_data_wait_without_false_rate_signal(self):
+        rows = make_macro_rows([4.0] * 30, [2.0] * 30, [None] * 30)
+        result = _macro_confirmation(rows)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertFalse(result["risk_block"])
+
+    def test_macro_credit_stress_blocks_buy1_even_when_price_reversal_is_ready(self):
+        nominal = [4.30 + index * 0.01 for index in range(24)] + [4.53, 4.48, 4.42, 4.35, 4.28, 4.20]
+        real = [2.10 + index * 0.01 for index in range(24)] + [2.33, 2.28, 2.22, 2.15, 2.08, 2.00]
+        credit = [3.20] * 25 + [3.25, 3.30, 3.35, 3.45, 3.55]
+        soxx = make_daily_bars([100 + index * 0.1 for index in range(260)])
+        result = SOXLAccumulationWatcher().evaluate(
+            make_daily_bars(falling_then_reversal()),
+            soxx,
+            macro_daily_rows=make_macro_rows(nominal, real, credit),
+        )
+        self.assertTrue(result["buy1_confirmation"]["rsi_recovery"])
+        self.assertTrue(result["entry_risk_block"])
+        self.assertEqual(result["stage"], 1)
 
     def test_downside_scenario_ladder_scales_from_first_watch_reference(self):
         base = _downside_scenario(29.50, 29.50)
@@ -278,6 +341,8 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertIn("관심 가격대", message)
         self.assertIn("하방 시나리오", message)
         self.assertIn("매도 압력 감시", message)
+        self.assertIn("미국 10년물 명목금리", message)
+        self.assertIn("하이일드 신용스프레드", message)
 
 
 if __name__ == "__main__":
