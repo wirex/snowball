@@ -390,11 +390,11 @@ class SOXLAccumulationWatcher:
             stage = 4
 
         stage_changed = stage != int(_number(state.get("stage"), 0.0) or 0)
-        notify = stage_changed or invalidated
         last_alert_date = str(state.get("last_alert_date") or "")
-        if stage >= 1 and bar_date != last_alert_date:
-            # While in WATCH, send at most one daily refresh with updated levels.
-            notify = True
+        # Send one report for every newly completed SOXL daily bar, including WAIT.
+        # Stage changes and invalidations remain immediately notifiable as well.
+        daily_report_due = bar_date != last_alert_date
+        notify = bool(stage_changed or invalidated or daily_report_due)
 
         watch_zone_low = max(low_252, low_20 - 0.25 * atr)
         watch_zone_high = low_20 + 0.50 * atr
@@ -500,7 +500,8 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
     lines = [
         f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
-        f"• 기준 종가: USD {price:,.2f} | 종합 점수: {int(result.get('score') or 0)}/100",
+        f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
+        "• 점수 의미: 하락폭·RSI 회복·가격구조·이평선·SOXX·계절성을 합산한 참고 지표 (매수 확률 아님)",
         (
             f"• 52주 고점 대비: {float(result.get('drawdown_pct') or 0):+.1f}% "
             f"| 52주 저점 대비: {float(result.get('distance_from_52w_low_pct') or 0):+.1f}%"
