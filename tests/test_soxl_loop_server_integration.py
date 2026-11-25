@@ -17,7 +17,7 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         block = self.server[start:end]
         self.assertIn('account_balance(mode="KOR"', block)
         self.assertIn('account_balance(mode="USA"', block)
-        self.assertIn("total_krw = ", block)
+        self.assertIn("total =", block)
         self.assertIn("total_eval", block)
 
     def test_vertical_setting_loop_is_loaded(self):
