@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Current production direction engine — 11.25.10
+## Current production direction engine — 11.25.11
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -19,6 +19,16 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 | USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 
 The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+
+## SOXL / SOXS whole-account loop trading — 11.25.11
+
+- The separate swing LOOP reads the **total account equity** (Korean-account total evaluation plus U.S.-account total evaluation converted to KRW), including cash and marked holdings. It is not sized from cash alone.
+- The default allocation is 100% of the whole-account equity, distributed BUY1 25%, BUY2 35%, BUY3 40%. On ₩600,000 equity, the planned tranches are ₩150,000 / ₩210,000 / ₩240,000.
+- BULLISH selects SOXL; BEARISH selects SOXS. Both instruments are independently evaluated using their own completed daily bars, with SOXX/PHLX SOX confirmation aligned to the selected side. A new cycle starts only on a fresh BUY1_READY setup.
+- Exits: sell 1/3 at +8%, another 1/3 at +15%, and the remainder at +22%. A cycle-level loss cap defaults to 2% of the account equity at cycle start. Opposite confirmed direction or invalidated structure also requests liquidation.
+- All live buy quantities are capped again by the latest KIS orderable quantity/amount. Total account equity is the allocation denominator; it does **not** imply that securities already held in other tickers are automatically sold to raise cash.
+- State is stored separately in `soxl_loop_state.json`. The LOOP has exclusive ownership of SOXL/SOXS when enabled in LIVE mode; the legacy USA switcher is blocked from issuing conflicting orders and the LOOP swing holding is excluded from legacy session-close liquidation.
+- Live trading is disabled by default: `SOXL_LOOP_ENABLED=FALSE`, `SOXL_LOOP_PAPER_MODE=TRUE`. The vertical `SETTING_LOOP` worksheet uses column A for variable names and column B for values. Enable LIVE only after PAPER behavior and KIS account synchronization have been reviewed.
 
 ## 5m trend / 1m entry alignment — 11.24.02
 
