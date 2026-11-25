@@ -26215,15 +26215,19 @@ def _soxl_loop_notify_cycle_status(
             action_text = "2차 익절 완료 — 잔여 수량의 3차 익절/1차 목표가 보호 감시"
         else:
             reason = pending_exit_reason or "청산 조건"
-            if session == "REGULAR":
-                action_text = f"{reason} 조건 발생 — 정규장 매도 실행/체결 확인 단계"
-            else:
+            if session != "REGULAR":
                 action_text = f"{reason} 조건 발생 — 현재 {session}, 정규장 매도 가능 시 실행 대기"
+            elif not paper and is_observation_mode():
+                action_text = f"{reason} 조건 발생 — /auto off(관망), 실계좌 매도 주문 보류"
+            else:
+                action_text = f"{reason} 조건 발생 — 정규장 매도 실행/체결 확인 단계"
     elif current_direction != held_direction and current_direction in ("BULLISH", "BEARISH"):
         action_text = (
             f"주 방향 {current_direction} 감지 — 기존 {held_direction} 보유분 위험청산 조건 감시, "
             "반대 ETF 신규 매수는 하지 않음"
         )
+    elif not paper and is_observation_mode():
+        action_text = "실계좌 모드지만 /auto off(관망) — 신규 실주문 보류"
     elif session != "REGULAR":
         action_text = f"{session} 세션 — 추가 분할매수 주문은 정규장까지 대기, 보유 위험/익절 조건은 계속 감시"
     elif next_stage_key == "완료":
@@ -26245,6 +26249,8 @@ def _soxl_loop_notify_cycle_status(
         f"• 현재 QUANT 방향: {current_direction}",
         f"• 현재가: USD {price:,.2f}" if price > 0 else "• 현재가: 시세 확인 대기",
         f"• 평균 매수가: USD {avg_price:,.2f} | 보유 수량: {qty:g}주",
+        f"• 최근 주문 상태: {str(cycle.get('last_order_status') or '주문 이력 없음')}",
+        f"• 실주문 제어: {'PAPER 자동 검증' if paper else ('/auto ON' if not is_observation_mode() else '/auto OFF — 실주문 보류')}",
     ]
     if return_pct is not None:
         lines.extend([
@@ -26426,6 +26432,15 @@ def soxl_loop_trading_thread():
                 _soxl_loop_notify_wait_status(state, session, direction, watch_results, now_ts)
             if isinstance(cycle, dict) and cycle.get("phase") == "ACTIVE":
                 if bool(cycle.get("paper", True)) != paper:
+                    _soxl_loop_send_status(
+                        state,
+                        json.dumps({
+                            "phase": "MODE_MISMATCH",
+                            "cycle_paper": bool(cycle.get("paper", True)),
+                            "runtime_paper": paper,
+                        }, sort_keys=True),
+                        "🛑 [SOXL LOOP] PAPER/LIVE 설정 불일치 — 진행 중 사이클과 SETTING이 달라 주문 중단",
+                    )
                     log_event_keepalive(
                         "SOXL_LOOP_MODE_MISMATCH",
                         "🛑 [SOXL LOOP] 진행 중 사이클과 PAPER/LIVE 설정이 다름 — 상태 확인 전 주문 중단",
@@ -26435,6 +26450,11 @@ def soxl_loop_trading_thread():
                     continue
                 ticker = str(cycle.get("ticker") or "").upper()
                 if ticker not in (USA_LEV, USA_INV):
+                    _soxl_loop_send_status(
+                        state,
+                        json.dumps({"phase": "INVALID_TICKER", "ticker": ticker}, sort_keys=True),
+                        f"🛑 [SOXL LOOP] 저장된 사이클 종목 오류 — ticker={ticker}, 안전을 위해 주문 중단",
+                    )
                     log_to_file("🛑 [SOXL LOOP] 저장된 사이클 종목 오류 — 주문 중단")
                     time.sleep(poll_sec)
                     continue
@@ -26447,6 +26467,16 @@ def soxl_loop_trading_thread():
                     opposite = USA_INV if ticker == USA_LEV else USA_LEV
                     opposite_qty = float((norm.get(opposite) or {}).get("qty", 0) or 0)
                     if opposite_qty > 0:
+                        _soxl_loop_send_status(
+                            state,
+                            json.dumps({
+                                "phase": "OPPOSITE_HOLDING",
+                                "ticker": ticker,
+                                "opposite": opposite,
+                                "opposite_qty": round(opposite_qty, 4),
+                            }, sort_keys=True),
+                            f"🛑 [SOXL LOOP] 반대 ETF 보유 안전 차단 — {opposite} {opposite_qty:g}주 확인, LOOP 주문 일시 중단",
+                        )
                         log_event_keepalive(
                             "SOXL_LOOP_OPPOSITE_HOLDING",
                             f"🛑 [SOXL LOOP] 반대 ETF {opposite} {opposite_qty:g}주 확인 — 동시 보유 방지를 위해 신규 LOOP 주문 중단",
