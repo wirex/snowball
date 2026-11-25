@@ -26042,6 +26042,8 @@ def soxl_loop_trading_thread():
 
                 if not paper:
                     _, _, holdings = account_balance(mode="USA", force=False)
+                    if cycle.get("order_pending"):
+                        _, _, holdings = account_balance(mode="USA", force=True)
                     norm = {str(k).upper(): v for k, v in (holdings or {}).items()}
                     opposite = USA_INV if ticker == USA_LEV else USA_LEV
                     opposite_qty = float((norm.get(opposite) or {}).get("qty", 0) or 0)
@@ -26056,6 +26058,60 @@ def soxl_loop_trading_thread():
                     actual = norm.get(ticker) or {}
                     actual_qty = float(actual.get("qty", 0) or 0)
                     actual_avg = float(actual.get("avg_price", 0) or 0)
+                    if cycle.get("order_pending"):
+                        pending_side = str(cycle.get("pending_side") or "").upper()
+                        before_qty = float(cycle.get("pending_before_qty", cycle.get("qty", 0)) or 0)
+                        pending_action = str(cycle.get("pending_action") or "")
+                        pending_changed = (
+                            (pending_side == "BUY" and actual_qty > before_qty + 0.001)
+                            or (pending_side == "SELL" and actual_qty < before_qty - 0.001)
+                        )
+                        if pending_changed:
+                            if pending_side == "BUY":
+                                if actual_avg > 0:
+                                    cycle["avg_price"] = actual_avg
+                                cycle["qty"] = actual_qty
+                                _soxl_loop_set_stage_after_fill(cycle, str(cycle.get("pending_stage") or ""))
+                            else:
+                                estimated_fill_qty = max(0.0, before_qty - actual_qty)
+                                estimated_fill_price = float(cycle.get("pending_order_price", price if "price" in locals() else 0) or 0)
+                                if estimated_fill_price > 0 and estimated_fill_qty > 0:
+                                    soxl_loop_apply_sell_fill(cycle, estimated_fill_qty, estimated_fill_price, fx)
+                                cycle["qty"] = actual_qty
+                                if pending_action == "TP1":
+                                    cycle["tp1_done"] = True
+                                    cycle["exit_started"] = True
+                                elif pending_action == "TP2":
+                                    cycle["tp2_done"] = True
+                                    cycle["exit_started"] = True
+                                elif pending_action == "TP3":
+                                    cycle["tp3_done"] = True
+                                    cycle["exit_started"] = True
+                                if actual_avg > 0:
+                                    cycle["avg_price"] = actual_avg
+                            cycle["order_pending"] = False
+                            cycle.pop("pending_side", None)
+                            cycle.pop("pending_action", None)
+                            cycle.pop("pending_stage", None)
+                            cycle.pop("pending_before_qty", None)
+                            cycle.pop("pending_order_price", None)
+                            cycle.pop("pending_since_ts", None)
+                            log_to_all(
+                                COL_SUMM,
+                                f"✅ [SOXL LOOP] KIS 잔고 변화로 미확인 주문 체결 확인 | {ticker} {pending_side} "
+                                f"| 보유 {actual_qty:g}주 | 주문번호 재전송 없이 상태 복원"
+                            )
+                        else:
+                            pending_age = now_ts - float(cycle.get("pending_since_ts", now_ts) or now_ts)
+                            log_event_keepalive(
+                                f"SOXL_LOOP_ORDER_UNRESOLVED_{ticker}",
+                                f"🛑 [SOXL LOOP] KIS 주문상태 미확정 — 중복주문 금지 "
+                                f"| side={pending_side} | age={pending_age:.0f}s | 잔고 변화 대기/수동 확인 필요",
+                                interval_sec=60,
+                            )
+                            _soxl_loop_save_state(state)
+                            time.sleep(poll_sec)
+                            continue
                     if actual_qty <= 0:
                         if now_ts - float(cycle.get("last_order_ts", 0) or 0) < 60.0:
                             time.sleep(poll_sec)
@@ -26149,9 +26205,16 @@ def soxl_loop_trading_thread():
                                         if cycle["qty"] <= 0:
                                             _soxl_loop_close_cycle(state, action, fill_price)
                                     else:
+                                        if cycle["last_order_status"] in ("PENDING", "SUBMISSION_UNKNOWN", "SUBMITTED", "UNKNOWN"):
+                                            cycle["order_pending"] = True
+                                            cycle["pending_side"] = "SELL"
+                                            cycle["pending_action"] = action
+                                            cycle["pending_before_qty"] = qty
+                                            cycle["pending_order_price"] = float(bid)
+                                            cycle["pending_since_ts"] = now_ts
                                         log_event_keepalive(
                                             f"SOXL_LOOP_SELL_PENDING_{ticker}",
-                                            f"⚠️ [SOXL LOOP] {ticker} {action} 매도 체결 미확인 | status={cycle['last_order_status']} — 중복 주문 방지",
+                                            f"⚠️ [SOXL LOOP] {ticker} {action} 매도 체결 미확인 | status={cycle['last_order_status']} — KIS 잔고변화 확인 전 중복주문 금지",
                                             interval_sec=30,
                                         )
                                 else:
@@ -26206,9 +26269,16 @@ def soxl_loop_trading_thread():
                                         _soxl_loop_set_stage_after_fill(cycle, stage_key)
                                         _soxl_loop_report_order(cycle, "BUY", stage_key, order_qty, fill_qty, fill_price, False)
                                     else:
+                                        if cycle["last_order_status"] in ("PENDING", "SUBMISSION_UNKNOWN", "SUBMITTED", "UNKNOWN"):
+                                            cycle["order_pending"] = True
+                                            cycle["pending_side"] = "BUY"
+                                            cycle["pending_stage"] = stage_key
+                                            cycle["pending_before_qty"] = qty
+                                            cycle["pending_order_price"] = float(ask)
+                                            cycle["pending_since_ts"] = now_ts
                                         log_event_keepalive(
                                             f"SOXL_LOOP_BUY_PENDING_{ticker}_{stage_key}",
-                                            f"⚠️ [SOXL LOOP] {ticker} {stage_key} 매수 체결 미확인 | status={cycle['last_order_status']} — 중복 주문 방지",
+                                            f"⚠️ [SOXL LOOP] {ticker} {stage_key} 매수 체결 미확인 | status={cycle['last_order_status']} — KIS 잔고변화 확인 전 중복주문 금지",
                                             interval_sec=30,
                                         )
                                 else:
