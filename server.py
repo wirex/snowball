@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.25.13
+# 11.25.13: Log effective SOXL LOOP settings with their SETTING-sheet/default source at startup and after sync.
 # Version: 11.25.12
 # 11.25.12: Read SOXL/SOXS LOOP controls from the same vertical SETTING worksheet; retain legacy horizontal compatibility.
 # Version: 11.25.11
@@ -530,7 +532,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.12"
+VERSION = "11.25.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4668,9 +4670,11 @@ def sync_loop_sheet_settings(setting_values):
         "SOXL_LOOP_POLL_SEC": ("num", 5.0),
     }
     changed = []
+    sources = {}
     for key, (kind, default) in spec.items():
         raw = setting_values.get(key)
         if raw is None or str(raw).strip() == "":
+            sources[key] = "SETTING 미설정·기존값 유지"
             continue
         try:
             if kind == "bool":
@@ -4694,15 +4698,20 @@ def sync_loop_sheet_settings(setting_values):
             elif key == "SOXL_LOOP_POLL_SEC":
                 value = min(30.0, max(2.0, float(value)))
         except (TypeError, ValueError, OverflowError):
+            sources[key] = "SETTING 값 해석 실패·기존값 유지"
             log_event_keepalive(
                 f"SOXL_LOOP_BAD_SETTING_{key}",
                 f"⚠️ [SETTING] {key} 값 해석 실패({raw!r}) — 기존값 유지",
                 interval_sec=300,
             )
             continue
+        sources[key] = "SETTING"
         if LIVE_CONFIG.get(key) != value:
             LIVE_CONFIG[key] = value
             changed.append(f"{key}={value}")
+
+    LIVE_CONFIG["_SOXL_LOOP_SETTING_SYNCED"] = True
+    LIVE_CONFIG["_SOXL_LOOP_SETTING_SOURCES"] = sources
 
     if changed:
         log_to_file("🔄 [SETTING] LOOP 변수 동기화: " + ", ".join(changed))
@@ -4717,6 +4726,34 @@ def sync_loop_sheet_settings(setting_values):
             "SOXL_LOOP_BAD_STAGE_WEIGHTS",
             f"🛑 [SETTING] BUY1+BUY2+BUY3={weights:.2f}% — 합계 100%가 아니므로 신규 LOOP 진입 차단",
             interval_sec=300,
+        )
+
+    def _loop_value_label(key):
+        kind, default = spec[key]
+        value = LIVE_CONFIG.get(key, default)
+        if kind == "bool":
+            display = "TRUE" if bool(value) else "FALSE"
+        elif kind == "int":
+            display = str(int(value))
+        else:
+            display = f"{float(value):g}"
+        source = sources.get(key, "SETTING 미설정·기존값 유지")
+        return f"{key}={display} [{source}]"
+
+    layout = str(LIVE_CONFIG.get("_SOXL_LOOP_SETTING_LAYOUT") or "UNKNOWN")
+    signature = (
+        layout,
+        tuple((key, str(LIVE_CONFIG.get(key, spec[key][1])), sources.get(key, "")) for key in spec),
+    )
+    if LIVE_CONFIG.get("_SOXL_LOOP_LAST_CONFIG_LOG_SIGNATURE") != signature:
+        LIVE_CONFIG["_SOXL_LOOP_LAST_CONFIG_LOG_SIGNATURE"] = signature
+        log_to_file(
+            f"🧭 [SOXL LOOP CONFIG] Google Sheets SETTING 동기화 확인 | 형식={layout}\n"
+            f"• {_loop_value_label('SOXL_LOOP_ENABLED')} | {_loop_value_label('SOXL_LOOP_PAPER_MODE')}\n"
+            f"• {_loop_value_label('SOXL_LOOP_MAX_ALLOC_PCT')}\n"
+            f"• {_loop_value_label('SOXL_LOOP_BUY1_PCT')} | {_loop_value_label('SOXL_LOOP_BUY2_PCT')} | {_loop_value_label('SOXL_LOOP_BUY3_PCT')}\n"
+            f"• {_loop_value_label('SOXL_LOOP_TP1_PCT')} | {_loop_value_label('SOXL_LOOP_TP2_PCT')} | {_loop_value_label('SOXL_LOOP_TP3_PCT')}\n"
+            f"• {_loop_value_label('SOXL_LOOP_MAX_CYCLE_LOSS_PCT')} | {_loop_value_label('SOXL_LOOP_COOLDOWN_DAYS')} | {_loop_value_label('SOXL_LOOP_POLL_SEC')}"
         )
     return True
 
@@ -4946,6 +4983,7 @@ def sync_sheet_settings():
                 updated_keys.append(f"STMultHigh={val}")
                 updated_keys.append(f"STMultLow={val}")
 
+        LIVE_CONFIG["_SOXL_LOOP_SETTING_LAYOUT"] = setting_layout
         sync_loop_sheet_settings(row)
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
@@ -26050,9 +26088,18 @@ def soxl_loop_trading_thread():
     """Account-equity-sized single-position SOXL/SOXS swing loop."""
     state = _soxl_loop_load_state()
     LIVE_CONFIG["_SOXL_LOOP_STATE"] = state
+    setting_synced = bool(LIVE_CONFIG.get("_SOXL_LOOP_SETTING_SYNCED", False))
+    setting_sources = LIVE_CONFIG.get("_SOXL_LOOP_SETTING_SOURCES") or {}
+    enabled_source = setting_sources.get("SOXL_LOOP_ENABLED", "SETTING 동기화 전")
+    paper_source = setting_sources.get("SOXL_LOOP_PAPER_MODE", "SETTING 동기화 전")
+    enabled_value = bool(LIVE_CONFIG.get("SOXL_LOOP_ENABLED", False))
+    paper_value = bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
     log_to_file(
-        "🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 25/35/40 분할 | "
-        "BULLISH=SOXL / BEARISH=SOXS | PAPER 기본값"
+        "🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 분할 | "
+        "BULLISH=SOXL / BEARISH=SOXS\n"
+        f"• SETTING 동기화: {'완료' if setting_synced else '첫 시트 동기화 대기'} "
+        f"| ENABLED={'TRUE' if enabled_value else 'FALSE'} ({enabled_source}) "
+        f"| PAPER_MODE={'TRUE' if paper_value else 'FALSE'} ({paper_source})"
     )
     while True:
         try:
