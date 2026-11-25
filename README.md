@@ -184,4 +184,4 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 
 ## Current version
 
-**11.24.19** — confirmed in `VERSION = "11.24.19"` in `server.py`.
+**11.25.04** — confirmed in `VERSION = "11.25.04"` in `server.py`.
