@@ -64,7 +64,7 @@ class TestUSAEntryReadyTelegramAlert(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.25.04")
+        self.assertEqual(version_line.split('"')[1], "11.25.05")
 
 
 
