@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.25.03
-# 11.25.03: Add BOS break-quality confirmation, BOS-aligned 1m EMA entry gating, ATR-adaptive EMA angles, and BOS-relative reversal risk exits.
+# Version: 11.25.04
+# 11.25.04: Clarify BOS structure events, EMA entry checks, trade alerts, and direction-authority descriptions.
 # 11.25.01: Drive USA observation paper trades from the confirmed direction even when live entry filters/AUTO are blocked; separate regular-close stats, observation notice, and final virtual P&L.
 # 11.24.21: Name the exact strategy ETF ticker in countertrend risk-exit Telegram alerts; no order-rule changes.
 # 11.24.20: Clarify Rapid Move Guard start/recovery Telegram explanations; no trigger, pause, stability, or order-rule changes.
@@ -526,7 +526,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.25.03"
+VERSION = "11.25.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -888,7 +888,7 @@ LIVE_CONFIG = {
     "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
     # 11.19.08: Final direction changes only after the ordered 30-bar BOS level is crossed on close.
     "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
-    # Ordered 30-bar 1m BOS is the final direction authority; 5m BOS is management-only.
+    # Legacy SWING_BOS_5M mode is disabled; BOS_CHOCH_5M uses its dedicated priority direction latch.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
@@ -898,7 +898,7 @@ LIVE_CONFIG = {
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
-    # This updates BOS management context only; EMA5/EMA20 remains final ETF direction. It is not a fresh entry trigger.
+    # This price-action overlay is risk context only; it cannot replace a latched BOS/CHoCH direction or create an independent entry.
     "SWING_BOS_PRICE_ACTION_SHOCK_ENABLED": True,
     "SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS": 5,
     "SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT": 0.03,
@@ -12962,8 +12962,9 @@ def execute_decision(
         3) 전량 매도와 잔고 0 확인이 끝난 경우에만 목표 ETF를 매수한다.
         4) 목표 ETF를 이미 보유하면 추가매수하지 않고 유지한다.
         5) NEUTRAL/미확정 방향은 어느 한쪽으로 추정하지 않으며 기존 포지션을 유지한다.
-        6) 5분 반대 BOS는 위험관리용 exit-only 청산이다. 반대 ETF 선택 권한은 180봉 주 추세에 있다.
-        7) 수동 보호 종목은 자동 매도하지 않으며, 반대 잔량이 남으면 새 매수를 차단한다.
+        6) BOS_CHOCH_5M 확정 방향이 활성화되면 5분 BOS/CHoCH가 목표 ETF 방향을 결정하고, 1분 EMA20·완료봉 지속성이 신규진입을 허용한다.
+        7) BOS 방향이 확정되기 전에는 기존 EMA 방향을 대체 기준으로 사용한다. EMA 반전 감시는 신규진입을 막을 수 있지만 BOS 방향을 뒤집지 않는다.
+        8) 수동 보호 종목은 자동 매도하지 않으며, 반대 잔량이 남으면 새 매수를 차단한다.
 
     수동 /sw 명령도 기존 전량 매도·잔고 검증 후 목표 ETF 매수 절차를 사용한다.
     """
@@ -21334,7 +21335,7 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 11.20.12: Session EMA20 5m angle is the only direction engine; the separate structure observer cannot select direction.
+            # 11.25.04: A confirmed 5m BOS/CHoCH latch owns final direction; 1m EMA20 alignment and persistence gate new entries.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
@@ -21765,7 +21766,7 @@ def data_thread():
                                 and not _bos_price_action_override
                                 and _risk_observer_direction in ("BULLISH", "BEARISH")
                             ):
-                                _ema_primary_action = "BOS_CHOCH_ENTRY"
+                                _ema_primary_action = "BOS_CHOCH_DIRECTION_EVENT"
                                 _ema_primary_countertrend_observation = False
                                 _gainz_event = {
                                     "market": mode,
@@ -22578,7 +22579,7 @@ def data_thread():
                             )
                         elif _is_bos_entry_event:
                             reason = (
-                                f"5분 BOS/{str(_gainz_event.get('event_type') or 'BOS')} 신규 진입 이벤트 "
+                                f"5분 BOS/CHoCH 구조 방향 이벤트(신규 진입·주문과 별도) "
                                 f"| 방향={_gainz_direction} | 완료봉={_gainz_event.get('bar_key') or '-'} "
                                 f"| 돌파선={_gainz_event.get('break_level') or '-'} "
                                 f"| 종가={_gainz_price:.4f} | {_gainz_event.get('reason') or ''}"
@@ -22723,7 +22724,34 @@ def data_thread():
                         ema520_warmup_active = False
                         kor_gap_open_entry_active = False
                         _gainz_dropped = int(_gainz_event.get("dropped_older_pending_events", 0) or 0)
-                        if _is_usa_early_bullish_event:
+                        if _is_bos_choch_priority_event:
+                            _bos_direction_korean = "상승" if new_signal == "BULLISH" else "하락"
+                            _bos_direction_light = "🟢" if new_signal == "BULLISH" else "🔴"
+                            _bos_transition_label = "방향 변경" if prev_signal != new_signal else "방향 유지"
+                            _bos_target_ticker = (
+                                USA_LEV if new_signal == "BULLISH" else USA_INV
+                            ) if mode == "USA" else (
+                                KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                            )
+                            _bos_event_type_display = str(
+                                _gainz_event.get("event_type") or "BOS/CHoCH"
+                            ).upper().strip()
+                            _bos_event_price_display = (
+                                f"\${_gainz_price:,.4f}" if mode == "USA"
+                                else f"{_gainz_price:,.2f}원"
+                            )
+                            log_to_file(
+                                f"🧩 [5M BOS STRUCTURE EVENT] {mode} "
+                                f"| 이벤트={_bos_event_type_display} "
+                                f"| 구조방향={_bos_direction_light} {new_signal} ({_bos_direction_korean}) "
+                                f"| 이전→현재={prev_signal}→{new_signal} ({_bos_transition_label}) "
+                                f"| 분석차트={_gainz_symbol or 'N/A'} 5분봉 "
+                                f"| 관측종가={_bos_event_price_display} "
+                                f"| 매매대상={_bos_target_ticker} "
+                                "| 구분=구조 방향 확정 이벤트(실제 주문·체결 기록 아님) "
+                                "| 1분 EMA 진입판정은 [BOS EMA ENTRY CHECK]에서 별도 확인"
+                            )
+                        elif _is_usa_early_bullish_event:
                             log_to_file(
                                 f"🚀 [USA EARLY BULLISH ORDER] {prev_signal}→{new_signal} "
                                 f"| SOXL={_gainz_price:.4f} | allocation=100% "
@@ -22733,14 +22761,14 @@ def data_thread():
                             _event_log_label = (
                                 "EMA_PRIMARY_DIRECTION" if _is_ema_primary_entry_event else
                                 "USA DAY SOX TREND PULLBACK" if _is_usa_day_sox_event else
-                                "5M BOS ENTRY" if _is_bos_entry_event else
+                                "5M BOS ENTRY CANDIDATE" if _is_bos_entry_event else
                                 "GAINZALGO MAIN"
                             )
                             log_to_file(
                                 f"✅ [{_event_log_label}] {mode} {prev_signal}→{new_signal} "
                                 f"| chart={_gainz_symbol} interval={_gainz_interval}m price={_gainz_price:.4f} "
                                 f"| event={str(_gainz_event.get('event_key') or '')[:16]} "
-                                f"| existing risk/order gates retained"
+                                "| order decision remains subject to entry and risk gates"
                             )
                     else:
                         _gainz_event = None
@@ -22977,6 +23005,57 @@ def data_thread():
                 )
                 quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
                     "BOS_CHOCH_5M" if quant_result["BOS_ENTRY_TRIGGERED"] else ""
+                )
+                _ema_1m_direction_for_log = normalize_bos_direction(
+                    quant_result.get("EMA20_1M_DIRECTION")
+                )
+                _ema_1m_angle_raw_for_log = quant_result.get("EMA20_1M_ANGLE_DEG")
+                _ema_1m_threshold_raw_for_log = quant_result.get("EMA20_1M_ANGLE_THRESHOLD_DEG")
+                try:
+                    _ema_1m_angle_for_log = f"{float(_ema_1m_angle_raw_for_log):+.2f}°"
+                except (TypeError, ValueError, OverflowError):
+                    _ema_1m_angle_for_log = "미확인"
+                try:
+                    _ema_1m_threshold_for_log = f"±{float(_ema_1m_threshold_raw_for_log):.2f}°"
+                except (TypeError, ValueError, OverflowError):
+                    _ema_1m_threshold_for_log = "미확인"
+                _bos_entry_target_for_log = (
+                    USA_LEV if new_signal == "BULLISH" else USA_INV
+                ) if mode == "USA" else (
+                    KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                )
+                if _bos_price_action_override:
+                    _bos_entry_reason_for_log = "1분 가격충격 관리 상태 — 신규진입 확인 대기"
+                elif _bos_quality_pending:
+                    _bos_entry_reason_for_log = str(
+                        quant_result.get("SWING_BOS_5M_REASON")
+                        or "다음 완료 5분봉에서 돌파 수준 유지 확인 대기"
+                    )
+                elif not bool(quant_result.get("EMA20_1M_READY", False)):
+                    _bos_entry_reason_for_log = str(
+                        quant_result.get("EMA20_1M_WARMUP_REASON")
+                        or "1분 EMA20 완료봉 데이터 준비 대기"
+                    )
+                elif not _bos_ema_entry_allowed:
+                    _bos_entry_reason_for_log = str(
+                        quant_result.get("BOS_EMA_ENTRY_REASON")
+                        or quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON")
+                        or "1분 EMA 방향·완료봉 지속성 확인 대기"
+                    )
+                else:
+                    _bos_entry_reason_for_log = "BOS 방향과 1분 EMA 방향·완료봉 지속성 일치"
+                log_event_keepalive(
+                    f"BOS_EMA_ENTRY_CHECK_{mode}_{new_signal}_{_ema_1m_direction_for_log}_{_bos_ema_entry_status}_{int(_bos_ema_entry_allowed)}",
+                    f"🔎 [BOS EMA ENTRY CHECK] {mode} "
+                    f"| 5분 BOS 방향={new_signal} "
+                    f"| 1분 EMA20 방향={_ema_1m_direction_for_log} "
+                    f"| 1분 EMA 각도={_ema_1m_angle_for_log} (기준={_ema_1m_threshold_for_log}) "
+                    f"| EMA 지속성 판정={_bos_ema_entry_status} "
+                    f"| 신규진입={'ALLOW' if _bos_ema_entry_allowed else 'BLOCKED'} "
+                    f"| 목표 ETF={_bos_entry_target_for_log} "
+                    f"| 사유={_bos_entry_reason_for_log} "
+                    "| 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인",
+                    interval_sec=60,
                 )
             if new_signal not in ("BULLISH", "BEARISH"):
                 entry_filter_allowed = False
@@ -24510,6 +24589,32 @@ def data_thread():
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
                     if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
                         target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
+                    elif bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)):
+                        _entry_ema_direction = normalize_bos_direction(
+                            quant_result.get("EMA20_1M_DIRECTION")
+                        )
+                        _bos_ema_ready_for_alert = bool(
+                            quant_result.get("BOS_EMA_ENTRY_ALLOWED", False)
+                        )
+                        if bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)):
+                            target_word = (
+                                f"5분 BOS {new_signal} 방향 유지 / 1분 EMA {_entry_ema_direction} 반전 감시 — 신규진입 차단"
+                            )
+                        elif not _bos_ema_ready_for_alert:
+                            target_word = (
+                                f"5분 BOS {new_signal} 방향 유지 / 1분 EMA {_entry_ema_direction} "
+                                "방향·완료봉 지속성 확인 대기 — 신규진입 보류"
+                            )
+                        else:
+                            _bos_entry_target_word = (
+                                USA_LEV if new_signal == "BULLISH" else USA_INV
+                            ) if mode == "USA" else (
+                                KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                            )
+                            target_word = (
+                                f"5분 BOS {new_signal} + 1분 EMA {_entry_ema_direction} 정렬 "
+                                f"— {_bos_entry_target_word} 진입 조건 통과"
+                            )
                     elif bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)):
                         _watch_direction = str(
                             quant_result.get("EMA_REVERSAL_WATCH_DIRECTION") or "NEUTRAL"
@@ -24591,12 +24696,20 @@ def data_thread():
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", 0) or 0
                     )
                     _entry_status = "ALLOW" if entry_filter_allowed else "WAIT"
-                    _entry_status_label = (
-                        str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or _entry_status)
-                        .upper().strip()
-                        if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
-                        else _entry_status
-                    )
+                    if bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)):
+                        _entry_status_label = (
+                            "CONFIRMED" if bool(quant_result.get("BOS_EMA_ENTRY_ALLOWED", False))
+                            else "REVERSAL_WATCH"
+                            if bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
+                            else "WAIT"
+                        )
+                    else:
+                        _entry_status_label = (
+                            str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or _entry_status)
+                            .upper().strip()
+                            if bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
+                            else _entry_status
+                        )
                     _entry_reason = str(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON", "") or ""
                     ).strip()
@@ -24683,6 +24796,11 @@ def data_thread():
                         else f"📌 [매매] {mode} | {_session_display}"
                     )
 
+                    _trade_kind_line = (
+                        "• 구분: 5분 BOS/CHoCH가 최종 방향을 결정하고, 1분 EMA20이 신규진입을 확인합니다. 실제 주문·체결은 별도입니다."
+                        if bool(quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False))
+                        else "• 구분: EMA 방향 신호이며 실제 주문·체결과는 별도입니다."
+                    )
                     _fresh_timing_msg = (
                         f"{_timing_title}\n"
                         f"• 시각: {_timing_signal_event_text} KST\n"
@@ -24692,7 +24810,7 @@ def data_thread():
                         f"{_timing_evidence_text}\n"
                         f"{_trade_reason_line}"
                         f"{_telegram_price_line}\n"
-                        "• 구분: EMA 방향 신호이며 실제 주문·체결과는 별도입니다.\n"
+                        f"{_trade_kind_line}\n"
                         f"• 상태: {_trade_status}"
                     )
                     if startup_replay_signal:
@@ -25333,7 +25451,7 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: EMA20 on completed 5m candles. Two distinct completed 5m bars confirm a direction change."
+        "KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
