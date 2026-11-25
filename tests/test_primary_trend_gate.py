@@ -41,10 +41,10 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.25.03")
+        self.assertEqual(version, "11.25.04")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current production direction engine — 11.25.03", readme)
+        self.assertIn("Current production direction engine — 11.25.04", readme)
         self.assertIn(version, readme)
         self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
@@ -135,7 +135,11 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         self.assertIn('"BOS_CHOCH_5M" if _bos_final_authority_enabled else', self.source)
         self.assertIn('quant_result.get("BOS_EMA_ENTRY_ALLOWED", False)', self.functions["execute_decision"])
         self.assertIn('quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False', self.source)
-        self.assertIn("bos_exit_only", self.helper_functions["resolve_ema_primary_bos_actions"])
+        self.assertIn("bos_exit_only", self.helper_functions["resolve_ema_primary_bos_actions"])        self.assertIn("[5M BOS STRUCTURE EVENT]", self.source)
+        self.assertIn("[BOS EMA ENTRY CHECK]", self.source)
+        self.assertNotIn('"5M BOS ENTRY" if _is_bos_entry_event', self.source)
+        self.assertIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.helper_source)
+        self.assertIn("1분 EMA20 진입 방향", self.helper_source)
 
     def test_main_loop_cannot_replace_neutral_with_previous_direction(self):
         self.assertIn(
