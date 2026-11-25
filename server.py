@@ -26205,11 +26205,20 @@ def _soxl_loop_notify_cycle_status(
             "잔고 변화 확인 전 중복 주문 금지"
         )
     elif exit_started:
-        reason = pending_exit_reason or "청산 조건"
-        if session == "REGULAR":
-            action_text = f"{reason} 발생 — 정규장 매도 실행/체결 확인 단계"
+        if pending_exit_reason == "TP1" and cycle.get("tp1_done"):
+            action_text = "1차 익절 완료 — 잔여 수량 보유, 2차 익절(+15%) 또는 본전 보호 감시"
+        elif pending_exit_reason == "TP2" and cycle.get("tp2_done"):
+            action_text = "2차 익절 완료 — 잔여 수량 보유, 3차 익절(+22%) 또는 1차 목표가 보호 감시"
+        elif cycle.get("tp1_done") and not cycle.get("tp2_done"):
+            action_text = "1차 익절 완료 — 잔여 수량의 2차 익절/본전 보호 감시"
+        elif cycle.get("tp2_done") and not cycle.get("tp3_done"):
+            action_text = "2차 익절 완료 — 잔여 수량의 3차 익절/1차 목표가 보호 감시"
         else:
-            action_text = f"{reason} 발생 — 현재 {session}, 정규장 매도 가능 시 실행 대기"
+            reason = pending_exit_reason or "청산 조건"
+            if session == "REGULAR":
+                action_text = f"{reason} 조건 발생 — 정규장 매도 실행/체결 확인 단계"
+            else:
+                action_text = f"{reason} 조건 발생 — 현재 {session}, 정규장 매도 가능 시 실행 대기"
     elif current_direction != held_direction and current_direction in ("BULLISH", "BEARISH"):
         action_text = (
             f"주 방향 {current_direction} 감지 — 기존 {held_direction} 보유분 위험청산 조건 감시, "
@@ -26246,7 +26255,9 @@ def _soxl_loop_notify_cycle_status(
         ])
     else:
         lines.append("• 평가손익: 현재가/평단/수량 확인 후 계산")
-    if next_stage_key in ("BUY1", "BUY2", "BUY3"):
+    if exit_started:
+        lines.append("• 추가 분할매수: 중단 (익절/청산 관리 단계)")
+    elif next_stage_key in ("BUY1", "BUY2", "BUY3"):
         lines.append(
             f"• 다음 분할매수: {next_stage_key} | 예산 ₩{next_stage_budget:,.0f} "
             f"| 감시 단계 {watch_stage}/{stage_needed}"
@@ -26257,6 +26268,10 @@ def _soxl_loop_notify_cycle_status(
         f"• 감시 상태: {watch_status}"
         + (" | 진입 위험 차단" if watch.get("entry_risk_block") else "")
         + (" | 구조 무효화" if watch.get("invalidated") else ""),
+        f"• 청산 기준: +{float(LIVE_CONFIG.get('SOXL_LOOP_TP1_PCT', 8.0) or 8.0):.1f}% / "
+        f"+{float(LIVE_CONFIG.get('SOXL_LOOP_TP2_PCT', 15.0) or 15.0):.1f}% / "
+        f"+{float(LIVE_CONFIG.get('SOXL_LOOP_TP3_PCT', 22.0) or 22.0):.1f}% "
+        f"| 사이클 손실 제한 -{float(LIVE_CONFIG.get('SOXL_LOOP_MAX_CYCLE_LOSS_PCT', 2.0) or 2.0):.1f}%",
         f"• LOOP 판단: {action_text}",
     ])
 
@@ -26277,6 +26292,10 @@ def _soxl_loop_notify_cycle_status(
         "watch_status": watch_status,
         "watch_risk": bool(watch.get("entry_risk_block")),
         "watch_invalidated": bool(watch.get("invalidated")),
+        "quote_available": bool(has_quote),
+        "tp1_done": bool(cycle.get("tp1_done")),
+        "tp2_done": bool(cycle.get("tp2_done")),
+        "tp3_done": bool(cycle.get("tp3_done")),
     }, ensure_ascii=False, sort_keys=True)
     return _soxl_loop_send_status(state, event_key, "\n".join(lines))
 
