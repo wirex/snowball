@@ -1,0 +1,576 @@
+"""Daily, observation-only SOXL drawdown and staged-accumulation alert engine.
+
+This module is intentionally independent from SnowBall's intraday EMA/BOS/order
+engines. It consumes completed daily bars, produces watch/confirmation levels,
+and never submits, modifies, or cancels an order.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime
+from statistics import median
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+STAGE_NAMES = {
+    0: "WAIT",
+    1: "WATCH",
+    2: "BUY1_READY",
+    3: "BUY2_READY",
+    4: "BUY3_READY",
+}
+
+
+def _number(value: Any, default: Optional[float] = None) -> Optional[float]:
+    try:
+        if value in (None, ""):
+            return default
+        result = float(str(value).replace(",", "").strip())
+        return result if result == result and abs(result) != float("inf") else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _date_key(value: Any) -> str:
+    if isinstance(value, datetime):
+        return value.strftime("%Y%m%d")
+    if isinstance(value, date):
+        return value.strftime("%Y%m%d")
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    return digits[:8] if len(digits) >= 8 else ""
+
+
+def normalize_bars(rows: Iterable[dict]) -> List[dict]:
+    """Normalize KIS daily/monthly rows or already normalized dictionaries."""
+    by_date: Dict[str, dict] = {}
+    for raw in rows or []:
+        if not isinstance(raw, dict):
+            continue
+        lower = {str(key).lower(): value for key, value in raw.items()}
+        key = _date_key(
+            lower.get("date") or lower.get("xymd") or lower.get("stck_bsop_date")
+        )
+        close = _number(
+            lower.get("close") or lower.get("clos") or lower.get("last")
+            or lower.get("stck_clpr") or lower.get("stck_prpr")
+        )
+        if not key or close is None or close <= 0:
+            continue
+        open_price = _number(lower.get("open") or lower.get("stck_oprc"), close)
+        high = _number(lower.get("high") or lower.get("stck_hgpr"), max(close, open_price or close))
+        low = _number(lower.get("low") or lower.get("stck_lwpr"), min(close, open_price or close))
+        volume = _number(lower.get("volume") or lower.get("tvol") or lower.get("evol"), 0.0)
+        by_date[key] = {
+            "date": key,
+            "open": float(open_price or close),
+            "high": max(float(high or close), close),
+            "low": min(float(low or close), close),
+            "close": float(close),
+            "volume": max(0.0, float(volume or 0.0)),
+        }
+    return [by_date[key] for key in sorted(by_date)]
+
+
+def _ema(values: Sequence[float], period: int) -> List[Optional[float]]:
+    result: List[Optional[float]] = [None] * len(values)
+    if len(values) < period or period <= 0:
+        return result
+    alpha = 2.0 / (period + 1.0)
+    current = sum(values[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(values)):
+        current = alpha * values[index] + (1.0 - alpha) * current
+        result[index] = current
+    return result
+
+
+def _sma(values: Sequence[float], period: int) -> List[Optional[float]]:
+    result: List[Optional[float]] = [None] * len(values)
+    if period <= 0:
+        return result
+    running = 0.0
+    for index, value in enumerate(values):
+        running += value
+        if index >= period:
+            running -= values[index - period]
+        if index >= period - 1:
+            result[index] = running / period
+    return result
+
+
+def _rsi(values: Sequence[float], period: int = 14) -> List[Optional[float]]:
+    result: List[Optional[float]] = [None] * len(values)
+    if len(values) <= period:
+        return result
+    gains = [max(0.0, values[i] - values[i - 1]) for i in range(1, len(values))]
+    losses = [max(0.0, values[i - 1] - values[i]) for i in range(1, len(values))]
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+
+    def value(gain: float, loss: float) -> float:
+        if loss <= 1e-12:
+            return 100.0 if gain > 1e-12 else 50.0
+        rs = gain / loss
+        return 100.0 - (100.0 / (1.0 + rs))
+
+    result[period] = value(avg_gain, avg_loss)
+    for index in range(period + 1, len(values)):
+        gain = gains[index - 1]
+        loss = losses[index - 1]
+        avg_gain = ((period - 1) * avg_gain + gain) / period
+        avg_loss = ((period - 1) * avg_loss + loss) / period
+        result[index] = value(avg_gain, avg_loss)
+    return result
+
+
+def _atr_series(bars: Sequence[dict], period: int = 14) -> List[Optional[float]]:
+    result: List[Optional[float]] = [None] * len(bars)
+    if len(bars) <= period:
+        return result
+    true_ranges: List[float] = []
+    for index, bar in enumerate(bars):
+        high, low = bar["high"], bar["low"]
+        prev_close = bars[index - 1]["close"] if index else bar["close"]
+        true_ranges.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+    current = sum(true_ranges[1:period + 1]) / period
+    result[period] = current
+    for index in range(period + 1, len(bars)):
+        current = ((period - 1) * current + true_ranges[index]) / period
+        result[index] = current
+    return result
+
+
+def _monthly_seasonality(monthly_bars: Sequence[dict]) -> Tuple[dict, List[dict]]:
+    """Use observed monthly close-to-close returns; never hard-code a preferred month."""
+    bars = normalize_bars(monthly_bars)
+    returns_by_month: Dict[int, List[float]] = {month: [] for month in range(1, 13)}
+    for index in range(1, len(bars)):
+        previous = bars[index - 1]["close"]
+        current = bars[index]["close"]
+        month = int(bars[index]["date"][4:6])
+        if previous > 0:
+            returns_by_month[month].append((current / previous - 1.0) * 100.0)
+
+    stats: Dict[str, dict] = {}
+    for month in range(1, 13):
+        samples = returns_by_month[month]
+        if not samples:
+            continue
+        wins = sum(1 for item in samples if item > 0)
+        stats[str(month)] = {
+            "month": month,
+            "samples": len(samples),
+            "median_return_pct": float(median(samples)),
+            "average_return_pct": float(sum(samples) / len(samples)),
+            "win_rate_pct": float(100.0 * wins / len(samples)),
+        }
+
+    ranked = [
+        dict(item)
+        for item in stats.values()
+        if item["samples"] >= 5
+    ]
+    ranked.sort(
+        key=lambda item: (
+            0.65 * item["median_return_pct"]
+            + 0.35 * ((item["win_rate_pct"] - 50.0) / 2.0)
+        ),
+        reverse=True,
+    )
+    return stats, ranked
+
+
+def _sector_confirmation(soxx_bars: Sequence[dict]) -> dict:
+    bars = normalize_bars(soxx_bars)
+    if len(bars) < 25:
+        return {"ready": False, "ok": False, "reason": "SOXX 일봉 데이터 부족"}
+    closes = [bar["close"] for bar in bars]
+    ema20 = _ema(closes, 20)
+    latest = len(bars) - 1
+    current_ema = ema20[latest]
+    slope_up = (
+        current_ema is not None
+        and ema20[latest - 5] is not None
+        and current_ema > ema20[latest - 5]
+    )
+    positive_3d = closes[-1] > closes[-4]
+    above_ema = current_ema is not None and closes[-1] > current_ema
+    ok = bool(slope_up and positive_3d and above_ema)
+    return {
+        "ready": True,
+        "ok": ok,
+        "close": closes[-1],
+        "ema20": current_ema,
+        "slope_up": bool(slope_up),
+        "positive_3d": bool(positive_3d),
+        "above_ema20": bool(above_ema),
+        "reason": "SOXX 추세 확인" if ok else "SOXX 상위 추세 확인 대기",
+    }
+
+
+class SOXLAccumulationWatcher:
+    """Daily swing accumulation observer. It has no order or position interface."""
+
+    MIN_DAILY_BARS = 220
+    MIN_MONTHLY_BARS = 36
+    WATCH_DRAWDOWN_PCT = 25.0
+    BUY1_MIN_DRAWDOWN_PCT = 25.0
+    RSI_OVERSOLD = 38.0
+    MAX_ATR_RATIO_FOR_NEW_STAGE = 1.85
+    MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT = -15.0
+    INVALIDATION_ATR_MULTIPLE = 1.25
+    ALLOCATION_REFERENCE = {2: 25, 3: 35, 4: 40}
+
+    def evaluate(
+        self,
+        daily_bars: Iterable[dict],
+        soxx_daily_bars: Iterable[dict] = (),
+        monthly_bars: Iterable[dict] = (),
+        previous_state: Optional[dict] = None,
+    ) -> dict:
+        bars = normalize_bars(daily_bars)
+        if len(bars) < self.MIN_DAILY_BARS:
+            return {
+                "ready": False,
+                "status": "DATA_WAIT",
+                "reason": f"SOXL 일봉 워밍업 부족 ({len(bars)}/{self.MIN_DAILY_BARS})",
+                "state": dict(previous_state or {}),
+                "notify": False,
+            }
+
+        state = dict(previous_state or {})
+        closes = [bar["close"] for bar in bars]
+        highs = [bar["high"] for bar in bars]
+        lows = [bar["low"] for bar in bars]
+        latest_index = len(bars) - 1
+        latest = bars[-1]
+        close = closes[-1]
+        bar_date = latest["date"]
+
+        ema20_series = _ema(closes, 20)
+        sma50_series = _sma(closes, 50)
+        sma200_series = _sma(closes, 200)
+        rsi_series = _rsi(closes, 14)
+        atr_series = _atr_series(bars, 14)
+        ema20 = ema20_series[-1]
+        sma50 = sma50_series[-1]
+        sma200 = sma200_series[-1]
+        rsi = rsi_series[-1]
+        atr = atr_series[-1]
+        if any(value is None for value in (ema20, sma50, rsi, atr)) or atr <= 0:
+            return {
+                "ready": False,
+                "status": "DATA_WAIT",
+                "reason": "EMA/RSI/ATR 지표 워밍업 부족",
+                "state": state,
+                "notify": False,
+            }
+
+        high_252 = max(highs[-252:])
+        low_252 = min(lows[-252:])
+        low_20 = min(lows[-20:])
+        high_60 = max(highs[-60:])
+        drawdown_pct = (close / high_252 - 1.0) * 100.0 if high_252 > 0 else 0.0
+        distance_from_52w_low_pct = (close / low_252 - 1.0) * 100.0 if low_252 > 0 else 0.0
+        atr_pct = atr / close * 100.0
+        atr_pct_history = [
+            (atr_series[index] / closes[index] * 100.0)
+            for index in range(max(14, latest_index - 60), latest_index + 1)
+            if atr_series[index] is not None and closes[index] > 0
+        ]
+        atr_pct_median = float(median(atr_pct_history)) if atr_pct_history else atr_pct
+        atr_ratio = atr_pct / atr_pct_median if atr_pct_median > 0 else 1.0
+        one_day_return = (close / closes[-2] - 1.0) * 100.0
+        rsi_prev = rsi_series[-2]
+        rsi_prev2 = rsi_series[-3]
+        rsi_rising_two_days = bool(
+            rsi_prev is not None and rsi_prev2 is not None
+            and rsi > rsi_prev > rsi_prev2
+        )
+        no_fresh_low_two_days = bool(
+            lows[-1] >= min(lows[-3:-1])
+            and lows[-2] >= min(lows[-4:-2])
+        )
+        two_higher_closes = closes[-1] > closes[-2] > closes[-3]
+        prior_three_high = max(highs[-4:-1])
+        first_breakout = close > prior_three_high
+        ema20_slope_up = bool(
+            ema20_series[-6] is not None and ema20 > ema20_series[-6]
+        )
+        above_ema20_two_days = bool(
+            closes[-1] > ema20 and closes[-2] > (ema20_series[-2] or 0.0)
+        )
+        above_ema20_three_days = bool(
+            all(
+                ema20_series[index] is not None and closes[index] > ema20_series[index]
+                for index in range(latest_index - 2, latest_index + 1)
+            )
+        )
+        sma50_slope_up = bool(
+            sma50_series[-11] is not None and sma50 > sma50_series[-11]
+        )
+        above_sma50 = close > sma50
+        sector = _sector_confirmation(soxx_daily_bars)
+        risk_shock = bool(
+            atr_ratio >= self.MAX_ATR_RATIO_FOR_NEW_STAGE
+            or one_day_return <= self.MAX_SINGLE_DAY_DROP_FOR_NEW_STAGE_PCT
+        )
+
+        seasonal_stats, seasonal_ranked = _monthly_seasonality(monthly_bars)
+        current_month = int(bar_date[4:6])
+        current_season = seasonal_stats.get(str(current_month))
+        if current_season and current_season["samples"] >= 5:
+            if (
+                current_season["median_return_pct"] >= 3.0
+                and current_season["win_rate_pct"] >= 60.0
+            ):
+                seasonality_bias = 2
+            elif (
+                current_season["median_return_pct"] <= -3.0
+                and current_season["win_rate_pct"] <= 40.0
+            ):
+                seasonality_bias = -2
+            else:
+                seasonality_bias = 0
+        else:
+            seasonality_bias = 0
+
+        previous_stage = int(_number(state.get("stage"), 0.0) or 0)
+        previous_pivot = _number(state.get("pivot_low"), low_20)
+        invalidated = False
+        if (
+            previous_stage >= 2
+            and previous_pivot is not None
+            and close < previous_pivot - self.INVALIDATION_ATR_MULTIPLE * atr
+        ):
+            invalidated = True
+            previous_stage = 1 if drawdown_pct <= -self.WATCH_DRAWDOWN_PCT else 0
+            previous_pivot = low_20
+
+        watch_condition = bool(
+            drawdown_pct <= -self.WATCH_DRAWDOWN_PCT
+            or (rsi <= 30.0 and drawdown_pct <= -15.0)
+        )
+        stage = max(0, min(previous_stage, 4))
+        if watch_condition and stage == 0:
+            stage = 1
+            previous_pivot = low_20
+        if not watch_condition and drawdown_pct > -15.0 and rsi > 50.0 and stage == 1:
+            stage = 0
+
+        buy1_condition = bool(
+            stage == 1
+            and drawdown_pct <= -self.BUY1_MIN_DRAWDOWN_PCT
+            and rsi <= 48.0
+            and rsi_rising_two_days
+            and no_fresh_low_two_days
+            and two_higher_closes
+            and first_breakout
+        )
+        if buy1_condition and not risk_shock:
+            stage = 2
+
+        buy2_condition = bool(
+            stage == 2
+            and above_ema20_two_days
+            and above_ema20_three_days
+            and ema20_slope_up
+        )
+        if buy2_condition:
+            stage = 3
+
+        buy3_condition = bool(
+            stage == 3
+            and above_sma50
+            and sma50_slope_up
+            and sector["ready"]
+            and sector["ok"]
+        )
+        if buy3_condition:
+            stage = 4
+
+        stage_changed = stage != int(_number(state.get("stage"), 0.0) or 0)
+        notify = stage_changed or invalidated
+        last_alert_date = str(state.get("last_alert_date") or "")
+        if stage >= 1 and bar_date != last_alert_date:
+            # While in WATCH, send at most one daily refresh with updated levels.
+            notify = True
+
+        watch_zone_low = max(low_252, low_20 - 0.25 * atr)
+        watch_zone_high = low_20 + 0.50 * atr
+        buy1_price = prior_three_high
+        buy2_price = float(ema20)
+        buy3_price = float(sma50)
+
+        state.update({
+            "stage": stage,
+            "pivot_low": float(previous_pivot if previous_pivot is not None else low_20),
+            "last_bar_date": bar_date,
+            "last_alert_date": bar_date if notify else last_alert_date,
+        })
+
+        future_months = []
+        if seasonal_ranked:
+            for offset in range(1, 13):
+                month = ((current_month - 1 + offset) % 12) + 1
+                record = next((item for item in seasonal_ranked if item["month"] == month), None)
+                if record:
+                    future_months.append(dict(record))
+            future_months.sort(
+                key=lambda item: (
+                    0.65 * item["median_return_pct"]
+                    + 0.35 * ((item["win_rate_pct"] - 50.0) / 2.0)
+                ),
+                reverse=True,
+            )
+
+        score = 0
+        score += 25 if drawdown_pct <= -50 else 18 if drawdown_pct <= -35 else 12 if drawdown_pct <= -25 else 0
+        score += 15 if rsi <= 30 else 10 if rsi <= 38 else 5 if rsi <= 45 else 0
+        score += 10 if rsi_rising_two_days and no_fresh_low_two_days else 0
+        score += 10 if two_higher_closes and first_breakout else 0
+        score += 10 if ema20_slope_up else 0
+        score += 10 if above_ema20_three_days else 0
+        score += 10 if above_sma50 and sma50_slope_up else 0
+        score += 5 if sector["ok"] else 0
+        score += seasonality_bias
+        score = max(0, min(100, score))
+
+        return {
+            "ready": True,
+            "notify": bool(notify),
+            "invalidated": invalidated,
+            "bar_date": bar_date,
+            "stage": stage,
+            "status": STAGE_NAMES[stage],
+            "score": score,
+            "close": close,
+            "high_252": high_252,
+            "low_252": low_252,
+            "drawdown_pct": drawdown_pct,
+            "distance_from_52w_low_pct": distance_from_52w_low_pct,
+            "atr14": float(atr),
+            "atr_pct": atr_pct,
+            "atr_ratio": atr_ratio,
+            "rsi14": float(rsi),
+            "ema20": float(ema20),
+            "sma50": float(sma50),
+            "sma200": float(sma200) if sma200 is not None else None,
+            "low_20": low_20,
+            "watch_zone_low": watch_zone_low,
+            "watch_zone_high": watch_zone_high,
+            "buy1_trigger_price": buy1_price,
+            "buy2_trigger_price": buy2_price,
+            "buy3_trigger_price": buy3_price,
+            "risk_shock": risk_shock,
+            "sector": sector,
+            "seasonality_current": current_season,
+            "seasonality_bias": seasonality_bias,
+            "seasonality_samples": len(normalize_bars(monthly_bars)),
+            "best_future_months": future_months[:3],
+            "buy1_confirmation": {
+                "drawdown_ok": drawdown_pct <= -self.BUY1_MIN_DRAWDOWN_PCT,
+                "rsi_recovery": rsi_rising_two_days,
+                "no_new_low": no_fresh_low_two_days,
+                "higher_closes": two_higher_closes,
+                "structure_break": first_breakout,
+                "volatility_ok": not risk_shock,
+            },
+            "buy2_confirmation": {
+                "above_ema20": above_ema20_three_days,
+                "ema20_slope_up": ema20_slope_up,
+            },
+            "buy3_confirmation": {
+                "above_sma50": above_sma50,
+                "sma50_slope_up": sma50_slope_up,
+                "soxx_confirmed": bool(sector["ready"] and sector["ok"]),
+            },
+            "state": state,
+        }
+
+
+def format_soxl_accumulation_alert(result: dict) -> str:
+    """Plain-language Telegram alert; explicit that no order is being placed."""
+    if not isinstance(result, dict) or not result.get("ready"):
+        return "🟡 [SOXL 분할매수 감시] 데이터 준비 대기"
+
+    stage = int(result.get("stage", 0) or 0)
+    price = float(result.get("close") or 0.0)
+    status = str(result.get("status") or STAGE_NAMES.get(stage, "WAIT"))
+    allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
+    lines = [
+        f"🧭 [SOXL 분할매수 감시] {status} | {result.get('bar_date')}",
+        f"• 기준 종가: USD {price:,.2f} | 종합 점수: {int(result.get('score') or 0)}/100",
+        (
+            f"• 52주 고점 대비: {float(result.get('drawdown_pct') or 0):+.1f}% "
+            f"| 52주 저점 대비: {float(result.get('distance_from_52w_low_pct') or 0):+.1f}%"
+        ),
+        (
+            f"• RSI14: {float(result.get('rsi14') or 0):.1f} "
+            f"| ATR14: USD {float(result.get('atr14') or 0):.2f} "
+            f"({float(result.get('atr_pct') or 0):.1f}%)"
+        ),
+        (
+            f"• 변동성 상태: {'과열 — 신규 분할진입 보류' if result.get('risk_shock') else '신규 진입 허용 범위'} "
+            f"| ATR 상대비={float(result.get('atr_ratio') or 0):.2f}x"
+        ),
+        (
+            f"• 관심 가격대: USD {float(result.get('watch_zone_low') or 0):,.2f}"
+            f" ~ {float(result.get('watch_zone_high') or 0):,.2f}"
+        ),
+        (
+            f"• 1차 확인 가격: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
+            f"| 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
+            f"| 3차 SMA50: USD {float(result.get('buy3_trigger_price') or 0):,.2f}"
+        ),
+    ]
+
+    if stage == 1:
+        lines.append("• 판정: 급락·과매도 관심 구간. 아직 매수 신호가 아니며 저점 이탈 중인지 관찰합니다.")
+    elif stage == 2:
+        lines.append(
+            f"• 판정: 1차 분할매수 검토 신호 ({allocations[2]}% of planned SOXL budget). "
+            "RSI 회복 + 저점 방어 + 직전 3일 고점 돌파 확인"
+        )
+    elif stage == 3:
+        lines.append(
+            f"• 판정: 2차 분할매수 검토 신호 ({allocations[3]}% of planned SOXL budget). "
+            "3일 이상 EMA20 위 종가 + EMA20 기울기 상승 확인"
+        )
+    elif stage == 4:
+        lines.append(
+            f"• 판정: 3차 분할매수 검토 신호 ({allocations[4]}% of planned SOXL budget). "
+            "SMA50 회복·상승 + SOXX 상위 추세 확인"
+        )
+    else:
+        lines.append("• 판정: 신규 분할매수 조건 미충족. 현금 대기.")
+
+    sector = result.get("sector") or {}
+    if sector.get("ready"):
+        lines.append(
+            f"• SOXX 확인: {'상승 추세 확인' if sector.get('ok') else '아직 확인 안 됨'} "
+            f"| 종가 USD {float(sector.get('close') or 0):,.2f}"
+        )
+    season = result.get("seasonality_current") or {}
+    if season and int(season.get("samples") or 0) >= 5:
+        lines.append(
+            f"• {int(season.get('month'))}월 계절성: 중앙값 "
+            f"{float(season.get('median_return_pct') or 0):+.1f}% "
+            f"| 상승 마감 {float(season.get('win_rate_pct') or 0):.0f}% "
+            f"| 표본 {int(season.get('samples') or 0)}년"
+        )
+    else:
+        lines.append("• 계절성: 월별 표본 부족 — 매수 판단에 반영하지 않음")
+
+    best = result.get("best_future_months") or []
+    if best:
+        month_text = ", ".join(
+            f"{int(item['month'])}월(중앙값 {float(item['median_return_pct']):+.1f}%, 상승 {float(item['win_rate_pct']):.0f}%)"
+            for item in best
+        )
+        lines.append(f"• 앞으로 12개월 유리한 과거 계절성 후보: {month_text}")
+
+    if result.get("invalidated"):
+        lines.append("⚠️ 기존 반등 구조 무효화: 기준 저점 - 1.25 ATR 재이탈. 이전 분할 단계는 취소하고 다시 관찰합니다.")
+
+    lines.append("• 주문 상태: 자동매수 없음 — 알림 전용 알고리즘")
+    return "\n".join(lines)
