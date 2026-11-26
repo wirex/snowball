@@ -4,7 +4,15 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from usa_soxx_opening_range_strategy import default_state, evaluate
+from usa_soxx_opening_range_strategy import (
+    BUILTIN_EVENT_BLACKOUTS,
+    default_state,
+    entry_lock_reason,
+    event_blackout_at,
+    evaluate,
+    record_daily_stop,
+    _risk_session_reset,
+)
 
 
 NY = ZoneInfo("America/New_York")
@@ -83,6 +91,71 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertEqual(result["action"], "WAIT")
         self.assertIn("레인지 데이터 부족", result["reason"])
 
+    def test_two_hard_stops_lock_entries_until_next_ny_session(self):
+        state = default_state()
+        now = datetime(2026, 11, 26, 10, 0, tzinfo=NY)
+
+        self.assertTrue(record_daily_stop(
+            state, "STOP:POSITION-1", now, max_daily_stops=2, cooldown_minutes=10
+        ))
+        self.assertFalse(record_daily_stop(
+            state, "STOP:POSITION-1", now + timedelta(minutes=1),
+            max_daily_stops=2, cooldown_minutes=10
+        ))
+        self.assertEqual(state["daily_stop_count"], 1)
+        self.assertIn("재진입 대기", entry_lock_reason(
+            state, now + timedelta(minutes=5), max_daily_stops=2
+        ))
+        self.assertEqual(entry_lock_reason(
+            state, now + timedelta(minutes=11), max_daily_stops=2
+        ), "")
+
+        self.assertTrue(record_daily_stop(
+            state, "STOP:POSITION-2", now + timedelta(minutes=12),
+            max_daily_stops=2, cooldown_minutes=10
+        ))
+        self.assertEqual(state["daily_stop_count"], 2)
+        self.assertIn("2/2회", entry_lock_reason(
+            state, now + timedelta(minutes=30), max_daily_stops=2
+        ))
+        self.assertTrue(state["daily_stop_shutdown"])
+
+        _risk_session_reset(state, "20261127")
+        self.assertEqual(state["daily_stop_count"], 0)
+        self.assertFalse(state["daily_stop_shutdown"])
+        self.assertEqual(entry_lock_reason(
+            state, datetime(2026, 11, 27, 10, 0, tzinfo=NY), max_daily_stops=2
+        ), "")
+
+    def test_official_fomc_and_cpi_windows_are_recognized_in_new_york_time(self):
+        cpi_before_open = event_blackout_at(
+            datetime(2026, 12, 10, 9, 45, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        )
+        self.assertIsNotNone(cpi_before_open)
+        self.assertEqual(cpi_before_open["name"], "CPI")
+        self.assertIsNone(event_blackout_at(
+            datetime(2026, 12, 10, 10, 0, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        ))
+
+        fomc = event_blackout_at(
+            datetime(2026, 12, 9, 14, 30, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        )
+        self.assertIsNotNone(fomc)
+        self.assertEqual(fomc["name"], "FOMC")
+
+    def test_custom_nvda_earnings_window_can_span_overnight(self):
+        events = [{
+            "name": "NVDA_EARNINGS",
+            "start_at": "2027-02-24T15:30:00",
+            "end_at": "2027-02-25T10:00:00",
+        }]
+        self.assertIsNotNone(event_blackout_at(
+            datetime(2027, 2, 25, 9, 45, tzinfo=NY), events
+        ))
+        self.assertIsNone(event_blackout_at(
+            datetime(2027, 2, 25, 10, 0, tzinfo=NY), events
+        ))
+
     def test_completed_breakout_retest_and_rebreak_generates_entry(self):
         frame = make_history()
         now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
@@ -91,6 +164,21 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertEqual(result["action"], "ENTRY_1")
         self.assertGreater(result["risk_distance"], 0)
         self.assertEqual(result["direction"], "BULLISH")
+
+    def test_active_event_blackout_suppresses_new_entry_signal(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        events = [{
+            "date": "2026-11-26", "time": "10:15", "name": "TEST CPI",
+            "pre_minutes": 30, "post_minutes": 30,
+        }]
+        result = evaluate(
+            frame, now=now, state=default_state(),
+            config={"event_blackouts": events},
+        )
+        self.assertEqual(result["action"], "WAIT")
+        self.assertIn("이벤트 블랙아웃", result["reason"])
+        self.assertEqual(result["event_blackout"]["name"], "TEST CPI")
 
     def test_same_completed_bar_is_not_replayed(self):
         frame = make_history()
