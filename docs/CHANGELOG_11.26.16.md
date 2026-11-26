@@ -6,7 +6,7 @@
 - Direction requires at least 53 completed 15-minute SOXX bars and aligned EMA20/EMA50 plus EMA20 slope. Missing, stale, or incomplete data blocks new entries.
 - Entry requires a 5-minute close beyond the opening range with RVOL >= 1.20x, a boundary retest that holds, and a subsequent completed 5-minute continuation close with RVOL >= 1.10x.
 - Adds require fresh completed 5-minute structure breaks with RVOL >= 1.20x while the 15-minute SOXX regime remains aligned.
-- Initial risk is 1.5 x SOXX 5-minute ATR(14), with a 0.20% minimum. At +1.5R, sell 50% of the original position; trail the remainder by 1.5 x ATR. A regime reversal requests a full exit. NY 15:50 is the forced flatten time.
+- Initial risk is 1.5 x SOXX 5-minute ATR(14), with a 0.20% minimum. At +1.5R, sell 50% of the current held quantity; trail the remainder by 1.5 x ATR. A regime reversal requests a full exit. NY 15:50 is the forced flatten time.
 
 ## Execution and safety
 - Live orders require /auto on. Startup remains OBSERVATION_MODE=True.
