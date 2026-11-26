@@ -2,11 +2,11 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Independent manual trading mode and /b risk exits — 11.26.07
+## Independent manual trading mode and /b risk exits — 11.26.11
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
 - /manual on permits new /b, /bu, and /buy entries even when /auto is OFF; /manual off blocks only new manual entries. Existing positions continue to be monitored.
-- /b lev selects the leveraged ETF and /b inv the inverse ETF. In USA mode these are SOXL and SOXS.
+- Bare `/b` selects the side from the current confirmed final direction: BULLISH → leveraged ETF (USA: SOXL), BEARISH → inverse ETF (USA: SOXS). NEUTRAL/unknown blocks automatic selection. `/b lev` and `/b inv` remain explicit overrides.
 - /b uses KIS orderable buying power with reserve cash set to zero and the existing multi-attempt top-up routine to buy the maximum available whole-share quantity.
 - /b requires PROFIT_PCT (0.1–100%) from the unified SETTING worksheet. The value is captured with the entry.
 - USA stop-loss uses HARD_STOP_PERCENT_USA, whose code default and empty-sheet fallback are 3.0%. KOR uses HARD_STOP_PERCENT. Both stop and profit percentages are captured at entry.

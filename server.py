@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.10
+# Version: 11.26.11
+# 11.26.11: Let bare /b select the manual BUY side from the current confirmed market direction.
 # 11.26.10: Fetch SOXL DCA FRED series in parallel and use a freshness-limited persistent cache on timeouts.
 # 11.26.09: Restore general KOR/USA automatic strategy execution; keep /auto OFF at startup.
 # 11.26.07: Add /manual (/man) and /b position guard; pause new SOXL LOOP entries; USA hard stop default 3%.
@@ -544,7 +545,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.10"
+VERSION = "11.26.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -19218,8 +19219,8 @@ def handle_telegram_command(text, chat_id):
         if manual_arg == "on":
             send_telegram_message(
                 "🟢 [MANUAL MODE ON] /auto 상태와 무관하게 수동매매를 허용합니다.\n"
-                "• /b, /bu, /buy lev = 레버리지 최대 매수\n"
-                "• /b, /bu, /buy inv = 인버스 최대 매수\n"
+                "• /b = 현재 확정 방향에 맞는 ETF 자동 선택\n"
+                "• /b lev = 레버리지 최대 매수 | /b inv = 인버스 최대 매수\n"
                 "• 자동 손절 + PROFIT_PCT 익절 + 장마감 전량 청산\n"
                 "• /auto on/off는 변경하지 않습니다.",
                 apply_direction_light=False,
@@ -19241,8 +19242,31 @@ def handle_telegram_command(text, chat_id):
         if not bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False)):
             send_telegram_message("🔴 [MANUAL BUY BLOCKED] /manual on 을 먼저 실행하세요.")
             return
-        if len(parts) != 2 or parts[1].lower() not in ("lev", "inv"):
-            send_telegram_message("❌ 사용법: /b lev 또는 /b inv")
+        manual_side = ""
+        selection_reason = "사용자 명시 선택"
+        if len(parts) == 1:
+            # Bare /b follows the currently published final direction.
+            # An explicit NEUTRAL is authoritative and must not fall through to a stale trend.
+            direction_value = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            if direction_value is None or str(direction_value).strip() == "":
+                direction_value = LIVE_CONFIG.get("TREND_DIRECTION")
+            current_direction = str(direction_value or "NEUTRAL").upper().strip()
+            if current_direction == "BULLISH":
+                manual_side = "lev"
+            elif current_direction == "BEARISH":
+                manual_side = "inv"
+            else:
+                send_telegram_message(
+                    "🛑 [MANUAL BUY] 현재 최종 방향이 확정되지 않아 /b 자동 선택을 중단했습니다.\n"
+                    f"• 현재 최종 방향: {current_direction or 'NEUTRAL'}\n"
+                    "• 방향 확정 후 /b를 다시 입력하거나, 의도한 경우 /b lev 또는 /b inv를 명시하세요."
+                )
+                return
+            selection_reason = f"현재 최종 방향 {current_direction} → {manual_side.upper()}"
+        elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):
+            manual_side = parts[1].lower()
+        else:
+            send_telegram_message("❌ 사용법: /b (현재 방향 자동 선택), /b lev 또는 /b inv")
             return
 
         profit_pct = float(LIVE_CONFIG.get("PROFIT_PCT", 0.0) or 0.0)
@@ -19271,8 +19295,8 @@ def handle_telegram_command(text, chat_id):
             )
             return
 
-        ticker = target_lev if parts[1].lower() == "lev" else target_inv
-        label = "레버리지" if parts[1].lower() == "lev" else "인버스"
+        ticker = target_lev if manual_side == "lev" else target_inv
+        label = "레버리지" if manual_side == "lev" else "인버스"
         manual_state = _manual_position_get_state()
         positions = manual_state.setdefault("positions", {})
         if isinstance(positions.get(ticker), dict):
@@ -19323,6 +19347,7 @@ def handle_telegram_command(text, chat_id):
         _manual_position_save_state(manual_state)
         send_telegram_message(
             f"🛒 [MANUAL BUY] {ticker} {label} 최대 매수 시작\n"
+            f"• 선택 근거: {selection_reason}\n"
             f"• 세션: {session} | /auto OFF와 독립\n"
             "• 주문가능금액: 예약금 0, 가능한 최대 수량\n"
             f"• 손절: -{stop_loss_pct:g}% ({stop_key})\n"
