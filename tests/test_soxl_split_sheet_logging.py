@@ -9,11 +9,19 @@ SERVER = ROOT / "server.py"
 
 
 class FakeWorksheet:
-    def __init__(self, headers=None):
+    def __init__(self, headers=None, col_count=15, row_count=2):
         self.headers = list(headers or [])
         self.rows = []
         self.appended = []
         self.updated = []
+        self.col_count = max(int(col_count), len(self.headers))
+        self.row_count = int(row_count)
+
+    def add_cols(self, count):
+        self.col_count += int(count)
+
+    def add_rows(self, count):
+        self.row_count += int(count)
 
     def row_values(self, row):
         return list(self.headers) if row == 1 else []
@@ -118,6 +126,21 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         ))
         self.assertTrue(any("기록 실패" in item for item in logs if isinstance(item, str)))
 
+    def test_split_writer_expands_15_column_2_row_grid_before_writing(self):
+        headers = [f"FIELD_{index}" for index in range(1, 52)]
+        ws = FakeWorksheet(headers[:15], col_count=15, row_count=2)
+        result, _doc, _logs = self._run_worker(
+            headers, ws,
+            {"FIELD_16": "P_VALUE", "FIELD_51": "AY_VALUE"},
+        )
+        self.assertTrue(result)
+        self.assertEqual(ws.col_count, 51)
+        self.assertEqual(ws.row_count, 1000)
+        self.assertEqual(ws.headers[15], "FIELD_16")
+        self.assertEqual(ws.headers[50], "FIELD_51")
+        self.assertEqual(ws.rows[-1][15], "P_VALUE")
+        self.assertEqual(ws.rows[-1][50], "AY_VALUE")
+
     def test_split_schema_contains_required_accumulation_metrics(self):
         for field in (
             "DRAWDOWN_52W_PCT", "RSI14", "SCORE", "STAGE",
@@ -136,7 +159,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.26.16"')
+        self.assertEqual(version_line, 'VERSION = "11.26.22"')
 
 
 if __name__ == "__main__":
