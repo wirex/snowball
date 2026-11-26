@@ -960,18 +960,39 @@ class SOXLAccumulationWatcher:
 
 
 def format_soxl_accumulation_alert(result: dict) -> str:
-    """Plain-language Telegram alert; explicit that no order is being placed."""
-    if not isinstance(result, dict) or not result.get("ready"):
-        return "🟡 [SOXL 분할매수 감시] 데이터 준비 대기"
+    """Plain-language directional Telegram alert; observation only, never an order."""
+    if not isinstance(result, dict):
+        result = {}
+
+    ticker = str(result.get("ticker") or "SOXL").upper()
+    direction = str(
+        result.get("target_direction")
+        or ("BEARISH" if ticker == "SOXS" else "BULLISH")
+    ).upper()
+    signal_light = {
+        "BULLISH": "🟢",
+        "BEARISH": "🔴",
+    }.get(direction, "🟡")
+    signal_banner = " ".join([signal_light] * 20)
+
+    if not result.get("ready"):
+        return "\n".join([
+            signal_banner,
+            "🚀 SNOWBALL",
+            "💎 DAILY SPLIT RADAR",
+            f"📊 [{ticker} 분할매수 감시] 데이터 준비 대기",
+            signal_banner,
+        ])
 
     stage = int(result.get("stage", 0) or 0)
     price = float(result.get("close") or 0.0)
     status = str(result.get("status") or STAGE_NAMES.get(stage, "WAIT"))
-    ticker = str(result.get("ticker") or "SOXL").upper()
-    direction = str(result.get("target_direction") or ("BEARISH" if ticker == "SOXS" else "BULLISH"))
     allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
     components = result.get("score_components") or {}
     lines = [
+        signal_banner,
+        "🚀 SNOWBALL",
+        "💎 DAILY SPLIT RADAR",
         f"🧭 [{ticker} 분할매수 감시] {status} | {result.get('bar_date')}",
         f"• 기준 종가: USD {price:,.2f} | 매수 매력도 점수: {int(result.get('score') or 0)}/100",
         f"• 판단 방향: {direction} | {ticker} 자체 일봉 + PHLX SOX/SOXX + 미국 금리·신용스프레드 + 계절성 (매수 확률 아님)",
@@ -1174,4 +1195,5 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         lines.append("⚠️ 기존 반등 구조 무효화: 기준 저점 - 1.25 ATR 재이탈. 이전 분할 단계는 취소하고 다시 관찰합니다.")
 
     lines.append("• 주문 상태: 자동매수 없음 — 알림 전용 알고리즘")
+    lines.append(signal_banner)
     return "\n".join(lines)
