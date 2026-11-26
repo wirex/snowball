@@ -41,7 +41,11 @@ DEFAULT_CONFIG = {
     "max_data_age_minutes": 3.0,
     "entry_start": "10:00",
     "entry_cutoff": "15:15",
-    "force_exit_time": "15:50",
+    "force_exit_time": "15:55",
+    "stop_limit_per_day": 2,
+    "event_blackout_dates": "",
+    "use_sox_confirmation": False,
+    "sox_confirmation_max_age_minutes": 10.0,
 }
 
 
@@ -53,6 +57,9 @@ def default_state() -> dict:
         "last_action_key": "",
         "breakout": None,
         "active_trade": None,
+        "daily_stop_count": 0,
+        "daily_entry_count": 0,
+        "daily_lock_reason": "",
     }
 
 
@@ -237,6 +244,7 @@ def evaluate(
     now: Optional[datetime] = None,
     state: Optional[dict] = None,
     config: Optional[Mapping[str, Any]] = None,
+    sox_context: Optional[Mapping[str, Any]] = None,
 ) -> dict:
     """Return a single, de-duplicated event from completed SOXX bars.
 
@@ -280,6 +288,7 @@ def evaluate(
         "event_key": "",
         "risk_distance": None,
         "state": current_state,
+        "sox_context": dict(sox_context) if isinstance(sox_context, Mapping) else {},
     }
 
     try:
@@ -356,6 +365,39 @@ def evaluate(
             "open_range_mid": or_mid,
             "open_range_ready": True,
         })
+
+        # PHLX SOX is optional confirmation only; SOXX remains the sole direction source.
+        sox = dict(sox_context) if isinstance(sox_context, Mapping) else {}
+        if bool(cfg.get("use_sox_confirmation", False)):
+            sox_direction = str(sox.get("direction") or "NEUTRAL").upper()
+            sox_age = _number(sox.get("age_minutes"), 1e9)
+            if sox_age > float(cfg.get("sox_confirmation_max_age_minutes", 10.0)) or sox_direction != regime["direction"]:
+                result["reason"] = (
+                    f"SOX 보조확인 미통과 | SOXX={regime['direction']} "
+                    f"SOX={sox_direction} | age={sox_age:.1f}m"
+                )
+                return result
+
+        blackout_raw = str(cfg.get("event_blackout_dates") or "").strip()
+        blackout_dates = {
+            token.strip().replace("-", "")
+            for token in blackout_raw.replace(";", ",").split(",")
+            if token.strip()
+        }
+        if current_date in blackout_dates:
+            result["reason"] = "경제지표/실적 이벤트 블랙아웃 — 설정 날짜 신규진입 금지"
+            return result
+
+        if str(current_state.get("daily_lock_reason") or ""):
+            result["reason"] = "당일 전략 잠금 | " + str(current_state.get("daily_lock_reason"))
+            result["state"] = current_state
+            return result
+
+        if int(current_state.get("daily_stop_count", 0) or 0) >= int(cfg.get("stop_limit_per_day", 2)):
+            current_state["daily_lock_reason"] = "일일 손절 2회 도달"
+            result["reason"] = "일일 손절 2회 도달 — 당일 신규진입 중단"
+            result["state"] = current_state
+            return result
 
         if regime["direction"] not in ("BULLISH", "BEARISH"):
             result["reason"] = regime["reason"]
@@ -451,8 +493,10 @@ def evaluate(
                 structure_buffer = float(cfg["breakout_buffer_pct"]) / 100.0
                 if direction == "BULLISH" and close <= entry - risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 하향 이탈"
+                    current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
                 elif direction == "BEARISH" and close >= entry + risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 상향 이탈"
+                    current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
                 elif (
                     direction == "BULLISH"
                     and prior_low > 0
@@ -610,7 +654,7 @@ def evaluate(
                 str(cfg["force_exit_time"]), "%H:%M"
             ).time()
             if force_exit:
-                action, action_reason = "EXIT_TIME", "NY 15:50 — 정규장 마감 전 전량 정리"
+                action, action_reason = "EXIT_TIME", "NY 15:55 — 정규장 마감 전 전량 정리"
                 active_trade["exit_triggered"] = True
                 event_key = f"EXIT_TIME:{current_date}:{latest_minute['minute_key']}:{direction}"
             elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable <= -risk:
