@@ -16,6 +16,18 @@ When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), S
 
 Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing.
 
+
+## Temporary regular-session-only AUTO orders — 11.26.24
+
+`/auto on` is still the master automatic-trading switch, but it no longer enables orders throughout every supported USA session. The temporary policy is controlled by `AUTO_TRADE_REGULAR_SESSION_ONLY = True` in `server.py`.
+
+- **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
+- **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
+- Outside those windows, QUANT/VWAP/session analysis, market context, and Telegram observation alerts continue, but all non-manual automatic BUY/SELL orders are blocked at the final broker-order gate. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
+- The KOR VWAP and USA SOXX opening-range strategies remain unchanged and can place automatic orders only during their own regular sessions.
+- Manual Telegram orders keep their separate existing authorization and safety checks; this time-window policy applies to automatic orders.
+- To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
+
 ## Dedicated KOR opening-range / VWAP strategy — 11.26.13
 
 When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
@@ -65,7 +77,7 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 ## Automatic mode and stop/profit behavior — 11.26.12
 
 - Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
-- `/auto on` enables general KOR/USA automatic execution, including strategy-owned hard/soft-stop and direction-change exits. The existing three-minute stop/auto-switch arming delay remains in effect after enabling.
+- `/auto on` enables general automatic execution only inside the KOR/USA regular-session windows above, including strategy-owned stops and direction-change exits during those windows. Outside regular sessions, all automatic orders are blocked while monitoring continues. The existing three-minute stop/auto-switch arming delay remains in effect after enabling.
 - The general KOR/USA strategy does not use the manual `PROFIT_PCT` as a fixed take-profit target. Its exits remain the strategy's direction/risk/stop rules.
 - `/man on` only permits new manual `/b`, `/bu`, and `/buy` entries; it does not turn on the general automatic strategy.
 - Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
@@ -311,7 +323,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.26.23 — verified in server.py as VERSION = "11.26.23".
+11.26.24 — verified in server.py as VERSION = "11.26.24".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
