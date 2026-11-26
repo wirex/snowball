@@ -26756,7 +26756,7 @@ def _soxl_loop_notify_wait_status(
     cooldown_remaining = max(0.0, cooldown_until - float(now_ts or time.time()))
 
     direction_ok = direction in ("BULLISH", "BEARISH")
-    raw_watch_direction = str(watch.get("target_direction") or "").strip().upper()
+    raw_watch_direction = str(watch.get("target_direction") or "")
     effective_watch_direction = raw_watch_direction or direction
     direction_match_ok = bool(direction_ok and effective_watch_direction == direction)
     regular_ok = str(session) == "REGULAR"
