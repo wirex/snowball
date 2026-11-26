@@ -4893,6 +4893,19 @@ def sync_sheet_settings():
                 LIVE_CONFIG["DUAL_MARKET_MONITOR_ENABLED"] = dual_value
                 updated_keys.append(f"DUAL_MARKET_MONITOR_ENABLED={dual_value}")
 
+        if "KOR_VWAP_ALLOCATION_PCT" in row and str(row.get("KOR_VWAP_ALLOCATION_PCT") or "").strip():
+            _kor_alloc = parse_num(row.get("KOR_VWAP_ALLOCATION_PCT"), float("nan"))
+            if math.isfinite(_kor_alloc) and 1.0 <= _kor_alloc <= 50.0:
+                LIVE_CONFIG["KOR_VWAP_ALLOCATION_PCT"] = float(_kor_alloc)
+                updated_keys.append(f"KOR_VWAP_ALLOCATION_PCT={_kor_alloc:g}% per tranche")
+            else:
+                log_event_keepalive(
+                    "KOR_VWAP_INVALID_ALLOCATION",
+                    f"⚠️ [SETTING] KOR_VWAP_ALLOCATION_PCT={row.get('KOR_VWAP_ALLOCATION_PCT')!r} "
+                    "— 회차별 1~50% 범위 필요, 기존값 유지",
+                    interval_sec=300,
+                )
+
         # 11.26.16: SOXX ORB is the only USA REGULAR intraday entry engine.
         if "USA_SOXX_ORB_ENABLED" in row and str(row.get("USA_SOXX_ORB_ENABLED") or "").strip():
             _usa_orb_enabled = parse_bool(row.get("USA_SOXX_ORB_ENABLED"), default=True)
@@ -21431,68 +21444,124 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         pending_active = isinstance(state.get("pending_entry"), dict)
 
     position = state.get("position") if isinstance(state.get("position"), dict) else None
-    holdings = None
-    if position:
-        balance_cache = BALANCE_CACHE.get("KOR", {}) or {}
-        balance_age = time.time() - float(balance_cache.get("timestamp", 0.0) or 0.0)
-        holdings = _kor_vwap_holdings(force=balance_age > 20.0)
-        if holdings is not None:
-            actual_qty = _kor_vwap_holding_qty(holdings, position.get("ticker"))
-            if actual_qty <= 0:
-                # The common emergency-stop thread or an explicit manual action may have closed it.
-                state["position"] = None
-                state["pending_exit"] = None
-                state["last_exit_signal_key"] = ""
-                state["exit_notice_key"] = ""
-                state["overnight_position"] = False
-                position = None
-                _kor_vwap_state_save(force=True)
-            else:
-                position["qty"] = actual_qty
-                actual_info = (holdings or {}).get(str(position.get("ticker"))) or {}
-                actual_avg = _safe_float(actual_info.get("avg_price"), 0.0)
-                if actual_avg > 0:
-                    position["entry_price"] = actual_avg
 
-    # A tracked holding that survived overnight is closed at the first regular-session opportunity.
-    if position and state.get("overnight_position") and now.time() >= dtime(9, 10):
-        ticker = str(position.get("ticker") or "")
-        live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
-        if live_price > 0:
+    # Evaluate the afternoon structure independently of whether the morning tranche is held.
+    afternoon_entry = None
+    if (
+        allow_new_entries
+        and not pending_active
+        and not state.get("afternoon_used")
+        and average_range is not None
+        and dtime(11, 0) <= now.time() < dtime(14, 40)
+    ):
+        afternoon_entry = kor_vwap_evaluate_afternoon_entry(
+            state,
+            market,
+            now,
+            average_range,
+            min_daily_range_pct=_safe_float(
+                LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+            ),
+            retest_tolerance_pct=_safe_float(
+                LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
+            ),
+        )
+
+    pending_reversal = state.get("pending_reversal_entry")
+    if isinstance(pending_reversal, dict) and position:
+        current_ticker = str(position.get("ticker") or "")
+        next_ticker = str(pending_reversal.get("ticker") or "")
+        if current_ticker and next_ticker and current_ticker != next_ticker:
+            live_price = float(fetch_current_price(current_ticker, mode="KOR") or 0.0)
+            entry_price = max(
+                0.0001,
+                float(position.get("entry_price") or live_price or 0.0001),
+            )
+            return_pct = (
+                ((live_price / entry_price) - 1.0) * 100.0
+                if live_price > 0 else 0.0
+            )
             _kor_vwap_submit_exit(
                 state,
                 position,
                 {
-                    "reason": "OVERNIGHT_SAFETY_EXIT",
-                    "return_pct": (
-                        (live_price / max(0.0001, float(position.get("entry_price") or live_price)) - 1.0)
-                        * 100.0
-                    ),
+                    "reason": "AFTERNOON_DIRECTION_REVERSAL",
+                    "return_pct": return_pct,
+                    "next_ticker": next_ticker,
                 },
                 holdings=holdings,
             )
-        _kor_vwap_state_save(force=True)
-        return True
+            _kor_vwap_state_save(force=True)
+            return True
+        if current_ticker == next_ticker:
+            state["pending_reversal_entry"] = None
+            pending_reversal = None
 
-    # One daily report only. A late restart does not invent the missing 10:30 comparison snapshot.
-    if now.time() >= dtime(10, 30) and state.get("report_1030_date") != session_date:
-        if now.time() <= dtime(10, 35):
-            _kor_vwap_10_30_report(now, market)
-        else:
-            sent = _kor_vwap_send(
-                "🟡 [KOR 10:30 수급 판단]\n"
-                "• 추천: 관망\n"
-                "• 사유: 서버가 10:35 이후 시작/복구되어 10:30 이전 비교 수급 표본이 없습니다.\n"
-                "• 과거 수급을 실시간으로 간주하지 않습니다."
+    # A reversal buy is allowed only after KIS confirms that both KODEX ETFs are flat.
+    if isinstance(pending_reversal, dict) and not position:
+        if not allow_new_entries:
+            _kor_vwap_state_save(force=False)
+            return True
+        queued_at = _safe_float(pending_reversal.get("_queued_at"), time.time())
+        if time.time() - queued_at > 300.0 or now.time() >= dtime(14, 40):
+            state["pending_reversal_entry"] = None
+            _kor_vwap_send(
+                "⚠️ [KOR VWAP 방향전환 취소]\n"
+                "• 기존 포지션 청산 후 5분 경과 또는 오후 신규진입 마감\n"
+                "• 오래된 반대방향 신호로 추격매수하지 않습니다."
             )
-            if sent:
-                state["report_1030_date"] = session_date
+            _kor_vwap_state_save(force=True)
+            return True
+        if is_observation_mode():
+            state["pending_reversal_entry"] = None
+            _kor_vwap_send(
+                f"📌 [KOR VWAP 반대방향 진입 신호] {pending_reversal.get('ticker')}\n"
+                "• 기존 포지션 청산 확인\n"
+                "• /auto OFF — 신규 매수는 실행하지 않습니다."
+            )
+            _kor_vwap_state_save(force=True)
+            return True
+        if not state.get("pending_entry"):
+            reverse_holdings = _kor_vwap_holdings(force=True)
+            if reverse_holdings is None:
+                _kor_vwap_state_save(force=False)
+                return True
+            if (
+                _kor_vwap_holding_qty(reverse_holdings, KOR_LEV) <= 0
+                and _kor_vwap_holding_qty(reverse_holdings, KOR_INV) <= 0
+            ):
+                state["pending_reversal_entry"] = None
+                _kor_vwap_submit_entry(state, pending_reversal)
+                if not state.get("position") and not state.get("pending_entry"):
+                    state["pending_reversal_entry"] = pending_reversal
                 _kor_vwap_state_save(force=True)
+                return True
+            log_event_keepalive(
+                "KOR_VWAP_REVERSAL_WAIT_FLAT",
+                "⏳ [KOR VWAP] 반대 ETF 전환 대기 — 기존 KODEX 잔고 0주 확인 전 신규매수 금지",
+                interval_sec=30,
+            )
+            _kor_vwap_state_save(force=False)
+            return True
 
     position = state.get("position") if isinstance(state.get("position"), dict) else None
     if position:
         ticker = str(position.get("ticker") or "")
+
+        # Reconcile an accepted sell first; never send a duplicate while its status is unknown.
+        if isinstance(state.get("pending_exit"), dict):
+            pending_reason = str(state["pending_exit"].get("reason") or "STRATEGY_EXIT")
+            _kor_vwap_submit_exit(
+                state,
+                position,
+                {"reason": pending_reason, "return_pct": 0.0},
+                holdings=holdings,
+            )
+            _kor_vwap_state_save(force=True)
+            return True
+
         live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+        exit_plan = None
         if live_price > 0:
             exit_plan = kor_vwap_evaluate_exit(
                 position,
@@ -21506,10 +21575,6 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                     LIVE_CONFIG.get("KOR_VWAP_TAKE_PROFIT_PCT"), 0.65
                 ),
             )
-            if exit_plan:
-                _kor_vwap_submit_exit(
-                    state, position, exit_plan, holdings=holdings
-                )
         else:
             log_event_keepalive(
                 "KOR_VWAP_POSITION_QUOTE_MISSING",
@@ -21517,11 +21582,66 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 "가격 확인 없이 청산/유지 판단을 하지 않음",
                 interval_sec=60,
             )
+
+        # Stops, profit targets, VWAP invalidation and 15:15 EOD exit outrank any add/reversal.
+        if exit_plan:
+            _kor_vwap_submit_exit(
+                state, position, exit_plan, holdings=holdings
+            )
+        elif afternoon_entry and allow_new_entries and not pending_active:
+            next_ticker = str(afternoon_entry.get("ticker") or "")
+            if next_ticker == ticker:
+                # Same direction: retain the morning half and buy the second 50% tranche.
+                _kor_vwap_submit_entry(state, afternoon_entry)
+            else:
+                # Opposite direction: queue the new side, then flatten the old side first.
+                queued_entry = dict(afternoon_entry)
+                queued_entry["_session_equity_krw"] = _safe_float(
+                    state.get("session_equity_krw"), 0.0
+                )
+                queued_entry["_queued_at"] = time.time()
+                state["pending_reversal_entry"] = queued_entry
+                _kor_vwap_send(
+                    f"🔁 [KOR VWAP 방향 전환 대기] {ticker} → {next_ticker}\n"
+                    "• 기존 보유수량 전량 매도 후 KIS 잔고 0주 확인\n"
+                    "• 확인된 뒤 반대 ETF 계좌 기준 50% 매수"
+                )
+                entry_price = max(
+                    0.0001,
+                    float(position.get("entry_price") or live_price or 0.0001),
+                )
+                return_pct = (
+                    ((live_price / entry_price) - 1.0) * 100.0
+                    if live_price > 0 else 0.0
+                )
+                _kor_vwap_submit_exit(
+                    state,
+                    position,
+                    {
+                        "reason": "AFTERNOON_DIRECTION_REVERSAL",
+                        "return_pct": return_pct,
+                        "next_ticker": next_ticker,
+                    },
+                    holdings=holdings,
+                )
+        elif (
+            str(position.get("phase") or "") == "MORNING_LONG"
+            and now.time() >= dtime(11, 15)
+            and str(state.get("morning_review_date") or "") != session_date
+        ):
+            # 11:15 is a review checkpoint, not a forced liquidation time.
+            state["morning_review_date"] = session_date
+            _kor_vwap_send(
+                f"🟢 [KOR VWAP 오전 포지션 점검] {now.strftime('%H:%M:%S')} KST\n"
+                f"• 보유: {ticker} {int(_safe_float(position.get('qty'), 0)):,}주\n"
+                "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 오전 물량 유지\n"
+                "• 오후: 새 VWAP 방향 신호에 따라 동일 방향 50% 추가 또는 반대 ETF 전환"
+            )
     elif allow_new_entries and not pending_active and not state.get("overnight_position"):
         if state.get("state_load_error"):
             log_event_keepalive(
                 "KOR_VWAP_STATE_ERROR_ENTRY_BLOCK",
-                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규 자동진입 차단",
+                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규진입 차단",
                 interval_sec=300,
             )
         else:
@@ -21562,18 +21682,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                     ),
                 )
                 if entry is None:
-                    entry = kor_vwap_evaluate_afternoon_entry(
-                        state,
-                        market,
-                        now,
-                        average_range,
-                        min_daily_range_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
-                        ),
-                        retest_tolerance_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
-                        ),
-                    )
+                    entry = afternoon_entry
                 if entry:
                     _kor_vwap_submit_entry(state, entry)
 
