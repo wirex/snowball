@@ -113,6 +113,50 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertEqual(result["action"], "WAIT")
         self.assertIn("지연", result["reason"])
 
+    def test_countertrend_completed_five_minute_structure_break_exits(self):
+        frame = make_history()
+        frame = frame[
+            ~(
+                frame["minute_key"].str.startswith("20261126")
+                & (frame["minute_key"].str[8:12] >= "1015")
+            )
+        ].copy()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        base = evaluate(frame, now=now, state=default_state())
+        self.assertEqual(base["action"], "ENTRY_1")
+
+        position_state = base["state"]
+        position_state["active_trade"] = {
+            "direction": "BULLISH",
+            "entry_soxx_price": base["soxx_price"],
+            "risk_distance": 2.0,
+            "max_favorable_price": base["soxx_price"],
+            "stage_filled": 1,
+            "tp1_done": False,
+            "tp1_triggered": False,
+        }
+        rows = []
+        for minute in range(15, 20):
+            stamp = datetime(2026, 11, 26, 10, minute, tzinfo=NY)
+            rows.append({
+                "minute_key": stamp.strftime("%Y%m%d%H%M"),
+                "session_date": "20261126",
+                "session": "REG",
+                "stck_oprc": 103.82,
+                "stck_hgpr": 103.86,
+                "stck_lwpr": 103.74,
+                "stck_prpr": 103.80,
+                "volume": 1800.0,
+            })
+        frame = pd.concat([frame, pd.DataFrame(rows)], ignore_index=True)
+        result = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 10, 20, tzinfo=NY),
+            state=position_state,
+        )
+        self.assertEqual(result["action"], "EXIT_STRUCTURE")
+        self.assertIn("CHoCH", result["reason"])
+
     def test_hard_stop_and_partial_profit_are_distinct(self):
         full_history = make_history()
         base_frame = full_history[
