@@ -69,6 +69,8 @@ DEFAULT_CONFIG = {
     "trailing_atr_multiple": 1.50,
     "max_data_age_minutes": 3.0,
     "entry_start": "10:00",
+    "morning_entry_cutoff": "11:30",
+    "afternoon_add_start": "11:30",
     "entry_cutoff": "15:15",
     "force_exit_time": "15:50",
     "max_daily_stops": 2,
@@ -421,8 +423,8 @@ def evaluate(
 ) -> dict:
     """Return a single, de-duplicated event from completed SOXX bars.
 
-    Actions: WAIT, ENTRY_1, ADD_2, ADD_3, TP1_PARTIAL, EXIT_STOP,
-    EXIT_TRAIL, EXIT_STRUCTURE, EXIT_TIME.
+    Actions: WAIT, ENTRY_1, ADD_2, EXIT_STOP, EXIT_TRAIL,
+    EXIT_STRUCTURE, EXIT_TIME.
     """
     cfg = dict(DEFAULT_CONFIG)
     if isinstance(config, Mapping):
@@ -652,7 +654,10 @@ def evaluate(
                 )
                 active_trade["last_soxx_price"] = close
                 active_trade["last_bar_key"] = bar_key
-                tp1_done = bool(active_trade.get("tp1_done", False))
+                trailing_active = bool(
+                    active_trade.get("trailing_active", active_trade.get("tp1_done", False))
+                )
+                active_trade["trailing_active"] = trailing_active
 
                 prior_high = (
                     float(prior_today["high"].tail(int(cfg["bos_lookback"])).max())
@@ -679,14 +684,15 @@ def evaluate(
                     and close > prior_high * (1.0 + structure_buffer)
                 ):
                     action, action_reason = "EXIT_STRUCTURE", "완료 5분봉 상방 CHoCH — 직전 3봉 구조 고점 종가 돌파"
-                elif (
-                    not tp1_done
-                    and not bool(active_trade.get("tp1_triggered", False))
-                    and favourable >= float(cfg["take_profit_r"]) * risk
-                ):
-                    action, action_reason = "TP1_PARTIAL", "초기 위험 대비 1.5R 도달 — ETF 보유량 50% 익절"
-                    active_trade["tp1_triggered"] = True
-                elif tp1_done and atr5:
+                elif not trailing_active and favourable >= float(cfg["take_profit_r"]) * risk:
+                    # Profit threshold only arms the trailing exit. It never sells
+                    # a partial quantity: both morning/afternoon tranches stay intact.
+                    active_trade["trailing_active"] = True
+                    trailing_active = True
+                    action_reason = (
+                        "SOXX +1.5R 도달 — 부분매도 없이 잔여 100% ATR 추적청산 활성"
+                    )
+                elif trailing_active and atr5:
                     best = _number(active_trade.get("max_favorable_price"), close)
                     trail_distance = max(
                         atr5 * float(cfg["trailing_atr_multiple"]),
@@ -700,7 +706,7 @@ def evaluate(
                     if (direction == "BULLISH" and close <= trail) or (
                         direction == "BEARISH" and close >= trail
                     ):
-                        action, action_reason = "EXIT_TRAIL", "SOXX ATR 추적손절선 이탈"
+                        action, action_reason = "EXIT_TRAIL", "SOXX ATR 추적청산선 이탈"
                 if regime["direction"] != direction and regime["direction"] in ("BULLISH", "BEARISH"):
                     if action == "WAIT":
                         action, action_reason = "EXIT_STRUCTURE", "SOXX 15분 레짐 반전"
@@ -711,10 +717,14 @@ def evaluate(
                     break
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
+                afternoon_add_start = datetime.strptime(
+                    str(cfg["afternoon_add_start"]), "%H:%M"
+                ).time()
                 if (
                     not bar_event_blackout
                     and regime_direction_valid
-                    and stage_filled in (1, 2)
+                    and stage_filled == 1
+                    and bar["_bucket"].timetz().replace(tzinfo=None) >= afternoon_add_start
                     and regime["direction"] == direction
                 ):
                     add_confirmed = (
@@ -723,8 +733,11 @@ def evaluate(
                         else close < prior_low * (1.0 - float(cfg["breakout_buffer_pct"]) / 100.0)
                     )
                     if add_confirmed and rvol >= float(cfg["rvol_min_add"]):
-                        action = "ADD_2" if stage_filled == 1 else "ADD_3"
-                        action_reason = f"SOXX 추가 BOS 확정 | RVOL={rvol:.2f}"
+                        action = "ADD_2"
+                        action_reason = (
+                            f"NY 11:30 이후 오후 2차 50% 추가진입 — SOXX 추가 BOS 확정 "
+                            f"| RVOL={rvol:.2f}"
+                        )
                         event_key = f"{action}:{current_date}:{bar_key}:{direction}"
                         break
                 continue
@@ -737,6 +750,15 @@ def evaluate(
             if bar["_bucket"].timetz().replace(tzinfo=None) >= entry_cutoff:
                 breakout = None
                 action_reason = "신규 진입 마감(15:15 ET) 이후"
+                continue
+            morning_entry_cutoff = datetime.strptime(
+                str(cfg["morning_entry_cutoff"]), "%H:%M"
+            ).time()
+            if bar["_bucket"].timetz().replace(tzinfo=None) >= morning_entry_cutoff:
+                breakout = None
+                action_reason = (
+                    "NY 11:30 오전 1차 진입 마감 — 오후에는 오전 보유분의 2차 추가매수만 허용"
+                )
                 continue
 
             # No position: confirm breakout -> retest -> continuation.
@@ -828,6 +850,10 @@ def evaluate(
             entry = _number(active_trade.get("entry_soxx_price"))
             risk = _number(active_trade.get("risk_distance"))
             favorable = latest_price - entry if direction == "BULLISH" else entry - latest_price
+            trailing_active = bool(
+                active_trade.get("trailing_active", active_trade.get("tp1_done", False))
+            )
+            active_trade["trailing_active"] = trailing_active
             best = _number(active_trade.get("max_favorable_price"), entry)
             active_trade["max_favorable_price"] = (
                 max(best, latest_price) if direction == "BULLISH"
@@ -842,20 +868,17 @@ def evaluate(
                 action, action_reason = "EXIT_TIME", "NY 15:50 — 정규장 마감 전 전량 정리"
                 active_trade["exit_triggered"] = True
                 event_key = f"EXIT_TIME:{current_date}:{latest_minute['minute_key']}:{direction}"
-            elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable <= -risk:
+            elif risk > 0 and favorable <= -risk:
                 action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 터치"
                 active_trade["exit_triggered"] = True
                 event_key = f"EXIT_STOP:{current_date}:{latest_minute['minute_key']}:{direction}"
-            elif (
-                risk > 0
-                and not bool(active_trade.get("tp1_done", False))
-                and not bool(active_trade.get("tp1_triggered", False))
-                and favorable >= float(cfg["take_profit_r"]) * risk
-            ):
-                action, action_reason = "TP1_PARTIAL", "SOXX +1.5R 도달 — ETF 50% 부분익절"
-                active_trade["tp1_triggered"] = True
-                event_key = f"TP1_PARTIAL:{current_date}:{latest_minute['minute_key']}:{direction}"
-            elif bool(active_trade.get("tp1_done", False)) and atr5:
+            elif risk > 0 and not trailing_active and favorable >= float(cfg["take_profit_r"]) * risk:
+                active_trade["trailing_active"] = True
+                trailing_active = True
+                action_reason = (
+                    "SOXX +1.5R 도달 — 부분매도 없이 잔여 100% ATR 추적청산 활성"
+                )
+            elif trailing_active and atr5:
                 trail_distance = max(atr5 * float(cfg["trailing_atr_multiple"]), risk)
                 trail = (
                     _number(active_trade.get("max_favorable_price"), latest_price) - trail_distance
@@ -866,7 +889,7 @@ def evaluate(
                 if (direction == "BULLISH" and latest_price <= trail) or (
                     direction == "BEARISH" and latest_price >= trail
                 ):
-                    action, action_reason = "EXIT_TRAIL", "SOXX ATR 추적손절선 이탈"
+                    action, action_reason = "EXIT_TRAIL", "SOXX ATR 추적청산선 이탈"
                     active_trade["exit_triggered"] = True
                     event_key = f"EXIT_TRAIL:{current_date}:{latest_minute['minute_key']}:{direction}"
 
