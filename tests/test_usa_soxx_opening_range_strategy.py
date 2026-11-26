@@ -44,7 +44,11 @@ def make_history(include_trigger=True, omit_opening_minute=False):
                 elif minute_index < 35:
                     base = 104.25 + (minute_index - 30) * 0.035
                 elif minute_index < 40:
-                    base = 104.30 - (minute_index - 35) * 0.025
+                    # A bullish retest candle: first-minute low tags the
+                    # opening-range boundary, while the completed 5m close
+                    # remains above its open and holds the breakout level.
+                    retest_prices = (104.245, 104.255, 104.275, 104.295, 104.305)
+                    base = retest_prices[minute_index - 35]
                 elif minute_index < 45:
                     base = 104.27 + (minute_index - 40) * 0.055
                 else:
