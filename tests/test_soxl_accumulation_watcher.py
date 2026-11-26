@@ -348,5 +348,26 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertIn("하이일드 신용스프레드", message)
 
 
+    def test_telegram_alert_uses_twenty_directional_lights_at_both_ends(self):
+        cases = (
+            ("SOXL", "BULLISH", "🟢"),
+            ("SOXS", "BEARISH", "🔴"),
+        )
+        for ticker, direction, light in cases:
+            with self.subTest(ticker=ticker):
+                message = format_soxl_accumulation_alert({
+                    "ready": True,
+                    "ticker": ticker,
+                    "target_direction": direction,
+                    "status": "WAIT",
+                    "bar_date": "2026-11-27",
+                })
+                banner = " ".join([light] * 20)
+                self.assertTrue(message.startswith(banner + "\n🚀 SNOWBALL"))
+                self.assertTrue(message.endswith("\n" + banner))
+                self.assertEqual(message.count(light), 40)
+
+
+
 if __name__ == "__main__":
     unittest.main()
