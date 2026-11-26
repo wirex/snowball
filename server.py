@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.11
+# Version: 11.26.12
+# 11.26.12: Correct startup trading-policy notice to match AUTO-off default and general-auto availability.
 # 11.26.11: Let bare /b select the manual BUY side from the current confirmed market direction.
 # 11.26.10: Fetch SOXL DCA FRED series in parallel and use a freshness-limited persistent cache on timeouts.
 # 11.26.09: Restore general KOR/USA automatic strategy execution; keep /auto OFF at startup.
@@ -545,7 +546,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.11"
+VERSION = "11.26.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -28518,9 +28519,10 @@ if __name__ == "__main__":
         "KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established."
     )
     log_to_file(
-        "🔐 [TRADING POLICY] LOOP ONLY — 일반 알고리즘 자동주문 차단 "
-        "| SOXL LOOP 신규 진입/추가매수 임시 정지 "
-        "| /manual 기본 OFF | /b 포지션 자동 손절/익절은 /auto OFF와 독립"
+        "🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 "
+        "| /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 "
+        "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
+        "| SOXL LOOP 신규 사이클/추가 분할매수 임시 중지"
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
