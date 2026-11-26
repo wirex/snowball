@@ -365,9 +365,9 @@ def evaluate(
             result["state"] = current_state
             return result
 
-        bars5_today = _aggregate_minutes(today_minutes, 5)
-        bars5_today = bars5_today[
-            bars5_today["_bucket"].map(
+        all_bars5_today = _aggregate_minutes(today_minutes, 5)
+        bars5_today = all_bars5_today[
+            all_bars5_today["_bucket"].map(
                 lambda stamp: stamp.timetz().replace(tzinfo=None) >= dtime(10, 0)
             )
         ].reset_index(drop=True)
@@ -382,7 +382,10 @@ def evaluate(
         # from several bars ago after a restart.
         last_key = str(current_state.get("last_processed_5m_key") or "")
         if not last_key:
-            process_bars = bars5_today.tail(1)
+            # On first run/restart, rebuild a recent breakout -> retest sequence
+            # from the latest completed bars rather than treating only the last
+            # candle as a fresh standalone breakout.
+            process_bars = bars5_today.tail(int(cfg["retest_max_bars"]) + 2)
         else:
             process_bars = bars5_today[
                 bars5_today["_bucket"].map(lambda stamp: stamp.strftime("%Y%m%d%H%M") > last_key)
@@ -403,7 +406,11 @@ def evaluate(
             high = float(bar["high"])
             low = float(bar["low"])
             opn = float(bar["open"])
-            prior_today = bars5_today[bars5_today["_bucket"] < bar["_bucket"]]
+            # Use the 09:30-09:59 opening-range bars as the RVOL baseline
+            # for early post-10:00 breakouts, not only bars after 10:00.
+            prior_today = all_bars5_today[
+                all_bars5_today["_bucket"] < bar["_bucket"]
+            ]
             prior_volumes = prior_today["volume"].tail(int(cfg["rvol_lookback"]))
             avg_volume = float(prior_volumes.mean()) if len(prior_volumes) else 0.0
             rvol = float(bar["volume"]) / avg_volume if avg_volume > 0 else 0.0
