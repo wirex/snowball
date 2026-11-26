@@ -692,7 +692,11 @@ from kor_session_vwap_strategy import (
     score_1030_recommendation as kor_vwap_score_1030_recommendation,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
-from usa_soxx_opening_range_strategy import default_state as usa_soxx_orb_default_state, evaluate as evaluate_usa_soxx_orb
+from usa_soxx_opening_range_strategy import (
+    default_state as usa_soxx_orb_default_state,
+    evaluate as evaluate_usa_soxx_orb,
+    entry_lock_reason as usa_soxx_orb_entry_lock_reason,
+)
 import requests
 import pytz
 import gspread
@@ -21652,6 +21656,20 @@ def _usa_soxx_orb_notify(result, action, ticker="", note=""):
     ]
     if note:
         lines.append(f"• 실행: {note}")
+    stop_count = int(result.get("daily_stop_count", 0) or 0)
+    stop_limit = int(result.get("daily_stop_limit", LIVE_CONFIG.get("USA_SOXX_ORB_MAX_DAILY_STOPS", 2)) or 2)
+    if action == "EXIT_STOP" or bool(result.get("stop_counted", False)) or stop_count > 0:
+        lines.append(f"• 당일 하드스탑: {stop_count}/{stop_limit}회")
+    if result.get("stop_cooldown_until"):
+        lines.append(f"• 재진입 대기 종료: {result.get('stop_cooldown_until')} ET")
+    if bool(result.get("daily_stop_shutdown", False)) or stop_count >= stop_limit:
+        lines.append("• 신규진입: 당일 중단 — 다음 NY 거래일부터 자동 초기화")
+    if result.get("event_blackout"):
+        _event_lock = result.get("event_blackout") or {}
+        lines.append(
+            f"• 이벤트 블랙아웃: {_event_lock.get('name', 'US EVENT')} "
+            f"| {_event_lock.get('start', '')}~{_event_lock.get('end', '')} ET"
+        )
     lines.append(f"• 자동매매: {'ON' if not is_observation_mode() else 'OFF(관망)'}")
     message = "\n".join(lines)
     log_to_file(message.replace("\n", " | "))
@@ -22089,6 +22107,30 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             "⏱️ [USA SOXX ORB] NY 15:15 신규 진입 마감 — 대기 중이던 2/3차 추가매수 취소",
             interval_sec=300,
         )
+    # A deferred add is an entry order, not a risk exit. Revalidate daily-stop,
+    # cooldown and event locks immediately before allowing it to execute.
+    if pending_action in ("ADD_2", "ADD_3") and isinstance(active_trade, dict):
+        _orb_add_lock = usa_soxx_orb_entry_lock_reason(
+            state,
+            now_ny,
+            max_daily_stops=int(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_DAILY_STOPS", 2) or 2),
+        )
+        _orb_event_lock = result.get("event_blackout")
+        if _orb_add_lock or _orb_event_lock:
+            state["pending_action"] = ""
+            pending_action = ""
+            reason = _orb_add_lock or (
+                f"{_orb_event_lock.get('name', '이벤트')} 블랙아웃 "
+                f"({_orb_event_lock.get('start', '')}~{_orb_event_lock.get('end', '')} ET)"
+            )
+            _usa_soxx_orb_notify(result, "ADD BLOCKED", str(active_trade.get("ticker") or ""), reason)
+            _usa_soxx_orb_save_state(state)
+            log_event_keepalive(
+                "USA_SOXX_ORB_DEFERRED_ADD_BLOCKED",
+                f"🛡️ [USA SOXX ORB] 보류 중 추가매수 취소 | {reason}",
+                interval_sec=300,
+            )
+
     # Keep exit signals visible while AUTO is OFF. The branch below suppresses
     # real orders but retains the exit for an explicit later /auto on decision.
     if pending_action and isinstance(active_trade, dict) and not bool(active_trade.get("paper", False)):
@@ -22198,6 +22240,20 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                     result, "OPENING RANGE READY", "",
                     "09:30~10:00 ET SOXX 30개 완료 1분봉 확정 — 5분 돌파·리테스트 대기",
                 )
+        event_blackout = result.get("event_blackout")
+        if event_blackout:
+            blackout_notice_key = (
+                f"EVENT_BLACKOUT:{today_ny}:{event_blackout.get('name')}:"
+                f"{event_blackout.get('start')}:{event_blackout.get('end')}"
+            )
+            if str(state.get("last_event_blackout_notice") or "") != blackout_notice_key:
+                state["last_event_blackout_notice"] = blackout_notice_key
+                result["event_key"] = blackout_notice_key
+                _usa_soxx_orb_notify(
+                    result, "EVENT BLACKOUT", "",
+                    f"{event_blackout.get('name')} — 신규 진입/추가매수 정지, 보유 포지션 위험관리는 계속",
+                )
+
         regime_direction = str(regime.get("direction") or "NEUTRAL").upper()
         if regime_direction in ("BULLISH", "BEARISH"):
             regime_notice_key = f"REGIME:{today_ny}:{regime_direction}"
