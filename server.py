@@ -548,7 +548,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.25"
+VERSION = "11.27.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -901,7 +901,7 @@ LIVE_CONFIG = {
     "KOR_SESSION_VWAP_ENABLED": True,
     # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
     "DUAL_MARKET_MONITOR_ENABLED": True,
-    "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    "KOR_VWAP_ALLOCATION_PCT": 50.0,
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
@@ -20975,26 +20975,57 @@ def _kor_vwap_register_filled_position(state, entry, holdings=None):
     )
     if filled_qty <= 0 or avg_price <= 0:
         return False
+
     phase = str(entry.get("phase") or "")
-    state["position"] = {
-        "ticker": ticker,
-        "qty": filled_qty,
-        "entry_price": avg_price,
-        "entry_time": _as_kst_datetime().isoformat(),
-        "phase": phase,
-        "bar_key": str(entry.get("bar_key") or ""),
-        "reason": str(entry.get("reason") or ""),
-    }
+    existing = state.get("position") if isinstance(state.get("position"), dict) else None
+    if existing and str(existing.get("ticker") or "") != ticker:
+        log_event_keepalive(
+            "KOR_VWAP_POSITION_COLLISION",
+            f"🛡️ [KOR VWAP] 기존 {existing.get('ticker')} 보유 상태에서 {ticker} 체결 등록 거부",
+            interval_sec=60,
+        )
+        return False
+
+    if existing:
+        position = dict(existing)
+        position["qty"] = filled_qty
+        position["entry_price"] = avg_price
+        position["last_add_time"] = _as_kst_datetime().isoformat()
+        position["afternoon_added"] = True
+        phases = list(position.get("strategy_phases") or [position.get("phase") or ""])
+        if phase not in phases:
+            phases.append(phase)
+        position["strategy_phases"] = [item for item in phases if item]
+        position["last_add_reason"] = str(entry.get("reason") or "")
+    else:
+        position = {
+            "ticker": ticker,
+            "qty": filled_qty,
+            "entry_price": avg_price,
+            "entry_time": _as_kst_datetime().isoformat(),
+            "phase": phase,
+            "strategy_phases": [phase] if phase else [],
+            "bar_key": str(entry.get("bar_key") or ""),
+            "reason": str(entry.get("reason") or ""),
+            "afternoon_added": False,
+        }
+    state["position"] = position
+    session_equity = _safe_float(
+        entry.get("_session_equity_krw"),
+        _safe_float(state.get("session_equity_krw"), 0.0),
+    )
+    if session_equity > 0:
+        state["session_equity_krw"] = session_equity
     if phase == "MORNING_LONG":
         state["morning_used"] = True
-    elif phase == "AFTERNOON_INVERSE":
+    elif phase.startswith("AFTERNOON_"):
         state["afternoon_used"] = True
     state["last_signal_key"] = str(entry.get("bar_key") or "")
     state["last_exit_signal_key"] = ""
     state["overnight_position"] = False
+    state["pending_reversal_entry"] = None
     _kor_vwap_state_save(force=True)
     return True
-
 
 def _kor_vwap_submit_entry(state, entry):
     ticker = str(entry.get("ticker") or "")
@@ -21010,6 +21041,7 @@ def _kor_vwap_submit_entry(state, entry):
             _kor_vwap_send(
                 f"📌 [KOR VWAP 매수 신호] {ticker} {phase}\n"
                 f"• 시각: {now_text} KST\n"
+                f"• 배정: 계좌 기준 50% 1회차 예산\n"
                 f"• 근거: {entry.get('reason')}\n"
                 "• 상태: /auto OFF — 실제 주문은 전송하지 않습니다."
             )
@@ -21030,7 +21062,6 @@ def _kor_vwap_submit_entry(state, entry):
     last_attempt = float(state.get("entry_last_attempt_ts", 0.0) or 0.0)
     if time.time() - last_attempt < 45.0:
         return False
-    state["entry_last_attempt_ts"] = time.time()
 
     holdings = _kor_vwap_holdings(force=True)
     if holdings is None:
@@ -21043,11 +21074,33 @@ def _kor_vwap_submit_entry(state, entry):
             interval_sec=120,
         )
         return False
-    # Never adopt or overwrite a pre-existing/manual ETF position.
-    if (
-        _kor_vwap_holding_qty(holdings, KOR_LEV) > 0
-        or _kor_vwap_holding_qty(holdings, KOR_INV) > 0
-    ):
+
+    existing = state.get("position") if isinstance(state.get("position"), dict) else None
+    same_side_add = bool(
+        existing
+        and str(existing.get("ticker") or "") == ticker
+        and str(existing.get("ticker") or "") in (KOR_LEV, KOR_INV)
+        and phase.startswith("AFTERNOON_")
+    )
+    current_qty = int(_kor_vwap_holding_qty(holdings, ticker))
+    opposite = KOR_INV if ticker == KOR_LEV else KOR_LEV
+    opposite_qty = int(_kor_vwap_holding_qty(holdings, opposite))
+    if existing and not same_side_add:
+        log_event_keepalive(
+            "KOR_VWAP_POSITION_ACTIVE_ENTRY_BLOCK",
+            "🛡️ [KOR VWAP] 기존 보유 포지션이 있어 같은 방향 추가매수 외 신규 진입 차단",
+            interval_sec=120,
+        )
+        return False
+    if same_side_add:
+        if current_qty <= 0 or opposite_qty > 0:
+            log_event_keepalive(
+                "KOR_VWAP_ADD_HOLDINGS_MISMATCH",
+                "🛡️ [KOR VWAP] 추가매수 전 실제 보유수량/반대 ETF 확인 불일치 — 주문 차단",
+                interval_sec=60,
+            )
+            return False
+    elif current_qty > 0 or opposite_qty > 0:
         log_event_keepalive(
             "KOR_VWAP_UNTRACKED_POSITION_BLOCK",
             "🔐 [KOR VWAP] 기존/미추적 KODEX 보유분 발견 — 자동 진입 차단",
@@ -21063,57 +21116,99 @@ def _kor_vwap_submit_entry(state, entry):
             interval_sec=60,
         )
         return False
-    max_qty = int(get_buy_possible_qty(
-        ticker, price, mode="KOR", reserve_cash=0
-    ) or 0)
-    allocation_pct = min(
-        100.0,
-        max(1.0, _safe_float(LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT"), 95.0)),
+
+    total_eval, _, _ = account_balance(mode="KOR", force=True)
+    total_eval = max(0.0, float(total_eval or 0.0))
+    session_equity = _safe_float(
+        state.get("session_equity_krw"),
+        _safe_float(existing.get("session_equity_krw"), 0.0) if existing else 0.0,
     )
-    qty = int(max_qty * allocation_pct / 100.0)
-    if qty <= 0:
+    if session_equity <= 0:
+        session_equity = total_eval
+    if session_equity <= 0:
         log_event_keepalive(
-            "KOR_VWAP_ORDERABLE_QTY_ZERO",
-            f"⚠️ [KOR VWAP] {ticker} 주문가능수량 부족 "
-            f"| max={max_qty} | allocation={allocation_pct:.1f}%",
+            "KOR_VWAP_EQUITY_UNAVAILABLE",
+            "⚠️ [KOR VWAP] 계좌 총 평가금액 확인 실패 — 50% 예산 계산 불가, 매수 보류",
             interval_sec=60,
         )
         return False
 
+    allocation_pct = min(
+        50.0,
+        max(1.0, _safe_float(LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT"), 50.0)),
+    )
+    tranche_budget = session_equity * allocation_pct / 100.0
+    target_qty = int(tranche_budget / price)
+    max_orderable = int(get_buy_possible_qty(
+        ticker, price, mode="KOR",
+        reserve_cash=max(0.0, _safe_float(LIVE_CONFIG.get("RESERVE_CASH"), 0.0)),
+    ) or 0)
+    qty = min(target_qty, max_orderable)
+    if qty <= 0:
+        log_event_keepalive(
+            "KOR_VWAP_ORDERABLE_QTY_ZERO",
+            f"⚠️ [KOR VWAP] {ticker} 주문가능수량 부족 "
+            f"| 목표예산=₩{tranche_budget:,.0f} | 목표={target_qty:,}주 "
+            f"| 주문가능={max_orderable:,}주",
+            interval_sec=60,
+        )
+        return False
+
+    state["entry_last_attempt_ts"] = time.time()
+    entry_to_register = dict(entry)
+    entry_to_register["_session_equity_krw"] = session_equity
     _kor_vwap_send(
         f"🟢 [KOR VWAP 실제 매수 시도] {ticker} {phase}\n"
-        f"• 주문가능수량: {max_qty:,}주 × {allocation_pct:.1f}% = {qty:,}주\n"
-        f"• 현재가: ₩{price:,.0f}\n"
+        f"• 계좌 총 평가금액: ₩{session_equity:,.0f}\n"
+        f"• 회차 배정: {allocation_pct:.1f}% = ₩{tranche_budget:,.0f}\n"
+        f"• 목표수량: {target_qty:,}주 | 주문가능수량: {max_orderable:,}주\n"
+        f"• 실제 주문: {qty:,}주 | 현재가: ₩{price:,.0f}\n"
+        f"• 유형: {'동일 방향 2차 추가매수' if same_side_add else '신규 진입'}\n"
         f"• 근거: {entry.get('reason')}"
     )
+    before_qty = current_qty
     order_ok = execute_order(
         ticker, "BUY", qty, mode="KOR", is_manual=False
     )
-    order_result = get_current_order_result()
+    order_result = get_current_order_result() or {}
     order_status = str(order_result.get("status") or "").upper()
-    if order_status == "PENDING":
-        state["pending_entry"] = dict(entry)
+    refreshed = _kor_vwap_holdings(force=True)
+    after_qty = int(_kor_vwap_holding_qty(refreshed, ticker)) if refreshed is not None else before_qty
+    if refreshed is not None and after_qty > before_qty:
+        if _kor_vwap_register_filled_position(state, entry_to_register, refreshed):
+            return True
+
+    if order_status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN") or str(order_result.get("order_no") or "").strip():
+        entry_to_register["_before_qty"] = before_qty
+        state["pending_entry"] = entry_to_register
+        state["pending_entry_ts"] = time.time()
+        state["pending_entry_order_no"] = str(order_result.get("order_no") or "")
+        _kor_vwap_state_save(force=True)
+        log_event_keepalive(
+            "KOR_VWAP_BUY_PENDING",
+            f"⏳ [KOR VWAP] 매수 체결 확인 대기 | {ticker} | "
+            f"기존={before_qty:,}주 | 요청={qty:,}주 | 상태={order_status or 'UNKNOWN'}",
+            interval_sec=30,
+        )
+        return False
+
+    if order_ok and refreshed is None:
+        # The order may have filled, but the balance ledger is unavailable.
+        # Preserve a pending reconciliation rather than risking a duplicate buy.
+        entry_to_register["_before_qty"] = before_qty
+        state["pending_entry"] = entry_to_register
         state["pending_entry_ts"] = time.time()
         state["pending_entry_order_no"] = str(order_result.get("order_no") or "")
         _kor_vwap_state_save(force=True)
         return False
 
-    if order_ok:
-        refreshed = _kor_vwap_holdings(force=True)
-        if refreshed is not None and _kor_vwap_register_filled_position(
-            state, entry, refreshed
-        ):
-            return True
-
-    if order_status not in ("PENDING", "FILLED", "PARTIAL"):
-        log_event_keepalive(
-            "KOR_VWAP_BUY_FAILED",
-            f"⚠️ [KOR VWAP] {ticker} 매수 체결 미확인 "
-            f"| status={order_status or 'UNKNOWN'}",
-            interval_sec=60,
-        )
+    log_event_keepalive(
+        "KOR_VWAP_BUY_FAILED",
+        f"⚠️ [KOR VWAP] {ticker} 매수 체결 미확인 "
+        f"| status={order_status or 'FAILED'} | 주문가능={max_orderable:,}주",
+        interval_sec=60,
+    )
     return False
-
 
 def _kor_vwap_try_pending_entry(state):
     pending = state.get("pending_entry")
