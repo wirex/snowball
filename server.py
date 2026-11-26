@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.21
+# Version: 11.26.24
+# 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
 # 11.26.21: Correct the built-in FOMC schedule using the Fed's November 12, 2026 revised 2027 calendar.
 # 11.26.20: Apply FOMC/CPI/NVDA blackout at the final KIS gate for all USA automatic BUY paths.
 # 11.26.19: Harden SOXX ORB stop/event guards, validate deferred adds and report active risk locks.
@@ -546,7 +547,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.23"
+VERSION = "11.26.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -759,6 +760,9 @@ BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
 OBSERVATION_MODE = True
+# 임시 정책: /auto on 이어도 양 시장 정규장에서만 자동 주문을 허용한다.
+# False로 바꾸면 기존의 비정규장 자동매매 제한 없는 정책으로 복귀한다.
+AUTO_TRADE_REGULAR_SESSION_ONLY = True
 # 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
 # /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
 
@@ -2919,11 +2923,57 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 
 def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
-    """시간/세션 제한 없이 /auto ON 상태에서 자동 BUY/SELL을 허용한다."""
+    """Allow automatic orders only during the selected market's regular session."""
     if is_observation_mode():
         return False
     side = str(side or "").upper().strip()
-    return side in ("", "BUY", "SELL")
+    if side not in ("", "BUY", "SELL"):
+        return False
+
+    # Temporary policy switch. False restores the previous /auto ON time policy.
+    if not bool(AUTO_TRADE_REGULAR_SESSION_ONLY):
+        return True
+
+    market = str(
+        mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+    ).upper().strip()
+    try:
+        current_kst = _as_kst_datetime(now_kst)
+    except Exception as exc:
+        log_event_keepalive(
+            f"AUTO_SESSION_TIME_ERROR_{market}",
+            f"⚠️ [AUTO SESSION] {market} 현재시각 확인 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        return False
+
+    if market == "KOR":
+        if (
+            current_kst.weekday() >= 5
+            or current_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS
+        ):
+            return False
+        current_time = current_kst.time().replace(tzinfo=None)
+        return dtime(9, 0) <= current_time < dtime(15, 30)
+
+    if market == "USA":
+        try:
+            current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
+            if (
+                current_ny.weekday() >= 5
+                or current_ny.strftime("%Y-%m-%d") in USA_HOLIDAYS
+            ):
+                return False
+            return get_usa_session(current_kst) == "REGULAR"
+        except Exception as exc:
+            log_event_keepalive(
+                "USA_AUTO_SESSION_TIME_ERROR",
+                f"⚠️ [USA AUTO SESSION] 정규장 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            return False
+
+    return False
 
 def is_observation_mode() -> bool:
     """
@@ -14780,13 +14830,13 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     # 장마감 강제청산(is_market_close=True)은 마지막 거래 세션 종료 10분 구간에서 실행한다.
     if (
         not is_manual
-        and not is_market_close
         and not is_observation_mode()
         and not is_regular_auto_trade_session(mode, side)
     ):
         log_to_file(
             f"🛑 [EXECUTE] 정규장 이외 자동주문 차단: {ticker} {side} "
-            f"| mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
+            f"| mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')} "
+            "| 자동 BUY/SELL/강제청산 모두 차단, 시장 감시만 유지"
         )
         return False
 
