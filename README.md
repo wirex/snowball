@@ -24,35 +24,36 @@ Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the def
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
 - **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
 - Outside those windows, QUANT/VWAP/session analysis, market context, and Telegram observation alerts continue, but all non-manual automatic BUY/SELL orders are blocked at the final broker-order gate. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
-- The KOR VWAP and USA SOXX opening-range strategies remain unchanged and can place automatic orders only during their own regular sessions.
+- The KOR VWAP and USA SOXX opening-range strategies can place automatic orders only during their own regular sessions.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
-## Dedicated KOR opening-range / VWAP strategy — 11.26.13
+## Dedicated KOR opening-range / VWAP strategy — 11.27.01
 
-When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
-
-- KODEX 200 (069500) for the morning long setup.
-- KODEX Inverse (114800) for the afternoon bearish setup.
+When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only KODEX 200 (069500) and KODEX Inverse (114800) are owned by this strategy.
 
 ### Session plan (KST)
 
 - **09:00–09:10 — Opening range:** Collect completed KODEX 200 one-minute bars and latch the 09:00–09:09 OR high/low. No entry is allowed during this interval.
 - **09:10–11:00 — Morning long:** Buy KODEX 200 only after two completed one-minute closes hold above both OR high and the session VWAP, recent investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily high-low range is at least 0.60%.
 - **10:30 — Investor / FX report:** Send one Telegram recommendation: KODEX 200, KODEX Inverse, or WAIT. It compares the current KOSPI200 futures investor snapshot with the last pre-10:30 sample, shows foreign / institution / individual futures and KOSPI spot net flow, optional explicit total program flow, USD/KRW 15-minute direction and five-minute stability, and the KODEX 200 VWAP / opening-range state. This report is advisory only; it never places an order. Missing, stale, or incomplete comparison data forces WAIT.
-- **11:15 — Morning time exit:** Any strategy-owned morning KODEX 200 position receives a time-based exit signal/order.
-- **11:30–14:40 — Afternoon inverse:** Buy KODEX Inverse only after KODEX 200 has crossed below VWAP, returned to test VWAP from below, and then produced a subsequent completed one-minute close back below VWAP and below the prior close. A VWAP reclaim invalidates the setup.
-- **15:15 — Flat by close:** Strategy-owned positions receive a full exit instruction. If the order is still unfilled or KIS prices are unavailable, SnowBall keeps the position tracked and reports the issue; it does not pretend the position was closed.
+- **11:15 — Morning position review (not a forced exit):** Re-evaluate the morning holding using the existing hard-stop, take-profit and VWAP invalidation rules. If a sell condition is present, exit. If not, keep the morning 50% position open for the afternoon decision. The review itself never forces a sale.
+- **11:30–14:40 — Independent afternoon direction:** Use completed KODEX 200 one-minute bars to evaluate both directions. BULLISH requires a VWAP reclaim, retest hold and subsequent continuation close; BEARISH requires a VWAP breakdown, retest failure and subsequent downside close. No signal means no afternoon trade.
+- **Same-direction afternoon signal:** Keep the morning position and add a second tranche of 50% in the same ETF, targeting up to 100% total account equity exposure.
+- **Opposite-direction afternoon signal:** Submit a full sale of the existing ETF first. The opposite ETF is not bought until KIS balance confirms the old ETF quantity is zero; then a new 50% tranche is submitted.
+- **15:15 — Flat by close:** Any remaining strategy-owned position receives a full exit instruction. If the order is still unfilled or KIS prices are unavailable, SnowBall keeps the position tracked and reports the issue; it does not pretend the position was closed.
 
 ### Limits and defaults
 
-- At most one morning entry and one afternoon entry per KOR session; the strategy holds no more than one KODEX position at a time.
+- Maximum two entry tranches per KOR session: morning 50% and afternoon 50%. At most one ETF direction is held at a time.
+- Each tranche targets 50% of the KOR account total evaluation value captured when the first tranche is submitted. Actual shares are capped by the current KIS orderable quantity and available buying power; an insufficient balance may produce a smaller tranche.
+- KOR_VWAP_ALLOCATION_PCT defaults to 50.0 and is limited to 1–50% per tranche. The same-direction afternoon add is allowed only for a strategy-owned holding, never for an untracked/manual position.
 - A five-completed-session average KODEX 200 daily range below 0.60% blocks new entries. If five valid daily candles are unavailable, entry is also blocked.
-- Initial defaults: order up to 95% of KIS's currently orderable whole-share quantity, hard stop 0.40%, take profit 0.65%, and afternoon VWAP retest tolerance 0.08%. These are starting values, not backtest-optimized parameters.
+- Hard stop is 0.40%, take profit is 0.65%, and afternoon VWAP retest tolerance is 0.08%. These are starting values, not backtest-optimized parameters.
 - The existing KOR emergency Hard Stop remains active when /auto on; its HARD_STOP_PERCENT default is also 0.40%.
 - /auto off remains the server default: Telegram signals and the 10:30 report are available, but no automatic live BUY/SELL is submitted. /auto on is required for live strategy orders, subject to existing KIS order, balance, and risk gates.
 - Existing/manual KODEX holdings that are not owned by this strategy are never adopted or liquidated by this strategy. An unknown holding, unreadable balance, or state-file error blocks new entries.
-- A KIS SELL order whose fill status is pending is tracked and not resent blindly, to avoid duplicate sells.
+- Buy and sell orders are reconciled against actual KIS balance changes. A pending buy or sell is not resent blindly; a reversal buy waits for confirmed zero holdings in the prior ETF.
 
 ### Data and limitations
 
