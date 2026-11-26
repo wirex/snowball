@@ -21433,10 +21433,10 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                     else "VWAP/완료봉 자료 미확인 — 보유 유지하며 가격·손익 조건 계속 감시"
                 )
                 _kor_vwap_send(
-                    f"🟡 [KOR 11:15 오전 포지션 점검] {ticker}\\n"
-                    "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유\\n"
-                    f"• 평가 수익률: {review_return_pct:+.3f}%\\n"
-                    f"• 시장 확인: {review_market_text}\\n"
+                    f"🟡 [KOR 11:15 오전 포지션 점검] {ticker}\n"
+                    "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유\n"
+                    f"• 평가 수익률: {review_return_pct:+.3f}%\n"
+                    f"• 시장 확인: {review_market_text}\n"
                     "• 이후 청산: 손절 / 익절 / VWAP 이탈 조건 발생 시 실행, "
                     "15:15에는 잔여 보유분 전체 장마감 청산"
                 )
