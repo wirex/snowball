@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.08
-# 11.26.08: Unify /b, /bu, /buy and add final KOR/USA manual-position liquidation.
+# Version: 11.26.09
+# 11.26.09: Restore general KOR/USA automatic strategy execution; keep /auto OFF at startup.
 # 11.26.07: Add /manual (/man) and /b position guard; pause new SOXL LOOP entries; USA hard stop default 3%.
 # 11.26.06: Show per-gate pass/fail lights in SOXL LOOP wait notifications; display-only.
 # 11.26.05: Fix SOXL LOOP latched exit-plan validation and regression-test failures.
@@ -543,7 +543,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.08"
+VERSION = "11.26.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -847,9 +847,9 @@ ACCUMULATION_ENGINE = AccumulationEngine()
 SOXL_ACCUMULATION_WATCHER = SOXLAccumulationWatcher()
 MAX_BUFFER_LEN = 180
 
-# 11.26.03: Automatic execution is reserved for SOXL_LOOP only.
-# General strategies remain available for signal analysis, but cannot submit auto orders.
-SOXL_LOOP_ONLY_MODE = True
+# 11.26.09: Permit standard KOR/USA strategy automation alongside the independent SOXL LOOP.
+# The server still starts with /auto OFF; /auto on explicitly enables orders under existing safety gates.
+SOXL_LOOP_ONLY_MODE = False
 # Temporary operator pause: no new LOOP cycles or staged buys until re-enabled in code.
 SOXL_LOOP_TEMP_DISABLED = True
 

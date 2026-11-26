@@ -298,11 +298,10 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The LOOP worksheet automatically appends `EXIT_STAGE`, `EXIT_TARGET_PCT`, `EXIT_SELL_PCT`, `EXIT_REFERENCE_QTY`, and `EXIT_SOLD_QTY` audit columns when missing.
 - Update the existing vertical `SETTING` worksheet with all five target and five sale-percentage variables. No separate worksheet is required.
 
-## LOOP-only automatic execution — 11.26.04
+## General KOR/USA automatic execution restored — 11.26.09
 
-- `SOXL_LOOP_ONLY_MODE = True` reserves automatic order execution exclusively for the SOXL_LOOP thread.
-- Legacy KOR/USA strategy orders (automatic BUY and SELL), automatic stop-loss orders, and automatic market-close orders are blocked at the shared order executor. Signal calculation and Telegram signal reporting remain available.
-- Legacy KOR/USA observation-mode virtual BUY/SELL simulations are suppressed so they cannot be mistaken for LOOP activity.
-- Telegram manual orders remain available and are not part of the LOOP-only automatic policy.
-- PAPER mode continues to simulate LOOP fills. LIVE LOOP orders still require `SOXL_LOOP_ENABLED=TRUE`, `SOXL_LOOP_PAPER_MODE=FALSE`, and the existing AUTO-on/regular-session/order-safety gates.
-- Because legacy automatic stop/close orders are blocked, positions not owned by an active LOOP cycle are not automatically managed by the legacy strategy. Review any existing SOXL/SOXS holdings before enabling LIVE mode.
+- `SOXL_LOOP_ONLY_MODE = False` restores the normal KOR/USA strategy order path, including strategy BUY/SELL, automatic stop-loss, and market-close execution.
+- General KOR/USA observation-mode virtual trading is also restored, so the engine can record simulated trades while automatic execution is OFF.
+- The server still starts safely in observation mode (`OBSERVATION_MODE = True`). Send `/auto on` to enable live automatic execution; `/auto off` returns to observation mode.
+- Existing market-session windows, entry filters, order verification, whipsaw protection, daily trade/loss limits, cooldowns, manual-position protections, and Hard Stop rules remain in force.
+- SOXL LOOP remains independent. Its code defaults remain `SOXL_LOOP_ENABLED = False` and `SOXL_LOOP_PAPER_MODE = True`, while `SOXL_LOOP_TEMP_DISABLED = True` continues to pause new LOOP cycles/staged buys. If a future LIVE LOOP is enabled, its existing USA ticker-ownership guard continues to prevent conflicting legacy USA orders.
