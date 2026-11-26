@@ -13,7 +13,7 @@
 
 ## Migration notes
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` sheet are no longer read and can be deleted.
-- An existing `soxl_loop_state.json` file is intentionally left untouched as an unused backup; the new server does not load or manage it.
+- On first observer startup, only the `watch_states` field is copied from an existing `soxl_loop_state.json` into `soxl_accumulation_state.json`. Any `active_cycle` and order/trade fields are ignored; the legacy file is left untouched.
 - Existing SOXL/SOXS holdings remain subject to the standard USA strategy, manual-position protection, and market-close rules; there is no longer a separate LOOP ownership exemption.
 
 ## Version
