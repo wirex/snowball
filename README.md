@@ -51,7 +51,7 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 
 ## Version
 
-11.26.14 — verified in server.py as VERSION = "11.26.14".
+11.26.15 — verified in server.py as VERSION = "11.26.15".
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
@@ -65,23 +65,6 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 - The manual monitor is independent of /auto and /manual switches. It only manages positions registered by /b; pre-existing untracked holdings are never adopted.
 - The global stop monitor skips /b-owned positions to avoid duplicate exits. Market-close bulk liquidation also skips /b-managed positions.
 - Existing /buy and /bu remain unchanged aliases. They are not enrolled in the new /b position guard.
-- SOXL LOOP new cycles and additional staged buys are temporarily paused in code. An already-active live LOOP cycle retains its existing exit management.
-
-## SOXL LOOP Telegram status reporting — 11.25.15
-
-- In addition to immediate cycle-start, confirmed-fill, and cycle-close messages, the LOOP sends a Telegram status report when a meaningful state changes and every 30 minutes while enabled.
-- During an active cycle, the report includes PAPER/LIVE mode, USA session, held SOXL/SOXS position, current QUANT direction, latest price, average price, quantity, return, unrealized/realized/cycle P&L, next tranche budget, and watcher stage/status.
-- The report explains whether the next tranche is waiting, exit conditions have started, a sell is waiting for the next REGULAR session, or KIS fill verification is pending.
-- Without an active cycle, the report explains the wait condition (session, direction, watcher readiness/reset, cooldown, existing unmanaged holdings, account equity, or invalid allocation). Routine status reports remain muted during the intentional USA GAP Telegram quiet window.
-- State-change notifications are deduplicated; periodic updates are limited to one every 30 minutes. Failed/suppressed messages retry no more than once per 60 seconds.
-- This is Telegram visibility only. BUY/SELL rules, tranche sizes, session restrictions, and order execution are unchanged.
-
-## SOXL LOOP entry-gate status lights — 11.26.06
-
-- When a new cycle is waiting, the Telegram status lists every entry gate with an adjacent light: USA REGULAR session, confirmed QUANT direction, direction match, watcher data readiness, BUY1_READY stage, entry-risk block, structure validity, watcher reset, cooldown, and account/equity/allocation checks.
-- 🟢 means the gate passed, 🔴 means it failed, and 🟡 means it has not been checked yet because an earlier gate is still blocking progress.
-- Account/equity and allocation failures are explicitly shown in red. A cycle-start message confirms the required gates in green.
-- Display-only diagnostics. No entry, exit, tranche allocation, order, or session rule is changed.
 
 ## Automatic mode and stop/profit behavior — 11.26.12
 
@@ -109,25 +92,6 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 | USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 
 The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
-
-## Unified vertical SETTING and SOXL/SOXS LOOP controls — 11.25.13
-
-- The vertical `SETTING` worksheet now supplies both the existing trading controls and the SOXL/SOXS LOOP controls. The source no longer requests a separate `SETTING_LOOP` worksheet.
-- Vertical key/value rows are read from the configured variable-name and value columns, including common Korean/English headings. Existing horizontal `SETTING` layouts remain supported as a compatibility fallback.
-- LOOP variables are parsed from the same `SETTING` mapping: `SOXL_LOOP_ENABLED`, `SOXL_LOOP_PAPER_MODE`, `SOXL_LOOP_MAX_ALLOC_PCT`, `SOXL_LOOP_BUY1_PCT`, `SOXL_LOOP_BUY2_PCT`, `SOXL_LOOP_BUY3_PCT`, `SOXL_LOOP_TP1_PCT` through `SOXL_LOOP_TP5_PCT`, `SOXL_LOOP_TP1_SELL_PCT` through `SOXL_LOOP_TP5_SELL_PCT`, `SOXL_LOOP_MAX_CYCLE_LOSS_PCT`, `SOXL_LOOP_COOLDOWN_DAYS`, and `SOXL_LOOP_POLL_SEC`.
-- After a successful SETTING sync, the log prints all effective LOOP values and identifies each as a SETTING value, an unset row retaining the existing runtime value, or an invalid row retaining the existing runtime value. The LOOP thread startup also reports whether the first SETTING sync is still pending.
-- Missing or blank LOOP rows retain the code defaults. BUY1/BUY2/BUY3 must sum to 100%; otherwise new loop-cycle entries are blocked.
-- Live trading remains opt-in and is disabled by default.
-
-## SOXL / SOXS whole-account loop trading — 11.25.11
-
-- The separate swing LOOP reads the **total account equity** (Korean-account total evaluation plus U.S.-account total evaluation converted to KRW), including cash and marked holdings. It is not sized from cash alone.
-- The default allocation is 100% of the whole-account equity, distributed BUY1 25%, BUY2 35%, BUY3 40%. On ₩600,000 equity, the planned tranches are ₩150,000 / ₩210,000 / ₩240,000.
-- BULLISH selects SOXL; BEARISH selects SOXS. Both instruments are independently evaluated using their own completed daily bars, with SOXX/PHLX SOX confirmation aligned to the selected side. A new cycle starts only on a fresh BUY1_READY setup.
-- Exits: five sequential partial-profit stages at +8%, +11.5%, +15%, +18.5%, and +22%. Each stage defaults to 20% of the original position; TP5 clears any whole-share rounding remainder. A cycle-level loss cap defaults to 2% of the account equity at cycle start. Opposite confirmed direction or invalidated structure also requests liquidation.
-- All live buy quantities are capped again by the latest KIS orderable quantity/amount. Total account equity is the allocation denominator; it does **not** imply that securities already held in other tickers are automatically sold to raise cash.
-- State is stored separately in `soxl_loop_state.json`. The LOOP has exclusive ownership of SOXL/SOXS when enabled in LIVE mode; the legacy USA switcher is blocked from issuing conflicting orders and the LOOP swing holding is excluded from legacy session-close liquidation.
-- Live trading is disabled by default: `SOXL_LOOP_ENABLED=FALSE`, `SOXL_LOOP_PAPER_MODE=TRUE`. The vertical `SETTING` worksheet supplies the LOOP variables in the same key/value mapping as the other runtime controls. Enable LIVE only after PAPER behavior and KIS account synchronization have been reviewed.
 
 ## 5m trend / 1m entry alignment — 11.24.02
 
@@ -339,7 +303,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.26.14 — verified in server.py as VERSION = "11.26.14".
+11.26.15 — verified in server.py as VERSION = "11.26.15".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
@@ -351,19 +315,11 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXL accumulation alerts remain observation-only; no order is submitted.
 
 
-## SOXL LOOP five-stage partial exits — 11.26.04
+## General KOR/USA automatic execution — 11.26.15
 
-- The three-step take-profit ladder is replaced with TP1–TP5 at +8.0%, +11.5%, +15.0%, +18.5%, and +22.0% by default.
-- Each TP stage defaults to 20% of the original position. Cumulative whole-share targets avoid overselling; TP5 sells the remaining balance. Partial fills advance only by confirmed shares, and an incompletely filled TP stage is retried before the next stage.
-- TP targets must be strictly increasing, and the five sell percentages must total 100%. Invalid combinations revert to the safe built-in five-stage defaults and are logged.
-- The exit targets and sale percentages are latched when TP1 first activates, so SETTING edits do not alter an active cycle.
-- The LOOP worksheet automatically appends `EXIT_STAGE`, `EXIT_TARGET_PCT`, `EXIT_SELL_PCT`, `EXIT_REFERENCE_QTY`, and `EXIT_SOLD_QTY` audit columns when missing.
-- Update the existing vertical `SETTING` worksheet with all five target and five sale-percentage variables. No separate worksheet is required.
-
-## General KOR/USA automatic execution restored — 11.26.09
-
-- `SOXL_LOOP_ONLY_MODE = False` restores the normal KOR/USA strategy order path, including strategy BUY/SELL, automatic stop-loss, and market-close execution.
-- General KOR/USA observation-mode virtual trading is also restored, so the engine can record simulated trades while automatic execution is OFF.
-- The server still starts safely in observation mode (`OBSERVATION_MODE = True`). Send `/auto on` to enable live automatic execution; `/auto off` returns to observation mode.
-- Existing market-session windows, entry filters, order verification, whipsaw protection, daily trade/loss limits, cooldowns, manual-position protections, and Hard Stop rules remain in force.
-- SOXL LOOP remains independent. Its code defaults remain `SOXL_LOOP_ENABLED = False` and `SOXL_LOOP_PAPER_MODE = True`, while `SOXL_LOOP_TEMP_DISABLED = True` continues to pause new LOOP cycles/staged buys. If a future LIVE LOOP is enabled, its existing USA ticker-ownership guard continues to prevent conflicting legacy USA orders.
+- The general KOR/USA QUANT strategy is the only automatic intraday strategy for both markets. In the USA, the confirmed direction selects SOXL (BULLISH) or SOXS (BEARISH).
+- The separate SOXL LOOP trade engine, staged-buy/TP manager, LOOP worksheet writer, settings, and background thread have been removed.
+- SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is now persisted in `soxl_accumulation_state.json`.
+- The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
+- Existing market-session windows, entry filters, order verification, whipsaw protection, daily risk limits, manual-position protections, and Hard Stop rules remain active.
+- Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. A previous `soxl_loop_state.json` file is left untouched as an unused backup.
