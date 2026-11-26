@@ -18,7 +18,7 @@ class TestManualPositionGuard(unittest.TestCase):
 
     def test_b_without_side_uses_confirmed_final_direction_and_blocks_neutral(self):
         start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
-        end = SOURCE.index('elif cmd in ["\/range", "\/rg"]:', start)
+        end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
         block = SOURCE[start:end]
         self.assertIn("if len(parts) == 1:", block)
         self.assertIn('LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")', block)
