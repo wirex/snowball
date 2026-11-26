@@ -11,7 +11,7 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
-        self.assertIn('VERSION = "11.26.15"', self.server)
+        self.assertIn('VERSION = "11.26.16"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
         self.assertIn("def execute_decision(", self.server)
         self.assertIn("def execute_order(", self.server)
@@ -34,6 +34,16 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn('legacy_path = os.path.join(SYS_DIR, "soxl_loop_state.json")', self.server)
         self.assertIn('legacy.get("watch_states")', self.server)
         self.assertNotIn('legacy.get("active_cycle")', self.server)
+
+    def test_usa_regular_session_uses_soxx_orb_only(self):
+        self.assertIn('USA_SOXX_ORB_ENABLED": True', self.server)
+        self.assertIn('USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0', self.server)
+        self.assertIn("def _run_usa_soxx_opening_range_strategy(", self.server)
+        self.assertIn('fetch_market_dataframe("SOXX", mode="USA")', self.server)
+        self.assertIn('get_usa_session(_as_kst_datetime()) == "REGULAR"', self.server)
+        self.assertIn('USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")', self.server)
+        self.assertIn("def _usa_soxx_orb_reconcile_pending(state):", self.server)
+        self.assertIn("def evaluate(", (ROOT / "usa_soxx_opening_range_strategy.py").read_text(encoding="utf-8"))
 
     def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
         self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
