@@ -33,7 +33,7 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.26.05")
+        self.assertEqual(version_line.split('"')[1], "11.26.06")
         self.assertIn("# Version: 11.25.10", self.source.splitlines()[:10])
         self.assertIn("Current production direction engine — 11.26.05", self.readme)
 
