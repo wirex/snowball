@@ -540,7 +540,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.16"
+VERSION = "11.26.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -895,6 +895,11 @@ LIVE_CONFIG = {
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "USA_SOXX_ORB_ENABLED": True,
     "USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0,
+    "USA_SOXX_ORB_FORCE_EXIT_TIME": "15:55",
+    "USA_SOXX_ORB_STOP_LIMIT_PER_DAY": 2,
+    "USA_SOXX_ORB_EVENT_BLACKOUT_DATES": "",
+    "USA_SOXX_ORB_USE_SOX_CONFIRMATION": False,
+    "USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES": 10.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
@@ -4826,7 +4831,38 @@ def sync_sheet_settings():
                 LIVE_CONFIG["DUAL_MARKET_MONITOR_ENABLED"] = dual_value
                 updated_keys.append(f"DUAL_MARKET_MONITOR_ENABLED={dual_value}")
 
-        # 11.26.16: SOXX ORB is the only USA REGULAR intraday entry engine.
+        # 11.26.17: USA SOXX ORB risk, calendar and confirmation controls.
+        if "USA_SOXX_ORB_FORCE_EXIT_TIME" in row and str(row.get("USA_SOXX_ORB_FORCE_EXIT_TIME") or "").strip():
+            _force_text = str(row.get("USA_SOXX_ORB_FORCE_EXIT_TIME")).strip()
+            try:
+                _force_time = datetime.strptime(_force_text, "%H:%M").strftime("%H:%M")
+                LIVE_CONFIG["USA_SOXX_ORB_FORCE_EXIT_TIME"] = _force_time
+                updated_keys.append(f"USA_ORB_FORCE_EXIT={_force_time}")
+            except ValueError:
+                log_event_keepalive(
+                    "USA_SOXX_ORB_FORCE_EXIT_INVALID",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_FORCE_EXIT_TIME={_force_text!r} — HH:MM 필요",
+                    interval_sec=300,
+                )
+        if "USA_SOXX_ORB_STOP_LIMIT_PER_DAY" in row and str(row.get("USA_SOXX_ORB_STOP_LIMIT_PER_DAY") or "").strip():
+            _stop_limit = int(parse_num(row.get("USA_SOXX_ORB_STOP_LIMIT_PER_DAY"), 2))
+            if 1 <= _stop_limit <= 5:
+                LIVE_CONFIG["USA_SOXX_ORB_STOP_LIMIT_PER_DAY"] = _stop_limit
+                updated_keys.append(f"USA_ORB_STOP_LIMIT={_stop_limit}")
+        if "USA_SOXX_ORB_EVENT_BLACKOUT_DATES" in row:
+            _blackout_dates = str(row.get("USA_SOXX_ORB_EVENT_BLACKOUT_DATES") or "").strip()
+            LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUT_DATES"] = _blackout_dates
+        if "USA_SOXX_ORB_USE_SOX_CONFIRMATION" in row and str(row.get("USA_SOXX_ORB_USE_SOX_CONFIRMATION") or "").strip():
+            _sox_confirm = parse_bool(row.get("USA_SOXX_ORB_USE_SOX_CONFIRMATION"), default=False)
+            LIVE_CONFIG["USA_SOXX_ORB_USE_SOX_CONFIRMATION"] = _sox_confirm
+            updated_keys.append(f"USA_ORB_SOX_CONFIRM={_sox_confirm}")
+        if "USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES" in row and str(row.get("USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES") or "").strip():
+            _cooldown = parse_num(row.get("USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES"), 10.0)
+            if 0.0 <= _cooldown <= 60.0:
+                LIVE_CONFIG["USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES"] = _cooldown
+                updated_keys.append(f"USA_ORB_REENTRY_COOLDOWN={_cooldown:g}m")
+
+        # 11.26.17: SOXX ORB is the only USA REGULAR intraday entry engine.
         if "USA_SOXX_ORB_ENABLED" in row and str(row.get("USA_SOXX_ORB_ENABLED") or "").strip():
             _usa_orb_enabled = parse_bool(row.get("USA_SOXX_ORB_ENABLED"), default=True)
             if bool(LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)) != _usa_orb_enabled:
@@ -21997,7 +22033,39 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         history = history.drop_duplicates(subset=["minute_key"], keep="last")
         history = history.sort_values("minute_key").reset_index(drop=True)
 
-    result = evaluate_usa_soxx_orb(history, now=now_kst, state=state)
+    _soxx_orb_config = {
+        "force_exit_time": str(LIVE_CONFIG.get("USA_SOXX_ORB_FORCE_EXIT_TIME", "15:55") or "15:55"),
+        "stop_limit_per_day": int(LIVE_CONFIG.get("USA_SOXX_ORB_STOP_LIMIT_PER_DAY", 2) or 2),
+        "event_blackout_dates": str(LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUT_DATES", "") or ""),
+        "use_sox_confirmation": bool(LIVE_CONFIG.get("USA_SOXX_ORB_USE_SOX_CONFIRMATION", False)),
+        "entry_cooldown_minutes": float(LIVE_CONFIG.get("USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES", 10.0) or 0.0),
+    }
+    _sox_context = {}
+    _sox_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
+    _sox_snapshot = _sox_snapshot if isinstance(_sox_snapshot, dict) else {}
+    _sox_metrics = _sox_snapshot.get("metrics")
+    _sox_metrics = _sox_metrics if isinstance(_sox_metrics, dict) else {}
+    _sox_metric = _sox_metrics.get("^SOX")
+    _sox_metric = _sox_metric if isinstance(_sox_metric, dict) else {}
+    _sox_age = max(
+        0.0,
+        time.time() - float(LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS") or 0.0),
+    )
+    _sox_change = _sox_metric.get("change_pct", _sox_metric.get("pct_change"))
+    try:
+        _sox_change = float(_sox_change)
+    except (TypeError, ValueError, OverflowError):
+        _sox_change = None
+    if _sox_change is not None:
+        _sox_context = {
+            "direction": "BULLISH" if _sox_change > 0 else "BEARISH" if _sox_change < 0 else "NEUTRAL",
+            "age_minutes": _sox_age / 60.0,
+            "change_pct": _sox_change,
+        }
+    result = evaluate_usa_soxx_orb(
+        history, now=now_kst, state=state, config=_soxx_orb_config,
+        sox_context=_sox_context,
+    )
     state = result.get("state") if isinstance(result.get("state"), dict) else state
     LIVE_CONFIG["_USA_SOXX_ORB_LAST_RESULT"] = dict(result)
     LIVE_CONFIG["_USA_SOXX_ORB_STATE"] = state
@@ -22010,7 +22078,8 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         state["active_trade"] = active_trade
 
     # End-of-day flatten is independent of SOXX freshness.
-    if isinstance(active_trade, dict) and now_ny.timetz().replace(tzinfo=None) >= datetime.strptime("15:50", "%H:%M").time():
+    _force_exit_time = str(LIVE_CONFIG.get("USA_SOXX_ORB_FORCE_EXIT_TIME", "15:55") or "15:55")
+    if isinstance(active_trade, dict) and now_ny.timetz().replace(tzinfo=None) >= datetime.strptime(_force_exit_time, "%H:%M").time():
         action = "EXIT_TIME"
         state["pending_action"] = action
 
@@ -22431,7 +22500,7 @@ def data_thread():
                 time.sleep(10.0)
                 continue
 
-            # 11.26.16: NY regular-session trading uses SOXX as its sole direction/
+            # 11.26.17: USA REGULAR uses SOXX ORB 30M; all other USA sessions retain QUANT.
             # structure source; SOXL/SOXS are execution instruments only.
             if _usa_soxx_orb_regular_active:
                 try:
