@@ -262,6 +262,8 @@ def evaluate(
     current_state = dict(state) if isinstance(state, dict) else default_state()
     if not isinstance(current_state.get("active_trade"), dict):
         current_state["active_trade"] = None
+    if not isinstance(current_state.get("breakout"), dict):
+        current_state["breakout"] = None
 
     result = {
         "status": "WAIT",
@@ -294,6 +296,13 @@ def evaluate(
             return result
 
         current_date = now_ny.strftime("%Y%m%d")
+        if str(current_state.get("session_date") or "") != current_date:
+            # Reset only session-specific OR/breakout/replay markers. If an
+            # unresolved live position survived a prior close, retain it for
+            # exit-only recovery rather than forgetting its ownership.
+            current_state["session_date"] = current_date
+            current_state["last_processed_5m_key"] = ""
+            current_state["breakout"] = None
         today_minutes = regular_history[
             regular_history["session_date"].eq(current_date)
             & regular_history["ts"].map(
@@ -381,6 +390,7 @@ def evaluate(
         action = "WAIT"
         action_reason = ""
         event_key = ""
+        last_processed_key = last_key
         active_trade = current_state.get("active_trade")
         breakout = current_state.get("breakout")
         if not isinstance(breakout, dict):
@@ -388,6 +398,7 @@ def evaluate(
 
         for _, bar in process_bars.iterrows():
             bar_key = bar["_bucket"].strftime("%Y%m%d%H%M")
+            last_processed_key = bar_key
             close = float(bar["close"])
             high = float(bar["high"])
             low = float(bar["low"])
@@ -428,6 +439,7 @@ def evaluate(
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 상향 이탈"
                 elif (
                     not tp1_done
+                    and not bool(active_trade.get("tp1_triggered", False))
                     and favourable >= float(cfg["take_profit_r"]) * risk
                 ):
                     action, action_reason = "TP1_PARTIAL", "초기 위험 대비 1.5R 도달 — ETF 보유량 50% 익절"
@@ -452,6 +464,8 @@ def evaluate(
                         action, action_reason = "EXIT_STRUCTURE", "SOXX 15분 레짐 반전"
                 if action != "WAIT":
                     event_key = f"{action}:{current_date}:{bar_key}:{direction}"
+                    if action in ("EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME"):
+                        active_trade["exit_triggered"] = True
                     break
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
@@ -545,14 +559,14 @@ def evaluate(
                         breakout = None
                         break
 
-        if len(process_bars):
-            current_state["last_processed_5m_key"] = bars5_today["_bucket"].iloc[-1].strftime("%Y%m%d%H%M")
+        if last_processed_key:
+            current_state["last_processed_5m_key"] = last_processed_key
         current_state["breakout"] = breakout
 
         # Exit/risk monitoring uses the latest fully completed one-minute SOXX close
         # between 5m closes. A full exit at 15:50 ET is mandatory for this intraday engine.
         active_trade = current_state.get("active_trade")
-        if active_trade and action == "WAIT":
+        if active_trade and action == "WAIT" and not bool(active_trade.get("exit_triggered", False)):
             latest_minute = today_minutes.iloc[-1]
             latest_price = float(latest_minute["close"])
             direction = str(active_trade.get("direction") or "").upper()
@@ -571,11 +585,18 @@ def evaluate(
             ).time()
             if force_exit:
                 action, action_reason = "EXIT_TIME", "NY 15:50 — 정규장 마감 전 전량 정리"
+                active_trade["exit_triggered"] = True
                 event_key = f"EXIT_TIME:{current_date}:{latest_minute['minute_key']}:{direction}"
             elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable <= -risk:
                 action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 터치"
+                active_trade["exit_triggered"] = True
                 event_key = f"EXIT_STOP:{current_date}:{latest_minute['minute_key']}:{direction}"
-            elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable >= float(cfg["take_profit_r"]) * risk:
+            elif (
+                risk > 0
+                and not bool(active_trade.get("tp1_done", False))
+                and not bool(active_trade.get("tp1_triggered", False))
+                and favorable >= float(cfg["take_profit_r"]) * risk
+            ):
                 action, action_reason = "TP1_PARTIAL", "SOXX +1.5R 도달 — ETF 50% 부분익절"
                 active_trade["tp1_triggered"] = True
                 event_key = f"TP1_PARTIAL:{current_date}:{latest_minute['minute_key']}:{direction}"
@@ -591,6 +612,7 @@ def evaluate(
                     direction == "BEARISH" and latest_price >= trail
                 ):
                     action, action_reason = "EXIT_TRAIL", "SOXX ATR 추적손절선 이탈"
+                    active_trade["exit_triggered"] = True
                     event_key = f"EXIT_TRAIL:{current_date}:{latest_minute['minute_key']}:{direction}"
 
         current_state["active_trade"] = active_trade
