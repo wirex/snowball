@@ -22127,6 +22127,26 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
 
     if action in ("WAIT", "WATCH"):
         regime = result.get("regime") if isinstance(result.get("regime"), dict) else {}
+        if bool(result.get("open_range_ready", False)):
+            or_notice_key = f"OR_READY:{today_ny}"
+            if str(state.get("last_or_ready_notice") or "") != or_notice_key:
+                state["last_or_ready_notice"] = or_notice_key
+                result["event_key"] = or_notice_key
+                _usa_soxx_orb_notify(
+                    result, "OPENING RANGE READY", "",
+                    "09:30~10:00 ET SOXX 30개 완료 1분봉 확정 — 5분 돌파·리테스트 대기",
+                )
+        regime_direction = str(regime.get("direction") or "NEUTRAL").upper()
+        if regime_direction in ("BULLISH", "BEARISH"):
+            regime_notice_key = f"REGIME:{today_ny}:{regime_direction}"
+            if str(state.get("last_regime_notice") or "") != regime_notice_key:
+                state["last_regime_notice"] = regime_notice_key
+                result["event_key"] = regime_notice_key
+                regime_ticker = USA_LEV if regime_direction == "BULLISH" else USA_INV
+                _usa_soxx_orb_notify(
+                    result, "SOXX REGIME CONFIRMED", regime_ticker,
+                    str(regime.get("reason") or ""),
+                )
         wait_message = (
             f"🇺🇸 [USA SOXX ORB WATCH] 방향={regime.get('direction', 'NEUTRAL')} "
             f"| ORH={result.get('open_range_high') or '-'} ORL={result.get('open_range_low') or '-'} "
