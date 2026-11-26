@@ -2,6 +2,20 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
+## Independent manual trading mode and /b risk exits — 11.26.07
+
+- /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
+- /manual on permits new /b entries; /manual off blocks new /b entries only. Existing /b positions continue to be monitored.
+- /b lev selects the leveraged ETF and /b inv the inverse ETF. In USA mode these are SOXL and SOXS.
+- /b uses KIS orderable buying power with reserve cash set to zero and the existing multi-attempt top-up routine to buy the maximum available whole-share quantity.
+- /b requires PROFIT_PCT (0.1–100%) from the unified SETTING worksheet. The value is captured with the entry.
+- USA stop-loss uses HARD_STOP_PERCENT_USA, whose code default and empty-sheet fallback are 3.0%. KOR uses HARD_STOP_PERCENT. Both stop and profit percentages are captured at entry.
+- A dedicated persisted monitor compares KIS average cost with the live best bid and submits a full-quantity limit SELL when either the stop-loss or profit target is reached.
+- The manual monitor is independent of /auto and /manual switches. It only manages positions registered by /b; pre-existing untracked holdings are never adopted.
+- The global stop monitor skips /b-owned positions to avoid duplicate exits. Market-close bulk liquidation also skips /b-managed positions.
+- Existing /buy and /bu remain unchanged aliases. They are not enrolled in the new /b position guard.
+- SOXL LOOP new cycles and additional staged buys are temporarily paused in code. An already-active live LOOP cycle retains its existing exit management.
+
 ## SOXL LOOP Telegram status reporting — 11.25.15
 
 - In addition to immediate cycle-start, confirmed-fill, and cycle-close messages, the LOOP sends a Telegram status report when a meaningful state changes and every 30 minutes while enabled.
@@ -18,7 +32,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 - Account/equity and allocation failures are explicitly shown in red. A cycle-start message confirms the required gates in green.
 - Display-only diagnostics. No entry, exit, tranche allocation, order, or session rule is changed.
 
-## Current production direction engine — 11.26.05
+## Current production direction engine — 11.26.07
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 

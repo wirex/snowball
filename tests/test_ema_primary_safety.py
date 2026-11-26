@@ -136,11 +136,11 @@ class TestEMA20PrimarySafety(unittest.TestCase):
     def test_percentage_soft_stop_is_removed_but_emergency_hard_stop_remains(self):
         stop = self.functions["stop_loss_thread"]
         self.assertIn("if current_ret <= hard_stop_pct:", stop)
-        self.assertIn('LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 5.00)', stop)
+        self.assertIn('LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)', stop)
         self.assertIn('LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC"', stop)
-        self.assertIn('"HARD_STOP_PERCENT_USA": 5.00', self.source)
-        self.assertIn('parse_num(row["HARD_STOP_PERCENT_USA"], 5.00)', self.source)
-        self.assertIn('LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 5.00)', self.source)
+        self.assertIn('"HARD_STOP_PERCENT_USA": 3.00', self.source)
+        self.assertIn('parse_num(row["HARD_STOP_PERCENT_USA"], 3.00)', self.source)
+        self.assertIn('LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)', self.source)
         self.assertNotIn('HARD_STOP_PERCENT_USA", 1.00', self.source)
         for removed_key in (
             "SOFT_STOP_PERCENT",
