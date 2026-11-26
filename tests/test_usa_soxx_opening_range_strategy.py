@@ -133,8 +133,11 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         )
         self.assertIsNotNone(cpi_before_open)
         self.assertEqual(cpi_before_open["name"], "CPI")
+        self.assertIsNotNone(event_blackout_at(
+            datetime(2026, 12, 10, 10, 15, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        ))
         self.assertIsNone(event_blackout_at(
-            datetime(2026, 12, 10, 10, 0, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+            datetime(2026, 12, 10, 10, 30, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
         ))
 
         fomc = event_blackout_at(
