@@ -540,7 +540,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.15"
+VERSION = "11.26.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -689,6 +689,7 @@ from kor_session_vwap_strategy import (
     score_1030_recommendation as kor_vwap_score_1030_recommendation,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
+from usa_soxx_opening_range_strategy import default_state as usa_soxx_orb_default_state, evaluate as evaluate_usa_soxx_orb
 import requests
 import pytz
 import gspread
@@ -730,6 +731,8 @@ MANUAL_POSITION_STATE_LOCK = threading.RLock()
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 SOXL_ACCUMULATION_STATE_PATH = os.path.join(SYS_DIR, "soxl_accumulation_state.json")
 SOXL_ACCUMULATION_STATE_LOCK = threading.RLock()
+USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
+USA_SOXX_ORB_STATE_LOCK = threading.RLock()
 SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
 KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
 KOR_VWAP_STATE = None
@@ -890,6 +893,8 @@ LIVE_CONFIG = {
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
+    "USA_SOXX_ORB_ENABLED": True,
+    "USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
