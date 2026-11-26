@@ -146,6 +146,17 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertIsNotNone(fomc)
         self.assertEqual(fomc["name"], "FOMC")
 
+        revised_2027_fomc = event_blackout_at(
+            datetime(2027, 11, 17, 14, 15, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        )
+        self.assertIsNotNone(revised_2027_fomc)
+        self.assertEqual(revised_2027_fomc["name"], "FOMC")
+        strategy_meeting = event_blackout_at(
+            datetime(2027, 10, 27, 14, 15, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
+        )
+        self.assertIsNotNone(strategy_meeting)
+        self.assertEqual(strategy_meeting["name"], "FOMC STRATEGY SESSION")
+
     def test_custom_nvda_earnings_window_can_span_overnight(self):
         events = [{
             "name": "NVDA_EARNINGS",
