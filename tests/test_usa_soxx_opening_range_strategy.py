@@ -183,6 +183,47 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertIn("이벤트 블랙아웃", result["reason"])
         self.assertEqual(result["event_blackout"]["name"], "TEST CPI")
 
+    def test_event_blackout_does_not_suppress_existing_position_hard_stop(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        events = [{
+            "date": "2026-11-26", "time": "10:15", "name": "TEST EVENT",
+            "pre_minutes": 30, "post_minutes": 30,
+        }]
+        state = default_state()
+        state["active_trade"] = {
+            "direction": "BULLISH",
+            "ticker": "SOXL",
+            "entry_soxx_price": 200.0,
+            "risk_distance": 1.0,
+            "max_favorable_price": 200.0,
+            "stage_filled": 1,
+            "tp1_done": False,
+            "tp1_triggered": False,
+            "exit_triggered": False,
+            "paper": True,
+        }
+        first = evaluate(
+            frame, now=now, state=state,
+            config={"event_blackouts": events},
+        )
+        self.assertEqual(first["action"], "EXIT_STOP")
+        self.assertEqual(first["daily_stop_count"], 1)
+        self.assertTrue(first["stop_counted"])
+        self.assertTrue(first["event_blackout"])
+
+        # A later completed bar may repeat the stop condition while the exit is
+        # being reconciled; it is still the same stopped position and counts once.
+        second = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 10, 25, tzinfo=NY),
+            state=first["state"],
+            config={"event_blackouts": events},
+        )
+        self.assertEqual(second["action"], "EXIT_STOP")
+        self.assertEqual(second["daily_stop_count"], 1)
+        self.assertFalse(second["stop_counted"])
+
     def test_same_completed_bar_is_not_replayed(self):
         frame = make_history()
         now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
