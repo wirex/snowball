@@ -42,7 +42,7 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("🔴", block)
         self.assertIn("🟡", block)
         self.assertIn('"entry_gates": entry_gates', block)
-        self.assertIn('VERSION = "11.26.06"', self.server)
+        self.assertIn('VERSION = "11.26.08"', self.server)
         self.assertGreaterEqual(
             self.server.count("account_gate_ok=False"),
             3,
