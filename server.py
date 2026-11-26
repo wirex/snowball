@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.17
+# Version: 11.26.18
+# 11.26.18: Add USA SOXX ORB two-stop daily lock, 10-minute stop cooldown and FOMC/CPI/NVDA event blackout configuration.
 # 11.26.17: Harden USA SOXX ORB risk monitoring on neutral regime and enforce entry cutoff while preserving active-position exits.
 # 11.26.16: Route USA REGULAR entries from SOXX ORB instead of the SOXL/SOXS QUANT source.
 # 11.26.14: Run independent KOR VWAP and USA QUANT workers concurrently in AUTO mode.
@@ -542,7 +543,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.17"
+VERSION = "11.26.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -897,6 +898,10 @@ LIVE_CONFIG = {
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "USA_SOXX_ORB_ENABLED": True,
     "USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0,
+    "USA_SOXX_ORB_MAX_DAILY_STOPS": 2,
+    "USA_SOXX_ORB_STOP_COOLDOWN_MINUTES": 10,
+    "USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED": True,
+    "USA_SOXX_ORB_EVENT_BLACKOUTS": [],
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
@@ -4844,6 +4849,51 @@ def sync_sheet_settings():
                 log_event_keepalive(
                     "USA_SOXX_ORB_INVALID_ALLOCATION",
                     f"⚠️ [SETTING] USA_SOXX_ORB_MAX_ALLOC_PCT={row.get('USA_SOXX_ORB_MAX_ALLOC_PCT')!r} — 1~100 범위 필요, 기존값 유지",
+                    interval_sec=300,
+                )
+
+        # 11.26.18: Dedicated SOXX ORB stop limits and event blackout schedule.
+        if "USA_SOXX_ORB_MAX_DAILY_STOPS" in row and str(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS") or "").strip():
+            _usa_orb_stop_limit = int(parse_num(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS"), 2))
+            if 1 <= _usa_orb_stop_limit <= 10:
+                LIVE_CONFIG["USA_SOXX_ORB_MAX_DAILY_STOPS"] = _usa_orb_stop_limit
+                updated_keys.append(f"USA_SOXX_ORB_MAX_DAILY_STOPS={_usa_orb_stop_limit}")
+            else:
+                log_event_keepalive(
+                    "USA_SOXX_ORB_INVALID_STOP_LIMIT",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_MAX_DAILY_STOPS={row.get('USA_SOXX_ORB_MAX_DAILY_STOPS')!r} — 1~10 범위 필요",
+                    interval_sec=300,
+                )
+
+        if "USA_SOXX_ORB_STOP_COOLDOWN_MINUTES" in row and str(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES") or "").strip():
+            _usa_orb_stop_cooldown = int(parse_num(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"), 10))
+            if 0 <= _usa_orb_stop_cooldown <= 180:
+                LIVE_CONFIG["USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"] = _usa_orb_stop_cooldown
+                updated_keys.append(f"USA_SOXX_ORB_STOP_COOLDOWN_MINUTES={_usa_orb_stop_cooldown}")
+            else:
+                log_event_keepalive(
+                    "USA_SOXX_ORB_INVALID_STOP_COOLDOWN",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_STOP_COOLDOWN_MINUTES={row.get('USA_SOXX_ORB_STOP_COOLDOWN_MINUTES')!r} — 0~180 범위 필요",
+                    interval_sec=300,
+                )
+
+        if "USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED" in row and str(row.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED") or "").strip():
+            _usa_orb_event_enabled = parse_bool(row.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED"), default=True)
+            LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED"] = _usa_orb_event_enabled
+            updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED={_usa_orb_event_enabled}")
+
+        if "USA_SOXX_ORB_EVENT_BLACKOUTS" in row and str(row.get("USA_SOXX_ORB_EVENT_BLACKOUTS") or "").strip():
+            _usa_orb_event_text = str(row.get("USA_SOXX_ORB_EVENT_BLACKOUTS") or "").strip()
+            try:
+                _usa_orb_events = json.loads(_usa_orb_event_text)
+                if not isinstance(_usa_orb_events, list) or not all(isinstance(x, dict) for x in _usa_orb_events):
+                    raise ValueError("JSON root must be an array of event objects")
+                LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUTS"] = _usa_orb_events
+                updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUTS={len(_usa_orb_events)} events")
+            except Exception as _usa_orb_event_error:
+                log_event_keepalive(
+                    "USA_SOXX_ORB_INVALID_EVENT_BLACKOUTS",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_EVENT_BLACKOUTS JSON 오류 — 기존 일정 유지 | {type(_usa_orb_event_error).__name__}: {_usa_orb_event_error}",
                     interval_sec=300,
                 )
 
@@ -21999,7 +22049,17 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         history = history.drop_duplicates(subset=["minute_key"], keep="last")
         history = history.sort_values("minute_key").reset_index(drop=True)
 
-    result = evaluate_usa_soxx_orb(history, now=now_kst, state=state)
+    result = evaluate_usa_soxx_orb(
+        history,
+        now=now_kst,
+        state=state,
+        config={
+            "max_daily_stops": LIVE_CONFIG.get("USA_SOXX_ORB_MAX_DAILY_STOPS", 2),
+            "stop_cooldown_minutes": LIVE_CONFIG.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES", 10),
+            "event_blackout_enabled": LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED", True),
+            "event_blackouts": LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUTS", []),
+        },
+    )
     state = result.get("state") if isinstance(result.get("state"), dict) else state
     LIVE_CONFIG["_USA_SOXX_ORB_LAST_RESULT"] = dict(result)
     LIVE_CONFIG["_USA_SOXX_ORB_STATE"] = state
