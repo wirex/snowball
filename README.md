@@ -49,10 +49,6 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 - The program-flow value is displayed only when the API returns an explicit total row. The strategy does not sum investor-category rows or manufacture a total.
 - Backtests and paper summaries must later account for commissions, bid-ask spread, slippage, distributions, and the inverse ETF's actual tax base / holding-period tax rules. This release does not apply a simplistic flat 15.4% deduction to every inverse trade and does not claim that the pasted design has been backtest-validated.
 
-## Version
-
-11.26.15 — verified in server.py as VERSION = "11.26.15".
-
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
@@ -75,6 +71,20 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 - Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
 - The dedicated /b guard only manages positions it registered; pre-existing/untracked holdings are not automatically adopted.
 
+## USA regular-session SOXX opening-range strategy — 11.26.16
+
+The U.S. regular session (NY 09:30–16:00) uses SOXX as its sole signal/structure reference and sends orders only to SOXL or SOXS. The existing SOXL/SOXS QUANT, BOS/CHoCH, and EMA order path is bypassed during this session when `USA_SOXX_ORB_ENABLED=TRUE`. USA DAY, PREMARKET, and AFTER retain their existing QUANT path; KOR VWAP is unchanged.
+
+- **09:30–10:00 ET — opening range:** Collect exactly 30 completed SOXX one-minute candles and latch the session high/low. Missing minutes, a forming candle, stale data, or an incomplete range means WAIT. No entries are allowed during this first 30 minutes.
+- **15-minute regime:** Use SOXX regular-session EMA20/EMA50 alignment and EMA20 slope. At least 53 completed 15-minute SOXX bars are required; this is roughly two full regular sessions plus a current-session bar. Because the new SOXX archive starts collecting after this release, expect approximately three U.S. trading days of warm-up before the first valid regime signal.
+- **Entry:** After 10:00 ET, require an opening-range breakout with 5-minute relative volume of at least 1.20x, a retest that holds the range boundary, and a subsequent completed 5-minute continuation close with relative volume of at least 1.10x. SOXX BULLISH selects SOXL; SOXX BEARISH selects SOXS. No SOXX direction, stale/missing data, or incomplete bars block new entries.
+- **Add-on entries:** Up to two further stages require a fresh completed 5-minute break of the recent structure with relative volume of at least 1.20x, while the SOXX 15-minute regime remains aligned.
+- **Position sizing:** The planned total is the configured percentage of KIS's currently orderable whole-share quantity, not a percentage of total account equity. The default is 50% of the orderable quantity, divided 30% / 40% / 30%. Set `USA_SOXX_ORB_MAX_ALLOC_PCT` in the vertical `SETTING` worksheet (valid range 1–100).
+- **Risk and exits:** Initial SOXX risk distance is 1.5 × 5-minute ATR(14), with a 0.20% minimum. At +1.5R, sell 50% of the original position. The remainder uses a 1.5 × ATR trailing stop. An opposite 15-minute regime requests a full exit; NY 15:50 is the mandatory intraday flatten deadline.
+- **Order safety:** Live orders still require `/auto on`. Startup remains observation-only. KIS holdings are checked before/after orders; unresolved orders are persisted and are not resent until balance changes are reconciled. Existing untracked SOXL/SOXS holdings are not adopted. Positions protected by `/b` are excluded from this strategy.
+- **Controls:** `USA_SOXX_ORB_ENABLED` defaults to TRUE. `USA_SOXX_ORB_MAX_ALLOC_PCT` defaults to 50. The daily SOXL/SOXS accumulation watcher remains an independent observation-only process.
+- **Validation status:** Unit tests use synthetic SOXX minute data. This release has not been validated with live KIS fills or a historical performance backtest; commissions, spreads, slippage, and execution latency still need paper/live-simulation evaluation.
+
 ## Current production direction engine — 11.26.08
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
@@ -86,12 +96,12 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
 | KOR | Regular | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
-| USA | Regular | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| USA | Regular | SOXX 15m EMA20/50 regime + 30m opening range | SOXX 5m breakout / retest / continuation |
 | USA | After-market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 | USA | DAY market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 | USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
 
-The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR continues from same-date PREMARKET 5-minute history. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR uses the separate SOXX opening-range strategy documented below and does not use this SOXL/SOXS QUANT path. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
 ## 5m trend / 1m entry alignment — 11.24.02
 
@@ -291,8 +301,6 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - **Seasonality:** Monthly returns are calculated from KIS SOXL monthly bars. Median return and positive-month frequency are ranked over the next 12 calendar months; the current month receives only a small informational score. Seasonal ranking never triggers a buy by itself.
 - **Notifications only:** 25% / 35% / 40% are percentages of a separately planned SOXL accumulation budget, not of the total account. The watcher never submits orders. Its stage and alert-date latch are persisted to prevent repeated notifications after restart.
 
-## Current version
-
 ## Startup trend restoration notice — 11.24.19
 
 - After process restart, send one initial trend-light notification for the selected startup market.
@@ -303,7 +311,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.26.15 — verified in server.py as VERSION = "11.26.15".
+11.26.16 — verified in server.py as VERSION = "11.26.16".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
@@ -315,11 +323,12 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXL accumulation alerts remain observation-only; no order is submitted.
 
 
-## General KOR/USA automatic execution — 11.26.15
+## General KOR/USA automatic execution — 11.26.16
 
-- The general KOR/USA QUANT strategy is the only automatic intraday strategy for both markets. In the USA, the confirmed direction selects SOXL (BULLISH) or SOXS (BEARISH).
+- KOR uses the independent KODEX 200 / KODEX Inverse VWAP strategy.
+- USA REGULAR uses the SOXX 30-minute opening-range strategy above; USA DAY, PREMARKET, and AFTER continue through the existing QUANT/BOS/EMA execution path.
 - The separate SOXL LOOP trade engine, staged-buy/TP manager, LOOP worksheet writer, settings, and background thread have been removed.
-- SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is now persisted in `soxl_accumulation_state.json`.
+- SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is persisted in `soxl_accumulation_state.json`.
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
-- Existing market-session windows, entry filters, order verification, whipsaw protection, daily risk limits, manual-position protections, and Hard Stop rules remain active.
+- Existing market-session windows, order verification, whipsaw protection, daily risk limits, manual-position protections, and Hard Stop rules remain active in the applicable QUANT sessions.
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
