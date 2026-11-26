@@ -5,7 +5,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 ## Independent manual trading mode and /b risk exits — 11.26.07
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
-- /manual on permits new /b entries; /manual off blocks new /b entries only. Existing /b positions continue to be monitored.
+- /manual on permits new /b, /bu, and /buy entries even when /auto is OFF; /manual off blocks only new manual entries. Existing positions continue to be monitored.
 - /b lev selects the leveraged ETF and /b inv the inverse ETF. In USA mode these are SOXL and SOXS.
 - /b uses KIS orderable buying power with reserve cash set to zero and the existing multi-attempt top-up routine to buy the maximum available whole-share quantity.
 - /b requires PROFIT_PCT (0.1–100%) from the unified SETTING worksheet. The value is captured with the entry.
@@ -32,7 +32,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 - Account/equity and allocation failures are explicitly shown in red. A cycle-start message confirms the required gates in green.
 - Display-only diagnostics. No entry, exit, tranche allocation, order, or session rule is changed.
 
-## Current production direction engine — 11.26.07
+## Current production direction engine — 11.26.08
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 

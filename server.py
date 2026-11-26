@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.07
+# Version: 11.26.08
+# 11.26.08: Unify /b, /bu, /buy and add final KOR/USA manual-position liquidation.
 # 11.26.07: Add /manual (/man) and /b position guard; pause new SOXL LOOP entries; USA hard stop default 3%.
 # 11.26.06: Show per-gate pass/fail lights in SOXL LOOP wait notifications; display-only.
 # 11.26.05: Fix SOXL LOOP latched exit-plan validation and regression-test failures.
@@ -542,7 +543,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.07"
+VERSION = "11.26.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -15666,6 +15667,202 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         LIVE_CONFIG["_EXECUTE_ORDER_LOCK_HELD"] = False
         ORDER_LOCK.release()
 
+
+def _close_manual_positions_at_market_close(mode, close_reason=""):
+    """Close /b-managed positions at final close, independently of /auto.
+
+    KOR: 15:20~15:30 KST close window.
+    USA: final AFTER close only (KST 06:50~07:00); DAY is an intermediate boundary.
+    """
+    mode = str(mode or "").upper().strip()
+    close_reason = str(close_reason or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return True
+    if mode == "USA" and close_reason != "USA_AFTER":
+        return True
+
+    state = _manual_position_get_state()
+    positions = state.setdefault("positions", {})
+    tracked = [
+        (str(ticker).upper().strip(), position)
+        for ticker, position in list(positions.items())
+        if isinstance(position, dict)
+        and str(position.get("mode") or "").upper().strip() == mode
+    ]
+    if not tracked:
+        return True
+
+    try:
+        account_balance(mode=mode, force=True)
+    except Exception as exc:
+        log_event_keepalive(
+            f"MANUAL_EOD_BALANCE_ERROR_{mode}",
+            f"⚠️ [MANUAL EOD] {mode} 잔고 조회 실패: {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        return False
+
+    cache = BALANCE_CACHE.get(mode, {}) or {}
+    cache_ts = float(cache.get("timestamp", 0) or 0)
+    cache_age = time.time() - cache_ts if cache_ts > 0 else float("inf")
+    if cache_ts <= 0 or cache_age > 45.0:
+        log_event_keepalive(
+            f"MANUAL_EOD_BALANCE_STALE_{mode}",
+            f"🟡 [MANUAL EOD] {mode} 최신 잔고 미확인 — 매도 보류 (age={cache_age:.1f}s)",
+            interval_sec=60,
+        )
+        return False
+
+    holdings = {
+        str(key).upper().strip(): value
+        for key, value in (cache.get("holdings") or {}).items()
+        if isinstance(value, dict)
+    }
+    failed = []
+
+    for ticker, position in tracked:
+        info = holdings.get(ticker) or {}
+        try:
+            actual_qty = max(0.0, float(info.get("qty", 0) or 0))
+        except (TypeError, ValueError, OverflowError):
+            failed.append(ticker)
+            continue
+
+        if actual_qty <= 0:
+            _manual_position_remove(state, ticker)
+            continue
+
+        pending_side = str(position.get("pending_side") or "").upper().strip()
+        if pending_side in ("SELL", "SELL_SUBMITTING", "SELL_UNCERTAIN"):
+            order_no = str(position.get("pending_order_no") or "").strip()
+            if order_no:
+                fill = _query_order_fill(
+                    ticker, "SELL", mode, order_no,
+                    float(position.get("pending_requested_qty", actual_qty) or actual_qty),
+                )
+                position["last_order_status"] = str(fill.get("status") or "UNKNOWN")
+                position["last_order_filled_qty"] = float(fill.get("filled_qty", 0) or 0)
+                position["last_order_fill_price"] = float(fill.get("avg_fill_price", 0) or 0)
+                _manual_position_save_state(state)
+            log_event_keepalive(
+                f"MANUAL_EOD_SELL_PENDING_{ticker}",
+                f"🟡 [MANUAL EOD] {ticker} 기존 매도 주문 확인 중 — 중복 매도 방지",
+                interval_sec=60,
+            )
+            continue
+
+        if pending_side == "BUY":
+            failed.append(ticker)
+            log_event_keepalive(
+                f"MANUAL_EOD_BUY_PENDING_{ticker}",
+                f"⚠️ [MANUAL EOD] {ticker} 매수 체결 확인 중 — 매도 보류",
+                interval_sec=60,
+            )
+            continue
+
+        now_ts = time.time()
+        if now_ts - float(position.get("last_attempt_ts", 0) or 0) < 30.0:
+            failed.append(ticker)
+            continue
+
+        sell_qty = int(actual_qty)
+        if sell_qty <= 0:
+            failed.append(ticker)
+            continue
+
+        if mode == "USA":
+            bid, ask = fetch_usa_bid_ask(ticker)
+            fallback_price = float(info.get("current_price", 0) or 0)
+            order_price = float(bid or fallback_price or 0)
+            if order_price <= 0 or (ask > 0 and bid > ask):
+                failed.append(ticker)
+                log_event_keepalive(
+                    f"MANUAL_EOD_QUOTE_WAIT_{ticker}",
+                    f"⚠️ [MANUAL EOD] {ticker} 매도호가 미확인 — 재시도",
+                    interval_sec=30,
+                )
+                continue
+            order_price = round(order_price, 2)
+        else:
+            order_price = None
+
+        position.update({
+            "pending_side": "SELL_SUBMITTING",
+            "pending_reason": "MARKET_CLOSE",
+            "pending_since_ts": now_ts,
+            "pending_before_qty": actual_qty,
+            "pending_requested_qty": sell_qty,
+            "last_attempt_ts": now_ts,
+        })
+        _manual_position_save_state(state)
+
+        try:
+            LIVE_CONFIG["LAST_ORDER_RESULT"] = None
+            order_ok = execute_order(
+                ticker, "SELL", sell_qty,
+                order_price=order_price,
+                is_manual=True,
+                mode=mode,
+                is_market_close=True,
+                single_attempt=True,
+            )
+            order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+            order_no = str(order_result.get("order_no") or "").strip()
+            order_status = str(order_result.get("status") or "UNKNOWN").upper()
+            rejected = order_status in (
+                "REJECTED", "FAILED", "NOT_SENT", "BLOCKED", "CANCELLED", "CANCELED"
+            )
+            accepted = bool(order_ok) or bool(order_no) or (
+                not rejected and order_status in (
+                    "PENDING", "PARTIAL", "FILLED", "SUBMITTED",
+                    "SUBMISSION_UNKNOWN", "UNKNOWN",
+                )
+            )
+            if accepted:
+                position.update({
+                    "pending_side": "SELL" if order_no else "SELL_UNCERTAIN",
+                    "pending_order_no": order_no,
+                    "pending_reason": "MARKET_CLOSE",
+                    "last_order_status": order_status,
+                    "last_order_ok": bool(order_ok),
+                    "last_order_filled_qty": float(order_result.get("filled_qty", 0) or 0),
+                    "last_order_fill_price": float(order_result.get("avg_fill_price", 0) or 0),
+                })
+                _manual_position_save_state(state)
+                send_telegram_message(
+                    f"🌙 [MANUAL MARKET CLOSE] {ticker} 장마감 전량 매도 제출\n"
+                    f"• 시장: {mode} | 요청: {sell_qty}주\n"
+                    f"• 상태: {order_status} | 주문번호: {order_no or '확인 대기'}\n"
+                    "• /auto OFF와 무관하게 처리하며 중복 매도하지 않습니다.",
+                    apply_direction_light=False,
+                )
+            else:
+                position.update({
+                    "pending_side": "",
+                    "pending_reason": "",
+                    "pending_order_no": "",
+                    "last_order_status": order_status,
+                    "last_attempt_ts": now_ts,
+                })
+                _manual_position_save_state(state)
+                failed.append(ticker)
+        except Exception as exc:
+            position.update({
+                "pending_side": "SELL_UNCERTAIN",
+                "pending_reason": "MARKET_CLOSE",
+                "last_order_status": "EXCEPTION",
+                "last_error": f"{type(exc).__name__}: {exc}",
+            })
+            _manual_position_save_state(state)
+            failed.append(ticker)
+            log_to_file(
+                f"🛑 [MANUAL EOD] {ticker} 매도 결과 불확실 — 중복 주문 차단: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+    return not failed
+
+
 def close_all_positions_at_market_close(close_reason=""):
     """장마감 강제 청산
 
@@ -15702,6 +15899,17 @@ def close_all_positions_at_market_close(close_reason=""):
     # 장마감 처리 중임을 다른 스레드에 명시한다.
     LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = True
     LIVE_CONFIG["MARKET_CLOSE_TS"] = time.time()
+
+    _manual_eod_ok = _close_manual_positions_at_market_close(mode, close_reason)
+    if not _manual_eod_ok:
+        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
+        LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+        log_event_keepalive(
+            f"MANUAL_EOD_RETRY_{mode}",
+            f"⚠️ [MANUAL EOD] {mode} 수동 포지션 장마감 매도 미완료 — 잔고/주문상태 확인 후 재시도",
+            interval_sec=30,
+        )
+        return False
 
     if is_observation_mode():
         obs_close_msg = (
@@ -18430,14 +18638,11 @@ def handle_telegram_command(text, chat_id):
             "• /manual 또는 /man : 수동매매 상태 조회\n"
             "• /manual on 또는 /man on : 신규 /b 진입 허용\n"
             "• /manual off 또는 /man off : 신규 /b 진입 차단 (기존 포지션 손절/익절 감시는 유지)\n"
-            "• /b lev : 레버리지 종목 주문가능금액 최대 매수\n"
-            "• /b inv : 인버스 종목 주문가능금액 최대 매수\n"
-            "  /b 매수분은 HARD_STOP_PERCENT_USA/KOR 손절 및 SETTING PROFIT_PCT 익절을 자동 감시\n\n"
-            "💰 기존 수동 매수 / 매도\n"
-            "• /buy lev 또는 /bu lev : 현재 모드 레버리지 종목 시장가성 매수 (최우선 ASK 기준)\n"
-            "• /buy inv 또는 /bu inv : 현재 모드 인버스 종목 시장가성 매수 (최우선 ASK 기준)\n"
-            "• /buy lev 가격 또는 /bu lev 가격 : 레버리지 지정가 매수\n"
-            "• /buy inv 가격 또는 /bu inv 가격 : 인버스 지정가 매수\n"
+            "• /b lev, /bu lev, /buy lev : 레버리지 종목 최대 매수 (동일 기능)\n"
+            "• /b inv, /bu inv, /buy inv : 인버스 종목 최대 매수 (동일 기능)\n"
+            "  모든 별칭은 HARD_STOP_PERCENT_USA/KOR 손절 + SETTING PROFIT_PCT 익절 + 장마감 청산을 동일 적용\n"
+            "  /auto off 상태에서도 /manual on이면 수동매수/자동매도 가능\n\n"
+            "💰 기존 수동 매도\n"
             "• /sell 또는 /se : 현재 모드 보유 전략 종목 전량 시장가 청산\n"
             "• /sell lev 가격 또는 /se lev 가격 : 보유 레버리지 종목 지정가 전량 매도\n"
             "• /sell inv 가격 또는 /se inv 가격 : 보유 인버스 종목 지정가 전량 매도\n"
@@ -18982,7 +19187,7 @@ def handle_telegram_command(text, chat_id):
             manual_state = _manual_position_get_state()
             tracked = manual_state.get("positions") or {}
             lines = [
-                f"🧭 [MANUAL MODE] {'🟢 ON' if manual_enabled else '🔴 OFF'}",
+                f"🧭 [MANUAL MODE] {'🟢 ON' if manual_enabled else '🔴 OFF'} | /auto와 독립",
                 f"• 신규 /b 매수: {'허용' if manual_enabled else '차단'}",
                 f"• 기존 포지션 손절/익절 감시: {'감시 중' if tracked else '감시 포지션 없음'}",
                 f"• PROFIT_PCT: {float(LIVE_CONFIG.get('PROFIT_PCT', 0.0) or 0.0):g}%",
@@ -19008,11 +19213,11 @@ def handle_telegram_command(text, chat_id):
         tracked_count = len((_manual_position_get_state().get("positions") or {}))
         if manual_arg == "on":
             send_telegram_message(
-                "🟢 [MANUAL MODE ON] 신규 /b 매수를 허용합니다.\n"
-                "• /b lev = 레버리지 종목 최대 매수\n"
-                "• /b inv = 인버스 종목 최대 매수\n"
-                "• 매수 후 HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절\n"
-                "• /auto 상태는 변경하지 않습니다.",
+                "🟢 [MANUAL MODE ON] /auto 상태와 무관하게 수동매매를 허용합니다.\n"
+                "• /b, /bu, /buy lev = 레버리지 최대 매수\n"
+                "• /b, /bu, /buy inv = 인버스 최대 매수\n"
+                "• 자동 손절 + PROFIT_PCT 익절 + 장마감 전량 청산\n"
+                "• /auto on/off는 변경하지 않습니다.",
                 apply_direction_light=False,
             )
         else:
@@ -19028,7 +19233,7 @@ def handle_telegram_command(text, chat_id):
         )
         return
 
-    elif cmd == "/b":
+    elif cmd in ("/b", "/bu", "/buy"):
         if not bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False)):
             send_telegram_message("🔴 [MANUAL BUY BLOCKED] /manual on 을 먼저 실행하세요.")
             return
@@ -19216,101 +19421,6 @@ def handle_telegram_command(text, chat_id):
             )
         return
 
-    elif cmd in ["/bu", "/buy"]:
-        # 수동 매수는 손절 글로벌 쿨다운을 설정하지 않는다.
-        log_to_file("🛡️ [TELEGRAM] 수동 매수 명령 수신 — 손절 쿨다운은 수동 주문에 적용하지 않음")
-
-        # /bu lev 또는 /bu inv → 현재 최우선 매도호가(ASK)로 즉시 매수
-        # /bu lev 가격 또는 /bu inv 가격 → 해당 가격 지정가 매수
-        if len(parts) not in (2, 3):
-            send_telegram_message("❌ 사용법: /bu lev | /bu inv | /bu lev 가격 | /bu inv 가격")
-            return
-
-        symbol_arg = parts[1].lower()
-        if symbol_arg in ("lev", "leverage", "레버리지"):
-            ticker = target_lev
-            label = "레버리지"
-        elif symbol_arg in ("inv", "inverse", "인버스"):
-            ticker = target_inv
-            label = "인버스"
-        else:
-            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.")
-            return
-
-        # 가격 생략: execute_buy()가 현재가 + 최우선 ASK를 조회하고 최대 6회까지 보충 매수
-        if len(parts) == 2:
-            send_telegram_message(f"🛒 [{ticker}] {label} 시장가성 매수 시작 — 최우선 ASK 기준")
-            # 이전 주문 결과가 남아 있으면 이번 명령의 상태로 오인할 수 있으므로 초기화한다.
-            LIVE_CONFIG["LAST_ORDER_RESULT"] = None
-            res = execute_buy(ticker, mode=mode, is_manual=True)
-            if res:
-                MANUAL_PROTECTED_TICKERS.add(ticker)
-                send_telegram_message(f"✅ [{ticker}] {label} 수동 매수 체결 확인")
-            else:
-                order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-                order_status = str(order_result.get("status") or "").upper()
-                order_no = str(order_result.get("order_no") or order_result.get("odno") or "-")
-                if order_status == "PENDING":
-                    send_telegram_message(
-                        f"🟡 [{ticker}] {label} 매수 주문 접수됨 — 체결 확인 대기\n"
-                        f"주문번호: {order_no}\n"
-                        "실패가 아닙니다. 체결 여부 확인 전 추가 주문은 중단했습니다."
-                    )
-                elif order_status in ("FILLED", "PARTIAL") and float(order_result.get("filled_qty", 0) or 0) > 0:
-                    MANUAL_PROTECTED_TICKERS.add(ticker)
-                    send_telegram_message(
-                        f"🟡 [{ticker}] {label} 일부 체결 확인: "
-                        f"{float(order_result.get('filled_qty', 0) or 0):g}주"
-                    )
-                elif order_no not in ("", "-") and order_status not in ("REJECTED", "FAILED", "NOT_SENT", "CANCELLED", "CANCELED"):
-                    # KIS가 주문번호를 발급했으면 주문은 접수된 것이다.
-                    # 체결조회/잔고 반영이 늦어 FILLED로 갱신되지 않아도 매수 실패로 단정하지 않는다.
-                    # 중복매수 방지를 위해 추가 주문은 하지 않는다.
-                    send_telegram_message(
-                        f"🟡 [{ticker}] {label} 주문 접수 확인 — 체결 상태 확인 지연\n"
-                        f"• 주문번호: {order_no}\n"
-                        f"• 상태: {order_status or '확인중'}\n"
-                        "증권사 체결/잔고 확인 전 재주문하지 마세요."
-                    )
-                    log_to_file(
-                        f"⚠️ [TELEGRAM BUY] 주문번호가 존재하지만 체결확인 미완료 → 실패 오표시 방지 "
-                        f"| {ticker} ODNO={order_no} status={order_status or 'UNKNOWN'}"
-                    )
-                else:
-                    send_telegram_message(f"❌ [{ticker}] {label} 매수 실패 또는 매수 가능 수량 없음")
-            return
-
-        # 가격 지정: 지정가 1회 주문
-        try:
-            limit_price = float(str(parts[2]).replace(",", "").strip())
-        except (TypeError, ValueError):
-            send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
-            return
-        if limit_price <= 0:
-            send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
-            return
-        limit_price = int(round(limit_price)) if mode == "KOR" else round(limit_price, 2)
-
-        try:
-            reserve_cash = (float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0) if mode == "USA"
-                            else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
-            buy_qty = int(get_buy_qty_with_retry(ticker, limit_price, mode=mode, reserve_cash=reserve_cash, retries=4, gap=0.5) or 0)
-        except Exception as e:
-            log_to_file(f"❌ [TELEGRAM BUY] 지정가 매수 가능수량 계산 실패: {e}")
-            send_telegram_message(f"❌ [{ticker}] 지정가 매수 가능수량 계산 실패")
-            return
-        if buy_qty <= 0:
-            send_telegram_message(f"⚠️ [{ticker}] 지정가 매수 가능 수량이 0주입니다.")
-            return
-
-        price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
-        send_telegram_message(f"🛒 [{ticker}] {label} 지정가 매수 주문\n• 가격: {price_text}\n• 수량: {buy_qty}주")
-        res = execute_order(ticker, "BUY", buy_qty, order_price=limit_price, is_manual=True, mode=mode)
-        if res:
-            MANUAL_PROTECTED_TICKERS.add(ticker)
-            send_telegram_message(f"✅ [{ticker}] 지정가 매수 주문 성공 — {price_text} × {buy_qty}주")
-        else:
-            send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
     elif cmd in ["/range", "/rg"]:
         if len(parts) == 1:
             if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
