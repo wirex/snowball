@@ -313,11 +313,12 @@ def next_exit_action(
         float(tp1_sell_pct), float(tp2_sell_pct), float(tp3_sell_pct),
         float(tp4_sell_pct), float(tp5_sell_pct),
     )
-    if not _validated_exit_plan(configured_targets, configured_sell_pcts):
-        return None
 
     reference_qty = int(_positive(state.get("exit_reference_qty")))
     if reference_qty <= 0:
+        # Validate the current SETTING only when this cycle first reaches TP1.
+        if not _validated_exit_plan(configured_targets, configured_sell_pcts):
+            return None
         if return_pct + EXIT_EPSILON < configured_targets[0]:
             return None
         reference_qty = int(math.ceil(qty))
@@ -327,15 +328,19 @@ def next_exit_action(
         state["exit_tp_targets_pct"] = list(configured_targets)
     else:
         # Existing cycles retain their TP plan even if SETTING changes.
+        # Do not reject a valid latched plan because the new SETTING is invalid
+        # or has changed the ordering of targets midway through a cycle.
         try:
             latched_sell_pcts = tuple(float(v) for v in state.get("exit_sell_pcts"))
         except (TypeError, ValueError, OverflowError):
-            latched_sell_pcts = configured_sell_pcts
+            latched_sell_pcts = ()
         try:
             latched_targets = tuple(float(v) for v in state.get("exit_tp_targets_pct"))
         except (TypeError, ValueError, OverflowError):
-            latched_targets = configured_targets
+            latched_targets = ()
         if not _validated_exit_plan(latched_targets, latched_sell_pcts):
+            if not _validated_exit_plan(configured_targets, configured_sell_pcts):
+                return None
             latched_targets, latched_sell_pcts = configured_targets, configured_sell_pcts
             state["exit_tp_targets_pct"] = list(latched_targets)
             state["exit_sell_pcts"] = list(latched_sell_pcts)
