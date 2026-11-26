@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.04
+# Version: 11.26.05
+# 11.26.05: Fix SOXL LOOP latched exit-plan validation and regression-test failures.
 # 11.26.04: Expand SOXL LOOP exits to five configurable partial-profit stages; track cumulative confirmed share fills.
 # 11.26.03: Reserve all automatic orders for SOXL LOOP; keep the general algorithm observation-only.
 # 11.26.02: Route SOXL LOOP lifecycle records to LOOP and daily SOXL/SOXS accumulation-watch records to SPLIT worksheets.
@@ -539,7 +540,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.04"
+VERSION = "11.26.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
