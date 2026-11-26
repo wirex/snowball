@@ -43,6 +43,11 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn('get_usa_session(_as_kst_datetime()) == "REGULAR"', self.server)
         self.assertIn('USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")', self.server)
         self.assertIn("def _usa_soxx_orb_reconcile_pending(state):", self.server)
+        self.assertIn("tp1_target_sold_qty", self.server)
+        self.assertIn("tp1_sold_qty", self.server)
+        self.assertIn('"SUBMISSION_UNKNOWN"', self.server)
+        self.assertIn('"PENDING_CANCEL_UNCERTAIN"', self.server)
+        self.assertIn("Keep exit signals visible while AUTO is OFF", self.server)
         self.assertIn("def evaluate(", (ROOT / "usa_soxx_opening_range_strategy.py").read_text(encoding="utf-8"))
 
     def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
