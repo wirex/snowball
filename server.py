@@ -21075,6 +21075,7 @@ def _kor_vwap_submit_entry(state, entry):
     last_attempt = float(state.get("entry_last_attempt_ts", 0.0) or 0.0)
     if time.time() - last_attempt < 45.0:
         return False
+    state["entry_last_attempt_ts"] = time.time()
 
     holdings = _kor_vwap_holdings(force=True)
     if holdings is None:
