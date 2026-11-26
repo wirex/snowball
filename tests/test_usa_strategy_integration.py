@@ -11,7 +11,7 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
-        self.assertIn('VERSION = "11.26.25"', self.server)
+        self.assertIn('VERSION = "11.27.01"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
         self.assertIn("def execute_decision(", self.server)
         self.assertIn("def execute_order(", self.server)
@@ -34,6 +34,16 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn('legacy_path = os.path.join(SYS_DIR, "soxl_loop_state.json")', self.server)
         self.assertIn('legacy.get("watch_states")', self.server)
         self.assertNotIn('legacy.get("active_cycle")', self.server)
+
+    def test_kor_session_uses_two_50_percent_tranches_and_1115_review(self):
+        self.assertIn('"KOR_VWAP_ALLOCATION_PCT": 50.0', self.server)
+        self.assertIn('1.0 <= _kor_alloc <= 50.0', self.server)
+        self.assertIn('tranche_budget = session_equity * allocation_pct / 100.0', self.server)
+        self.assertIn('now.time() >= dtime(11, 15)', self.server)
+        self.assertIn('AFTERNOON_DIRECTION_REVERSAL', self.server)
+        self.assertIn('pending_reversal_entry', self.server)
+        self.assertIn('KOR_VWAP_REVERSAL_WAIT_FLAT', self.server)
+        self.assertIn('def _kor_vwap_register_filled_position(', self.server)
 
     def test_usa_regular_session_uses_soxx_orb_only(self):
         self.assertIn('USA_SOXX_ORB_ENABLED": True', self.server)
