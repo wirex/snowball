@@ -312,6 +312,16 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         result = evaluate(frame, now=now, state=default_state())
         self.assertNotEqual(result["action"], "ENTRY_1")
 
+    def test_vwap_and_rvol_filter_blocks_low_quality_entries(self):
+        frame = make_history()
+        frame.loc[
+            frame["minute_key"].str.startswith("20261126")
+            & (frame["minute_key"].str[8:12] >= "1000"),
+            "volume",
+        ] = 1.0
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        result = evaluate(frame, now=now, state=default_state())
+        self.assertNotEqual(result["action"], "ENTRY_1")
 
 if __name__ == "__main__":
     unittest.main()
