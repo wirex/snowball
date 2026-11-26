@@ -53,7 +53,9 @@ def should_run_kor_vwap_worker(
     override = str(manual_override or "").strip().upper()
     primary = str(primary_market_mode or "").strip().upper()
     if override == "KOR" or primary == "KOR":
-        return False
+        # data_thread owns KOR when its VWAP feature is enabled. If the feature
+        # is disabled, an already-owned VWAP position still needs exit monitoring.
+        return bool(has_managed_position and not bool(strategy_enabled))
 
     raw = str(raw_mode or "AUTO").strip().upper()
     if raw in {"", "TREND", "SIDEWAYS"}:
