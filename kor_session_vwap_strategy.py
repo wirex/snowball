@@ -347,8 +347,8 @@ def evaluate_exit(position, market, current_price, now,
     ret_pct = (price / entry - 1.0) * 100.0
     if now_naive.time() >= dtime(15, 15):
         return {"reason": "EOD_15_15", "return_pct": ret_pct}
-    if phase == "MORNING_LONG" and now_naive.time() >= dtime(11, 15):
-        return {"reason": "MORNING_TIME_EXIT_11_15", "return_pct": ret_pct}
+    # 11:15 KST is a decision checkpoint, not an unconditional time exit.
+    # Keep the morning position unless a regular risk/profit/VWAP exit rule fires.
     if ret_pct <= -abs(float(stop_loss_pct)):
         return {"reason": "HARD_STOP", "return_pct": ret_pct}
     if ret_pct >= abs(float(take_profit_pct)):
