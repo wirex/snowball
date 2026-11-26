@@ -14,7 +14,21 @@ class TestManualPositionGuard(unittest.TestCase):
     def test_b_bu_buy_are_identical_aliases(self):
         self.assertIn('elif cmd in ("/b", "/bu", "/buy"):', SOURCE)
         self.assertNotIn('elif cmd in ["/bu", "/buy"]:', SOURCE)
-        self.assertIn('parts[1].lower() not in ("lev", "inv")', SOURCE)
+        self.assertIn('elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):', SOURCE)
+
+    def test_b_without_side_uses_confirmed_final_direction_and_blocks_neutral(self):
+        start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
+        end = SOURCE.index('elif cmd in ["\/range", "\/rg"]:', start)
+        block = SOURCE[start:end]
+        self.assertIn("if len(parts) == 1:", block)
+        self.assertIn('LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")', block)
+        self.assertIn('if current_direction == "BULLISH":', block)
+        self.assertIn('manual_side = "lev"', block)
+        self.assertIn('elif current_direction == "BEARISH":', block)
+        self.assertIn('manual_side = "inv"', block)
+        self.assertIn("현재 최종 방향이 확정되지 않아 /b 자동 선택을 중단", block)
+        self.assertIn('elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):', block)
+        self.assertIn('ticker = target_lev if manual_side == "lev" else target_inv', block)
 
     def test_b_aliases_use_maximum_orderable_amount_and_require_manual_on(self):
         start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
@@ -63,8 +77,8 @@ class TestManualPositionGuard(unittest.TestCase):
             SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
         )
 
-    def test_version_is_11_26_08(self):
-        self.assertIn('VERSION = "11.26.08"', SOURCE)
+    def test_version_is_11_26_11(self):
+        self.assertIn('VERSION = "11.26.11"', SOURCE)
 
 
 if __name__ == "__main__":
