@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.26.24
+# 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
 # 11.26.21: Correct the built-in FOMC schedule using the Fed's November 12, 2026 revised 2027 calendar.
 # 11.26.20: Apply FOMC/CPI/NVDA blackout at the final KIS gate for all USA automatic BUY paths.
@@ -547,7 +548,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.24"
+VERSION = "11.26.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4899,15 +4900,16 @@ def sync_sheet_settings():
                 LIVE_CONFIG["USA_SOXX_ORB_ENABLED"] = _usa_orb_enabled
                 updated_keys.append(f"USA_SOXX_ORB_ENABLED={_usa_orb_enabled}")
         if "USA_SOXX_ORB_MAX_ALLOC_PCT" in row and str(row.get("USA_SOXX_ORB_MAX_ALLOC_PCT") or "").strip():
+            # 11.26.25: percentage of total USA account equity allocated to EACH phase.
             _usa_orb_alloc = parse_num(row.get("USA_SOXX_ORB_MAX_ALLOC_PCT"), float("nan"))
-            if math.isfinite(_usa_orb_alloc) and 1.0 <= _usa_orb_alloc <= 100.0:
+            if math.isfinite(_usa_orb_alloc) and 1.0 <= _usa_orb_alloc <= 50.0:
                 if float(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_ALLOC_PCT", 50.0) or 50.0) != _usa_orb_alloc:
                     LIVE_CONFIG["USA_SOXX_ORB_MAX_ALLOC_PCT"] = float(_usa_orb_alloc)
-                    updated_keys.append(f"USA_SOXX_ORB_MAX_ALLOC_PCT={_usa_orb_alloc:g}%")
+                    updated_keys.append(f"USA_SOXX_ORB_MAX_ALLOC_PCT={_usa_orb_alloc:g}% per phase")
             else:
                 log_event_keepalive(
                     "USA_SOXX_ORB_INVALID_ALLOCATION",
-                    f"⚠️ [SETTING] USA_SOXX_ORB_MAX_ALLOC_PCT={row.get('USA_SOXX_ORB_MAX_ALLOC_PCT')!r} — 1~100 범위 필요, 기존값 유지",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_MAX_ALLOC_PCT={row.get('USA_SOXX_ORB_MAX_ALLOC_PCT')!r} — 회차별 1~50% 범위 필요, 기존값 유지",
                     interval_sec=300,
                 )
 
@@ -21852,32 +21854,53 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         return False, "AUTO OFF — 실매수 보류"
     if get_usa_session() != "REGULAR":
         return False, "NY 정규장 외 시간 — 신규매수 금지"
+    if int(stage_number or 0) not in (1, 2):
+        return False, "허용되지 않은 분할매수 단계"
+    stage_number = int(stage_number)
+
     now_ny = _as_kst_datetime().astimezone(ZoneInfo("America/New_York"))
-    if now_ny.timetz().replace(tzinfo=None) >= datetime.strptime("15:15", "%H:%M").time():
+    ny_clock = now_ny.timetz().replace(tzinfo=None)
+    morning_cutoff = datetime.strptime("11:30", "%H:%M").time()
+    entry_cutoff = datetime.strptime("15:15", "%H:%M").time()
+    if ny_clock >= entry_cutoff:
         return False, "신규 진입 마감 NY 15:15 이후 — 추가매수 차단"
+    if stage_number == 1 and ny_clock >= morning_cutoff:
+        return False, "NY 11:30 이후 — 오전 1차 신규진입 마감"
+    if stage_number == 2 and ny_clock < morning_cutoff:
+        return False, "NY 11:30 이전 — 오후 2차 추가매수 시간 전"
 
     active_trade = state.get("active_trade")
     reserve_cash = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH_USD", 10.0) or 0.0))
+    alloc_pct = min(
+        50.0,
+        max(1.0, float(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_ALLOC_PCT", 50.0) or 50.0)),
+    )
+
     if not isinstance(active_trade, dict):
+        if stage_number != 1:
+            return False, "오전 1차 포지션 없음 — 오후 2차 단독 진입 금지"
         price = float(fetch_current_price(ticker, mode="USA") or 0.0)
         if price <= 0:
             return False, "SOXL/SOXS 현재가 확인 실패"
-        max_orderable = int(get_buy_qty_with_retry(
-            ticker, price, mode="USA", reserve_cash=reserve_cash,
-            retries=1, gap=0.0,
-        ) or 0)
-        alloc_pct = min(
-            100.0,
-            max(1.0, float(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_ALLOC_PCT", 50.0) or 50.0)),
-        )
-        planned_total = int(max_orderable * alloc_pct / 100.0)
-        if planned_total <= 0:
-            return False, f"주문가능수량 {max_orderable}주에서 {alloc_pct:.0f}% 배분 후 1주 미만"
-        tranches = _usa_soxx_orb_build_tranches(planned_total)
+
+        total_equity_usd, _, _ = account_balance(mode="USA", force=True)
+        total_equity_usd = max(0.0, float(total_equity_usd or 0.0))
+        if total_equity_usd <= 0:
+            return False, "미국 계좌 총 평가금액 확인 실패 — 안전을 위해 매수 보류"
+
+        phase_budget_usd = total_equity_usd * alloc_pct / 100.0
+        target_phase_qty = int(phase_budget_usd / price)
+        if target_phase_qty <= 0:
+            return False, (
+                f"미국 계좌 총 평가금액 {total_equity_usd:,.2f} USD의 "
+                f"{alloc_pct:.0f}% 회차예산으로 1주 미만"
+            )
+
         risk = float(result.get("risk_distance") or 0.0)
         soxx_price = float(result.get("soxx_price") or 0.0)
         if risk <= 0 or soxx_price <= 0:
             return False, "SOXX 진입가격/초기 위험 거리 미확인"
+
         active_trade = {
             "direction": str(result.get("direction") or "").upper(),
             "ticker": ticker,
@@ -21886,30 +21909,79 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
             "max_favorable_price": soxx_price,
             "last_soxx_price": soxx_price,
             "stage_filled": 0,
-            "tranche_targets": tranches,
-            "planned_total_qty": planned_total,
+            "tranche_targets": [target_phase_qty, 0],
+            "planned_total_qty": target_phase_qty,
+            "account_equity_usd": total_equity_usd,
+            "phase_alloc_pct": alloc_pct,
+            "phase1_budget_usd": phase_budget_usd,
+            "phase2_budget_usd": 0.0,
+            "phase2_reference_price": 0.0,
             "qty": 0,
-            "tp1_done": False,
-            "tp1_triggered": False,
+            "trailing_active": False,
             "exit_triggered": False,
             "paper": False,
+            "strategy_revision": "11.26.25",
             "session_date": str(result.get("session_date") or ""),
             "entry_event_key": str(result.get("event_key") or ""),
             "started_at": _as_kst_datetime().isoformat(timespec="seconds"),
         }
     else:
-        tranches = active_trade.get("tranche_targets")
-        if not isinstance(tranches, list) or len(tranches) != 3:
-            return False, "기존 포지션의 분할 수량계획 오류 — 추가매수 차단"
+        targets = active_trade.get("tranche_targets")
+        if not isinstance(targets, list) or len(targets) != 2:
+            return False, "구버전/오류 분할수량 상태 — 추가매수 차단"
+        if bool(active_trade.get("legacy_plan_locked", False)):
+            return False, "구버전 보유 포지션은 기존 수량 그대로 전량청산 관리 — 신규추가 금지"
+        if stage_number == 1:
+            return False, "이미 전략 포지션 존재 — 오전 1차 중복매수 차단"
+        if int(active_trade.get("stage_filled", 0) or 0) != 1:
+            return False, "오전 1차 체결 상태 미확인 — 오후 2차 매수 차단"
 
-    stage_qty = int(tranches[stage_number - 1] or 0)
+        total_equity_usd = max(0.0, float(active_trade.get("account_equity_usd") or 0.0))
+        stored_alloc_pct = min(
+            50.0,
+            max(1.0, float(active_trade.get("phase_alloc_pct") or alloc_pct)),
+        )
+        price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+        if total_equity_usd <= 0 or price <= 0:
+            return False, "오후 2차 예산/현재가 확인 실패 — 추가매수 보류"
+
+        phase_budget_usd = total_equity_usd * stored_alloc_pct / 100.0
+        target_phase_qty = int(phase_budget_usd / price)
+        active_trade["phase2_budget_usd"] = phase_budget_usd
+        active_trade["phase2_reference_price"] = price
+        targets[1] = target_phase_qty
+        active_trade["tranche_targets"] = targets
+        active_trade["planned_total_qty"] = int(targets[0] or 0) + target_phase_qty
+        state["active_trade"] = active_trade
+        if target_phase_qty <= 0:
+            active_trade["stage_filled"] = 2
+            _usa_soxx_orb_save_state(state)
+            return True, (
+                f"오후 2차 예산 {phase_budget_usd:,.2f} USD 기준 1주 미만 — "
+                "보유분은 전량청산 규칙으로 계속 관리"
+            )
+
+    stage_qty = int(active_trade["tranche_targets"][stage_number - 1] or 0)
     if stage_qty <= 0:
         active_trade["stage_filled"] = max(
             int(active_trade.get("stage_filled", 0) or 0), stage_number
         )
         state["active_trade"] = active_trade
         _usa_soxx_orb_save_state(state)
-        return True, f"BUY{stage_number} 배정수량 0주 — 단계 건너뜀"
+        return True, f"{'오전 1차' if stage_number == 1 else '오후 2차'} 배정수량 0주 — 단계 종료"
+
+    current_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+    if current_price <= 0:
+        return False, "SOXL/SOXS 주문 기준 현재가 확인 실패"
+    max_orderable = int(get_buy_qty_with_retry(
+        ticker, current_price, mode="USA", reserve_cash=reserve_cash,
+        retries=1, gap=0.0,
+    ) or 0)
+    if max_orderable <= 0:
+        return False, "KIS 주문가능수량 0주 — 현금/주문가능금액 확인 후 재시도"
+    stage_qty = min(stage_qty, max_orderable)
+    if stage_qty <= 0:
+        return False, "KIS 주문가능수량이 목표 회차수량보다 부족"
 
     holdings = _usa_soxx_orb_holdings(force=True)
     if holdings is None:
@@ -21925,7 +21997,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
     state["active_trade"] = active_trade
     state["pending_order"] = {
         "side": "BUY", "ticker": ticker,
-        "action": "ENTRY_1" if stage_number == 1 else f"ADD_{stage_number}",
+        "action": "ENTRY_1" if stage_number == 1 else "ADD_2",
         "stage": stage_number, "before_qty": before_qty,
         "requested_qty": stage_qty, "created_at": time.time(),
     }
@@ -21944,7 +22016,14 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         state["active_trade"] = active_trade
         state["pending_order"] = None
         _usa_soxx_orb_save_state(state)
-        return True, f"{ticker} +{after_qty-before_qty}주 체결 확인 | 누적 {after_qty}주"
+        phase_name = "오전 1차 50%" if stage_number == 1 else "오후 2차 50%"
+        phase_budget = float(
+            active_trade.get("phase1_budget_usd" if stage_number == 1 else "phase2_budget_usd") or 0.0
+        )
+        return True, (
+            f"{phase_name} 체결 확인 | 회차 목표예산 {phase_budget:,.2f} USD "
+            f"| +{after_qty-before_qty}주 | 누적 {after_qty}주"
+        )
     status = str(order.get("status") or "").upper()
     if status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN") or str(order.get("order_no") or "").strip():
         state["pending_order"]["order_no"] = str(order.get("order_no") or "")
@@ -21955,7 +22034,6 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         state["active_trade"] = None
     _usa_soxx_orb_save_state(state)
     return False, f"매수 미체결/실패 | {status or 'FAILED'}"
-
 
 def _usa_soxx_orb_submit_sell(state, result, action, active_trade):
     ticker = str(active_trade.get("ticker") or "").upper()
@@ -22140,6 +22218,38 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         active_trade["qty"] = live_qty
         state["active_trade"] = active_trade
 
+    active_trade = state.get("active_trade")
+    if isinstance(active_trade, dict):
+        legacy_targets = active_trade.get("tranche_targets")
+        if not isinstance(legacy_targets, list) or len(legacy_targets) != 2:
+            preserved_qty = int(active_trade.get("qty", 0) or 0)
+            active_trade["tranche_targets"] = [preserved_qty, 0]
+            active_trade["planned_total_qty"] = preserved_qty
+            active_trade["stage_filled"] = 2
+            active_trade["legacy_plan_locked"] = True
+            log_event_keepalive(
+                "USA_SOXX_ORB_LEGACY_POSITION_LOCKED",
+                "🛡️ [USA SOXX ORB] 구버전 분할계획 포지션 — 추가매수 차단, 기존 보유수량 전량청산 관리",
+                interval_sec=300,
+            )
+        active_trade.setdefault(
+            "trailing_active",
+            bool(active_trade.get("tp1_done", False) or active_trade.get("tp1_triggered", False)),
+        )
+        old_pending_action = str(state.get("pending_action") or "").upper()
+        if old_pending_action == "TP1_PARTIAL":
+            active_trade["trailing_active"] = True
+            state["pending_action"] = ""
+            log_event_keepalive(
+                "USA_SOXX_ORB_LEGACY_TP1_SUPPRESSED",
+                "ℹ️ [USA SOXX ORB] 구버전 부분익절 대기 신호 해제 — 전량 추적청산으로 전환",
+                interval_sec=300,
+            )
+        elif old_pending_action in ("ADD_2", "ADD_3") and bool(active_trade.get("legacy_plan_locked", False)):
+            state["pending_action"] = ""
+        state["active_trade"] = active_trade
+        _usa_soxx_orb_save_state(state)
+
     if not isinstance(active_trade, dict):
         holdings = _usa_soxx_orb_holdings(force=False)
         if holdings is None:
@@ -22194,7 +22304,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
 
     pending_action = str(state.get("pending_action") or "").upper()
     if (
-        pending_action in ("ADD_2", "ADD_3")
+        pending_action == "ADD_2"
         and now_ny.timetz().replace(tzinfo=None) >= datetime.strptime("15:15", "%H:%M").time()
     ):
         state["pending_action"] = ""
@@ -22202,12 +22312,12 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         _usa_soxx_orb_save_state(state)
         log_event_keepalive(
             "USA_SOXX_ORB_ADD_CUTOFF",
-            "⏱️ [USA SOXX ORB] NY 15:15 신규 진입 마감 — 대기 중이던 2/3차 추가매수 취소",
+            "⏱️ [USA SOXX ORB] NY 15:15 신규 진입 마감 — 대기 중이던 오후 2차 추가매수 취소",
             interval_sec=300,
         )
     # A deferred add is an entry order, not a risk exit. Revalidate daily-stop,
     # cooldown and event locks immediately before allowing it to execute.
-    if pending_action in ("ADD_2", "ADD_3") and isinstance(active_trade, dict):
+    if pending_action == "ADD_2" and isinstance(active_trade, dict):
         _orb_add_lock = usa_soxx_orb_entry_lock_reason(
             state,
             now_ny,
@@ -22253,10 +22363,16 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                     "direction": direction, "ticker": paper_ticker,
                     "entry_soxx_price": soxx_price, "risk_distance": risk,
                     "max_favorable_price": soxx_price, "last_soxx_price": soxx_price,
-                    "stage_filled": 1, "tranche_targets": [0, 0, 0],
+                    "stage_filled": 1, "tranche_targets": [0, 0],
                     "planned_total_qty": 0, "qty": 0,
-                    "tp1_done": False, "tp1_triggered": False,
+                    "phase_alloc_pct": min(
+                        50.0,
+                        max(1.0, float(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_ALLOC_PCT", 50.0) or 50.0)),
+                    ),
+                    "account_equity_usd": 0.0, "phase1_budget_usd": 0.0,
+                    "phase2_budget_usd": 0.0, "trailing_active": False,
                     "exit_triggered": False, "paper": True,
+                    "strategy_revision": "11.26.25",
                     "session_date": today_ny,
                     "entry_event_key": str(result.get("event_key") or ""),
                 }
@@ -22268,45 +22384,51 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             _usa_soxx_orb_notify(result, action, ticker, note)
             return ok
 
-    elif action in ("ADD_2", "ADD_3"):
+    elif action == "ADD_2":
         active_trade = state.get("active_trade")
         if not isinstance(active_trade, dict):
             return False
-        stage = 2 if action == "ADD_2" else 3
         if bool(active_trade.get("paper", False)):
-            active_trade["stage_filled"] = stage
+            active_trade["stage_filled"] = 2
             state["active_trade"] = active_trade
-            _usa_soxx_orb_notify(result, action, ticker, "관찰 가상 단계 업데이트 — 실주문 없음")
+            _usa_soxx_orb_notify(
+                result, action, ticker,
+                "NY 11:30 이후 오후 2차 50% 가상진입 — 오전 보유분 매도 없이 유지",
+            )
             _usa_soxx_orb_save_state(state)
             return True
         if is_observation_mode():
             state["pending_action"] = action
-            _usa_soxx_orb_notify(result, action, ticker, "AUTO OFF — 실매수 보류")
+            _usa_soxx_orb_notify(result, action, ticker, "AUTO OFF — 오후 2차 50% 실매수 보류")
             _usa_soxx_orb_save_state(state)
             return False
-        ok, note = _usa_soxx_orb_submit_buy(state, result, stage, str(active_trade.get("ticker") or ticker))
+        ok, note = _usa_soxx_orb_submit_buy(state, result, 2, str(active_trade.get("ticker") or ticker))
         _usa_soxx_orb_notify(result, action, ticker, note)
         return ok
 
+    elif action == "ADD_3":
+        state["pending_action"] = ""
+        _usa_soxx_orb_notify(
+            result, "ADD BLOCKED", ticker,
+            "구버전 3차 추가매수 이벤트 차단 — 새 전략은 오전 50% + 오후 50%만 허용",
+        )
+        _usa_soxx_orb_save_state(state)
+        return False
+
     elif action == "TP1_PARTIAL":
+        # Legacy compatibility only. +1.5R arms trailing; it does not sell any shares.
         active_trade = state.get("active_trade")
-        if not isinstance(active_trade, dict):
-            return False
-        if bool(active_trade.get("paper", False)):
-            active_trade["tp1_done"] = True
+        if isinstance(active_trade, dict):
+            active_trade["trailing_active"] = True
             active_trade["tp1_triggered"] = False
             state["active_trade"] = active_trade
-            _usa_soxx_orb_notify(result, action, ticker, "가상 50% 부분익절 — 실주문 없음")
-            _usa_soxx_orb_save_state(state)
-            return True
-        if is_observation_mode():
-            state["pending_action"] = action
-            _usa_soxx_orb_notify(result, action, ticker, "AUTO OFF — 실매도 보류, 상태 보존")
-            _usa_soxx_orb_save_state(state)
-            return False
-        ok, note = _usa_soxx_orb_submit_sell(state, result, action, active_trade)
-        _usa_soxx_orb_notify(result, action, ticker, note)
-        return ok
+        state["pending_action"] = ""
+        _usa_soxx_orb_notify(
+            result, "TRAILING ARMED", ticker,
+            "구버전 부분익절 신호 무시 — 오전/오후 보유분을 매도하지 않고 전량 추적청산",
+        )
+        _usa_soxx_orb_save_state(state)
+        return True
 
     elif action in ("EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME"):
         active_trade = state.get("active_trade")
