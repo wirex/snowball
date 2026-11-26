@@ -80,6 +80,53 @@ class DualMarketAutoRoutingTests(unittest.TestCase):
             strategy_enabled=False,
         ))
 
+    def test_existing_kor_position_remains_monitored_in_usa_override(self):
+        stamp = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
+        self.assertTrue(should_run_kor_vwap_worker(
+            stamp,
+            is_kor_trading_day=True,
+            strategy_enabled=False,
+            dual_monitor_enabled=False,
+            raw_mode="AUTO",
+            manual_override="USA",
+            has_managed_position=True,
+            primary_market_mode="USA",
+        ))
+
+    def test_existing_kor_position_is_not_orphaned_when_primary_mode_is_none(self):
+        stamp = datetime(2026, 11, 26, 14, 0, tzinfo=KST)
+        self.assertTrue(should_run_kor_vwap_worker(
+            stamp,
+            is_kor_trading_day=True,
+            raw_mode="NONE",
+            has_managed_position=True,
+            primary_market_mode="NONE",
+        ))
+
+    def test_monitor_only_does_not_start_without_an_owned_position(self):
+        stamp = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
+        self.assertFalse(should_run_kor_vwap_worker(
+            stamp,
+            is_kor_trading_day=True,
+            strategy_enabled=False,
+            dual_monitor_enabled=False,
+            raw_mode="USA",
+            manual_override="USA",
+            has_managed_position=False,
+            primary_market_mode="USA",
+        ))
+
+    def test_explicit_kor_override_keeps_worker_ownership_in_main_thread(self):
+        stamp = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
+        self.assertFalse(should_run_kor_vwap_worker(
+            stamp,
+            is_kor_trading_day=True,
+            raw_mode="AUTO",
+            manual_override="KOR",
+            has_managed_position=True,
+            primary_market_mode="KOR",
+        ))
+
     def test_naive_time_is_interpreted_as_kst(self):
         self.assertTrue(should_run_kor_vwap_worker(
             datetime(2026, 11, 26, 10, 30),
