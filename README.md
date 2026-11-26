@@ -131,6 +131,8 @@ A latched `REVERSAL_WATCH` is activated when the opposite 1m EMA20 angle is beyo
 - Missing FRED series are reported as unavailable and contribute no macro score. The existing SOXL technical stages remain in observation mode; macro data never selects a trading direction or sends an order.
 - Telegram displays each series' latest observation date, current value, five-observation change, rate-peak status, macro score, and credit-risk gate.
 
+- FRED series are fetched concurrently (4-second connect / 18-second read timeout). Successful observations are persisted in `soxl_dca_fred_cache.json`; a failed series may use its last successful data only when the newest observation is no more than 10 calendar days old. Older cache is ignored and contributes no score.
+
 ## Direction authority and entry confirmation
 
 - **Final direction:** Once a completed 5-minute BOS/CHoCH passes the break-quality checks and is latched, that structural direction alone selects the target ETF. A later EMA angle, EMA cross, or 1-minute reversal watch cannot flip it.

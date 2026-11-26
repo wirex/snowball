@@ -42,7 +42,7 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("🔴", block)
         self.assertIn("🟡", block)
         self.assertIn('"entry_gates": entry_gates', block)
-        self.assertIn('VERSION = "11.26.09"', self.server)
+        self.assertIn('VERSION = "11.26.10"', self.server)
         self.assertGreaterEqual(
             self.server.count("account_gate_ok=False"),
             3,
@@ -97,6 +97,16 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("_usa_premarket_notice_record", self.server)
         helper = (ROOT / "snowball_gainz_context.py").read_text(encoding="utf-8")
         self.assertIn("last_direction_notice_record=None", helper)
+
+    def test_soxl_macro_fred_fetch_is_parallel_and_uses_freshness_limited_cache(self):
+        self.assertIn("from concurrent.futures import ThreadPoolExecutor, as_completed", self.server)
+        self.assertIn('SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")', self.server)
+        self.assertIn("SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10", self.server)
+        self.assertIn("timeout=(4, 18)", self.server)
+        self.assertIn("ThreadPoolExecutor(max_workers=len(series_map))", self.server)
+        self.assertIn("SOXL_DCA_FRED_CACHE_FALLBACK_", self.server)
+        self.assertIn("age_days <= SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS", self.server)
+        self.assertIn("21개 유효 관측치 미확보", self.server)
 
     def test_loop_telegram_status_reports_position_pnl_and_next_tranche(self):
         self.assertIn('SOXL_LOOP_TELEGRAM_STATUS_INTERVAL_SEC = 1800', self.server)

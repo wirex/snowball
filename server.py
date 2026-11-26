@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.09
+# Version: 11.26.10
+# 11.26.10: Fetch SOXL DCA FRED series in parallel and use a freshness-limited persistent cache on timeouts.
 # 11.26.09: Restore general KOR/USA automatic strategy execution; keep /auto OFF at startup.
 # 11.26.07: Add /manual (/man) and /b position guard; pause new SOXL LOOP entries; USA hard stop default 3%.
 # 11.26.06: Show per-gate pass/fail lights in SOXL LOOP wait notifications; display-only.
@@ -543,7 +544,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.09"
+VERSION = "11.26.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -556,6 +557,7 @@ FORCE_TEST_MARKET = "OFF"
 # ==============================================================================
 import os
 import csv
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import math
 import sys
 import time
@@ -727,6 +729,8 @@ MANUAL_POSITION_STATE_LOCK = threading.RLock()
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 SOXL_LOOP_STATE_PATH = os.path.join(SYS_DIR, "soxl_loop_state.json")
 SOXL_LOOP_STATE_LOCK = threading.RLock()
+SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
+SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
@@ -26370,77 +26374,164 @@ def _fetch_phlx_sox_daily_rows():
 
 
 def _fetch_soxl_macro_daily_rows():
-    """Fetch DGS10, DFII10 and high-yield OAS daily observations from public FRED CSV."""
+    """Fetch FRED daily series in parallel and fall back only to recent persisted observations."""
     series_map = {
         "DGS10": "nominal_10y",
         "DFII10": "real_10y",
         "BAMLH0A0HYM2": "hy_oas",
     }
     url = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.25.10"}
+    headers = {"User-Agent": "Mozilla/5.0 SnowBall/11.26.10"}
     merged = {}
+    fresh_series = {}
+    cache_payload = {"version": 1, "series": {}}
 
-    for series_id, field in series_map.items():
+    # Cache load is intentionally independent from network availability.
+    try:
+        with open(SOXL_DCA_FRED_CACHE_PATH, "r", encoding="utf-8") as handle:
+            loaded_cache = json.load(handle)
+        if isinstance(loaded_cache, dict) and isinstance(loaded_cache.get("series"), dict):
+            cache_payload = loaded_cache
+    except FileNotFoundError:
+        pass
+    except Exception as exc:
+        log_event_keepalive(
+            "SOXL_DCA_FRED_CACHE_READ_ERROR",
+            f"⚠️ [SOXL DCA MACRO] FRED 캐시 읽기 실패 | {type(exc).__name__}: {exc}",
+            interval_sec=1800,
+        )
+
+    def fetch_one_series(series_id):
+        field = series_map[series_id]
+        response = requests.get(
+            url,
+            params={"id": series_id, "cosd": "2024-01-01"},
+            headers=headers,
+            timeout=(4, 18),
+        )
+        response.raise_for_status()
+        body = str(getattr(response, "text", "") or "")
+        reader = csv.reader(body.splitlines())
+        header = next(reader, [])
+        if (
+            len(header) < 2
+            or str(header[1]).strip().upper() != series_id
+            or "date" not in str(header[0]).strip().lower()
+        ):
+            raise ValueError(f"FRED {series_id} CSV 헤더 오류: {header!r}")
+
+        values = {}
+        for row in reader:
+            if len(row) < 2:
+                continue
+            date_key = "".join(ch for ch in str(row[0]) if ch.isdigit())[:8]
+            raw_value = str(row[1] or "").strip()
+            if len(date_key) != 8 or raw_value in ("", ".", "nan", "NaN"):
+                continue
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if math.isfinite(value):
+                values[date_key] = value
+
+        if len(values) < 25:
+            raise ValueError(f"FRED {series_id} 관측치 부족: {len(values)}/25")
+        return series_id, field, values
+
+    # Three independent FRED series are fetched concurrently: one slow series
+    # no longer adds its timeout on top of the other two.
+    with ThreadPoolExecutor(max_workers=len(series_map)) as executor:
+        futures = {
+            executor.submit(fetch_one_series, series_id): series_id
+            for series_id in series_map
+        }
+        for future in as_completed(futures):
+            series_id = futures[future]
+            try:
+                _, field, values = future.result()
+                fresh_series[field] = values
+            except Exception as exc:
+                log_event_keepalive(
+                    f"SOXL_DCA_FRED_FETCH_ERROR_{series_id}",
+                    f"⚠️ [SOXL DCA MACRO] FRED {series_id} 조회 실패 "
+                    f"| {type(exc).__name__}: {exc}",
+                    interval_sec=1800,
+                )
+
+    cached_series = cache_payload.get("series")
+    if not isinstance(cached_series, dict):
+        cached_series = {}
+        cache_payload["series"] = cached_series
+
+    # Persist successful refreshes without discarding another series that may
+    # have failed during this run.
+    if fresh_series:
+        for field, values in fresh_series.items():
+            cached_series[field] = values
+        cache_payload["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
         try:
-            response = requests.get(
-                url,
-                params={"id": series_id, "cosd": "2024-01-01"},
-                headers=headers,
-                timeout=12,
-            )
-            response.raise_for_status()
-            text = str(getattr(response, "text", "") or "")
-            reader = csv.reader(text.splitlines())
-            header = next(reader, [])
-            if (
-                len(header) < 2
-                or str(header[1]).strip().upper() != series_id
-                or "date" not in str(header[0]).strip().lower()
-            ):
-                raise ValueError(
-                    f"FRED {series_id} CSV 헤더 오류: {header!r}"
-                )
-
-            observations = 0
-            for row in reader:
-                if len(row) < 2:
-                    continue
-                date_key = "".join(ch for ch in str(row[0]) if ch.isdigit())[:8]
-                raw_value = str(row[1] or "").strip()
-                if len(date_key) != 8 or raw_value in ("", ".", "nan", "NaN"):
-                    continue
-                try:
-                    value = float(raw_value)
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if not math.isfinite(value):
-                    continue
-                merged.setdefault(date_key, {"date": date_key})[field] = value
-                observations += 1
-
-            if observations < 25:
-                raise ValueError(
-                    f"FRED {series_id} 관측치 부족: {observations}/25"
-                )
+            os.makedirs(os.path.dirname(SOXL_DCA_FRED_CACHE_PATH) or SYS_DIR, exist_ok=True)
+            temp_path = SOXL_DCA_FRED_CACHE_PATH + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(cache_payload, handle, ensure_ascii=False, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, SOXL_DCA_FRED_CACHE_PATH)
         except Exception as exc:
             log_event_keepalive(
-                f"SOXL_DCA_FRED_FETCH_ERROR_{series_id}",
-                f"⚠️ [SOXL DCA MACRO] FRED {series_id} 조회 실패 "
-                f"| {type(exc).__name__}: {exc}",
+                "SOXL_DCA_FRED_CACHE_WRITE_ERROR",
+                f"⚠️ [SOXL DCA MACRO] FRED 캐시 저장 실패 | {type(exc).__name__}: {exc}",
                 interval_sec=1800,
             )
+
+    today_utc = datetime.now(timezone.utc).date()
+    for series_id, field in series_map.items():
+        values = fresh_series.get(field)
+        if not values:
+            raw_cached = cached_series.get(field)
+            if isinstance(raw_cached, dict):
+                parsed_cache = {}
+                for raw_date, raw_value in raw_cached.items():
+                    date_key = "".join(ch for ch in str(raw_date) if ch.isdigit())[:8]
+                    try:
+                        number = float(raw_value)
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                    if len(date_key) == 8 and math.isfinite(number):
+                        parsed_cache[date_key] = number
+                if len(parsed_cache) >= 25:
+                    latest_date = max(parsed_cache)
+                    try:
+                        latest_day = datetime.strptime(latest_date, "%Y%m%d").date()
+                        age_days = max(0, (today_utc - latest_day).days)
+                    except ValueError:
+                        age_days = SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS + 1
+                    if age_days <= SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS:
+                        values = parsed_cache
+                        log_event_keepalive(
+                            f"SOXL_DCA_FRED_CACHE_FALLBACK_{series_id}",
+                            f"🟡 [SOXL DCA MACRO] FRED {series_id} 최근 정상 캐시 사용 "
+                            f"| 최신 관측일={latest_date} | 경과={age_days}일",
+                            interval_sec=1800,
+                        )
+            if not values:
+                continue
+
+        for date_key, value in values.items():
+            merged.setdefault(date_key, {"date": date_key})[field] = float(value)
 
     rows = [merged[key] for key in sorted(merged)]
     ready_series = [
         key for key in ("nominal_10y", "real_10y", "hy_oas")
-        if sum(1 for row in rows if row.get(key) is not None) >= 6
+        if sum(1 for row in rows if row.get(key) is not None) >= 21
     ]
     if len(ready_series) < 3:
         log_event_keepalive(
             "SOXL_DCA_FRED_MACRO_NOT_READY",
             "⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 "
             f"| 준비={','.join(ready_series) or '-'} "
-            "| 거시 점수는 미반영",
+            "| 21개 유효 관측치 미확보, 거시 점수는 미반영",
             interval_sec=1800,
         )
     return rows
