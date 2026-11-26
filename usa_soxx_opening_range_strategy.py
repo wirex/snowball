@@ -477,6 +477,7 @@ def evaluate(
         "event_blackout": None,
         "daily_stop_count": int(current_state.get("daily_stop_count", 0) or 0),
         "daily_stop_limit": int(cfg["max_daily_stops"]),
+        "daily_stop_shutdown": bool(current_state.get("daily_stop_shutdown", False)),
         "stop_cooldown_until": str(
             current_state.get("stop_cooldown_until") or current_state.get("cooldown_until") or ""
         ),
