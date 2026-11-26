@@ -379,6 +379,11 @@ def evaluate(
             current_state["last_processed_5m_key"] = ""
             current_state["breakout"] = None
 
+        if str(current_state.get("session_date") or "") != current_date:
+            current_state["session_date"] = current_date
+            current_state["last_processed_5m_key"] = ""
+            current_state["breakout"] = None
+
         if regime["direction"] not in ("BULLISH", "BEARISH"):
             result["reason"] = regime["reason"]
             result["state"] = current_state
