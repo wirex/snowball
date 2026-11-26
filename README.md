@@ -322,4 +322,4 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is now persisted in `soxl_accumulation_state.json`.
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
 - Existing market-session windows, entry filters, order verification, whipsaw protection, daily risk limits, manual-position protections, and Hard Stop rules remain active.
-- Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. A previous `soxl_loop_state.json` file is left untouched as an unused backup.
+- Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
