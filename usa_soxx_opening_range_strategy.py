@@ -268,13 +268,6 @@ def evaluate(
     now_ny = now_kst.astimezone(NEW_YORK)
 
     current_state = dict(state) if isinstance(state, dict) else default_state()
-    today_key = now_ny.strftime("%Y%m%d")
-    previous_state_date = str(current_state.get("session_date") or "")
-    if previous_state_date and previous_state_date != today_key:
-        current_state["daily_stop_count"] = 0
-        current_state["daily_entry_count"] = 0
-        current_state["daily_lock_reason"] = ""
-        current_state["entry_cooldown_until"] = ""
     if not isinstance(current_state.get("active_trade"), dict):
         current_state["active_trade"] = None
     if not isinstance(current_state.get("breakout"), dict):
