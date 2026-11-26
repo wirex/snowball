@@ -546,7 +546,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.21"
+VERSION = "11.26.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -28561,7 +28561,35 @@ def _soxl_audit_sheet_write_worker(worksheet_name, headers, record):
             doc = client.open_by_key(spreadsheet_id)
             # Only use the existing SPLIT tab already created by the user. Never create replacements.
             worksheet = doc.worksheet(str(worksheet_name))
+
+            # SPLIT has 51 audit fields (A:AY). Some user-created tabs were
+            # provisioned with only 15 columns / 2 rows, so expand the existing
+            # grid before writing P1 or appending the next audit record.
             header_values = list(worksheet.row_values(1) or [])
+            required_columns = len(headers)
+            current_columns = int(
+                getattr(worksheet, "col_count", 0) or len(header_values)
+            )
+            if current_columns < required_columns:
+                add_columns = getattr(worksheet, "add_cols", None)
+                if not callable(add_columns):
+                    raise RuntimeError(
+                        f"{worksheet_name} 시트 열 확장 불가 "
+                        f"({current_columns}/{required_columns})"
+                    )
+                add_columns(required_columns - current_columns)
+
+            minimum_rows = 1000
+            current_rows = int(getattr(worksheet, "row_count", 0) or 0)
+            if current_rows < minimum_rows:
+                add_rows = getattr(worksheet, "add_rows", None)
+                if not callable(add_rows):
+                    raise RuntimeError(
+                        f"{worksheet_name} 시트 행 확장 불가 "
+                        f"({current_rows}/{minimum_rows})"
+                    )
+                add_rows(minimum_rows - current_rows)
+
             if not any(str(value or "").strip() for value in header_values):
                 worksheet.append_row(list(headers), value_input_option="RAW")
                 header_values = list(headers)
