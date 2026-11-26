@@ -114,13 +114,22 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertIn("지연", result["reason"])
 
     def test_hard_stop_and_partial_profit_are_distinct(self):
-        frame = make_history()
+        full_history = make_history()
+        base_frame = full_history[
+            ~(
+                full_history["minute_key"].str.startswith("20261126")
+                & (full_history["minute_key"].str[8:12] >= "1015")
+            )
+        ].copy()
         now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
-        base = evaluate(frame, now=now, state=default_state())
+        base = evaluate(base_frame, now=now, state=default_state())
+        self.assertEqual(base["action"], "ENTRY_1")
         risk = base["risk_distance"]
         entry = base["soxx_price"]
-        position_state = base["state"]
-        position_state["active_trade"] = {
+        next_stamp = now
+
+        profit_state = base["state"]
+        profit_state["active_trade"] = {
             "direction": "BULLISH",
             "entry_soxx_price": entry,
             "risk_distance": risk,
@@ -129,20 +138,17 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
             "tp1_done": False,
             "tp1_triggered": False,
         }
-        # Append a fresh minute well above +1.5R.
-        last = frame.iloc[-1].to_dict()
-        stamp = datetime.strptime(last["minute_key"], "%Y%m%d%H%M").replace(tzinfo=NY) + timedelta(minutes=1)
-        last["minute_key"] = stamp.strftime("%Y%m%d%H%M")
-        last["session_date"] = "20261126"
-        last["stck_oprc"] = entry + risk * 1.55
-        last["stck_hgpr"] = entry + risk * 1.60
-        last["stck_lwpr"] = entry + risk * 1.50
-        last["stck_prpr"] = entry + risk * 1.55
-        frame = pd.concat([frame, pd.DataFrame([last])], ignore_index=True)
+        profit_row = base_frame.iloc[-1].to_dict()
+        profit_row["minute_key"] = next_stamp.strftime("%Y%m%d%H%M")
+        profit_row["stck_oprc"] = entry + risk * 1.55
+        profit_row["stck_hgpr"] = entry + risk * 1.60
+        profit_row["stck_lwpr"] = entry + risk * 1.50
+        profit_row["stck_prpr"] = entry + risk * 1.55
+        profit_frame = pd.concat([base_frame, pd.DataFrame([profit_row])], ignore_index=True)
         profit = evaluate(
-            frame,
-            now=stamp + timedelta(minutes=1),
-            state=position_state,
+            profit_frame,
+            now=next_stamp + timedelta(minutes=1),
+            state=profit_state,
         )
         self.assertEqual(profit["action"], "TP1_PARTIAL")
 
@@ -156,14 +162,16 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
             "tp1_done": False,
             "tp1_triggered": False,
         }
-        last["minute_key"] = (stamp + timedelta(minutes=1)).strftime("%Y%m%d%H%M")
-        last["stck_oprc"] = entry - risk * 1.05
-        last["stck_hgpr"] = entry - risk * 1.00
-        last["stck_lwpr"] = entry - risk * 1.10
-        last["stck_prpr"] = entry - risk * 1.05
+        stop_row = base_frame.iloc[-1].to_dict()
+        stop_row["minute_key"] = (next_stamp + timedelta(minutes=1)).strftime("%Y%m%d%H%M")
+        stop_row["stck_oprc"] = entry - risk * 1.05
+        stop_row["stck_hgpr"] = entry - risk * 1.00
+        stop_row["stck_lwpr"] = entry - risk * 1.10
+        stop_row["stck_prpr"] = entry - risk * 1.05
+        stop_frame = pd.concat([base_frame, pd.DataFrame([stop_row])], ignore_index=True)
         stopped = evaluate(
-            pd.concat([frame.iloc[:-1], pd.DataFrame([last])], ignore_index=True),
-            now=stamp + timedelta(minutes=2),
+            stop_frame,
+            now=next_stamp + timedelta(minutes=2),
             state=stop_state,
         )
         self.assertEqual(stopped["action"], "EXIT_STOP")
