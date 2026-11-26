@@ -42,7 +42,12 @@ def default_state(session_date=""):
         "last_exit_signal_key": "", "morning_signal_notified": False,
         "afternoon_signal_notified": False, "afternoon_breakdown_key": "",
         "afternoon_retest_key": "", "afternoon_retest_failed_key": "",
+        "afternoon_reclaim_key": "", "afternoon_reclaim_retest_key": "",
+        "afternoon_reclaim_retest_high": None,
+        "afternoon_reclaim_confirmed_key": "",
         "afternoon_last_processed_key": "", "last_save_ts": 0.0,
+        "session_equity_krw": 0.0, "morning_review_date": "",
+        "pending_reversal_entry": None,
         "state_load_error": False,
     }
 
@@ -263,6 +268,7 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
 
 
 def _update_afternoon_retest_state(state, market, tolerance_pct=0.08):
+    """Track symmetric VWAP breakdown/retest-fail and reclaim/retest-hold setups."""
     bars = market.get("bars") or []
     if len(bars) < 3:
         return
@@ -285,52 +291,90 @@ def _update_afternoon_retest_state(state, market, tolerance_pct=0.08):
         close = _number(bar.get("close"))
         prev_close = _number(previous.get("close"))
         high = _number(bar.get("high"))
-        if None in (vwap, prev_vwap, close, prev_close, high) or vwap <= 0:
+        low = _number(bar.get("low"))
+        if None in (vwap, prev_vwap, close, prev_close, high, low) or vwap <= 0:
             state["afternoon_last_processed_key"] = key
             continue
-        if close >= vwap:
+
+        if close < vwap:
+            # A bearish close invalidates any unfinished bullish reclaim setup.
+            state["afternoon_reclaim_key"] = ""
+            state["afternoon_reclaim_retest_key"] = ""
+            state["afternoon_reclaim_retest_high"] = None
+            state["afternoon_reclaim_confirmed_key"] = ""
+            if prev_close >= prev_vwap:
+                state["afternoon_breakdown_key"] = key
+                state["afternoon_retest_key"] = ""
+                state["afternoon_retest_failed_key"] = ""
+            elif state.get("afternoon_breakdown_key"):
+                if not state.get("afternoon_retest_key"):
+                    if high >= vwap * (1.0 - tolerance):
+                        state["afternoon_retest_key"] = key
+                elif key > str(state.get("afternoon_retest_key")):
+                    if close < vwap and close < prev_close:
+                        state["afternoon_retest_failed_key"] = key
+        else:
+            # A bullish close invalidates any unfinished bearish breakdown setup.
             state["afternoon_breakdown_key"] = ""
             state["afternoon_retest_key"] = ""
             state["afternoon_retest_failed_key"] = ""
-        elif prev_close >= prev_vwap and close < vwap:
-            state["afternoon_breakdown_key"] = key
-            state["afternoon_retest_key"] = ""
-            state["afternoon_retest_failed_key"] = ""
-        elif state.get("afternoon_breakdown_key"):
-            if not state.get("afternoon_retest_key"):
-                if high >= vwap * (1.0 - tolerance):
-                    state["afternoon_retest_key"] = key
-            elif key > str(state.get("afternoon_retest_key")):
-                if close < vwap and close < prev_close:
-                    state["afternoon_retest_failed_key"] = key
+            if prev_close <= prev_vwap and close > vwap:
+                state["afternoon_reclaim_key"] = key
+                state["afternoon_reclaim_retest_key"] = ""
+                state["afternoon_reclaim_retest_high"] = None
+                state["afternoon_reclaim_confirmed_key"] = ""
+            elif state.get("afternoon_reclaim_key"):
+                if not state.get("afternoon_reclaim_retest_key"):
+                    if low <= vwap * (1.0 + tolerance) and close >= vwap:
+                        state["afternoon_reclaim_retest_key"] = key
+                        state["afternoon_reclaim_retest_high"] = high
+                elif key > str(state.get("afternoon_reclaim_retest_key")):
+                    retest_high = _number(state.get("afternoon_reclaim_retest_high"), 0.0) or 0.0
+                    if close > vwap and close > prev_close and close > retest_high:
+                        state["afternoon_reclaim_confirmed_key"] = key
         state["afternoon_last_processed_key"] = key
 
 
 def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
                              min_daily_range_pct=0.60, retest_tolerance_pct=0.08):
+    """Return an independent afternoon long OR inverse entry, even with a morning hold."""
     now_naive = _kst_naive(now)
     _update_afternoon_retest_state(state, market, retest_tolerance_pct)
     if not (dtime(11, 30) <= now_naive.time() < dtime(14, 40)):
         return None
-    if state.get("afternoon_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
+    if state.get("afternoon_used") or state.get("history_gap") or not market.get("ready"):
         return None
     avg_range = _number(avg_daily_range_pct)
     if avg_range is None or avg_range < float(min_daily_range_pct):
         return None
-    failed_key = str(state.get("afternoon_retest_failed_key") or "")
-    if not failed_key or failed_key == str(state.get("last_signal_key") or ""):
-        return None
     last_key = str(market.get("last_bar_key") or "")
-    if not last_key or last_key < failed_key:
+    if not last_key:
         return None
-    return {
-        "action": "BUY", "ticker": KOR_INVERSE, "phase": "AFTERNOON_INVERSE",
-        "direction": "BEARISH", "bar_key": failed_key,
-        "reason": (
-            "KODEX200 VWAP 하향 이탈 후 VWAP 재시험 실패, "
-            f"하락 완료봉 확인 | 5일 평균 일중범위={avg_range:.2f}%"
-        ),
-    }
+
+    candidates = []
+    failed_key = str(state.get("afternoon_retest_failed_key") or "")
+    if failed_key and failed_key != str(state.get("last_signal_key") or "") and last_key >= failed_key:
+        candidates.append((failed_key, {
+            "action": "BUY", "ticker": KOR_INVERSE, "phase": "AFTERNOON_INVERSE",
+            "direction": "BEARISH", "bar_key": failed_key,
+            "reason": (
+                "KODEX200 VWAP 하향 이탈 후 VWAP 재시험 실패, "
+                f"하락 완료봉 확인 | 5일 평균 일중범위={avg_range:.2f}%"
+            ),
+        }))
+    reclaim_key = str(state.get("afternoon_reclaim_confirmed_key") or "")
+    if reclaim_key and reclaim_key != str(state.get("last_signal_key") or "") and last_key >= reclaim_key:
+        candidates.append((reclaim_key, {
+            "action": "BUY", "ticker": KOR_200, "phase": "AFTERNOON_LONG",
+            "direction": "BULLISH", "bar_key": reclaim_key,
+            "reason": (
+                "KODEX200 VWAP 상향 회복 후 VWAP 재시험 지지 및 재상승 확인 "
+                f"| 5일 평균 일중범위={avg_range:.2f}%"
+            ),
+        }))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: item[0])[1]
 
 
 def evaluate_exit(position, market, current_price, now,
@@ -347,8 +391,6 @@ def evaluate_exit(position, market, current_price, now,
     ret_pct = (price / entry - 1.0) * 100.0
     if now_naive.time() >= dtime(15, 15):
         return {"reason": "EOD_15_15", "return_pct": ret_pct}
-    if phase == "MORNING_LONG" and now_naive.time() >= dtime(11, 15):
-        return {"reason": "MORNING_TIME_EXIT_11_15", "return_pct": ret_pct}
     if ret_pct <= -abs(float(stop_loss_pct)):
         return {"reason": "HARD_STOP", "return_pct": ret_pct}
     if ret_pct >= abs(float(take_profit_pct)):
