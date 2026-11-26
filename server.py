@@ -21644,9 +21644,20 @@ def _usa_soxx_orb_reconcile_pending(state):
             state["active_trade"] = active_trade
         elif side == "SELL" and isinstance(active_trade, dict):
             if action == "TP1_PARTIAL" and after_qty > 0:
+                filled_this_order = max(0, before_qty - after_qty)
+                active_trade["tp1_sold_qty"] = int(
+                    active_trade.get("tp1_sold_qty", 0) or 0
+                ) + filled_this_order
+                target_sold_qty = int(active_trade.get("tp1_target_sold_qty", 0) or 0)
                 active_trade["qty"] = after_qty
-                active_trade["tp1_done"] = True
-                active_trade["tp1_triggered"] = False
+                if target_sold_qty > 0 and active_trade["tp1_sold_qty"] >= target_sold_qty:
+                    active_trade["tp1_done"] = True
+                    active_trade["tp1_triggered"] = False
+                    state["pending_action"] = ""
+                else:
+                    active_trade["tp1_done"] = False
+                    active_trade["tp1_triggered"] = False
+                    state["pending_action"] = "TP1_PARTIAL"
                 state["active_trade"] = active_trade
             elif after_qty <= 0:
                 state["active_trade"] = None
@@ -21811,7 +21822,21 @@ def _usa_soxx_orb_submit_sell(state, result, action, active_trade):
             state["active_trade"] = active_trade
             _usa_soxx_orb_save_state(state)
             return True, "보유 1주 — 부분매도 불가, ATR 추적청산만 적용"
-        sell_qty = max(1, qty // 2)
+        target_sold_qty = int(active_trade.get("tp1_target_sold_qty", 0) or 0)
+        if target_sold_qty <= 0:
+            target_sold_qty = max(1, qty // 2)
+            active_trade["tp1_target_sold_qty"] = target_sold_qty
+            active_trade["tp1_sold_qty"] = 0
+        remaining_target_qty = max(
+            0, target_sold_qty - int(active_trade.get("tp1_sold_qty", 0) or 0)
+        )
+        if remaining_target_qty <= 0:
+            active_trade["tp1_done"] = True
+            active_trade["tp1_triggered"] = False
+            state["active_trade"] = active_trade
+            _usa_soxx_orb_save_state(state)
+            return True, "TP1 목표수량 매도 완료"
+        sell_qty = min(qty, remaining_target_qty)
     else:
         sell_qty = qty
 
@@ -21840,12 +21865,25 @@ def _usa_soxx_orb_submit_sell(state, result, action, active_trade):
     if after_qty < qty:
         state["pending_order"] = None
         if action == "TP1_PARTIAL" and after_qty > 0:
+            filled_this_order = max(0, qty - after_qty)
+            active_trade["tp1_sold_qty"] = int(
+                active_trade.get("tp1_sold_qty", 0) or 0
+            ) + filled_this_order
+            target_sold_qty = int(active_trade.get("tp1_target_sold_qty", 0) or 0)
             active_trade["qty"] = after_qty
-            active_trade["tp1_done"] = True
-            active_trade["tp1_triggered"] = False
+            if target_sold_qty > 0 and active_trade["tp1_sold_qty"] >= target_sold_qty:
+                active_trade["tp1_done"] = True
+                active_trade["tp1_triggered"] = False
+                state["pending_action"] = ""
+                note = "TP1 목표수량 매도 완료"
+            else:
+                active_trade["tp1_done"] = False
+                active_trade["tp1_triggered"] = False
+                state["pending_action"] = "TP1_PARTIAL"
+                note = "TP1 부분체결 — 잔여 목표수량 재시도"
             state["active_trade"] = active_trade
             _usa_soxx_orb_save_state(state)
-            return True, f"TP1 부분체결 {qty-after_qty}주 | 잔여 {after_qty}주"
+            return True, f"{note} | 이번 {filled_this_order}주 | 누적 TP1 {active_trade['tp1_sold_qty']}/{target_sold_qty}주 | 잔여 {after_qty}주"
         if after_qty <= 0:
             state["active_trade"] = None
             state["pending_action"] = ""
