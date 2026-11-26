@@ -23,28 +23,20 @@ def should_run_kor_vwap_worker(
     dual_monitor_enabled=True,
     raw_mode="AUTO",
     manual_override="",
+    has_managed_position=False,
+    primary_market_mode="",
 ):
-    """Return whether the independent KOR VWAP worker should process this instant.
+    """Return whether the independent KOR worker should monitor this KOR session.
 
-    Naive datetimes are interpreted as KST. Explicit /mode overrides retain
-    the legacy single-market behavior and therefore suspend this AUTO worker.
+    New entries are allowed only in AUTO dual-market mode. When a KOR VWAP-owned
+    position/order is already active, the worker remains alive in monitor-only
+    mode while USA/NONE is selected, so a manual market override cannot orphan
+    an existing KOR position. Explicit KOR mode leaves ownership to data_thread.
     """
     if not isinstance(now_kst, datetime):
         raise TypeError("now_kst must be datetime")
 
     if not bool(is_kor_trading_day):
-        return False
-    if not bool(strategy_enabled) or not bool(dual_monitor_enabled):
-        return False
-
-    override = str(manual_override or "").strip().upper()
-    if override in {"KOR", "USA", "NONE"}:
-        return False
-
-    raw = str(raw_mode or "AUTO").strip().upper()
-    if raw in {"", "TREND", "SIDEWAYS"}:
-        raw = "AUTO"
-    if raw != "AUTO":
         return False
 
     current = (
@@ -52,7 +44,36 @@ def should_run_kor_vwap_worker(
         if now_kst.tzinfo is None
         else now_kst.astimezone(KST)
     )
-    return (
-        current.weekday() < 5
-        and dtime(9, 0) <= current.time().replace(tzinfo=None) < dtime(15, 30)
-    )
+    if (
+        current.weekday() >= 5
+        or not (dtime(9, 0) <= current.time().replace(tzinfo=None) < dtime(15, 30))
+    ):
+        return False
+
+    override = str(manual_override or "").strip().upper()
+    primary = str(primary_market_mode or "").strip().upper()
+    if override == "KOR" or primary == "KOR":
+        return False
+
+    raw = str(raw_mode or "AUTO").strip().upper()
+    if raw in {"", "TREND", "SIDEWAYS"}:
+        raw = "AUTO"
+
+    # New KOR entries are permitted only for the independent AUTO dual worker.
+    if (
+        raw == "AUTO"
+        and not override
+        and bool(strategy_enabled)
+        and bool(dual_monitor_enabled)
+    ):
+        return True
+
+    # Preserve management of an already-owned KOR position/order even if the
+    # operator switches the primary engine to USA/NONE or disables new entries.
+    if bool(has_managed_position):
+        if override in {"USA", "NONE"}:
+            return True
+        if raw in {"AUTO", "USA", "NONE"}:
+            return True
+
+    return False
