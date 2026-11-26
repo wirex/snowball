@@ -11,7 +11,7 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
-        self.assertIn('VERSION = "11.26.24"', self.server)
+        self.assertIn('VERSION = "11.26.25"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
         self.assertIn("def execute_decision(", self.server)
         self.assertIn("def execute_order(", self.server)
@@ -38,6 +38,11 @@ class TestUSAStrategyIntegration(unittest.TestCase):
     def test_usa_regular_session_uses_soxx_orb_only(self):
         self.assertIn('USA_SOXX_ORB_ENABLED": True', self.server)
         self.assertIn('USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0', self.server)
+        self.assertIn('1.0 <= _usa_orb_alloc <= 50.0', self.server)
+        self.assertIn('account_equity_usd', self.server)
+        self.assertIn('phase2_budget_usd', self.server)
+        self.assertIn('trailing_active', self.server)
+        self.assertIn('NY 11:30', self.server)
         self.assertIn("def _run_usa_soxx_opening_range_strategy(", self.server)
         self.assertIn('fetch_market_dataframe("SOXX", mode="USA")', self.server)
         self.assertIn('get_usa_session(_as_kst_datetime()) == "REGULAR"', self.server)
