@@ -73,7 +73,8 @@ def make_afternoon_rows():
     for minute in range(3, 32):
         dt = datetime(2026, 11, 26, 11, minute, tzinfo=KST)
         close = 99.0 if minute == 3 else 98.8
-        rows.append(make_row(dt, close, 100.0, 98.0, volume=100))
+        high = 100.2 if minute == 3 else 100.0
+        rows.append(make_row(dt, close, high, 98.0, volume=100))
     return rows
 
 
