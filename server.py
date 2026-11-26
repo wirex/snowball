@@ -21684,6 +21684,9 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         return False, "AUTO OFF — 실매수 보류"
     if get_usa_session() != "REGULAR":
         return False, "NY 정규장 외 시간 — 신규매수 금지"
+    now_ny = _as_kst_datetime().astimezone(ZoneInfo("America/New_York"))
+    if now_ny.timetz().replace(tzinfo=None) >= datetime.strptime("15:15", "%H:%M").time():
+        return False, "신규 진입 마감 NY 15:15 이후 — 추가매수 차단"
 
     active_trade = state.get("active_trade")
     reserve_cash = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH_USD", 10.0) or 0.0))
@@ -22012,6 +22015,18 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         state["pending_action"] = action
 
     pending_action = str(state.get("pending_action") or "").upper()
+    if (
+        pending_action in ("ADD_2", "ADD_3")
+        and now_ny.timetz().replace(tzinfo=None) >= datetime.strptime("15:15", "%H:%M").time()
+    ):
+        state["pending_action"] = ""
+        pending_action = ""
+        _usa_soxx_orb_save_state(state)
+        log_event_keepalive(
+            "USA_SOXX_ORB_ADD_CUTOFF",
+            "⏱️ [USA SOXX ORB] NY 15:15 신규 진입 마감 — 대기 중이던 2/3차 추가매수 취소",
+            interval_sec=300,
+        )
     # Keep exit signals visible while AUTO is OFF. The branch below suppresses
     # real orders but retains the exit for an explicit later /auto on decision.
     if pending_action and isinstance(active_trade, dict) and not bool(active_trade.get("paper", False)):
