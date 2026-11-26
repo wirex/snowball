@@ -11,14 +11,14 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('"MANUAL_TRADING_ENABLED": False', SOURCE)
         self.assertIn('LIVE_CONFIG["MANUAL_TRADING_ENABLED"] = manual_arg == "on"', SOURCE)
 
-    def test_b_lev_and_inv_are_separate_from_legacy_buy_aliases(self):
-        self.assertIn('elif cmd == "/b":', SOURCE)
-        self.assertIn('elif cmd in ["/bu", "/buy"]:', SOURCE)
+    def test_b_bu_buy_are_identical_aliases(self):
+        self.assertIn('elif cmd in ("/b", "/bu", "/buy"):', SOURCE)
+        self.assertNotIn('elif cmd in ["/bu", "/buy"]:', SOURCE)
         self.assertIn('parts[1].lower() not in ("lev", "inv")', SOURCE)
 
-    def test_b_uses_maximum_orderable_amount_and_requires_manual_on(self):
-        start = SOURCE.index('elif cmd == "/b":')
-        end = SOURCE.index('elif cmd in ["/bu", "/buy"]:', start)
+    def test_b_aliases_use_maximum_orderable_amount_and_require_manual_on(self):
+        start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
+        end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
         block = SOURCE[start:end]
         self.assertIn('MANUAL_TRADING_ENABLED', block)
         self.assertIn('reserve_cash=0.0', block)
@@ -48,8 +48,23 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('SOXL_LOOP_TEMP_DISABLED and not _has_active_cycle', SOURCE)
         self.assertIn('and not SOXL_LOOP_TEMP_DISABLED', SOURCE)
 
-    def test_version_is_11_26_07(self):
-        self.assertRegex(SOURCE, r'VERSION = "11\\.26\\.07"')
+    def test_manual_buy_and_guard_exits_are_allowed_when_auto_is_off(self):
+        self.assertIn("if is_observation_mode() and not is_manual:", SOURCE)
+        self.assertIn("execute_buy(", SOURCE)
+        self.assertIn("is_manual=True,", SOURCE)
+        self.assertIn("def manual_position_guard_thread():", SOURCE)
+
+    def test_manual_positions_are_liquidated_at_both_market_closes(self):
+        self.assertIn("def _close_manual_positions_at_market_close(mode, close_reason=\"\"):", SOURCE)
+        self.assertIn("_close_manual_positions_at_market_close(mode, close_reason)", SOURCE)
+        self.assertIn('if mode == "USA" and close_reason != "USA_AFTER":', SOURCE)
+        self.assertLess(
+            SOURCE.index("_close_manual_positions_at_market_close(mode, close_reason)"),
+            SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
+        )
+
+    def test_version_is_11_26_08(self):
+        self.assertIn('VERSION = "11.26.08"', SOURCE)
 
 
 if __name__ == "__main__":
