@@ -21218,7 +21218,11 @@ def _kor_vwap_try_pending_entry(state):
     holdings = _kor_vwap_holdings(force=True)
     if holdings is None:
         return False
-    if _kor_vwap_holding_qty(holdings, ticker) > 0:
+    before_qty = max(0, int(_safe_float(pending.get("_before_qty"), 0)))
+    current_qty = int(_kor_vwap_holding_qty(holdings, ticker))
+    # On a same-direction add, the holding already existed before this order.
+    # Reconcile only when KIS confirms that its quantity increased.
+    if current_qty > before_qty:
         if _kor_vwap_register_filled_position(state, pending, holdings):
             state.pop("pending_entry", None)
             state.pop("pending_entry_ts", None)
@@ -21231,15 +21235,15 @@ def _kor_vwap_try_pending_entry(state):
         phase = str(pending.get("phase") or "")
         if phase == "MORNING_LONG":
             state["morning_used"] = True
-        elif phase == "AFTERNOON_INVERSE":
+        elif phase.startswith("AFTERNOON_"):
             state["afternoon_used"] = True
         state.pop("pending_entry", None)
         state.pop("pending_entry_ts", None)
         state.pop("pending_entry_order_no", None)
         log_event_keepalive(
             "KOR_VWAP_PENDING_ENTRY_EXPIRED",
-            f"⚠️ [KOR VWAP] {ticker} 체결 미확인 120초 경과 — "
-            "중복 매수 방지를 위해 당일 해당 구간 신규 진입을 종료",
+            f"⚠️ [KOR VWAP] {ticker} 수량 증가 미확인 120초 경과 — "
+            "중복 매수를 막기 위해 당일 해당 진입 기회를 종료",
             interval_sec=120,
         )
     _kor_vwap_state_save(force=True)
@@ -21437,6 +21441,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             if actual_qty <= 0:
                 # The common emergency-stop thread or an explicit manual action may have closed it.
                 state["position"] = None
+                state["pending_exit"] = None
                 state["last_exit_signal_key"] = ""
                 state["exit_notice_key"] = ""
                 state["overnight_position"] = False
