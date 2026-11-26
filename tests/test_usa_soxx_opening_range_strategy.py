@@ -36,7 +36,7 @@ def make_history(include_trigger=True, omit_opening_minute=False):
                 elif minute_index < 35:
                     base = 104.25 + (minute_index - 30) * 0.035
                 elif minute_index < 40:
-                    base = 104.36 - (minute_index - 35) * 0.025
+                    base = 104.30 - (minute_index - 35) * 0.025
                 elif minute_index < 45:
                     base = 104.27 + (minute_index - 40) * 0.055
                 else:
