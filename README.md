@@ -71,6 +71,18 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 - Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
 - The dedicated /b guard only manages positions it registered; pre-existing/untracked holdings are not automatically adopted.
 
+## USA SOXX ORB 30M — 11.26.17
+
+During NY regular hours only (09:30–16:00 ET), SOXX supplies the direction, opening-range, VWAP and structure context; orders are sent only to SOXL or SOXS. The first 30 minutes form a 30-completed-minute opening range. The engine requires a 15-minute EMA20/EMA50 regime and a completed 5-minute breakout, retest and continuation with RVOL and VWAP alignment.
+
+Three staged entries (30% / 40% / 30%) are retained. Each add requires a fresh 5-minute structure break, aligned 15-minute regime, relative volume and VWAP. At +1.5R the engine sells 50% of the holding and trails the remainder by ATR. Opposite 5-minute CHoCH / 15-minute regime, initial risk stop, or the mandatory NY 15:55 flatten initiates a full exit. New entries stop at 15:15 ET; a full exit adds a 10-minute re-entry cooldown. Two initial risk-stop exits block additional entries for the rest of the NY trading date.
+
+Defaults: `USA_SOXX_ORB_ENABLED=TRUE`, `USA_SOXX_ORB_MAX_ALLOC_PCT=50`, `USA_SOXX_ORB_FORCE_EXIT_TIME=15:55`, `USA_SOXX_ORB_STOP_LIMIT_PER_DAY=2`, `USA_SOXX_ORB_ENTRY_COOLDOWN_MINUTES=10`. `USA_SOXX_ORB_EVENT_BLACKOUT_DATES` accepts comma/semicolon-separated NY trading dates (YYYY-MM-DD or YYYYMMDD); add FOMC, CPI and NVDA earnings dates there. `USA_SOXX_ORB_USE_SOX_CONFIRMATION` is optional and defaults FALSE; SOXX remains the direction source.
+
+This engine is active only in the USA REGULAR session. USA DAY/PREMARKET/AFTER retain the prior QUANT path, and KOR VWAP remains independent. Existing KIS balance/order reconciliation, `/b` manual-position protection and `/auto` live-order authorization remain in force. Startup is still observation-only.
+
+The 11.26.17 controls and strategy logic have synthetic unit coverage. This change does not claim live KIS execution validation or a historical performance backtest.
+
 ## USA regular-session SOXX opening-range strategy — 11.26.16
 
 The U.S. regular session (NY 09:30–16:00) uses SOXX as its sole signal/structure reference and sends orders only to SOXL or SOXS. The existing SOXL/SOXS QUANT, BOS/CHoCH, and EMA order path is bypassed during this session when `USA_SOXX_ORB_ENABLED=TRUE`. USA DAY, PREMARKET, and AFTER retain their existing QUANT path; KOR VWAP is unchanged.
