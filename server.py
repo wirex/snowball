@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.24
+# Version: 11.27.01
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
+# 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
 # 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
 # 11.26.21: Correct the built-in FOMC schedule using the Fed's November 12, 2026 revised 2027 calendar.
 # 11.26.20: Apply FOMC/CPI/NVDA blackout at the final KIS gate for all USA automatic BUY paths.
@@ -548,7 +549,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.25"
+VERSION = "11.27.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21410,6 +21411,37 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 _kor_vwap_submit_exit(
                     state, position, exit_plan, holdings=holdings
                 )
+            elif (
+                str(position.get("phase") or "") == "MORNING_LONG"
+                and now.time() >= dtime(11, 15)
+                and str(state.get("morning_review_date") or "") != session_date
+            ):
+                entry_price = max(
+                    0.0001, _safe_float(position.get("entry_price"), live_price)
+                )
+                review_return_pct = (live_price / entry_price - 1.0) * 100.0
+                review_vwap = _safe_float(market.get("vwap"), None)
+                review_index_close = _safe_float(market.get("last_close"), None)
+                review_market_text = (
+                    "KODEX200 VWAP 상단 유지"
+                    if (
+                        bool(market.get("ready"))
+                        and review_vwap is not None
+                        and review_index_close is not None
+                        and review_index_close >= review_vwap
+                    )
+                    else "VWAP/완료봉 자료 미확인 — 보유 유지하며 가격·손익 조건 계속 감시"
+                )
+                _kor_vwap_send(
+                    f"🟡 [KOR 11:15 오전 포지션 점검] {ticker}\\n"
+                    "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유\\n"
+                    f"• 평가 수익률: {review_return_pct:+.3f}%\\n"
+                    f"• 시장 확인: {review_market_text}\\n"
+                    "• 이후 청산: 손절 / 익절 / VWAP 이탈 조건 발생 시 실행, "
+                    "15:15에는 잔여 보유분 전체 장마감 청산"
+                )
+                state["morning_review_date"] = session_date
+                _kor_vwap_state_save(force=True)
         else:
             log_event_keepalive(
                 "KOR_VWAP_POSITION_QUOTE_MISSING",
