@@ -46,6 +46,10 @@ class TradingStatusLogThrottleTests(unittest.TestCase):
             "LIVE_CONFIG": {
                 "CURRENT_MODE": "USA",
                 "FINAL_SIGNAL_DIRECTION": "BEARISH",
+                "KOR_LEV": "069500",
+                "KOR_INV": "114800",
+                "USA_LEV": "SOXL",
+                "USA_INV": "SOXS",
             },
             "CURRENT_MODE": "USA",
             "TRADING_STATUS": status,
@@ -112,7 +116,7 @@ class TradingStatusLogThrottleTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.26.08"')
+        self.assertEqual(version_line, 'VERSION = "11.26.24"')
 
 
 if __name__ == "__main__":
