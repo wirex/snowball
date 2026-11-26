@@ -128,17 +128,19 @@ class DualMarketAutoRoutingTests(unittest.TestCase):
             primary_market_mode="KOR",
         ))
 
-    def test_explicit_kor_override_keeps_exit_monitor_if_strategy_is_disabled(self):
+    def test_explicit_kor_override_keeps_all_kor_ownership_in_main_thread(self):
         stamp = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
-        self.assertTrue(should_run_kor_vwap_worker(
-            stamp,
-            is_kor_trading_day=True,
-            strategy_enabled=False,
-            raw_mode="AUTO",
-            manual_override="KOR",
-            has_managed_position=True,
-            primary_market_mode="KOR",
-        ))
+        for strategy_enabled in (True, False):
+            with self.subTest(strategy_enabled=strategy_enabled):
+                self.assertFalse(should_run_kor_vwap_worker(
+                    stamp,
+                    is_kor_trading_day=True,
+                    strategy_enabled=strategy_enabled,
+                    raw_mode="AUTO",
+                    manual_override="KOR",
+                    has_managed_position=True,
+                    primary_market_mode="KOR",
+                ))
 
     def test_naive_time_is_interpreted_as_kst(self):
         self.assertTrue(should_run_kor_vwap_worker(
