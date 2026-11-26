@@ -688,6 +688,7 @@ from kor_session_vwap_strategy import (
     analyze_usdkrw_series as kor_vwap_analyze_usdkrw_series,
     score_1030_recommendation as kor_vwap_score_1030_recommendation,
 )
+from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
 import pytz
 import gspread
