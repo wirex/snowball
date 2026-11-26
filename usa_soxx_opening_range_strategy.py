@@ -268,6 +268,13 @@ def evaluate(
     now_ny = now_kst.astimezone(NEW_YORK)
 
     current_state = dict(state) if isinstance(state, dict) else default_state()
+    today_key = now_ny.strftime("%Y%m%d")
+    previous_state_date = str(current_state.get("session_date") or "")
+    if previous_state_date and previous_state_date != today_key:
+        current_state["daily_stop_count"] = 0
+        current_state["daily_entry_count"] = 0
+        current_state["daily_lock_reason"] = ""
+        current_state["entry_cooldown_until"] = ""
     if not isinstance(current_state.get("active_trade"), dict):
         current_state["active_trade"] = None
     if not isinstance(current_state.get("breakout"), dict):
@@ -366,39 +373,6 @@ def evaluate(
             "open_range_ready": True,
         })
 
-        # PHLX SOX is optional confirmation only; SOXX remains the sole direction source.
-        sox = dict(sox_context) if isinstance(sox_context, Mapping) else {}
-        if bool(cfg.get("use_sox_confirmation", False)):
-            sox_direction = str(sox.get("direction") or "NEUTRAL").upper()
-            sox_age = _number(sox.get("age_minutes"), 1e9)
-            if sox_age > float(cfg.get("sox_confirmation_max_age_minutes", 10.0)) or sox_direction != regime["direction"]:
-                result["reason"] = (
-                    f"SOX 보조확인 미통과 | SOXX={regime['direction']} "
-                    f"SOX={sox_direction} | age={sox_age:.1f}m"
-                )
-                return result
-
-        blackout_raw = str(cfg.get("event_blackout_dates") or "").strip()
-        blackout_dates = {
-            token.strip().replace("-", "")
-            for token in blackout_raw.replace(";", ",").split(",")
-            if token.strip()
-        }
-        if current_date in blackout_dates:
-            result["reason"] = "경제지표/실적 이벤트 블랙아웃 — 설정 날짜 신규진입 금지"
-            return result
-
-        if str(current_state.get("daily_lock_reason") or ""):
-            result["reason"] = "당일 전략 잠금 | " + str(current_state.get("daily_lock_reason"))
-            result["state"] = current_state
-            return result
-
-        if int(current_state.get("daily_stop_count", 0) or 0) >= int(cfg.get("stop_limit_per_day", 2)):
-            current_state["daily_lock_reason"] = "일일 손절 2회 도달"
-            result["reason"] = "일일 손절 2회 도달 — 당일 신규진입 중단"
-            result["state"] = current_state
-            return result
-
         if regime["direction"] not in ("BULLISH", "BEARISH"):
             result["reason"] = regime["reason"]
             current_state["last_processed_5m_key"] = str(
@@ -416,6 +390,17 @@ def evaluate(
         all_bars5 = _aggregate_minutes(regular_history, 5)
         atr5 = _atr(all_bars5, int(cfg["atr_period"]))
         result["atr_5m"] = atr5
+        volume_total = float(today_minutes["volume"].sum())
+        if volume_total > 0:
+            typical_price = (
+                today_minutes["high"] + today_minutes["low"] + today_minutes["close"]
+            ) / 3.0
+            session_vwap = float((typical_price * today_minutes["volume"]).sum() / volume_total)
+        else:
+            session_vwap = None
+        result["session_vwap"] = session_vwap
+        if atr5 and result["soxx_price"]:
+            result["atr_5m_pct"] = float(atr5 / result["soxx_price"] * 100.0)
         if bars5_today.empty:
             result["reason"] = "10:00 이후 SOXX 완료 5분봉 대기"
             return result
@@ -493,10 +478,8 @@ def evaluate(
                 structure_buffer = float(cfg["breakout_buffer_pct"]) / 100.0
                 if direction == "BULLISH" and close <= entry - risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 하향 이탈"
-                    current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
                 elif direction == "BEARISH" and close >= entry + risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 상향 이탈"
-                    current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
                 elif (
                     direction == "BULLISH"
                     and prior_low > 0
@@ -538,6 +521,15 @@ def evaluate(
                     event_key = f"{action}:{current_date}:{bar_key}:{direction}"
                     if action in ("EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME"):
                         active_trade["exit_triggered"] = True
+                        current_state["entry_cooldown_until"] = (
+                            now_ny + timedelta(
+                                minutes=max(0.0, float(cfg.get("entry_cooldown_minutes", 10.0)))
+                            )
+                        ).isoformat(timespec="seconds")
+                        if action == "EXIT_STOP":
+                            current_state["daily_stop_count"] = int(
+                                current_state.get("daily_stop_count", 0) or 0
+                            ) + 1
                     break
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
@@ -554,13 +546,69 @@ def evaluate(
                         break
                 continue
 
+            # No position: new entries only. Existing positions always retain their exit protection.
+            # PHLX SOX is optional confirmation only; SOXX remains the sole direction source.
+            sox = dict(sox_context) if isinstance(sox_context, Mapping) else {}
+            if bool(cfg.get("use_sox_confirmation", False)):
+                sox_direction = str(sox.get("direction") or "NEUTRAL").upper()
+                sox_age = _number(sox.get("age_minutes"), 1e9)
+                if sox_age > float(cfg.get("sox_confirmation_max_age_minutes", 10.0)) or sox_direction != regime["direction"]:
+                    action_reason = (
+                        f"SOX 보조확인 미통과 | SOXX={regime['direction']} "
+                        f"SOX={sox_direction} | age={sox_age:.1f}m"
+                    )
+                    breakout = None
+                    continue
+
+            blackout_raw = str(cfg.get("event_blackout_dates") or "").strip()
+            blackout_dates = {
+                token.strip().replace("-", "")
+                for token in blackout_raw.replace(";", ",").split(",")
+                if token.strip()
+            }
+            if current_date in blackout_dates:
+                action_reason = "경제지표/실적 이벤트 블랙아웃 — 설정 날짜 신규진입 금지"
+                breakout = None
+                continue
+
+            if str(current_state.get("daily_lock_reason") or ""):
+                action_reason = "당일 전략 잠금 | " + str(current_state.get("daily_lock_reason"))
+                breakout = None
+                continue
+
+            if int(current_state.get("daily_stop_count", 0) or 0) >= int(cfg.get("stop_limit_per_day", 2)):
+                current_state["daily_lock_reason"] = "일일 손절 한도 도달"
+                action_reason = "일일 손절 2회 도달 — 당일 신규진입 중단"
+                breakout = None
+                continue
+
+            cooldown_until = str(current_state.get("entry_cooldown_until") or "").strip()
+            if cooldown_until:
+                try:
+                    cooldown_dt = datetime.fromisoformat(cooldown_until)
+                    if cooldown_dt.tzinfo is None:
+                        cooldown_dt = cooldown_dt.replace(tzinfo=NEW_YORK)
+                    if now_ny < cooldown_dt.astimezone(NEW_YORK):
+                        action_reason = (
+                            "청산 후 재진입 대기 | "
+                            f"{cooldown_dt.astimezone(NEW_YORK):%H:%M} ET까지"
+                        )
+                        breakout = None
+                        continue
+                except (TypeError, ValueError, OverflowError):
+                    current_state["entry_cooldown_until"] = ""
+
             # No position: confirm breakout -> retest -> continuation.
             if breakout is None:
                 if regime["direction"] == "BULLISH":
                     broke = close > or_high * (1.0 + float(cfg["breakout_buffer_pct"]) / 100.0)
                 else:
                     broke = close < or_low * (1.0 - float(cfg["breakout_buffer_pct"]) / 100.0)
-                if broke and rvol >= float(cfg["rvol_min_breakout"]):
+                vwap_aligned = (
+                    close >= session_vwap if regime["direction"] == "BULLISH"
+                    else close <= session_vwap
+                )
+                if broke and vwap_aligned and rvol >= float(cfg["rvol_min_breakout"]):
                     breakout = {
                         "direction": regime["direction"],
                         "level": or_high if regime["direction"] == "BULLISH" else or_low,
@@ -614,7 +662,11 @@ def evaluate(
                         if direction == "BULLISH"
                         else close < retest_low and close < level
                     )
-                    if continued and rvol >= float(cfg["rvol_min_retest_break"]):
+                    vwap_aligned = (
+                        close >= session_vwap if direction == "BULLISH"
+                        else close <= session_vwap
+                    )
+                    if continued and vwap_aligned and rvol >= float(cfg["rvol_min_retest_break"]):
                         risk_distance = max(
                             (atr5 or 0.0) * float(cfg["stop_atr_multiple"]),
                             close * float(cfg["min_risk_pct"]) / 100.0,
@@ -660,6 +712,12 @@ def evaluate(
             elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable <= -risk:
                 action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 터치"
                 active_trade["exit_triggered"] = True
+                current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
+                current_state["entry_cooldown_until"] = (
+                    now_ny + timedelta(
+                        minutes=max(0.0, float(cfg.get("entry_cooldown_minutes", 10.0)))
+                    )
+                ).isoformat(timespec="seconds")
                 event_key = f"EXIT_STOP:{current_date}:{latest_minute['minute_key']}:{direction}"
             elif (
                 risk > 0
@@ -701,6 +759,7 @@ def evaluate(
             ),
             "event_key": event_key,
             "atr_5m": atr5,
+            "session_vwap": session_vwap,
             "state": current_state,
         })
         return result
