@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.12
+# Version: 11.26.14
+# 11.26.14: Run independent KOR VWAP and USA QUANT workers concurrently in AUTO mode.
 # 11.26.13: Add a dedicated KOR opening-range/VWAP strategy for KODEX 200 and KODEX Inverse; keep USA logic separate.
 # 11.26.12: Correct startup trading-policy notice to match AUTO-off default and general-auto availability.
 # 11.26.11: Let bare /b select the manual BUY side from the current confirmed market direction.
@@ -547,7 +548,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.13"
+VERSION = "11.26.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -678,6 +679,10 @@ from usa_market_time import (
 )
 from strategy_liquidation import strategy_sell_retry_prices
 from soxl_accumulation_watcher import SOXLAccumulationWatcher, format_soxl_accumulation_alert
+from dual_market_routing import (
+    resolve_dual_market_auto_mode,
+    should_run_kor_vwap_worker,
+)
 from kor_session_vwap_strategy import (
     KOR_200 as KOR_VWAP_LEV,
     KOR_INVERSE as KOR_VWAP_INV,
@@ -749,6 +754,8 @@ SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
 KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
 KOR_VWAP_STATE = None
 KOR_VWAP_STATE_LOCK = threading.RLock()
+# Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
+KOR_VWAP_ENGINE_LOCK = threading.RLock()
 KOR_VWAP_DAILY_RANGE_CACHE = {}
 SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
@@ -893,6 +900,8 @@ LIVE_CONFIG = {
     "MANUAL_TRADING_ENABLED": False,
     # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
     "KOR_SESSION_VWAP_ENABLED": True,
+    # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
+    "DUAL_MARKET_MONITOR_ENABLED": True,
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
@@ -4992,6 +5001,13 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
+
+        # 11.26.14: Dual-market monitoring is enabled by default; SETTING can explicitly disable it.
+        if "DUAL_MARKET_MONITOR_ENABLED" in row and str(row.get("DUAL_MARKET_MONITOR_ENABLED") or "").strip():
+            dual_value = parse_bool(row.get("DUAL_MARKET_MONITOR_ENABLED"), default=True)
+            if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)) != dual_value:
+                LIVE_CONFIG["DUAL_MARKET_MONITOR_ENABLED"] = dual_value
+                updated_keys.append(f"DUAL_MARKET_MONITOR_ENABLED={dual_value}")
 
         # 11.26.07: Manual /b take-profit target, captured at entry.
         if "PROFIT_PCT" in row and str(row.get("PROFIT_PCT") or "").strip():
@@ -16873,7 +16889,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO: KOR 우선, USA는 DAY/PREMARKET/REGULAR/AFTER 및 07~10 KST GAP 모드로 유지."""
+    """AUTO selects the USA primary loop; the independent KOR VWAP worker runs its own KOR session."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -16893,6 +16909,16 @@ def resolve_session_mode():
         return raw, raw
 
     now_kst = _as_kst_datetime()
+
+    # 11.26.14: DUAL AUTO routing. KOR VWAP is processed by its own worker;
+    # the legacy data_thread remains dedicated to USA QUANT whenever a USA
+    # tradable session is active. DAY intentionally overlaps KOR 09:00~15:30.
+    if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)):
+        usa_session = get_usa_session(now_kst)
+        primary_mode = resolve_dual_market_auto_mode(usa_session)
+        LIVE_CONFIG["_DUAL_MARKET_ACTIVE_USA"] = primary_mode == "USA"
+        return "AUTO", primary_mode
+
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     kst_wd = now_kst.weekday()
     kst_t = now_kst.strftime("%H%M")
@@ -21446,6 +21472,92 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None):
 
 
 
+def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None):
+    """Serialize the KOR VWAP state machine across AUTO and manual-KOR routes."""
+    with KOR_VWAP_ENGINE_LOCK:
+        return run_kor_session_vwap_strategy(df_lev, now_kst=now_kst)
+
+
+def kor_session_vwap_thread():
+    """Run KOR VWAP independently while AUTO's main data thread services USA QUANT."""
+    log_to_file(
+        "🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 "
+        "| AUTO + DUAL_MARKET_MONITOR_ENABLED + KOR 정규장 09:00~15:30"
+    )
+    was_active = False
+
+    while True:
+        try:
+            now_kst = _as_kst_datetime()
+            raw_mode = str(
+                LIVE_CONFIG.get("RAW_CURRENT_MODE")
+                or LIVE_CONFIG.get("MarketType")
+                or "AUTO"
+            ).upper().strip()
+            manual_override = str(
+                LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or ""
+            ).upper().strip()
+            dual_enabled = bool(
+                LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)
+            )
+            strategy_enabled = bool(
+                LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)
+            )
+
+            schedule_candidate = should_run_kor_vwap_worker(
+                now_kst,
+                is_kor_trading_day=True,
+                strategy_enabled=strategy_enabled,
+                dual_monitor_enabled=dual_enabled,
+                raw_mode=raw_mode,
+                manual_override=manual_override,
+            )
+            should_run = False
+            if schedule_candidate:
+                kor_open, kor_reason = is_trading_day(mode="KOR")
+                should_run = bool(kor_open)
+                if not kor_open:
+                    log_event_keepalive(
+                        "DUAL_KOR_CALENDAR_CLOSED",
+                        f"🇰🇷 [DUAL KOR ENGINE] 국장 휴장 — {kor_reason}",
+                        interval_sec=1800,
+                    )
+
+            if not should_run or not IS_ENGINE_RUNNING:
+                LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
+                if was_active:
+                    log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
+                    was_active = False
+                time.sleep(5.0)
+                continue
+
+            LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = True
+            if not was_active:
+                msg = (
+                    "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작\n"
+                    f"• KST 세션: {now_kst:%Y-%m-%d 09:00~15:30}\n"
+                    "• USA QUANT는 별도 메인 엔진에서 동시에 감시합니다.\n"
+                    "• 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
+                )
+                log_to_file(msg.replace("\n", " | "))
+                send_telegram_message(msg)
+                was_active = True
+
+            df_lev = fetch_market_dataframe(KOR_LEV, mode="KOR")
+            run_kor_session_vwap_strategy_serialized(
+                df_lev, now_kst=now_kst
+            )
+            time.sleep(10.0)
+
+        except Exception as exc:
+            log_event_keepalive(
+                "DUAL_KOR_ENGINE_ERROR",
+                f"⚠️ [DUAL KOR ENGINE] 전략 스레드 오류 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=60,
+            )
+            time.sleep(10.0)
+
 
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV, OBSERVATION_MODE
@@ -21701,7 +21813,7 @@ def data_thread():
             # and order routing while this independent strategy is enabled; USA is untouched.
             if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
                 try:
-                    run_kor_session_vwap_strategy(df_lev, now_kst=_as_kst_datetime())
+                    run_kor_session_vwap_strategy_serialized(df_lev, now_kst=_as_kst_datetime())
                 except Exception as _kor_vwap_error:
                     log_event_keepalive(
                         "KOR_SESSION_VWAP_ERROR",
@@ -29575,11 +29687,13 @@ if __name__ == "__main__":
         "| SOXL LOOP 신규 사이클/추가 분할매수 임시 중지"
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
+    t_kor_vwap = threading.Thread(target=kor_session_vwap_thread, name="KorVwapThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
     t_soxl_loop = threading.Thread(target=soxl_loop_trading_thread, name="SOXLLoopTrading", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
+    t_kor_vwap.start()
     t_data.start()
     t_stop.start()
     t_tele.start()
@@ -29587,7 +29701,7 @@ if __name__ == "__main__":
     t_soxl_loop.start()
     t_manual_guard.start()
 
-    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
+    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT"
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg)
 
