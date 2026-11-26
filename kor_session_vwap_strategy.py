@@ -1,0 +1,513 @@
+# -*- coding: utf-8 -*-
+"""KOR-only opening-range + VWAP strategy helpers.
+
+This module contains deterministic strategy calculations only. Broker calls,
+position reconciliation, persistence, and order submission remain in server.py.
+All candle inputs must be completed KST 1-minute bars.
+"""
+from datetime import datetime, time as dtime
+
+KOR_200 = "069500"
+KOR_INVERSE = "114800"
+
+
+def _number(value, default=None):
+    try:
+        if value is None:
+            return default
+        text = str(value).replace(",", "").strip()
+        if not text:
+            return default
+        result = float(text)
+        return result if result == result else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _kst_naive(now):
+    if not isinstance(now, datetime):
+        raise TypeError("now must be datetime")
+    return now.replace(tzinfo=None) if now.tzinfo else now
+
+
+def default_state(session_date=""):
+    return {
+        "version": 1, "session_date": str(session_date or ""),
+        "minute_bars": [], "history_gap": False,
+        "morning_used": False, "afternoon_used": False, "position": None,
+        "overnight_position": False, "flow_history": [],
+        "flow_last_poll_ts": 0.0, "flow_status": "NOT_COLLECTED",
+        "daily_range_avg_pct": None, "daily_range_date": "",
+        "report_1030_date": "", "last_signal_key": "",
+        "last_exit_signal_key": "", "morning_signal_notified": False,
+        "afternoon_signal_notified": False, "afternoon_breakdown_key": "",
+        "afternoon_retest_key": "", "afternoon_retest_failed_key": "",
+        "afternoon_last_processed_key": "", "last_save_ts": 0.0,
+        "state_load_error": False,
+    }
+
+
+def reset_for_session(state, session_date):
+    """Reset daily counters while retaining a tracked overnight position for safety exit."""
+    current = dict(state or default_state())
+    new_date = str(session_date or "")
+    if current.get("session_date") == new_date:
+        current.setdefault("minute_bars", [])
+        return current
+    old_position = current.get("position")
+    new_state = default_state(new_date)
+    if isinstance(old_position, dict) and _number(old_position.get("qty"), 0) > 0:
+        new_state["position"] = dict(old_position)
+        new_state["overnight_position"] = True
+    new_state["state_load_error"] = bool(current.get("state_load_error", False))
+    return new_state
+
+
+def _bar_key_and_time(row, current_date):
+    raw_key = str(row.get("bar_key") or row.get("minute_key") or "").strip()
+    digits = "".join(ch for ch in raw_key if ch.isdigit())
+    if len(digits) >= 12:
+        digits = digits[:12]
+        try:
+            dt = datetime.strptime(digits, "%Y%m%d%H%M")
+            return dt.strftime("%Y%m%d%H%M"), dt
+        except ValueError:
+            pass
+    date_text = "".join(ch for ch in str(
+        row.get("stck_bsop_date") or row.get("date") or current_date
+    ) if ch.isdigit())[:8]
+    time_text = "".join(ch for ch in str(
+        row.get("stck_cntg_hour") or row.get("time") or ""
+    ) if ch.isdigit())
+    if not date_text or len(date_text) != 8 or len(time_text) < 3:
+        return None, None
+    # KIS fields may be strings or numeric values; zero-pad lost leading zeros.
+    hhmm = time_text.zfill(4)[:4] if len(time_text) <= 4 else time_text.zfill(6)[:4]
+    try:
+        dt = datetime.strptime(date_text + hhmm, "%Y%m%d%H%M")
+        return dt.strftime("%Y%m%d%H%M"), dt
+    except ValueError:
+        return None, None
+
+
+def update_minute_bars(state, rows, now):
+    """Merge KIS rows into a unique, same-session, completed 1-minute bar buffer."""
+    state = state if isinstance(state, dict) else default_state()
+    now_naive = _kst_naive(now)
+    today_key = now_naive.strftime("%Y%m%d")
+    current_minute = now_naive.replace(second=0, microsecond=0)
+    existing = {}
+    for bar in state.get("minute_bars") or []:
+        if isinstance(bar, dict) and str(bar.get("bar_key") or "").startswith(today_key):
+            existing[str(bar.get("bar_key"))] = bar
+    if hasattr(rows, "to_dict"):
+        try:
+            rows = rows.to_dict("records")
+        except Exception:
+            rows = []
+    if not isinstance(rows, (list, tuple)):
+        rows = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        key, dt = _bar_key_and_time(row, today_key)
+        if not key or dt is None or dt.strftime("%Y%m%d") != today_key:
+            continue
+        # Never use the still-forming minute.
+        if dt >= current_minute or dt.time() < dtime(9, 0) or dt.time() >= dtime(15, 30):
+            continue
+        close = _number(row.get("stck_prpr", row.get("close")))
+        if close is None or close <= 0:
+            continue
+        open_price = _number(row.get("stck_oprc", row.get("open")), close)
+        high = _number(row.get("stck_hgpr", row.get("high")), max(open_price, close))
+        low = _number(row.get("stck_lwpr", row.get("low")), min(open_price, close))
+        volume = _number(row.get("cntg_vol", row.get("volume")), 0.0)
+        existing[key] = {
+            "bar_key": key, "open": float(open_price),
+            "high": float(max(high, open_price, close)),
+            "low": float(min(low, open_price, close)),
+            "close": float(close), "volume": float(max(0.0, volume or 0.0)),
+        }
+    merged = [existing[key] for key in sorted(existing)]
+    state["minute_bars"] = merged[-450:]
+    opening_bars = [
+        bar for bar in merged if "0900" <= str(bar.get("bar_key", ""))[8:12] < "0910"
+    ]
+    if now_naive.time() >= dtime(9, 15) and len(opening_bars) < 8:
+        state["history_gap"] = True
+    return state
+
+
+def _bar_datetime(bar):
+    try:
+        return datetime.strptime(str(bar.get("bar_key") or ""), "%Y%m%d%H%M")
+    except (TypeError, ValueError):
+        return None
+
+
+def _vwap_for_bars(bars):
+    pv = 0.0
+    total_volume = 0.0
+    for bar in bars:
+        high = _number(bar.get("high"), 0.0) or 0.0
+        low = _number(bar.get("low"), 0.0) or 0.0
+        close = _number(bar.get("close"), 0.0) or 0.0
+        volume = _number(bar.get("volume"), 0.0) or 0.0
+        if close <= 0 or volume <= 0:
+            continue
+        pv += ((high + low + close) / 3.0) * volume
+        total_volume += volume
+    return pv / total_volume if total_volume > 0 else None
+
+
+def market_snapshot(state, now):
+    now_naive = _kst_naive(now)
+    today_key = now_naive.strftime("%Y%m%d")
+    bars = [
+        bar for bar in (state.get("minute_bars") or [])
+        if isinstance(bar, dict) and str(bar.get("bar_key") or "").startswith(today_key)
+    ]
+    bars.sort(key=lambda item: str(item.get("bar_key") or ""))
+    opening_bars = [
+        bar for bar in bars if "0900" <= str(bar.get("bar_key", ""))[8:12] < "0910"
+    ]
+    regular_bars = [
+        bar for bar in bars if "0900" <= str(bar.get("bar_key", ""))[8:12] < "1530"
+    ]
+    vwap = _vwap_for_bars(regular_bars)
+    last = regular_bars[-1] if regular_bars else None
+    previous = regular_bars[-2] if len(regular_bars) >= 2 else None
+    or_high = max((_number(bar.get("high"), 0.0) or 0.0) for bar in opening_bars) if opening_bars else None
+    or_low = min((_number(bar.get("low"), 0.0) or 0.0) for bar in opening_bars) if opening_bars else None
+    opening_ready = len(opening_bars) >= 8 and or_high is not None and or_low is not None and or_low > 0
+    last_dt = _bar_datetime(last) if last else None
+    age_sec = (now_naive - last_dt).total_seconds() if last_dt else None
+    ready = bool(
+        opening_ready and vwap is not None and vwap > 0 and last
+        and age_sec is not None and age_sec <= 150.0
+        and not bool(state.get("history_gap", False))
+    )
+    return {
+        "ready": ready, "history_gap": bool(state.get("history_gap", False)),
+        "bars": regular_bars, "opening_bars": opening_bars,
+        "opening_ready": opening_ready, "opening_range_high": or_high,
+        "opening_range_low": or_low,
+        "opening_range_pct": ((or_high - or_low) / or_low * 100.0) if opening_ready else None,
+        "vwap": vwap, "last": last, "previous": previous,
+        "last_close": _number(last.get("close")) if last else None,
+        "last_high": _number(last.get("high")) if last else None,
+        "last_low": _number(last.get("low")) if last else None,
+        "last_bar_key": str(last.get("bar_key") or "") if last else "",
+        "last_bar_age_sec": age_sec, "bar_count": len(regular_bars),
+        "opening_bar_count": len(opening_bars),
+    }
+
+
+def _flow_age(flow, now_ts):
+    try:
+        return max(0.0, float(now_ts) - float(flow.get("timestamp") or 0.0))
+    except (TypeError, ValueError):
+        return 1e12
+
+
+def flow_confirms_morning_long(flow, now_ts, max_age_sec=420.0):
+    if not isinstance(flow, dict) or _flow_age(flow, now_ts) > max_age_sec:
+        return False
+    futures = _number(flow.get("futures_foreign_net_qty"))
+    spot_foreign = _number(flow.get("spot_foreign_net_qty"))
+    program = _number(flow.get("program_net_buy_amt"))
+    foreign_futures_buy = futures is not None and futures > 0
+    spot_or_program_buy = (
+        (bool(flow.get("spot_ok")) and spot_foreign is not None and spot_foreign > 0)
+        or (bool(flow.get("program_ok")) and program is not None and program > 0)
+    )
+    return bool(flow.get("futures_ok") and foreign_futures_buy and spot_or_program_buy)
+
+
+def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
+                           min_daily_range_pct=0.60, flow_max_age_sec=420.0):
+    now_naive = _kst_naive(now)
+    if not (dtime(9, 10) <= now_naive.time() < dtime(11, 0)):
+        return None
+    if state.get("morning_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
+        return None
+    avg_range = _number(avg_daily_range_pct)
+    if avg_range is None or avg_range < float(min_daily_range_pct):
+        return None
+    if not flow_confirms_morning_long(flow, now.timestamp(), flow_max_age_sec):
+        return None
+    last = market.get("last")
+    previous = market.get("previous")
+    or_high = _number(market.get("opening_range_high"))
+    vwap = _number(market.get("vwap"))
+    close = _number(last.get("close")) if isinstance(last, dict) else None
+    prev_close = _number(previous.get("close")) if isinstance(previous, dict) else None
+    if None in (or_high, vwap, close, prev_close) or or_high <= 0 or vwap <= 0:
+        return None
+    # Two completed one-minute closes must hold above both OR_High and VWAP.
+    if close <= or_high or prev_close <= or_high or close <= vwap:
+        return None
+    key = str(market.get("last_bar_key") or "")
+    if not key or key == str(state.get("last_signal_key") or ""):
+        return None
+    return {
+        "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
+        "direction": "BULLISH", "bar_key": key,
+        "reason": (
+            f"OR_High 돌파·2개 완료봉 유지 + VWAP 상단 + "
+            f"외국인 선물 순매수 및 현물/프로그램 매수 확인 "
+            f"| 5일 평균 일중범위={avg_range:.2f}%"
+        ),
+    }
+
+
+def _update_afternoon_retest_state(state, market, tolerance_pct=0.08):
+    bars = market.get("bars") or []
+    if len(bars) < 3:
+        return
+    tolerance = max(0.0, float(tolerance_pct)) / 100.0
+    last_processed = str(state.get("afternoon_last_processed_key") or "")
+    for index, bar in enumerate(bars):
+        key = str(bar.get("bar_key") or "")
+        if not key or key <= last_processed:
+            continue
+        dt = _bar_datetime(bar)
+        if dt is None or not (dtime(11, 0) <= dt.time() < dtime(14, 40)):
+            state["afternoon_last_processed_key"] = key
+            continue
+        previous = bars[index - 1] if index > 0 else None
+        if not isinstance(previous, dict):
+            state["afternoon_last_processed_key"] = key
+            continue
+        vwap = _vwap_for_bars(bars[:index + 1])
+        prev_vwap = _vwap_for_bars(bars[:index]) if index > 0 else None
+        close = _number(bar.get("close"))
+        prev_close = _number(previous.get("close"))
+        high = _number(bar.get("high"))
+        if None in (vwap, prev_vwap, close, prev_close, high) or vwap <= 0:
+            state["afternoon_last_processed_key"] = key
+            continue
+        if close >= vwap:
+            state["afternoon_breakdown_key"] = ""
+            state["afternoon_retest_key"] = ""
+            state["afternoon_retest_failed_key"] = ""
+        elif prev_close >= prev_vwap and close < vwap:
+            state["afternoon_breakdown_key"] = key
+            state["afternoon_retest_key"] = ""
+            state["afternoon_retest_failed_key"] = ""
+        elif state.get("afternoon_breakdown_key"):
+            if not state.get("afternoon_retest_key"):
+                if high >= vwap * (1.0 - tolerance):
+                    state["afternoon_retest_key"] = key
+            elif key > str(state.get("afternoon_retest_key")):
+                if close < vwap and close < prev_close:
+                    state["afternoon_retest_failed_key"] = key
+        state["afternoon_last_processed_key"] = key
+
+
+def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
+                             min_daily_range_pct=0.60, retest_tolerance_pct=0.08):
+    now_naive = _kst_naive(now)
+    _update_afternoon_retest_state(state, market, retest_tolerance_pct)
+    if not (dtime(11, 30) <= now_naive.time() < dtime(14, 40)):
+        return None
+    if state.get("afternoon_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
+        return None
+    avg_range = _number(avg_daily_range_pct)
+    if avg_range is None or avg_range < float(min_daily_range_pct):
+        return None
+    failed_key = str(state.get("afternoon_retest_failed_key") or "")
+    if not failed_key or failed_key == str(state.get("last_signal_key") or ""):
+        return None
+    last_key = str(market.get("last_bar_key") or "")
+    if not last_key or last_key < failed_key:
+        return None
+    return {
+        "action": "BUY", "ticker": KOR_INVERSE, "phase": "AFTERNOON_INVERSE",
+        "direction": "BEARISH", "bar_key": failed_key,
+        "reason": (
+            "KODEX200 VWAP 하향 이탈 후 VWAP 재시험 실패, "
+            f"하락 완료봉 확인 | 5일 평균 일중범위={avg_range:.2f}%"
+        ),
+    }
+
+
+def evaluate_exit(position, market, current_price, now,
+                  stop_loss_pct=0.40, take_profit_pct=0.65):
+    if not isinstance(position, dict):
+        return None
+    ticker = str(position.get("ticker") or "").strip()
+    entry = _number(position.get("entry_price"))
+    price = _number(current_price)
+    if ticker not in (KOR_200, KOR_INVERSE) or entry is None or entry <= 0 or price is None or price <= 0:
+        return None
+    now_naive = _kst_naive(now)
+    phase = str(position.get("phase") or "")
+    ret_pct = (price / entry - 1.0) * 100.0
+    if now_naive.time() >= dtime(15, 15):
+        return {"reason": "EOD_15_15", "return_pct": ret_pct}
+    if phase == "MORNING_LONG" and now_naive.time() >= dtime(11, 15):
+        return {"reason": "MORNING_TIME_EXIT_11_15", "return_pct": ret_pct}
+    if ret_pct <= -abs(float(stop_loss_pct)):
+        return {"reason": "HARD_STOP", "return_pct": ret_pct}
+    if ret_pct >= abs(float(take_profit_pct)):
+        return {"reason": "TAKE_PROFIT", "return_pct": ret_pct}
+    vwap = _number(market.get("vwap"))
+    index_close = _number(market.get("last_close"))
+    if vwap is not None and index_close is not None:
+        if ticker == KOR_200 and index_close < vwap:
+            return {"reason": "VWAP_LOSS", "return_pct": ret_pct}
+        if ticker == KOR_INVERSE and index_close > vwap:
+            return {"reason": "VWAP_RECLAIM", "return_pct": ret_pct}
+    return None
+
+
+def analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
+    clean = []
+    for item in points or []:
+        if not isinstance(item, dict):
+            continue
+        ts = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if ts is not None and close is not None and close > 0:
+            clean.append((ts, close))
+    clean.sort(key=lambda item: item[0])
+    if not clean:
+        return {"status": "DATA_WAIT", "down_stable": False, "up_stable": False, "last": None}
+    latest_ts, latest = clean[-1]
+    age = max(0.0, float(now_ts) - latest_ts)
+    recent_15 = [item for item in clean if latest_ts - item[0] <= 15 * 60]
+    recent_5 = [item for item in clean if latest_ts - item[0] <= 5 * 60]
+    if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3:
+        return {
+            "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
+            "last": latest, "age_sec": age, "sample_count_15m": len(recent_15),
+        }
+    first = recent_15[0][1]
+    change_15 = (latest / first - 1.0) * 100.0
+    last_5_values = [item[1] for item in recent_5]
+    last_5_range = (max(last_5_values) / min(last_5_values) - 1.0) * 100.0
+    stable = last_5_range <= 0.08
+    return {
+        "status": "READY",
+        "down_stable": bool(change_15 <= -0.02 and stable),
+        "up_stable": bool(change_15 >= 0.02 and stable),
+        "last": latest, "age_sec": age,
+        "change_15m_pct": change_15, "range_5m_pct": last_5_range,
+        "stable_5m": stable, "sample_count_15m": len(recent_15),
+    }
+
+
+def score_1030_recommendation(market, current_flow, previous_flow, fx):
+    """Explainable 10:30 side recommendation; never guesses when evidence is missing."""
+    bull = 0
+    bear = 0
+    reasons = []
+    actors = []
+    if isinstance(current_flow, dict):
+        futures = _number(current_flow.get("futures_foreign_net_qty"))
+        spot_foreign = _number(current_flow.get("spot_foreign_net_qty"))
+        spot_inst = _number(current_flow.get("spot_institution_net_qty"))
+        futures_institution = _number(current_flow.get("futures_institution_net_qty"))
+        futures_individual = _number(current_flow.get("futures_individual_net_qty"))
+        program = _number(current_flow.get("program_net_buy_amt"))
+        prev_futures = _number((previous_flow or {}).get("futures_foreign_net_qty")) if isinstance(previous_flow, dict) else None
+        if futures is not None:
+            if prev_futures is not None and prev_futures < 0 <= futures:
+                bull += 2
+                reasons.append("외국인 코스피200 선물 순매도→순매수 전환")
+                actors.append("외국인 선물 매수 전환")
+            elif futures > 0:
+                bull += 1
+                reasons.append("외국인 코스피200 선물 순매수")
+                actors.append("외국인 선물 순매수")
+            elif futures < 0:
+                bear += 2
+                reasons.append("외국인 코스피200 선물 순매도")
+                actors.append("외국인 선물 순매도")
+        if futures_institution is not None:
+            if futures_institution > 0:
+                bull += 1
+                reasons.append("코스피200 선물 기관 순매수")
+                actors.append("기관 선물 순매수")
+            elif futures_institution < 0:
+                bear += 1
+                reasons.append("코스피200 선물 기관 순매도")
+                actors.append("기관 선물 순매도")
+        if futures_individual is not None:
+            actors.append(
+                "개인 선물 순매수" if futures_individual > 0
+                else "개인 선물 순매도" if futures_individual < 0
+                else "개인 선물 중립"
+            )
+        if spot_foreign is not None:
+            if spot_foreign > 0:
+                bull += 1
+                reasons.append("코스피 현물 외국인 순매수")
+                actors.append("현물 외국인 매수")
+            elif spot_foreign < 0:
+                bear += 1
+                reasons.append("코스피 현물 외국인 순매도")
+                actors.append("현물 외국인 매도")
+        if spot_inst is not None:
+            if spot_inst > 0:
+                bull += 1
+                reasons.append("코스피 현물 기관 순매수")
+                actors.append("기관 현물 매수")
+            elif spot_inst < 0:
+                bear += 1
+                reasons.append("코스피 현물 기관 순매도")
+                actors.append("기관 현물 매도")
+        if program is not None:
+            if program > 0:
+                bull += 1
+                reasons.append("프로그램 순매수")
+                actors.append("프로그램 순매수")
+            elif program < 0:
+                bear += 1
+                reasons.append("프로그램 순매도")
+                actors.append("프로그램 순매도")
+    if isinstance(fx, dict) and fx.get("status") == "READY":
+        if fx.get("down_stable"):
+            bull += 1
+            reasons.append("원·달러 15분 하락 및 최근 5분 안정")
+        elif fx.get("up_stable"):
+            bear += 1
+            reasons.append("원·달러 15분 상승 및 최근 5분 안정")
+    if isinstance(market, dict) and market.get("ready"):
+        close = _number(market.get("last_close"))
+        vwap = _number(market.get("vwap"))
+        or_high = _number(market.get("opening_range_high"))
+        if close is not None and vwap is not None:
+            if close > vwap:
+                bull += 1
+                reasons.append("KODEX200 VWAP 상단")
+            elif close < vwap:
+                bear += 1
+                reasons.append("KODEX200 VWAP 하단")
+        if close is not None and or_high is not None:
+            if close > or_high:
+                bull += 1
+                reasons.append("시초 OR 고가 상단")
+            else:
+                bear += 1
+    if bull >= 4 and bull - bear >= 2:
+        direction, conclusion = "KODEX200", "KODEX 200 매수 우위"
+    elif bear >= 4 and bear - bull >= 2:
+        direction, conclusion = "KODEX_INVERSE", "KODEX 인버스 매수 우위"
+    else:
+        direction, conclusion = "WAIT", "관망 — 수급과 가격 방향이 충분히 일치하지 않음"
+    fx_actor_note = (
+        "원·달러 하락은 확인됐지만 실제 달러 매도 주체는 이 자료만으로 특정할 수 없음"
+        if isinstance(fx, dict) and fx.get("down_stable")
+        else "환율 매도 주체: 확인 불가"
+    )
+    if not reasons:
+        reasons.append("유효한 수급·VWAP·환율 자료 부족")
+    return {
+        "direction": direction, "conclusion": conclusion,
+        "bull_score": bull, "bear_score": bear, "actors": actors,
+        "reasons": reasons, "fx_actor_note": fx_actor_note,
+        "confidence": min(95, 50 + abs(bull - bear) * 8) if direction != "WAIT" else 0,
+    }

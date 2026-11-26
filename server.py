@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.26.12
+# 11.26.13: Add a dedicated KOR opening-range/VWAP strategy for KODEX 200 and KODEX Inverse; keep USA logic separate.
 # 11.26.12: Correct startup trading-policy notice to match AUTO-off default and general-auto availability.
 # 11.26.11: Let bare /b select the manual BUY side from the current confirmed market direction.
 # 11.26.10: Fetch SOXL DCA FRED series in parallel and use a freshness-limited persistent cache on timeouts.
@@ -546,7 +547,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.12"
+VERSION = "11.26.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -677,6 +678,19 @@ from usa_market_time import (
 )
 from strategy_liquidation import strategy_sell_retry_prices
 from soxl_accumulation_watcher import SOXLAccumulationWatcher, format_soxl_accumulation_alert
+from kor_session_vwap_strategy import (
+    KOR_200 as KOR_VWAP_LEV,
+    KOR_INVERSE as KOR_VWAP_INV,
+    default_state as kor_vwap_default_state,
+    reset_for_session as kor_vwap_reset_for_session,
+    update_minute_bars as kor_vwap_update_minute_bars,
+    market_snapshot as kor_vwap_market_snapshot,
+    evaluate_morning_entry as kor_vwap_evaluate_morning_entry,
+    evaluate_afternoon_entry as kor_vwap_evaluate_afternoon_entry,
+    evaluate_exit as kor_vwap_evaluate_exit,
+    analyze_usdkrw_series as kor_vwap_analyze_usdkrw_series,
+    score_1030_recommendation as kor_vwap_score_1030_recommendation,
+)
 from soxl_loop_manager import (
     apply_buy_fill as soxl_loop_apply_buy_fill,
     apply_sell_fill as soxl_loop_apply_sell_fill,
@@ -732,6 +746,10 @@ OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journa
 SOXL_LOOP_STATE_PATH = os.path.join(SYS_DIR, "soxl_loop_state.json")
 SOXL_LOOP_STATE_LOCK = threading.RLock()
 SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
+KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
+KOR_VWAP_STATE = None
+KOR_VWAP_STATE_LOCK = threading.RLock()
+KOR_VWAP_DAILY_RANGE_CACHE = {}
 SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
@@ -873,6 +891,17 @@ LIVE_CONFIG = {
     "RESERVE_CASH_USD": 10.0,
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
+    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
+    "KOR_SESSION_VWAP_ENABLED": True,
+    "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
+    "KOR_VWAP_STOP_LOSS_PCT": 0.40,
+    "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
+    "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
+    "KOR_VWAP_FLOW_POLL_SEC": 180.0,
+    "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
+    "KOR_VWAP_FX_POLL_SEC": 60.0,
+    "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     # 11.25.11: LOOP percentages are calculated from whole-account equity, not cash alone.
     "SOXL_LOOP_ENABLED": False,
     "SOXL_LOOP_PAPER_MODE": True,
@@ -20411,6 +20440,1013 @@ def _latest_completed_1m_bar_cache_key(df: pd.DataFrame, mode: str) -> str:
     return ""
 
 
+
+# ==============================================================================
+# 11.26.13: KOR-only opening-range / VWAP strategy
+# ==============================================================================
+def _kor_vwap_state_load():
+    global KOR_VWAP_STATE
+    with KOR_VWAP_STATE_LOCK:
+        if isinstance(KOR_VWAP_STATE, dict):
+            return KOR_VWAP_STATE
+        try:
+            if os.path.exists(KOR_VWAP_STATE_PATH):
+                with open(KOR_VWAP_STATE_PATH, "r", encoding="utf-8") as handle:
+                    loaded = json.load(handle)
+                if not isinstance(loaded, dict):
+                    raise ValueError("state root is not an object")
+                state = kor_vwap_default_state()
+                state.update(loaded)
+                for key in ("minute_bars", "flow_history", "fx_points"):
+                    if not isinstance(state.get(key), list):
+                        state[key] = []
+                KOR_VWAP_STATE = state
+            else:
+                KOR_VWAP_STATE = kor_vwap_default_state()
+        except Exception as exc:
+            KOR_VWAP_STATE = kor_vwap_default_state()
+            KOR_VWAP_STATE["state_load_error"] = True
+            log_to_file(
+                f"⚠️ [KOR VWAP STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
+                f"| {type(exc).__name__}: {exc}"
+            )
+        return KOR_VWAP_STATE
+
+
+def _kor_vwap_state_save(force=False):
+    state = _kor_vwap_state_load()
+    now_ts = time.time()
+    if not force and now_ts - float(state.get("last_save_ts", 0) or 0) < 20.0:
+        return True
+    try:
+        os.makedirs(os.path.dirname(KOR_VWAP_STATE_PATH), exist_ok=True)
+        state["last_save_ts"] = now_ts
+        temp_path = KOR_VWAP_STATE_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(state, handle, ensure_ascii=False, indent=2, default=str)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, KOR_VWAP_STATE_PATH)
+        return True
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [KOR VWAP STATE] 상태 저장 실패 "
+            f"| {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
+def _kor_vwap_fetch_investor_row(market_code, sector_code):
+    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market"
+    headers = build_headers("FHPTJ04030000")
+    if not headers:
+        return None
+    params = {
+        "FID_INPUT_ISCD": str(market_code),
+        "FID_INPUT_ISCD_2": str(sector_code),
+    }
+    response = kis_request(
+        "GET", url, headers=headers, params=params, timeout=6
+    ).json()
+    if str(response.get("rt_cd") or "") != "0":
+        raise ValueError(
+            f"investor time API {market_code}/{sector_code}: "
+            f"{response.get('msg_cd')} {response.get('msg1')}"
+        )
+    output = response.get("output") or []
+    if isinstance(output, dict):
+        return output if output else None
+    if isinstance(output, list):
+        for row in output:
+            if isinstance(row, dict) and row:
+                return row
+    return None
+
+
+def _kor_vwap_fetch_program_flow():
+    """Return only an explicit total row; do not sum investor rows or infer a total."""
+    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/investor-program-trade-today"
+    headers = build_headers("HHPPG046600C1")
+    if not headers:
+        return None
+    response = kis_request(
+        "GET", url, headers=headers,
+        params={"MRKT_DIV_CLS_CODE": "1"}, timeout=6
+    ).json()
+    if str(response.get("rt_cd") or "") != "0":
+        raise ValueError(
+            f"program flow API: {response.get('msg_cd')} {response.get('msg1')}"
+        )
+    rows = response.get("output1") or []
+    if isinstance(rows, dict):
+        rows = [rows]
+    if not isinstance(rows, list) or not rows:
+        return None
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("invr_cls_code") or "").strip().upper()
+        name = str(row.get("invr_cls_name") or "").strip()
+        if "전체" in name or code in ("0", "00", "0000", "ALL", "TOTAL"):
+            value = _safe_float(row.get("all_ntby_amt"), None)
+            if value is not None:
+                return float(value)
+    if len(rows) == 1 and isinstance(rows[0], dict):
+        value = _safe_float(rows[0].get("all_ntby_amt"), None)
+        return float(value) if value is not None else None
+    return None
+
+
+def _kor_vwap_collect_flow(force=False):
+    state = _kor_vwap_state_load()
+    now_ts = time.time()
+    interval = max(
+        60.0,
+        _safe_float(LIVE_CONFIG.get("KOR_VWAP_FLOW_POLL_SEC"), 180.0),
+    )
+    last_poll = float(state.get("flow_last_poll_ts", 0.0) or 0.0)
+    history = state.get("flow_history") or []
+    if not force and now_ts - last_poll < interval:
+        return history[-1] if history else None
+
+    state["flow_last_poll_ts"] = now_ts
+    if "openapivts" in str(CONFIG.get("URL_BASE") or "").lower():
+        state["flow_status"] = "MOCK_UNSUPPORTED"
+        log_event_keepalive(
+            "KOR_VWAP_FLOW_MOCK_UNSUPPORTED",
+            "⚠️ [KOR VWAP FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
+            "| 실전 API 수급 확인 전까지 신규 진입 근거로 사용하지 않음",
+            interval_sec=600,
+        )
+        return None
+
+    futures_row = None
+    spot_row = None
+    program_amount = None
+    errors = []
+    try:
+        # K2I/F001 = KOSPI200 futures; KSP/0001 = KOSPI composite spot market.
+        futures_row = _kor_vwap_fetch_investor_row("K2I", "F001")
+    except Exception as exc:
+        errors.append(f"선물:{type(exc).__name__}")
+    try:
+        spot_row = _kor_vwap_fetch_investor_row("KSP", "0001")
+    except Exception as exc:
+        errors.append(f"현물:{type(exc).__name__}")
+    try:
+        program_amount = _kor_vwap_fetch_program_flow()
+    except Exception as exc:
+        errors.append(f"프로그램:{type(exc).__name__}")
+
+    def _field(row, key):
+        if not isinstance(row, dict):
+            return None
+        return _safe_float(row.get(key), None)
+
+    futures_foreign = _field(futures_row, "frgn_ntby_qty")
+    spot_foreign = _field(spot_row, "frgn_ntby_qty")
+    sample = {
+        "timestamp": now_ts,
+        "futures_foreign_net_qty": futures_foreign,
+        "futures_foreign_net_amount": _field(futures_row, "frgn_ntby_tr_pbmn"),
+        "futures_institution_net_qty": _field(futures_row, "orgn_ntby_qty"),
+        "futures_individual_net_qty": _field(futures_row, "prsn_ntby_qty"),
+        "spot_foreign_net_qty": spot_foreign,
+        "spot_institution_net_qty": _field(spot_row, "orgn_ntby_qty"),
+        "spot_individual_net_qty": _field(spot_row, "prsn_ntby_qty"),
+        "program_net_buy_amt": program_amount,
+        "futures_ok": futures_foreign is not None,
+        "spot_ok": spot_foreign is not None,
+        "program_ok": program_amount is not None,
+        "errors": errors,
+    }
+    if sample["futures_ok"] or sample["spot_ok"] or sample["program_ok"]:
+        history = state.get("flow_history")
+        if not isinstance(history, list):
+            history = []
+        history.append(sample)
+        state["flow_history"] = history[-120:]
+        state["flow_status"] = (
+            "READY" if sample["futures_ok"] and sample["spot_ok"] else "PARTIAL"
+        )
+        log_to_file(
+            "📡 [KOR VWAP FLOW] 수급 표본 저장 "
+            f"| futures_foreign={sample['futures_foreign_net_qty']} "
+            f"| futures_institution={sample['futures_institution_net_qty']} "
+            f"| spot_foreign={sample['spot_foreign_net_qty']} "
+            f"| spot_institution={sample['spot_institution_net_qty']} "
+            f"| program={sample['program_net_buy_amt']} "
+            f"| errors={','.join(errors) or '-'}"
+        )
+        _kor_vwap_state_save(force=True)
+        return sample
+
+    state["flow_status"] = "DATA_UNAVAILABLE"
+    log_event_keepalive(
+        "KOR_VWAP_FLOW_UNAVAILABLE",
+        "⚠️ [KOR VWAP FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
+        f"| errors={','.join(errors) or '빈 응답'} | 수급 기반 신규진입 보류",
+        interval_sec=180,
+    )
+    return None
+
+
+def _kor_vwap_fetch_usdkrw_state(force=False):
+    """Yahoo KRW=X intraday points are context only; stale/missing quotes fail closed."""
+    state = _kor_vwap_state_load()
+    now_ts = time.time()
+    interval = max(
+        30.0,
+        _safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_POLL_SEC"), 60.0),
+    )
+    last_poll = float(state.get("fx_last_poll_ts", 0.0) or 0.0)
+    points = state.get("fx_points") or []
+    if not force and points and now_ts - last_poll < interval:
+        return kor_vwap_analyze_usdkrw_series(
+            points,
+            now_ts=now_ts,
+            max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
+        )
+    state["fx_last_poll_ts"] = now_ts
+    try:
+        response = requests.get(
+            "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X",
+            params={"range": "1d", "interval": "1m"},
+            headers={"User-Agent": "Mozilla/5.0 Snowball/11.26.13"},
+            timeout=(4, 8),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        result = ((payload.get("chart") or {}).get("result") or [None])[0]
+        if not isinstance(result, dict):
+            raise ValueError("Yahoo FX chart result missing")
+        timestamps = result.get("timestamp") or []
+        quote_rows = (((result.get("indicators") or {}).get("quote") or [{}])[0] or {})
+        closes = quote_rows.get("close") or []
+        new_points = []
+        for timestamp, close in zip(timestamps, closes):
+            value = _safe_float(close, None)
+            if value is not None and value > 0:
+                new_points.append({"timestamp": float(timestamp), "close": float(value)})
+        if not new_points:
+            raise ValueError("Yahoo FX chart returned no valid close points")
+        state["fx_points"] = new_points[-180:]
+        fx = kor_vwap_analyze_usdkrw_series(
+            state["fx_points"],
+            now_ts=now_ts,
+            max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
+        )
+        _kor_vwap_state_save(force=True)
+        return fx
+    except Exception as exc:
+        log_event_keepalive(
+            "KOR_VWAP_FX_ERROR",
+            f"⚠️ [KOR VWAP FX] USD/KRW 1분 데이터 조회 실패 "
+            f"| {type(exc).__name__}: {exc} | 환율 점수 미반영",
+            interval_sec=300,
+        )
+        return {
+            "status": "DATA_WAIT", "down_stable": False, "up_stable": False,
+            "last": None, "reason": type(exc).__name__,
+        }
+
+
+def _kor_vwap_fetch_daily_range_avg(session_date):
+    cache = KOR_VWAP_DAILY_RANGE_CACHE.get(str(session_date))
+    if isinstance(cache, dict) and cache.get("value") is not None:
+        return float(cache["value"])
+    try:
+        url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-daily-price"
+        headers = build_headers("FHKST01010400")
+        if not headers:
+            return None
+        params = {
+            "FID_COND_MRKT_DIV_CODE": "J",
+            "FID_INPUT_ISCD": KOR_LEV,
+            "FID_PERIOD_DIV_CODE": "D",
+            "FID_ORG_ADJ_PRC": "0",
+        }
+        response = kis_request(
+            "GET", url, headers=headers, params=params, timeout=6
+        ).json()
+        if str(response.get("rt_cd") or "") != "0":
+            raise ValueError(f"{response.get('msg_cd')} {response.get('msg1')}")
+        rows = response.get("output") or []
+        if isinstance(rows, dict):
+            rows = [rows]
+        today_key = str(session_date).replace("-", "")
+        valid = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            date_key = str(row.get("stck_bsop_date") or "").strip()
+            if not date_key or date_key >= today_key:
+                continue
+            high = _safe_float(row.get("stck_hgpr"), 0.0)
+            low = _safe_float(row.get("stck_lwpr"), 0.0)
+            close = _safe_float(row.get("stck_clpr") or row.get("stck_prpr"), 0.0)
+            if high > low > 0 and close > 0:
+                valid.append((date_key, (high - low) / close * 100.0))
+        valid.sort(key=lambda item: item[0], reverse=True)
+        selected = [value for _, value in valid[:5]]
+        if len(selected) < 5:
+            raise ValueError(f"최근 완료 일봉 부족 ({len(selected)}/5)")
+        average = sum(selected) / len(selected)
+        KOR_VWAP_DAILY_RANGE_CACHE[str(session_date)] = {
+            "value": average, "timestamp": time.time()
+        }
+        return average
+    except Exception as exc:
+        log_event_keepalive(
+            "KOR_VWAP_DAILY_RANGE_UNAVAILABLE",
+            f"⚠️ [KOR VWAP ATR] 최근 5일 평균 일중범위 조회 실패 "
+            f"| {type(exc).__name__}: {exc} | 신규진입 보류",
+            interval_sec=300,
+        )
+        return None
+
+
+def _kor_vwap_send(message):
+    text = str(message or "").strip()
+    if not text:
+        return False
+    log_to_file(text.replace("\n", " | "))
+    try:
+        return bool(send_telegram_message(text, apply_direction_light=False))
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [KOR VWAP TELEGRAM] 전송 실패 "
+            f"| {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
+def _kor_vwap_10_30_report(now, market):
+    state = _kor_vwap_state_load()
+    session_date = now.strftime("%Y-%m-%d")
+    previous_flow = None
+    history_before = list(state.get("flow_history") or [])
+    cutoff_ts = now.replace(hour=10, minute=30, second=0, microsecond=0).timestamp()
+    before_samples = [
+        item for item in history_before
+        if isinstance(item, dict)
+        and _safe_float(item.get("timestamp"), cutoff_ts) < cutoff_ts
+    ]
+    if before_samples:
+        previous_flow = before_samples[-1]
+
+    _kor_vwap_collect_flow(force=True)
+    history = list(state.get("flow_history") or [])
+    current_flow = history[-1] if history else None
+    if previous_flow is None and len(history) >= 2:
+        previous_flow = history[-2]
+
+    fx = _kor_vwap_fetch_usdkrw_state(force=True)
+    result = kor_vwap_score_1030_recommendation(
+        market, current_flow, previous_flow, fx
+    )
+    try:
+        sample_age = (
+            time.time() - float(current_flow.get("timestamp") or 0.0)
+            if isinstance(current_flow, dict) else 1e12
+        )
+        previous_ts = (
+            float(previous_flow.get("timestamp") or 0.0)
+            if isinstance(previous_flow, dict) else 0.0
+        )
+    except (TypeError, ValueError):
+        sample_age, previous_ts = 1e12, 0.0
+    current_ts = (
+        _safe_float(current_flow.get("timestamp"), 0.0)
+        if isinstance(current_flow, dict) else 0.0
+    )
+    flow_fresh = bool(
+        isinstance(current_flow, dict)
+        and current_ts >= cutoff_ts
+        and sample_age <= 240.0
+        and current_flow.get("futures_ok")
+        and current_flow.get("spot_ok")
+    )
+    previous_ready = bool(previous_ts > 0 and previous_ts < cutoff_ts)
+    if (
+        not market.get("ready")
+        or not flow_fresh
+        or not previous_ready
+        or fx.get("status") != "READY"
+    ):
+        result["direction"] = "WAIT"
+        result["conclusion"] = (
+            "관망 — 10:30 이전 비교 수급 또는 최신 현물·선물·환율·가격 데이터 미확인"
+        )
+        result["confidence"] = 0
+        result["reasons"] = list(result.get("reasons") or []) + [
+            "핵심 데이터 신선도 또는 10:30 이전 비교 표본 부족"
+        ]
+
+    direction = result.get("direction")
+    target = (
+        "KODEX 200 (069500)" if direction == "KODEX200"
+        else "KODEX 인버스 (114800)" if direction == "KODEX_INVERSE"
+        else "관망"
+    )
+
+    def _net_text(flow, field, unit=""):
+        if not isinstance(flow, dict):
+            return "확인 불가"
+        value = _safe_float(flow.get(field), None)
+        if value is None:
+            return "확인 불가"
+        return f"{value:+,.0f}{unit}"
+
+    futures_foreign_text = _net_text(current_flow, "futures_foreign_net_qty", " 계약")
+    futures_inst_text = _net_text(current_flow, "futures_institution_net_qty", " 계약")
+    futures_individual_text = _net_text(current_flow, "futures_individual_net_qty", " 계약")
+    spot_foreign_text = _net_text(current_flow, "spot_foreign_net_qty", "주")
+    spot_inst_text = _net_text(current_flow, "spot_institution_net_qty", "주")
+    spot_individual_text = _net_text(current_flow, "spot_individual_net_qty", "주")
+    program_text = (
+        f"{_safe_float(current_flow.get('program_net_buy_amt'), 0):+,.0f} (API 원본 단위)"
+        if isinstance(current_flow, dict) and current_flow.get("program_ok")
+        else "전체 순매수 행 확인 불가"
+    )
+    fx_rate = _safe_float(fx.get("last"), None)
+    fx_text = (
+        f"₩{fx_rate:,.2f} | 15분 {fx.get('change_15m_pct', 0):+.3f}% "
+        f"| 최근 5분 범위 {fx.get('range_5m_pct', 0):.3f}%"
+        if fx_rate is not None and fx.get("status") == "READY"
+        else "데이터 미확인/지연"
+    )
+    market_text = (
+        f"종가 ₩{market.get('last_close'):,.0f} | VWAP ₩{market.get('vwap'):,.1f} "
+        f"| OR_High ₩{market.get('opening_range_high'):,.0f}"
+        if market.get("ready") else "개장 이후 VWAP/OR 데이터 부족 또는 지연"
+    )
+    actors = ", ".join(result.get("actors") or []) or "주도 주체 판별 불가"
+    reasons_text = "\n".join(f"  • {item}" for item in (result.get("reasons") or []))
+    message = (
+        f"🧭 [KOR 10:30 수급·환율 판단] {now.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+        f"• 추천: {target}\n"
+        f"• 판단: {result.get('conclusion')}\n"
+        f"• KOSPI200 선물 외국인 순매수: {futures_foreign_text}\n"
+        f"• KOSPI200 선물 기관 순매수: {futures_inst_text}\n"
+        f"• KOSPI200 선물 개인 순매수: {futures_individual_text}\n"
+        f"• KOSPI 현물 외국인 순매수: {spot_foreign_text}\n"
+        f"• KOSPI 현물 기관 순매수: {spot_inst_text}\n"
+        f"• KOSPI 현물 개인 순매수: {spot_individual_text}\n"
+        f"• 프로그램 전체 순매수: {program_text}\n"
+        f"• 원·달러: {fx_text}\n"
+        f"• KODEX200 가격/VWAP/OR: {market_text}\n"
+        f"• 관측된 매매 주체: {actors}\n"
+        f"• 환율 해석: {result.get('fx_actor_note')}\n"
+        f"• 근거:\n{reasons_text}\n"
+        f"• 상승 점수 {result.get('bull_score', 0)} / 하락 점수 {result.get('bear_score', 0)}\n"
+        "• 이 판단은 추천 알림 전용이며 주문을 직접 발생시키지 않습니다."
+    )
+    sent = _kor_vwap_send(message)
+    if sent:
+        state["report_1030_date"] = session_date
+        state["report_1030_direction"] = direction
+        state["report_1030_message"] = message
+        _kor_vwap_state_save(force=True)
+    return sent
+
+
+def _kor_vwap_holdings(force=False):
+    try:
+        _, _, holdings = account_balance(mode="KOR", force=force)
+        return holdings if isinstance(holdings, dict) else {}
+    except Exception as exc:
+        log_event_keepalive(
+            "KOR_VWAP_BALANCE_ERROR",
+            f"⚠️ [KOR VWAP] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        return None
+
+
+def _kor_vwap_holding_qty(holdings, ticker):
+    info = (holdings or {}).get(str(ticker)) or {}
+    return max(0.0, _safe_float(info.get("qty"), 0.0))
+
+
+def _kor_vwap_register_filled_position(state, entry, holdings=None):
+    ticker = str(entry.get("ticker") or "")
+    order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    info = (holdings or {}).get(ticker) or {}
+    filled_qty = _safe_float(info.get("qty"), 0.0)
+    if filled_qty <= 0:
+        filled_qty = _safe_float(order_result.get("filled_qty"), 0.0)
+    avg_price = (
+        _safe_float(info.get("avg_price"), 0.0)
+        or _safe_float(order_result.get("avg_fill_price"), 0.0)
+    )
+    if filled_qty <= 0 or avg_price <= 0:
+        return False
+    phase = str(entry.get("phase") or "")
+    state["position"] = {
+        "ticker": ticker,
+        "qty": filled_qty,
+        "entry_price": avg_price,
+        "entry_time": _as_kst_datetime().isoformat(),
+        "phase": phase,
+        "bar_key": str(entry.get("bar_key") or ""),
+        "reason": str(entry.get("reason") or ""),
+    }
+    if phase == "MORNING_LONG":
+        state["morning_used"] = True
+    elif phase == "AFTERNOON_INVERSE":
+        state["afternoon_used"] = True
+    state["last_signal_key"] = str(entry.get("bar_key") or "")
+    state["last_exit_signal_key"] = ""
+    state["overnight_position"] = False
+    _kor_vwap_state_save(force=True)
+    return True
+
+
+def _kor_vwap_submit_entry(state, entry):
+    ticker = str(entry.get("ticker") or "")
+    phase = str(entry.get("phase") or "")
+    now_text = _as_kst_datetime().strftime("%H:%M:%S")
+    notify_key = (
+        "morning_signal_notified"
+        if phase == "MORNING_LONG" else "afternoon_signal_notified"
+    )
+
+    if is_observation_mode():
+        if not state.get(notify_key):
+            _kor_vwap_send(
+                f"📌 [KOR VWAP 매수 신호] {ticker} {phase}\n"
+                f"• 시각: {now_text} KST\n"
+                f"• 근거: {entry.get('reason')}\n"
+                "• 상태: /auto OFF — 실제 주문은 전송하지 않습니다."
+            )
+            state[notify_key] = True
+            _kor_vwap_state_save(force=True)
+        return False
+
+    if BUY_DISABLED or TRADING_SHUTDOWN_TODAY:
+        log_event_keepalive(
+            "KOR_VWAP_ENTRY_BLOCKED_BY_RISK",
+            "🛡️ [KOR VWAP] 위험관리 차단 상태 — 신규 진입 보류",
+            interval_sec=60,
+        )
+        return False
+    if state.get("pending_entry"):
+        return False
+
+    last_attempt = float(state.get("entry_last_attempt_ts", 0.0) or 0.0)
+    if time.time() - last_attempt < 45.0:
+        return False
+    state["entry_last_attempt_ts"] = time.time()
+
+    holdings = _kor_vwap_holdings(force=True)
+    if holdings is None:
+        return False
+    protected = {str(item).upper().strip() for item in MANUAL_PROTECTED_TICKERS}
+    if KOR_LEV in protected or KOR_INV in protected:
+        log_event_keepalive(
+            "KOR_VWAP_MANUAL_POSITION_BLOCK",
+            "🔐 [KOR VWAP] KODEX 종목이 수동 보호 상태 — 자동 신규 진입 차단",
+            interval_sec=120,
+        )
+        return False
+    # Never adopt or overwrite a pre-existing/manual ETF position.
+    if (
+        _kor_vwap_holding_qty(holdings, KOR_LEV) > 0
+        or _kor_vwap_holding_qty(holdings, KOR_INV) > 0
+    ):
+        log_event_keepalive(
+            "KOR_VWAP_UNTRACKED_POSITION_BLOCK",
+            "🔐 [KOR VWAP] 기존/미추적 KODEX 보유분 발견 — 자동 진입 차단",
+            interval_sec=120,
+        )
+        return False
+
+    price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+    if price <= 0:
+        log_event_keepalive(
+            "KOR_VWAP_ENTRY_PRICE_MISSING",
+            f"⚠️ [KOR VWAP] {ticker} 현재가 조회 실패 — 진입 보류",
+            interval_sec=60,
+        )
+        return False
+    max_qty = int(get_buy_possible_qty(
+        ticker, price, mode="KOR", reserve_cash=0
+    ) or 0)
+    allocation_pct = min(
+        100.0,
+        max(1.0, _safe_float(LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT"), 95.0)),
+    )
+    qty = int(max_qty * allocation_pct / 100.0)
+    if qty <= 0:
+        log_event_keepalive(
+            "KOR_VWAP_ORDERABLE_QTY_ZERO",
+            f"⚠️ [KOR VWAP] {ticker} 주문가능수량 부족 "
+            f"| max={max_qty} | allocation={allocation_pct:.1f}%",
+            interval_sec=60,
+        )
+        return False
+
+    _kor_vwap_send(
+        f"🟢 [KOR VWAP 실제 매수 시도] {ticker} {phase}\n"
+        f"• 주문가능수량: {max_qty:,}주 × {allocation_pct:.1f}% = {qty:,}주\n"
+        f"• 현재가: ₩{price:,.0f}\n"
+        f"• 근거: {entry.get('reason')}"
+    )
+    order_ok = execute_order(
+        ticker, "BUY", qty, mode="KOR", is_manual=False
+    )
+    order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    order_status = str(order_result.get("status") or "").upper()
+    if order_status == "PENDING":
+        state["pending_entry"] = dict(entry)
+        state["pending_entry_ts"] = time.time()
+        state["pending_entry_order_no"] = str(order_result.get("order_no") or "")
+        _kor_vwap_state_save(force=True)
+        return False
+
+    if order_ok:
+        refreshed = _kor_vwap_holdings(force=True)
+        if refreshed is not None and _kor_vwap_register_filled_position(
+            state, entry, refreshed
+        ):
+            return True
+
+    if order_status not in ("PENDING", "FILLED", "PARTIAL"):
+        log_event_keepalive(
+            "KOR_VWAP_BUY_FAILED",
+            f"⚠️ [KOR VWAP] {ticker} 매수 체결 미확인 "
+            f"| status={order_status or 'UNKNOWN'}",
+            interval_sec=60,
+        )
+    return False
+
+
+def _kor_vwap_try_pending_entry(state):
+    pending = state.get("pending_entry")
+    if not isinstance(pending, dict):
+        return False
+    ticker = str(pending.get("ticker") or "")
+    holdings = _kor_vwap_holdings(force=True)
+    if holdings is None:
+        return False
+    if _kor_vwap_holding_qty(holdings, ticker) > 0:
+        if _kor_vwap_register_filled_position(state, pending, holdings):
+            state.pop("pending_entry", None)
+            state.pop("pending_entry_ts", None)
+            state.pop("pending_entry_order_no", None)
+            return True
+    pending_age = time.time() - float(
+        state.get("pending_entry_ts", time.time()) or time.time()
+    )
+    if pending_age > 120.0:
+        phase = str(pending.get("phase") or "")
+        if phase == "MORNING_LONG":
+            state["morning_used"] = True
+        elif phase == "AFTERNOON_INVERSE":
+            state["afternoon_used"] = True
+        state.pop("pending_entry", None)
+        state.pop("pending_entry_ts", None)
+        state.pop("pending_entry_order_no", None)
+        log_event_keepalive(
+            "KOR_VWAP_PENDING_ENTRY_EXPIRED",
+            f"⚠️ [KOR VWAP] {ticker} 체결 미확인 120초 경과 — "
+            "중복 매수 방지를 위해 당일 해당 구간 신규 진입을 종료",
+            interval_sec=120,
+        )
+    _kor_vwap_state_save(force=True)
+    return False
+
+
+def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
+    ticker = str(position.get("ticker") or "")
+    reason = str(exit_plan.get("reason") or "STRATEGY_EXIT")
+    return_pct = _safe_float(exit_plan.get("return_pct"), 0.0)
+
+    # Never resend a SELL while its previous KIS order is still unverified.
+    pending_exit = state.get("pending_exit")
+    if isinstance(pending_exit, dict):
+        checked = holdings if isinstance(holdings, dict) else _kor_vwap_holdings(force=True)
+        if checked is None:
+            return False
+        remaining = int(_kor_vwap_holding_qty(checked, ticker))
+        if remaining <= 0:
+            state["position"] = None
+            state["pending_exit"] = None
+            state["last_exit_signal_key"] = ""
+            state["exit_notice_key"] = ""
+            state["overnight_position"] = False
+            _kor_vwap_state_save(force=True)
+            return True
+        position["qty"] = remaining
+        state["position"] = position
+        log_event_keepalive(
+            "KOR_VWAP_PENDING_EXIT_WAIT",
+            f"⏳ [KOR VWAP] {ticker} 기존 매도 주문 체결 확인 대기 "
+            f"| 잔여={remaining:,}주 | 중복 매도 주문 전송 금지",
+            interval_sec=60,
+        )
+        _kor_vwap_state_save(force=False)
+        return False
+
+    if is_observation_mode():
+        key = (
+            f"{_as_kst_datetime().strftime('%Y%m%d')}:{ticker}:"
+            f"{reason}:{state.get('last_signal_key') or ''}"
+        )
+        if state.get("last_exit_signal_key") != key:
+            _kor_vwap_send(
+                f"🔴 [KOR VWAP 청산 신호] {ticker}\n"
+                f"• 조건: {reason}\n"
+                f"• 현재 수익률: {return_pct:+.3f}%\n"
+                "• 상태: /auto OFF — 실제 매도 주문은 전송하지 않습니다."
+            )
+            state["last_exit_signal_key"] = key
+            _kor_vwap_state_save(force=True)
+        return False
+
+    last_attempt = float(state.get("exit_last_attempt_ts", 0.0) or 0.0)
+    if time.time() - last_attempt < 20.0:
+        return False
+    state["exit_last_attempt_ts"] = time.time()
+
+    if not isinstance(holdings, dict):
+        holdings = _kor_vwap_holdings(force=True)
+    if holdings is None:
+        return False
+    qty = int(_kor_vwap_holding_qty(holdings, ticker))
+    if qty <= 0:
+        state["position"] = None
+        state["last_exit_signal_key"] = ""
+        state["overnight_position"] = False
+        _kor_vwap_state_save(force=True)
+        return True
+
+    exit_key = (
+        f"{_as_kst_datetime().strftime('%Y%m%d')}:{ticker}:{reason}:"
+        f"{state.get('last_signal_key') or ''}"
+    )
+    if state.get("exit_notice_key") != exit_key:
+        _kor_vwap_send(
+            f"🔴 [KOR VWAP 청산 실행] {ticker}\n"
+            f"• 조건: {reason}\n"
+            f"• 현재 수익률: {return_pct:+.3f}%\n"
+            f"• 수량: {qty:,}주"
+        )
+        state["exit_notice_key"] = exit_key
+
+    order_ok = execute_order(
+        ticker,
+        "SELL",
+        qty,
+        mode="KOR",
+        is_manual=False,
+        is_market_close=reason in ("EOD_15_15", "OVERNIGHT_SAFETY_EXIT"),
+    )
+    if not order_ok:
+        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        if str(order_result.get("status") or "").upper() == "PENDING":
+            state["pending_exit"] = {
+                "ticker": ticker,
+                "reason": reason,
+                "order_no": str(order_result.get("order_no") or ""),
+                "started_at": time.time(),
+                "requested_qty": qty,
+            }
+            log_event_keepalive(
+                "KOR_VWAP_EXIT_ORDER_PENDING",
+                f"⚠️ [KOR VWAP] {ticker} 매도 주문 접수 후 체결 미확인 "
+                f"| ODNO={state['pending_exit'].get('order_no') or '-'} "
+                "| 동일 매도 주문 재전송 금지",
+                interval_sec=60,
+            )
+        _kor_vwap_state_save(force=True)
+        return False
+    refreshed = _kor_vwap_holdings(force=True)
+    if refreshed is None:
+        return False
+    remaining = int(_kor_vwap_holding_qty(refreshed, ticker))
+    if remaining <= 0:
+        state["position"] = None
+        state["last_exit_signal_key"] = ""
+        state["exit_notice_key"] = ""
+        state["overnight_position"] = False
+        _kor_vwap_state_save(force=True)
+        return True
+    position["qty"] = remaining
+    state["position"] = position
+    log_event_keepalive(
+        "KOR_VWAP_PARTIAL_EXIT_REMAINS",
+        f"⚠️ [KOR VWAP] {ticker} 매도 후 잔여수량 {remaining:,}주 — "
+        "다음 주기에서 잔여 청산을 다시 확인",
+        interval_sec=20,
+    )
+    _kor_vwap_state_save(force=True)
+    return False
+
+
+def run_kor_session_vwap_strategy(df_lev, now_kst=None):
+    """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
+    global KOR_VWAP_STATE
+    if not bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+        return False
+
+    now = _as_kst_datetime(now_kst)
+    if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+        return False
+    session_date = now.strftime("%Y-%m-%d")
+    state = _kor_vwap_state_load()
+    if state.get("session_date") != session_date:
+        state = kor_vwap_reset_for_session(state, session_date)
+        with KOR_VWAP_STATE_LOCK:
+            KOR_VWAP_STATE = state
+        _kor_vwap_state_save(force=True)
+
+    state = kor_vwap_update_minute_bars(state, df_lev, now)
+    market = kor_vwap_market_snapshot(state, now)
+
+    # Five completed daily candles are required; missing history blocks new entries.
+    retry_after = float(state.get("daily_range_retry_after_ts", 0.0) or 0.0)
+    if (
+        state.get("daily_range_date") != session_date
+        and time.time() >= retry_after
+        and now.time() >= dtime(9, 5)
+    ):
+        average_range = _kor_vwap_fetch_daily_range_avg(session_date)
+        if average_range is not None:
+            state["daily_range_avg_pct"] = average_range
+            state["daily_range_date"] = session_date
+            state["daily_range_retry_after_ts"] = 0.0
+        else:
+            state["daily_range_retry_after_ts"] = time.time() + 300.0
+    average_range = _safe_float(state.get("daily_range_avg_pct"), None)
+
+    # Collect cumulative investor snapshots independently of AUTO and position state.
+    flow = None
+    if dtime(9, 10) <= now.time() <= dtime(14, 40):
+        flow = _kor_vwap_collect_flow(force=False)
+    else:
+        history = state.get("flow_history") or []
+        flow = history[-1] if history else None
+
+    # An accepted-but-unverified entry is reconciled before considering another order.
+    pending_active = isinstance(state.get("pending_entry"), dict)
+    if pending_active:
+        _kor_vwap_try_pending_entry(state)
+        pending_active = isinstance(state.get("pending_entry"), dict)
+
+    position = state.get("position") if isinstance(state.get("position"), dict) else None
+    holdings = None
+    if position:
+        balance_cache = BALANCE_CACHE.get("KOR", {}) or {}
+        balance_age = time.time() - float(balance_cache.get("timestamp", 0.0) or 0.0)
+        holdings = _kor_vwap_holdings(force=balance_age > 20.0)
+        if holdings is not None:
+            actual_qty = _kor_vwap_holding_qty(holdings, position.get("ticker"))
+            if actual_qty <= 0:
+                # The common emergency-stop thread or an explicit manual action may have closed it.
+                state["position"] = None
+                state["last_exit_signal_key"] = ""
+                state["exit_notice_key"] = ""
+                state["overnight_position"] = False
+                position = None
+                _kor_vwap_state_save(force=True)
+            else:
+                position["qty"] = actual_qty
+                actual_info = (holdings or {}).get(str(position.get("ticker"))) or {}
+                actual_avg = _safe_float(actual_info.get("avg_price"), 0.0)
+                if actual_avg > 0:
+                    position["entry_price"] = actual_avg
+
+    # A tracked holding that survived overnight is closed at the first regular-session opportunity.
+    if position and state.get("overnight_position") and now.time() >= dtime(9, 10):
+        ticker = str(position.get("ticker") or "")
+        live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+        if live_price > 0:
+            _kor_vwap_submit_exit(
+                state,
+                position,
+                {
+                    "reason": "OVERNIGHT_SAFETY_EXIT",
+                    "return_pct": (
+                        (live_price / max(0.0001, float(position.get("entry_price") or live_price)) - 1.0)
+                        * 100.0
+                    ),
+                },
+                holdings=holdings,
+            )
+        _kor_vwap_state_save(force=True)
+        return True
+
+    # One daily report only. A late restart does not invent the missing 10:30 comparison snapshot.
+    if now.time() >= dtime(10, 30) and state.get("report_1030_date") != session_date:
+        if now.time() <= dtime(10, 35):
+            _kor_vwap_10_30_report(now, market)
+        else:
+            sent = _kor_vwap_send(
+                "🟡 [KOR 10:30 수급 판단]\n"
+                "• 추천: 관망\n"
+                "• 사유: 서버가 10:35 이후 시작/복구되어 10:30 이전 비교 수급 표본이 없습니다.\n"
+                "• 과거 수급을 실시간으로 간주하지 않습니다."
+            )
+            if sent:
+                state["report_1030_date"] = session_date
+                _kor_vwap_state_save(force=True)
+
+    position = state.get("position") if isinstance(state.get("position"), dict) else None
+    if position:
+        ticker = str(position.get("ticker") or "")
+        live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+        if live_price > 0:
+            exit_plan = kor_vwap_evaluate_exit(
+                position,
+                market,
+                live_price,
+                now,
+                stop_loss_pct=_safe_float(
+                    LIVE_CONFIG.get("KOR_VWAP_STOP_LOSS_PCT"), 0.40
+                ),
+                take_profit_pct=_safe_float(
+                    LIVE_CONFIG.get("KOR_VWAP_TAKE_PROFIT_PCT"), 0.65
+                ),
+            )
+            if exit_plan:
+                _kor_vwap_submit_exit(
+                    state, position, exit_plan, holdings=holdings
+                )
+        else:
+            log_event_keepalive(
+                "KOR_VWAP_POSITION_QUOTE_MISSING",
+                f"⚠️ [KOR VWAP] 보유종목 {ticker} 현재가 조회 실패 — "
+                "가격 확인 없이 청산/유지 판단을 하지 않음",
+                interval_sec=60,
+            )
+    elif not pending_active and not state.get("overnight_position"):
+        if state.get("state_load_error"):
+            log_event_keepalive(
+                "KOR_VWAP_STATE_ERROR_ENTRY_BLOCK",
+                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규 자동진입 차단",
+                interval_sec=300,
+            )
+        else:
+            balance_cache = BALANCE_CACHE.get("KOR", {}) or {}
+            balance_age = time.time() - float(balance_cache.get("timestamp", 0.0) or 0.0)
+            holdings = _kor_vwap_holdings(force=balance_age > 20.0)
+            has_untracked = (
+                holdings is None
+                or _kor_vwap_holding_qty(holdings, KOR_LEV) > 0
+                or _kor_vwap_holding_qty(holdings, KOR_INV) > 0
+            )
+            if has_untracked:
+                log_event_keepalive(
+                    "KOR_VWAP_UNTRACKED_ENTRY_HOLD",
+                    "🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 "
+                    "— 자동 신규진입 차단",
+                    interval_sec=180,
+                )
+            elif average_range is None:
+                log_event_keepalive(
+                    "KOR_VWAP_ATR_WAIT",
+                    "⏳ [KOR VWAP] 최근 5일 평균 일중범위 미확인 "
+                    "— 신규 진입 대기",
+                    interval_sec=180,
+                )
+            else:
+                entry = kor_vwap_evaluate_morning_entry(
+                    state,
+                    market,
+                    flow,
+                    now,
+                    average_range,
+                    min_daily_range_pct=_safe_float(
+                        LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+                    ),
+                    flow_max_age_sec=_safe_float(
+                        LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
+                    ),
+                )
+                if entry is None:
+                    entry = kor_vwap_evaluate_afternoon_entry(
+                        state,
+                        market,
+                        now,
+                        average_range,
+                        min_daily_range_pct=_safe_float(
+                            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+                        ),
+                        retest_tolerance_pct=_safe_float(
+                            LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
+                        ),
+                    )
+                if entry:
+                    _kor_vwap_submit_entry(state, entry)
+
+    _kor_vwap_state_save(force=False)
+    return True
+
+
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV, OBSERVATION_MODE
     # 10.06.15: 장전 리포트를 개장 10분 전 1회로 통일하고 /ai와 동일한 실시간 AI 경로를 사용한다.
@@ -20660,6 +21696,20 @@ def data_thread():
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
+
+            # 11.26.13: KOR has its own ORB/VWAP strategy. Bypass legacy KOR direction
+            # and order routing while this independent strategy is enabled; USA is untouched.
+            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+                try:
+                    run_kor_session_vwap_strategy(df_lev, now_kst=_as_kst_datetime())
+                except Exception as _kor_vwap_error:
+                    log_event_keepalive(
+                        "KOR_SESSION_VWAP_ERROR",
+                        f"⚠️ [KOR VWAP] 전략 루프 예외: {type(_kor_vwap_error).__name__}: {_kor_vwap_error}",
+                        interval_sec=60,
+                    )
+                time.sleep(10.0)
+                continue
 
             if df_lev is None or df_lev.empty or len(df_lev) < 2:
                 n = 0 if df_lev is None or df_lev.empty else len(df_lev)

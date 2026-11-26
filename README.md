@@ -2,6 +2,43 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
+## Dedicated KOR opening-range / VWAP strategy — 11.26.13
+
+When KOR_SESSION_VWAP_ENABLED = True (default), the KOR data loop uses this independent strategy instead of the previous KOR EMA/BOS direction-and-order path. The USA path is unchanged. Only these two ETFs are owned by this strategy:
+
+- KODEX 200 (069500) for the morning long setup.
+- KODEX Inverse (114800) for the afternoon bearish setup.
+
+### Session plan (KST)
+
+- **09:00–09:10 — Opening range:** Collect completed KODEX 200 one-minute bars and latch the 09:00–09:09 OR high/low. No entry is allowed during this interval.
+- **09:10–11:00 — Morning long:** Buy KODEX 200 only after two completed one-minute closes hold above both OR high and the session VWAP, recent investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily high-low range is at least 0.60%.
+- **10:30 — Investor / FX report:** Send one Telegram recommendation: KODEX 200, KODEX Inverse, or WAIT. It compares the current KOSPI200 futures investor snapshot with the last pre-10:30 sample, shows foreign / institution / individual futures and KOSPI spot net flow, optional explicit total program flow, USD/KRW 15-minute direction and five-minute stability, and the KODEX 200 VWAP / opening-range state. This report is advisory only; it never places an order. Missing, stale, or incomplete comparison data forces WAIT.
+- **11:15 — Morning time exit:** Any strategy-owned morning KODEX 200 position receives a time-based exit signal/order.
+- **11:30–14:40 — Afternoon inverse:** Buy KODEX Inverse only after KODEX 200 has crossed below VWAP, returned to test VWAP from below, and then produced a subsequent completed one-minute close back below VWAP and below the prior close. A VWAP reclaim invalidates the setup.
+- **15:15 — Flat by close:** Strategy-owned positions receive a full exit instruction. If the order is still unfilled or KIS prices are unavailable, SnowBall keeps the position tracked and reports the issue; it does not pretend the position was closed.
+
+### Limits and defaults
+
+- At most one morning entry and one afternoon entry per KOR session; the strategy holds no more than one KODEX position at a time.
+- A five-completed-session average KODEX 200 daily range below 0.60% blocks new entries. If five valid daily candles are unavailable, entry is also blocked.
+- Initial defaults: order up to 95% of KIS's currently orderable whole-share quantity, hard stop 0.40%, take profit 0.65%, and afternoon VWAP retest tolerance 0.08%. These are starting values, not backtest-optimized parameters.
+- The existing KOR emergency Hard Stop remains active when /auto on; its HARD_STOP_PERCENT default is also 0.40%.
+- /auto off remains the server default: Telegram signals and the 10:30 report are available, but no automatic live BUY/SELL is submitted. /auto on is required for live strategy orders, subject to existing KIS order, balance, and risk gates.
+- Existing/manual KODEX holdings that are not owned by this strategy are never adopted or liquidated by this strategy. An unknown holding, unreadable balance, or state-file error blocks new entries.
+- A KIS SELL order whose fill status is pending is tracked and not resent blindly, to avoid duplicate sells.
+
+### Data and limitations
+
+- KOSPI200 futures and KOSPI spot investor snapshots use KIS inquire-investor-time-by-market (FHPTJ04030000); program flow uses KIS investor-program-trade-today (HHPPG046600C1). Those investor-data endpoints are not available in KIS mock mode, so mock mode cannot validate the 10:30 investor-flow recommendation or the flow-gated morning entry.
+- USD/KRW intraday context uses Yahoo Finance's KRW=X chart endpoint at one-minute interval, with a five-minute freshness limit. It is a secondary, unofficial quote source and is not an execution price. A falling exchange rate is only labelled as KRW strength; the actual party selling dollars cannot be identified from this data.
+- The program-flow value is displayed only when the API returns an explicit total row. The strategy does not sum investor-category rows or manufacture a total.
+- Backtests and paper summaries must later account for commissions, bid-ask spread, slippage, distributions, and the inverse ETF's actual tax base / holding-period tax rules. This release does not apply a simplistic flat 15.4% deduction to every inverse trade and does not claim that the pasted design has been backtest-validated.
+
+## Version
+
+11.26.13 — verified in server.py as VERSION = "11.26.13".
+
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
@@ -288,7 +325,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.26.06** — confirmed in `VERSION = "11.26.06"` in `server.py`.
+11.26.13 — verified in server.py as VERSION = "11.26.13".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
