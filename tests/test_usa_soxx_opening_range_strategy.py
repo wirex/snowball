@@ -220,6 +220,49 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         )
         self.assertEqual(stopped["action"], "EXIT_STOP")
 
+    def test_daily_stop_count_locks_new_entries(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        state = default_state()
+        state["daily_stop_count"] = 2
+        state["session_date"] = "20261126"
+        result = evaluate(frame, now=now, state=state)
+        self.assertEqual(result["action"], "WAIT")
+        self.assertIn("일일 손절 2회", result["reason"])
+
+    def test_event_blackout_blocks_new_entries(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        result = evaluate(
+            frame, now=now, state=default_state(),
+            config={"event_blackout_dates": "2026-11-26"},
+        )
+        self.assertEqual(result["action"], "WAIT")
+        self.assertIn("블랙아웃", result["reason"])
+
+    def test_sox_confirmation_is_optional_guard_not_direction_source(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        result = evaluate(
+            frame, now=now, state=default_state(),
+            config={"use_sox_confirmation": True},
+            sox_context={"direction": "BEARISH", "age_minutes": 1.0},
+        )
+        self.assertEqual(result["action"], "WAIT")
+        self.assertEqual(result["regime"]["direction"], "BULLISH")
+        self.assertIn("SOX 보조확인 미통과", result["reason"])
+
+    def test_new_session_resets_daily_stop_counter(self):
+        state = default_state()
+        state.update({"session_date": "20261125", "daily_stop_count": 2})
+        frame = make_history()
+        result = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 9, 45, tzinfo=NY),
+            state=state,
+        )
+        self.assertEqual(result["state"]["daily_stop_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
