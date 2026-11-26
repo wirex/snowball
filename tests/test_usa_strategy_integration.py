@@ -48,6 +48,8 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn('"SUBMISSION_UNKNOWN"', self.server)
         self.assertIn('"PENDING_CANCEL_UNCERTAIN"', self.server)
         self.assertIn("Keep exit signals visible while AUTO is OFF", self.server)
+        self.assertIn('datetime.strptime("15:15", "%H:%M").time()', self.server)
+        self.assertIn("USA_SOXX_ORB_ADD_CUTOFF", self.server)
         self.assertIn("def evaluate(", (ROOT / "usa_soxx_opening_range_strategy.py").read_text(encoding="utf-8"))
 
     def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
