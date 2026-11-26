@@ -85,7 +85,7 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 
 ## USA regular-session SOXX opening-range strategy — 11.26.16
 
-The U.S. regular session (NY 09:30–16:00) uses SOXX as its sole signal/structure reference and sends orders only to SOXL or SOXS. The existing SOXL/SOXS QUANT, BOS/CHoCH, and EMA order path is bypassed during this session when `USA_SOXX_ORB_ENABLED=TRUE`. USA DAY, PREMARKET, and AFTER retain their existing QUANT path; KOR VWAP is unchanged.
+The U.S. regular session (NY 09:30–16:00) uses SOXX as its sole signal/structure reference and sends orders only to SOXL or SOXS. The existing SOXL/SOXS QUANT, BOS/CHoCH, and EMA order path is bypassed during this session when `USA_SOXX_ORB_ENABLED=TRUE`. USA DAY, PREMARKET, and AFTER retain their existing QUANT path for signal/context monitoring only; the regular-session-only AUTO policy blocks their automatic orders. KOR VWAP is unchanged.
 
 - **09:30–10:00 ET — opening range:** Collect exactly 30 completed SOXX one-minute candles and latch the session high/low. Missing minutes, a forming candle, stale data, or an incomplete range means WAIT. No entries are allowed during this first 30 minutes.
 - **15-minute regime:** Use SOXX regular-session EMA20/EMA50 alignment and EMA20 slope. At least 53 completed 15-minute SOXX bars are required; this is roughly two full regular sessions plus a current-session bar. Because the new SOXX archive starts collecting after this release, expect approximately three U.S. trading days of warm-up before the first valid regime signal.
@@ -338,7 +338,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 ## General KOR/USA automatic execution — 11.26.16
 
 - KOR uses the independent KODEX 200 / KODEX Inverse VWAP strategy.
-- USA REGULAR uses the SOXX 30-minute opening-range strategy above; USA DAY, PREMARKET, and AFTER continue through the existing QUANT/BOS/EMA execution path.
+- USA REGULAR uses the SOXX 30-minute opening-range strategy above; USA DAY, PREMARKET, and AFTER continue through the existing QUANT/BOS/EMA monitoring path only and cannot place automatic orders.
 - The separate SOXL LOOP trade engine, staged-buy/TP manager, LOOP worksheet writer, settings, and background thread have been removed.
 - SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is persisted in `soxl_accumulation_state.json`.
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
