@@ -300,6 +300,18 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         )
         self.assertEqual(result["action"], "EXIT_STOP")
 
+    def test_abnormal_five_minute_impulse_pauses_fresh_entry(self):
+        frame = make_history()
+        mask = (
+            frame["minute_key"].str.startswith("20261126")
+            & (frame["minute_key"].str[8:12] >= "1000")
+        )
+        frame.loc[mask, "stck_hgpr"] = frame.loc[mask, "stck_hgpr"] + 3.0
+        frame.loc[mask, "high"] = frame.loc[mask, "high"] + 3.0
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        result = evaluate(frame, now=now, state=default_state())
+        self.assertNotEqual(result["action"], "ENTRY_1")
+
 
 if __name__ == "__main__":
     unittest.main()
