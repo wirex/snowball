@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.15
+# Version: 11.26.17
+# 11.26.17: Harden USA SOXX ORB risk monitoring on neutral regime and enforce entry cutoff while preserving active-position exits.
+# 11.26.16: Route USA REGULAR entries from SOXX ORB instead of the SOXL/SOXS QUANT source.
 # 11.26.14: Run independent KOR VWAP and USA QUANT workers concurrently in AUTO mode.
 # 11.26.13: Add a dedicated KOR opening-range/VWAP strategy for KODEX 200 and KODEX Inverse; keep USA logic separate.
 # 11.26.12: Correct startup trading-policy notice to match AUTO-off default and general-auto availability.
@@ -540,7 +542,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.16"
+VERSION = "11.26.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
