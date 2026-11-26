@@ -9,6 +9,7 @@
 - KOR and USA maintain their respective market symbols, data feeds, order mode arguments, and strategy-owned state. The KOR worker does not overwrite the USA main loop's `CURRENT_MODE`, `CURRENT_LEV`, or USA direction.
 - Added a KOR VWAP engine lock so explicit `/mode kor` processing cannot race the AUTO worker during a mode switch.
 - Wrapped complete `execute_order` calls in a transaction lock and captured order results per calling thread. Synchronous readers now use the calling market thread's result rather than a shared, overwrite-prone global result; asynchronous fill reconciliation still checks the shared active broker order by order number.
+- Passed explicit market context into order-status logging and derives the displayed direction from the actual traded ETF, so a KOR order does not inherit the USA main-loop's global direction.
 - Explicit `/mode kor` hands KOR VWAP state-machine ownership back to the main KOR loop. `/mode usa` and `/mode none` disable new KOR entries but preserve an exit-only KOR worker while an owned KOR position or pending order exists; the worker never leaves its own live position unmanaged.
 - Added support for overriding `DUAL_MARKET_MONITOR_ENABLED` from the `SETTING` worksheet. Setting it to `FALSE` restores the prior single-market AUTO routing.
 - Existing `/auto on`, observation mode, KIS order lock, balance checks, risk gates, and pending-order verification remain in force. This change does not enable live orders by itself.
@@ -27,7 +28,7 @@ USA DAY closes at KST 17:00 during U.S. daylight saving time and 18:00 during st
 
 ## Validation
 
-- Added pure routing tests for USA session priority, USA GAP/CLOSED behavior, KOR worker session boundaries, weekends/holidays, manual mode overrides, disabled switches, naive KST timestamps, and legacy AUTO aliases.
+- Added 14 pure routing tests for USA session priority, USA GAP/CLOSED behavior, KOR worker session boundaries, weekends/holidays, manual mode overrides, monitor-only protection for already-owned KOR positions, disabled switches, naive KST timestamps, and legacy AUTO aliases.
 - Source-level checks confirmed `server.py` declares `VERSION = "11.26.14"`, registers and starts `KorVwapThread`, routes AUTO USA sessions to the USA main loop, and serializes calls to the KOR VWAP state machine.
 - Python unit tests, live KIS calls, and real-account simultaneous execution have not been run in this editing session. Keep observation mode on for initial validation before enabling `/auto on`.
 
