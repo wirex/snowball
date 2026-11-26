@@ -21775,7 +21775,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         _usa_soxx_orb_save_state(state)
         return True, f"{ticker} +{after_qty-before_qty}주 체결 확인 | 누적 {after_qty}주"
     status = str(order.get("status") or "").upper()
-    if status == "PENDING" or str(order.get("order_no") or "").strip():
+    if status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN") or str(order.get("order_no") or "").strip():
         state["pending_order"]["order_no"] = str(order.get("order_no") or "")
         _usa_soxx_orb_save_state(state)
         return False, f"KIS 주문 접수, 체결 확인 대기 | ODNO={order.get('order_no') or '-'}"
@@ -21896,7 +21896,7 @@ def _usa_soxx_orb_submit_sell(state, result, action, active_trade):
         _usa_soxx_orb_save_state(state)
         return False, f"부분체결 확인, 잔여 {after_qty}주 추가 정리 대기"
     status = str(order.get("status") or "").upper()
-    if status == "PENDING" or str(order.get("order_no") or "").strip():
+    if status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN") or str(order.get("order_no") or "").strip():
         state["pending_order"]["order_no"] = str(order.get("order_no") or "")
         _usa_soxx_orb_save_state(state)
         return False, f"KIS 매도 접수/체결 확인 대기 | ODNO={order.get('order_no') or '-'}"
