@@ -17360,18 +17360,27 @@ def _wait_switch_sell_fully_closed(
                         "avg_fill_price": float(fill.get("avg_fill_price", 0) or 0),
                         "source": str(fill.get("source") or ""),
                     }
+                    _verified_order_fields = {
+                        "status": fill_status,
+                        "filled_qty": last_fill["filled_qty"],
+                        "avg_fill_price": last_fill["avg_fill_price"],
+                        "verify_source": last_fill["source"],
+                        "fully_filled": fill_status == "FILLED",
+                    }
                     current_order = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
                     if (
                         isinstance(current_order, dict)
                         and str(current_order.get("order_no") or "").strip() == order_no
                     ):
-                        current_order.update({
-                            "status": fill_status,
-                            "filled_qty": last_fill["filled_qty"],
-                            "avg_fill_price": last_fill["avg_fill_price"],
-                            "verify_source": last_fill["source"],
-                            "fully_filled": fill_status == "FILLED",
-                        })
+                        current_order.update(_verified_order_fields)
+                    # Keep the calling thread's snapshot current even if another
+                    # market has since replaced the shared LAST_ORDER_RESULT.
+                    local_order = getattr(ORDER_RESULT_LOCAL, "last_result", None)
+                    if (
+                        isinstance(local_order, dict)
+                        and str(local_order.get("order_no") or "").strip() == order_no
+                    ):
+                        local_order.update(_verified_order_fields)
                 log_to_file(
                     f"🔎 [SWITCH SELL VERIFY] {ticker} ODNO={order_no} "
                     f"| KIS={last_fill['status']} "
