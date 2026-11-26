@@ -8,7 +8,8 @@
 - During KIS USA DAY and KOR regular-session overlap (KST 10:00–15:30), both engines can run concurrently. Between KST 09:00–10:00, the KOR worker runs while the USA main loop waits through GAP.
 - KOR and USA maintain their respective market symbols, data feeds, order mode arguments, and strategy-owned state. The KOR worker does not overwrite the USA main loop's `CURRENT_MODE`, `CURRENT_LEV`, or USA direction.
 - Added a KOR VWAP engine lock so explicit `/mode kor` processing cannot race the AUTO worker during a mode switch.
-- Explicit `/mode kor`, `/mode usa`, and `/mode none` overrides retain single-market behavior; the independent KOR worker only runs when the raw mode is AUTO.
+- Wrapped complete `execute_order` calls in a transaction lock and captured order results per calling thread. Synchronous readers now use the calling market thread's result rather than a shared, overwrite-prone global result; asynchronous fill reconciliation still checks the shared active broker order by order number.
+- Explicit `/mode kor` hands KOR VWAP state-machine ownership back to the main KOR loop. `/mode usa` and `/mode none` disable new KOR entries but preserve an exit-only KOR worker while an owned KOR position or pending order exists; the worker never leaves its own live position unmanaged.
 - Added support for overriding `DUAL_MARKET_MONITOR_ENABLED` from the `SETTING` worksheet. Setting it to `FALSE` restores the prior single-market AUTO routing.
 - Existing `/auto on`, observation mode, KIS order lock, balance checks, risk gates, and pending-order verification remain in force. This change does not enable live orders by itself.
 
