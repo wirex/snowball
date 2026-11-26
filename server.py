@@ -21147,12 +21147,24 @@ def _kor_vwap_submit_entry(state, entry):
         )
         return False
 
+    if _safe_float(state.get("session_equity_krw"), 0.0) <= 0:
+        state["session_equity_krw"] = session_equity
+        _kor_vwap_state_save(force=True)
+
     allocation_pct = min(
         50.0,
         max(1.0, _safe_float(LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT"), 50.0)),
     )
     tranche_budget = session_equity * allocation_pct / 100.0
-    target_qty = int(tranche_budget / price)
+    # Legacy/partially filled morning positions may already exceed the new 50% tranche.
+    # Never let an afternoon add push the strategy-owned KODEX exposure above 100% of
+    # the captured account equity, even when migrating from the former 95%-orderable plan.
+    remaining_total_budget = max(
+        0.0,
+        session_equity - (current_qty * price if same_side_add else 0.0),
+    )
+    allowed_tranche_budget = min(tranche_budget, remaining_total_budget)
+    target_qty = int(allowed_tranche_budget / price)
     max_orderable = int(get_buy_possible_qty(
         ticker, price, mode="KOR",
         reserve_cash=max(0.0, _safe_float(LIVE_CONFIG.get("RESERVE_CASH"), 0.0)),
@@ -21174,6 +21186,8 @@ def _kor_vwap_submit_entry(state, entry):
         f"🟢 [KOR VWAP 실제 매수 시도] {ticker} {phase}\n"
         f"• 계좌 총 평가금액: ₩{session_equity:,.0f}\n"
         f"• 회차 배정: {allocation_pct:.1f}% = ₩{tranche_budget:,.0f}\n"
+        f"• 추가매수 후 총 노출 한도 잔여: ₩{remaining_total_budget:,.0f}\n"
+        f"• 이번 주문 허용예산: ₩{allowed_tranche_budget:,.0f}\n"
         f"• 목표수량: {target_qty:,}주 | 주문가능수량: {max_orderable:,}주\n"
         f"• 실제 주문: {qty:,}주 | 현재가: ₩{price:,.0f}\n"
         f"• 유형: {'동일 방향 2차 추가매수' if same_side_add else '신규 진입'}\n"
