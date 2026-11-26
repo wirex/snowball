@@ -440,10 +440,31 @@ def evaluate(
                 active_trade["last_bar_key"] = bar_key
                 tp1_done = bool(active_trade.get("tp1_done", False))
 
+                prior_high = (
+                    float(prior_today["high"].tail(int(cfg["bos_lookback"])).max())
+                    if len(prior_today) >= int(cfg["bos_lookback"]) else 0.0
+                )
+                prior_low = (
+                    float(prior_today["low"].tail(int(cfg["bos_lookback"])).min())
+                    if len(prior_today) >= int(cfg["bos_lookback"]) else 0.0
+                )
+                structure_buffer = float(cfg["breakout_buffer_pct"]) / 100.0
                 if direction == "BULLISH" and close <= entry - risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 하향 이탈"
                 elif direction == "BEARISH" and close >= entry + risk:
                     action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 상향 이탈"
+                elif (
+                    direction == "BULLISH"
+                    and prior_low > 0
+                    and close < prior_low * (1.0 - structure_buffer)
+                ):
+                    action, action_reason = "EXIT_STRUCTURE", "완료 5분봉 하방 CHoCH — 직전 3봉 구조 저점 종가 이탈"
+                elif (
+                    direction == "BEARISH"
+                    and prior_high > 0
+                    and close > prior_high * (1.0 + structure_buffer)
+                ):
+                    action, action_reason = "EXIT_STRUCTURE", "완료 5분봉 상방 CHoCH — 직전 3봉 구조 고점 종가 돌파"
                 elif (
                     not tp1_done
                     and not bool(active_trade.get("tp1_triggered", False))
@@ -477,8 +498,6 @@ def evaluate(
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
                 if stage_filled in (1, 2) and regime["direction"] == direction:
-                    prior_high = float(prior_today["high"].tail(int(cfg["bos_lookback"])).max()) if len(prior_today) else 0.0
-                    prior_low = float(prior_today["low"].tail(int(cfg["bos_lookback"])).min()) if len(prior_today) else 0.0
                     add_confirmed = (
                         close > prior_high * (1.0 + float(cfg["breakout_buffer_pct"]) / 100.0)
                         if direction == "BULLISH"
