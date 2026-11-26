@@ -8,7 +8,7 @@
 - USA KIS DAY, PREMARKET, AFTER, GAP, and CLOSED periods remain available for market/QUANT monitoring and Telegram observation, but automatic orders are blocked.
 - Keep monitoring and strategy calculations active; apply the restriction at the shared final KIS order gate so all non-manual automatic BUY/SELL paths are covered.
 - Block automatic risk exits, hard/soft stops, and forced market-close orders outside the permitted regular session as well, matching the order behavior of `/auto off`.
-- Preserve manual Telegram order authorization and its existing independent safety checks.
+- Preserve manual Telegram order authorization and its existing independent safety checks. The `/b`-registered manual-position hard-stop/take-profit guard remains independent of `/auto` and this automatic-session gate, as before.
 - Set `AUTO_TRADE_REGULAR_SESSION_ONLY = False` to restore the previous all-active-session AUTO timing behavior.
 
 ## Strategy routing
