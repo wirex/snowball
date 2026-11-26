@@ -198,7 +198,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         result = score_1030_recommendation(market, current, previous, fx)
         self.assertEqual(result["direction"], "KODEX200")
         self.assertIn("외국인 선물 매수 전환", result["actors"])
-        self.assertIn("확인할 수 없음", result["fx_actor_note"])
+        self.assertIn("특정할 수 없음", result["fx_actor_note"])
 
         wait = score_1030_recommendation(
             {"ready": False}, None, None, {"status": "DATA_WAIT"}
