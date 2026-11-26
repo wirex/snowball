@@ -72,7 +72,36 @@ def make_afternoon_rows():
     ))
     for minute in range(3, 32):
         dt = datetime(2026, 11, 26, 11, minute, tzinfo=KST)
-        rows.append(make_row(dt, 99.0, 100.0, 98.0, volume=100))
+        close = 99.0 if minute == 3 else 98.8
+        rows.append(make_row(dt, close, 100.0, 98.0, volume=100))
+    return rows
+
+
+def make_afternoon_bullish_rows():
+    rows = []
+    start = datetime(2026, 11, 26, 9, 0, tzinfo=KST)
+    for minute in range(120):
+        dt = start + timedelta(minutes=minute)
+        rows.append(make_row(dt, 110.0, 110.2, 109.8, volume=100))
+    rows.append(make_row(
+        datetime(2026, 11, 26, 11, 0, tzinfo=KST),
+        100.0, 101.0, 99.0, volume=100000,
+    ))
+    rows.append(make_row(
+        datetime(2026, 11, 26, 11, 1, tzinfo=KST),
+        101.5, 102.0, 101.0, volume=100,
+    ))
+    rows.append(make_row(
+        datetime(2026, 11, 26, 11, 2, tzinfo=KST),
+        101.1, 103.0, 100.0, volume=100,
+    ))
+    rows.append(make_row(
+        datetime(2026, 11, 26, 11, 3, tzinfo=KST),
+        104.0, 104.5, 103.5, volume=100,
+    ))
+    for minute in range(4, 32):
+        dt = datetime(2026, 11, 26, 11, minute, tzinfo=KST)
+        rows.append(make_row(dt, 104.0, 104.5, 103.5, volume=100))
     return rows
 
 
@@ -125,16 +154,34 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(signal["ticker"], KOR_INVERSE)
         self.assertEqual(signal["phase"], "AFTERNOON_INVERSE")
 
-    def test_morning_time_exit_and_eod_exit(self):
+    def test_afternoon_long_requires_vwap_reclaim_retest_and_continuation(self):
+        now = datetime(2026, 11, 26, 11, 32, tzinfo=KST)
+        state = update_minute_bars(
+            default_state(TRADE_DATE), make_afternoon_bullish_rows(), now
+        )
+        snapshot = market_snapshot(state, now)
+        self.assertTrue(snapshot["ready"])
+        # The morning tranche can still be open; an independent afternoon long remains valid.
+        state["position"] = {
+            "ticker": KOR_200, "qty": 100, "entry_price": 100.0,
+            "phase": "MORNING_LONG",
+        }
+        signal = evaluate_afternoon_entry(state, snapshot, now, 1.1)
+        self.assertIsNotNone(signal)
+        self.assertEqual(signal["ticker"], KOR_200)
+        self.assertEqual(signal["phase"], "AFTERNOON_LONG")
+        self.assertEqual(signal["direction"], "BULLISH")
+
+    def test_1115_is_review_not_forced_exit_and_eod_still_exits(self):
         position = {
             "ticker": KOR_200,
             "entry_price": 100.0,
             "phase": "MORNING_LONG",
         }
         market = {"vwap": 99.0, "last_close": 101.0}
-        morning_cutoff = datetime(2026, 11, 26, 11, 16, tzinfo=KST)
-        plan = evaluate_exit(position, market, 100.2, morning_cutoff)
-        self.assertEqual(plan["reason"], "MORNING_TIME_EXIT_11_15")
+        review_time = datetime(2026, 11, 26, 11, 15, tzinfo=KST)
+        plan = evaluate_exit(position, market, 100.2, review_time)
+        self.assertIsNone(plan)
 
         eod = datetime(2026, 11, 26, 15, 15, tzinfo=KST)
         plan = evaluate_exit(position, market, 100.2, eod)
