@@ -141,6 +141,23 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         self.assertEqual(ws.rows[-1][15], "P_VALUE")
         self.assertEqual(ws.rows[-1][50], "AY_VALUE")
 
+    def test_split_writer_preserves_unmatched_existing_headers_and_expands_past_ay(self):
+        headers = [f"FIELD_{index}" for index in range(1, 52)]
+        existing = [f"CUSTOM_{index}" for index in range(1, 16)]
+        ws = FakeWorksheet(existing, col_count=15, row_count=2)
+        result, _doc, _logs = self._run_worker(
+            headers, ws,
+            {"FIELD_1": "FIRST_VALUE", "FIELD_51": "LAST_VALUE"},
+        )
+        self.assertTrue(result)
+        self.assertEqual(ws.col_count, 66)
+        self.assertEqual(ws.row_count, 1000)
+        self.assertEqual(ws.headers[:15], existing)
+        self.assertEqual(ws.headers[15], "FIELD_1")
+        self.assertEqual(ws.headers[65], "FIELD_51")
+        self.assertEqual(ws.rows[-1][15], "FIRST_VALUE")
+        self.assertEqual(ws.rows[-1][65], "LAST_VALUE")
+
     def test_split_schema_contains_required_accumulation_metrics(self):
         for field in (
             "DRAWDOWN_52W_PCT", "RSI14", "SCORE", "STAGE",
@@ -159,7 +176,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.26.22"')
+        self.assertEqual(version_line, 'VERSION = "11.26.23"')
 
 
 if __name__ == "__main__":
