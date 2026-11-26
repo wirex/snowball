@@ -21168,7 +21168,6 @@ def _kor_vwap_submit_entry(state, entry):
         )
         return False
 
-    state["entry_last_attempt_ts"] = time.time()
     entry_to_register = dict(entry)
     entry_to_register["_session_equity_krw"] = session_equity
     _kor_vwap_send(
@@ -21469,6 +21468,33 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         )
 
     pending_reversal = state.get("pending_reversal_entry")
+    if isinstance(pending_reversal, dict):
+        pending_ticker = str(pending_reversal.get("ticker") or "")
+        current_signal_ticker = str((afternoon_entry or {}).get("ticker") or "")
+        current_position_ticker = str((position or {}).get("ticker") or "")
+        if not current_signal_ticker:
+            state["pending_reversal_entry"] = None
+            pending_reversal = None
+            _kor_vwap_send(
+                "⚠️ [KOR VWAP 방향전환 취소] 오후 VWAP 반대방향 신호가 더 이상 유효하지 않아 전환 주문을 취소합니다."
+            )
+        elif current_position_ticker and current_signal_ticker == current_position_ticker:
+            state["pending_reversal_entry"] = None
+            pending_reversal = None
+            _kor_vwap_send(
+                "ℹ️ [KOR VWAP 방향전환 취소] 최신 오후 신호가 현재 보유 방향으로 복귀했습니다. 기존 포지션을 유지합니다."
+            )
+        elif current_signal_ticker != pending_ticker:
+            # Replace an obsolete queued direction with the latest confirmed afternoon side.
+            queued_at = _safe_float(pending_reversal.get("_queued_at"), time.time())
+            replacement = dict(afternoon_entry)
+            replacement["_session_equity_krw"] = _safe_float(
+                state.get("session_equity_krw"), 0.0
+            )
+            replacement["_queued_at"] = queued_at
+            state["pending_reversal_entry"] = replacement
+            pending_reversal = replacement
+
     if isinstance(pending_reversal, dict) and position:
         current_ticker = str(position.get("ticker") or "")
         next_ticker = str(pending_reversal.get("ticker") or "")
@@ -21494,9 +21520,6 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             )
             _kor_vwap_state_save(force=True)
             return True
-        if current_ticker == next_ticker:
-            state["pending_reversal_entry"] = None
-            pending_reversal = None
 
     # A reversal buy is allowed only after KIS confirms that both KODEX ETFs are flat.
     if isinstance(pending_reversal, dict) and not position:
