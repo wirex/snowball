@@ -10,9 +10,9 @@ When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), S
 - **USA main worker:** the existing USA QUANT engine runs whenever the USA session is `DAY`, `PREMARKET`, `REGULAR`, or `AFTER`.
 - **Overlap:** during KIS USA DAY trading, KST **10:00–15:30** (DST) or **10:00–15:30** (standard time; DAY ends at 18:00), both workers can run at the same time. KOR VWAP uses its own market-data request, persisted strategy state, and explicit KOR order routing; USA QUANT retains its USA direction/order context.
 - **KOR-only window:** KST 09:00–10:00, while USA is in GAP, the KOR worker continues and the USA main loop waits.
-- **Manual override:** explicit `/mode kor`, `/mode usa`, or `/mode none` suspends the independent AUTO KOR worker and preserves the existing single-market override behavior.
+- **Manual override:** `/mode kor` hands KOR VWAP ownership back to the main KOR loop. `/mode usa` or `/mode none` stops new KOR entries but keeps the independent KOR worker in exit-only mode while a KOR VWAP-owned position or pending order exists; it will not leave a managed KOR position unmonitored.
 - **Orders:** this does not turn on live trading. The server still starts in observation mode; `/auto on` is required for live automatic orders, and the existing order, balance, risk, and pending-fill protections remain active.
-- **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the manual-KOR path from advancing the same persisted KOR state concurrently. The existing KIS order lock serializes actual order submissions.
+- **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the main-KOR path from advancing the same persisted KOR state concurrently. Complete `execute_order` transactions are serialized, and each worker reads its own thread-local order result to prevent KOR/USA fill-result cross-talk.
 
 Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing.
 
