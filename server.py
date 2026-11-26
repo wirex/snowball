@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.19
+# Version: 11.26.20
+# 11.26.20: Apply FOMC/CPI/NVDA blackout at the final KIS gate for all USA automatic BUY paths.
 # 11.26.19: Harden SOXX ORB stop/event guards, validate deferred adds and report active risk locks.
 # 11.26.18: Add USA SOXX ORB two-stop daily lock, 10-minute stop cooldown and FOMC/CPI/NVDA event blackout configuration.
 # 11.26.17: Harden USA SOXX ORB risk monitoring on neutral regime and enforce entry cutoff while preserving active-position exits.
@@ -544,7 +545,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.19"
+VERSION = "11.26.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
