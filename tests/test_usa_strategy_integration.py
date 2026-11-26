@@ -31,7 +31,9 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn("def _soxl_accumulation_state_save(state=None):", self.server)
         self.assertIn("_soxl_accumulation_state_save(observer_state)", self.server)
         self.assertIn("t_soxl_dca.start()", self.server)
-        self.assertNotIn("soxl_loop_state.json", self.server)
+        self.assertIn('legacy_path = os.path.join(SYS_DIR, "soxl_loop_state.json")', self.server)
+        self.assertIn('legacy.get("watch_states")', self.server)
+        self.assertNotIn('legacy.get("active_cycle")', self.server)
 
     def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
         self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
