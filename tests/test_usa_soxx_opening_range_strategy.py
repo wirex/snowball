@@ -263,6 +263,43 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         )
         self.assertEqual(result["state"]["daily_stop_count"], 0)
 
+    def test_session_vwap_alignment_blocks_counter_vwap_breakout(self):
+        frame = make_history()
+        frame.loc[
+            frame["minute_key"].str.startswith("20261126")
+            & (frame["minute_key"].str[8:12] >= "1010"),
+            "stck_prpr"
+        ] = 103.0
+        frame.loc[
+            frame["minute_key"].str.startswith("20261126")
+            & (frame["minute_key"].str[8:12] >= "1010"),
+            "close"
+        ] = 103.0
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        result = evaluate(frame, now=now, state=default_state())
+        self.assertIn("session_vwap", result)
+        self.assertNotEqual(result["action"], "ENTRY_1")
+
+    def test_existing_position_exit_is_not_suppressed_by_event_blackout(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
+        base = evaluate(frame, now=now, state=default_state())
+        state = base["state"]
+        state["active_trade"] = {
+            "direction": "BULLISH",
+            "entry_soxx_price": base["soxx_price"] + 5.0,
+            "risk_distance": 0.5,
+            "max_favorable_price": base["soxx_price"] + 5.0,
+            "tp1_done": False,
+            "tp1_triggered": False,
+            "stage_filled": 1,
+        }
+        result = evaluate(
+            frame, now=now, state=state,
+            config={"event_blackout_dates": "2026-11-26"},
+        )
+        self.assertEqual(result["action"], "EXIT_STOP")
+
 
 if __name__ == "__main__":
     unittest.main()
