@@ -133,7 +133,7 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertEqual(_downside_scenario(29.50, 22.00)["level"], 3)
         self.assertEqual(_downside_scenario(29.50, 9.00)["level"], 4)
         self.assertEqual(_downside_scenario(29.50, 6.90)["level"], 5)
-        self.assertEqual(_downside_scenario(29.50, 29.50)["interpretation"][:4], "가격 경계")
+        self.assertTrue(_downside_scenario(29.50, 29.50)["interpretation"].startswith("가격 경계"))
 
     def test_capitulation_and_two_day_selling_pressure_easing(self):
         watcher = SOXLAccumulationWatcher()
