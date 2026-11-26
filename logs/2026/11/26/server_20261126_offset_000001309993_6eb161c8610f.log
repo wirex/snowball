@@ -1,0 +1,1067 @@
+[2026-11-26 16:28:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:28:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:28:53] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:29:06] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:29:29] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 16:29:29] ⚠️ [LOOP SHEET] 기록 실패 | APIError: APIError: [400]: Range (LOOP!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 16:29:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:29:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:29:39] ✅ [SOXL LOOP TELEGRAM] 30분 정기 현황 발송 | key={"account_gate_detail": "선행 조건 통과 후 확인", "account_gate_ok": null, "await_watcher_reset": false, "cooldown": false, "direction": "🟢 BULLISH", "entry_gates": {"account_budget": null, "
+[2026-11-26 16:29:59] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:29:59] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:30:08] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:30:11] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:30:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:30:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:31:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:31:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:31:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:32:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:32:33] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:32:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:33:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:33:34] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:33:47] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:33:54] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:33:57] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established.
+[2026-11-26 16:33:57] 🔐 [TRADING POLICY] LOOP ONLY — 일반 알고리즘 자동주문 차단 | SOXL LOOP 신규 진입/추가매수 임시 정지 | /manual 기본 OFF | /b 포지션 자동 손절/익절은 /auto OFF와 독립
+[2026-11-26 16:33:57] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 16:33:57] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 16:33:57] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 16:33:57] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-26 16:33:57] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.09
+[2026-11-26 16:33:57] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 16:33:57] 🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 분할 | 🟢 BULLISH=SOXL / 🔴 BEARISH=SOXS
+• SETTING 동기화: 첫 시트 동기화 대기 | ENABLED=FALSE (SETTING 동기화 전) | PAPER_MODE=TRUE (SETTING 동기화 전)
+[2026-11-26 16:33:57] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 16:33
+[2026-11-26 16:33:57] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 16:33:57] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 16:33:58] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 16:33:58] 🔄 [SETTING] LOOP 변수 동기화: SOXL_LOOP_ENABLED=True
+[2026-11-26 16:33:58] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 16:33:58] 🧭 [SOXL LOOP CONFIG] Google Sheets SETTING 동기화 확인 | 형식=VERTICAL
+• SOXL_LOOP_ENABLED=TRUE [SETTING] | SOXL_LOOP_PAPER_MODE=TRUE [SETTING]
+• SOXL_LOOP_MAX_ALLOC_PCT=100 [SETTING]
+• SOXL_LOOP_BUY1_PCT=25 [SETTING] | SOXL_LOOP_BUY2_PCT=35 [SETTING] | SOXL_LOOP_BUY3_PCT=40 [SETTING]
+• TP 목표: SOXL_LOOP_TP1_PCT=8 [SETTING] | SOXL_LOOP_TP2_PCT=11.5 [SETTING] | SOXL_LOOP_TP3_PCT=15 [SETTING] | SOXL_LOOP_TP4_PCT=18.5 [SETTING] | SOXL_LOOP_TP5_PCT=22 [SETTING]
+• TP 매도비율: SOXL_LOOP_TP1_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP2_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP3_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP4_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP5_SELL_PCT=20 [SETTING]
+• SOXL_LOOP_MAX_CYCLE_LOSS_PCT=2 [SETTING] | SOXL_LOOP_COOLDOWN_DAYS=3 [SETTING] | SOXL_LOOP_POLL_SEC=5 [SETTING]
+[2026-11-26 16:33:59] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-26 16:33:58 KST
+[2026-11-26 16:33:59] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:33:59] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:33:59] ✅ [STATE] 5초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 16:33:59] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 16:34:00] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:34:00] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:34:01] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:34:02] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:34:03] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=120 | EMA 입력 합계=620 | 과거 봉은 EMA 워밍업 전용
+[2026-11-26 16:34:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:34:03] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.97° (중립 범위 (±2.13°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 120개 | 데이터 정상
+• 5분봉 EMA20 각도: +3.02° | 전환 확인=🟢 BULLISH 1/2 (각도 기준 상승 후보 (+2.91° 초과) | 5분 확정 추세=🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 99개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=99/25 | 현재 세션 완료=2 | 원본 1분봉=500 (이전=434, 현재=66) | 집계 구간=101 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 완료봉 데이터 대기 — 추세 방향 미확정, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=DATA_WAIT | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-26 16:34:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:34:05] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:34:06] 🚀 [시작 방향]
+• 확인 시각: 2026-11-26 16:34:06 KST
+• 세션 설정: DAY | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-26 16:34:07] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-26 16:34:19] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=12)
+[2026-11-26 16:34:31] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=12)
+[2026-11-26 16:34:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:34:43] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=12)
+[2026-11-26 16:34:43] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 거시 점수는 미반영
+[2026-11-26 16:34:43] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 16:34:47] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 16:34:49] ⚠️ [SPLIT SHEET] 기록 실패 | APIError: APIError: [400]: Range (SPLIT!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 16:35:05] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:35:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:35:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:36:05] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:36:08] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:36:38] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:37:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:37:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:37:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:38:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:38:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:38:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:39:02] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:39:07] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:39:07] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:39:15] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:39:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:39:35] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established.
+[2026-11-26 16:39:35] 🔐 [TRADING POLICY] LOOP ONLY — 일반 알고리즘 자동주문 차단 | SOXL LOOP 신규 진입/추가매수 임시 정지 | /manual 기본 OFF | /b 포지션 자동 손절/익절은 /auto OFF와 독립
+[2026-11-26 16:39:35] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 16:39:35] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 16:39:35] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 16:39:35] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 16:39:35] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-26 16:39:35] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.10
+[2026-11-26 16:39:35] 🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 분할 | 🟢 BULLISH=SOXL / 🔴 BEARISH=SOXS
+• SETTING 동기화: 첫 시트 동기화 대기 | ENABLED=FALSE (SETTING 동기화 전) | PAPER_MODE=TRUE (SETTING 동기화 전)
+[2026-11-26 16:39:35] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 16:39
+[2026-11-26 16:39:35] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 16:39:36] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 16:39:37] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 16:39:37] 🔄 [SETTING] LOOP 변수 동기화: SOXL_LOOP_ENABLED=True
+[2026-11-26 16:39:37] 🧭 [SOXL LOOP CONFIG] Google Sheets SETTING 동기화 확인 | 형식=VERTICAL
+• SOXL_LOOP_ENABLED=TRUE [SETTING] | SOXL_LOOP_PAPER_MODE=TRUE [SETTING]
+• SOXL_LOOP_MAX_ALLOC_PCT=100 [SETTING]
+• SOXL_LOOP_BUY1_PCT=25 [SETTING] | SOXL_LOOP_BUY2_PCT=35 [SETTING] | SOXL_LOOP_BUY3_PCT=40 [SETTING]
+• TP 목표: SOXL_LOOP_TP1_PCT=8 [SETTING] | SOXL_LOOP_TP2_PCT=11.5 [SETTING] | SOXL_LOOP_TP3_PCT=15 [SETTING] | SOXL_LOOP_TP4_PCT=18.5 [SETTING] | SOXL_LOOP_TP5_PCT=22 [SETTING]
+• TP 매도비율: SOXL_LOOP_TP1_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP2_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP3_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP4_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP5_SELL_PCT=20 [SETTING]
+• SOXL_LOOP_MAX_CYCLE_LOSS_PCT=2 [SETTING] | SOXL_LOOP_COOLDOWN_DAYS=3 [SETTING] | SOXL_LOOP_POLL_SEC=5 [SETTING]
+[2026-11-26 16:39:37] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 16:39:38] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-26 16:39:37 KST
+[2026-11-26 16:39:38] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:39:38] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:39:38] ✅ [STATE] 7초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 16:39:38] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 16:39:39] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:39:39] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:39:40] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:39:40] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:39:42] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=120 | EMA 입력 합계=620 | 과거 봉은 EMA 워밍업 전용
+[2026-11-26 16:39:42] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:39:42] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.97° (중립 범위 (±2.13°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 120개 | 데이터 정상
+• 5분봉 EMA20 각도: +3.02° | 전환 확인=🟢 BULLISH 1/2 (각도 기준 상승 후보 (+2.91° 초과) | 5분 확정 추세=🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 99개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=99/25 | 현재 세션 완료=2 | 원본 1분봉=500 (이전=434, 현재=66) | 집계 구간=101 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 완료봉 데이터 대기 — 추세 방향 미확정, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=DATA_WAIT | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-26 16:39:42] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:39:44] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:39:45] 🚀 [시작 방향]
+• 확인 시각: 2026-11-26 16:39:45 KST
+• 세션 설정: DAY | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-26 16:39:46] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-26 16:40:04] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:40:04] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:40:04] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:40:04] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 16:40:04] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 16:40:07] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 16:40:09] ⚠️ [SPLIT SHEET] 기록 실패 | APIError: APIError: [400]: Range (SPLIT!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 16:40:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:40:42] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:40:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:41:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:41:43] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:41:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:42:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:42:43] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:42:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:43:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:43:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:43:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:44:17] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:44:40] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:44:45] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:44:45] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:44:47] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:44:52] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:45:15] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:45:15] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:45:18] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:45:46] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:45:50] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:46:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:46:47] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:46:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:47:23] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:47:49] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:47:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:48:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:48:49] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:48:58] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:49:28] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:49:35] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR and USA REGULAR/AFTER/DAY/PREMARKET: confirmed completed 5m BOS/CHoCH owns final direction; completed 1m EMA20 alignment and persistence gate new entries. Completed 5m EMA20 is the fallback until a BOS/CHoCH latch is established.
+[2026-11-26 16:49:35] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 | SOXL LOOP 신규 사이클/추가 분할매수 임시 중지
+[2026-11-26 16:49:35] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 16:49:35] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 16:49:35] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 16:49:35] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 16:49:35] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-26 16:49:35] 🔁 [SOXL LOOP] 스레드 시작 | 총 계좌 Equity 기준 분할 | 🟢 BULLISH=SOXL / 🔴 BEARISH=SOXS
+• SETTING 동기화: 첫 시트 동기화 대기 | ENABLED=FALSE (SETTING 동기화 전) | PAPER_MODE=TRUE (SETTING 동기화 전)
+[2026-11-26 16:49:35] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.12
+[2026-11-26 16:49:35] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 16:49
+[2026-11-26 16:49:35] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 16:49:35] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 16:49:36] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 16:49:36] 🔄 [SETTING] LOOP 변수 동기화: SOXL_LOOP_ENABLED=True
+[2026-11-26 16:49:36] 🧭 [SOXL LOOP CONFIG] Google Sheets SETTING 동기화 확인 | 형식=VERTICAL
+• SOXL_LOOP_ENABLED=TRUE [SETTING] | SOXL_LOOP_PAPER_MODE=TRUE [SETTING]
+• SOXL_LOOP_MAX_ALLOC_PCT=100 [SETTING]
+• SOXL_LOOP_BUY1_PCT=25 [SETTING] | SOXL_LOOP_BUY2_PCT=35 [SETTING] | SOXL_LOOP_BUY3_PCT=40 [SETTING]
+• TP 목표: SOXL_LOOP_TP1_PCT=8 [SETTING] | SOXL_LOOP_TP2_PCT=11.5 [SETTING] | SOXL_LOOP_TP3_PCT=15 [SETTING] | SOXL_LOOP_TP4_PCT=18.5 [SETTING] | SOXL_LOOP_TP5_PCT=22 [SETTING]
+• TP 매도비율: SOXL_LOOP_TP1_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP2_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP3_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP4_SELL_PCT=20 [SETTING] | SOXL_LOOP_TP5_SELL_PCT=20 [SETTING]
+• SOXL_LOOP_MAX_CYCLE_LOSS_PCT=2 [SETTING] | SOXL_LOOP_COOLDOWN_DAYS=3 [SETTING] | SOXL_LOOP_POLL_SEC=5 [SETTING]
+[2026-11-26 16:49:36] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 16:49:37] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-26 16:49:36 KST
+[2026-11-26 16:49:37] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:49:38] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-26 16:49:38] ✅ [STATE] 5초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 16:49:38] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 16:49:39] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:49:39] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:49:40] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:49:40] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:49:41] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=120 | EMA 입력 합계=620 | 과거 봉은 EMA 워밍업 전용
+[2026-11-26 16:49:41] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:49:41] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.97° (중립 범위 (±2.13°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 120개 | 데이터 정상
+• 5분봉 EMA20 각도: +3.02° | 전환 확인=🟢 BULLISH 1/2 (각도 기준 상승 후보 (+2.91° 초과) | 5분 확정 추세=🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 99개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=99/25 | 현재 세션 완료=2 | 원본 1분봉=500 (이전=434, 현재=66) | 집계 구간=101 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 완료봉 데이터 대기 — 추세 방향 미확정, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=DATA_WAIT | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-26 16:49:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:49:43] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:49:44] 🚀 [시작 방향]
+• 확인 시각: 2026-11-26 16:49:44 KST
+• 세션 설정: DAY | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-26 16:49:45] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-26 16:50:03] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:50:03] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:50:03] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 16:50:03] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 16:50:03] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 16:50:07] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 16:50:08] ⚠️ [SPLIT SHEET] 기록 실패 | APIError: APIError: [400]: Range (SPLIT!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 16:50:12] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:50:42] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:50:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:51:14] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:51:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:51:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:52:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:52:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:52:50] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:53:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:53:46] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:53:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:54:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:54:40] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:54:43] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:54:45] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:54:47] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:54:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:55:11] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:55:11] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 16:55:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:55:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:55:58] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:56:29] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:56:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:57:01] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:57:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:57:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:58:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:58:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:58:51] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 16:59:04] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:59:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 16:59:41] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 16:59:46] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 16:59:49] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 16:59:52] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:00:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:00:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:00:47] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:00:47] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:00:53] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:01:08] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:01:39] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:01:55] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:02:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:02:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:02:55] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:03:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:03:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:03:57] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:04:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:04:41] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:04:48] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:04:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:04:57] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:04:59] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:05:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:05:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:06:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:06:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:06:23] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:06:23] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:06:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:07:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:07:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:07:53] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:08:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:08:24] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:08:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:09:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:09:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:09:41] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:09:49] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:09:57] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:09:58] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:10:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:10:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:11:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:11:08] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:11:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:11:56] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:11:56] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:12:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:12:10] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:12:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:13:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:13:10] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:13:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:14:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:14:11] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:14:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:14:41] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:14:50] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:15:05] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:15:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:15:11] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:15:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:16:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:16:12] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:16:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:17:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:17:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:17:30] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:17:30] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:17:42] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:18:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:18:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:18:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:19:14] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:19:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:19:42] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:19:47] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:19:51] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:20:03] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 17:20:10] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:20:16] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:20:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:20:49] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:21:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:21:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:21:53] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:22:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:22:24] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:22:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:23:07] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:23:07] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:23:18] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:23:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:23:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:24:20] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:24:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:24:42] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:24:53] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:24:57] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:25:20] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:25:20] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:25:29] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:25:59] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:26:22] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:26:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:27:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:27:24] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:27:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:28:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:28:26] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:28:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:28:41] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:28:41] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:29:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:29:28] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:29:39] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:29:42] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:29:54] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:30:12] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:30:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:30:32] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:30:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:31:14] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:31:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:31:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:32:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:32:33] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:32:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:33:18] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:33:35] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:33:50] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:34:14] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:34:14] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:34:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:34:37] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:34:43] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:34:54] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:34:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:35:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:35:38] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:35:44] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:35:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:36:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:36:38] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:36:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:37:27] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:37:40] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:37:57] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:38:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:38:40] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:39:00] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:39:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:39:42] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:39:43] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:39:51] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:39:51] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:39:55] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:40:01] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:40:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:40:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:40:52] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:41:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:41:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:41:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:42:06] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:42:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:42:46] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:43:09] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:43:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:43:48] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:44:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:44:43] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:44:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:44:48] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:44:56] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:45:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:45:25] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:45:25] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:45:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:45:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:46:05] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:46:18] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:46:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:46:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:47:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:47:51] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:47:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:48:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:48:51] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:48:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:49:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:49:43] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:49:53] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:49:53] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:49:57] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:50:01] ⏰ [USA DAY 일일 청산] 주간거래 종료 전 전량 청산 개시
+• 청산 구간: KST 17:50~18:00
+• 신규 자동매수/매도는 중단하고 보유 SOXL/SOXS를 정리합니다.
+[2026-11-26 17:50:02] 👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산(USA) 가상 완료 처리
+[2026-11-26 17:50:24] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:50:35] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 17:50:53] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:50:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:51:02] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:51:02] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:51:08] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:51:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:51:55] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:51:58] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:52:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:52:56] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:53:00] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:53:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:53:56] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:54:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:54:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:54:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:54:56] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:54:58] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-26 17:55:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:55:36] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:55:58] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:56:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:56:18] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:56:37] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=DAY
+[2026-11-26 17:56:37] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:120
+[2026-11-26 17:56:39] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:57:00] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:57:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:57:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:58:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:58:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:58:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:59:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.97° (기준=±2.13°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-26 17:59:20] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 17:59:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 17:59:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-26 18:00:01] 🔵 [USA] [SESSION] END — USA DAY 주간거래 종료
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-26 18:00:00 KST
+[2026-11-26 18:00:01] ✅ [SESSION NOTICE] USA END Telegram 전송 성공 | session=CLOSED key=USA:2026-11-26:CLOSED
+[2026-11-26 18:00:01] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=END | session=CLOSED key=USA:2026-11-26:CLOSED
+[2026-11-26 18:00:01] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:00:01] 🧩 [ENGINE STATE KEEP] USA 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-26 18:00:01] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=USA
+[2026-11-26 18:00:01] 🔄 [STATE] USA 이전 거래일 상태 이어받기 2026-11-25→2026-11-26 | 마지막 엔진 초기화=2026-11-25 | 경과=1일 | saved=🟢 BULLISH
+[2026-11-26 18:00:01] ✅ [STATE] 3초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 18:00:01] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 18:00:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:00:01] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 18:04:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:05:08] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:05:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:09:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:10:15] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:10:15] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:14:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:15:22] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:15:22] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:19:44] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:20:29] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:20:29] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:21:30] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 18:24:45] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:25:36] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:25:36] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:29:45] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:30:42] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:30:42] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:34:45] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:35:50] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:35:50] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:39:46] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:40:57] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:40:57] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:44:46] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:46:05] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:46:05] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:49:46] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:51:12] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:51:12] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:52:14] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 18:54:47] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 18:56:19] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 18:56:19] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 18:59:47] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:00:25] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 19:01:27] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:01:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:04:47] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:06:33] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:06:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:09:48] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:11:41] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:11:41] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:14:48] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:16:48] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:16:48] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:19:48] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:21:55] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:21:55] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:22:56] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 19:24:48] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:27:02] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:27:02] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:29:49] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:32:09] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:32:09] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:34:49] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:37:16] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:37:16] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:39:49] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:42:23] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:42:23] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:44:49] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:47:29] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:47:29] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:49:50] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:52:37] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:52:37] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:53:38] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 19:54:50] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 19:57:44] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 19:57:44] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 19:59:50] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:00:48] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 20:02:51] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:02:51] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:04:51] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:07:57] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:07:57] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:09:51] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:13:05] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:13:05] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:14:51] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:18:12] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:18:12] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:19:51] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:23:19] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:23:19] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:24:20] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 20:24:51] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:28:25] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:28:25] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:29:52] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:33:32] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:33:32] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:34:52] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:38:39] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:38:39] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:39:52] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:43:47] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:43:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:44:53] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:48:54] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:48:54] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:49:53] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:54:01] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:54:01] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:54:53] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 20:55:02] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 20:59:08] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 20:59:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 20:59:54] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 21:01:10] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 21:04:15] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:04:15] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:04:54] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 21:09:22] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:09:22] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:09:54] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 21:11:24] 🧭 [SOXL LOOP CONFIG] Google Sheets SETTING 동기화 확인 | 형식=VERTICAL
+• SOXL_LOOP_ENABLED=TRUE [SETTING 미설정·기존값 유지] | SOXL_LOOP_PAPER_MODE=TRUE [SETTING 미설정·기존값 유지]
+• SOXL_LOOP_MAX_ALLOC_PCT=100 [SETTING 미설정·기존값 유지]
+• SOXL_LOOP_BUY1_PCT=25 [SETTING 미설정·기존값 유지] | SOXL_LOOP_BUY2_PCT=35 [SETTING 미설정·기존값 유지] | SOXL_LOOP_BUY3_PCT=40 [SETTING 미설정·기존값 유지]
+• TP 목표: SOXL_LOOP_TP1_PCT=8 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP2_PCT=11.5 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP3_PCT=15 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP4_PCT=18.5 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP5_PCT=22 [SETTING 미설정·기존값 유지]
+• TP 매도비율: SOXL_LOOP_TP1_SELL_PCT=20 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP2_SELL_PCT=20 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP3_SELL_PCT=20 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP4_SELL_PCT=20 [SETTING 미설정·기존값 유지] | SOXL_LOOP_TP5_SELL_PCT=20 [SETTING 미설정·기존값 유지]
+• SOXL_LOOP_MAX_CYCLE_LOSS_PCT=2 [SETTING 미설정·기존값 유지] | SOXL_LOOP_COOLDOWN_DAYS=3 [SETTING 미설정·기존값 유지] | SOXL_LOOP_POLL_SEC=5 [SETTING 미설정·기존값 유지]
+[2026-11-26 21:14:29] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:14:29] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:14:54] ⏸️ [SOXL LOOP] 임시 비활성화 — 신규 사이클 시작 중지
+[2026-11-26 21:15:06] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-26 21:15:06] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-26 21:15:06] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-26 21:15:06] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 21:15:06] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 21:15:06] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 21:15:06] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-26 21:15:06] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 21:15:06] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.21
+[2026-11-26 21:15:06] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 21:15
+[2026-11-26 21:15:06] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 21:15:07] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 21:15:08] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 21:15:08] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 21:15:08] 🧩 [ENGINE STATE KEEP] USA 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-26 21:15:08] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=USA
+[2026-11-26 21:15:08] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:15:08] 🔄 [STATE] USA 이전 거래일 상태 이어받기 2026-11-25→2026-11-26 | 마지막 엔진 초기화=2026-11-25 | 경과=1일 | saved=🟢 BULLISH
+[2026-11-26 21:15:08] ✅ [STATE] 11710초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 21:15:08] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 21:15:08] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:15:08] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 21:15:33] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:15:33] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:15:33] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:15:33] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 21:15:33] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 21:15:36] ✅ [SOXL DCA STATE] 기존 combined state에서 watch_states만 새 파일로 이전 | active_cycle/주문 상태는 이전하지 않음
+[2026-11-26 21:15:36] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 21:15:38] ⚠️ [SPLIT SHEET] 기록 실패 | APIError: APIError: [400]: Range (SPLIT!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 21:16:10] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:16:10] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:17:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:18:12] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:19:14] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:20:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:20:15] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:21:16] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:21:16] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:22:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:23:23] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:24:24] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:24:31] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-26 21:24:31] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-26 21:24:31] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-26 21:24:31] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 21:24:31] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 21:24:31] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 21:24:31] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 21:24:31] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-26 21:24:31] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.21
+[2026-11-26 21:24:31] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 21:24
+[2026-11-26 21:24:31] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 21:24:32] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 21:24:33] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 21:24:33] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 21:24:33] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:24:33] ✅ [STATE] 536초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 21:24:33] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 21:24:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:24:33] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 21:24:58] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:24:58] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:24:58] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:24:58] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 21:24:58] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 21:25:01] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 21:25:02] ⚠️ [SPLIT SHEET] 기록 실패 | APIError: APIError: [400]: Range (SPLIT!P1) exceeds grid limits. Max rows: 2, max columns: 15
+[2026-11-26 21:25:35] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:25:35] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:26:36] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:27:37] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:28:39] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:29:40] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:29:40] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:30:42] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:30:42] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:31:43] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:32:45] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:33:47] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:34:48] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:34:48] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:35:50] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:35:50] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:36:51] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:37:52] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:38:56] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:39:57] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:39:57] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:40:58] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:40:58] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:42:00] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:43:01] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:44:03] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:45:04] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:45:04] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:46:05] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:46:05] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:47:07] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:48:08] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:49:10] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:50:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:50:11] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:51:13] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:51:13] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:52:14] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:53:16] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:54:17] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:55:18] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 21:55:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:55:18] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:56:09] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-26 21:56:09] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-26 21:56:09] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-26 21:56:09] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 21:56:09] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 21:56:09] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-26 21:56:09] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 21:56:09] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 21:56:09] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.23
+[2026-11-26 21:56:09] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 21:56:09] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 21:56
+[2026-11-26 21:56:10] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 21:56:11] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 21:56:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 21:56:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:56:11] ✅ [STATE] 1869초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 21:56:11] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 21:56:11] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 21:56:11] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 21:56:36] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:56:36] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:56:36] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 21:56:36] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 21:56:36] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 21:56:39] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 21:56:57] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-26 21:56:58] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-26 21:57:12] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:57:12] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 21:58:13] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 21:59:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:00:16] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:01:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:01:18] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:02:14] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-26 22:02:14] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-26 22:02:14] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-26 22:02:14] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 22:02:14] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.23
+[2026-11-26 22:02:14] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 22:02:14] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 22:02:14] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 22:02:14] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-26 22:02:14] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 22:02
+[2026-11-26 22:02:14] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 22:02:14] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 22:02:15] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 22:02:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 22:02:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:02:16] ✅ [STATE] 336초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 22:02:16] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 22:02:16] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:02:16] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 22:02:40] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:02:40] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:02:40] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:02:40] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 22:02:40] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 22:02:43] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 22:02:47] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-26 22:02:48] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-26 22:03:17] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:03:17] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:04:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:05:20] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:06:21] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:07:22] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:07:22] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:08:24] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:08:24] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:09:26] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:10:27] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:11:29] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:12:30] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:12:30] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:13:31] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:13:31] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:14:33] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:15:34] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:16:35] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:17:37] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:17:37] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:18:38] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:18:38] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:19:39] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:20:41] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:21:43] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:22:44] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:22:44] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:23:45] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:23:45] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:24:47] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:25:48] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:26:50] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:27:51] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:27:51] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:28:52] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:28:52] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:29:53] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:30:55] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:31:56] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:32:58] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 22:32:58] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:32:58] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:33:59] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:33:59] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:35:01] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:36:03] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:37:04] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:38:05] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:38:05] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:39:07] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:39:07] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:40:08] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:41:09] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:42:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:43:12] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:43:12] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:44:13] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:44:13] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:45:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:46:16] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:47:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:48:19] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:48:19] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:49:21] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:49:21] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:50:22] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:51:24] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:52:25] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:53:27] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:53:27] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:53:55] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-26 22:53:55] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-26 22:53:55] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-26 22:53:55] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-26 22:53:55] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-26 22:53:55] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-26 22:53:55] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-26 22:53:55] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-26 22:53:55] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.26.24
+[2026-11-26 22:53:55] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-26 22:53:55] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-26 22:53
+[2026-11-26 22:53:56] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-26 22:53:57] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 22:53:57] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-26 22:53:57] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:53:57] ✅ [STATE] 3073초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-26 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-26 22:53:57] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-26 22:53:57] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 22:53:57] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 22:54:21] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:54:21] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:54:22] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-26 22:54:22] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-26 22:54:22] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-26 22:54:25] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-26 22:54:26] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-26 22:54:28] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-26 22:54:58] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:54:58] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 22:55:59] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:57:01] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:58:02] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:59:04] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 22:59:04] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:00:05] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:00:05] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:01:07] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:02:08] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:03:10] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:04:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:04:11] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:05:12] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:05:12] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:06:14] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:07:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:08:17] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:09:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:09:18] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:10:20] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:10:20] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:11:21] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:12:22] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:13:24] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:14:26] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:14:26] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:15:27] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:15:27] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:16:29] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:17:30] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:18:31] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:19:33] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:19:33] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:20:34] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:20:34] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:21:36] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:22:37] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:23:38] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:24:39] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 23:24:39] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:24:39] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:25:41] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:25:41] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-11-26 23:26:42] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:27:44] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:28:45] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:29:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=434.91 → total=434.91
+[2026-11-26 23:29:32] 📊 [KOR] 잔고 조회 완료: total=44,628원, cash=44,408원, holdings=[]
+[2026-11-26 23:29:32] 💡 [USA] 통합증거금: ₩44,408 - 예비 ₩0 → $32.89 (환율 1350.0)
+[2026-11-26 23:29:32] 📊 [USA] 잔고 조회 완료: total=$434.91, cash=$32.89, holdings=['SOXS']
+[2026-11-26 23:29:32] 📌 [EQUITY BASELINE] USA 거래일 기준 평가금액 = $434.91 | USA_OPEN_SESSION
+[2026-11-26 23:29:47] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:29:47] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:30:48] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:30:49] 📊 [REGULAR OPEN STATUS] USA 정규장 진입 상태
+• 현재 Quant 방향: 🟢 BULLISH (상승)
+• 대상: SOXL
+💵 SOXL=32.02 | SOXS=62.13
+• 매매 모드: 👁️ 관망 모드 — 실제 주문 없음
+• 상태 보고이며, 이 메시지로 주문하지 않습니다.
+[2026-11-26 23:30:50] 📨 [REGULAR OPEN STATUS] direction=🟢 BULLISH target=SOXL observation=True
+[2026-11-26 23:30:50] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:31:51] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:32:53] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:33:54] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:34:56] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:34:56] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:35:57] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:35:57] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:36:58] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:38:00] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:39:02] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:40:03] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:40:03] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:41:05] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:41:05] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:42:06] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:43:07] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:44:09] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:45:10] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:45:10] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:46:11] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:46:11] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:47:13] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:48:14] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:49:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:50:17] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:50:17] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:51:18] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:51:18] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:52:19] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:53:21] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:54:22] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:54:22] 🛑 [USA 장 휴장] 지정 공휴일 (2026-11-26) — 60초마다 재확인
+[2026-11-26 23:55:23] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-26 23:55:23] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:55:23] 🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | 지정 공휴일 (2026-11-26)
+[2026-11-26 23:56:25] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:56:25] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-26 23:57:27] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:58:28] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
+[2026-11-26 23:59:29] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_MAX_DAILY_STOPS=2, USA_SOXX_ORB_STOP_COOLDOWN_MINUTES=10, USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED=True, USA_SOXX_ORB_EVENT_BLACKOUTS=1 events
