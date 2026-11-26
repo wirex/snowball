@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.18
+# Version: 11.26.19
+# 11.26.19: Harden SOXX ORB stop/event guards, validate deferred adds and report active risk locks.
 # 11.26.18: Add USA SOXX ORB two-stop daily lock, 10-minute stop cooldown and FOMC/CPI/NVDA event blackout configuration.
 # 11.26.17: Harden USA SOXX ORB risk monitoring on neutral regime and enforce entry cutoff while preserving active-position exits.
 # 11.26.16: Route USA REGULAR entries from SOXX ORB instead of the SOXL/SOXS QUANT source.
@@ -543,7 +544,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.18"
+VERSION = "11.26.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4858,8 +4859,9 @@ def sync_sheet_settings():
 
         # 11.26.18: Dedicated SOXX ORB stop limits and event blackout schedule.
         if "USA_SOXX_ORB_MAX_DAILY_STOPS" in row and str(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS") or "").strip():
-            _usa_orb_stop_limit = int(parse_num(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS"), 2))
-            if 1 <= _usa_orb_stop_limit <= 10:
+            _usa_orb_stop_limit_raw = parse_num(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS"), float("nan"))
+            if math.isfinite(_usa_orb_stop_limit_raw) and float(_usa_orb_stop_limit_raw).is_integer() and 1 <= _usa_orb_stop_limit_raw <= 10:
+                _usa_orb_stop_limit = int(_usa_orb_stop_limit_raw)
                 LIVE_CONFIG["USA_SOXX_ORB_MAX_DAILY_STOPS"] = _usa_orb_stop_limit
                 updated_keys.append(f"USA_SOXX_ORB_MAX_DAILY_STOPS={_usa_orb_stop_limit}")
             else:
@@ -4870,8 +4872,9 @@ def sync_sheet_settings():
                 )
 
         if "USA_SOXX_ORB_STOP_COOLDOWN_MINUTES" in row and str(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES") or "").strip():
-            _usa_orb_stop_cooldown = int(parse_num(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"), 10))
-            if 0 <= _usa_orb_stop_cooldown <= 180:
+            _usa_orb_stop_cooldown_raw = parse_num(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"), float("nan"))
+            if math.isfinite(_usa_orb_stop_cooldown_raw) and float(_usa_orb_stop_cooldown_raw).is_integer() and 0 <= _usa_orb_stop_cooldown_raw <= 180:
+                _usa_orb_stop_cooldown = int(_usa_orb_stop_cooldown_raw)
                 LIVE_CONFIG["USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"] = _usa_orb_stop_cooldown
                 updated_keys.append(f"USA_SOXX_ORB_STOP_COOLDOWN_MINUTES={_usa_orb_stop_cooldown}")
             else:
