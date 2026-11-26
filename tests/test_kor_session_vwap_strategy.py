@@ -125,17 +125,25 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(signal["ticker"], KOR_INVERSE)
         self.assertEqual(signal["phase"], "AFTERNOON_INVERSE")
 
-    def test_morning_time_exit_and_eod_exit(self):
+    def test_morning_1115_review_holds_unless_exit_rule_fires_and_eod_exits(self):
         position = {
             "ticker": KOR_200,
             "entry_price": 100.0,
             "phase": "MORNING_LONG",
         }
-        market = {"vwap": 99.0, "last_close": 101.0}
-        morning_cutoff = datetime(2026, 11, 26, 11, 16, tzinfo=KST)
-        plan = evaluate_exit(position, market, 100.2, morning_cutoff)
-        self.assertEqual(plan["reason"], "MORNING_TIME_EXIT_11_15")
+        morning_review = datetime(2026, 11, 26, 11, 16, tzinfo=KST)
 
+        # At 11:15, a profitable position above VWAP remains open.
+        market = {"vwap": 99.0, "last_close": 101.0, "ready": True}
+        plan = evaluate_exit(position, market, 100.2, morning_review)
+        self.assertIsNone(plan)
+
+        # A VWAP breakdown still triggers a sale at the review checkpoint.
+        weak_market = {"vwap": 101.0, "last_close": 100.0, "ready": True}
+        plan = evaluate_exit(position, weak_market, 100.2, morning_review)
+        self.assertEqual(plan["reason"], "VWAP_LOSS")
+
+        # The end-of-day liquidation remains mandatory.
         eod = datetime(2026, 11, 26, 15, 15, tzinfo=KST)
         plan = evaluate_exit(position, market, 100.2, eod)
         self.assertEqual(plan["reason"], "EOD_15_15")
