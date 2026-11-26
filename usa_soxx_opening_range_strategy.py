@@ -881,13 +881,22 @@ def evaluate(
         # simulations. A stop signal is a risk event even if a broker fill is pending.
         stop_counted = False
         if action == "EXIT_STOP" and event_key:
-            stop_counted = record_daily_stop(
-                current_state,
-                event_key,
-                now_ny,
-                max_daily_stops=int(cfg["max_daily_stops"]),
-                cooldown_minutes=int(cfg["stop_cooldown_minutes"]),
+            stopped_trade = current_state.get("active_trade")
+            already_counted_for_trade = (
+                isinstance(stopped_trade, dict)
+                and bool(stopped_trade.get("hard_stop_counted", False))
             )
+            if not already_counted_for_trade:
+                stop_counted = record_daily_stop(
+                    current_state,
+                    event_key,
+                    now_ny,
+                    max_daily_stops=int(cfg["max_daily_stops"]),
+                    cooldown_minutes=int(cfg["stop_cooldown_minutes"]),
+                )
+                if stop_counted and isinstance(stopped_trade, dict):
+                    stopped_trade["hard_stop_counted"] = True
+                    current_state["active_trade"] = stopped_trade
             if stop_counted:
                 # A stale deferred scale-in must never execute after a stop.
                 current_state["pending_action"] = ""
