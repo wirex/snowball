@@ -102,6 +102,12 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
 
     def test_stale_soxx_data_blocks_new_entries(self):
         frame = make_history()
+        frame = frame[
+            ~(
+                frame["minute_key"].str.startswith("20261126")
+                & (frame["minute_key"].str[8:12] >= "1019")
+            )
+        ].copy()
         now = datetime(2026, 11, 26, 10, 25, tzinfo=NY)
         result = evaluate(frame, now=now, state=default_state())
         self.assertEqual(result["action"], "WAIT")
