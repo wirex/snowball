@@ -318,12 +318,6 @@ def evaluate(
                 lambda stamp: dtime(9, 30) <= stamp.timetz().replace(tzinfo=None) < dtime(16, 0)
             )
         ].copy()
-        today_minutes = regular_history[
-            regular_history["session_date"].eq(current_date)
-            & regular_history["ts"].map(
-                lambda stamp: dtime(9, 30) <= stamp.timetz().replace(tzinfo=None) < dtime(16, 0)
-            )
-        ].copy()
         if today_minutes.empty:
             result["reason"] = "오늘 NY 정규장 SOXX 1분봉 없음"
             return result
