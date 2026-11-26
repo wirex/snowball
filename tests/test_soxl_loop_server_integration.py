@@ -20,6 +20,35 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("total =", block)
         self.assertIn("total_eval", block)
 
+
+    def test_loop_wait_status_shows_each_entry_gate_with_signal_lights(self):
+        start = self.server.index("def _soxl_loop_notify_wait_status(")
+        end = self.server.index("\ndef soxl_loop_trading_thread(", start + 5)
+        block = self.server[start:end]
+        for label in (
+            "USA 정규장:",
+            "QUANT 방향 확정:",
+            "방향 일치:",
+            "감시 데이터 준비:",
+            "감시 단계:",
+            "진입 위험 차단:",
+            "구조 유효성:",
+            "재진입 초기화:",
+            "쿨다운:",
+            "계좌/예산:",
+        ):
+            self.assertIn(label, block)
+        self.assertIn("🟢", block)
+        self.assertIn("🔴", block)
+        self.assertIn("🟡", block)
+        self.assertIn('"entry_gates": entry_gates', block)
+        self.assertIn('VERSION = "11.26.06"', self.server)
+        self.assertGreaterEqual(
+            self.server.count("account_gate_ok=False"),
+            3,
+        )
+        self.assertIn("🟢 정규장 | 🟢 방향 일치 | 🟢 BUY1_READY", self.server)
+
     def test_loop_controls_are_read_from_unified_vertical_setting(self):
         self.assertIn('setting_ws = doc.worksheet("SETTING")', self.server)
         self.assertIn("def read_setting_sheet_mapping(setting_ws):", self.server)
