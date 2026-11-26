@@ -31,19 +31,19 @@ BUILTIN_EVENT_BLACKOUTS = [
     {"date": "2027-09-15", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
     {"date": "2027-10-27", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
     {"date": "2027-12-08", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2026-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-01-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-02-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-03-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-04-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-05-12", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-06-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-07-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-08-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-09-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-10-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-11-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
-    {"date": "2027-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2026-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-01-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-02-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-03-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-04-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-05-12", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-06-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-07-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-08-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-09-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-10-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-11-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
+    {"date": "2027-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 120},
 ]
 
 DEFAULT_CONFIG = {
@@ -895,7 +895,9 @@ def evaluate(
                     max_daily_stops=int(cfg["max_daily_stops"]),
                     cooldown_minutes=int(cfg["stop_cooldown_minutes"]),
                 )
-                if stop_counted and isinstance(stopped_trade, dict):
+                if isinstance(stopped_trade, dict):
+                    # Mark the strategy position even when its stop event was
+                    # already persisted before a restart; never count it twice.
                     stopped_trade["hard_stop_counted"] = True
                     current_state["active_trade"] = stopped_trade
             if stop_counted:
