@@ -7057,7 +7057,7 @@ def _load_usa_prior_session_ema_bars_from_archive(
 
 
 def collect_usa_session_history(force=False):
-    """Sample both leveraged ETFs at least once per minute in DAY/PREMARKET/REGULAR/AFTER sessions."""
+    """Sample SOXX regular history and leveraged ETF context at least once per minute."""
     try:
         session = get_usa_session()
         if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
@@ -7078,6 +7078,12 @@ def collect_usa_session_history(force=False):
         active_ticker = str(CURRENT_LEV or "").upper().strip() if current_mode == "USA" else ""
 
         collected = []
+        # Maintain a complete SOXX regular-session archive for the 15m regime
+        # and 30m opening-range engine, independently of the main-loop cadence.
+        if session == "REGULAR":
+            soxx_frame = fetch_market_dataframe("SOXX", mode="USA")
+            soxx_bars = 0 if soxx_frame is None else len(soxx_frame)
+            collected.append(f"SOXX:{soxx_bars}")
         for ticker in (USA_LEV, USA_INV):
             # In USA mode the primary engine fetches CURRENT_LEV immediately after this
             # collector; collect only the opposite ETF here to avoid a duplicate quote call.
