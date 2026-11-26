@@ -21340,7 +21340,10 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
 def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
     global KOR_VWAP_STATE
-    if not bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+    if (
+        not bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True))
+        and bool(allow_new_entries)
+    ):
         return False
 
     now = _as_kst_datetime(now_kst)
