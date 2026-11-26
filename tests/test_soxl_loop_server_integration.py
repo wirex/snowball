@@ -42,7 +42,7 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("🔴", block)
         self.assertIn("🟡", block)
         self.assertIn('"entry_gates": entry_gates', block)
-        self.assertIn('VERSION = "11.26.08"', self.server)
+        self.assertIn('VERSION = "11.26.09"', self.server)
         self.assertGreaterEqual(
             self.server.count("account_gate_ok=False"),
             3,
@@ -64,8 +64,10 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("SOXL_LOOP_OWNS_USA_ORDERS", self.server)
         self.assertIn("soxl_loop_trading_thread", self.server)
 
-    def test_loop_only_policy_blocks_legacy_auto_orders_and_virtual_buys(self):
-        self.assertIn("SOXL_LOOP_ONLY_MODE = True", self.server)
+    def test_general_auto_execution_is_available_but_starts_in_observation_mode(self):
+        self.assertIn("SOXL_LOOP_ONLY_MODE = False", self.server)
+        self.assertIn("OBSERVATION_MODE = True", self.server)
+        self.assertIn('elif cmd in ["/auto", "/at"]:', self.server)
         self.assertIn("is_soxl_loop=False", self.server)
         execute_start = self.server.index("def execute_order(")
         execute_end = self.server.index("\ndef ", execute_start + 5)
