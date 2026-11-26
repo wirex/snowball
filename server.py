@@ -21589,7 +21589,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             _kor_vwap_submit_exit(
                 state, position, exit_plan, holdings=holdings
             )
-        elif afternoon_entry and allow_new_entries and not pending_active:
+        elif live_price > 0 and afternoon_entry and allow_new_entries and not pending_active:
             next_ticker = str(afternoon_entry.get("ticker") or "")
             if next_ticker == ticker:
                 # Same direction: retain the morning half and buy the second 50% tranche.
@@ -21626,7 +21626,8 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                     holdings=holdings,
                 )
         elif (
-            str(position.get("phase") or "") == "MORNING_LONG"
+            live_price > 0
+            and str(position.get("phase") or "") == "MORNING_LONG"
             and now.time() >= dtime(11, 15)
             and str(state.get("morning_review_date") or "") != session_date
         ):
