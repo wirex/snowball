@@ -17,6 +17,35 @@ import pandas as pd
 NEW_YORK = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
 
+
+# Officially scheduled U.S. macro events confirmed as of 2026-11-26.
+# NVDA's next earnings date was not yet announced; enter it in the
+# USA_SOXX_ORB_EVENT_BLACKOUTS Google Sheet setting when NVIDIA confirms it.
+BUILTIN_EVENT_BLACKOUTS = [
+    {"date": "2026-12-09", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-01-27", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-03-17", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-04-28", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-06-09", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-07-28", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-09-15", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-10-27", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-12-08", "time": "14:00", "name": "FOMC", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2026-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-01-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-02-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-03-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-04-13", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-05-12", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-06-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-07-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-08-11", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-09-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-10-14", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-11-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+    {"date": "2027-12-10", "time": "08:30", "name": "CPI", "pre_minutes": 30, "post_minutes": 90},
+]
+
 DEFAULT_CONFIG = {
     "opening_range_minutes": 30,
     "ema_short": 20,
@@ -42,6 +71,10 @@ DEFAULT_CONFIG = {
     "entry_start": "10:00",
     "entry_cutoff": "15:15",
     "force_exit_time": "15:50",
+    "max_daily_stops": 2,
+    "stop_cooldown_minutes": 10,
+    "event_blackout_enabled": True,
+    "event_blackouts": [],
 }
 
 
@@ -56,6 +89,9 @@ def default_state() -> dict:
         "daily_stop_count": 0,
         "cooldown_until": "",
         "risk_session_date": "",
+        "stop_cooldown_until": "",
+        "last_counted_stop_event_key": "",
+        "daily_stop_shutdown": False,
     }
 
 
@@ -65,6 +101,148 @@ def _number(value: Any, default: float = 0.0) -> float:
         return result if isfinite(result) else float(default)
     except (TypeError, ValueError, OverflowError):
         return float(default)
+
+
+def _normalize_event_blackouts(value: Any) -> list:
+    """Accept a JSON list or an already parsed list of event dictionaries."""
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        try:
+            value = __import__("json").loads(raw)
+        except Exception:
+            return []
+    if not isinstance(value, (list, tuple)):
+        return []
+    events = []
+    for item in value:
+        if not isinstance(item, Mapping):
+            continue
+        event = dict(item)
+        name = str(event.get("name") or event.get("event") or "US EVENT").strip()[:60]
+        if event.get("start_at") and event.get("end_at"):
+            events.append({
+                "name": name,
+                "start_at": str(event.get("start_at")).strip(),
+                "end_at": str(event.get("end_at")).strip(),
+            })
+            continue
+        date_text = str(event.get("date") or "").strip()
+        time_text = str(event.get("time") or "").strip()
+        try:
+            datetime.strptime(date_text, "%Y-%m-%d")
+            datetime.strptime(time_text, "%H:%M")
+            pre_minutes = max(0, min(1440, int(_number(event.get("pre_minutes"), 30))))
+            post_minutes = max(0, min(2880, int(_number(event.get("post_minutes"), 90))))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        events.append({
+            "date": date_text,
+            "time": time_text,
+            "name": name,
+            "pre_minutes": pre_minutes,
+            "post_minutes": post_minutes,
+        })
+    return events
+
+
+def _event_local_datetime(value: Any) -> Optional[datetime]:
+    try:
+        stamp = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        return stamp.replace(tzinfo=NEW_YORK) if stamp.tzinfo is None else stamp.astimezone(NEW_YORK)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def event_blackout_at(stamp: datetime, events: Any = None) -> Optional[dict]:
+    """Return the active event window. Naive event times are interpreted as New York time."""
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=NEW_YORK)
+    else:
+        stamp = stamp.astimezone(NEW_YORK)
+    for event in _normalize_event_blackouts(events):
+        try:
+            if event.get("start_at") and event.get("end_at"):
+                start = _event_local_datetime(event["start_at"])
+                end = _event_local_datetime(event["end_at"])
+            else:
+                event_time = datetime.strptime(
+                    f"{event['date']} {event['time']}", "%Y-%m-%d %H:%M"
+                ).replace(tzinfo=NEW_YORK)
+                start = event_time - timedelta(minutes=int(event.get("pre_minutes", 30)))
+                end = event_time + timedelta(minutes=int(event.get("post_minutes", 90)))
+            if start is not None and end is not None and start <= stamp < end:
+                return {
+                    "name": str(event.get("name") or "US EVENT"),
+                    "start": start.isoformat(timespec="minutes"),
+                    "end": end.isoformat(timespec="minutes"),
+                }
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    return None
+
+
+def _risk_session_reset(state: dict, session_date: str) -> None:
+    if str(state.get("risk_session_date") or "") != str(session_date):
+        state["risk_session_date"] = str(session_date)
+        state["daily_stop_count"] = 0
+        state["stop_cooldown_until"] = ""
+        state["cooldown_until"] = ""
+        state["last_counted_stop_event_key"] = ""
+        state["daily_stop_shutdown"] = False
+    state.setdefault("daily_stop_count", 0)
+    state.setdefault("stop_cooldown_until", state.get("cooldown_until", ""))
+    state.setdefault("last_counted_stop_event_key", "")
+    state.setdefault("daily_stop_shutdown", False)
+
+
+def record_daily_stop(
+    state: dict,
+    event_key: str,
+    now: datetime,
+    *,
+    max_daily_stops: int = 2,
+    cooldown_minutes: int = 10,
+) -> bool:
+    """Count each confirmed hard-stop event exactly once and persist a cooldown."""
+    event_key = str(event_key or "").strip()
+    if not event_key or event_key == str(state.get("last_counted_stop_event_key") or ""):
+        return False
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=NEW_YORK)
+    else:
+        now = now.astimezone(NEW_YORK)
+    state["daily_stop_count"] = max(0, int(state.get("daily_stop_count", 0) or 0)) + 1
+    state["last_counted_stop_event_key"] = event_key
+    until = now + timedelta(minutes=max(0, int(cooldown_minutes)))
+    state["stop_cooldown_until"] = until.isoformat(timespec="seconds")
+    state["cooldown_until"] = state["stop_cooldown_until"]
+    state["daily_stop_shutdown"] = (
+        state["daily_stop_count"] >= max(1, int(max_daily_stops))
+    )
+    return True
+
+
+def entry_lock_reason(
+    state: Mapping[str, Any],
+    now: datetime,
+    *,
+    max_daily_stops: int = 2,
+) -> str:
+    """Return the USA SOXX ORB entry lock reason, or an empty string."""
+    count = max(0, int(_number(state.get("daily_stop_count"), 0)))
+    limit = max(1, int(max_daily_stops))
+    if count >= limit or bool(state.get("daily_stop_shutdown", False)):
+        return f"당일 하드스탑 {count}/{limit}회 — 오늘 신규진입 중단"
+    until = _event_local_datetime(
+        state.get("stop_cooldown_until") or state.get("cooldown_until")
+    ) if (state.get("stop_cooldown_until") or state.get("cooldown_until")) else None
+    current = now.replace(tzinfo=NEW_YORK) if now.tzinfo is None else now.astimezone(NEW_YORK)
+    if until is not None and current < until:
+        remain = max(1, int((until - current).total_seconds() // 60) + 1)
+        return f"하드스탑 후 재진입 대기 — {remain}분 남음"
+    return ""
 
 
 def _normal_session(value: Any) -> str:
@@ -249,11 +427,25 @@ def evaluate(
     cfg = dict(DEFAULT_CONFIG)
     if isinstance(config, Mapping):
         for key, value in config.items():
-            if key in cfg:
-                try:
+            if key not in cfg:
+                continue
+            try:
+                if key == "event_blackouts":
+                    cfg[key] = _normalize_event_blackouts(value)
+                elif isinstance(cfg[key], bool):
+                    cfg[key] = (
+                        value if isinstance(value, bool)
+                        else str(value).strip().upper() in ("TRUE", "1", "Y", "YES", "ON")
+                    )
+                else:
                     cfg[key] = type(cfg[key])(value)
-                except (TypeError, ValueError, OverflowError):
-                    pass
+            except (TypeError, ValueError, OverflowError):
+                pass
+    cfg["max_daily_stops"] = max(1, int(_number(cfg.get("max_daily_stops"), 2)))
+    cfg["stop_cooldown_minutes"] = max(0, int(_number(cfg.get("stop_cooldown_minutes"), 10)))
+    cfg["event_blackouts"] = _normalize_event_blackouts(cfg.get("event_blackouts"))
+    event_schedule = list(BUILTIN_EVENT_BLACKOUTS)
+    event_schedule.extend(cfg["event_blackouts"])
 
     now_value = now or datetime.now(KST)
     if now_value.tzinfo is None:
@@ -282,6 +474,12 @@ def evaluate(
         "rvol": None,
         "event_key": "",
         "risk_distance": None,
+        "event_blackout": None,
+        "daily_stop_count": int(current_state.get("daily_stop_count", 0) or 0),
+        "daily_stop_limit": int(cfg["max_daily_stops"]),
+        "stop_cooldown_until": str(
+            current_state.get("stop_cooldown_until") or current_state.get("cooldown_until") or ""
+        ),
         "state": current_state,
     }
 
@@ -299,6 +497,7 @@ def evaluate(
             return result
 
         current_date = now_ny.strftime("%Y%m%d")
+        _risk_session_reset(current_state, current_date)
         if str(current_state.get("session_date") or "") != current_date:
             # Reset only session-specific OR/breakout/replay markers. If an
             # unresolved live position survived a prior close, retain it for
@@ -403,6 +602,19 @@ def evaluate(
         for _, bar in process_bars.iterrows():
             bar_key = bar["_bucket"].strftime("%Y%m%d%H%M")
             last_processed_key = bar_key
+            bar_event_blackout = (
+                event_blackout_at(bar["_bucket"], event_schedule)
+                if bool(cfg["event_blackout_enabled"]) else None
+            )
+            if bar_event_blackout:
+                result["event_blackout"] = bar_event_blackout
+                breakout = None
+                if not active_trade:
+                    action_reason = (
+                        f"{bar_event_blackout['name']} 이벤트 블랙아웃 "
+                        f"({bar_event_blackout['start']}~{bar_event_blackout['end']} ET) — 신규진입 대기"
+                    )
+                    continue
             close = float(bar["close"])
             high = float(bar["high"])
             low = float(bar["low"])
@@ -498,7 +710,12 @@ def evaluate(
                     break
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
-                if regime_direction_valid and stage_filled in (1, 2) and regime["direction"] == direction:
+                if (
+                    not bar_event_blackout
+                    and regime_direction_valid
+                    and stage_filled in (1, 2)
+                    and regime["direction"] == direction
+                ):
                     add_confirmed = (
                         close > prior_high * (1.0 + float(cfg["breakout_buffer_pct"]) / 100.0)
                         if direction == "BULLISH"
@@ -659,6 +876,50 @@ def evaluate(
                 event_key = ""
             else:
                 current_state["last_action_key"] = event_key
+
+        # Count hard-stop triggers once per unique event, including observation-mode
+        # simulations. A stop signal is a risk event even if a broker fill is pending.
+        stop_counted = False
+        if action == "EXIT_STOP" and event_key:
+            stop_counted = record_daily_stop(
+                current_state,
+                event_key,
+                now_ny,
+                max_daily_stops=int(cfg["max_daily_stops"]),
+                cooldown_minutes=int(cfg["stop_cooldown_minutes"]),
+            )
+            if stop_counted:
+                # A stale deferred scale-in must never execute after a stop.
+                current_state["pending_action"] = ""
+                result["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0)
+                result["stop_cooldown_until"] = str(current_state.get("stop_cooldown_until") or "")
+
+        # Events block new exposure only; stop/TP/trailing/EOD management above remains live.
+        current_event_blackout = (
+            event_blackout_at(now_ny, event_schedule)
+            if bool(cfg["event_blackout_enabled"]) else None
+        )
+        if current_event_blackout:
+            result["event_blackout"] = current_event_blackout
+        if action in ("ENTRY_1", "ADD_2", "ADD_3"):
+            lock_reason = entry_lock_reason(
+                current_state, now_ny, max_daily_stops=int(cfg["max_daily_stops"])
+            )
+            if lock_reason:
+                action = "WAIT"
+                action_reason = lock_reason
+                event_key = ""
+            elif current_event_blackout:
+                action = "WAIT"
+                action_reason = (
+                    f"{current_event_blackout['name']} 이벤트 블랙아웃 "
+                    f"({current_event_blackout['start']}~{current_event_blackout['end']} ET)"
+                )
+                event_key = ""
+            if action == "WAIT" and not active_trade:
+                breakout = None
+                current_state["breakout"] = None
+
         result.update({
             "action": action,
             "status": "SIGNAL" if action != "WAIT" else "WATCH",
@@ -668,6 +929,14 @@ def evaluate(
             ),
             "event_key": event_key,
             "atr_5m": atr5,
+            "daily_stop_count": int(current_state.get("daily_stop_count", 0) or 0),
+            "daily_stop_limit": int(cfg["max_daily_stops"]),
+            "daily_stop_shutdown": bool(current_state.get("daily_stop_shutdown", False)),
+            "stop_counted": bool(stop_counted),
+            "stop_cooldown_until": str(
+                current_state.get("stop_cooldown_until") or current_state.get("cooldown_until") or ""
+            ),
+            "event_blackout": result.get("event_blackout"),
             "state": current_state,
         })
         return result
