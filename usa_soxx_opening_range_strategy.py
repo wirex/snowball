@@ -53,6 +53,9 @@ def default_state() -> dict:
         "last_action_key": "",
         "breakout": None,
         "active_trade": None,
+        "daily_stop_count": 0,
+        "cooldown_until": "",
+        "risk_session_date": "",
     }
 
 
@@ -357,11 +360,9 @@ def evaluate(
             "open_range_ready": True,
         })
 
-        if regime["direction"] not in ("BULLISH", "BEARISH"):
+        regime_direction_valid = regime["direction"] in ("BULLISH", "BEARISH")
+        if not regime_direction_valid and not isinstance(current_state.get("active_trade"), dict):
             result["reason"] = regime["reason"]
-            current_state["last_processed_5m_key"] = str(
-                current_state.get("last_processed_5m_key") or ""
-            )
             result["state"] = current_state
             return result
 
@@ -418,10 +419,10 @@ def evaluate(
 
             entry_cutoff = datetime.strptime(str(cfg["entry_cutoff"]), "%H:%M").time()
             if bar["_bucket"].timetz().replace(tzinfo=None) >= entry_cutoff:
-                action = action if action != "WAIT" else "WAIT"
-                action_reason = "신규 진입 마감(15:15 ET) 이후"
                 breakout = None
-                continue
+                if not active_trade:
+                    action_reason = "신규 진입 마감(15:15 ET) 이후"
+                    continue
 
             if active_trade:
                 direction = str(active_trade.get("direction") or "").upper()
@@ -497,7 +498,7 @@ def evaluate(
                     break
 
                 stage_filled = int(active_trade.get("stage_filled", 1) or 1)
-                if stage_filled in (1, 2) and regime["direction"] == direction:
+                if regime_direction_valid and stage_filled in (1, 2) and regime["direction"] == direction:
                     add_confirmed = (
                         close > prior_high * (1.0 + float(cfg["breakout_buffer_pct"]) / 100.0)
                         if direction == "BULLISH"
@@ -508,6 +509,16 @@ def evaluate(
                         action_reason = f"SOXX 추가 BOS 확정 | RVOL={rvol:.2f}"
                         event_key = f"{action}:{current_date}:{bar_key}:{direction}"
                         break
+                continue
+
+            # No position: neutral regimes never create a directional breakout.
+            if not regime_direction_valid:
+                breakout = None
+                action_reason = regime.get("reason") or "15분 레짐 중립 — 신규진입 대기"
+                continue
+            if bar["_bucket"].timetz().replace(tzinfo=None) >= entry_cutoff:
+                breakout = None
+                action_reason = "신규 진입 마감(15:15 ET) 이후"
                 continue
 
             # No position: confirm breakout -> retest -> continuation.
