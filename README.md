@@ -2,9 +2,23 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
+## Dual-market AUTO monitor — 11.26.14
+
+When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), SnowBall runs two independent market workers:
+
+- **KOR worker:** the dedicated KODEX 200 / KODEX Inverse opening-range + VWAP strategy runs on KOR business days from **KST 09:00–15:30**.
+- **USA main worker:** the existing USA QUANT engine runs whenever the USA session is `DAY`, `PREMARKET`, `REGULAR`, or `AFTER`.
+- **Overlap:** during KIS USA DAY trading, KST **10:00–15:30** (DST) or **10:00–15:30** (standard time; DAY ends at 18:00), both workers can run at the same time. KOR VWAP uses its own market-data request, persisted strategy state, and explicit KOR order routing; USA QUANT retains its USA direction/order context.
+- **KOR-only window:** KST 09:00–10:00, while USA is in GAP, the KOR worker continues and the USA main loop waits.
+- **Manual override:** explicit `/mode kor`, `/mode usa`, or `/mode none` suspends the independent AUTO KOR worker and preserves the existing single-market override behavior.
+- **Orders:** this does not turn on live trading. The server still starts in observation mode; `/auto on` is required for live automatic orders, and the existing order, balance, risk, and pending-fill protections remain active.
+- **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the manual-KOR path from advancing the same persisted KOR state concurrently. The existing KIS order lock serializes actual order submissions.
+
+Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing.
+
 ## Dedicated KOR opening-range / VWAP strategy — 11.26.13
 
-When KOR_SESSION_VWAP_ENABLED = True (default), the KOR data loop uses this independent strategy instead of the previous KOR EMA/BOS direction-and-order path. The USA path is unchanged. Only these two ETFs are owned by this strategy:
+When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
 
 - KODEX 200 (069500) for the morning long setup.
 - KODEX Inverse (114800) for the afternoon bearish setup.
@@ -37,7 +51,7 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the KOR data loop uses this inde
 
 ## Version
 
-11.26.13 — verified in server.py as VERSION = "11.26.13".
+11.26.14 — verified in server.py as VERSION = "11.26.14".
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
@@ -325,7 +339,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.26.13 — verified in server.py as VERSION = "11.26.13".
+11.26.14 — verified in server.py as VERSION = "11.26.14".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
