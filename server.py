@@ -15736,12 +15736,17 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
 
 def get_current_order_result():
-    """Return this thread's last execute_order result, isolated from other markets."""
+    """Return only this thread's order result; never borrow another market's last order."""
     local_result = getattr(ORDER_RESULT_LOCAL, "last_result", None)
     if isinstance(local_result, dict):
         return dict(local_result)
-    current = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-    return dict(current) if isinstance(current, dict) else {}
+    # Some accounting helpers run inside _execute_order_impl before the wrapper
+    # has captured its thread-local result. Shared state is safe only in that
+    # serialized transaction window.
+    if bool(getattr(ORDER_RESULT_LOCAL, "transaction_active", False)):
+        current = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        return dict(current) if isinstance(current, dict) else {}
+    return {}
 
 
 def execute_order(
@@ -15762,6 +15767,7 @@ def execute_order(
     """Serialize broker execution and retain its result per calling market thread."""
     with ORDER_TRANSACTION_LOCK:
         ORDER_RESULT_LOCAL.last_result = None
+        ORDER_RESULT_LOCAL.transaction_active = True
         try:
             requested_qty = float(qty or 0)
         except (TypeError, ValueError, OverflowError):
@@ -15797,6 +15803,7 @@ def execute_order(
             ORDER_RESULT_LOCAL.last_result = (
                 dict(result) if isinstance(result, dict) else {}
             )
+            ORDER_RESULT_LOCAL.transaction_active = False
 
 
 def _close_manual_positions_at_market_close(mode, close_reason=""):
