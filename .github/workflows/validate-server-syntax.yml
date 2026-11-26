@@ -20,8 +20,28 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile server and remaining modules
-        run: python -m py_compile server.py snowball_gainz_context.py bos_direction_state.py ema_primary_bos_manager.py ema_cross_alert.py usa_sox_trend_strategy.py usa_soxx_opening_range_strategy.py sox_bos_source.py tests/test_ema_cross_alert.py tests/test_gainz_session_context.py tests/test_bos_direction_state.py tests/test_usa_sox_trend_strategy.py tests/test_usa_soxx_opening_range_strategy.py tests/test_sox_bos_source.py
+        run: |
+          python -m py_compile server.py snowball_gainz_context.py bos_direction_state.py ema_primary_bos_manager.py ema_cross_alert.py usa_sox_trend_strategy.py usa_soxx_opening_range_strategy.py sox_bos_source.py tests/test_ema_cross_alert.py tests/test_gainz_session_context.py tests/test_bos_direction_state.py tests/test_usa_sox_trend_strategy.py tests/test_usa_soxx_opening_range_strategy.py tests/test_sox_bos_source.py > compile.log 2>&1
+          result=$?
+          cat compile.log
+          echo "PY_COMPILE_EXIT=$result"
+          exit $result
       - name: Install pandas for session-context regression tests
         run: python -m pip install pandas
       - name: Run remaining unit tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          python -m unittest discover -s tests -v > unittest.log 2>&1
+          result=$?
+          cat unittest.log
+          echo "UNITTEST_EXIT=$result"
+          exit $result
+      - name: Upload validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-diagnostics
+          path: |
+            compile.log
+            unittest.log
+          if-no-files-found: ignore
+          retention-days: 7
