@@ -383,14 +383,14 @@ def _macro_confirmation(
         credit_level = credit_m["latest"]
         if delta_5d <= -0.10:
             score += 2
-        elif delta_5d >= 0.35:
+        elif delta_5d >= 0.35 - 1e-9:
             score -= 4
-        elif delta_5d >= 0.15:
+        elif delta_5d >= 0.15 - 1e-9:
             score -= 2
         credit_stress = bool(
-            delta_5d >= 0.35
-            or (delta_20d is not None and delta_20d >= 0.60)
-            or credit_level >= 5.00
+            delta_5d >= 0.35 - 1e-9
+            or (delta_20d is not None and delta_20d >= 0.60 - 1e-9)
+            or credit_level >= 5.00 - 1e-9
         )
 
     nominal_peak = bool(
