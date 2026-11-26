@@ -694,9 +694,11 @@ from kor_session_vwap_strategy import (
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from usa_soxx_opening_range_strategy import (
+    BUILTIN_EVENT_BLACKOUTS as USA_SOXX_ORB_BUILTIN_EVENT_BLACKOUTS,
     default_state as usa_soxx_orb_default_state,
     evaluate as evaluate_usa_soxx_orb,
     entry_lock_reason as usa_soxx_orb_entry_lock_reason,
+    event_blackout_at as usa_soxx_orb_event_blackout_at,
 )
 import requests
 import pytz
@@ -12473,6 +12475,17 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
     check("TICKER", bool(ticker), f"ticker={ticker}")
     check("SIDE", side in ("BUY", "SELL"), f"side={side}")
     check("QTY", qty_value > 0, f"qty={qty_value:g}")
+    if side == "BUY" and mode == "USA" and not is_manual:
+        _usa_event_blackout = _usa_soxx_orb_current_event_blackout()
+        check(
+            "USA_EVENT_BLACKOUT",
+            not bool(_usa_event_blackout),
+            (
+                f"{_usa_event_blackout.get('name')} "
+                f"{_usa_event_blackout.get('start')}~{_usa_event_blackout.get('end')} ET"
+                if _usa_event_blackout else "clear"
+            ),
+        )
     check(
         "ENGINE_RUNNING",
         bool(IS_ENGINE_RUNNING) or bool(is_manual),
@@ -15107,6 +15120,25 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 log_to_file(
                     f"🛑 [EXECUTE] PRE-FLIGHT 차단 → KIS 주문 전송하지 않음: "
                     f"{mode} {ticker} {side} {qty}주"
+                )
+                return False
+
+        # Final non-bypassable USA event gate, even when global PRE-FLIGHT is disabled.
+        # Only automatic BUYs are blocked; SELL/exit orders and manual commands remain available.
+        if side == "BUY" and mode == "USA" and not is_manual:
+            _usa_order_blackout = _usa_soxx_orb_current_event_blackout()
+            if _usa_order_blackout:
+                LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                    "status": "BLOCKED",
+                    "reason": "USA_EVENT_BLACKOUT",
+                    "event": _usa_order_blackout.get("name", "US EVENT"),
+                })
+                log_event_keepalive(
+                    f"USA_EVENT_BLACKOUT_ORDER_{_usa_order_blackout.get('name', 'EVENT')}",
+                    f"🛡️ [USA EVENT BLACKOUT] 자동 BUY 차단 | "
+                    f"{_usa_order_blackout.get('name')} "
+                    f"| {_usa_order_blackout.get('start')}~{_usa_order_blackout.get('end')} ET",
+                    interval_sec=60,
                 )
                 return False
 
@@ -21548,6 +21580,17 @@ def _usa_soxx_orb_default_state():
     state = usa_soxx_orb_default_state()
     state.update({"pending_order": None, "pending_action": ""})
     return state
+
+
+def _usa_soxx_orb_current_event_blackout(now_ny=None):
+    if not bool(LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED", True)):
+        return None
+    now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
+    events = list(USA_SOXX_ORB_BUILTIN_EVENT_BLACKOUTS)
+    custom_events = LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUTS", [])
+    if isinstance(custom_events, list):
+        events.extend(custom_events)
+    return usa_soxx_orb_event_blackout_at(now_ny, events)
 
 
 def _usa_soxx_orb_load_state():
