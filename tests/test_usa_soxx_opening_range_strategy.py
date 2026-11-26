@@ -304,7 +304,7 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertEqual(result["action"], "EXIT_STRUCTURE")
         self.assertIn("CHoCH", result["reason"])
 
-    def test_hard_stop_and_partial_profit_are_distinct(self):
+    def test_profit_threshold_arms_trailing_without_partial_sale_and_exits_full_position(self):
         full_history = make_history()
         base_frame = full_history[
             ~(
@@ -317,7 +317,6 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         self.assertEqual(base["action"], "ENTRY_1")
         risk = base["risk_distance"]
         entry = base["soxx_price"]
-        next_stamp = now
 
         profit_state = base["state"]
         profit_state["active_trade"] = {
@@ -326,22 +325,36 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
             "risk_distance": risk,
             "max_favorable_price": entry,
             "stage_filled": 1,
-            "tp1_done": False,
-            "tp1_triggered": False,
+            "trailing_active": False,
         }
         profit_row = base_frame.iloc[-1].to_dict()
-        profit_row["minute_key"] = next_stamp.strftime("%Y%m%d%H%M")
+        profit_row["minute_key"] = now.strftime("%Y%m%d%H%M")
         profit_row["stck_oprc"] = entry + risk * 1.55
         profit_row["stck_hgpr"] = entry + risk * 1.60
         profit_row["stck_lwpr"] = entry + risk * 1.50
         profit_row["stck_prpr"] = entry + risk * 1.55
         profit_frame = pd.concat([base_frame, pd.DataFrame([profit_row])], ignore_index=True)
-        profit = evaluate(
+        armed = evaluate(
             profit_frame,
-            now=next_stamp + timedelta(minutes=1),
+            now=now + timedelta(minutes=1),
             state=profit_state,
         )
-        self.assertEqual(profit["action"], "TP1_PARTIAL")
+        self.assertEqual(armed["action"], "WAIT")
+        self.assertTrue(armed["state"]["active_trade"]["trailing_active"])
+
+        trail_row = profit_row.copy()
+        trail_row["minute_key"] = (now + timedelta(minutes=1)).strftime("%Y%m%d%H%M")
+        trail_row["stck_oprc"] = entry + risk * 0.45
+        trail_row["stck_hgpr"] = entry + risk * 0.50
+        trail_row["stck_lwpr"] = entry + risk * 0.35
+        trail_row["stck_prpr"] = entry + risk * 0.40
+        trail_frame = pd.concat([profit_frame, pd.DataFrame([trail_row])], ignore_index=True)
+        trailed = evaluate(
+            trail_frame,
+            now=now + timedelta(minutes=2),
+            state=armed["state"],
+        )
+        self.assertEqual(trailed["action"], "EXIT_TRAIL")
 
         stop_state = base["state"]
         stop_state["active_trade"] = {
@@ -350,11 +363,10 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
             "risk_distance": risk,
             "max_favorable_price": entry,
             "stage_filled": 1,
-            "tp1_done": False,
-            "tp1_triggered": False,
+            "trailing_active": False,
         }
         stop_row = base_frame.iloc[-1].to_dict()
-        stop_row["minute_key"] = (next_stamp + timedelta(minutes=1)).strftime("%Y%m%d%H%M")
+        stop_row["minute_key"] = (now + timedelta(minutes=1)).strftime("%Y%m%d%H%M")
         stop_row["stck_oprc"] = entry - risk * 1.05
         stop_row["stck_hgpr"] = entry - risk * 1.00
         stop_row["stck_lwpr"] = entry - risk * 1.10
@@ -362,11 +374,36 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         stop_frame = pd.concat([base_frame, pd.DataFrame([stop_row])], ignore_index=True)
         stopped = evaluate(
             stop_frame,
-            now=next_stamp + timedelta(minutes=2),
+            now=now + timedelta(minutes=2),
             state=stop_state,
         )
         self.assertEqual(stopped["action"], "EXIT_STOP")
 
+    def test_morning_entry_is_not_replayed_after_new_york_1130(self):
+        frame = make_history()
+        result = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 11, 35, tzinfo=NY),
+            state=default_state(),
+        )
+        self.assertNotEqual(result["action"], "ENTRY_1")
+
+    def test_afternoon_add_requires_latest_completed_bar_after_new_york_1130(self):
+        frame = make_history()
+        now = datetime(2026, 11, 26, 11, 35, tzinfo=NY)
+        state = default_state()
+        state["active_trade"] = {
+            "direction": "BULLISH",
+            "ticker": "SOXL",
+            "entry_soxx_price": 104.0,
+            "risk_distance": 0.50,
+            "max_favorable_price": 104.0,
+            "stage_filled": 1,
+            "trailing_active": False,
+        }
+        state["last_processed_5m_key"] = "202611261125"
+        result = evaluate(frame, now=now, state=state)
+        self.assertNotEqual(result["action"], "ADD_2")
 
 if __name__ == "__main__":
     unittest.main()
