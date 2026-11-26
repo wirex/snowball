@@ -389,6 +389,16 @@ def evaluate(
             result["state"] = current_state
             return result
 
+        # Reset daily risk counters only once today's valid SOXX data is available.
+        if str(current_state.get("session_date") or "") != current_date:
+            current_state["session_date"] = current_date
+            current_state["daily_stop_count"] = 0
+            current_state["daily_entry_count"] = 0
+            current_state["daily_lock_reason"] = ""
+            current_state["entry_cooldown_until"] = ""
+            current_state["last_processed_5m_key"] = ""
+            current_state["breakout"] = None
+
         all_bars5_today = _aggregate_minutes(today_minutes, 5)
         bars5_today = all_bars5_today[
             all_bars5_today["_bucket"].map(
