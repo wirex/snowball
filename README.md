@@ -25,7 +25,7 @@ Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the def
 - **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
 - Outside those windows, QUANT/VWAP/session analysis, market context, and Telegram observation alerts continue, but all non-manual automatic BUY/SELL orders are blocked at the final broker-order gate. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
 - The KOR VWAP and USA SOXX opening-range strategies remain unchanged and can place automatic orders only during their own regular sessions.
-- Manual Telegram orders keep their separate existing authorization and safety checks; this time-window policy applies to automatic orders.
+- Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
 ## Dedicated KOR opening-range / VWAP strategy — 11.26.13
