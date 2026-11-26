@@ -21777,17 +21777,6 @@ def _usa_soxx_orb_notify(result, action, ticker="", note=""):
     return message
 
 
-def _usa_soxx_orb_build_tranches(total_qty):
-    total = max(0, int(total_qty or 0))
-    if total <= 0:
-        return [0, 0, 0]
-    if total < 3:
-        return [total, 0, 0]
-    first = max(1, int(total * 0.30))
-    second = max(1, int(total * 0.40))
-    return [first, second, max(0, total - first - second)]
-
-
 def _usa_soxx_orb_reconcile_pending(state):
     pending = state.get("pending_order")
     if not isinstance(pending, dict):
