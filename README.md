@@ -11,6 +11,13 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 - State-change notifications are deduplicated; periodic updates are limited to one every 30 minutes. Failed/suppressed messages retry no more than once per 60 seconds.
 - This is Telegram visibility only. BUY/SELL rules, tranche sizes, session restrictions, and order execution are unchanged.
 
+## SOXL LOOP entry-gate status lights — 11.26.06
+
+- When a new cycle is waiting, the Telegram status lists every entry gate with an adjacent light: USA REGULAR session, confirmed QUANT direction, direction match, watcher data readiness, BUY1_READY stage, entry-risk block, structure validity, watcher reset, cooldown, and account/equity/allocation checks.
+- 🟢 means the gate passed, 🔴 means it failed, and 🟡 means it has not been checked yet because an earlier gate is still blocking progress.
+- Account/equity and allocation failures are explicitly shown in red. A cycle-start message confirms the required gates in green.
+- Display-only diagnostics. No entry, exit, tranche allocation, order, or session rule is changed.
+
 ## Current production direction engine — 11.26.05
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
@@ -256,7 +263,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-**11.26.05** — confirmed in `VERSION = "11.26.05"` in `server.py`.
+**11.26.06** — confirmed in `VERSION = "11.26.06"` in `server.py`.
 
 
 ## SOXL daily accumulation score alerts — 11.25.07

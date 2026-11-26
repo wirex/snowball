@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.26.05
+# Version: 11.26.06
+# 11.26.06: Show per-gate pass/fail lights in SOXL LOOP wait notifications; display-only.
 # 11.26.05: Fix SOXL LOOP latched exit-plan validation and regression-test failures.
 # 11.26.04: Expand SOXL LOOP exits to five configurable partial-profit stages; track cumulative confirmed share fills.
 # 11.26.03: Reserve all automatic orders for SOXL LOOP; keep the general algorithm observation-only.
@@ -540,7 +541,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.26.05"
+VERSION = "11.26.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -26732,9 +26733,10 @@ def _soxl_loop_notify_cycle_status(
 
 
 def _soxl_loop_notify_wait_status(
-    state, session, direction, watch_results, now_ts, reason_override=None
+    state, session, direction, watch_results, now_ts,
+    reason_override=None, account_gate_ok=None, account_gate_detail=None
 ):
-    """Report why a new LOOP cycle is waiting, without implying an order is active."""
+    """Report each new-cycle gate with its live pass/fail state."""
     if str(session) == "GAP":
         return False
     direction = str(direction or "NEUTRAL").upper()
@@ -26753,25 +26755,38 @@ def _soxl_loop_notify_wait_status(
         cooldown_until = 0.0
     cooldown_remaining = max(0.0, cooldown_until - float(now_ts or time.time()))
 
+    direction_ok = direction in ("BULLISH", "BEARISH")
+    raw_watch_direction = str(watch.get("target_direction") or "").strip().upper()
+    effective_watch_direction = raw_watch_direction or direction
+    direction_match_ok = bool(direction_ok and effective_watch_direction == direction)
+    regular_ok = str(session) == "REGULAR"
+    watch_ready_ok = bool(watch.get("ready"))
+    watch_stage_ok = watch_stage == 2
+    risk_clear_ok = not bool(watch.get("entry_risk_block"))
+    structure_valid_ok = not bool(watch.get("invalidated"))
+    watcher_reset_blocked = bool(state.get("await_watcher_reset")) and watch_stage >= 2
+    watcher_reset_ok = not watcher_reset_blocked
+    cooldown_ok = cooldown_remaining <= 0
+
     if reason_override:
         reason = str(reason_override)
-    elif session != "REGULAR":
+    elif not regular_ok:
         reason = f"현재 {session} 세션 — 신규 사이클/매수 주문은 USA 정규장에서만 시작"
-    elif cooldown_remaining > 0:
+    elif not cooldown_ok:
         reason = "사이클 종료 후 쿨다운 중"
-    elif direction not in ("BULLISH", "BEARISH"):
+    elif not direction_ok:
         reason = "주 방향 BULLISH/BEARISH 확정 대기"
-    elif state.get("await_watcher_reset") and watch_stage >= 2:
+    elif not watcher_reset_ok:
         reason = "직전 사이클 종료 후 감시 엔진이 BUY1_READY 아래로 초기화되기를 기다리는 중"
-    elif watch.get("invalidated"):
+    elif not structure_valid_ok:
         reason = "감시 구조 무효화 — 신규 사이클 차단"
-    elif watch.get("entry_risk_block"):
+    elif not risk_clear_ok:
         reason = "감시 엔진의 진입 위험 차단 상태"
-    elif not watch.get("ready"):
+    elif not watch_ready_ok:
         reason = f"{ticker} 감시 데이터/조건 준비 대기 — {watch_status}"
-    elif str(watch.get("target_direction") or direction) != direction:
+    elif not direction_match_ok:
         reason = "감시 방향과 현재 주 방향 불일치"
-    elif watch_stage != 2:
+    elif not watch_stage_ok:
         reason = f"BUY1_READY 대기 — 현재 감시 단계 {watch_stage}/2 이상 필요"
     else:
         # The caller will create the cycle immediately after its account/equity checks.
@@ -26788,6 +26803,42 @@ def _soxl_loop_notify_wait_status(
         )
     else:
         watch_summary = f"{ticker} {watch_status} | stage {watch_stage}"
+
+    def _gate_light(passed):
+        if passed is None:
+            return "🟡"
+        return "🟢" if bool(passed) else "🔴"
+
+    direction_detail = (
+        f"{direction} ↔ {raw_watch_direction}"
+        if raw_watch_direction
+        else f"{direction} 기준으로 종목 선택 (감시 방향 미표시)"
+    )
+    cooldown_detail = (
+        "완료" if cooldown_ok
+        else f"{cooldown_remaining / 3600.0:.1f}시간 남음"
+    )
+    reset_detail = (
+        "초기화 완료" if watcher_reset_ok
+        else "BUY1_READY 아래로 내려와야 함"
+    )
+    account_detail = str(account_gate_detail or (
+        "선행 조건 통과 후 확인" if account_gate_ok is None else "확인 완료"
+    ))
+    entry_gates = {
+        "regular_session": regular_ok,
+        "quant_direction": direction_ok,
+        "direction_match": direction_match_ok,
+        "watch_data_ready": watch_ready_ok,
+        "buy1_ready_stage": watch_stage_ok,
+        "entry_risk_clear": risk_clear_ok,
+        "structure_valid": structure_valid_ok,
+        "watcher_reset": watcher_reset_ok,
+        "cooldown_complete": cooldown_ok,
+        "account_budget": account_gate_ok,
+        "account_budget_detail": account_detail,
+    }
+
     now_text = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S KST")
     paper = bool(LIVE_CONFIG.get("SOXL_LOOP_PAPER_MODE", True))
     mode_text = "가상(PAPER)" if paper else "실계좌(LIVE)"
@@ -26798,7 +26849,17 @@ def _soxl_loop_notify_wait_status(
         f"• 감시 대상: {ticker or 'SOXL / SOXS'}",
         f"• 감시 진행: {watch_summary}",
         f"• 대기 사유: {reason}",
-        "• 진입 조건: 정규장 + 방향 일치 + 감시 엔진 BUY1_READY + 계좌/예산 확인",
+        "• 신규 사이클 진입 조건:",
+        f"  {_gate_light(regular_ok)} USA 정규장: {session} (REGULAR 필요)",
+        f"  {_gate_light(direction_ok)} QUANT 방향 확정: {direction}",
+        f"  {_gate_light(direction_match_ok)} 방향 일치: {direction_detail}",
+        f"  {_gate_light(watch_ready_ok)} 감시 데이터 준비: {'READY' if watch_ready_ok else '미준비'} ({watch_status})",
+        f"  {_gate_light(watch_stage_ok)} 감시 단계: {watch_status} / stage {watch_stage} (BUY1_READY=2 필요)",
+        f"  {_gate_light(risk_clear_ok)} 진입 위험 차단: {'없음' if risk_clear_ok else '차단 중'}",
+        f"  {_gate_light(structure_valid_ok)} 구조 유효성: {'유효' if structure_valid_ok else '무효화'}",
+        f"  {_gate_light(watcher_reset_ok)} 재진입 초기화: {reset_detail}",
+        f"  {_gate_light(cooldown_ok)} 쿨다운: {cooldown_detail}",
+        f"  {_gate_light(account_gate_ok)} 계좌/예산: {account_detail}",
     ]
     event_key = json.dumps({
         "phase": "WAIT",
@@ -26807,11 +26868,15 @@ def _soxl_loop_notify_wait_status(
         "ticker": ticker,
         "watch_stage": watch_stage,
         "watch_status": watch_status,
-        "watch_ready": bool(watch.get("ready")),
-        "watch_risk": bool(watch.get("entry_risk_block")),
-        "watch_invalidated": bool(watch.get("invalidated")),
+        "watch_ready": watch_ready_ok,
+        "watch_direction": raw_watch_direction,
+        "watch_risk": not risk_clear_ok,
+        "watch_invalidated": not structure_valid_ok,
         "await_watcher_reset": bool(state.get("await_watcher_reset")),
-        "cooldown": cooldown_until > float(now_ts or time.time()),
+        "cooldown": not cooldown_ok,
+        "account_gate_ok": account_gate_ok,
+        "account_gate_detail": account_detail,
+        "entry_gates": entry_gates,
         "reason": reason,
     }, ensure_ascii=False, sort_keys=True)
     return _soxl_loop_send_status(
@@ -26823,10 +26888,10 @@ def _soxl_loop_notify_wait_status(
                 "watch_summary": watch_summary,
                 "cooldown_remaining_sec": round(cooldown_remaining, 1),
                 "await_watcher_reset": bool(state.get("await_watcher_reset")),
+                "entry_gates": entry_gates,
             },
         },
     )
-
 
 
 def soxl_loop_trading_thread():
@@ -27237,6 +27302,10 @@ def soxl_loop_trading_thread():
                             f"기존 보유 미인수 포지션 확인 — SOXL={soxl_qty:g}주 / "
                             f"SOXS={soxs_qty:g}주, 신규 LOOP 주문 차단"
                         ),
+                        account_gate_ok=False,
+                        account_gate_detail=(
+                            f"기존 미인수 보유 충돌: SOXL={soxl_qty:g}주 / SOXS={soxs_qty:g}주"
+                        ),
                     )
                     log_event_keepalive(
                         "SOXL_LOOP_UNMANAGED_HOLDING",
@@ -27251,6 +27320,8 @@ def soxl_loop_trading_thread():
                 _soxl_loop_notify_wait_status(
                     state, session, direction, watch_results, now_ts,
                     reason_override=f"전체 계좌 평가금액 확인 실패 — {equity_error}",
+                    account_gate_ok=False,
+                    account_gate_detail=f"전체 계좌 Equity 확인 실패: {equity_error}",
                 )
                 log_event_keepalive(
                     "SOXL_LOOP_EQUITY_WAIT",
@@ -27272,6 +27343,11 @@ def soxl_loop_trading_thread():
                     state, session, direction, watch_results, now_ts,
                     reason_override=(
                         f"투자배분 설정 오류 — {budgets.get('reason')} "
+                        f"(합계={budgets.get('weight_total')})"
+                    ),
+                    account_gate_ok=False,
+                    account_gate_detail=(
+                        f"투자배분 설정 오류: {budgets.get('reason')} "
                         f"(합계={budgets.get('weight_total')})"
                     ),
                 )
@@ -27314,6 +27390,7 @@ def soxl_loop_trading_thread():
                 f"• 전체 계좌 평가금액: ₩{total_equity_krw:,.0f}\n"
                 f"• 투자 한도: {float(budgets['allocation_pct']):.1f}% "
                 f"(₩{float(budgets['allocated_total_krw']):,.0f})\n"
+                f"• 진입 조건: 🟢 정규장 | 🟢 방향 일치 | 🟢 BUY1_READY | 🟢 위험·구조·쿨다운 | 🟢 계좌/예산\n"
                 f"• BUY1/2/3: ₩{budgets['tranches_krw']['BUY1']:,.0f} / "
                 f"₩{budgets['tranches_krw']['BUY2']:,.0f} / "
                 f"₩{budgets['tranches_krw']['BUY3']:,.0f}"
