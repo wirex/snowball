@@ -1,0 +1,52 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestUSAStrategyIntegration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
+
+    def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
+        self.assertIn('VERSION = "11.26.15"', self.server)
+        self.assertIn("OBSERVATION_MODE = True", self.server)
+        self.assertIn("def execute_decision(", self.server)
+        self.assertIn("def execute_order(", self.server)
+        self.assertNotIn("SOXL_LOOP_ENABLED", self.server)
+        self.assertNotIn("soxl_loop_trading_thread", self.server)
+        self.assertNotIn("is_soxl_loop", self.server)
+
+    def test_daily_watchers_are_directional_and_observation_only(self):
+        self.assertIn('target_direction="BULLISH"', self.server)
+        self.assertIn('target_direction="BEARISH"', self.server)
+        self.assertIn('ticker = "SOXL" if direction == "BULLISH" else "SOXS"', self.watcher)
+        self.assertIn("주문 권한 없음", self.server)
+
+    def test_accumulation_observer_state_is_independent_of_trade_engine(self):
+        self.assertIn('SOXL_ACCUMULATION_STATE_PATH = os.path.join(SYS_DIR, "soxl_accumulation_state.json")', self.server)
+        self.assertIn("def _soxl_accumulation_state_load():", self.server)
+        self.assertIn("def _soxl_accumulation_state_save(state=None):", self.server)
+        self.assertIn("_soxl_accumulation_state_save(observer_state)", self.server)
+        self.assertIn("t_soxl_dca.start()", self.server)
+        self.assertNotIn("soxl_loop_state.json", self.server)
+
+    def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
+        self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
+        self.assertIn("_usa_premarket_notice_record", self.server)
+        helper = (ROOT / "snowball_gainz_context.py").read_text(encoding="utf-8")
+        self.assertIn("last_direction_notice_record=None", helper)
+
+    def test_soxl_macro_fred_fetch_is_parallel_and_uses_freshness_limited_cache(self):
+        self.assertIn("from concurrent.futures import ThreadPoolExecutor, as_completed", self.server)
+        self.assertIn('SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")', self.server)
+        self.assertIn("SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10", self.server)
+        self.assertIn("ThreadPoolExecutor(max_workers=len(series_map))", self.server)
+        self.assertIn("SOXL_DCA_FRED_CACHE_FALLBACK_", self.server)
+        self.assertIn("age_days <= SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS", self.server)
+
+
+if __name__ == "__main__":
+    unittest.main()
