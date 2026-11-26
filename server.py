@@ -2873,16 +2873,29 @@ def _clear_directional_display_memory(mode):
         confirmations.pop(mode, None)
 
 
-def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
+def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False, mode=None):
     """상태 변경은 즉시 기록하고, 동일 상태의 반복 로그는 30초 간격으로 제한."""
     global LAST_TRADING_STATUS_LOG_TS, LAST_TRADING_STATUS_LOG_SIGNATURE
     try:
-        mode = str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper()
-        direction = str(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL").upper()
+        mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper()
+        ticker_text = str(ticker or "").upper().strip()
+        # During dual-market execution, the main global direction belongs to USA.
+        # For the four traded ETFs, derive the displayed target direction from the
+        # actual market-specific instrument so a KOR order cannot display USA's state.
+        if ticker_text in (KOR_LEV, USA_LEV):
+            direction = "BULLISH"
+        elif ticker_text in (KOR_INV, USA_INV):
+            direction = "BEARISH"
+        else:
+            direction = str(
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                or LIVE_CONFIG.get("TREND_DIRECTION")
+                or "NEUTRAL"
+            ).upper()
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
             direction = "NEUTRAL"
         if ticker is not None:
-            TRADING_STATUS["ticker"] = str(ticker).upper()
+            TRADING_STATUS["ticker"] = ticker_text
         if side is not None:
             TRADING_STATUS["side"] = str(side).upper()
         if state is not None:
@@ -14879,7 +14892,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
-    update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True)
+    update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True, mode=mode)
 
     # 주문 전 잔고 스냅샷. 오래된 캐시이면 1회 강제 동기화한다.
     pre_snapshot=_get_position_snapshot(mode,ticker)
