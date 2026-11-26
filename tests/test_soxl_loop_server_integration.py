@@ -11,6 +11,18 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
+    def test_auto_off_blocks_general_strategy_orders_but_manual_b_guard_is_independent(self):
+        self.assertIn("OBSERVATION_MODE = True", self.server)
+        self.assertIn("if is_observation_mode() and not is_manual:", self.server)
+        self.assertIn("if is_observation_mode():", self.server)
+        self.assertIn("if current_return <= -stop_loss_pct:", self.server)
+        self.assertIn('elif current_return >= profit_pct:', self.server)
+        self.assertIn('order_price=round(current_bid, price_digits)', self.server)
+        self.assertIn('STOP_ARM_TS"] = time.time() + 180', self.server)
+        self.assertIn('LIVE_CONFIG["MANUAL_TRADING_ENABLED"] = manual_arg == "on"', self.server)
+        self.assertIn("자동매매=OFF (서버 시작 관망)", self.server)
+        self.assertNotIn("LOOP ONLY — 일반 알고리즘 자동주문 차단", self.server)
+
     def test_loop_uses_total_account_equity_and_not_cash_only(self):
         start = self.server.index("def _soxl_loop_total_equity_krw")
         end = self.server.index("\ndef ", start + 5)
@@ -42,7 +54,7 @@ class TestSOXLLoopServerIntegration(unittest.TestCase):
         self.assertIn("🔴", block)
         self.assertIn("🟡", block)
         self.assertIn('"entry_gates": entry_gates', block)
-        self.assertIn('VERSION = "11.26.11"', self.server)
+        self.assertIn('VERSION = "11.26.12"', self.server)
         self.assertGreaterEqual(
             self.server.count("account_gate_ok=False"),
             3,

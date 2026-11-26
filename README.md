@@ -2,7 +2,7 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Independent manual trading mode and /b risk exits — 11.26.11
+## Independent manual trading mode and /b risk exits — 11.26.12
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
 - /manual on permits new /b, /bu, and /buy entries even when /auto is OFF; /manual off blocks only new manual entries. Existing positions continue to be monitored.
@@ -31,6 +31,15 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 - 🟢 means the gate passed, 🔴 means it failed, and 🟡 means it has not been checked yet because an earlier gate is still blocking progress.
 - Account/equity and allocation failures are explicitly shown in red. A cycle-start message confirms the required gates in green.
 - Display-only diagnostics. No entry, exit, tranche allocation, order, or session rule is changed.
+
+## Automatic mode and stop/profit behavior — 11.26.12
+
+- Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
+- `/auto on` enables general KOR/USA automatic execution, including strategy-owned hard/soft-stop and direction-change exits. The existing three-minute stop/auto-switch arming delay remains in effect after enabling.
+- The general KOR/USA strategy does not use the manual `PROFIT_PCT` as a fixed take-profit target. Its exits remain the strategy's direction/risk/stop rules.
+- `/man on` only permits new manual `/b`, `/bu`, and `/buy` entries; it does not turn on the general automatic strategy.
+- Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
+- The dedicated /b guard only manages positions it registered; pre-existing/untracked holdings are not automatically adopted.
 
 ## Current production direction engine — 11.26.08
 
