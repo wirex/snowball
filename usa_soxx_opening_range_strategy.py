@@ -597,6 +597,7 @@ def evaluate(
         action_reason = ""
         event_key = ""
         last_processed_key = last_key
+        latest_completed_5m_bucket = bars5_today["_bucket"].iloc[-1]
         active_trade = current_state.get("active_trade")
         breakout = current_state.get("breakout")
         if not isinstance(breakout, dict):
@@ -724,6 +725,7 @@ def evaluate(
                     not bar_event_blackout
                     and regime_direction_valid
                     and stage_filled == 1
+                    and bar["_bucket"] == latest_completed_5m_bucket
                     and bar["_bucket"].timetz().replace(tzinfo=None) >= afternoon_add_start
                     and regime["direction"] == direction
                 ):
@@ -754,7 +756,10 @@ def evaluate(
             morning_entry_cutoff = datetime.strptime(
                 str(cfg["morning_entry_cutoff"]), "%H:%M"
             ).time()
-            if bar["_bucket"].timetz().replace(tzinfo=None) >= morning_entry_cutoff:
+            if (
+                bar["_bucket"].timetz().replace(tzinfo=None) >= morning_entry_cutoff
+                or now_ny.timetz().replace(tzinfo=None) >= morning_entry_cutoff
+            ):
                 breakout = None
                 action_reason = (
                     "NY 11:30 오전 1차 진입 마감 — 오후에는 오전 보유분의 2차 추가매수만 허용"
@@ -936,7 +941,7 @@ def evaluate(
         )
         if current_event_blackout:
             result["event_blackout"] = current_event_blackout
-        if action in ("ENTRY_1", "ADD_2", "ADD_3"):
+        if action in ("ENTRY_1", "ADD_2"):
             lock_reason = entry_lock_reason(
                 current_state, now_ny, max_daily_stops=int(cfg["max_daily_stops"])
             )
