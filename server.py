@@ -27817,7 +27817,34 @@ def _soxl_accumulation_state_load():
     with SOXL_ACCUMULATION_STATE_LOCK:
         try:
             if not os.path.exists(SOXL_ACCUMULATION_STATE_PATH):
-                return _soxl_accumulation_state_default()
+                # One-time migration: copy only DCA watch_states from the legacy
+                # combined state file. Any active trade cycle/order state is ignored.
+                legacy_path = os.path.join(SYS_DIR, "soxl_loop_state.json")
+                if not os.path.exists(legacy_path):
+                    return _soxl_accumulation_state_default()
+                with open(legacy_path, "r", encoding="utf-8") as handle:
+                    legacy = json.load(handle)
+                legacy_watch_states = (
+                    legacy.get("watch_states")
+                    if isinstance(legacy, dict) else {}
+                )
+                migrated = {
+                    "version": 1,
+                    "watch_states": {
+                        str(key).upper(): dict(value)
+                        for key, value in (legacy_watch_states or {}).items()
+                        if isinstance(value, dict)
+                    },
+                }
+                if migrated["watch_states"]:
+                    _soxl_accumulation_state_save(migrated)
+                    log_event_keepalive(
+                        "SOXL_ACCUMULATION_STATE_MIGRATED",
+                        "✅ [SOXL DCA STATE] 기존 combined state에서 watch_states만 새 파일로 이전 "
+                        "| active_cycle/주문 상태는 이전하지 않음",
+                        interval_sec=600,
+                    )
+                return migrated
             with open(SOXL_ACCUMULATION_STATE_PATH, "r", encoding="utf-8") as handle:
                 raw = json.load(handle)
             if not isinstance(raw, dict):
