@@ -373,11 +373,14 @@ def evaluate(
             "open_range_ready": True,
         })
 
+        # Record the exchange date even when this is the first call before 10:00.
+        if str(current_state.get("session_date") or "") != current_date:
+            current_state["session_date"] = current_date
+            current_state["last_processed_5m_key"] = ""
+            current_state["breakout"] = None
+
         if regime["direction"] not in ("BULLISH", "BEARISH"):
             result["reason"] = regime["reason"]
-            current_state["last_processed_5m_key"] = str(
-                current_state.get("last_processed_5m_key") or ""
-            )
             result["state"] = current_state
             return result
 
@@ -539,7 +542,11 @@ def evaluate(
                         if direction == "BULLISH"
                         else close < prior_low * (1.0 - float(cfg["breakout_buffer_pct"]) / 100.0)
                     )
-                    if add_confirmed and rvol >= float(cfg["rvol_min_add"]):
+                    add_vwap_aligned = (
+                        close >= session_vwap if direction == "BULLISH"
+                        else close <= session_vwap
+                    ) if session_vwap is not None else False
+                    if add_confirmed and add_vwap_aligned and rvol >= float(cfg["rvol_min_add"]):
                         action = "ADD_2" if stage_filled == 1 else "ADD_3"
                         action_reason = f"SOXX 추가 BOS 확정 | RVOL={rvol:.2f}"
                         event_key = f"{action}:{current_date}:{bar_key}:{direction}"
@@ -686,7 +693,7 @@ def evaluate(
         current_state["breakout"] = breakout
 
         # Exit/risk monitoring uses the latest fully completed one-minute SOXX close
-        # between 5m closes. A full exit at 15:50 ET is mandatory for this intraday engine.
+        # between 5m closes. A full exit at 15:55 ET is mandatory for this intraday engine.
         active_trade = current_state.get("active_trade")
         if active_trade and action == "WAIT" and not bool(active_trade.get("exit_triggered", False)):
             latest_minute = today_minutes.iloc[-1]
@@ -712,7 +719,9 @@ def evaluate(
             elif risk > 0 and not bool(active_trade.get("tp1_done", False)) and favorable <= -risk:
                 action, action_reason = "EXIT_STOP", "SOXX 초기 위험선 터치"
                 active_trade["exit_triggered"] = True
-                current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
+                if not bool(active_trade.get("daily_stop_counted", False)):
+                    current_state["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0) + 1
+                    active_trade["daily_stop_counted"] = True
                 current_state["entry_cooldown_until"] = (
                     now_ny + timedelta(
                         minutes=max(0.0, float(cfg.get("entry_cooldown_minutes", 10.0)))
