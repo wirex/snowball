@@ -19476,6 +19476,7 @@ def handle_telegram_command(text, chat_id):
             f"• 익절: +{profit_pct:g}% (SETTING PROFIT_PCT)"
         )
 
+        ORDER_RESULT_LOCAL.last_result = {}
         try:
             buy_ok = execute_buy(
                 ticker, mode=mode, reserve_cash=0.0, is_manual=True, fast=False
@@ -21336,7 +21337,7 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
     return False
 
 
-def run_kor_session_vwap_strategy(df_lev, now_kst=None):
+def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
     global KOR_VWAP_STATE
     if not bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
@@ -21472,7 +21473,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None):
                 "가격 확인 없이 청산/유지 판단을 하지 않음",
                 interval_sec=60,
             )
-    elif not pending_active and not state.get("overnight_position"):
+    elif allow_new_entries and not pending_active and not state.get("overnight_position"):
         if state.get("state_load_error"):
             log_event_keepalive(
                 "KOR_VWAP_STATE_ERROR_ENTRY_BLOCK",
@@ -21537,23 +21538,40 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None):
 
 
 
-def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None):
+def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
     """Serialize the KOR VWAP state machine across AUTO and manual-KOR routes."""
     with KOR_VWAP_ENGINE_LOCK:
-        return run_kor_session_vwap_strategy(df_lev, now_kst=now_kst)
+        return run_kor_session_vwap_strategy(
+            df_lev, now_kst=now_kst, allow_new_entries=allow_new_entries
+        )
 
 
 def kor_session_vwap_thread():
-    """Run KOR VWAP independently while AUTO's main data thread services USA QUANT."""
+    """Run KOR VWAP beside USA QUANT; retain exit-only monitoring for owned KOR positions."""
     log_to_file(
         "🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 "
-        "| AUTO + DUAL_MARKET_MONITOR_ENABLED + KOR 정규장 09:00~15:30"
+        "| AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시"
     )
     was_active = False
+    was_entry_enabled = None
 
     while True:
         try:
             now_kst = _as_kst_datetime()
+            now_time = now_kst.time().replace(tzinfo=None)
+            in_kor_regular = (
+                now_kst.weekday() < 5
+                and dtime(9, 0) <= now_time < dtime(15, 30)
+            )
+            if not in_kor_regular or not IS_ENGINE_RUNNING:
+                LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
+                if was_active:
+                    log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
+                    was_active = False
+                    was_entry_enabled = None
+                time.sleep(5.0)
+                continue
+
             raw_mode = str(
                 LIVE_CONFIG.get("RAW_CURRENT_MODE")
                 or LIVE_CONFIG.get("MarketType")
@@ -21568,49 +21586,92 @@ def kor_session_vwap_thread():
             strategy_enabled = bool(
                 LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)
             )
+            primary_mode = (
+                manual_override
+                if manual_override in ("KOR", "USA", "NONE")
+                else (
+                    raw_mode
+                    if raw_mode in ("KOR", "USA", "NONE")
+                    else str(
+                        LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
+                    ).upper().strip()
+                )
+            )
 
-            schedule_candidate = should_run_kor_vwap_worker(
+            # Existing strategy-owned KOR state stays protected even if the operator
+            # changes /mode to USA/NONE or disables new entries in SETTING.
+            kor_state = _kor_vwap_state_load()
+            tracked_position = kor_state.get("position")
+            has_managed_position = bool(
+                isinstance(tracked_position, dict)
+                and _safe_float(tracked_position.get("qty"), 0.0) > 0
+            )
+            has_managed_order = bool(
+                isinstance(kor_state.get("pending_entry"), dict)
+                or isinstance(kor_state.get("pending_exit"), dict)
+                or kor_state.get("overnight_position")
+            )
+            has_managed_kor_state = has_managed_position or has_managed_order
+
+            kor_open, kor_reason = is_trading_day(mode="KOR")
+            allow_new_entries = should_run_kor_vwap_worker(
                 now_kst,
-                is_kor_trading_day=True,
+                is_kor_trading_day=kor_open,
                 strategy_enabled=strategy_enabled,
                 dual_monitor_enabled=dual_enabled,
                 raw_mode=raw_mode,
                 manual_override=manual_override,
+                has_managed_position=False,
+                primary_market_mode=primary_mode,
             )
-            should_run = False
-            if schedule_candidate:
-                kor_open, kor_reason = is_trading_day(mode="KOR")
-                should_run = bool(kor_open)
-                if not kor_open:
+            should_run = should_run_kor_vwap_worker(
+                now_kst,
+                is_kor_trading_day=kor_open,
+                strategy_enabled=strategy_enabled,
+                dual_monitor_enabled=dual_enabled,
+                raw_mode=raw_mode,
+                manual_override=manual_override,
+                has_managed_position=has_managed_kor_state,
+                primary_market_mode=primary_mode,
+            )
+            if not kor_open:
+                should_run = False
+                if allow_new_entries or has_managed_kor_state:
                     log_event_keepalive(
                         "DUAL_KOR_CALENDAR_CLOSED",
                         f"🇰🇷 [DUAL KOR ENGINE] 국장 휴장 — {kor_reason}",
                         interval_sec=1800,
                     )
 
-            if not should_run or not IS_ENGINE_RUNNING:
+            if not should_run:
                 LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
                 if was_active:
                     log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
                     was_active = False
+                    was_entry_enabled = None
                 time.sleep(5.0)
                 continue
 
             LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = True
-            if not was_active:
+            if not was_active or was_entry_enabled != allow_new_entries:
+                mode_label = "신규진입 + 보유관리" if allow_new_entries else "기존 KOR 보유분 청산감시 전용"
                 msg = (
                     "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작\n"
+                    f"• 감시 모드: {mode_label}\n"
                     f"• KST 세션: {now_kst:%Y-%m-%d 09:00~15:30}\n"
-                    "• USA QUANT는 별도 메인 엔진에서 동시에 감시합니다.\n"
+                    "• USA QUANT는 별도 메인 엔진에서 감시합니다.\n"
                     "• 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
                 )
                 log_to_file(msg.replace("\n", " | "))
                 send_telegram_message(msg)
                 was_active = True
+                was_entry_enabled = allow_new_entries
 
             df_lev = fetch_market_dataframe(KOR_LEV, mode="KOR")
             run_kor_session_vwap_strategy_serialized(
-                df_lev, now_kst=now_kst
+                df_lev,
+                now_kst=now_kst,
+                allow_new_entries=allow_new_entries,
             )
             time.sleep(10.0)
 
