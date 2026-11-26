@@ -312,13 +312,12 @@ def evaluate(
             return result
 
         current_date = now_ny.strftime("%Y%m%d")
-        if str(current_state.get("session_date") or "") != current_date:
-            # Reset only session-specific OR/breakout/replay markers. If an
-            # unresolved live position survived a prior close, retain it for
-            # exit-only recovery rather than forgetting its ownership.
-            current_state["session_date"] = current_date
-            current_state["last_processed_5m_key"] = ""
-            current_state["breakout"] = None
+        today_minutes = regular_history[
+            regular_history["session_date"].eq(current_date)
+            & regular_history["ts"].map(
+                lambda stamp: dtime(9, 30) <= stamp.timetz().replace(tzinfo=None) < dtime(16, 0)
+            )
+        ].copy()
         today_minutes = regular_history[
             regular_history["session_date"].eq(current_date)
             & regular_history["ts"].map(
@@ -373,23 +372,7 @@ def evaluate(
             "open_range_ready": True,
         })
 
-        # Record the exchange date even when this is the first call before 10:00.
-        if str(current_state.get("session_date") or "") != current_date:
-            current_state["session_date"] = current_date
-            current_state["last_processed_5m_key"] = ""
-            current_state["breakout"] = None
-
-        if str(current_state.get("session_date") or "") != current_date:
-            current_state["session_date"] = current_date
-            current_state["last_processed_5m_key"] = ""
-            current_state["breakout"] = None
-
-        if regime["direction"] not in ("BULLISH", "BEARISH"):
-            result["reason"] = regime["reason"]
-            result["state"] = current_state
-            return result
-
-        # Reset daily risk counters only once today's valid SOXX data is available.
+        # Start a new risk day only after we have today's SOXX session bars.
         if str(current_state.get("session_date") or "") != current_date:
             current_state["session_date"] = current_date
             current_state["daily_stop_count"] = 0
@@ -398,6 +381,11 @@ def evaluate(
             current_state["entry_cooldown_until"] = ""
             current_state["last_processed_5m_key"] = ""
             current_state["breakout"] = None
+
+        if regime["direction"] not in ("BULLISH", "BEARISH"):
+            result["reason"] = regime["reason"]
+            result["state"] = current_state
+            return result
 
         all_bars5_today = _aggregate_minutes(today_minutes, 5)
         bars5_today = all_bars5_today[
