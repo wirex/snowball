@@ -21563,6 +21563,20 @@ def _usa_soxx_orb_qty(holdings, ticker):
 
 
 def _usa_soxx_orb_notify(result, action, ticker="", note=""):
+    event_key = str(result.get("event_key") or "")
+    notice_key = f"{str(action or '').upper()}:{str(ticker or '').upper()}:{event_key}"
+    now_ts = time.time()
+    previous_key = str(LIVE_CONFIG.get("_USA_SOXX_ORB_LAST_NOTICE_KEY") or "")
+    previous_ts = float(LIVE_CONFIG.get("_USA_SOXX_ORB_LAST_NOTICE_TS") or 0.0)
+    if previous_key == notice_key and now_ts - previous_ts < 300.0:
+        log_event_keepalive(
+            "USA_SOXX_ORB_NOTICE_THROTTLED",
+            f"ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | {action} {ticker}",
+            interval_sec=300,
+        )
+        return ""
+    LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_KEY"] = notice_key
+    LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_TS"] = now_ts
     direction = str(result.get("direction") or "NEUTRAL").upper()
     direction_text = (
         "🟢 BULLISH" if direction == "BULLISH"
@@ -21960,7 +21974,9 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         state["pending_action"] = action
 
     pending_action = str(state.get("pending_action") or "").upper()
-    if pending_action and isinstance(active_trade, dict) and not bool(active_trade.get("paper", False)) and not is_observation_mode():
+    # Keep exit signals visible while AUTO is OFF. The branch below suppresses
+    # real orders but retains the exit for an explicit later /auto on decision.
+    if pending_action and isinstance(active_trade, dict) and not bool(active_trade.get("paper", False)):
         action = pending_action
 
     ticker = (
