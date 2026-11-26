@@ -861,6 +861,9 @@ KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
 KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
+# Serialize complete broker calls and isolate the result for each calling market thread.
+ORDER_TRANSACTION_LOCK = threading.RLock()
+ORDER_RESULT_LOCAL = threading.local()
 STATE_LOCK = threading.Lock()
 # 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
 # 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
@@ -4129,7 +4132,7 @@ def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SEL
     global TODAY_CUMULATIVE_LOSS_PCT, TODAY_NET_RETURN, TODAY_LOSS_COUNT
     ticker=str(ticker or "").upper().strip()
     avg_p=float(avg_p or 0)
-    r=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    r=get_current_order_result()
     actual_ticker=str(r.get("ticker") or "").upper().strip()
     actual_side=str(r.get("side") or "").upper().strip()
     fill=float(r.get("avg_fill_price",0) or 0) if actual_ticker==ticker and actual_side=="SELL" else 0.0
@@ -9766,7 +9769,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         )
 
         if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct):
-            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            order_result=get_current_order_result()
             filled_now=float(order_result.get("filled_qty",0) or 0)
             if filled_now<=0:
                 log_to_all(COL_SUMM,f"⚠️ [BUY {attempt}차] {target_symbol} 실제 체결수량 확인 안 됨 → 추가주문 중단")
@@ -13420,7 +13423,7 @@ def execute_decision(
             quant_result["TRADE_BLOCK_REASONS"] = list(decision_block_reasons[:5])
 
     def _order_failure_reason(ticker):
-        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        order_result = get_current_order_result()
         if not isinstance(order_result, dict):
             order_result = {}
         detail = (
@@ -14281,7 +14284,7 @@ def execute_decision(
         # PENDING으로 끝나더라도 동일 주문번호를 최대 30초까지 재확인한다.
         # 중요: 기존 주문을 다시 전송하지 않는다.
         if not sell_ok:
-            pending = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            pending = get_current_order_result()
             pending_no = str(pending.get("order_no") or "").strip()
             pending_status = str(pending.get("status") or "").upper()
             pending_side = str(pending.get("side") or "SELL").upper()
@@ -14801,7 +14804,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_soxl_loop=False):
+def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_soxl_loop=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -15719,6 +15722,70 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         ORDER_LOCK.release()
 
 
+def get_current_order_result():
+    """Return this thread's last execute_order result, isolated from other markets."""
+    local_result = getattr(ORDER_RESULT_LOCAL, "last_result", None)
+    if isinstance(local_result, dict):
+        return dict(local_result)
+    current = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    return dict(current) if isinstance(current, dict) else {}
+
+
+def execute_order(
+    ticker,
+    side,
+    qty,
+    order_price=None,
+    is_manual=False,
+    mode=None,
+    is_market_close=False,
+    is_early_reversal_exit=False,
+    passive_limit=False,
+    passive_reference_ask=None,
+    passive_spread_pct=None,
+    single_attempt=False,
+    is_soxl_loop=False,
+):
+    """Serialize broker execution and retain its result per calling market thread."""
+    with ORDER_TRANSACTION_LOCK:
+        ORDER_RESULT_LOCAL.last_result = None
+        try:
+            requested_qty = float(qty or 0)
+        except (TypeError, ValueError, OverflowError):
+            requested_qty = 0.0
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": str(ticker or "").upper().strip(),
+            "side": str(side or "").upper().strip(),
+            "requested_qty": requested_qty,
+            "filled_qty": 0.0,
+            "avg_fill_price": 0.0,
+            "order_no": "",
+            "status": "NOT_SENT",
+            "fully_filled": False,
+        }
+        try:
+            return _execute_order_impl(
+                ticker=ticker,
+                side=side,
+                qty=qty,
+                order_price=order_price,
+                is_manual=is_manual,
+                mode=mode,
+                is_market_close=is_market_close,
+                is_early_reversal_exit=is_early_reversal_exit,
+                passive_limit=passive_limit,
+                passive_reference_ask=passive_reference_ask,
+                passive_spread_pct=passive_spread_pct,
+                single_attempt=single_attempt,
+                is_soxl_loop=is_soxl_loop,
+            )
+        finally:
+            result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            ORDER_RESULT_LOCAL.last_result = (
+                dict(result) if isinstance(result, dict) else {}
+            )
+
+
 def _close_manual_positions_at_market_close(mode, close_reason=""):
     """Close /b-managed positions at final close, independently of /auto.
 
@@ -15848,7 +15915,6 @@ def _close_manual_positions_at_market_close(mode, close_reason=""):
         _manual_position_save_state(state)
 
         try:
-            LIVE_CONFIG["LAST_ORDER_RESULT"] = None
             order_ok = execute_order(
                 ticker, "SELL", sell_qty,
                 order_price=order_price,
@@ -15857,7 +15923,7 @@ def _close_manual_positions_at_market_close(mode, close_reason=""):
                 is_market_close=True,
                 single_attempt=True,
             )
-            order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+            order_result = dict(get_current_order_result())
             order_no = str(order_result.get("order_no") or "").strip()
             order_status = str(order_result.get("status") or "UNKNOWN").upper()
             rejected = order_status in (
@@ -16569,7 +16635,7 @@ def stop_loss_thread():
                         current_ret=_execution_ret,
                     )
                     if ok:
-                        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                        order_result = get_current_order_result()
                         fully_filled = bool(order_result.get("fully_filled", False))
                         # 소프트스탑은 추세 악화에 따른 포지션 정리다.
                         # 청산 직후 동일 방향 신호가 재확인되면 정상 Risk Gate를 거쳐 재진입할 수 있도록
@@ -17217,7 +17283,7 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
             fails.pop(str(ticker).upper(), None)
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
             BALANCE_REFRESH_REQUESTED = True
-            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            order_result=get_current_order_result()
             if bool(order_result.get("fully_filled",False)):
                 record_full_sell_pnl(ticker, source="STOP")
             else:
@@ -17442,7 +17508,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             is_manual=True,
             mode=mode,
         )
-        order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+        order_result = dict(get_current_order_result())
         order_status = str(order_result.get("status") or "").upper()
         order_no = str(order_result.get("order_no") or "").strip()
         pending_manual_sell = (
@@ -17579,7 +17645,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         )
         return True
 
-    buy_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+    buy_result = dict(get_current_order_result())
     buy_reason = str(
         buy_result.get("error")
         or buy_result.get("reason")
@@ -18480,7 +18546,7 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                         is_market_close=False,
                         single_attempt=True,
                     )
-                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                    order_result = dict(get_current_order_result())
                     order_status = str(order_result.get("status") or "NOT_SENT").upper()
                     order_no = str(order_result.get("order_no") or "").strip()
                     order_orgno = str(order_result.get("order_orgno") or "").strip()
@@ -19410,7 +19476,6 @@ def handle_telegram_command(text, chat_id):
             f"• 익절: +{profit_pct:g}% (SETTING PROFIT_PCT)"
         )
 
-        LIVE_CONFIG["LAST_ORDER_RESULT"] = None
         try:
             buy_ok = execute_buy(
                 ticker, mode=mode, reserve_cash=0.0, is_manual=True, fast=False
@@ -19422,7 +19487,7 @@ def handle_telegram_command(text, chat_id):
                 f"{type(buy_error).__name__}: {buy_error}"
             )
 
-        order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+        order_result = dict(get_current_order_result())
         order_status = str(order_result.get("status") or "UNKNOWN").upper()
         order_no = str(order_result.get("order_no") or "").strip()
         requested_qty = float(order_result.get("requested_qty", 0) or 0)
@@ -19761,7 +19826,7 @@ def handle_telegram_command(text, chat_id):
             mode=mode,
         )
 
-        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        order_result = get_current_order_result()
         order_status = str(order_result.get("status") or "").upper()
 
         if order_status == "PENDING" and order_result.get("order_no"):
@@ -20957,7 +21022,7 @@ def _kor_vwap_holding_qty(holdings, ticker):
 
 def _kor_vwap_register_filled_position(state, entry, holdings=None):
     ticker = str(entry.get("ticker") or "")
-    order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    order_result = get_current_order_result()
     info = (holdings or {}).get(ticker) or {}
     filled_qty = _safe_float(info.get("qty"), 0.0)
     if filled_qty <= 0:
@@ -21082,7 +21147,7 @@ def _kor_vwap_submit_entry(state, entry):
     order_ok = execute_order(
         ticker, "BUY", qty, mode="KOR", is_manual=False
     )
-    order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    order_result = get_current_order_result()
     order_status = str(order_result.get("status") or "").upper()
     if order_status == "PENDING":
         state["pending_entry"] = dict(entry)
@@ -21230,7 +21295,7 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
         is_market_close=reason in ("EOD_15_15", "OVERNIGHT_SAFETY_EXIT"),
     )
     if not order_ok:
-        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        order_result = get_current_order_result()
         if str(order_result.get("status") or "").upper() == "PENDING":
             state["pending_exit"] = {
                 "ticker": ticker,
@@ -23952,7 +24017,7 @@ def data_thread():
                             _bos_exit_retry_after = float(
                                 _bos_exit_pending.get("retry_after") or 0.0
                             )
-                            _last_order_result_for_bos_exit = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                            _last_order_result_for_bos_exit = get_current_order_result()
                             if not isinstance(_last_order_result_for_bos_exit, dict):
                                 _last_order_result_for_bos_exit = {}
                             _last_order_status_for_bos_exit = str(
@@ -24047,7 +24112,7 @@ def data_thread():
                                     )
                                 else:
                                     _bos_exit_pending["last_status"] = str(
-                                        (LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}).get("status")
+                                        (get_current_order_result()).get("status")
                                         or "RETRY_REQUIRED"
                                     ).upper().strip()
                                     _bos_exit_pending["retry_after"] = (
@@ -28825,7 +28890,7 @@ def soxl_loop_trading_thread():
                                         is_manual=False, mode="USA", single_attempt=True,
                                         is_soxl_loop=True,
                                     )
-                                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                                    order_result = dict(get_current_order_result())
                                     fill_qty = float(order_result.get("filled_qty", 0) or 0)
                                     fill_price = float(order_result.get("avg_fill_price", 0) or 0)
                                     cycle["last_order_ts"] = now_ts
@@ -28900,7 +28965,7 @@ def soxl_loop_trading_thread():
                                         is_manual=False, mode="USA", single_attempt=True,
                                         is_soxl_loop=True,
                                     )
-                                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                                    order_result = dict(get_current_order_result())
                                     fill_qty = float(order_result.get("filled_qty", 0) or 0)
                                     fill_price = float(order_result.get("avg_fill_price", 0) or 0)
                                     cycle["last_order_ts"] = now_ts
@@ -29383,7 +29448,6 @@ def manual_position_guard_thread():
                 _manual_position_save_state(state)
 
                 try:
-                    LIVE_CONFIG["LAST_ORDER_RESULT"] = None
                     order_ok = execute_order(
                         ticker,
                         "SELL",
@@ -29393,7 +29457,7 @@ def manual_position_guard_thread():
                         mode=mode,
                         single_attempt=True,
                     )
-                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                    order_result = dict(get_current_order_result())
                     order_no = str(order_result.get("order_no") or "").strip()
                     order_status = str(order_result.get("status") or "UNKNOWN").upper()
                     accepted = bool(order_ok) or bool(order_no) or order_status in (
