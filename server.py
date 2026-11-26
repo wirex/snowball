@@ -4826,6 +4826,25 @@ def sync_sheet_settings():
                 LIVE_CONFIG["DUAL_MARKET_MONITOR_ENABLED"] = dual_value
                 updated_keys.append(f"DUAL_MARKET_MONITOR_ENABLED={dual_value}")
 
+        # 11.26.16: SOXX ORB is the only USA REGULAR intraday entry engine.
+        if "USA_SOXX_ORB_ENABLED" in row and str(row.get("USA_SOXX_ORB_ENABLED") or "").strip():
+            _usa_orb_enabled = parse_bool(row.get("USA_SOXX_ORB_ENABLED"), default=True)
+            if bool(LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)) != _usa_orb_enabled:
+                LIVE_CONFIG["USA_SOXX_ORB_ENABLED"] = _usa_orb_enabled
+                updated_keys.append(f"USA_SOXX_ORB_ENABLED={_usa_orb_enabled}")
+        if "USA_SOXX_ORB_MAX_ALLOC_PCT" in row and str(row.get("USA_SOXX_ORB_MAX_ALLOC_PCT") or "").strip():
+            _usa_orb_alloc = parse_num(row.get("USA_SOXX_ORB_MAX_ALLOC_PCT"), float("nan"))
+            if math.isfinite(_usa_orb_alloc) and 1.0 <= _usa_orb_alloc <= 100.0:
+                if float(LIVE_CONFIG.get("USA_SOXX_ORB_MAX_ALLOC_PCT", 50.0) or 50.0) != _usa_orb_alloc:
+                    LIVE_CONFIG["USA_SOXX_ORB_MAX_ALLOC_PCT"] = float(_usa_orb_alloc)
+                    updated_keys.append(f"USA_SOXX_ORB_MAX_ALLOC_PCT={_usa_orb_alloc:g}%")
+            else:
+                log_event_keepalive(
+                    "USA_SOXX_ORB_INVALID_ALLOCATION",
+                    f"⚠️ [SETTING] USA_SOXX_ORB_MAX_ALLOC_PCT={row.get('USA_SOXX_ORB_MAX_ALLOC_PCT')!r} — 1~100 범위 필요, 기존값 유지",
+                    interval_sec=300,
+                )
+
         # 11.26.07: Manual /b take-profit target, captured at entry.
         if "PROFIT_PCT" in row and str(row.get("PROFIT_PCT") or "").strip():
             _profit_pct_value = parse_num(row.get("PROFIT_PCT"), float("nan"))
@@ -6696,7 +6715,7 @@ def _archive_usa_session_bar(ticker, bar):
     """Append one completed DAY/PRE/REG/AFTER minute bar; duplicate-safe across restarts."""
     try:
         ticker = str(ticker or "").upper().strip()
-        if ticker not in (USA_LEV, USA_INV) or not isinstance(bar, dict):
+        if ticker not in (USA_LEV, USA_INV, "SOXX") or not isinstance(bar, dict):
             return False
         session = str(bar.get("session") or "").upper().strip()
         if session not in ("DAY", "PRE", "REG", "AFTER"):
@@ -6770,7 +6789,7 @@ def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, m
     """Restore recent completed USA candles after a legacy session rollover cleared the live buffer."""
     try:
         ticker = str(ticker or "").upper().strip()
-        if ticker not in (USA_LEV, USA_INV):
+        if ticker not in (USA_LEV, USA_INV, "SOXX"):
             return []
         now_kst = _as_kst_datetime().replace(second=0, microsecond=0)
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
