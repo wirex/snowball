@@ -57,10 +57,12 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('if ticker in _manual_guard_tickers:', SOURCE)
         self.assertIn('MANUAL_PROTECTED_TICKERS.add(ticker)', SOURCE)
 
-    def test_loop_new_entries_are_temporarily_paused(self):
-        self.assertIn('SOXL_LOOP_TEMP_DISABLED = True', SOURCE)
-        self.assertIn('SOXL_LOOP_TEMP_DISABLED and not _has_active_cycle', SOURCE)
-        self.assertIn('and not SOXL_LOOP_TEMP_DISABLED', SOURCE)
+    def test_removed_loop_does_not_gate_general_auto_execution(self):
+        self.assertNotIn("SOXL_LOOP_ENABLED", SOURCE)
+        self.assertNotIn("SOXL_LOOP_ONLY_MODE", SOURCE)
+        self.assertNotIn("soxl_loop_trading_thread", SOURCE)
+        self.assertIn("def execute_decision(", SOURCE)
+        self.assertIn("def soxl_accumulation_watcher_thread():", SOURCE)
 
     def test_manual_buy_and_guard_exits_are_allowed_when_auto_is_off(self):
         self.assertIn("if is_observation_mode() and not is_manual:", SOURCE)
@@ -77,8 +79,8 @@ class TestManualPositionGuard(unittest.TestCase):
             SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
         )
 
-    def test_version_is_11_26_12(self):
-        self.assertIn('VERSION = "11.26.12"', SOURCE)
+    def test_version_is_11_26_15(self):
+        self.assertIn('VERSION = "11.26.15"', SOURCE)
 
 
 if __name__ == "__main__":
