@@ -21560,6 +21560,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         )
         if _kor_vwap_send(review_message):
             state["morning_review_date"] = session_date
+            state["morning_review_report_date"] = session_date
             _kor_vwap_state_save(force=True)
 
     _kor_vwap_state_save(force=False)
