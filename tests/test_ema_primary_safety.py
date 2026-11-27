@@ -65,6 +65,21 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("not exit_only", execute)
 
 
+    def test_trade_decision_is_wait_when_structural_and_entry_directions_conflict(self):
+        data_thread = self.functions["data_thread"]
+        self.assertIn("resolve_bos_trade_decision(", data_thread)
+        self.assertIn('quant_result["STRUCTURE_DIRECTION"]', data_thread)
+        self.assertIn('quant_result["TRADE_DIRECTION"]', data_thread)
+        self.assertIn('quant_result["DIRECTION_DECISION_STATUS"]', data_thread)
+        self.assertIn('else "WAIT (방향·진입 확인)"', data_thread)
+
+    def test_usa_regular_orb_keeps_direction_monitoring_with_unmanaged_holdings(self):
+        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
+        self.assertIn("unmanaged_holdings = []", orb)
+        self.assertLess(orb.index("result = evaluate_usa_soxx_orb("), orb.index("if unmanaged_holdings:"))
+        self.assertIn("SOXX 방향 감시는 계속", orb)
+        self.assertIn('LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"', orb)
+
     def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
         self.assertIn("build_bos_authority_quant_reason(", self.source)
         self.assertIn("if _bos_final_authority_for_quant:", self.source)
