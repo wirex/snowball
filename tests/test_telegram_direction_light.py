@@ -232,6 +232,12 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "<b>[USA] 🚀 [EARLY REVERSAL WATCH] 단기 하락</b>",
         )
 
+    def test_plain_market_first_heading_is_normalized(self):
+        self.assertEqual(
+            normalize_telegram_market_title("🚨 USA market open — monitoring only"),
+            "<b>[USA] 🚨 market open — monitoring only</b>",
+        )
+
     def test_existing_market_first_title_is_kept_and_bolded(self):
         self.assertEqual(
             normalize_telegram_market_title("🔴 ⚪ [USA] [SESSION] START — regular"),
