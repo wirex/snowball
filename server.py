@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.18
+# Version: 11.27.19
+# 11.27.19: Record market-first [매매] decision headers in TRADING regardless of observation mode.
 # 11.27.18: Preserve dual monitoring on sheet sync, remove orphan restore state, and log KOR completed-3m entry gates.
 # 11.27.17: Allow repeated KOR 3m and USA SOXX ORB trade cycles after each prior position is closed.
 # 11.27.16: Use completed KOR 3-minute candles for HH/HL, BOS, and afternoon VWAP retests; retain 1-minute source VWAP.
@@ -558,7 +559,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.18"
+VERSION = "11.27.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5128,6 +5129,18 @@ def sync_sheet_settings():
         socket.setdefaulttimeout(default_timeout)
 
 
+def _is_trade_signal_sheet_row(message):
+    """Recognize every [매매] decision heading regardless of market-first title formatting.
+
+    The first non-empty line is the event title. A body-only mention of [매매]
+    must not turn an unrelated message into a TRADING history row.
+    """
+    text = str(message or "")
+    title_line = next((line for line in text.splitlines() if line.strip()), "")
+    title_line = re.sub(r"</?(?:b|strong)>|\*\*", "", title_line, flags=re.IGNORECASE).strip()
+    return bool(re.search(r"\[매매\]", title_line, flags=re.IGNORECASE))
+
+
 def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     """
     구글 시트 TRADING 탭 비동기 로그 기록.
@@ -5160,8 +5173,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if not log_msg.strip():
         return False
 
-    # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
-    # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
+    # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
+    # [매매]는 WAIT/BLOCKED 및 관망모드도 판단 이력으로 기록하고, 일반 관망/리스크 진단은 제외한다.
     # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
     # This observer must never be interpreted as an actual SELL/BUY order event.
     is_choch_observation_row = bool(
@@ -5171,7 +5184,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
+    is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
