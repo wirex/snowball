@@ -56,7 +56,7 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 
 ### Existing protections retained
 
-The first-hour observation, 10:00 morning start, 11:15 conditional position review, 11:30 afternoon start, investor-flow freshness checks, 0.60% five-session average-range filter, VWAP safeguards, one-trade-per-session restrictions, and 15:15 close-out are unchanged. Existing order routing, /auto authorization, execution locking, and persisted-position safety are not bypassed by the timeframe change.
+The first-hour observation, 10:00 morning start, 11:15 conditional position review, 11:30 afternoon start, investor-flow freshness checks, 0.60% five-session average-range filter, VWAP safeguards, single-active-position protection, same-signal de-duplication, and 15:15 close-out are retained; a fresh setup may re-enter after the previous position has closed. Existing order routing, /auto authorization, execution locking, and persisted-position safety are not bypassed by the timeframe change.
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
