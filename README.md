@@ -28,7 +28,7 @@ Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the def
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
-## Dedicated KOR opening-range / VWAP strategy — 11.26.13
+## Dedicated KOR 1-minute BOS / 5-minute structure strategy
 
 When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
 
@@ -37,8 +37,9 @@ When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker 
 
 ### Session plan (KST)
 
-- **09:00–09:10 — Opening range:** Collect completed KODEX 200 one-minute bars and latch the 09:00–09:09 OR high/low. No entry is allowed during this interval.
-- **09:10–11:00 — Morning long:** Buy KODEX 200 only after two completed one-minute closes hold above both OR high and the session VWAP, recent investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily high-low range is at least 0.60%.
+- **09:00–10:00 — First-hour observation:** Continuously collect completed KODEX 200 one-minute bars and build completed five-minute structure. No morning or afternoon entry is allowed during this first hour; the engine only observes and classifies the trend.
+- **09:00–09:10 — Opening-range reference:** Keep recording the 09:00–09:09 OR high/low for diagnostics and the investor/FX report. It is no longer the morning entry trigger.
+- **10:00–11:00 — Morning long:** Buy KODEX 200 only when the completed five-minute structure confirms HH+HL (BULLISH), a fresh completed one-minute BOS closes above its latest confirmed swing high (two bars left / two bars right to confirm the swing), price is above session VWAP, fresh investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily range is at least 0.60%. A NEUTRAL or BEARISH five-minute structure blocks the long entry.
 - **10:30 — Investor / FX report:** Send one Telegram recommendation: KODEX 200, KODEX Inverse, or WAIT. It compares the current KOSPI200 futures investor snapshot with the last pre-10:30 sample, shows foreign / institution / individual futures and KOSPI spot net flow, optional explicit total program flow, USD/KRW 15-minute direction and five-minute stability, and the KODEX 200 VWAP / opening-range state. This report is advisory only; it never places an order. Missing, stale, or incomplete comparison data forces WAIT.
 - **11:15 — Morning position review:** Check the morning KODEX 200 position. Sell only when an existing stop-loss, take-profit, or VWAP-loss condition is met; otherwise keep holding. All remaining strategy-owned positions are still liquidated at 15:15.
 - **11:30–14:40 — Afternoon inverse:** Buy KODEX Inverse only after KODEX 200 has crossed below VWAP, returned to test VWAP from below, and then produced a subsequent completed one-minute close back below VWAP and below the prior close. A VWAP reclaim invalidates the setup.
