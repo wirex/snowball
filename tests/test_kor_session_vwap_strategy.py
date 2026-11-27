@@ -99,7 +99,12 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
 
     def test_three_minute_structure_and_bos_use_only_completed_bars(self):
         # Confirmed higher highs and higher lows on completed 3m candles.
-        rising_closes = [100, 102, 101, 103, 102, 104, 103, 105, 104, 106, 105, 107]
+        rising_closes = [
+            100, 102, 104, 103, 101,
+            102, 104, 106, 105, 103,
+            104, 106, 108, 107, 105,
+            106, 108, 110, 109, 107,
+        ]
         three_minute_bars = [
             {
                 "bar_key": (datetime(2026, 11, 26, 9, 0) + timedelta(minutes=3 * i + 2)).strftime("%Y%m%d%H%M"),
@@ -128,7 +133,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertTrue(bos["ready"])
         self.assertTrue(bos["event"])
         self.assertEqual(bos["direction"], "BULLISH")
-        self.assertEqual(bos["bar_key"], "202611261047")
+        self.assertEqual(bos["bar_key"], "202611261029")
 
         # Aggregate raw 1m candles only when all 3 source bars are present.
         minute_bars = []
