@@ -2798,6 +2798,12 @@ def _event_time_key(
 
 
 
+def _event_session_day_key(value: object) -> str:
+    """Return the source trading-date component of a session/bar key."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    return digits[:8] if len(digits) >= 8 else ""
+
+
 def update_final_direction_event_state(
     state: object,
     *,
@@ -2827,6 +2833,22 @@ def update_final_direction_event_state(
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
     ema_key = str(ema_bar_key or "").strip()
+    bos_bar_value = str(bos_bar_key or "").strip()
+    bos_confirm_value = str(bos_confirm_bar_key or "").strip()
+    session_day_key = _event_session_day_key(session)
+    bos_bar_day_key = _event_session_day_key(bos_bar_value)
+    bos_confirm_day_key = _event_session_day_key(bos_confirm_value)
+    bos_event_session_valid = bool(
+        not session_day_key
+        or (
+            bos_bar_day_key
+            and bos_bar_day_key == session_day_key
+            and (
+                not bos_confirm_value
+                or bos_confirm_day_key == session_day_key
+            )
+        )
+    )
     baseline = ema if ema in _DIRECTIONS else initial
 
     if current.get("session_date") != session:
@@ -2966,9 +2988,22 @@ def update_final_direction_event_state(
             _event_time_key(bos_confirm_bar_key, source_timezone=source_timezone)
             or _event_time_key(bos_bar_key, 4, source_timezone=source_timezone)
         )
-        if bos_time and bos_key != str(current.get("last_bos_event_key") or ""):
-            current["last_bos_event_key"] = bos_key
-            current["last_bos_event_time_key"] = bos_time
+        if not bos_event_session_valid:
+            # Archived EMA warm-up bars can never seed/release today's structural direction.
+            # Consume the stale key once so the same historical event is not replayed every loop.
+            current.update({
+                "last_bos_event_key": bos_key,
+                "stale_bos_event_ignored": True,
+                "stale_bos_event_key": bos_key,
+                "stale_bos_event_bar_key": bos_bar_value,
+                "stale_bos_event_session_date": session_day_key,
+            })
+        elif bos_time and bos_key != str(current.get("last_bos_event_key") or ""):
+            current.update({
+                "last_bos_event_key": bos_key,
+                "last_bos_event_time_key": bos_time,
+                "stale_bos_event_ignored": False,
+            })
             bos_observed = True
             if allow_structural_direction:
                 structural_reversal = (
