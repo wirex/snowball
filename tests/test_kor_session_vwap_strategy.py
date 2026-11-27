@@ -13,6 +13,8 @@ from kor_session_vwap_strategy import (
     evaluate_exit,
     analyze_usdkrw_series,
     score_1030_recommendation,
+    should_send_1130_position_review,
+    build_1130_position_review_message,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -125,15 +127,15 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(signal["ticker"], KOR_INVERSE)
         self.assertEqual(signal["phase"], "AFTERNOON_INVERSE")
 
-    def test_morning_1115_review_holds_unless_exit_rule_fires_and_eod_exits(self):
+    def test_morning_1130_review_holds_unless_exit_rule_fires_and_eod_exits(self):
         position = {
             "ticker": KOR_200,
             "entry_price": 100.0,
             "phase": "MORNING_LONG",
         }
-        morning_review = datetime(2026, 11, 26, 11, 16, tzinfo=KST)
+        morning_review = datetime(2026, 11, 26, 11, 31, tzinfo=KST)
 
-        # At 11:15, a profitable position above VWAP remains open.
+        # At 11:30, a profitable position above VWAP remains open.
         market = {"vwap": 99.0, "last_close": 101.0, "ready": True}
         plan = evaluate_exit(position, market, 100.2, morning_review)
         self.assertIsNone(plan)
@@ -183,6 +185,84 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         stale = analyze_usdkrw_series(points, now + 600)
         self.assertNotEqual(stale["status"], "READY")
         self.assertFalse(stale["down_stable"])
+
+    def test_1130_review_schedule_is_once_daily_and_independent_of_auto(self):
+        before = datetime(2026, 11, 26, 11, 29, 59, tzinfo=KST)
+        due = datetime(2026, 11, 26, 11, 30, tzinfo=KST)
+        self.assertFalse(should_send_1130_position_review(before, ""))
+        self.assertTrue(should_send_1130_position_review(due, ""))
+        self.assertFalse(should_send_1130_position_review(due, "2026-11-26"))
+        self.assertTrue(should_send_1130_position_review(
+            due, "2026-11-25", "2026-11-26"
+        ))
+
+    def test_1130_report_is_sent_when_no_position_and_auto_is_off(self):
+        message = build_1130_position_review_message(
+            None,
+            {},
+            holdings={},
+            auto_enabled=False,
+        )
+        self.assertIn("[KOR 11:30 오전 포지션 점검]", message)
+        self.assertIn("자동매매: OFF", message)
+        self.assertIn("자동매매 설정과 무관하게 발송", message)
+        self.assertIn("오전 전략 포지션: 없음", message)
+        self.assertIn("KODEX 200·인버스 보유 없음", message)
+
+    def test_1130_report_reviews_morning_position_when_auto_is_on_or_off(self):
+        position = {
+            "ticker": KOR_200,
+            "qty": 12,
+            "entry_price": 100.0,
+            "phase": "MORNING_LONG",
+        }
+        market = {"ready": True, "vwap": 99.0, "last_close": 101.0}
+        for auto_enabled in (False, True):
+            with self.subTest(auto_enabled=auto_enabled):
+                message = build_1130_position_review_message(
+                    position,
+                    market,
+                    live_price=102.0,
+                    holdings={"069500": {"qty": 12, "avg_price": 100.0}},
+                    auto_enabled=auto_enabled,
+                )
+                self.assertIn("오전 보유 포지션: KODEX 200(069500) 12주", message)
+                self.assertIn("평가 수익률: +2.000%", message)
+                self.assertIn("조건 미충족 — 계속 보유", message)
+                self.assertIn("KODEX 200 VWAP 상단", message)
+                self.assertIn(f"자동매매: {'ON' if auto_enabled else 'OFF'}", message)
+
+    def test_1130_report_discloses_exit_signal_but_respects_auto_off(self):
+        position = {
+            "ticker": KOR_200,
+            "qty": 5,
+            "entry_price": 100.0,
+            "phase": "MORNING_LONG",
+        }
+        message = build_1130_position_review_message(
+            position,
+            {"ready": False},
+            live_price=99.4,
+            holdings={"069500": {"qty": 5, "avg_price": 100.0}},
+            auto_enabled=False,
+            exit_reason="HARD_STOP",
+        )
+        self.assertIn("손절 청산 신호 발생", message)
+        self.assertIn("AUTO OFF, 실제 매도 주문 미실행", message)
+
+    def test_1130_report_shows_manual_holdings_when_no_managed_position(self):
+        message = build_1130_position_review_message(
+            None,
+            {},
+            holdings={
+                "069500": {"qty": 7, "avg_price": 35000},
+                "114800": {"qty": 3, "avg_price": 4200},
+            },
+            auto_enabled=False,
+        )
+        self.assertIn("KODEX 200(069500) 7주", message)
+        self.assertIn("KODEX 인버스(114800) 3주", message)
+        self.assertIn("유지/청산 판단 대상 없음", message)
 
     def test_1030_recommendation_explains_actor_and_returns_wait_if_unconfirmed(self):
         now = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
