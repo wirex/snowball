@@ -22058,9 +22058,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
     morning_cutoff = datetime.strptime("11:30", "%H:%M").time()
     entry_cutoff = datetime.strptime("15:15", "%H:%M").time()
     if ny_clock >= entry_cutoff:
-        return False, "신규 진입 마감 NY 15:15 이후 — 추가매수 차단"
-    if stage_number == 1 and ny_clock >= morning_cutoff:
-        return False, "NY 11:30 이후 — 오전 1차 신규진입 마감"
+        return False, "신규 진입 마감 NY 15:15 이후 — 신규매수 차단"
     if stage_number == 2 and ny_clock < morning_cutoff:
         return False, "NY 11:30 이전 — 오후 2차 추가매수 시간 전"
 
@@ -22211,7 +22209,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         state["active_trade"] = active_trade
         state["pending_order"] = None
         _usa_soxx_orb_save_state(state)
-        phase_name = "오전 1차 50%" if stage_number == 1 else "오후 2차 50%"
+        phase_name = "신규 1차 50%" if stage_number == 1 else "추가 2차 50%"
         phase_budget = float(
             active_trade.get("phase1_budget_usd" if stage_number == 1 else "phase2_budget_usd") or 0.0
         )
@@ -22567,7 +22565,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                     "account_equity_usd": 0.0, "phase1_budget_usd": 0.0,
                     "phase2_budget_usd": 0.0, "trailing_active": False,
                     "exit_triggered": False, "paper": True,
-                    "strategy_revision": "11.26.25",
+                    "strategy_revision": "11.27.17",
                     "session_date": today_ny,
                     "entry_event_key": str(result.get("event_key") or ""),
                 }
