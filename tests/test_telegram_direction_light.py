@@ -5,11 +5,84 @@ from telegram_direction_light import (
     infer_telegram_market,
     normalize_telegram_market_title,
     prepend_telegram_direction_light,
+    normalize_telegram_category_title,
     resolve_telegram_final_direction,
 )
 
 
 class TelegramDirectionLightTests(unittest.TestCase):
+    def test_trade_category_uses_standard_trade_and_day_trade_tags(self):
+        self.assertEqual(
+            normalize_telegram_category_title(
+                "<b>[USA] 🔴 🔴 📌 [매매] — 🔴 [BEARISH]</b>"
+            ),
+            "<b>[USA] [TRADE] [당일매매] 🔴 🔴 📌 [매매] — 🔴 [BEARISH]</b>",
+        )
+
+    def test_invest_category_adds_usa_header_to_daily_split_radar(self):
+        message = (
+            "🟢🟢🟢🟢\n"
+            "🚀 SNOWBALL\n"
+            "💎 DAILY SPLIT RADAR\n"
+            "🧭 [SOXL 분할매수 감시] BUY1_READY"
+        )
+        expected = (
+            "<b>[USA] [INVEST] [장기 분할매수 감시]</b>\n"
+            "🟢🟢🟢🟢\n"
+            "🚀 SNOWBALL\n"
+            "💎 DAILY SPLIT RADAR\n"
+            "🧭 [SOXL 분할매수 감시] BUY1_READY"
+        )
+        self.assertEqual(normalize_telegram_category_title(message), expected)
+
+    def test_short_term_flow_and_accumulation_use_monitor_flow_category(self):
+        for title in (
+            "<b>[USA] 🟢 🔴 [FLOW WATCH] — SOXL</b>",
+            "<b>[USA] 🟢 🔴 [ACCUMULATION WATCH] — SOXL</b>",
+        ):
+            with self.subTest(title=title):
+                self.assertTrue(
+                    normalize_telegram_category_title(title).startswith(
+                        "<b>[USA] [MONITOR] [단기 수급 감시]"
+                    )
+                )
+
+    def test_trend_and_rapid_move_use_monitor_warning_category(self):
+        result = normalize_telegram_category_title(
+            "<b>[USA] 🟢 🔴 [RAPID MOVE GUARD] 하방 급변동</b>"
+        )
+        self.assertEqual(
+            result,
+            "<b>[USA] [MONITOR] [추세·급변동 경고] 🟢 🔴 [RAPID MOVE GUARD] 하방 급변동</b>",
+        )
+
+    def test_account_guard_uses_monitor_protection_category(self):
+        result = normalize_telegram_category_title(
+            "<b>[USA] 🚨 [RANGE GUARD] SOXL 상한 초과</b>"
+        )
+        self.assertEqual(
+            result,
+            "<b>[USA] [MONITOR] [계좌·보유종목 보호] 🚨 [RANGE GUARD] SOXL 상한 초과</b>",
+        )
+
+    def test_market_report_uses_monitor_briefing_category(self):
+        result = normalize_telegram_category_title(
+            "<b>[KOR] 🧭 [10:30 수급·환율 판단]</b>"
+        )
+        self.assertEqual(
+            result,
+            "<b>[KOR] [MONITOR] [시장 브리핑] 🧭 [10:30 수급·환율 판단]</b>",
+        )
+
+    def test_category_normalization_is_idempotent(self):
+        message = "<b>[USA] 🟢 🔴 [FLOW WATCH] — SOXL</b>"
+        once = normalize_telegram_category_title(message)
+        self.assertEqual(normalize_telegram_category_title(once), once)
+
+    def test_generic_command_reply_is_not_forced_into_a_category(self):
+        message = "ℹ️ [COMMAND] /status 실행 결과"
+        self.assertEqual(normalize_telegram_category_title(message), message)
+
     def test_current_bearish_light_precedes_bullish_candidate_message(self):
         message = (
             "🟢 [USA EMA5/EMA20 골든크로스 감지 — 상승 검증 중]\n"
