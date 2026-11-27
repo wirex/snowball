@@ -186,6 +186,7 @@ def default_state(session_date=""):
         "last_exit_signal_key": "", "morning_signal_notified": False,
         "afternoon_signal_notified": False, "afternoon_breakdown_key": "",
         "afternoon_retest_key": "", "afternoon_retest_failed_key": "",
+        "afternoon_signal_consumed_key": "",
         "afternoon_last_processed_key": "", "last_save_ts": 0.0,
         "state_load_error": False,
     }
@@ -536,7 +537,7 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     # 09:00–10:00 is observation-only. First actionable morning entry is 10:00.
     if not (dtime(10, 0) <= now_naive.time() < dtime(11, 0)):
         return None
-    if state.get("morning_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
+    if state.get("position") or state.get("history_gap") or not market.get("ready"):
         return None
     avg_range = _number(avg_daily_range_pct)
     if avg_range is None or avg_range < float(min_daily_range_pct):
@@ -659,23 +660,31 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
     _update_afternoon_retest_state(state, market, retest_tolerance_pct)
     if not (dtime(11, 30) <= now_naive.time() < dtime(14, 40)):
         return None
-    if state.get("afternoon_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
+    if state.get("position") or state.get("history_gap") or not market.get("ready"):
         return None
     avg_range = _number(avg_daily_range_pct)
     if avg_range is None or avg_range < float(min_daily_range_pct):
         return None
     failed_key = str(state.get("afternoon_retest_failed_key") or "")
-    if not failed_key or failed_key == str(state.get("last_signal_key") or ""):
+    consumed_key = str(state.get("afternoon_signal_consumed_key") or "")
+    if not failed_key or failed_key == consumed_key:
         return None
-    last_key = str(market.get("last_bar_key") or "")
+    last_key = str(market.get("last_three_minute_bar_key") or "")
     if not last_key or last_key < failed_key:
         return None
+
+    # Consume this exact breakdown/retest/failure sequence once. A new
+    # breakdown must occur before another afternoon entry can be generated.
+    state["afternoon_signal_consumed_key"] = failed_key
+    state["afternoon_breakdown_key"] = ""
+    state["afternoon_retest_key"] = ""
+    state["afternoon_retest_failed_key"] = ""
     return {
         "action": "BUY", "ticker": KOR_INVERSE, "phase": "AFTERNOON_INVERSE",
         "direction": "BEARISH", "bar_key": failed_key,
         "reason": (
-            "KODEX200 VWAP 하향 이탈 후 VWAP 재시험 실패, "
-            f"하락 완료봉 확인 | 5일 평균 일중범위={avg_range:.2f}%"
+            "3분봉 KODEX200 VWAP 하향 이탈 → 재시험 → 재하락 확인, "
+            f"5일 평균 일중범위={avg_range:.2f}%"
         ),
     }
 
