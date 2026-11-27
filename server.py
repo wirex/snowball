@@ -561,7 +561,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.21"
+VERSION = "11.27.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -677,7 +677,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import calculate_atr_percentage_context, calculate_adaptive_ema_angle_threshold, classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit, resolve_ema_published_direction
+from ema_primary_bos_manager import calculate_atr_percentage_context, calculate_adaptive_ema_angle_threshold, classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit, resolve_ema_published_direction, build_bos_authority_quant_reason
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -26526,52 +26526,78 @@ def data_thread():
                 elif float(_quant_angle) > _quant_5m_threshold:
                     _quant_5m_angle_judgment = (
                         f"각도 기준 상승 후보 (+{_quant_5m_threshold:.2f}° 초과) "
-                        f"| 5분 확정 추세={_quant_5m_direction}"
+                        f"| 5분 EMA20 방향={_quant_5m_direction}"
                     )
                 elif float(_quant_angle) < -_quant_5m_threshold:
                     _quant_5m_angle_judgment = (
                         f"각도 기준 하락 후보 (-{_quant_5m_threshold:.2f}° 미만) "
-                        f"| 5분 확정 추세={_quant_5m_direction}"
+                        f"| 5분 EMA20 방향={_quant_5m_direction}"
                     )
                 else:
                     _quant_5m_angle_judgment = (
                         f"중립 범위 (±{_quant_5m_threshold:.2f}°) → NEUTRAL"
                     )
                 _quant_alignment = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip()
-                _quant_primary_direction = str(quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or _quant_5m_direction).upper().strip()
+                _bos_final_authority_for_quant = bool(
+                    _bos_final_authority_enabled
+                    or quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)
+                )
+                _quant_primary_direction = (
+                    str(new_signal or "NEUTRAL").upper().strip()
+                    if _bos_final_authority_for_quant
+                    else str(quant_result.get("SESSION_EMA_PRIMARY_DIRECTION") or _quant_5m_direction).upper().strip()
+                )
                 _quant_watch_active = bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False))
-                if not _quant_current_ready or _quant_primary_direction not in ("BULLISH", "BEARISH"):
+                if _bos_final_authority_for_quant:
+                    _quant_final_reason = build_bos_authority_quant_reason(
+                        final_direction=new_signal,
+                        five_minute_ema_direction=_quant_5m_direction,
+                        one_minute_ema_direction=_quant_1m_direction,
+                        reversal_watch_active=_quant_watch_active,
+                        reversal_watch_direction=quant_result.get("EMA_REVERSAL_WATCH_DIRECTION", "NEUTRAL"),
+                        entry_allowed=bool(quant_result.get("BOS_EMA_ENTRY_ALLOWED", False)),
+                        entry_status=quant_result.get("BOS_EMA_ENTRY_STATUS", "WAIT"),
+                    )
+                elif not _quant_current_ready or _quant_primary_direction not in ("BULLISH", "BEARISH"):
                     _quant_final_reason = "5분 완료봉 데이터 대기 — 추세 방향 미확정, 신규진입 대기"
                 elif _quant_watch_active:
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         f"1분 반전 감시 ({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}), 신규진입 대기"
                     )
                 elif _quant_alignment == "NEUTRAL":
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         "1분 EMA 중립, 신규진입 대기"
                     )
                 elif _quant_alignment == "COUNTERTREND":
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         f"1분 방향 {_quant_1m_direction} 역방향, 신규진입 대기"
                     )
                 elif _quant_alignment == "DATA_WAIT":
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         "1분 완료봉 데이터 대기, 신규진입 대기"
                     )
                 elif _quant_alignment == "ALIGNED":
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         "1분 방향 일치, 신규진입 조건 통과"
                     )
                 else:
                     _quant_final_reason = (
-                        f"5분 기준 추세 {_quant_primary_direction} 유지 — "
+                        f"5분 EMA20 방향 {_quant_primary_direction} 유지 — "
                         f"진입 정렬 상태 확인 필요 ({_quant_alignment})"
                     )
+                _quant_final_direction_source = (
+                    "5분 BOS/CHoCH" if _bos_final_authority_for_quant else "5분 EMA20"
+                )
+                _quant_entry_status_display = (
+                    str(quant_result.get("BOS_EMA_ENTRY_STATUS") or "WAIT")
+                    if _bos_final_authority_for_quant
+                    else str(quant_result.get("EMA_TREND_PERSISTENCE_STATUS") or "WAIT")
+                )
                 _quant_session_name = {
                     "REGULAR": "정규장",
                     "AFTER": "애프터마켓",
@@ -26649,11 +26675,11 @@ def data_thread():
                         f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
                         f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | {_quant_5m_status_text}\n"
                         f"{_quant_5m_diag_text}"
-                        f"• 최종 방향: {_quant_final_direction_display}\n"
+                        f"• 최종 방향: {_quant_final_direction_display} ({_quant_final_direction_source})\n"
                         f"• 최종 판정 사유: {_quant_final_reason}\n"
-                        f"• 진입 판정: {quant_result.get('EMA_TREND_PERSISTENCE_STATUS', 'WAIT')}\n"
+                        f"• 진입 판정: {_quant_entry_status_display}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
-                        f"| 5분/1분 정렬={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
+                        f"| EMA 방향 정렬(5분/1분)={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
                         f"| 초기후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
                         f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
                         f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
