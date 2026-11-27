@@ -479,6 +479,11 @@ def market_snapshot(state, now):
     three_minute_trend = _classify_3m_structure_trend(three_minute_bars)
     three_minute_bos = _detect_3m_bos(three_minute_bars, lookback_bars=30)
     last_three_minute = three_minute_bars[-1] if three_minute_bars else None
+    last_three_minute_key = str(last_three_minute.get("bar_key") or "") if last_three_minute else ""
+    bars_to_last_three_minute = [
+        bar for bar in regular_bars if str(bar.get("bar_key") or "") <= last_three_minute_key
+    ] if last_three_minute_key else []
+    last_three_minute_vwap = _vwap_for_bars(bars_to_last_three_minute)
     return {
         "ready": ready, "history_gap": bool(state.get("history_gap", False)),
         "bars": regular_bars, "opening_bars": opening_bars,
@@ -494,7 +499,8 @@ def market_snapshot(state, now):
         "opening_bar_count": len(opening_bars),
         "three_minute_bars": three_minute_bars,
         "last_three_minute_bar": last_three_minute,
-        "last_three_minute_bar_key": str(last_three_minute.get("bar_key") or "") if last_three_minute else "",
+        "last_three_minute_bar_key": last_three_minute_key,
+        "last_three_minute_vwap": last_three_minute_vwap,
         "three_minute_trend_direction": three_minute_trend,
         "three_minute_trend_ready": three_minute_trend in ("BULLISH", "BEARISH"),
         "three_minute_bos": three_minute_bos,
@@ -561,7 +567,7 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
         return None
 
     last_three_minute = market.get("last_three_minute_bar")
-    vwap = _number(market.get("vwap"))
+    vwap = _number(market.get("last_three_minute_vwap", market.get("vwap")))
     close = (
         _number(last_three_minute.get("close"))
         if isinstance(last_three_minute, dict) else None
