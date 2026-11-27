@@ -2696,7 +2696,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     telegram_msg = normalize_telegram_market_title(telegram_msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
-    # Intentional Telegram <i>/<code> tags remain intact; EMA5 < EMA10 comparisons
+    # Intentional Telegram <b>/<i>/<code> tags remain intact; EMA5 < EMA10 comparisons
     # and other plain-text symbols no longer get interpreted as malformed HTML tags.
     telegram_msg = escape_telegram_html(telegram_msg)
     payload = {"chat_id": chat_id, "text": telegram_msg, "parse_mode": "HTML"}
