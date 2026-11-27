@@ -219,23 +219,23 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_market_after_alert_category_moves_before_category(self):
         self.assertEqual(
             normalize_telegram_market_title("🟢 [FLOW WATCH] USA — SOXL"),
-            "<b>🟢 [USA] [FLOW WATCH] — SOXL</b>",
+            "<b>[USA] 🟢 [FLOW WATCH] — SOXL</b>",
         )
         self.assertEqual(
             normalize_telegram_market_title("📌 [매매] KOR — REGULAR"),
-            "<b>📌 [KOR] [매매] — REGULAR</b>",
+            "<b>[KOR] 📌 [매매] — REGULAR</b>",
         )
 
     def test_market_before_category_is_normalized_without_duplication(self):
         self.assertEqual(
             normalize_telegram_market_title("🚀 USA [EARLY REVERSAL WATCH] 단기 하락"),
-            "<b>🚀 [USA] [EARLY REVERSAL WATCH] 단기 하락</b>",
+            "<b>[USA] 🚀 [EARLY REVERSAL WATCH] 단기 하락</b>",
         )
 
     def test_existing_market_first_title_is_kept_and_bolded(self):
         self.assertEqual(
             normalize_telegram_market_title("🔴 ⚪ [USA] [SESSION] START — regular"),
-            "<b>🔴 ⚪ [USA] [SESSION] START — regular</b>",
+            "<b>[USA] 🔴 ⚪ [SESSION] START — regular</b>",
         )
 
     def test_kor_vwap_title_reorders_market_and_keeps_instrument_text(self):
@@ -243,7 +243,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
             normalize_telegram_market_title(
                 '📌 [KOR VWAP 매수 신호] <b>KODEX 200(069500)</b> MORNING_LONG'
             ),
-            "<b>📌 [KOR] [VWAP 매수 신호] KODEX 200(069500) MORNING_LONG</b>",
+            "<b>[KOR] 📌 [VWAP 매수 신호] KODEX 200(069500) MORNING_LONG</b>",
         )
 
     def test_every_explicit_market_heading_in_combined_message_is_normalized(self):
@@ -263,14 +263,39 @@ class TelegramDirectionLightTests(unittest.TestCase):
         title = "🟢 📌 [USA] [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) | DAY"
         self.assertEqual(
             normalize_telegram_market_title(title),
-            "<b>🟢 📌 [USA] [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) | DAY</b>",
+            "<b>[USA] 🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) | DAY</b>",
         )
 
     def test_usa_trade_range_guard_heading_is_market_first(self):
         title = "🚨 [USA RANGE GUARD] SOXL 상한 초과 — 전량 매도 실행"
         self.assertEqual(
             normalize_telegram_market_title(title),
-            "<b>🚨 [USA] [RANGE GUARD] SOXL 상한 초과 — 전량 매도 실행</b>",
+            "<b>[USA] 🚨 [RANGE GUARD] SOXL 상한 초과 — 전량 매도 실행</b>",
+        )
+
+    def test_reversal_watch_suffix_moves_market_tag_before_lights(self):
+        message = (
+            "🟢 ⚠️ [REVERSAL WATCH — USA]\\n"
+            "• 5분 주 추세: 🟢 BULLISH (각도 +8.85°)"
+        )
+        self.assertEqual(
+            normalize_telegram_market_title(message),
+            "<b>[USA] 🟢 ⚠️ [REVERSAL WATCH]</b>\\n"
+            "• 5분 주 추세: 🟢 BULLISH (각도 +8.85°)",
+        )
+
+    def test_standalone_market_line_moves_to_title_and_is_removed(self):
+        message = (
+            "🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]\\n"
+            "USA\\n"
+            "DAY\\n"
+            "• 시각: 2026-11-27 12:22:01 KST"
+        )
+        self.assertEqual(
+            normalize_telegram_market_title(message),
+            "<b>[USA] 🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]</b>\\n"
+            "DAY\\n"
+            "• 시각: 2026-11-27 12:22:01 KST",
         )
 
     def test_market_title_normalization_is_idempotent(self):
@@ -336,6 +361,10 @@ class TelegramDirectionLightTests(unittest.TestCase):
         )
         self.assertEqual(infer_telegram_market("[SYSTEM] ready", "KOR"), "KOR")
         self.assertEqual(infer_telegram_market("🚨 [RAPID MOVE GUARD] USA", "KOR"), "USA")
+        self.assertEqual(
+            infer_telegram_market("🟢 📌 [매매] ...\\nUSA\\nDAY", "KOR"),
+            "USA",
+        )
 
 
 if __name__ == "__main__":
