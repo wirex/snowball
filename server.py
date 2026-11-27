@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.13
+# Version: 11.27.14
+# 11.27.14: Make /rg an independent persistent USA account-wide price-range sell guard, separate from /auto and /exit.
 # 11.27.13: Prefix USA EMA trade alerts with [USA] before [매매]; preserve existing KOR title format.
 # 11.27.12: Send the KOR 11:30 position review every trading day regardless of AUTO ON/OFF or position; track successful delivery separately from legacy state.
 # 11.27.09: Normalize every Telegram title to put [USA]/[KOR] first, split alert labels into a second bracket, and bold the title.
@@ -553,7 +554,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.13"
+VERSION = "11.27.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -750,6 +751,9 @@ SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 MANUAL_POSITION_STATE_PATH = os.path.join(SYS_DIR, "manual_position_state.json")
 MANUAL_POSITION_STATE_LOCK = threading.RLock()
+RANGE_GUARD_STATE_PATH = os.path.join(SYS_DIR, "range_guard_state.json")
+RANGE_GUARD_STATE_LOCK = threading.RLock()
+RANGE_GUARD_PENDING_TICKERS = set()
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 SOXL_ACCUMULATION_STATE_PATH = os.path.join(SYS_DIR, "soxl_accumulation_state.json")
 SOXL_ACCUMULATION_STATE_LOCK = threading.RLock()
@@ -5781,7 +5785,11 @@ def fetch_usa_bid_ask(ticker):
         return 0.0, 0.0
 
     usa_session = get_usa_session()
-    excd = ("BAA" if usa_session == "DAY" else "AMS") if ticker in ("SOXL", "SOXS") else "NAS"
+    _ticker_exchange = _usa_exchange_for_ticker(ticker)
+    if _ticker_exchange == "AMEX":
+        excd = "BAA" if usa_session == "DAY" else "AMS"
+    else:
+        excd = {"NYSE": "NYS", "NASD": "NAS"}.get(_ticker_exchange, "NAS")
     url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/inquire-asking-price"
     headers = build_headers("HHDFS00000300")
     params = {"AUTH": "", "EXCD": excd, "SYMB": ticker}
@@ -5909,10 +5917,12 @@ def _account_balance_impl(mode=None, force=False):
                         continue
                     holdings[ticker] = {
                         "ticker": ticker,
+                        "exchange": exchange,
                         "qty": qty,
                         "avg_price": _safe_float(item.get("pchs_avg_pric") or item.get("pprc")),
                         "current_price": _safe_float(item.get("now_pric2") or item.get("ovrs_now_pric1")),
                     }
+                    LIVE_CONFIG.setdefault("_USA_TICKER_EXCHANGE_MAP", {})[ticker] = exchange
 
             if not ok_any:
                 log_to_file(f"⚠️ [USA] 잔고조회 실패: {last_error}")
@@ -6366,6 +6376,16 @@ def _format_usa_gap_data_context():
         quote_text = "마지막 KIS 조회가=미확인"
     return bar_text + " | " + quote_text
 
+def _usa_exchange_for_ticker(ticker):
+    """Return the KIS overseas exchange code saved from the account ledger."""
+    ticker = str(ticker or "").upper().strip()
+    exchange_map = LIVE_CONFIG.get("_USA_TICKER_EXCHANGE_MAP") or {}
+    exchange = str(exchange_map.get(ticker) or "").upper().strip()
+    if exchange in ("NASD", "NYSE", "AMEX"):
+        return exchange
+    return "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
+
+
 def fetch_current_price(ticker, mode="KOR"):
     headers = build_headers("FHKST01010100" if mode == "KOR" else "HHDFS00000300")
     if not headers:
@@ -6397,10 +6417,11 @@ def fetch_current_price(ticker, mode="KOR"):
         # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
         # (예: SOXL 151.45)가 현재가처럼 잘못 표시될 수 있었다.
         # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
-        if ticker_clean in ("SOXL", "SOXS"):
+        _ticker_exchange = _usa_exchange_for_ticker(ticker_clean)
+        if _ticker_exchange == "AMEX":
             excd = "BAA" if usa_session == "DAY" else "AMS"
         else:
-            excd = "NAS"
+            excd = {"NYSE": "NYS", "NASD": "NAS"}.get(_ticker_exchange, "NAS")
         params = {"AUTH": "", "EXCD": excd, "SYMB": ticker_clean}
 
         # Data-thread polls every 2s, but multiple consumers may ask the same
@@ -14640,7 +14661,7 @@ def _query_order_fill(ticker, side, mode, order_no, requested_qty):
             if mode=="KOR":
                 params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"INQR_STRT_DT":today,"INQR_END_DT":today,"SLL_BUY_DVSN_CD":"01" if side=="SELL" else "02","INQR_DVSN":"00","PDNO":ticker,"CCLD_DVSN":"00","ORD_GNO_BRNO":"","ODNO":order_no,"INQR_DVSN_3":"00","INQR_DVSN_1":"","INQR_DVSN_2":"","CTX_AREA_FK100":"","CTX_AREA_NK100":""}
             else:
-                exchange="AMEX" if ticker in ("SOXL","SOXS") else "NASD"
+                exchange=_usa_exchange_for_ticker(ticker)
                 params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"PDNO":ticker,"ORD_STRT_DT":today,"ORD_END_DT":today,"SLL_BUY_DVSN":"01" if side=="SELL" else "02","CCLD_NCCS_DVSN":"00","OVRS_EXCG_CD":exchange,"SORT_SQN":"DS","ORD_DT":"","ORD_GNO_BRNO":"","ODNO":order_no,"CTX_AREA_NK200":"","CTX_AREA_FK200":""}
             res=kis_request("GET",url,headers=build_headers(tr_id),params=params,timeout=7).json()
             if res.get("rt_cd")!="0": continue
@@ -14767,7 +14788,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False):
+def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_range_guard=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -14807,8 +14828,8 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
 
-    # 10.13.06: 개장 워밍업 구간은 계산 전용. 수동/자동 모두 실제 주문 전송을 막는다.
-    if is_market_opening_warmup_active(mode) and not is_market_close:
+    # 10.13.06: 개장 워밍업 구간은 계산 전용. 명시적 /rg 전량청산은 예외로 허용한다.
+    if is_market_opening_warmup_active(mode) and not is_market_close and not is_range_guard:
         _warmup_order_window = (
             "NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KST 09:00~09:09"
@@ -15118,7 +15139,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order"
                 tr_id = "TTTT1002U" if side == "BUY" else "TTTT1006U"
                 _usa_order_endpoint = "order"
-            exchange = "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
+            exchange = _usa_exchange_for_ticker(ticker)
 
             log_to_file(
                 f"🇺🇸 [USA_ORDER_ROUTE] ticker={ticker} "
@@ -15708,6 +15729,7 @@ def execute_order(
     passive_reference_ask=None,
     passive_spread_pct=None,
     single_attempt=False,
+    is_range_guard=False,
 ):
     """Serialize broker execution and retain its result per calling market thread."""
     with ORDER_TRANSACTION_LOCK:
@@ -15741,6 +15763,7 @@ def execute_order(
                 passive_reference_ask=passive_reference_ask,
                 passive_spread_pct=passive_spread_pct,
                 single_attempt=single_attempt,
+                is_range_guard=is_range_guard,
             )
         finally:
             result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
@@ -16371,6 +16394,8 @@ def stop_loss_thread():
 
             for ticker in target_tickers:
                 if ticker in _manual_guard_tickers:
+                    continue
+                if ticker in RANGE_GUARD_PENDING_TICKERS:
                     continue
                 if ticker not in norm_holdings:
                     continue
@@ -19532,31 +19557,47 @@ def handle_telegram_command(text, chat_id):
         return
 
     elif cmd in ["/range", "/rg"]:
+        # /rg는 /auto, /exit와 독립된 사용자 명시형 USA 계좌 전량청산 감시다.
         if len(parts) == 1:
-            if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
-                _range_min_status = float(LIVE_CONFIG.get("EXIT_RANGE_MIN") or 0)
-                _range_max_status = float(LIVE_CONFIG.get("EXIT_RANGE_MAX") or 0)
-                _range_state_status = (
-                    "감시 중" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
-                    else "설정됨 (현재 실행 중에만 유지)"
-                )
-                send_telegram_message(
-                    f"📏 [EXIT RANGE] USA 가격 범위\n"
-                    f"• 하한: ${_range_min_status:g}\n"
-                    f"• 상한: ${_range_max_status:g}\n"
-                    f"• 상태: {_range_state_status}\n"
-                    "• 범위 밖(하한 이하/상한 이상)이면 전략 보유 종목 전량 청산"
-                )
+            _rg_state = _range_guard_get_state()
+            _rg_active = bool(_rg_state.get("active", False))
+            _rg_tickers = list(_rg_state.get("tickers") or [])
+            _rg_low = _rg_state.get("low")
+            _rg_high = _rg_state.get("high")
+            _rg_status_lines = [
+                f"📏 [USA RANGE GUARD] {'🟢 감시 중' if _rg_active else '🔴 OFF'}",
+            ]
+            if _rg_active:
+                _rg_status_lines.extend([
+                    f"• 청산 조건: 현재가 < ${float(_rg_low):g} 또는 현재가 > ${float(_rg_high):g}",
+                    "• /auto 및 /exit 상태와 독립적으로 감시/매도",
+                    f"• 감시 종목: {', '.join(_rg_tickers) if _rg_tickers else '없음'}",
+                    f"• 미확인 매도 주문: {', '.join((_rg_state.get('pending_orders') or {}).keys()) or '없음'}",
+                ])
             else:
-                send_telegram_message(
-                    "📏 [EXIT RANGE] 현재 지정된 /rg 범위가 없습니다.\n"
-                    "• 기존 기본 하드/소프트 스탑 조건을 사용합니다.\n"
-                    "• 설정: /rg 하한 상한 (예: /rg 25 45)"
-                )
+                _rg_status_lines.append("• 시작: /rg 하한 상한 (예: /rg 25 45)")
+            _rg_status_lines.append("• 중지: /rg off")
+            send_telegram_message("\\n".join(_rg_status_lines))
+            return
+
+        if len(parts) == 2 and parts[1].lower() == "off":
+            _rg_state = _range_guard_get_state()
+            with RANGE_GUARD_STATE_LOCK:
+                _rg_state["active"] = False
+                _rg_state["tickers"] = []
+                _rg_state["pending_orders"] = {}
+                _rg_state["retry_after"] = {}
+                _range_guard_save_state(_rg_state)
+            RANGE_GUARD_PENDING_TICKERS.clear()
+            send_telegram_message(
+                "🔴 [USA RANGE GUARD] 감시를 중지했습니다.\\n"
+                "• /auto 및 /exit 설정은 변경하지 않았습니다.\\n"
+                "• 이미 KIS에 접수된 매도 주문은 거래소 주문 상태에 따라 계속 처리될 수 있습니다."
+            )
             return
 
         if len(parts) != 3:
-            send_telegram_message("❌ 사용법: /range 하한 상한 또는 /rg 하한 상한 (예: /rg 25 45)")
+            send_telegram_message("❌ 사용법: /rg 하한 상한 또는 /rg off (예: /rg 25 45)")
             return
 
         try:
@@ -19575,24 +19616,104 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message("❌ 잘못된 범위입니다. 0보다 큰 하한과 그보다 큰 상한을 입력하세요.")
             return
 
-        LIVE_CONFIG["EXIT_RANGE_HISTORY"] = True
-        LIVE_CONFIG["EXIT_RANGE_MIN"] = _range_min_new
-        LIVE_CONFIG["EXIT_RANGE_MAX"] = _range_max_new
+        _old_rg_state = _range_guard_get_state()
+        if (_old_rg_state.get("pending_orders") or {}):
+            _pending_rg_names = ", ".join((_old_rg_state.get("pending_orders") or {}).keys())
+            send_telegram_message(
+                "🟡 [USA RANGE GUARD] 기존 청산 주문의 체결 확인이 진행 중입니다.\\n"
+                f"• 확인 대상: {_pending_rg_names}\\n"
+                "• 주문 상태 확인 전 새 범위로 덮어쓰지 않았습니다."
+            )
+            return
 
-        _range_active_text = (
-            "현재 즉시 감시 적용" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
-            else "/exit on 실행 후 감시 적용"
+        try:
+            _usa_total, _usa_cash, _usa_holdings = account_balance(mode="USA", force=True)
+        except Exception as _rg_balance_error:
+            log_to_file(
+                f"❌ [USA RANGE GUARD] 계좌 잔고 조회 실패: "
+                f"{type(_rg_balance_error).__name__}: {_rg_balance_error}"
+            )
+            send_telegram_message("❌ [USA RANGE GUARD] 미국 계좌 잔고를 조회하지 못해 감시를 시작하지 않았습니다.")
+            return
+
+        _rg_cache = BALANCE_CACHE.get("USA", {}) or {}
+        _rg_cache_ts = float(_rg_cache.get("timestamp", 0) or 0)
+        _rg_cache_age = max(0.0, time.time() - _rg_cache_ts) if _rg_cache_ts > 0 else float("inf")
+        if _rg_cache_age > 45.0:
+            send_telegram_message(
+                f"❌ [USA RANGE GUARD] 잔고 스냅샷이 오래되어 감시를 시작하지 않았습니다.\\n"
+                f"• 잔고 갱신 경과: {_rg_cache_age:.1f}초"
+            )
+            return
+
+        _rg_norm_holdings = {
+            str(_ticker).upper().strip(): _info
+            for _ticker, _info in (_usa_holdings or {}).items()
+            if isinstance(_info, dict)
+        }
+        _rg_tickers = []
+        _rg_exchange_map = {}
+        _rg_display_lines = []
+        for _ticker, _info in sorted(_rg_norm_holdings.items()):
+            try:
+                _qty = max(0.0, float(_info.get("qty", 0) or 0))
+                _avg = max(0.0, float(_info.get("avg_price", 0) or 0))
+                _balance_price = max(0.0, float(_info.get("current_price", 0) or 0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if _qty <= 0:
+                continue
+            _exchange = str(_info.get("exchange") or _usa_exchange_for_ticker(_ticker)).upper()
+            _rg_tickers.append(_ticker)
+            _rg_exchange_map[_ticker] = _exchange
+            try:
+                _bid, _ask = fetch_usa_bid_ask(_ticker)
+                _display_price = _bid if _bid > 0 else _balance_price
+            except Exception:
+                _display_price = _balance_price
+            _price_display = f"${_display_price:,.2f}" if _display_price > 0 else "실시간 시세 대기"
+            _avg_display = f"${_avg:,.2f}" if _avg > 0 else "평단 미확인"
+            _rg_display_lines.append(
+                f"• {_ticker}: {_qty:g}주 | 평단 {_avg_display} | 현재가 {_price_display}"
+            )
+
+        if not _rg_tickers:
+            send_telegram_message(
+                "⚠️ [USA RANGE GUARD] 현재 미국 계좌에 감시할 보유 종목이 없습니다.\\n"
+                "• 범위는 저장하지 않았고 자동 감시도 시작하지 않았습니다."
+            )
+            return
+
+        LIVE_CONFIG["_USA_TICKER_EXCHANGE_MAP"] = dict(_rg_exchange_map)
+        _rg_new_state = {
+            "version": 1,
+            "active": True,
+            "mode": "USA",
+            "low": _range_min_new,
+            "high": _range_max_new,
+            "tickers": list(_rg_tickers),
+            "exchanges": dict(_rg_exchange_map),
+            "pending_orders": {},
+            "retry_after": {},
+            "activated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+        }
+        with RANGE_GUARD_STATE_LOCK:
+            LIVE_CONFIG["_RANGE_GUARD_STATE"] = _rg_new_state
+            _range_guard_save_state(_rg_new_state)
+        RANGE_GUARD_PENDING_TICKERS.clear()
+
+        send_telegram_message(
+            f"🟢 [USA RANGE GUARD] 감시 시작\\n"
+            f"• 하한: ${_range_min_new:,.2f} 미만 → 해당 종목 전량 매도\\n"
+            f"• 상한: ${_range_max_new:,.2f} 초과 → 해당 종목 전량 매도\\n"
+            "• /auto 및 /exit ON/OFF와 독립적으로 작동합니다.\\n"
+            "• 현재 미국 계좌 보유 종목:"
+            + ("\\n" + "\\n".join(_rg_display_lines) if _rg_display_lines else "")
         )
         log_to_file(
-            f"📏 [EXIT RANGE SET] command={cmd} low={_range_min_new:g} "
-            f"high={_range_max_new:g} active={bool(LIVE_CONFIG.get('EXIT_CONTROL_ACTIVE', False))}"
-        )
-        send_telegram_message(
-            f"✅ [EXIT RANGE] 범위 설정 완료 (현재 실행 중에만 유지)\n"
-            f"• 하한: ${_range_min_new:g} 이하 → 전량 청산\n"
-            f"• 상한: ${_range_max_new:g} 이상 → 전량 청산\n"
-            f"• 적용: {_range_active_text}\n"
-            "• 대상: USA 전략 보유 종목(SOXL/SOXS)"
+            f"🟢 [USA RANGE GUARD] started | low={_range_min_new:.4f} "
+            f"high={_range_max_new:.4f} tickers={','.join(_rg_tickers)} "
+            f"| AUTO_OFF={is_observation_mode()} EXIT_ON={bool(LIVE_CONFIG.get('EXIT_CONTROL_ACTIVE', False))}"
         )
 
     elif cmd in ["/exit", "/ex"]:
@@ -29210,6 +29331,457 @@ def _manual_position_remove(state, ticker):
     return existed
 
 
+def _range_guard_default_state():
+    return {
+        "version": 1,
+        "active": False,
+        "mode": "USA",
+        "low": None,
+        "high": None,
+        "tickers": [],
+        "exchanges": {},
+        "pending_orders": {},
+        "retry_after": {},
+        "activated_at": "",
+        "updated_at": "",
+    }
+
+
+def _range_guard_load_state():
+    with RANGE_GUARD_STATE_LOCK:
+        try:
+            if not os.path.exists(RANGE_GUARD_STATE_PATH):
+                return _range_guard_default_state()
+            with open(RANGE_GUARD_STATE_PATH, "r", encoding="utf-8") as handle:
+                state = json.load(handle)
+            if not isinstance(state, dict):
+                return _range_guard_default_state()
+            state.setdefault("version", 1)
+            state.setdefault("mode", "USA")
+            state.setdefault("low", None)
+            state.setdefault("high", None)
+            state.setdefault("tickers", [])
+            state.setdefault("exchanges", {})
+            state.setdefault("pending_orders", {})
+            state.setdefault("retry_after", {})
+            state.setdefault("activated_at", "")
+            state.setdefault("updated_at", "")
+            if not isinstance(state.get("tickers"), list):
+                state["tickers"] = []
+            if not isinstance(state.get("exchanges"), dict):
+                state["exchanges"] = {}
+            if not isinstance(state.get("pending_orders"), dict):
+                state["pending_orders"] = {}
+            if not isinstance(state.get("retry_after"), dict):
+                state["retry_after"] = {}
+            state["tickers"] = sorted({
+                str(ticker).upper().strip()
+                for ticker in state["tickers"]
+                if str(ticker or "").strip()
+            })
+            return state
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA RANGE GUARD] 상태 파일 읽기 실패: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            return _range_guard_default_state()
+
+
+def _range_guard_save_state(state):
+    if not isinstance(state, dict):
+        return False
+    with RANGE_GUARD_STATE_LOCK:
+        try:
+            os.makedirs(os.path.dirname(RANGE_GUARD_STATE_PATH), exist_ok=True)
+            state["version"] = 1
+            state["updated_at"] = datetime.now(
+                ZoneInfo("Asia/Seoul")
+            ).isoformat(timespec="seconds")
+            temp_path = RANGE_GUARD_STATE_PATH + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(state, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, RANGE_GUARD_STATE_PATH)
+            LIVE_CONFIG["_RANGE_GUARD_STATE"] = state
+            return True
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA RANGE GUARD] 상태 파일 저장 실패: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            return False
+
+
+def _range_guard_get_state():
+    state = LIVE_CONFIG.get("_RANGE_GUARD_STATE")
+    if not isinstance(state, dict) or not isinstance(state.get("tickers"), list):
+        state = _range_guard_load_state()
+        LIVE_CONFIG["_RANGE_GUARD_STATE"] = state
+    return state
+
+
+def _range_guard_remove_ticker(ticker, reason=""):
+    ticker = str(ticker or "").upper().strip()
+    if not ticker:
+        return
+    state = _range_guard_get_state()
+    with RANGE_GUARD_STATE_LOCK:
+        state["tickers"] = [
+            item for item in (state.get("tickers") or [])
+            if str(item).upper().strip() != ticker
+        ]
+        (state.get("pending_orders") or {}).pop(ticker, None)
+        (state.get("retry_after") or {}).pop(ticker, None)
+        if not state["tickers"]:
+            state["active"] = False
+        _range_guard_save_state(state)
+    RANGE_GUARD_PENDING_TICKERS.discard(ticker)
+    if ticker in MANUAL_PROTECTED_TICKERS:
+        try:
+            _manual_position_remove(_manual_position_get_state(), ticker)
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA RANGE GUARD] {ticker} 수동보호 상태 정리 실패: {exc}"
+            )
+    if reason:
+        log_to_file(f"✅ [USA RANGE GUARD] {ticker} 감시 해제 | {reason}")
+
+
+def range_guard_thread():
+    """Independent, persistent USA account-wide price-range SELL monitor.
+
+    It is deliberately independent of /auto, /exit, /manual and IS_ENGINE_RUNNING.
+    Only holdings captured when /rg <low> <high> is entered are monitored.
+    """
+    state = _range_guard_load_state()
+    LIVE_CONFIG["_RANGE_GUARD_STATE"] = state
+    LIVE_CONFIG["_USA_TICKER_EXCHANGE_MAP"] = dict(state.get("exchanges") or {})
+    RANGE_GUARD_PENDING_TICKERS.clear()
+    RANGE_GUARD_PENDING_TICKERS.update(
+        str(ticker).upper().strip()
+        for ticker in (state.get("pending_orders") or {})
+    )
+    log_to_file(
+        f"🛡️ [USA RANGE GUARD] thread started | active={bool(state.get('active', False))} "
+        f"| tickers={','.join(state.get('tickers') or [])}"
+    )
+    last_balance_refresh = 0.0
+
+    while True:
+        try:
+            state = _range_guard_get_state()
+            with RANGE_GUARD_STATE_LOCK:
+                active = bool(state.get("active", False))
+                low = float(state.get("low") or 0)
+                high = float(state.get("high") or 0)
+                tickers = list(state.get("tickers") or [])
+                pending_orders = dict(state.get("pending_orders") or {})
+                retry_after = dict(state.get("retry_after") or {})
+
+            if not active:
+                time.sleep(3.0)
+                continue
+            if not (low > 0 and high > low and low != float("inf") and high != float("inf")):
+                log_to_file("❌ [USA RANGE GUARD] 저장된 가격 범위가 유효하지 않아 감시를 중단합니다.")
+                with RANGE_GUARD_STATE_LOCK:
+                    state["active"] = False
+                    _range_guard_save_state(state)
+                time.sleep(3.0)
+                continue
+            if not tickers:
+                with RANGE_GUARD_STATE_LOCK:
+                    state["active"] = False
+                    _range_guard_save_state(state)
+                time.sleep(3.0)
+                continue
+
+            # Do not act on stale/closed-session prices during the overnight gap.
+            usa_session = get_usa_session()
+            if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                log_event_keepalive(
+                    "USA_RANGE_GUARD_SESSION_WAIT",
+                    f"🕒 [USA RANGE GUARD] 현재 세션={usa_session} — 새 실시간 가격이 제공되는 세션까지 감시 대기",
+                    interval_sec=180,
+                )
+                time.sleep(5.0)
+                continue
+
+            now_ts = time.time()
+            if now_ts - last_balance_refresh >= 15.0:
+                account_balance(mode="USA", force=True)
+                last_balance_refresh = now_ts
+
+            cache = BALANCE_CACHE.get("USA", {}) or {}
+            cache_ts = float(cache.get("timestamp", 0) or 0)
+            cache_age = max(0.0, now_ts - cache_ts) if cache_ts > 0 else float("inf")
+            if cache_age > 45.0:
+                log_event_keepalive(
+                    "USA_RANGE_GUARD_BALANCE_WAIT",
+                    f"⏳ [USA RANGE GUARD] 계좌 잔고 확인이 오래됨(age={cache_age:.1f}s) — 매도 판단 보류",
+                    interval_sec=30,
+                )
+                time.sleep(5.0)
+                continue
+
+            raw_holdings = cache.get("holdings") or {}
+            holdings = {
+                str(key).upper().strip(): value
+                for key, value in raw_holdings.items()
+                if isinstance(value, dict)
+            }
+
+            for ticker in tickers:
+                info = holdings.get(ticker) or {}
+                try:
+                    qty = max(0.0, float(info.get("qty", 0) or 0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if qty <= 0:
+                    _range_guard_remove_ticker(ticker, "계좌 잔고에서 보유수량 0주 확인")
+                    continue
+
+                pending = pending_orders.get(ticker) or {}
+                if pending:
+                    order_no = str(pending.get("order_no") or "").strip()
+                    last_query_ts = float(pending.get("last_query_ts", 0) or 0)
+                    if order_no and now_ts - last_query_ts >= 15.0:
+                        fill = _query_order_fill(
+                            ticker, "SELL", "USA", order_no,
+                            float(pending.get("requested_qty", qty) or qty),
+                        )
+                        status = str(fill.get("status") or "UNKNOWN").upper()
+                        with RANGE_GUARD_STATE_LOCK:
+                            current_state = _range_guard_get_state()
+                            current_pending = (current_state.get("pending_orders") or {}).get(ticker) or {}
+                            current_pending["last_query_ts"] = now_ts
+                            current_pending["last_checked_status"] = status
+                            current_pending["filled_qty"] = float(fill.get("filled_qty", 0) or 0)
+                            current_pending["avg_fill_price"] = float(fill.get("avg_fill_price", 0) or 0)
+                            current_state.setdefault("pending_orders", {})[ticker] = current_pending
+                            _range_guard_save_state(current_state)
+
+                        if status == "FILLED":
+                            account_balance(mode="USA", force=True)
+                            latest_cache = BALANCE_CACHE.get("USA", {}) or {}
+                            latest_cache_ts = float(latest_cache.get("timestamp", 0) or 0)
+                            if latest_cache_ts <= float(pending.get("submitted_at", 0) or 0):
+                                log_event_keepalive(
+                                    f"USA_RANGE_GUARD_FILLED_BALANCE_WAIT_{ticker}",
+                                    f"⏳ [USA RANGE GUARD] {ticker} 체결은 확인됐으나 주문 후 잔고 갱신 대기",
+                                    interval_sec=30,
+                                )
+                                continue
+                            latest_holdings = latest_cache.get("holdings") or {}
+                            latest_info = latest_holdings.get(ticker) or {}
+                            latest_qty = max(0.0, float(latest_info.get("qty", 0) or 0))
+                            if latest_qty <= 0:
+                                _range_guard_remove_ticker(ticker, "KIS 주문체결조회 FILLED 및 잔고 0주 확인")
+                            else:
+                                with RANGE_GUARD_STATE_LOCK:
+                                    current_state = _range_guard_get_state()
+                                    current_state.setdefault("pending_orders", {}).pop(ticker, None)
+                                    current_state.setdefault("retry_after", {})[ticker] = time.time() + 15.0
+                                    _range_guard_save_state(current_state)
+                                RANGE_GUARD_PENDING_TICKERS.discard(ticker)
+                                log_to_file(
+                                    f"⚠️ [USA RANGE GUARD] {ticker} 주문 FILLED 확인 후에도 "
+                                    f"잔고 {latest_qty:g}주 남음 — 최신 잔고 기준으로 재감시"
+                                )
+                        else:
+                            log_event_keepalive(
+                                f"USA_RANGE_GUARD_ORDER_WAIT_{ticker}",
+                                f"⏳ [USA RANGE GUARD] {ticker} 매도 주문 상태={status} "
+                                f"| 체결={float(fill.get('filled_qty', 0) or 0):g}주 — 중복주문 방지 대기",
+                                interval_sec=60,
+                            )
+                    continue
+
+                if now_ts < float(retry_after.get(ticker, 0) or 0):
+                    continue
+
+                bid, ask = fetch_usa_bid_ask(ticker)
+                current_price = float(bid or 0)
+                if current_price <= 0:
+                    current_price = float(fetch_current_price(ticker, mode="USA") or 0)
+                if current_price <= 0 or current_price != current_price:
+                    log_event_keepalive(
+                        f"USA_RANGE_GUARD_QUOTE_WAIT_{ticker}",
+                        f"⏳ [USA RANGE GUARD] {ticker} 유효한 현재가/매수호가 미확인 — 청산 판정 대기",
+                        interval_sec=30,
+                    )
+                    continue
+
+                side_text = "하한 미만" if current_price < low else ("상한 초과" if current_price > high else "")
+                if not side_text:
+                    continue
+
+                # Refresh balance and quote again at the trigger; only sell the latest KIS-held quantity.
+                account_balance(mode="USA", force=True)
+                trigger_cache = BALANCE_CACHE.get("USA", {}) or {}
+                trigger_cache_ts = float(trigger_cache.get("timestamp", 0) or 0)
+                trigger_cache_age = max(0.0, time.time() - trigger_cache_ts) if trigger_cache_ts > 0 else float("inf")
+                if trigger_cache_age > 45.0:
+                    log_event_keepalive(
+                        f"USA_RANGE_GUARD_TRIGGER_BALANCE_WAIT_{ticker}",
+                        f"⏳ [USA RANGE GUARD] {ticker} 조건 도달했으나 잔고 갱신이 오래됨 — 주문 보류",
+                        interval_sec=30,
+                    )
+                    continue
+                trigger_holdings = trigger_cache.get("holdings") or {}
+                trigger_info = trigger_holdings.get(ticker) or {}
+                try:
+                    sell_qty = max(0.0, float(trigger_info.get("qty", 0) or 0))
+                except (TypeError, ValueError, OverflowError):
+                    sell_qty = 0.0
+                if sell_qty <= 0:
+                    _range_guard_remove_ticker(ticker, "매도 직전 잔고 재확인 결과 이미 미보유")
+                    continue
+
+                trigger_bid, trigger_ask = fetch_usa_bid_ask(ticker)
+                trigger_price = float(trigger_bid or 0)
+                if trigger_price <= 0:
+                    trigger_price = float(fetch_current_price(ticker, mode="USA") or 0)
+                if trigger_price <= 0:
+                    continue
+                trigger_side_text = (
+                    "하한 미만" if trigger_price < low
+                    else ("상한 초과" if trigger_price > high else "")
+                )
+                if not trigger_side_text:
+                    continue
+
+                # Mark the ticker pending before sending the order so the other stop thread
+                # cannot submit a duplicate SELL while the broker response is in flight.
+                now_attempt = time.time()
+                with RANGE_GUARD_STATE_LOCK:
+                    current_state = _range_guard_get_state()
+                    current_state.setdefault("pending_orders", {})[ticker] = {
+                        "status": "SUBMITTING",
+                        "order_no": "",
+                        "requested_qty": sell_qty,
+                        "submitted_at": now_attempt,
+                        "last_query_ts": 0.0,
+                        "last_checked_status": "SUBMITTING",
+                    }
+                    current_state.setdefault("retry_after", {}).pop(ticker, None)
+                    _range_guard_save_state(current_state)
+                RANGE_GUARD_PENDING_TICKERS.add(ticker)
+
+                # If the holding was registered by /b, hand its own guard to the same pending SELL.
+                manual_state = _manual_position_get_state()
+                manual_position = (manual_state.get("positions") or {}).get(ticker)
+                if isinstance(manual_position, dict):
+                    manual_position.update({
+                        "pending_side": "SELL_SUBMITTING",
+                        "pending_reason": "RANGE_GUARD",
+                        "pending_since_ts": now_attempt,
+                        "pending_before_qty": sell_qty,
+                        "pending_requested_qty": sell_qty,
+                        "pending_order_no": "",
+                        "last_attempt_ts": now_attempt,
+                    })
+                    _manual_position_save_state(manual_state)
+
+                send_telegram_message(
+                    f"🚨 [USA RANGE GUARD] {ticker} {trigger_side_text} — 전량 매도 실행\\n"
+                    f"• 현재가: ${trigger_price:,.2f} | 범위: ${low:,.2f} 미만 / ${high:,.2f} 초과\\n"
+                    f"• KIS 보유수량: {sell_qty:g}주 | /auto 및 /exit와 독립"
+                )
+                log_to_file(
+                    f"🚨 [USA RANGE GUARD] trigger | {ticker} price={trigger_price:.4f} "
+                    f"low={low:.4f} high={high:.4f} qty={sell_qty:g}"
+                )
+
+                order_ok = execute_order(
+                    ticker,
+                    "SELL",
+                    sell_qty,
+                    is_manual=True,
+                    mode="USA",
+                    single_attempt=True,
+                    is_range_guard=True,
+                )
+                order_result = dict(get_current_order_result())
+                order_no = str(order_result.get("order_no") or "").strip()
+                order_status = str(order_result.get("status") or "UNKNOWN").upper()
+                rejected = order_status in (
+                    "REJECTED", "FAILED", "NOT_SENT", "BLOCKED",
+                    "CANCELLED", "CANCELED",
+                )
+                accepted = bool(order_ok) or bool(order_no) or (
+                    not rejected and order_status in (
+                        "PENDING", "PARTIAL", "FILLED", "SUBMITTED",
+                        "SUBMISSION_UNKNOWN", "UNKNOWN",
+                    )
+                )
+
+                if accepted:
+                    with RANGE_GUARD_STATE_LOCK:
+                        current_state = _range_guard_get_state()
+                        current_state.setdefault("pending_orders", {})[ticker] = {
+                            "status": order_status,
+                            "order_no": order_no,
+                            "requested_qty": sell_qty,
+                            "submitted_at": now_attempt,
+                            "last_query_ts": 0.0,
+                            "last_checked_status": order_status,
+                        }
+                        _range_guard_save_state(current_state)
+                    if isinstance(manual_position, dict):
+                        manual_position.update({
+                            "pending_side": "SELL" if order_no else "SELL_UNCERTAIN",
+                            "pending_reason": "RANGE_GUARD",
+                            "pending_order_no": order_no,
+                            "last_order_status": order_status,
+                            "last_order_ok": bool(order_ok),
+                        })
+                        _manual_position_save_state(manual_state)
+                    send_telegram_message(
+                        f"🟡 [USA RANGE GUARD] {ticker} 매도 주문 접수/상태 확인 대기\\n"
+                        f"• 상태: {order_status} | 주문번호: {order_no or '확인 대기'}\\n"
+                        "• 잔고 0주 확인 전까지 중복 매도 주문을 보내지 않습니다."
+                    )
+                    log_to_file(
+                        f"📤 [USA RANGE GUARD] submitted | {ticker} status={order_status} "
+                        f"order_no={order_no or '-'} qty={sell_qty:g}"
+                    )
+                else:
+                    with RANGE_GUARD_STATE_LOCK:
+                        current_state = _range_guard_get_state()
+                        current_state.setdefault("pending_orders", {}).pop(ticker, None)
+                        current_state.setdefault("retry_after", {})[ticker] = time.time() + 20.0
+                        _range_guard_save_state(current_state)
+                    RANGE_GUARD_PENDING_TICKERS.discard(ticker)
+                    if isinstance(manual_position, dict):
+                        manual_position.update({
+                            "pending_side": "",
+                            "pending_reason": "",
+                            "pending_order_no": "",
+                            "pending_requested_qty": 0,
+                            "last_order_status": order_status,
+                            "last_attempt_ts": now_attempt,
+                        })
+                        _manual_position_save_state(manual_state)
+                    send_telegram_message(
+                        f"❌ [USA RANGE GUARD] {ticker} 매도 주문 전송 실패\\n"
+                        f"• 상태: {order_status} | 20초 후 조건을 다시 확인합니다."
+                    )
+                    log_to_file(
+                        f"❌ [USA RANGE GUARD] order failed | {ticker} status={order_status}"
+                    )
+
+            time.sleep(5.0)
+
+        except Exception as exc:
+            log_to_file(
+                f"❌ [USA RANGE GUARD] monitor error: "
+                f"{type(exc).__name__}: {exc}\\n{traceback.format_exc()}"
+            )
+            time.sleep(5.0)
+
+
 def manual_position_guard_thread():
     """Monitor only /b-tracked positions, independently of /manual and /auto switches."""
     state = _manual_position_load_state()
@@ -29708,12 +30280,14 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
+    t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_vwap.start()
     t_data.start()
     t_stop.start()
     t_tele.start()
     t_soxl_dca.start()
     t_manual_guard.start()
+    t_range_guard.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT"
     log_to_file(_system_start_msg)
