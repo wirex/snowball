@@ -92,10 +92,32 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
         self.assertIn("is_start_direction_row", self.allow_list)
         startup_pattern = re.compile(
-            r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[시작 방향\]\s*$"
+            r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[(?:(?:KOR 국장|USA 미장) )?시작 방향\]\s*$"
         )
-        self.assertIsNotNone(startup_pattern.search("🚀 [시작 방향]"))
-        self.assertIsNotNone(startup_pattern.search("🟢 🚀 [시작 방향]"))
+        for title in (
+            "🚀 [시작 방향]",
+            "🟢 🚀 [시작 방향]",
+            "🚀 [KOR 국장 시작 방향]",
+            "🚀 [USA 미장 시작 방향]",
+        ):
+            self.assertIsNotNone(startup_pattern.search(title), title)
+
+    def test_startup_direction_notice_identifies_market_and_session(self):
+        self.assertIn(
+            '"USA 미장" if mode == "USA" else "KOR 국장"',
+            self.source,
+        )
+        self.assertIn('"DAY": "미국 주간거래(DAY)"', self.source)
+        self.assertIn('"REGULAR": "미국 정규장(REGULAR)"', self.source)
+        self.assertIn('_direction_notice_session_text = "국내 정규장(REGULAR)"', self.source)
+        self.assertIn(
+            'f"🚀 [{_direction_notice_market_label} 시작 방향]"',
+            self.source,
+        )
+        self.assertIn(
+            'f"🧾 [{_direction_notice_market_label} 시작 상태 복원]"',
+            self.source,
+        )
 
     def test_operational_order_and_structure_rows_are_allowed(self):
         for row_type in (
