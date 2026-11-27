@@ -80,6 +80,20 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("SOXX 방향 감시는 계속", orb)
         self.assertIn('LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"', orb)
 
+    def test_kor_independent_vwap_publishes_market_scoped_direction_decision(self):
+        run_kor = self.functions["run_kor_session_vwap_strategy"]
+        self.assertIn('market.get("three_minute_trend_direction")', run_kor)
+        self.assertIn('market.get("three_minute_bos_latched_direction")', run_kor)
+        self.assertIn('_kor_direction_map["KOR"]', run_kor)
+        self.assertIn('"source": "KOR_3M_BOS_HH_HL_LH_LL"', run_kor)
+
+    def test_trading_status_keeps_structure_direction_separate_from_wait_target(self):
+        update_status = self.functions["update_trading_status"]
+        self.assertIn('decision.get("structure_direction")', update_status)
+        self.assertIn('direction_status != "ALLOW"', update_status)
+        self.assertIn("주구조=", update_status)
+        self.assertIn("매매판정=", update_status)
+
     def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
         self.assertIn("build_bos_authority_quant_reason(", self.source)
         self.assertIn("if _bos_final_authority_for_quant:", self.source)
