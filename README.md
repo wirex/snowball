@@ -352,9 +352,16 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The restored direction is display-only. It is never copied into current Quant direction, 5-minute confirmation state, order execution, or position management.
 - Display-only restoration notices do not overwrite the saved trading direction. Delivery failure remains eligible for retry; the per-process notice is considered sent only after Telegram confirms success.
 
+## BOS/CHoCH current-date isolation — 11.27.24
+
+- The 5-minute BOS/CHoCH observer evaluates only completed 1-minute source rows whose market-local date matches the active trading date. Archived rows remain available to the separate EMA warm-up path only.
+- A new market date clears the prior BOS/price-action latch unless its stored session date and last confirmed bar both belong to the current date.
+- The final-direction latch rejects a BOS/CHoCH event whose source or confirmation bar key belongs to a different market date. A prior-session event cannot seed a new session's direction.
+- A new, confirmed opposite 5-minute BOS/CHoCH event on the current market date can still change the latched direction. The 1-minute EMA remains an entry-alignment/persistence check.
+
 ## Current version
 
-11.27.21 — verified in server.py as VERSION = "11.27.21".
+11.27.24 — verified in server.py as VERSION = "11.27.24".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
