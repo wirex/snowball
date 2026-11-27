@@ -19,6 +19,7 @@ from ema_primary_bos_manager import (
     update_30bar_swing_structure_state,
     update_primary_direction_signal_latch,
     apply_5m_direction_backup,
+    build_bos_authority_quant_reason,
 )
 
 
@@ -58,6 +59,35 @@ class TestEmaSlopeAngleDisplay(unittest.TestCase):
         self.assertEqual(ema_angle_signal_light(None), "🟡")
         self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
 
+
+
+class TestBosAuthorityQuantReason(unittest.TestCase):
+    def test_bos_final_direction_is_not_mislabeled_by_bearish_ema(self):
+        reason = build_bos_authority_quant_reason(
+            final_direction="BULLISH",
+            five_minute_ema_direction="BEARISH",
+            one_minute_ema_direction="BEARISH",
+            reversal_watch_active=True,
+            reversal_watch_direction="BEARISH",
+            entry_allowed=False,
+            entry_status="EARLY",
+        )
+        self.assertIn("BOS/CHoCH 구조 방향 BULLISH 유지", reason)
+        self.assertIn("5분 EMA20 BEARISH 반대 신호", reason)
+        self.assertIn("1분 EMA20 반전 감시 (BEARISH)", reason)
+        self.assertIn("신규진입 대기 (EARLY)", reason)
+
+    def test_aligned_bos_direction_can_report_entry_allowed(self):
+        reason = build_bos_authority_quant_reason(
+            final_direction="BEARISH",
+            five_minute_ema_direction="BEARISH",
+            one_minute_ema_direction="BEARISH",
+            entry_allowed=True,
+            entry_status="CONFIRMED",
+        )
+        self.assertIn("BOS/CHoCH 구조 방향 BEARISH 유지", reason)
+        self.assertIn("1분 EMA20 방향 일치", reason)
+        self.assertTrue(reason.endswith("신규진입 허용"))
 
 
 class TestAdaptiveFastReversal(unittest.TestCase):
