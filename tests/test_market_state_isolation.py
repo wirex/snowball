@@ -69,6 +69,14 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertNotIn('"_USA_ST_CANDIDATE"', snapshot_keys)
 
 
+    def test_kor_restore_does_not_reference_removed_legacy_guard_map(self):
+        self.assertNotIn("_kor_guards", self.source)
+
+    def test_sheet_sync_preserves_dual_market_auto_routing(self):
+        sync = self.functions["sync_sheet_settings"]
+        self.assertIn("normalize_sheet_current_mode", sync)
+        self.assertIn("DUAL_MARKET_MONITOR_ENABLED", sync)
+
     def test_source_version_is_11_18_13(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]

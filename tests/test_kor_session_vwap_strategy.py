@@ -18,6 +18,7 @@ from kor_session_vwap_strategy import (
     _aggregate_completed_3m_bars,
     _classify_3m_structure_trend,
     _detect_3m_bos,
+    build_entry_diagnostic,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -443,6 +444,62 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             {"ready": False}, None, None, {"status": "DATA_WAIT"}
         )
         self.assertEqual(wait["direction"], "WAIT")
+
+
+    def test_afternoon_diagnostic_reports_waiting_for_fresh_vwap_breakdown(self):
+        now = datetime(2026, 11, 27, 14, 2, tzinfo=KST)
+        state = default_state("2026-11-27")
+        market = {
+            "ready": True,
+            "bars": [{} for _ in range(180)],
+            "three_minute_bars": [{} for _ in range(30)],
+            "last_three_minute_bar_key": "202611271401",
+            "last_three_minute_bar": {"bar_key": "202611271401", "close": 100.2},
+            "last_three_minute_vwap": 100.5,
+            "three_minute_trend_direction": "NEUTRAL",
+            "three_minute_bos": {"ready": True, "event": False, "direction": "NEUTRAL"},
+        }
+        diagnostic = build_entry_diagnostic(state, market, None, now, 0.9)
+        self.assertEqual(diagnostic["bar_key"], "202611271401")
+        self.assertEqual(diagnostic["bars_3m"], 30)
+        self.assertEqual(diagnostic["status"], "WAIT")
+        self.assertIn("VWAP 하향 이탈 대기", diagnostic["reason"])
+
+    def test_afternoon_diagnostic_reports_waiting_for_rejection_after_retest(self):
+        now = datetime(2026, 11, 27, 14, 5, tzinfo=KST)
+        state = default_state("2026-11-27")
+        state["afternoon_breakdown_key"] = "202611271350"
+        state["afternoon_retest_key"] = "202611271353"
+        market = {
+            "ready": True,
+            "bars": [{} for _ in range(180)],
+            "three_minute_bars": [{} for _ in range(30)],
+            "last_three_minute_bar_key": "202611271404",
+            "last_three_minute_bar": {"bar_key": "202611271404", "close": 100.2},
+            "last_three_minute_vwap": 100.5,
+            "three_minute_trend_direction": "BEARISH",
+            "three_minute_bos": {"ready": True, "event": False, "direction": "NEUTRAL"},
+        }
+        diagnostic = build_entry_diagnostic(state, market, None, now, 0.9)
+        self.assertEqual(diagnostic["status"], "WAIT")
+        self.assertIn("재시험 후 3분봉 재하락 종가 대기", diagnostic["reason"])
+
+    def test_first_hour_diagnostic_explains_observation_only_window(self):
+        now = datetime(2026, 11, 27, 9, 30, tzinfo=KST)
+        market = {
+            "ready": True, "bars": [{} for _ in range(30)],
+            "three_minute_bars": [{} for _ in range(10)],
+            "last_three_minute_bar_key": "202611270929",
+            "last_three_minute_bar": {"bar_key": "202611270929", "close": 100.0},
+            "last_three_minute_vwap": 99.5,
+            "three_minute_trend_direction": "BULLISH",
+            "three_minute_bos": {"ready": True, "event": True, "direction": "BULLISH"},
+        }
+        diagnostic = build_entry_diagnostic(
+            default_state("2026-11-27"), market, None, now, 0.9,
+            allow_new_entries=True,
+        )
+        self.assertIn("개장 첫 1시간 관찰", diagnostic["reason"])
 
 
 if __name__ == "__main__":

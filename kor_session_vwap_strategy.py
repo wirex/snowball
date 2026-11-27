@@ -692,6 +692,117 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
     }
 
 
+def build_entry_diagnostic(
+    state, market, flow, now, avg_daily_range_pct,
+    allow_new_entries=True, pending_active=False,
+    min_daily_range_pct=0.60, flow_max_age_sec=420.0, entry=None,
+):
+    """Describe the first applicable KOR entry gate using completed 3-minute data."""
+    state = state if isinstance(state, dict) else {}
+    market = market if isinstance(market, dict) else {}
+    now_naive = _kst_naive(now)
+    now_ts = now_naive.timestamp()
+    three_minute_bars = market.get("three_minute_bars") or []
+    one_minute_bars = market.get("bars") or []
+    latest = market.get("last_three_minute_bar")
+    latest = latest if isinstance(latest, dict) else {}
+    bar_key = str(market.get("last_three_minute_bar_key") or "")
+    close = _number(latest.get("close"))
+    vwap = _number(market.get("last_three_minute_vwap", market.get("vwap")))
+    trend = str(market.get("three_minute_trend_direction") or "NEUTRAL").upper()
+    bos = market.get("three_minute_bos") or {}
+    bos = bos if isinstance(bos, dict) else {}
+    bos_direction = str(bos.get("direction") or "NEUTRAL").upper()
+    bos_ready = bool(bos.get("ready"))
+    bos_event = bool(bos.get("event"))
+    average_range = _number(avg_daily_range_pct)
+    flow_ok = flow_confirms_morning_long(flow, now_ts, flow_max_age_sec)
+
+    if isinstance(entry, dict):
+        status = "SIGNAL"
+        reason = f"{entry.get('phase') or 'ENTRY'} 신호 생성 — {entry.get('ticker') or '종목 확인'} 매수 평가"
+    elif isinstance(state.get("position"), dict):
+        status = "BLOCKED"
+        reason = "기존 KOR 전략 포지션 보유 — 추가 매수 금지, 보유분 관리"
+    elif pending_active:
+        status = "BLOCKED"
+        reason = "미체결 진입 주문 확인 중 — 중복 주문 금지"
+    elif bool(state.get("state_load_error")):
+        status = "BLOCKED"
+        reason = "전략 상태 파일 오류 — 신규 진입 안전 차단"
+    elif not bool(allow_new_entries):
+        status = "MONITOR_ONLY"
+        reason = "듀얼 엔진 신규진입 비활성 — 기존 보유분만 청산 감시"
+    elif bool(state.get("history_gap")) or bool(market.get("history_gap")):
+        status = "BLOCKED"
+        reason = "1분봉 이력 누락 — 3분봉 구조 및 신규 진입 차단"
+    elif not bool(market.get("ready")):
+        status = "BLOCKED"
+        reason = "1분봉/VWAP/개장 기준 데이터 미완성 또는 오래됨"
+    elif average_range is None:
+        status = "WAIT"
+        reason = "최근 5일 평균 일중범위 데이터 대기"
+    elif average_range < float(min_daily_range_pct):
+        status = "BLOCKED"
+        reason = f"5일 평균 일중범위 {average_range:.2f}% < 기준 {float(min_daily_range_pct):.2f}%"
+    elif now_naive.time() < dtime(10, 0):
+        status = "WAIT"
+        reason = "개장 첫 1시간 관찰 구간 — 10:00 이후 진입 평가"
+    elif dtime(10, 0) <= now_naive.time() < dtime(11, 0):
+        status = "WAIT"
+        if not flow_ok:
+            age = _flow_age(flow, now_ts) if isinstance(flow, dict) else None
+            if age is None or age > float(flow_max_age_sec):
+                reason = "외국인 선물/현물 수급 표본 미수신 또는 만료"
+            elif not bool(flow.get("futures_ok")) or (_number(flow.get("futures_foreign_net_qty")) or 0) <= 0:
+                reason = "외국인 KOSPI200 선물 순매수 미확인"
+            else:
+                reason = "외국인 현물 순매수 또는 명시적 프로그램 전체 순매수 미확인"
+        elif trend != "BULLISH":
+            reason = f"3분봉 HH+HL 상승구조 미확정 (현재 {trend})"
+        elif not bos_ready:
+            reason = "완료 3분봉 BOS 피벗/연속 데이터 준비 대기"
+        elif not bos_event or bos_direction != "BULLISH":
+            reason = f"신규 Bullish 3분봉 BOS 대기 (현재 이벤트={bos_direction if bos_event else 'NONE'})"
+        elif close is None or vwap is None:
+            reason = "BOS 신호봉 종가 또는 해당 시점 VWAP 데이터 부족"
+        elif close <= vwap:
+            reason = f"3분봉 종가 VWAP 하단 ({close:,.2f} ≤ {vwap:,.2f})"
+        else:
+            reason = "오전 진입 게이트 통과 — 중복 BOS/주문 상태 확인"
+    elif now_naive.time() < dtime(11, 30):
+        status = "WAIT"
+        reason = "오전 진입 시간 종료 — 11:30 오후 인버스 감시 대기"
+    elif now_naive.time() < dtime(14, 40):
+        breakdown = str(state.get("afternoon_breakdown_key") or "")
+        retest = str(state.get("afternoon_retest_key") or "")
+        failed = str(state.get("afternoon_retest_failed_key") or "")
+        consumed = str(state.get("afternoon_signal_consumed_key") or "")
+        status = "WAIT"
+        if failed and failed == consumed:
+            reason = "기존 VWAP 이탈·재시험 시퀀스 소진 — 새 VWAP 하향 이탈 대기"
+        elif not breakdown:
+            reason = "3분봉 KODEX200 VWAP 하향 이탈 대기"
+        elif not retest:
+            reason = f"VWAP 하향 이탈 확인 ({breakdown}) — VWAP 아래 재시험 대기"
+        elif not failed:
+            reason = f"VWAP 재시험 확인 ({retest}) — 재시험 후 3분봉 재하락 종가 대기"
+        else:
+            reason = f"재하락 신호 확인 ({failed}) — 신규 인버스 진입 평가"
+    else:
+        status = "CLOSED"
+        reason = "오후 신규진입 시간 종료 (14:40 KST)"
+
+    return {
+        "status": status, "reason": reason, "bar_key": bar_key,
+        "bars_1m": len(one_minute_bars), "bars_3m": len(three_minute_bars),
+        "trend": trend, "bos_ready": bos_ready, "bos_event": bos_event,
+        "bos_direction": bos_direction, "bos_level": _number(bos.get("level")),
+        "close": close, "vwap": vwap, "average_range_pct": average_range,
+        "flow_ok": flow_ok,
+    }
+
+
 def evaluate_exit(position, market, current_price, now,
                   stop_loss_pct=0.40, take_profit_pct=0.65):
     if not isinstance(position, dict):

@@ -80,3 +80,15 @@ def should_run_kor_vwap_worker(
             return True
 
     return False
+
+
+def normalize_sheet_current_mode(sheet_mode, dual_monitor_enabled=True):
+    """Keep the runtime in AUTO when a sheet KOR/USA label meets dual monitoring."""
+    requested = str(sheet_mode or "").strip().upper()
+    if requested == "WAIT":
+        requested = "NONE"
+    if requested in ("KOR", "USA") and bool(dual_monitor_enabled):
+        return "AUTO"
+    if requested in ("KOR", "USA", "NONE"):
+        return requested
+    return "AUTO"
