@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.02
-# 11.27.02: Add 20-light directional banners to SOXL/SOXS daily SPLIT Telegram alerts.
+# Version: 11.27.03
+# 11.27.03: Log SETTING synchronization only when runtime values actually change; suppress repeated unchanged SOXX ORB setting logs.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
 # 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
@@ -550,7 +550,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.02"
+VERSION = "11.27.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4920,8 +4920,9 @@ def sync_sheet_settings():
             _usa_orb_stop_limit_raw = parse_num(row.get("USA_SOXX_ORB_MAX_DAILY_STOPS"), float("nan"))
             if math.isfinite(_usa_orb_stop_limit_raw) and float(_usa_orb_stop_limit_raw).is_integer() and 1 <= _usa_orb_stop_limit_raw <= 10:
                 _usa_orb_stop_limit = int(_usa_orb_stop_limit_raw)
-                LIVE_CONFIG["USA_SOXX_ORB_MAX_DAILY_STOPS"] = _usa_orb_stop_limit
-                updated_keys.append(f"USA_SOXX_ORB_MAX_DAILY_STOPS={_usa_orb_stop_limit}")
+                if LIVE_CONFIG.get("USA_SOXX_ORB_MAX_DAILY_STOPS", 2) != _usa_orb_stop_limit:
+                    LIVE_CONFIG["USA_SOXX_ORB_MAX_DAILY_STOPS"] = _usa_orb_stop_limit
+                    updated_keys.append(f"USA_SOXX_ORB_MAX_DAILY_STOPS={_usa_orb_stop_limit}")
             else:
                 log_event_keepalive(
                     "USA_SOXX_ORB_INVALID_STOP_LIMIT",
@@ -4933,8 +4934,9 @@ def sync_sheet_settings():
             _usa_orb_stop_cooldown_raw = parse_num(row.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"), float("nan"))
             if math.isfinite(_usa_orb_stop_cooldown_raw) and float(_usa_orb_stop_cooldown_raw).is_integer() and 0 <= _usa_orb_stop_cooldown_raw <= 180:
                 _usa_orb_stop_cooldown = int(_usa_orb_stop_cooldown_raw)
-                LIVE_CONFIG["USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"] = _usa_orb_stop_cooldown
-                updated_keys.append(f"USA_SOXX_ORB_STOP_COOLDOWN_MINUTES={_usa_orb_stop_cooldown}")
+                if LIVE_CONFIG.get("USA_SOXX_ORB_STOP_COOLDOWN_MINUTES", 10) != _usa_orb_stop_cooldown:
+                    LIVE_CONFIG["USA_SOXX_ORB_STOP_COOLDOWN_MINUTES"] = _usa_orb_stop_cooldown
+                    updated_keys.append(f"USA_SOXX_ORB_STOP_COOLDOWN_MINUTES={_usa_orb_stop_cooldown}")
             else:
                 log_event_keepalive(
                     "USA_SOXX_ORB_INVALID_STOP_COOLDOWN",
@@ -4944,8 +4946,9 @@ def sync_sheet_settings():
 
         if "USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED" in row and str(row.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED") or "").strip():
             _usa_orb_event_enabled = parse_bool(row.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED"), default=True)
-            LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED"] = _usa_orb_event_enabled
-            updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED={_usa_orb_event_enabled}")
+            if LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED", True) != _usa_orb_event_enabled:
+                LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED"] = _usa_orb_event_enabled
+                updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED={_usa_orb_event_enabled}")
 
         if "USA_SOXX_ORB_EVENT_BLACKOUTS" in row and str(row.get("USA_SOXX_ORB_EVENT_BLACKOUTS") or "").strip():
             _usa_orb_event_text = str(row.get("USA_SOXX_ORB_EVENT_BLACKOUTS") or "").strip()
@@ -4953,8 +4956,9 @@ def sync_sheet_settings():
                 _usa_orb_events = json.loads(_usa_orb_event_text)
                 if not isinstance(_usa_orb_events, list) or not all(isinstance(x, dict) for x in _usa_orb_events):
                     raise ValueError("JSON root must be an array of event objects")
-                LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUTS"] = _usa_orb_events
-                updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUTS={len(_usa_orb_events)} events")
+                if LIVE_CONFIG.get("USA_SOXX_ORB_EVENT_BLACKOUTS", []) != _usa_orb_events:
+                    LIVE_CONFIG["USA_SOXX_ORB_EVENT_BLACKOUTS"] = _usa_orb_events
+                    updated_keys.append(f"USA_SOXX_ORB_EVENT_BLACKOUTS={len(_usa_orb_events)} events")
             except Exception as _usa_orb_event_error:
                 log_event_keepalive(
                     "USA_SOXX_ORB_INVALID_EVENT_BLACKOUTS",
