@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.21
+# Version: 11.27.23
+# 11.27.23: Compare 1m EMA entry alignment with the latched 5m BOS/CHoCH final direction in QUANT diagnostics.
 # 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
 # 11.27.20: Standardize Telegram headers under TRADE, INVEST and MONITOR purpose/category tags.
 # 11.27.19: Record market-first [매매] decision headers in TRADING regardless of observation mode.
@@ -561,7 +562,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.22"
+VERSION = "11.27.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -26537,11 +26538,26 @@ def data_thread():
                     _quant_5m_angle_judgment = (
                         f"중립 범위 (±{_quant_5m_threshold:.2f}°) → NEUTRAL"
                     )
-                _quant_alignment = str(quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT").upper().strip()
                 _bos_final_authority_for_quant = bool(
                     _bos_final_authority_enabled
                     or quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)
                 )
+                if _bos_final_authority_for_quant:
+                    # BOS/CHoCH owns the final trend in this mode. Compare the
+                    # 1m entry EMA to that direction, not to the diagnostic 5m EMA.
+                    _quant_alignment = classify_ema_direction_alignment(
+                        primary_direction=new_signal,
+                        entry_direction=_quant_1m_direction,
+                        primary_ready=str(new_signal or "NEUTRAL").upper().strip()
+                        in ("BULLISH", "BEARISH"),
+                        entry_ready=_quant_1m_ready,
+                    )
+                    _quant_alignment_label = "BOS/1분 EMA 정렬"
+                else:
+                    _quant_alignment = str(
+                        quant_result.get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"
+                    ).upper().strip()
+                    _quant_alignment_label = "EMA 방향 정렬(5분/1분)"
                 _quant_primary_direction = (
                     str(new_signal or "NEUTRAL").upper().strip()
                     if _bos_final_authority_for_quant
@@ -26679,7 +26695,7 @@ def data_thread():
                         f"• 최종 판정 사유: {_quant_final_reason}\n"
                         f"• 진입 판정: {_quant_entry_status_display}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
-                        f"| EMA 방향 정렬(5분/1분)={quant_result.get('EMA_TREND_DIRECTION_ALIGNMENT', 'DATA_WAIT')} "
+                        f"| {_quant_alignment_label}={_quant_alignment} "
                         f"| 초기후보={quant_result.get('EMA_TREND_PERSISTENCE_CANDIDATE_DIRECTION', 'NEUTRAL')} "
                         f"| EMA20 정렬={quant_result.get('EMA_TREND_PERSISTENCE_PRICE_ALIGNED_BARS', 0)}/2 "
                         f"| 구조확인={bool(quant_result.get('EMA_TREND_PERSISTENCE_STRUCTURE_CONFIRMED', False))} "
