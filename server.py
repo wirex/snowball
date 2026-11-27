@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.04
-# 11.27.04: Restrict USA FLOW WATCH to the NY regular session only; suppress KIS DAY, PREMARKET, and AFTER flow events.
+# Version: 11.27.05
+# 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
 # 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
@@ -550,7 +550,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.04"
+VERSION = "11.27.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21458,61 +21458,50 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         if state.get("state_load_error"):
             log_event_keepalive(
                 "KOR_VWAP_STATE_ERROR_ENTRY_BLOCK",
-                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규 자동진입 차단",
+                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규 신호/자동진입 차단",
                 interval_sec=300,
             )
-        else:
-            balance_cache = BALANCE_CACHE.get("KOR", {}) or {}
-            balance_age = time.time() - float(balance_cache.get("timestamp", 0.0) or 0.0)
-            holdings = _kor_vwap_holdings(force=balance_age > 20.0)
-            has_untracked = (
-                holdings is None
-                or _kor_vwap_holding_qty(holdings, KOR_LEV) > 0
-                or _kor_vwap_holding_qty(holdings, KOR_INV) > 0
+        elif average_range is None:
+            log_event_keepalive(
+                "KOR_VWAP_ATR_WAIT",
+                "⏳ [KOR VWAP] 최근 5일 평균 일중범위 미확인 "
+                "— 신규 신호 평가 대기",
+                interval_sec=180,
             )
-            if has_untracked:
-                log_event_keepalive(
-                    "KOR_VWAP_UNTRACKED_ENTRY_HOLD",
-                    "🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 "
-                    "— 자동 신규진입 차단",
-                    interval_sec=180,
-                )
-            elif average_range is None:
-                log_event_keepalive(
-                    "KOR_VWAP_ATR_WAIT",
-                    "⏳ [KOR VWAP] 최근 5일 평균 일중범위 미확인 "
-                    "— 신규 진입 대기",
-                    interval_sec=180,
-                )
-            else:
-                entry = kor_vwap_evaluate_morning_entry(
+        else:
+            # AUTO OFF is observation-only, not strategy-off:
+            # evaluate and notify entry candidates even when the account already
+            # holds a manual/untracked KODEX position. Real order safeguards
+            # remain inside _kor_vwap_submit_entry() after its observation-mode
+            # early return, so AUTO ON still cannot stack onto an existing holding.
+            entry = kor_vwap_evaluate_morning_entry(
+                state,
+                market,
+                flow,
+                now,
+                average_range,
+                min_daily_range_pct=_safe_float(
+                    LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+                ),
+                flow_max_age_sec=_safe_float(
+                    LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
+                ),
+            )
+            if entry is None:
+                entry = kor_vwap_evaluate_afternoon_entry(
                     state,
                     market,
-                    flow,
                     now,
                     average_range,
                     min_daily_range_pct=_safe_float(
                         LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
                     ),
-                    flow_max_age_sec=_safe_float(
-                        LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
+                    retest_tolerance_pct=_safe_float(
+                        LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
                     ),
                 )
-                if entry is None:
-                    entry = kor_vwap_evaluate_afternoon_entry(
-                        state,
-                        market,
-                        now,
-                        average_range,
-                        min_daily_range_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
-                        ),
-                        retest_tolerance_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
-                        ),
-                    )
-                if entry:
-                    _kor_vwap_submit_entry(state, entry)
+            if entry:
+                _kor_vwap_submit_entry(state, entry)
 
     _kor_vwap_state_save(force=False)
     return True
