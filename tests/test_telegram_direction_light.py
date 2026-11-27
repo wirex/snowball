@@ -12,8 +12,8 @@ from telegram_direction_light import (
 class TelegramDirectionLightTests(unittest.TestCase):
     def test_current_bearish_light_precedes_bullish_candidate_message(self):
         message = (
-            "🟢 [USA EMA5/EMA20 골든크로스 감지 — 상승 검증 중]\\n"
-            "• 감지 시각: 2026-11-09 15:48:01 KST\\n"
+            "🟢 [USA EMA5/EMA20 골든크로스 감지 — 상승 검증 중]\n"
+            "• 감지 시각: 2026-11-09 15:48:01 KST\n"
             "..."
         )
         result = prepend_telegram_direction_light(message, "BEARISH")
@@ -213,7 +213,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
             normalize_telegram_market_title(
                 "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지\n• 본문은 그대로"
             ),
-            "<b>🟢 🔴 [USA] [조기 반전 관찰] 단기 하락 감지</b>\n• 본문은 그대로",
+            "<b>[USA] 🟢 🔴 [조기 반전 관찰] 단기 하락 감지</b>\n• 본문은 그대로",
         )
 
     def test_market_after_alert_category_moves_before_category(self):
@@ -253,8 +253,8 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "• 설명: USA/KOR 본문 문장은 변경하지 않습니다."
         )
         expected = (
-            "<b>📊 [USA] [당일 누적 실현수익률] | 거래일 2026-11-27</b>\n"
-            "<b>📊 [KOR] [당일 가상매매 집계] | 거래일 2026-11-27</b>\n"
+            "<b>[USA] 📊 [당일 누적 실현수익률] | 거래일 2026-11-27</b>\n"
+            "<b>[KOR] 📊 [당일 가상매매 집계] | 거래일 2026-11-27</b>\n"
             "• 설명: USA/KOR 본문 문장은 변경하지 않습니다."
         )
         self.assertEqual(normalize_telegram_market_title(message), expected)
@@ -275,26 +275,26 @@ class TelegramDirectionLightTests(unittest.TestCase):
 
     def test_reversal_watch_suffix_moves_market_tag_before_lights(self):
         message = (
-            "🟢 ⚠️ [REVERSAL WATCH — USA]\\n"
+            "🟢 ⚠️ [REVERSAL WATCH — USA]\n"
             "• 5분 주 추세: 🟢 BULLISH (각도 +8.85°)"
         )
         self.assertEqual(
             normalize_telegram_market_title(message),
-            "<b>[USA] 🟢 ⚠️ [REVERSAL WATCH]</b>\\n"
+            "<b>[USA] 🟢 ⚠️ [REVERSAL WATCH]</b>\n"
             "• 5분 주 추세: 🟢 BULLISH (각도 +8.85°)",
         )
 
     def test_standalone_market_line_moves_to_title_and_is_removed(self):
         message = (
-            "🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]\\n"
-            "USA\\n"
-            "DAY\\n"
+            "🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]\n"
+            "USA\n"
+            "DAY\n"
             "• 시각: 2026-11-27 12:22:01 KST"
         )
         self.assertEqual(
             normalize_telegram_market_title(message),
-            "<b>[USA] 🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]</b>\\n"
-            "DAY\\n"
+            "<b>[USA] 🟢 📌 [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) — 🟢 [BULLISH]</b>\n"
+            "DAY\n"
             "• 시각: 2026-11-27 12:22:01 KST",
         )
 
@@ -362,7 +362,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertEqual(infer_telegram_market("[SYSTEM] ready", "KOR"), "KOR")
         self.assertEqual(infer_telegram_market("🚨 [RAPID MOVE GUARD] USA", "KOR"), "USA")
         self.assertEqual(
-            infer_telegram_market("🟢 📌 [매매] ...\\nUSA\\nDAY", "KOR"),
+            infer_telegram_market("🟢 📌 [매매] ...\nUSA\nDAY", "KOR"),
             "USA",
         )
 
