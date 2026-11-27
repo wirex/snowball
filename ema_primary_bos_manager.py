@@ -339,6 +339,52 @@ def resolve_ema_published_direction(
     }
 
 
+def build_bos_authority_quant_reason(
+    final_direction: object,
+    five_minute_ema_direction: object,
+    one_minute_ema_direction: object,
+    *,
+    reversal_watch_active: object = False,
+    reversal_watch_direction: object = "NEUTRAL",
+    entry_allowed: object = False,
+    entry_status: object = "WAIT",
+) -> str:
+    """Describe BOS final direction separately from 5m/1m EMA observations.
+
+    In BOS-authority mode the structure latch owns the published/trading
+    direction. EMA directions remain entry/risk evidence and must never be
+    presented as the final direction.
+    """
+    final = _direction(final_direction)
+    ema_5m = _direction(five_minute_ema_direction)
+    ema_1m = _direction(one_minute_ema_direction)
+    watch = _direction(reversal_watch_direction)
+    if final not in _DIRECTIONS:
+        return "5분 BOS/CHoCH 구조 방향 데이터 대기 — 신규진입 대기"
+
+    parts = [f"5분 BOS/CHoCH 구조 방향 {final} 유지"]
+    if ema_5m in _DIRECTIONS and ema_5m != final:
+        parts.append(f"5분 EMA20 {ema_5m} 반대 신호")
+    elif ema_5m == "NEUTRAL":
+        parts.append("5분 EMA20 방향 확인 대기")
+
+    if bool(reversal_watch_active):
+        parts.append(f"1분 EMA20 반전 감시 ({watch})")
+    elif ema_1m == "NEUTRAL":
+        parts.append("1분 EMA20 중립")
+    elif ema_1m in _DIRECTIONS and ema_1m != final:
+        parts.append(f"1분 EMA20 {ema_1m} 반대 신호")
+    else:
+        parts.append("1분 EMA20 방향 일치")
+
+    if bool(entry_allowed):
+        parts.append("신규진입 허용")
+    else:
+        status = str(entry_status or "WAIT").upper().strip()
+        parts.append(f"신규진입 대기 ({status})")
+    return " — ".join(parts)
+
+
 def update_ema_direction_confirmation(
     state: object,
     candidate_direction: object,
