@@ -33,8 +33,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.27.16")
-        self.assertIn("# Version: 11.27.16", self.source)
+        self.assertEqual(version_line.split('"')[1], "11.27.17")
+        self.assertIn("# Version: 11.27.17", self.source)
         self.assertIn("Current production direction engine — 11.26.08", self.readme)
 
     def test_target_memory_keeps_last_directional_etf_during_neutral(self):
