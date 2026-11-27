@@ -537,12 +537,20 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     ):
         return None
 
+    key = str(bos.get("bar_key") or market.get("last_bar_key") or "")
+    try:
+        bos_bar_time = datetime.strptime(key, "%Y%m%d%H%M").time()
+    except (TypeError, ValueError):
+        return None
+    # A BOS completed at 09:59 is still part of the observation hour.
+    if bos_bar_time < dtime(10, 0):
+        return None
+
     last = market.get("last")
     vwap = _number(market.get("vwap"))
     close = _number(last.get("close")) if isinstance(last, dict) else None
     if close is None or vwap is None or vwap <= 0 or close <= vwap:
         return None
-    key = str(bos.get("bar_key") or market.get("last_bar_key") or "")
     if not key or key == str(state.get("last_signal_key") or ""):
         return None
     return {
