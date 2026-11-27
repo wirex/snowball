@@ -20,6 +20,7 @@ from ema_primary_bos_manager import (
     update_primary_direction_signal_latch,
     apply_5m_direction_backup,
     build_bos_authority_quant_reason,
+    classify_ema_direction_alignment,
 )
 
 
@@ -59,6 +60,32 @@ class TestEmaSlopeAngleDisplay(unittest.TestCase):
         self.assertEqual(ema_angle_signal_light(None), "🟡")
         self.assertEqual(ema_angle_signal_light(5.0, enabled=False), "⚪")
 
+
+
+class TestBosAuthorityEntryAlignment(unittest.TestCase):
+    def test_bearish_1m_ema_is_countertrend_to_bullish_bos_direction(self):
+        self.assertEqual(
+            classify_ema_direction_alignment("BULLISH", "BEARISH"),
+            "COUNTERTREND",
+        )
+
+    def test_bullish_1m_ema_is_aligned_to_bullish_bos_direction(self):
+        self.assertEqual(
+            classify_ema_direction_alignment("BULLISH", "BULLISH"),
+            "ALIGNED",
+        )
+
+    def test_neutral_or_unready_entry_ema_does_not_report_alignment(self):
+        self.assertEqual(
+            classify_ema_direction_alignment("BULLISH", "NEUTRAL"),
+            "NEUTRAL",
+        )
+        self.assertEqual(
+            classify_ema_direction_alignment(
+                "BULLISH", "BEARISH", entry_ready=False
+            ),
+            "DATA_WAIT",
+        )
 
 
 class TestBosAuthorityQuantReason(unittest.TestCase):
