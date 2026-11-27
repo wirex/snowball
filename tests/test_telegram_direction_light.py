@@ -3,6 +3,7 @@ import unittest
 from telegram_direction_light import (
     format_direction_labels,
     infer_telegram_market,
+    normalize_telegram_market_title,
     prepend_telegram_direction_light,
     resolve_telegram_final_direction,
 )
@@ -206,6 +207,53 @@ class TelegramDirectionLightTests(unittest.TestCase):
             )
         )
 
+
+    def test_market_embedded_in_bracket_moves_to_first_tag_and_bolds_title(self):
+        self.assertEqual(
+            normalize_telegram_market_title(
+                "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지\n• 본문은 그대로"
+            ),
+            "<b>🟢 🔴 [USA] [조기 반전 관찰] 단기 하락 감지</b>\n• 본문은 그대로",
+        )
+
+    def test_market_after_alert_category_moves_before_category(self):
+        self.assertEqual(
+            normalize_telegram_market_title("🟢 [FLOW WATCH] USA — SOXL"),
+            "<b>🟢 [USA] [FLOW WATCH] — SOXL</b>",
+        )
+        self.assertEqual(
+            normalize_telegram_market_title("📌 [매매] KOR — REGULAR"),
+            "<b>📌 [KOR] [매매] — REGULAR</b>",
+        )
+
+    def test_market_before_category_is_normalized_without_duplication(self):
+        self.assertEqual(
+            normalize_telegram_market_title("🚀 USA [EARLY REVERSAL WATCH] 단기 하락"),
+            "<b>🚀 [USA] [EARLY REVERSAL WATCH] 단기 하락</b>",
+        )
+
+    def test_existing_market_first_title_is_kept_and_bolded(self):
+        self.assertEqual(
+            normalize_telegram_market_title("🔴 ⚪ [USA] [SESSION] START — regular"),
+            "<b>🔴 ⚪ [USA] [SESSION] START — regular</b>",
+        )
+
+    def test_kor_vwap_title_reorders_market_and_keeps_instrument_text(self):
+        self.assertEqual(
+            normalize_telegram_market_title(
+                '📌 [KOR VWAP 매수 신호] <b>KODEX 200(069500)</b> MORNING_LONG'
+            ),
+            "<b>📌 [KOR] [VWAP 매수 신호] KODEX 200(069500) MORNING_LONG</b>",
+        )
+
+    def test_market_title_normalization_is_idempotent(self):
+        message = "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지"
+        normalized = normalize_telegram_market_title(message)
+        self.assertEqual(normalize_telegram_market_title(normalized), normalized)
+
+    def test_non_market_command_title_is_not_mislabeled_or_bolded(self):
+        message = "ℹ️ [COMMAND] /status 실행 결과"
+        self.assertEqual(normalize_telegram_market_title(message), message)
 
     def test_direction_labels_get_correct_lights(self):
         message = "BULLISH → BEARISH → NEUTRAL"
