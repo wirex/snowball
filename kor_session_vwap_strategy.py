@@ -53,7 +53,7 @@ def build_1115_position_review_message(
     auto_enabled=False,
     exit_reason="",
 ):
-    """Build a daily KOR 11:30 position report, including the no-position case."""
+    """Build the daily KOR 11:15 morning-position review, including the no-position case."""
     lines = [
         "🟡 [KOR 11:15 오전 포지션 점검]",
         f"• 자동매매: {'ON' if auto_enabled else 'OFF'} "
