@@ -206,7 +206,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         }
         morning_review = datetime(2026, 11, 26, 11, 15, tzinfo=KST)
 
-        # At 11:30, a profitable position above VWAP remains open.
+        # At 11:15, a profitable position above VWAP remains open.
         market = {"vwap": 99.0, "last_close": 101.0, "ready": True}
         plan = evaluate_exit(position, market, 100.2, morning_review)
         self.assertIsNone(plan)
