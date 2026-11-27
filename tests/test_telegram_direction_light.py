@@ -246,6 +246,19 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "<b>📌 [KOR] [VWAP 매수 신호] KODEX 200(069500) MORNING_LONG</b>",
         )
 
+    def test_every_explicit_market_heading_in_combined_message_is_normalized(self):
+        message = (
+            "📊 [당일 누적 실현수익률] USA | 거래일 2026-11-27\n"
+            "📊 [당일 가상매매 집계] KOR | 거래일 2026-11-27\n"
+            "• 설명: USA/KOR 본문 문장은 변경하지 않습니다."
+        )
+        expected = (
+            "<b>📊 [USA] [당일 누적 실현수익률] | 거래일 2026-11-27</b>\n"
+            "<b>📊 [KOR] [당일 가상매매 집계] | 거래일 2026-11-27</b>\n"
+            "• 설명: USA/KOR 본문 문장은 변경하지 않습니다."
+        )
+        self.assertEqual(normalize_telegram_market_title(message), expected)
+
     def test_market_title_normalization_is_idempotent(self):
         message = "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지"
         normalized = normalize_telegram_market_title(message)
