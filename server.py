@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.14
+# Version: 11.27.15
+# 11.27.15: Put [USA]/[KOR] at the absolute start of Telegram titles; strip suffix and standalone market labels.
 # 11.27.14: Make /rg an independent persistent USA account-wide price-range sell guard, separate from /auto and /exit.
 # 11.27.13: Prefix USA EMA trade alerts with [USA] before [매매]; preserve existing KOR title format.
 # 11.27.12: Send the KOR 11:30 position review every trading day regardless of AUTO ON/OFF or position; track successful delivery separately from legacy state.
@@ -554,7 +555,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.14"
+VERSION = "11.27.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
