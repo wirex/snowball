@@ -16,7 +16,7 @@ _TELEGRAM_HTML_TOKEN = re.compile(
 
 
 def escape_telegram_html(text: str) -> str:
-    """Escape text for Telegram HTML while preserving intentional i/code tags.
+    """Escape text for Telegram HTML while preserving intentional bold/italic/code tags.
 
     Existing bold/italic/code tags and HTML entities are retained to avoid double-escaping
     intentional formatting. Raw '<', '>', and '&' characters are escaped, including EMA comparison
