@@ -21401,6 +21401,23 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 holdings=holdings,
             )
         _kor_vwap_state_save(force=True)
+        # The overnight safety-exit path normally returns early. Still deliver
+        # the scheduled 11:30 report if an overnight holding keeps this path active.
+        if kor_vwap_should_send_1130_review(
+            now, state.get("morning_review_date"), session_date
+        ):
+            review_holdings = _kor_vwap_holdings(force=True)
+            review_message = kor_vwap_build_1130_review_message(
+                position,
+                market,
+                live_price=live_price,
+                holdings=review_holdings,
+                auto_enabled=not is_observation_mode(),
+                exit_reason="OVERNIGHT_SAFETY_EXIT",
+            )
+            if _kor_vwap_send(review_message):
+                state["morning_review_date"] = session_date
+                _kor_vwap_state_save(force=True)
         return True
 
     # One daily report only. A late restart does not invent the missing 10:30 comparison snapshot.
