@@ -969,19 +969,11 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         result.get("target_direction")
         or ("BEARISH" if ticker == "SOXS" else "BULLISH")
     ).upper()
-    signal_light = {
-        "BULLISH": "🟢",
-        "BEARISH": "🔴",
-    }.get(direction, "🟡")
-    signal_banner = " ".join([signal_light] * 20)
-
     if not result.get("ready"):
         return "\n".join([
-            signal_banner,
             "🚀 SNOWBALL",
             "💎 DAILY SPLIT RADAR",
             f"📊 [{ticker} 분할매수 감시] 데이터 준비 대기",
-            signal_banner,
         ])
 
     stage = int(result.get("stage", 0) or 0)
@@ -990,7 +982,6 @@ def format_soxl_accumulation_alert(result: dict) -> str:
     allocations = SOXLAccumulationWatcher.ALLOCATION_REFERENCE
     components = result.get("score_components") or {}
     lines = [
-        signal_banner,
         "🚀 SNOWBALL",
         "💎 DAILY SPLIT RADAR",
         f"🧭 [{ticker} 분할매수 감시] {status} | {result.get('bar_date')}",
@@ -1195,5 +1186,4 @@ def format_soxl_accumulation_alert(result: dict) -> str:
         lines.append("⚠️ 기존 반등 구조 무효화: 기준 저점 - 1.25 ATR 재이탈. 이전 분할 단계는 취소하고 다시 관찰합니다.")
 
     lines.append("• 주문 상태: 자동매수 없음 — 알림 전용 알고리즘")
-    lines.append(signal_banner)
     return "\n".join(lines)
