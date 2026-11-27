@@ -71,9 +71,12 @@ def build_1130_position_review_message(
         if entry_price > 0:
             lines.append(f"• 평균 매입가: {entry_price:,.0f}원")
         if current_price > 0:
-            return_pct = (current_price / max(0.0001, entry_price) - 1.0) * 100.0
             lines.append(f"• 현재가: {current_price:,.0f}원")
-            lines.append(f"• 평가 수익률: {return_pct:+.3f}%")
+            if entry_price > 0:
+                return_pct = (current_price / entry_price - 1.0) * 100.0
+                lines.append(f"• 평가 수익률: {return_pct:+.3f}%")
+            else:
+                lines.append("• 평가 수익률: 매입가 정보 없음")
             reason = str(exit_reason or "").strip().upper()
             if reason:
                 reason_label = {
@@ -82,6 +85,7 @@ def build_1130_position_review_message(
                     "VWAP_LOSS": "VWAP 이탈",
                     "VWAP_RECLAIM": "VWAP 회복",
                     "EOD_15_15": "장마감",
+                    "OVERNIGHT_SAFETY_EXIT": "익일 보유 안전청산",
                 }.get(reason, reason)
                 if auto_enabled:
                     lines.append(
