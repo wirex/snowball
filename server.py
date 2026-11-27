@@ -21126,10 +21126,8 @@ def _kor_vwap_register_filled_position(state, entry, holdings=None):
         "bar_key": str(entry.get("bar_key") or ""),
         "reason": str(entry.get("reason") or ""),
     }
-    if phase == "MORNING_LONG":
-        state["morning_used"] = True
-    elif phase == "AFTERNOON_INVERSE":
-        state["afternoon_used"] = True
+    # One-entry-per-phase flags are legacy only. A filled position is still
+    # the sole active trade, but a new signal is allowed after it is closed.
     state["last_signal_key"] = str(entry.get("bar_key") or "")
     state["last_exit_signal_key"] = ""
     state["overnight_position"] = False
@@ -21153,19 +21151,22 @@ def _kor_vwap_submit_entry(state, entry):
     phase = str(entry.get("phase") or "")
     now_text = _as_kst_datetime().strftime("%H:%M:%S")
     notify_key = (
-        "morning_signal_notified"
-        if phase == "MORNING_LONG" else "afternoon_signal_notified"
+        "morning_signal_last_notified_key"
+        if phase == "MORNING_LONG" else "afternoon_signal_last_notified_key"
     )
+    signal_key = str(entry.get("bar_key") or "")
 
     if is_observation_mode():
-        if not state.get(notify_key):
+        # Notify once per distinct completed 3m signal candle, not once per day.
+        if signal_key and str(state.get(notify_key) or "") != signal_key:
             _kor_vwap_send(
-                f"📌 [KOR VWAP 매수 신호] <b>{ticker_label}</b> {phase}\n"
+                f"📌 [KOR VWAP 반복 매수 신호] <b>{ticker_label}</b> {phase}\n"
                 f"• 시각: {now_text} KST\n"
+                f"• 신호 봉: {signal_key}\n"
                 f"• 근거: {entry.get('reason')}\n"
                 "• 상태: /auto OFF — 실제 주문은 전송하지 않습니다."
             )
-            state[notify_key] = True
+            state[notify_key] = signal_key
             _kor_vwap_state_save(force=True)
         return False
 
@@ -21285,18 +21286,13 @@ def _kor_vwap_try_pending_entry(state):
         state.get("pending_entry_ts", time.time()) or time.time()
     )
     if pending_age > 120.0:
-        phase = str(pending.get("phase") or "")
-        if phase == "MORNING_LONG":
-            state["morning_used"] = True
-        elif phase == "AFTERNOON_INVERSE":
-            state["afternoon_used"] = True
         state.pop("pending_entry", None)
         state.pop("pending_entry_ts", None)
         state.pop("pending_entry_order_no", None)
         log_event_keepalive(
             "KOR_VWAP_PENDING_ENTRY_EXPIRED",
             f"⚠️ [KOR VWAP] {ticker} 체결 미확인 120초 경과 — "
-            "중복 매수 방지를 위해 당일 해당 구간 신규 진입을 종료",
+            "미체결 주문 상태 종료, 다음 새 3분봉 신호부터 재평가",
             interval_sec=120,
         )
     _kor_vwap_state_save(force=True)
