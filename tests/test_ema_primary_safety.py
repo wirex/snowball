@@ -65,6 +65,13 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("not exit_only", execute)
 
 
+    def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
+        self.assertIn("build_bos_authority_quant_reason(", self.source)
+        self.assertIn("if _bos_final_authority_for_quant:", self.source)
+        self.assertIn('5분 EMA20 방향=', self.source)
+        self.assertIn('({_quant_final_direction_source})', self.source)
+        self.assertIn('EMA 방향 정렬(5분/1분)=', self.source)
+
     def test_bos_direction_requires_1m_ema_entry_alignment_without_5m_ema_veto(self):
         calculate = self.functions["_calculate_session_ema_direction"]
         self.assertIn("resolve_ema_published_direction(", calculate)
