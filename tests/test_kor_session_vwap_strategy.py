@@ -260,7 +260,23 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         state["afternoon_used"] = True
         snapshot = market_snapshot(state, now)
         self.assertTrue(snapshot["ready"])
-        signal = evaluate_afternoon_entry(state, snapshot, now, 1.1)
+        # A VWAP rejection is not enough by itself: first require a latched
+        # bearish 3m BOS that agrees with the confirmed LH+LL structure.
+        self.assertIsNone(
+            evaluate_afternoon_entry(
+                state,
+                dict(snapshot, three_minute_trade_direction="NEUTRAL"),
+                now,
+                1.1,
+            )
+        )
+        bearish_snapshot = dict(
+            snapshot,
+            three_minute_trend_direction="BEARISH",
+            three_minute_bos_latched_direction="BEARISH",
+            three_minute_trade_direction="BEARISH",
+        )
+        signal = evaluate_afternoon_entry(state, bearish_snapshot, now, 1.1)
         self.assertIsNotNone(signal)
         self.assertEqual(signal["ticker"], KOR_INVERSE)
         self.assertEqual(signal["phase"], "AFTERNOON_INVERSE")
@@ -458,12 +474,14 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "last_three_minute_vwap": 100.5,
             "three_minute_trend_direction": "NEUTRAL",
             "three_minute_bos": {"ready": True, "event": False, "direction": "NEUTRAL"},
+            "three_minute_bos_latched_direction": "NEUTRAL",
+            "three_minute_trade_direction": "NEUTRAL",
         }
         diagnostic = build_entry_diagnostic(state, market, None, now, 0.9)
         self.assertEqual(diagnostic["bar_key"], "202611271401")
         self.assertEqual(diagnostic["bars_3m"], 30)
         self.assertEqual(diagnostic["status"], "WAIT")
-        self.assertIn("VWAP 하향 이탈 대기", diagnostic["reason"])
+        self.assertIn("LH+LL 하락 구조 미확정", diagnostic["reason"])
 
     def test_afternoon_diagnostic_reports_waiting_for_rejection_after_retest(self):
         now = datetime(2026, 11, 27, 14, 5, tzinfo=KST)
@@ -479,6 +497,8 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "last_three_minute_vwap": 100.5,
             "three_minute_trend_direction": "BEARISH",
             "three_minute_bos": {"ready": True, "event": False, "direction": "NEUTRAL"},
+            "three_minute_bos_latched_direction": "BEARISH",
+            "three_minute_trade_direction": "BEARISH",
         }
         diagnostic = build_entry_diagnostic(state, market, None, now, 0.9)
         self.assertEqual(diagnostic["status"], "WAIT")
