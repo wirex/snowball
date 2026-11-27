@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.07
-# 11.27.07: Format KOR VWAP Telegram ticker labels as bold Korean name followed by the code in parentheses.
+# Version: 11.27.08
+# 11.27.08: Identify KOR/USA explicitly in startup direction and restored-state notices; localize session labels.
 # 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
@@ -551,7 +551,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.07"
+VERSION = "11.27.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -27075,13 +27075,31 @@ def data_thread():
                     "NEUTRAL": "중립",
                     "UNKNOWN": "확인 불가",
                 }.get(_direction_notice_final_raw, "확인 불가")
-                _direction_notice_title = (
-                    "🧾 [시작 상태 복원]"
-                    if _startup_notice_kind == "RESTORED_STATE"
-                    else "🚀 [시작 방향]"
+                _direction_notice_market_label = (
+                    "USA 미장" if mode == "USA" else "KOR 국장"
                 )
-                _direction_notice_session_text = (
-                    str(quant_result.get("SESSION_EMA_SESSION") or _direction_notice_session)
+                _direction_notice_session_raw = str(
+                    quant_result.get("SESSION_EMA_SESSION") or _direction_notice_session
+                ).upper().strip()
+                if mode == "KOR":
+                    _direction_notice_session_text = "국내 정규장(REGULAR)"
+                else:
+                    _direction_notice_session_text = {
+                        "REGULAR": "미국 정규장(REGULAR)",
+                        "PREMARKET": "미국 프리마켓(PREMARKET)",
+                        "PRE": "미국 프리마켓(PREMARKET)",
+                        "DAY": "미국 주간거래(DAY)",
+                        "AFTER": "미국 애프터마켓(AFTER)",
+                        "GAP": "미국 거래 공백(GAP)",
+                        "CLOSED": "미국 장 마감(CLOSED)",
+                    }.get(
+                        _direction_notice_session_raw,
+                        f"미국 세션({_direction_notice_session_raw or 'UNKNOWN'})",
+                    )
+                _direction_notice_title = (
+                    f"🧾 [{_direction_notice_market_label} 시작 상태 복원]"
+                    if _startup_notice_kind == "RESTORED_STATE"
+                    else f"🚀 [{_direction_notice_market_label} 시작 방향]"
                 )
                 if _startup_notice_kind == "RESTORED_STATE":
                     _warmup_progress = int(
