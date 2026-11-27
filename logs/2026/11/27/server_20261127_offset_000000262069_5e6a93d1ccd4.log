@@ -1,0 +1,2240 @@
+• 5분봉 집계: 완료=105/25 | 현재 세션 완료=6 | 원본 1분봉=530 (이전=500, 현재=30) | 집계 구간=107 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:30:08] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+8.83° (기준=±2.48°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:30:10] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=391.0 | futures_institution=-288.0 | spot_foreign=8119.0 | spot_institution=1176.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:30:11] 🧭 [KOR 10:30 수급·환율 판단] 2026-11-27 10:30:08 KST | • 추천: KODEX 200 (069500) | • 판단: KODEX 200 매수 우위 | • KOSPI200 선물 외국인 순매수: +391 계약 | • KOSPI200 선물 기관 순매수: -288 계약 | • KOSPI200 선물 개인 순매수: -161 계약 | • KOSPI 현물 외국인 순매수: +8,119주 | • KOSPI 현물 기관 순매수: +1,176주 | • KOSPI 현물 개인 순매수: -9,977주 | • 프로그램 전체 순매수: 전체 순매수 행 확인 불가 | • 원·달러: ₩1,342.67 | 15분 +0.119% | 최근 5분 범위 0.072% | • KODEX200 가격/VWAP/OR: 종가 ₩75,240 | VWAP ₩73,923.0 | OR_High ₩74,405 | • 관측된 매매 주체: 외국인 선물 순매수, 기관 선물 순매도, 개인 선물 순매도, 현물 외국인 매수, 기관 현물 매수 | • 환율 해석: 환율 매도 주체: 확인 불가 | • 근거: |   • 외국인 코스피200 선물 순매수 |   • 코스피200 선물 기관 순매도 |   • 코스피 현물 외국인 순매수 |   • 코스피 현물 기관 순매수 |   • 원·달러 15분 상승 및 최근 5분 안정 |   • KODEX200 VWAP 상단 |   • 시초 OR 고가 상단 | • 상승 점수 5 / 하락 점수 2 | • 이 판단은 추천 알림 전용이며 주문을 직접 발생시키지 않습니다.
+[2026-11-27 10:30:12] 📊 [KOR] 잔고 조회 완료: total=44,276원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:30:16] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:30:23] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:30:33] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:30:35] 🟢 🔴 [FLOW WATCH] USA — SOXL | • 탐지: 틱 기준 매도 우위 + 가격 하락 반응 | • 해석: 매도 방향 틱이 우세하고 가격도 하락 기준을 넘어섰습니다. 단기 매도 압력이 가격에 반영되는 모습입니다. | • 최근 30초 거래량: 142,301주 (평소 대비 2.6배) | • 가격 변화: -0.376% (가격 반응 기준 ±0.015%) | • 틱 기준 매수/매도 비중: 0.0% / 100.0% (방향 분류 가능 84.1%) | • 현재가: USD 34.4000 | 세션: DAY | • 감지 기준: 최근 30초 거래량 ≥500주 & 평소 대비 ≥2.0배 |   └ 방향 분류 가능 ≥35% | 한쪽 틱 비중 ≥68% |   └ 동일 이벤트 2/2회 연속 확인 | 기준 거래량은 직전 180초 평균 | • 틱 분류 방법: 가격 상승 틱은 매수, 하락 틱은 매도로 추정하며 가격 변화 없는 거래량은 방향 비중에서 제외 | • 관찰 전용: EMA20/QUANT 방향, 진입 필터 및 자동주문에 영향 없음 | • 주의: 실제 공격적 매수·매도 체결량이나 기관 수급, L2 호가를 직접 확인한 데이터가 아닙니다.
+[2026-11-27 10:30:54] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:30:54] 🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 — 자동 신규진입 차단
+[2026-11-27 10:30:55] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=31 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:30:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:31:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +9.77° (각도 기준 상승 후보 (+2.57° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 31개 | 데이터 정상
+• 5분봉 EMA20 각도: +46.94° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 105개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=105/25 | 현재 세션 완료=6 | 원본 1분봉=531 (이전=500, 현재=31) | 집계 구간=108 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:30 1/5분 (20:30~20:30)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:31:09] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+9.77° (기준=±2.57°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:31:15] 📊 [KOR] 잔고 조회 완료: total=44,243원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:31:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:31:35] 📊 [KOR] 잔고 조회 완료: total=44,254원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:31:56] 📊 [KOR] 잔고 조회 완료: total=44,276원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:31:57] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:32:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.49° (각도 기준 상승 후보 (+2.61° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 32개 | 데이터 정상
+• 5분봉 EMA20 각도: +46.94° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 105개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=105/25 | 현재 세션 완료=6 | 원본 1분봉=532 (이전=500, 현재=32) | 집계 구간=108 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:30 2/5분 (20:30~20:31)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:32:10] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.49° (기준=±2.61°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:32:17] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:32:29] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:32:38] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:32:59] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:33:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.62° (각도 기준 상승 후보 (+2.62° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 33개 | 데이터 정상
+• 5분봉 EMA20 각도: +46.94° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 105개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=105/25 | 현재 세션 완료=6 | 원본 1분봉=533 (이전=500, 현재=33) | 집계 구간=108 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:30 3/5분 (20:30~20:32)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:33:00] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:33:11] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.62° (기준=±2.62°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:33:11] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=325.0 | futures_institution=-215.0 | spot_foreign=8405.0 | spot_institution=1211.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:33:22] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:33:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:33:43] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:33:46] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=34 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:33:46] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:34
+[2026-11-27 10:33:49] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 10:33
+[2026-11-27 10:33:54] 🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 — 자동 신규진입 차단
+[2026-11-27 10:34:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=34 | EMA 입력 합계=534 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:34:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.94° (각도 기준 상승 후보 (+2.61° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 34개 | 데이터 정상
+• 5분봉 EMA20 각도: +46.94° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 105개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=105/25 | 현재 세션 완료=6 | 원본 1분봉=534 (이전=500, 현재=34) | 집계 구간=108 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:30 4/5분 (20:30~20:33)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:34:04] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:34:05] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:34:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.94° (기준=±2.61°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:34:16] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:34:16] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:34:16] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:34:16] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 10:34:16] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 10:34:19] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 10:34:21] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 10:34:23] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 10:34:24] 🟢 🟢 [FLOW WATCH] USA — SOXL | • 탐지: 틱 기준 매수 우위 + 가격 상승 반응 | • 해석: 매수 방향 틱이 우세하고 가격도 상승 기준을 넘어섰습니다. 단기 매수 압력이 가격에 반영되는 모습입니다. | • 최근 30초 거래량: 82,068주 (평소 대비 2.2배) | • 가격 변화: +0.144% (가격 반응 기준 ±0.015%) | • 틱 기준 매수/매도 비중: 74.2% / 25.8% (방향 분류 가능 100.0%) | • 현재가: USD 34.8000 | 세션: DAY | • 감지 기준: 최근 30초 거래량 ≥500주 & 평소 대비 ≥2.0배 |   └ 방향 분류 가능 ≥35% | 한쪽 틱 비중 ≥68% |   └ 동일 이벤트 2/2회 연속 확인 | 기준 거래량은 직전 180초 평균 | • 틱 분류 방법: 가격 상승 틱은 매수, 하락 틱은 매도로 추정하며 가격 변화 없는 거래량은 방향 비중에서 제외 | • 관찰 전용: EMA20/QUANT 방향, 진입 필터 및 자동주문에 영향 없음 | • 주의: 실제 공격적 매수·매도 체결량이나 기관 수급, L2 호가를 직접 확인한 데이터가 아닙니다.
+[2026-11-27 10:34:26] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:34:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:34:47] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:35:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+47.03° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 10:35:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.59° (각도 기준 상승 후보 (+2.64° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 35개 | 데이터 정상
+• 5분봉 EMA20 각도: +47.03° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 106개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=106/25 | 현재 세션 완료=7 | 원본 1분봉=535 (이전=500, 현재=35) | 집계 구간=108 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:35:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:35:08] 📊 [KOR] 잔고 조회 완료: total=44,265원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:35:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.59° (기준=±2.64°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:35:17] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:35:29] 📊 [KOR] 잔고 조회 완료: total=44,276원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:35:40] 🟢 🔴 [FLOW WATCH] USA — SOXL | • 탐지: 틱 기준 매도 우위 + 가격 하락 반응 | • 해석: 매도 방향 틱이 우세하고 가격도 하락 기준을 넘어섰습니다. 단기 매도 압력이 가격에 반영되는 모습입니다. | • 최근 30초 거래량: 77,987주 (평소 대비 2.1배) | • 가격 변화: -0.201% (가격 반응 기준 ±0.015%) | • 틱 기준 매수/매도 비중: 24.6% / 75.4% (방향 분류 가능 100.0%) | • 현재가: USD 34.7400 | 세션: DAY | • 감지 기준: 최근 30초 거래량 ≥500주 & 평소 대비 ≥2.0배 |   └ 방향 분류 가능 ≥35% | 한쪽 틱 비중 ≥68% |   └ 동일 이벤트 2/2회 연속 확인 | 기준 거래량은 직전 180초 평균 | • 틱 분류 방법: 가격 상승 틱은 매수, 하락 틱은 매도로 추정하며 가격 변화 없는 거래량은 방향 비중에서 제외 | • 관찰 전용: EMA20/QUANT 방향, 진입 필터 및 자동주문에 영향 없음 | • 주의: 실제 공격적 매수·매도 체결량이나 기관 수급, L2 호가를 직접 확인한 데이터가 아닙니다.
+[2026-11-27 10:35:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:35:50] 📊 [KOR] 잔고 조회 완료: total=44,287원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:35:59] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=36 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:36:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.21° (각도 기준 상승 후보 (+2.63° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 36개 | 데이터 정상
+• 5분봉 EMA20 각도: +47.01° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 106개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=106/25 | 현재 세션 완료=7 | 원본 1분봉=536 (이전=500, 현재=36) | 집계 구간=109 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:35 1/5분 (20:35~20:35)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:36:12] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=280.0 | futures_institution=-157.0 | spot_foreign=8573.0 | spot_institution=1253.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:36:13] 📊 [KOR] 잔고 조회 완료: total=44,287원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:36:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.21° (기준=±2.63°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:36:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:36:34] 📊 [KOR] 잔고 조회 완료: total=44,309원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:36:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:36:55] 📊 [KOR] 잔고 조회 완료: total=44,298원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:36:55] 🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 — 자동 신규진입 차단
+[2026-11-27 10:37:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +10.40° (각도 기준 상승 후보 (+2.59° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 37개 | 데이터 정상
+• 5분봉 EMA20 각도: +47.01° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 106개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=106/25 | 현재 세션 완료=7 | 원본 1분봉=537 (이전=500, 현재=37) | 집계 구간=109 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:35 2/5분 (20:35~20:36)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:37:13] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+10.40° (기준=±2.59°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:37:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:37:15] 📊 [KOR] 잔고 조회 완료: total=44,298원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:37:37] 📊 [KOR] 잔고 조회 완료: total=44,309원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:37:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:37:57] 📊 [KOR] 잔고 조회 완료: total=44,309원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:38:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +9.71° (각도 기준 상승 후보 (+2.63° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 38개 | 데이터 정상
+• 5분봉 EMA20 각도: +47.01° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 106개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=106/25 | 현재 세션 완료=7 | 원본 1분봉=538 (이전=500, 현재=38) | 집계 구간=109 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:35 3/5분 (20:35~20:37)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:38:15] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+9.71° (기준=±2.63°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:38:17] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:38:18] 📊 [KOR] 잔고 조회 완료: total=44,320원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:38:39] 📊 [KOR] 잔고 조회 완료: total=44,342원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:38:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:39:00] 📊 [KOR] 잔고 조회 완료: total=44,320원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:39:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +8.39° (각도 기준 상승 후보 (+2.68° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 39개 | 데이터 정상
+• 5분봉 EMA20 각도: +47.01° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 106개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=106/25 | 현재 세션 완료=7 | 원본 1분봉=539 (이전=500, 현재=39) | 집계 구간=109 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:35 4/5분 (20:35~20:38)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:39:12] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=202.0 | futures_institution=-97.0 | spot_foreign=8613.0 | spot_institution=1238.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:39:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+8.39° (기준=±2.68°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:39:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:39:22] ⚠️ [KOR] 잔고조회 실패: EGW00215 / 원장에서 허용 가능한 초당 거래건수를 초과하였습니다.
+[2026-11-27 10:39:23] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=40 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:39:23] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:40
+[2026-11-27 10:39:49] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:40:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=40 | EMA 입력 합계=540 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:40:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+45.19° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 10:40:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.20° (각도 기준 상승 후보 (+2.72° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 40개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.19° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=540 (이전=500, 현재=40) | 집계 구간=109 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:40:04] 🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 — 자동 신규진입 차단
+[2026-11-27 10:40:17] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:40:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.20° (기준=±2.72°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:40:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:40:26] 📊 [KOR] 잔고 조회 완료: total=44,342원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:40:47] 📊 [KOR] 잔고 조회 완료: total=44,364원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:40:57] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:41:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.86° (각도 기준 상승 후보 (+2.66° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 41개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.30° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=541 (이전=500, 현재=41) | 집계 구간=110 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:40 1/5분 (20:40~20:40)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:41:08] 📊 [KOR] 잔고 조회 완료: total=44,342원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:41:13] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=42 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:41:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.86° (기준=±2.66°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:41:28] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:41:29] 📊 [KOR] 잔고 조회 완료: total=44,331원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:41:50] 📊 [KOR] 잔고 조회 완료: total=44,342원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:41:59] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:42:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.11° (각도 기준 상승 후보 (+2.63° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 42개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.30° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=542 (이전=500, 현재=42) | 집계 구간=110 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:40 2/5분 (20:40~20:41)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:42:13] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=68.0 | futures_institution=-3.0 | spot_foreign=8638.0 | spot_institution=1210.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:42:14] 📊 [KOR] 잔고 조회 완료: total=44,320원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:42:17] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.11° (기준=±2.63°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:42:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:42:35] 📊 [KOR] 잔고 조회 완료: total=44,331원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:42:55] 📊 [KOR] 잔고 조회 완료: total=44,331원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:43:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.78° (각도 기준 상승 후보 (+2.58° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 43개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.30° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=543 (이전=500, 현재=43) | 집계 구간=110 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:40 3/5분 (20:40~20:42)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:43:00] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:43:06] 🔐 [KOR VWAP] KODEX 200/인버스 기존 보유 또는 잔고 미확인 — 자동 신규진입 차단
+[2026-11-27 10:43:17] 📊 [KOR] 잔고 조회 완료: total=44,320원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:43:18] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.78° (기준=±2.58°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:43:22] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-27 10:43:22] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-27 10:43:22] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-27 10:43:22] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-27 10:43:22] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-27 10:43:22] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-27 10:43:22] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-27 10:43:22] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-27 10:43:22] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.27.05
+[2026-11-27 10:43:22] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 10:43
+[2026-11-27 10:43:22] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-27 10:43:22] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-27 10:43:22] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-27 10:43:23] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-27 10:43:24] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 10:43:24] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-27 10:43:24] 📊 [KOR] 잔고 조회 완료: total=44,320원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:43:24] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,320 | KOR_LATE_START
+[2026-11-27 10:43:24] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-27 10:43:24 KST
+[2026-11-27 10:43:24] ✅ [SESSION NOTICE] KOR ACTIVE Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:43:25] ✅ [SESSION NOTICE] KOR 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:43:25] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-27 10:43:24 KST
+[2026-11-27 10:43:25] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:43:26] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:43:26] ✅ [STATE] 7초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-27 10:43:26] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-27 10:43:27] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=44 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:43:27] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:44
+[2026-11-27 10:43:27] 🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작 | • 감시 모드: 신규진입 + 보유관리 | • KST 세션: 2026-11-27 09:00~15:30 | • USA QUANT는 별도 메인 엔진에서 감시합니다. | • 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다.
+[2026-11-27 10:43:28] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=44 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:43:29] 📌 [KOR VWAP 매수 신호] 069500 MORNING_LONG | • 시각: 10:43:29 KST | • 근거: OR_High 돌파·2개 완료봉 유지 + VWAP 상단 + 외국인 선물 순매수 및 현물/프로그램 매수 확인 | 5일 평균 일중범위=3.53% | • 상태: /auto OFF — 실제 주문은 전송하지 않습니다.
+[2026-11-27 10:43:30] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=43 | EMA 입력 합계=543 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:43:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.81° (기준=±2.58°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:43:30] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.81° (각도 기준 상승 후보 (+2.58° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 43개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.30° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=543 (이전=500, 현재=43) | 집계 구간=110 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:40 3/5분 (20:40~20:42)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:43:30] 🚀 [시작 방향]
+• 확인 시각: 2026-11-27 10:43:30 KST
+• 세션 설정: DAY | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-27 10:43:31] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-27 10:43:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:43:33] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:43:52] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:43:52] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:43:52] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:43:52] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 10:43:52] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 10:43:56] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 10:43:57] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 10:43:59] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 10:44:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.76° (각도 기준 상승 후보 (+2.47° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 44개 | 데이터 정상
+• 5분봉 EMA20 각도: +45.30° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 107개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=107/25 | 현재 세션 완료=8 | 원본 1분봉=544 (이전=500, 현재=44) | 집계 구간=110 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:40 4/5분 (20:40~20:43)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:44:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:44:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.76° (기준=±2.47°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:44:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:44:41] 🔴 [USA 조기 반전 관찰] 단기 하락 감지
+• SOXL 현재가: 34.6100
+• 60초 방향: 🔴 BEARISH (단기 하락) / 변화율: -0.231%
+• 당일 방향: 🟢 BULLISH (당일 상승) +8.09%
+• 전일 종가: 32.0200
+• 완료봉 확정 추세: 🟢 BULLISH (상승 추세)
+• 해석: 🟢 당일 상승 중 🔴 BEARISH 단기 조정 (완료봉 추세 전환은 아직 별도 확인 필요)
+• 감지 시각: 2026-11-27 10:44:41 KST
+• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음
+[2026-11-27 10:45:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+44.16° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 10:45:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.94° (각도 기준 상승 후보 (+2.42° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 45개 | 데이터 정상
+• 5분봉 EMA20 각도: +44.16° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 108개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=108/25 | 현재 세션 완료=9 | 원본 1분봉=545 (이전=500, 현재=45) | 집계 구간=110 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:45:04] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:45:14] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=83.0 | futures_institution=8.0 | spot_foreign=8750.0 | spot_institution=1206.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:45:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.94° (기준=±2.42°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:45:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:46:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.07° (각도 기준 상승 후보 (+2.31° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 46개 | 데이터 정상
+• 5분봉 EMA20 각도: +44.16° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 108개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=108/25 | 현재 세션 완료=9 | 원본 1분봉=546 (이전=500, 현재=46) | 집계 구간=111 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:45 1/5분 (20:45~20:45)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:46:06] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:46:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.07° (기준=±2.31°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:46:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:47:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.85° (각도 기준 상승 후보 (+2.30° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 47개 | 데이터 정상
+• 5분봉 EMA20 각도: +44.16° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 108개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=108/25 | 현재 세션 완료=9 | 원본 1분봉=547 (이전=500, 현재=47) | 집계 구간=111 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:45 2/5분 (20:45~20:46)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:47:09] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:47:34] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.85° (기준=±2.30°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:47:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:48:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.33° (각도 기준 상승 후보 (+2.27° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 48개 | 데이터 정상
+• 5분봉 EMA20 각도: +44.16° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 108개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=108/25 | 현재 세션 완료=9 | 원본 1분봉=548 (이전=500, 현재=48) | 집계 구간=111 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:45 3/5분 (20:45~20:47)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:48:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:48:21] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=117.0 | futures_institution=1.0 | spot_foreign=8978.0 | spot_institution=1208.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:48:34] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:48:34] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.33° (기준=±2.27°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:48:43] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=49 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:48:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:49:00] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=49 | EMA 입력 합계=549 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:49:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.75° (각도 기준 상승 후보 (+2.23° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 49개 | 데이터 정상
+• 5분봉 EMA20 각도: +44.16° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 108개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=108/25 | 현재 세션 완료=9 | 원본 1분봉=549 (이전=500, 현재=49) | 집계 구간=111 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:45 4/5분 (20:45~20:48)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:49:03] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=50 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:49:03] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:50
+[2026-11-27 10:49:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:49:36] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+2.75° (기준=±2.23°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:49:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:50:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+42.75° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 10:50:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.59° (각도 기준 상승 후보 (+2.19° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 50개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.75° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=550 (이전=500, 현재=50) | 집계 구간=111 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:50:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:50:21] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-27 10:50:21] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-27 10:50:21] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-27 10:50:21] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-27 10:50:21] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-27 10:50:21] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-27 10:50:21] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-27 10:50:21] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-27 10:50:21] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.27.07
+[2026-11-27 10:50:21] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 10:50
+[2026-11-27 10:50:21] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-27 10:50:21] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-27 10:50:21] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-27 10:50:22] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-27 10:50:23] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 10:50:23] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-27 10:50:23] 📊 [KOR] 잔고 조회 완료: total=44,309원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:50:23] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,309 | KOR_LATE_START
+[2026-11-27 10:50:24] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-27 10:50:23 KST
+[2026-11-27 10:50:24] ✅ [SESSION NOTICE] KOR ACTIVE Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:50:24] ✅ [SESSION NOTICE] KOR 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:50:25] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-27 10:50:23 KST
+[2026-11-27 10:50:25] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:50:25] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:50:25] ✅ [STATE] 5초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-27 10:50:25] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-27 10:50:26] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=51 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:50:26] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:51
+[2026-11-27 10:50:26] 🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작 | • 감시 모드: 신규진입 + 보유관리 | • KST 세션: 2026-11-27 09:00~15:30 | • USA QUANT는 별도 메인 엔진에서 감시합니다. | • 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다.
+[2026-11-27 10:50:27] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=51 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:50:29] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=50 | EMA 입력 합계=550 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:50:29] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+2.62° (기준=±2.19°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:50:29] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.62° (각도 기준 상승 후보 (+2.19° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 50개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.77° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=550 (이전=500, 현재=50) | 집계 구간=111 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:50:29] 🚀 [시작 방향]
+• 확인 시각: 2026-11-27 10:50:29 KST
+• 세션 설정: DAY | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-27 10:50:30] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-27 10:50:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:50:32] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:50:51] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:50:51] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:50:51] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:50:51] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 10:50:51] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 10:50:55] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 10:50:56] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 10:50:58] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 10:51:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.34° (각도 기준 상승 후보 (+2.18° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 51개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.77° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=551 (이전=500, 현재=51) | 집계 구간=112 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:50 1/5분 (20:50~20:50)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:51:01] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:51:10] 🔴 [USA 조기 반전 관찰] 단기 하락 감지
+• SOXL 현재가: 34.5700
+• 60초 방향: 🔴 BEARISH (단기 하락) / 변화율: -0.346%
+• 당일 방향: 🟢 BULLISH (당일 상승) +7.96%
+• 전일 종가: 32.0200
+• 완료봉 확정 추세: 🟢 BULLISH (상승 추세)
+• 해석: 🟢 당일 상승 중 🔴 BEARISH 단기 조정 (완료봉 추세 전환은 아직 별도 확인 필요)
+• 감지 시각: 2026-11-27 10:51:10 KST
+• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음
+[2026-11-27 10:51:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+2.34° (기준=±2.18°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:51:31] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=73.0 | futures_institution=7.0 | spot_foreign=9039.0 | spot_institution=1192.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:51:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:52:00] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+1.45° (기준=±2.18°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:52:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +1.45° (중립 범위 (±2.18°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 52개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.77° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=552 (이전=500, 현재=52) | 집계 구간=112 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:50 2/5분 (20:50~20:51)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 10:52:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:52:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:53:00] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.62° (기준=±2.17°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:53:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.62° (중립 범위 (±2.17°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 53개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.77° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=553 (이전=500, 현재=53) | 집계 구간=112 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:50 3/5분 (20:50~20:52)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음
+[2026-11-27 10:53:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:53:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:54:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.02° (기준=±2.09°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:54:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.02° (중립 범위 (±2.09°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 54개 | 데이터 정상
+• 5분봉 EMA20 각도: +42.77° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 109개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=109/25 | 현재 세션 완료=10 | 원본 1분봉=554 (이전=500, 현재=54) | 집계 구간=112 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:50 4/5분 (20:50~20:53)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음
+[2026-11-27 10:54:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:54:37] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=-29.0 | futures_institution=71.0 | spot_foreign=8971.0 | spot_institution=1202.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:54:38] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:55:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+39.10° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 10:55:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.13° (기준=±2.21°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:55:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.13° (중립 범위 (±2.21°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 55개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.10° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=555 (이전=500, 현재=55) | 집계 구간=112 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:55:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:55:21] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-27 10:55:21] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-27 10:55:21] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-27 10:55:21] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-27 10:55:21] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-27 10:55:21] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-27 10:55:21] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-27 10:55:21] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-27 10:55:21] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.27.08
+[2026-11-27 10:55:21] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 10:55
+[2026-11-27 10:55:21] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-27 10:55:21] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-27 10:55:21] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-27 10:55:22] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-27 10:55:23] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 10:55:23] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-27 10:55:24] 📊 [KOR] 잔고 조회 완료: total=44,386원, cash=44,408원, holdings=['114800']
+[2026-11-27 10:55:24] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,386 | KOR_LATE_START
+[2026-11-27 10:55:24] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-27 10:55:23 KST
+[2026-11-27 10:55:24] ✅ [SESSION NOTICE] KOR ACTIVE Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:55:24] ✅ [SESSION NOTICE] KOR 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 10:55:25] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-27 10:55:23 KST
+[2026-11-27 10:55:25] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:55:25] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 10:55:25] ✅ [STATE] 7초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-27 10:55:25] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-27 10:55:26] 🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작 | • 감시 모드: 신규진입 + 보유관리 | • KST 세션: 2026-11-27 09:00~15:30 | • USA QUANT는 별도 메인 엔진에서 감시합니다. | • 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다.
+[2026-11-27 10:55:26] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=56 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:55:26] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:56
+[2026-11-27 10:55:27] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=56 | source_timezone=America/New_York | session=DAY
+[2026-11-27 10:55:30] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=55 | EMA 입력 합계=555 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 10:55:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.17° (기준=±2.21°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:55:30] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.17° (중립 범위 (±2.21°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 55개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.08° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=555 (이전=500, 현재=55) | 집계 구간=112 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:55:30] 🚀 [USA 미장 시작 방향]
+• 확인 시각: 2026-11-27 10:55:30 KST
+• 세션 설정: 미국 주간거래(DAY) | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-27 10:55:31] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-27 10:55:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:55:33] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 10:55:51] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:55:51] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:55:51] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 10:55:51] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 10:55:51] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 10:55:55] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 10:55:57] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 10:55:58] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 10:56:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -2.00° (중립 범위 (±2.12°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 56개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.08° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=556 (이전=500, 현재=56) | 집계 구간=113 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:55 1/5분 (20:55~20:55)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:56:01] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:56:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-2.00° (기준=±2.12°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:56:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:57:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -2.10° (중립 범위 (±2.13°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 57개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.08° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=557 (이전=500, 현재=57) | 집계 구간=113 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:55 2/5분 (20:55~20:56)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 10:57:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:57:30] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-2.10° (기준=±2.13°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:57:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:57:42] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=-10.0 | futures_institution=78.0 | spot_foreign=9155.0 | spot_institution=1259.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 10:58:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.65° (기준=±2.21°) | EMA 지속성 판정=WHIPSAW_RISK | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:58:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.65° (중립 범위 (±2.21°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 58개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.08° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=558 (이전=500, 현재=58) | 집계 구간=113 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:55 3/5분 (20:55~20:57)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 10:58:06] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:58:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:59:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.84° (중립 범위 (±2.16°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 59개 | 데이터 정상
+• 5분봉 EMA20 각도: +39.08° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 110개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=110/25 | 현재 세션 완료=11 | 원본 1분봉=559 (이전=500, 현재=59) | 집계 구간=113 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 20:55 4/5분 (20:55~20:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 10:59:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.84° (기준=±2.16°) | EMA 지속성 판정=WHIPSAW_RISK | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 10:59:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 10:59:38] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:00:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+35.58° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 11:00:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.19° (기준=±2.12°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:00:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.19° (중립 범위 (±2.12°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 60개 | 데이터 정상
+• 5분봉 EMA20 각도: +35.58° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 111개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=111/25 | 현재 세션 완료=12 | 원본 1분봉=560 (이전=500, 현재=60) | 집계 구간=113 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:00:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:00:33] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=61 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:00:35] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:00:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:00:48] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=24.0 | futures_institution=55.0 | spot_foreign=9508.0 | spot_institution=1255.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:01:01] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=62 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:01:01] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:62
+[2026-11-27 11:01:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=61 | EMA 입력 합계=561 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:01:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.01° (중립 범위 (±2.19°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 61개 | 데이터 정상
+• 5분봉 EMA20 각도: +35.58° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 111개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=111/25 | 현재 세션 완료=12 | 원본 1분봉=561 (이전=500, 현재=61) | 집계 구간=114 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:00 1/5분 (21:00~21:00)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:01:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+2.01° (기준=±2.19°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:01:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:01:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:02:01] 🔴 [USA 조기 반전 관찰] 단기 하락 감지
+• SOXL 현재가: 34.9200
+• 60초 방향: 🔴 BEARISH (단기 하락) / 변화율: -0.484%
+• 당일 방향: 🟢 BULLISH (당일 상승) +9.06%
+• 전일 종가: 32.0200
+• 완료봉 확정 추세: 🟢 BULLISH (상승 추세)
+• 해석: 🟢 당일 상승 중 🔴 BEARISH 단기 조정 (완료봉 추세 전환은 아직 별도 확인 필요)
+• 감지 시각: 2026-11-27 11:02:01 KST
+• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음
+[2026-11-27 11:02:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.99° (기준=±2.27°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:02:03] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.99° (각도 기준 상승 후보 (+2.27° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 62개 | 데이터 정상
+• 5분봉 EMA20 각도: +35.58° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 111개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=111/25 | 현재 세션 완료=12 | 원본 1분봉=562 (이전=500, 현재=62) | 집계 구간=114 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:00 2/5분 (21:00~21:01)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:02:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:02:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:03:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.01° (각도 기준 상승 후보 (+2.30° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 63개 | 데이터 정상
+• 5분봉 EMA20 각도: +35.58° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 111개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=111/25 | 현재 세션 완료=12 | 원본 1분봉=563 (이전=500, 현재=63) | 집계 구간=114 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:00 3/5분 (21:00~21:02)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:03:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.01° (기준=±2.30°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:03:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:03:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:03:50] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=13.0 | futures_institution=34.0 | spot_foreign=9863.0 | spot_institution=1325.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:04:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.54° (각도 기준 상승 후보 (+2.35° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 64개 | 데이터 정상
+• 5분봉 EMA20 각도: +35.58° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 111개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=111/25 | 현재 세션 완료=12 | 원본 1분봉=564 (이전=500, 현재=64) | 집계 구간=114 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:00 4/5분 (21:00~21:03)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:04:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.54° (기준=±2.35°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:04:20] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:04:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:05:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+33.54° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:05:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.37° (각도 기준 상승 후보 (+2.41° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 65개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.54° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=565 (이전=500, 현재=65) | 집계 구간=114 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:05:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.37° (기준=±2.41°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:05:23] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:05:35] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:05:39] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=66 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:05:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:06:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=66 | EMA 입력 합계=566 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:06:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.35° (각도 기준 상승 후보 (+2.45° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 66개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.56° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=566 (이전=500, 현재=66) | 집계 구간=115 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:05 1/5분 (21:05~21:05)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:06:08] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.35° (기준=±2.45°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:06:18] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-27 11:06:18] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-27 11:06:18] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-27 11:06:18] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-27 11:06:18] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-27 11:06:18] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-27 11:06:18] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-27 11:06:18] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.27.09
+[2026-11-27 11:06:18] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-27 11:06:18] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 11:06
+[2026-11-27 11:06:18] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-27 11:06:19] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-27 11:06:19] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-27 11:06:19] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-27 11:06:20] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 11:06:20] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-27 11:06:21] 📊 [KOR] 잔고 조회 완료: total=44,287원, cash=44,408원, holdings=['114800']
+[2026-11-27 11:06:21] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,287 | KOR_LATE_START
+[2026-11-27 11:06:21] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-27 11:06:20 KST
+[2026-11-27 11:06:21] ✅ [SESSION NOTICE] KOR ACTIVE Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 11:06:21] ✅ [SESSION NOTICE] KOR 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 11:06:22] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-27 11:06:20 KST
+[2026-11-27 11:06:22] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 11:06:22] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 11:06:22] ✅ [STATE] 7초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-27 11:06:22] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-27 11:06:23] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=67 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:06:23] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:67
+[2026-11-27 11:06:23] 🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작 | • 감시 모드: 신규진입 + 보유관리 | • KST 세션: 2026-11-27 09:00~15:30 | • USA QUANT는 별도 메인 엔진에서 감시합니다. | • 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다.
+[2026-11-27 11:06:24] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=67 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:06:26] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=66 | EMA 입력 합계=566 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:06:26] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.54° (기준=±2.44°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:06:26] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.54° (각도 기준 상승 후보 (+2.44° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 66개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.56° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=566 (이전=500, 현재=66) | 집계 구간=115 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:05 1/5분 (21:05~21:05)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:06:26] 🚀 [USA 미장 시작 방향]
+• 확인 시각: 2026-11-27 11:06:26 KST
+• 세션 설정: 미국 주간거래(DAY) | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-27 11:06:27] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-27 11:06:27] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:06:29] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:06:49] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:06:49] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:06:49] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:06:49] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 11:06:49] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 11:06:52] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 11:06:54] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 11:06:56] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 11:06:58] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:06:59] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=73.0 | futures_institution=30.0 | spot_foreign=9906.0 | spot_institution=1370.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:07:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.29° (각도 기준 상승 후보 (+2.46° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 67개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.56° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=567 (이전=500, 현재=67) | 집계 구간=115 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:05 2/5분 (21:05~21:06)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:07:28] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.29° (기준=±2.46°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:07:30] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:08:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.76° (각도 기준 상승 후보 (+2.56° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 68개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.56° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=568 (이전=500, 현재=68) | 집계 구간=115 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:05 3/5분 (21:05~21:07)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:08:01] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:08:29] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.76° (기준=±2.56°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:08:31] 🔴 [USA 조기 반전 관찰] 단기 하락 감지
+• SOXL 현재가: 35.1100
+• 60초 방향: 🔴 BEARISH (단기 하락) / 변화율: -0.341%
+• 당일 방향: 🟢 BULLISH (당일 상승) +9.65%
+• 전일 종가: 32.0200
+• 완료봉 확정 추세: 🟢 BULLISH (상승 추세)
+• 해석: 🟢 당일 상승 중 🔴 BEARISH 단기 조정 (완료봉 추세 전환은 아직 별도 확인 필요)
+• 감지 시각: 2026-11-27 11:08:31 KST
+• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음
+[2026-11-27 11:08:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:09:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.08° (각도 기준 상승 후보 (+2.51° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 69개 | 데이터 정상
+• 5분봉 EMA20 각도: +33.56° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 112개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=112/25 | 현재 세션 완료=13 | 원본 1분봉=569 (이전=500, 현재=69) | 집계 구간=115 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:05 4/5분 (21:05~21:08)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:09:04] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:09:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.08° (기준=±2.51°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:09:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:10:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+32.40° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:10:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.15° (각도 기준 상승 후보 (+2.51° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 70개 | 데이터 정상
+• 5분봉 EMA20 각도: +32.40° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 113개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=113/25 | 현재 세션 완료=14 | 원본 1분봉=570 (이전=500, 현재=70) | 집계 구간=115 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:10:05] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=184.0 | futures_institution=44.0 | spot_foreign=10036.0 | spot_institution=1428.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:10:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:10:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.15° (기준=±2.51°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:10:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:11:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.40° (각도 기준 상승 후보 (+2.57° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 71개 | 데이터 정상
+• 5분봉 EMA20 각도: +32.42° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 113개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=113/25 | 현재 세션 완료=14 | 원본 1분봉=571 (이전=500, 현재=71) | 집계 구간=116 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:10 1/5분 (21:10~21:10)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:11:08] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:11:31] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:11:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.40° (기준=±2.57°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:11:35] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=72 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:11:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:11:59] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=72 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:11:59] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:72
+[2026-11-27 11:12:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=72 | EMA 입력 합계=572 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:12:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.11° (각도 기준 상승 후보 (+2.52° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 72개 | 데이터 정상
+• 5분봉 EMA20 각도: +32.42° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 113개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=113/25 | 현재 세션 완료=14 | 원본 1분봉=572 (이전=500, 현재=72) | 집계 구간=116 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:10 2/5분 (21:10~21:11)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:12:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:12:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.11° (기준=±2.52°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:12:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:13:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.61° (각도 기준 상승 후보 (+2.53° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 73개 | 데이터 정상
+• 5분봉 EMA20 각도: +32.42° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 113개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=113/25 | 현재 세션 완료=14 | 원본 1분봉=573 (이전=500, 현재=73) | 집계 구간=116 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:10 3/5분 (21:10~21:12)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:13:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:13:14] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=261.0 | futures_institution=-36.0 | spot_foreign=10147.0 | spot_institution=1459.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:13:33] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.61° (기준=±2.53°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:13:42] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:14:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.86° (각도 기준 상승 후보 (+2.51° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 74개 | 데이터 정상
+• 5분봉 EMA20 각도: +32.42° (각도 기준 상승 후보 (+4.50° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 113개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=113/25 | 현재 세션 완료=14 | 원본 1분봉=574 (이전=500, 현재=74) | 집계 구간=116 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:10 4/5분 (21:10~21:13)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:14:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:14:34] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.86° (기준=±2.51°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:14:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:15:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.73° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:15:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.65° (각도 기준 상승 후보 (+2.37° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 75개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.73° (각도 기준 상승 후보 (+2.97° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 114개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=114/25 | 현재 세션 완료=15 | 원본 1분봉=575 (이전=500, 현재=75) | 집계 구간=116 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:15:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:15:35] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.65° (기준=±2.37°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:15:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:16:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.55° (각도 기준 상승 후보 (+2.40° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 76개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.76° (각도 기준 상승 후보 (+2.97° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 114개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=114/25 | 현재 세션 완료=15 | 원본 1분봉=576 (이전=500, 현재=76) | 집계 구간=117 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:15 1/5분 (21:15~21:15)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:16:17] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:16:20] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=236.0 | futures_institution=42.0 | spot_foreign=10077.0 | spot_institution=1474.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:16:33] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:16:36] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.55° (기준=±2.40°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:16:46] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=77 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:16:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:17:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=77 | EMA 입력 합계=577 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:17:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.39° (각도 기준 상승 후보 (+2.39° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 77개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.76° (각도 기준 상승 후보 (+2.97° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 114개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=114/25 | 현재 세션 완료=15 | 원본 1분봉=577 (이전=500, 현재=77) | 집계 구간=117 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:15 2/5분 (21:15~21:16)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:17:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:17:35] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=78 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:17:35] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:78
+[2026-11-27 11:17:38] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.39° (기준=±2.39°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:17:50] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:18:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.65° (각도 기준 상승 후보 (+2.41° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 78개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.76° (각도 기준 상승 후보 (+2.97° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 114개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=114/25 | 현재 세션 완료=15 | 원본 1분봉=578 (이전=500, 현재=78) | 집계 구간=117 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:15 3/5분 (21:15~21:17)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:18:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:18:39] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.65° (기준=±2.41°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:18:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:19:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.26° (각도 기준 상승 후보 (+2.39° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 79개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.76° (각도 기준 상승 후보 (+2.97° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 114개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=114/25 | 현재 세션 완료=15 | 원본 1분봉=579 (이전=500, 현재=79) | 집계 구간=117 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:15 4/5분 (21:15~21:18)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:19:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:19:29] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=262.0 | futures_institution=26.0 | spot_foreign=10285.0 | spot_institution=1603.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:19:41] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.26° (기준=±2.39°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:19:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:20:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.81° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:20:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.67° (각도 기준 상승 후보 (+2.35° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 80개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.81° (각도 기준 상승 후보 (+2.90° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 115개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=115/25 | 현재 세션 완료=16 | 원본 1분봉=580 (이전=500, 현재=80) | 집계 구간=117 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:20:24] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:20:41] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.67° (기준=±2.35°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:20:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:21:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.84° (각도 기준 상승 후보 (+2.36° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 81개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.81° (각도 기준 상승 후보 (+2.90° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 115개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=115/25 | 현재 세션 완료=16 | 원본 1분봉=581 (이전=500, 현재=81) | 집계 구간=118 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:20 1/5분 (21:20~21:20)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:21:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:21:37] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:21:43] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.84° (기준=±2.36°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:21:49] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=82 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:21:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:22:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.91° (각도 기준 상승 후보 (+2.29° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 82개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.81° (각도 기준 상승 후보 (+2.90° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 115개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=115/25 | 현재 세션 완료=16 | 원본 1분봉=582 (이전=500, 현재=82) | 집계 구간=118 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:20 2/5분 (21:20~21:21)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:22:27] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:22:35] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=178.0 | futures_institution=112.0 | spot_foreign=10414.0 | spot_institution=1669.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:22:44] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.91° (기준=±2.29°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:22:59] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:23:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=83 | EMA 입력 합계=583 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:23:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.77° (각도 기준 상승 후보 (+2.28° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 83개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.81° (각도 기준 상승 후보 (+2.90° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 115개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=115/25 | 현재 세션 완료=16 | 원본 1분봉=583 (이전=500, 현재=83) | 집계 구간=118 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:20 3/5분 (21:20~21:22)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:23:10] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=84 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:23:10] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:84
+[2026-11-27 11:23:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:23:45] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.77° (기준=±2.28°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:24:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.81° (각도 기준 상승 후보 (+2.28° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 84개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.81° (각도 기준 상승 후보 (+2.90° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 115개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=115/25 | 현재 세션 완료=16 | 원본 1분봉=584 (이전=500, 현재=84) | 집계 구간=118 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:20 4/5분 (21:20~21:23)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:24:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:24:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:24:47] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.81° (기준=±2.28°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:25:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.85° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:25:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.34° (각도 기준 상승 후보 (+2.33° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 85개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.85° (각도 기준 상승 후보 (+2.82° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 116개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=116/25 | 현재 세션 완료=17 | 원본 1분봉=585 (이전=500, 현재=85) | 집계 구간=118 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:25:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:25:35] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:25:43] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=195.0 | futures_institution=116.0 | spot_foreign=10645.0 | spot_institution=1812.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:25:47] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.34° (기준=±2.33°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:26:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.64° (각도 기준 상승 후보 (+2.38° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 86개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.73° (각도 기준 상승 후보 (+2.82° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 116개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=116/25 | 현재 세션 완료=17 | 원본 1분봉=586 (이전=500, 현재=86) | 집계 구간=119 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:25 1/5분 (21:25~21:25)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:26:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:26:37] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:26:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:26:49] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.64° (기준=±2.38°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:26:53] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=87 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:27:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.12° (각도 기준 상승 후보 (+2.45° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 87개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.73° (각도 기준 상승 후보 (+2.82° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 116개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=116/25 | 현재 세션 완료=17 | 원본 1분봉=587 (이전=500, 현재=87) | 집계 구간=119 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:25 2/5분 (21:25~21:26)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:27:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:27:39] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:27:49] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.12° (기준=±2.45°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:28:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.59° (각도 기준 상승 후보 (+2.47° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 88개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.73° (각도 기준 상승 후보 (+2.82° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 116개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=116/25 | 현재 세션 완료=17 | 원본 1분봉=588 (이전=500, 현재=88) | 집계 구간=119 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:25 3/5분 (21:25~21:27)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:28:11] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:28:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:28:50] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=89 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:28:50] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:89
+[2026-11-27 11:28:50] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.59° (기준=±2.47°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:28:52] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=214.0 | futures_institution=135.0 | spot_foreign=10827.0 | spot_institution=1876.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:29:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=89 | EMA 입력 합계=589 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:29:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.51° (각도 기준 상승 후보 (+2.49° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 89개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.73° (각도 기준 상승 후보 (+2.82° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 116개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=116/25 | 현재 세션 완료=17 | 원본 1분봉=589 (이전=500, 현재=89) | 집계 구간=119 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:25 4/5분 (21:25~21:28)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:29:12] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:29:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:29:51] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.51° (기준=±2.49°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:30:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.59° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:30:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.37° (각도 기준 상승 후보 (+2.48° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 90개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.59° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 117개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=117/25 | 현재 세션 완료=18 | 원본 1분봉=590 (이전=500, 현재=90) | 집계 구간=119 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:30:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:30:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:30:53] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.37° (기준=±2.48°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:31:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.88° (각도 기준 상승 후보 (+2.62° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 91개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.69° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 117개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=117/25 | 현재 세션 완료=18 | 원본 1분봉=591 (이전=500, 현재=91) | 집계 구간=120 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:30 1/5분 (21:30~21:30)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:31:15] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:31:38] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:31:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:31:53] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=228.0 | futures_institution=150.0 | spot_foreign=11012.0 | spot_institution=1929.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:31:56] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.88° (기준=±2.62°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:32:00] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=93 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:32:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.72° (각도 기준 상승 후보 (+2.56° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 92개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.69° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 117개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=117/25 | 현재 세션 완료=18 | 원본 1분봉=592 (이전=500, 현재=92) | 집계 구간=120 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:30 2/5분 (21:30~21:31)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:32:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:32:47] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:32:57] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.72° (기준=±2.56°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:33:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.42° (각도 기준 상승 후보 (+2.55° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 93개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.69° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 117개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=117/25 | 현재 세션 완료=18 | 원본 1분봉=593 (이전=500, 현재=93) | 집계 구간=120 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:30 3/5분 (21:30~21:32)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:33:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:33:49] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:33:57] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.42° (기준=±2.55°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:34:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=94 | EMA 입력 합계=594 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:34:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.94° (각도 기준 상승 후보 (+2.64° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 94개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.69° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 117개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=117/25 | 현재 세션 완료=18 | 원본 1분봉=594 (이전=500, 현재=94) | 집계 구간=120 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:30 4/5분 (21:30~21:33)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:34:21] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:34:25] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=95 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:34:25] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:95
+[2026-11-27 11:34:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:34:57] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.94° (기준=±2.64°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:35:00] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=315.0 | futures_institution=137.0 | spot_foreign=11143.0 | spot_institution=1942.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:35:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.06° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:35:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +7.09° (각도 기준 상승 후보 (+2.64° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 95개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.06° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=595 (이전=500, 현재=95) | 집계 구간=120 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:35:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:35:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:35:58] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+7.09° (기준=±2.64°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:36:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.69° (각도 기준 상승 후보 (+2.65° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 96개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.01° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=596 (이전=500, 현재=96) | 집계 구간=121 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:35 1/5분 (21:35~21:35)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:36:23] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:36:39] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:36:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:37:00] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 11:37:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.35° (기준=±2.66°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:37:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.35° (각도 기준 상승 후보 (+2.66° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 97개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.01° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=597 (이전=500, 현재=97) | 집계 구간=121 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:35 2/5분 (21:35~21:36)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:37:03] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=98 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:37:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:37:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:38:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.44° (기준=±2.61°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:38:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.44° (각도 기준 상승 후보 (+2.61° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 98개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.01° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=598 (이전=500, 현재=98) | 집계 구간=121 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:35 3/5분 (21:35~21:37)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:38:05] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=164.0 | futures_institution=294.0 | spot_foreign=11259.0 | spot_institution=1885.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:38:27] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-27 11:38:27] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-27 11:38:27] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-27 11:38:27] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-27 11:38:27] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-27 11:38:27] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-27 11:38:27] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-27 11:38:27] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-27 11:38:27] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.27.12
+[2026-11-27 11:38:27] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-26 | KST=2026-11-27 11:38
+[2026-11-27 11:38:27] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-27 11:38:28] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-27 11:38:28] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-27 11:38:28] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-27 11:38:29] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 11:38:29] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-27 11:38:30] 📊 [KOR] 잔고 조회 완료: total=44,133원, cash=44,408원, holdings=['114800']
+[2026-11-27 11:38:30] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,133 | KOR_LATE_START
+[2026-11-27 11:38:30] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-27 11:38:29 KST
+[2026-11-27 11:38:30] ✅ [SESSION NOTICE] KOR ACTIVE Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 11:38:30] ✅ [SESSION NOTICE] KOR 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=KOR:2026-11-27:REGULAR
+[2026-11-27 11:38:31] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-27 11:38:29 KST
+[2026-11-27 11:38:31] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 11:38:31] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=DAY key=USA:2026-11-25:DAY
+[2026-11-27 11:38:31] ✅ [STATE] 6초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-25 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-27 11:38:31] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-27 11:38:32] 🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작 | • 감시 모드: 신규진입 + 보유관리 | • KST 세션: 2026-11-27 09:00~15:30 | • USA QUANT는 별도 메인 엔진에서 감시합니다. | • 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다.
+[2026-11-27 11:38:32] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=99 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:38:32] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:99
+[2026-11-27 11:38:34] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=99 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:38:36] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=98 | EMA 입력 합계=598 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:38:36] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.47° (기준=±2.61°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:38:36] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.47° (각도 기준 상승 후보 (+2.61° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 98개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.01° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=598 (이전=500, 현재=98) | 집계 구간=121 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:35 3/5분 (21:35~21:37)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:38:36] 🚀 [USA 미장 시작 방향]
+• 확인 시각: 2026-11-27 11:38:36 KST
+• 세션 설정: 미국 주간거래(DAY) | EMA20 5분봉
+• 최종 방향: 🟢 BULLISH (상승)
+[2026-11-27 11:38:37] 📊 [KOR] 잔고 조회 완료: total=44,144원, cash=44,408원, holdings=['114800']
+[2026-11-27 11:38:37] 🟡 [KOR 11:30 오전 포지션 점검] | • 자동매매: OFF (점검 알림은 자동매매 설정과 무관하게 발송) | • 오전 전략 포지션: 없음 | • 계좌 보유 현황: KODEX 인버스(114800) 11주 (평균 1,421원) | • 판단: 오전 전략 보유 포지션이 없어 오전 포지션 유지/청산 판단 대상 없음 | • 이후 관리: 손절·익절·VWAP 조건 계속 감시, 15:15에는 시스템 관리 중인 잔여 포지션 전체 장마감 청산
+[2026-11-27 11:38:37] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-27 11:38:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:38:39] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:39:00] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:39:00] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:39:00] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-27 11:39:00] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-27 11:39:00] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-27 11:39:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.79° (각도 기준 상승 후보 (+2.49° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 99개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.01° (각도 기준 상승 후보 (+2.78° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 118개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=118/25 | 현재 세션 완료=19 | 원본 1분봉=599 (이전=500, 현재=99) | 집계 구간=121 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:35 4/5분 (21:35~21:38)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:39:03] 🧭 [SOXL DCA WATCH] WATCH | close=USD 32.02 | drawdown=-89.4% | RSI14=33.0 | stage=1 | score=35/100 | PHLX_SOX=🟡 NEUTRAL (+0/12) | MACRO=DATA_WAIT (+0) | bar=20261125
+[2026-11-27 11:39:05] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL
+[2026-11-27 11:39:07] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS
+[2026-11-27 11:39:09] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:39:38] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.79° (기준=±2.49°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:39:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:40:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+30.62° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:40:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +6.25° (각도 기준 상승 후보 (+2.52° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 100개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.62° (각도 기준 상승 후보 (+2.63° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 119개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=119/25 | 현재 세션 완료=20 | 원본 1분봉=600 (이전=500, 현재=100) | 집계 구간=121 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:40:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:40:23] 🔴 [USA 조기 반전 관찰] 단기 하락 감지
+• SOXL 현재가: 36.1300
+• 60초 방향: 🔴 BEARISH (단기 하락) / 변화율: -0.221%
+• 당일 방향: 🟢 BULLISH (당일 상승) +12.84%
+• 전일 종가: 32.0200
+• 완료봉 확정 추세: 🟢 BULLISH (상승 추세)
+• 해석: 🟢 당일 상승 중 🔴 BEARISH 단기 조정 (완료봉 추세 전환은 아직 별도 확인 필요)
+• 감지 시각: 2026-11-27 11:40:23 KST
+• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음
+[2026-11-27 11:40:39] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+6.25° (기준=±2.52°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:40:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:41:03] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +5.59° (각도 기준 상승 후보 (+2.56° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 101개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.64° (각도 기준 상승 후보 (+2.63° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 119개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=119/25 | 현재 세션 완료=20 | 원본 1분봉=601 (이전=500, 현재=101) | 집계 구간=122 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:40 1/5분 (21:40~21:40)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:41:14] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=100.0 | futures_institution=379.0 | spot_foreign=11342.0 | spot_institution=1851.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:41:14] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:41:40] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+5.59° (기준=±2.56°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:41:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:42:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.78° (각도 기준 상승 후보 (+2.61° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 102개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.64° (각도 기준 상승 후보 (+2.63° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 119개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=119/25 | 현재 세션 완료=20 | 원본 1분봉=602 (이전=500, 현재=102) | 집계 구간=122 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:40 2/5분 (21:40~21:41)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:42:18] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:42:42] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.78° (기준=±2.61°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:42:49] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:43:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.05° (각도 기준 상승 후보 (+2.60° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 103개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.64° (각도 기준 상승 후보 (+2.63° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 119개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=119/25 | 현재 세션 완료=20 | 원본 1분봉=603 (이전=500, 현재=103) | 집계 구간=122 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:40 3/5분 (21:40~21:42)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:43:19] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:43:40] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:43:43] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.05° (기준=±2.60°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:43:47] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=104 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:43:51] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:44:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=104 | EMA 입력 합계=604 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:44:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.67° (각도 기준 상승 후보 (+2.56° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 104개 | 데이터 정상
+• 5분봉 EMA20 각도: +30.64° (각도 기준 상승 후보 (+2.63° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 119개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=119/25 | 현재 세션 완료=20 | 원본 1분봉=604 (이전=500, 현재=104) | 집계 구간=122 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:40 4/5분 (21:40~21:43)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:44:12] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=105 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:44:12] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:105
+[2026-11-27 11:44:18] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=128.0 | futures_institution=382.0 | spot_foreign=11421.0 | spot_institution=1828.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:44:23] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:44:45] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.67° (기준=±2.56°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:44:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:45:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+29.65° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 11:45:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+2.12° (기준=±2.46°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:45:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.12° (중립 범위 (±2.46°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 105개 | 데이터 정상
+• 5분봉 EMA20 각도: +29.65° (각도 기준 상승 후보 (+2.61° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 120개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=120/25 | 현재 세션 완료=21 | 원본 1분봉=605 (이전=500, 현재=105) | 집계 구간=122 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:45:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:45:57] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:46:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +1.22° (중립 범위 (±2.54°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 106개 | 데이터 정상
+• 5분봉 EMA20 각도: +29.60° (각도 기준 상승 후보 (+2.61° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 120개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=120/25 | 현재 세션 완료=21 | 원본 1분봉=606 (이전=500, 현재=106) | 집계 구간=123 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:45 1/5분 (21:45~21:45)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:46:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+1.22° (기준=±2.54°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:46:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:47:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +1.16° (중립 범위 (±2.59°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 107개 | 데이터 정상
+• 5분봉 EMA20 각도: +29.60° (각도 기준 상승 후보 (+2.61° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 120개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=120/25 | 현재 세션 완료=21 | 원본 1분봉=607 (이전=500, 현재=107) | 집계 구간=123 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:45 2/5분 (21:45~21:46)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=1/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:47:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:47:05] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+1.16° (기준=±2.59°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:47:28] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=133.0 | futures_institution=370.0 | spot_foreign=11425.0 | spot_institution=1848.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:47:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:48:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.93° (중립 범위 (±2.47°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 108개 | 데이터 정상
+• 5분봉 EMA20 각도: +29.60° (각도 기준 상승 후보 (+2.61° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 120개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=120/25 | 현재 세션 완료=21 | 원본 1분봉=608 (이전=500, 현재=108) | 집계 구간=123 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:45 3/5분 (21:45~21:47)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:48:05] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:48:07] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.93° (기준=±2.47°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:48:36] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:48:41] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:48:52] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=109 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:49:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=109 | EMA 입력 합계=609 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:49:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.99° (중립 범위 (±2.48°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 109개 | 데이터 정상
+• 5분봉 EMA20 각도: +29.60° (각도 기준 상승 후보 (+2.61° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 120개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=120/25 | 현재 세션 완료=21 | 원본 1분봉=609 (이전=500, 현재=109) | 집계 구간=123 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:45 4/5분 (21:45~21:48)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:49:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:49:09] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.99° (기준=±2.48°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:49:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:49:53] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=110 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:49:53] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:110
+[2026-11-27 11:50:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+28.68° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 11:50:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+2.13° (기준=±2.51°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:50:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +2.13° (중립 범위 (±2.51°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 110개 | 데이터 정상
+• 5분봉 EMA20 각도: +28.68° (각도 기준 상승 후보 (+2.62° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 121개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=121/25 | 현재 세션 완료=22 | 원본 1분봉=610 (이전=500, 현재=110) | 집계 구간=123 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:50:09] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:50:31] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=132.0 | futures_institution=360.0 | spot_foreign=11262.0 | spot_institution=1904.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:50:43] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:51:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.04° (기준=±2.53°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:51:04] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.04° (각도 기준 상승 후보 (+2.53° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 111개 | 데이터 정상
+• 5분봉 EMA20 각도: +28.71° (각도 기준 상승 후보 (+2.62° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 121개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=121/25 | 현재 세션 완료=22 | 원본 1분봉=611 (이전=500, 현재=111) | 집계 구간=124 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:50 1/5분 (21:50~21:50)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:51:14] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:51:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:52:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.02° (각도 기준 상승 후보 (+2.57° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 112개 | 데이터 정상
+• 5분봉 EMA20 각도: +28.71° (각도 기준 상승 후보 (+2.62° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 121개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=121/25 | 현재 세션 완료=22 | 원본 1분봉=612 (이전=500, 현재=112) | 집계 구간=124 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:50 2/5분 (21:50~21:51)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:52:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.02° (기준=±2.57°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:52:16] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:52:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:53:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.69° (각도 기준 상승 후보 (+2.65° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 113개 | 데이터 정상
+• 5분봉 EMA20 각도: +28.71° (각도 기준 상승 후보 (+2.62° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 121개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=121/25 | 현재 세션 완료=22 | 원본 1분봉=613 (이전=500, 현재=113) | 집계 구간=124 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:50 3/5분 (21:50~21:52)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: EARLY
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 11:53:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.69° (기준=±2.65°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:53:20] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:53:31] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=103.0 | futures_institution=352.0 | spot_foreign=11426.0 | spot_institution=1980.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:53:42] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:53:50] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:53:54] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=114 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:54:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.65° (각도 기준 상승 후보 (+2.59° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 114개 | 데이터 정상
+• 5분봉 EMA20 각도: +28.71° (각도 기준 상승 후보 (+2.62° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 121개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=121/25 | 현재 세션 완료=22 | 원본 1분봉=614 (이전=500, 현재=114) | 집계 구간=124 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:50 4/5분 (21:50~21:53)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:54:06] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.65° (기준=±2.59°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:54:22] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:54:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:55:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=115 | EMA 입력 합계=615 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 11:55:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+27.41° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (ALIGNED)
+[2026-11-27 11:55:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +4.18° (각도 기준 상승 후보 (+2.53° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 115개 | 데이터 정상
+• 5분봉 EMA20 각도: +27.41° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 122개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=122/25 | 현재 세션 완료=23 | 원본 1분봉=615 (이전=500, 현재=115) | 집계 구간=124 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:55:08] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+4.18° (기준=±2.53°) | EMA 지속성 판정=CONFIRMED | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=확정 방향 일치 + 완료 5분봉 2개 EMA20 위 유지 + Higher Low/BOS 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:55:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:55:29] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=116 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:55:29] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:116
+[2026-11-27 11:55:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:56:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟢 BULLISH | 1분 EMA 각도=+3.30° (기준=±2.54°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:56:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +3.30° (각도 기준 상승 후보 (+2.54° 초과) | 1분 방향=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 116개 | 데이터 정상
+• 5분봉 EMA20 각도: +27.38° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 122개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=122/25 | 현재 세션 완료=23 | 원본 1분봉=616 (이전=500, 현재=116) | 집계 구간=125 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:55 1/5분 (21:55~21:55)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 방향 일치, 신규진입 조건 통과
+• 진입 판정: WAIT
+| 1분 방향=🟢 BULLISH | 5분/1분 정렬=ALIGNED | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:56:25] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:56:39] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=120.0 | futures_institution=338.0 | spot_foreign=11553.0 | spot_institution=1996.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 11:56:55] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:57:00] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+1.72° (기준=±2.52°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:57:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +1.72° (중립 범위 (±2.52°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 117개 | 데이터 정상
+• 5분봉 EMA20 각도: +27.38° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 122개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=122/25 | 현재 세션 완료=23 | 원본 1분봉=617 (이전=500, 현재=117) | 집계 구간=125 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:55 2/5분 (21:55~21:56)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음
+[2026-11-27 11:57:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:57:56] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:58:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.79° (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:58:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.79° (중립 범위 (±2.50°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 118개 | 데이터 정상
+• 5분봉 EMA20 각도: +27.38° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 122개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=122/25 | 현재 세션 완료=23 | 원본 1분봉=618 (이전=500, 현재=118) | 집계 구간=125 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:55 3/5분 (21:55~21:57)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 완료 5분봉 2개가 EMA20 반대편에 있고 지지 구조(HL/LH·BOS)가 없음
+[2026-11-27 11:58:28] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:58:42] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 11:58:59] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=119 | source_timezone=America/New_York | session=DAY
+[2026-11-27 11:59:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: +0.04° (중립 범위 (±2.46°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 119개 | 데이터 정상
+• 5분봉 EMA20 각도: +27.38° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 122개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=122/25 | 현재 세션 완료=23 | 원본 1분봉=619 (이전=500, 현재=119) | 집계 구간=125 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 21:55 4/5분 (21:55~21:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🟢 BULLISH | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 11:59:00] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:59:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=+0.04° (기준=±2.46°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 11:59:31] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 11:59:44] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=124.0 | futures_institution=345.0 | spot_foreign=11731.0 | spot_institution=1994.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 12:00:02] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=120 | EMA 입력 합계=620 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 12:00:02] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+25.06° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 12:00:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.54° (기준=±2.38°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:00:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.54° (중립 범위 (±2.38°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 120개 | 데이터 정상
+• 5분봉 EMA20 각도: +25.06° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 123개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=123/25 | 현재 세션 완료=24 | 원본 1분봉=620 (이전=500, 현재=120) | 집계 구간=125 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 12:00:02] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:00:32] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:01:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.55° (중립 범위 (±2.39°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 121개 | 데이터 정상
+• 5분봉 EMA20 각도: +25.08° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 123개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=123/25 | 현재 세션 완료=24 | 원본 1분봉=621 (이전=500, 현재=121) | 집계 구간=126 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:00 1/5분 (22:00~22:00)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 12:01:03] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=122 | source_timezone=America/New_York | session=DAY
+[2026-11-27 12:01:03] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:122
+[2026-11-27 12:01:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.55° (기준=±2.39°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:01:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:01:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:02:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.51° (기준=±2.39°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:02:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.51° (중립 범위 (±2.39°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 122개 | 데이터 정상
+• 5분봉 EMA20 각도: +25.08° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 123개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=123/25 | 현재 세션 완료=24 | 원본 1분봉=622 (이전=500, 현재=122) | 집계 구간=126 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:00 2/5분 (22:00~22:01)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 12:02:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:02:34] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:02:52] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=105.0 | futures_institution=368.0 | spot_foreign=11847.0 | spot_institution=2008.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 12:03:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.98° (기준=±2.35°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:03:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.98° (중립 범위 (±2.35°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 123개 | 데이터 정상
+• 5분봉 EMA20 각도: +25.08° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 123개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=123/25 | 현재 세션 완료=24 | 원본 1분봉=623 (이전=500, 현재=123) | 집계 구간=126 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:00 3/5분 (22:00~22:02)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | 각도·EMA 위치·HL/LH/BOS 지속성 근거 대기
+[2026-11-27 12:03:06] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:03:36] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:03:43] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 12:04:02] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.40° (기준=±2.33°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:04:02] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.40° (중립 범위 (±2.33°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 124개 | 데이터 정상
+• 5분봉 EMA20 각도: +25.08° (각도 기준 상승 후보 (+2.60° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 123개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=123/25 | 현재 세션 완료=24 | 원본 1분봉=624 (이전=500, 현재=124) | 집계 구간=126 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:00 4/5분 (22:00~22:03)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 12:04:04] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=125 | source_timezone=America/New_York | session=DAY
+[2026-11-27 12:04:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:04:37] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:05:01] 🧭 [SESSION EMA] USA/DAY EMA20 5분 각도=+21.82° | 5분 주추세=🟢 BULLISH | 최종 표시=🟢 BULLISH (🟡 NEUTRAL)
+[2026-11-27 12:05:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.63° (중립 범위 (±2.31°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 125개 | 데이터 정상
+• 5분봉 EMA20 각도: +21.82° (각도 기준 상승 후보 (+2.57° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 124개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=124/25 | 현재 세션 완료=25 | 원본 1분봉=625 (이전=500, 현재=125) | 집계 구간=126 | 미완료=2
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: EARLY
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인
+[2026-11-27 12:05:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.63° (기준=±2.31°) | EMA 지속성 판정=EARLY | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=EMA 각도 2회 연속 개선 + 가격 또는 구조의 초기 지지 확인 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:05:07] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:05:40] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:05:59] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=84.0 | futures_institution=376.0 | spot_foreign=12099.0 | spot_institution=2009.0 | program=None | errors=프로그램:ValueError
+[2026-11-27 12:06:01] 🧩 [USA DAY EMA CONTEXT] SOXL | 이전 DAY 완료 1분봉=500 | 오늘 DAY 1분봉=126 | EMA 입력 합계=626 | 과거 봉은 EMA 워밍업 전용
+[2026-11-27 12:06:01] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.29° (기준=±2.24°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:06:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.29° (중립 범위 (±2.24°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 126개 | 데이터 정상
+• 5분봉 EMA20 각도: +21.85° (각도 기준 상승 후보 (+2.57° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 124개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=124/25 | 현재 세션 완료=25 | 원본 1분봉=626 (이전=500, 현재=126) | 집계 구간=127 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:05 1/5분 (22:05~22:05)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 12:06:10] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:06:41] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=127 | source_timezone=America/New_York | session=DAY
+[2026-11-27 12:06:41] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:127
+[2026-11-27 12:06:41] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:07:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.32° (중립 범위 (±2.19°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 127개 | 데이터 정상
+• 5분봉 EMA20 각도: +21.85° (각도 기준 상승 후보 (+2.57° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 124개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=124/25 | 현재 세션 완료=25 | 원본 1분봉=627 (이전=500, 현재=127) | 집계 구간=127 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:05 2/5분 (22:05~22:06)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 12:07:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.32° (기준=±2.19°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:07:13] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:07:44] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:08:01] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -0.98° (중립 범위 (±2.16°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 128개 | 데이터 정상
+• 5분봉 EMA20 각도: +21.85° (각도 기준 상승 후보 (+2.57° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 124개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=124/25 | 현재 세션 완료=25 | 원본 1분봉=628 (이전=500, 현재=128) | 집계 구간=127 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:05 3/5분 (22:05~22:07)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 12:08:03] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-0.98° (기준=±2.16°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:08:14] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:08:43] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-27 12:08:45] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-27 12:09:00] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-27 12:09:00] 🔍 [QUANT]
+• 세션: 데이마켓
+• 1분봉 EMA20 각도: -1.13° (중립 범위 (±2.20°) → 🟡 NEUTRAL)
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 129개 | 데이터 정상
+• 5분봉 EMA20 각도: +21.85° (각도 기준 상승 후보 (+2.57° 초과) | 5분 확정 추세=🟢 BULLISH)
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 124개 | 최소 필요 25개 | 진행률 100% | 남은 완료봉 0개 | 남은 시간 0분 | 데이터 정상
+• 5분봉 집계: 완료=124/25 | 현재 세션 완료=25 | 원본 1분봉=629 (이전=500, 현재=129) | 집계 구간=127 | 미완료=3
+• 미완료 구간 예시: 11-24 03:35 1/5분 (03:39~03:39), 11-24 03:55 4/5분 (03:55~03:58), 11-26 22:05 4/5분 (22:05~22:08)
+• 최종 방향: 🟢 BULLISH
+• 최종 판정 사유: 5분 기준 추세 🟢 BULLISH 유지 — 1분 EMA 중립, 신규진입 대기
+• 진입 판정: WHIPSAW_RISK
+| 1분 방향=🟡 NEUTRAL | 5분/1분 정렬=🟡 NEUTRAL | 초기후보=🔴 BEARISH | EMA20 정렬=2/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA 각도 후보가 현재 확정 방향과 반대이며 가격/구조 지지가 부족함
+[2026-11-27 12:09:04] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=-1.13° (기준=±2.20°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=SOXL | 사유=각도·EMA 위치·HL/LH/BOS 지속성 근거 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-27 12:09:05] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=144.0 | futures_institution=354.0 | spot_foreign=12425.0 | spot_institution=2055.0 | program=None | errors=프로그램:ValueError
