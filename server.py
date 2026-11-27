@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.03
-# 11.27.03: Log SETTING synchronization only when runtime values actually change; suppress repeated unchanged SOXX ORB setting logs.
+# Version: 11.27.04
+# 11.27.04: Restrict USA FLOW WATCH to the NY regular session only; suppress KIS DAY, PREMARKET, and AFTER flow events.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
 # 11.26.24: Temporarily restrict all KOR/USA automatic orders to regular exchange sessions only.
@@ -550,7 +550,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.03"
+VERSION = "11.27.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6472,7 +6472,7 @@ def fetch_current_price(ticker, mode="KOR"):
 
                         # 11.20.23: Observe existing fresh KIS snapshots only. No extra REST request,
                         # EMA/QUANT mutation, or automatic order is permitted from FLOW alerts.
-                        if ticker_clean in ("SOXL", "SOXS") and tvol is not None:
+                        if ticker_clean in ("SOXL", "SOXS") and tvol is not None and usa_session == "REGULAR":
                             try:
                                 _flow_event = SMART_MONEY_FLOW_DETECTOR.update(
                                     ticker=ticker_clean,
@@ -6522,7 +6522,7 @@ def fetch_current_price(ticker, mode="KOR"):
                                         f"• 틱 기준 매수/매도 비중: {_flow_event['buy_ratio'] * 100:.1f}% / "
                                         f"{_flow_event['sell_ratio'] * 100:.1f}% "
                                         f"(방향 분류 가능 {_flow_event['directional_coverage'] * 100:.1f}%)\n"
-                                        f"• 현재가: USD {_flow_event['price']:.4f} | 세션: DAY\n"
+                                        f"• 현재가: USD {_flow_event['price']:.4f} | 세션: REGULAR (뉴욕 정규장)\n"
                                         f"• 감지 기준: 최근 {SmartMoneyFlowDetector.SHORT_WINDOW_SEC:.0f}초 거래량 ≥{SmartMoneyFlowDetector.MIN_WINDOW_VOLUME:,.0f}주 "
                                         f"& 평소 대비 ≥{SmartMoneyFlowDetector.MIN_RELATIVE_VOLUME:.1f}배\n"
                                         f"  └ 방향 분류 가능 ≥{SmartMoneyFlowDetector.MIN_DIRECTIONAL_COVERAGE * 100:.0f}% | 한쪽 틱 비중 ≥{SmartMoneyFlowDetector.MIN_DIRECTIONAL_RATIO * 100:.0f}%\n"

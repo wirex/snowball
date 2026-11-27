@@ -1,7 +1,7 @@
-"""Observation-only USA DAY-market flow detector.
+"""Observation-only USA regular-session flow detector.
 
-The first production pass uses one lightweight KIS REST SOXL quote sample every
-5 seconds during the USA DAY session. It does not open a separate WebSocket feed.
+The detector consumes one lightweight KIS REST SOXL/SOXS quote sample every
+5 seconds during the USA REGULAR session. It does not open a separate WebSocket feed.
 Trade direction is estimated with the tick rule; this is not exchange-level
 time-and-sales aggressor data or a full Level-2 order-book imbalance feed.
 """
@@ -79,8 +79,8 @@ class SmartMoneyFlowDetector:
         except (TypeError, ValueError, OverflowError):
             return None
 
-        # The user's active USA strategy is the KIS DAY market only.
-        if session_name != "DAY" or symbol not in ("SOXL", "SOXS"):
+        # FLOW WATCH is valid only during the U.S. exchange regular session.
+        if session_name != "REGULAR" or symbol not in ("SOXL", "SOXS"):
             return None
         if not symbol or price_value is None or price_value <= 0 or volume_value is None:
             return None
@@ -88,7 +88,7 @@ class SmartMoneyFlowDetector:
         state = self._states.get(symbol)
         if state is None:
             self._states[symbol] = {
-                "session_key": "DAY",
+                "session_key": "REGULAR",
                 "first_ts": now,
                 "last_ts": now,
                 "last_price": price_value,
@@ -111,7 +111,7 @@ class SmartMoneyFlowDetector:
         if delta_volume < 0:
             # Cumulative volume rolled over (new trading session or feed reset).
             self._states[symbol] = {
-                "session_key": "DAY",
+                "session_key": "REGULAR",
                 "first_ts": now,
                 "last_ts": now,
                 "last_price": price_value,
@@ -265,5 +265,6 @@ class SmartMoneyFlowDetector:
             "confirmation_count": int(state.get("candidate_count", 0) or 0),
             "required_confirmation_count": 2,
             "timestamp": now,
+            "session": session_name,
             "observation_only": True,
         }
