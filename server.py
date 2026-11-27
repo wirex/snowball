@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.23
+# Version: 11.27.24
+# 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
 # 11.27.23: Compare 1m EMA entry alignment with the latched 5m BOS/CHoCH final direction in QUANT diagnostics.
 # 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
 # 11.27.20: Standardize Telegram headers under TRADE, INVEST and MONITOR purpose/category tags.
@@ -562,7 +563,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.23"
+VERSION = "11.27.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11284,9 +11285,23 @@ def _evaluate_5m_swing_bos(
     mode = str(mode or "KOR").upper().strip()
     source_symbol = str(source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
     ema_direction_snapshot = normalize_bos_direction(ema_direction)
+
+    def _bos_day_key(value):
+        digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+        return digits[:8] if len(digits) >= 8 else ""
+
+    _bos_session_date = _bos_day_key(_session_date(mode))
+    if not _bos_session_date:
+        try:
+            _bos_timezone = ZoneInfo("America/New_York" if mode == "USA" else "Asia/Seoul")
+            _bos_session_date = _as_kst_datetime().astimezone(_bos_timezone).strftime("%Y%m%d")
+        except Exception:
+            _bos_session_date = ""
     empty = {
         "status": "WAIT", "direction": "NEUTRAL", "event": "NONE",
         "source_symbol": source_symbol,
+        "session_date": _bos_session_date,
+        "session_1m_rows": 0, "session_5m_bars": 0,
         "swing_high": None, "swing_low": None, "prior_swing_high": None,
         "prior_swing_low": None, "bar_key": "", "reason": "5분봉 데이터 대기",
         "break_level": None, "lower_high": False, "higher_low": False,
@@ -11324,6 +11339,57 @@ def _evaluate_5m_swing_bos(
         saved_state = {"direction": "NEUTRAL", "event_key": "", "source_symbol": source_symbol}
     else:
         saved_state["source_symbol"] = source_symbol
+
+    if _bos_session_date:
+        _saved_bos_session_date = _bos_day_key(saved_state.get("session_date"))
+        _saved_bos_bar_date = _bos_day_key(
+            saved_state.get("bos_last_confirmed_bar_key")
+            or saved_state.get("last_confirmed_bar_key")
+            or saved_state.get("price_action_confirm_bar_key")
+        )
+        _bos_state_date_matches = bool(
+            (
+                _saved_bos_session_date == _bos_session_date
+                if _saved_bos_session_date
+                else _saved_bos_bar_date == _bos_session_date
+            )
+            and (
+                not _saved_bos_bar_date
+                or _saved_bos_bar_date == _bos_session_date
+            )
+        )
+        if not _bos_state_date_matches:
+            saved_state = {
+                "direction": "NEUTRAL",
+                "bos_direction": "NEUTRAL",
+                "event_key": "",
+                "bos_event_key": "",
+                "bos_last_confirmed_bar_key": "",
+                "bos_last_confirmed_bar_close_key": "",
+                "last_confirmed_bar_key": "",
+                "price_action_active": False,
+                "price_action_direction": "NEUTRAL",
+                "price_action_event_key": "",
+                "price_action_bar_key": "",
+                "price_action_confirm_bar_key": "",
+                "source_symbol": source_symbol,
+                "session_date": _bos_session_date,
+            }
+            log_to_file(
+                f"🔄 [BOS SESSION RESET] {mode} | 이전 구조 이벤트를 현재 거래일에서 재사용하지 않음 "
+                f"| 이전 세션={_saved_bos_session_date or _saved_bos_bar_date or 'UNKNOWN'} "
+                f"| 현재 세션={_bos_session_date}"
+            )
+            try:
+                save_engine_state()
+            except Exception as _bos_reset_save_exc:
+                log_to_file(
+                    f"⚠️ [BOS SESSION RESET SAVE] {mode} "
+                    f"{type(_bos_reset_save_exc).__name__}: {_bos_reset_save_exc}"
+                )
+        else:
+            saved_state["session_date"] = _bos_session_date
+
     state_map[mode] = saved_state
 
     # 11.09.08: keep 5m structure and 1m price-shock state independently.
@@ -11545,8 +11611,25 @@ def _evaluate_5m_swing_bos(
             "close": pd.to_numeric(raw[close_col], errors="coerce").to_numpy(),
             "volume": volume_values,
         }).dropna(subset=["_ts", "high", "low", "close"])
+
+        # Historical rows are retained by _calculate_session_ema_direction for EMA warm-up,
+        # but the BOS/CHoCH observer must only see bars from this market's active trading date.
+        if _bos_session_date:
+            work = work.loc[
+                work["_ts"].dt.strftime("%Y%m%d").eq(_bos_session_date)
+            ].copy()
         if work.empty:
-            return _wait_result("유효한 OHLC/시간 데이터 없음 — 마지막 BOS 방향 유지")
+            return _wait_result(
+                f"현재 거래일 완료 1분봉 없음({_bos_session_date or '날짜 확인 대기'}) "
+                "| 이전 날짜 분봉은 EMA 워밍업 전용"
+            )
+        if len(work) < 25:
+            _wait = _wait_result(
+                f"현재 거래일 완료 1분봉 부족({len(work)}/25) "
+                "| 이전 날짜 분봉은 EMA 워밍업 전용"
+            )
+            _wait["session_1m_rows"] = int(len(work))
+            return _wait
 
         one_minute = (
             work.assign(_minute=work["_ts"].dt.floor("min"))
@@ -12018,6 +12101,9 @@ def _evaluate_5m_swing_bos(
             "price_action_relative_volume": None,
             "price_action_confirmation": "",
             "completed_bars": _completed_5m_bars,
+            "session_date": _bos_session_date,
+            "session_1m_rows": int(len(work)),
+            "session_5m_bars": int(len(bars)),
         }
 
         return _apply_price_action_shock(result, price_action_bars)
@@ -24619,6 +24705,20 @@ def data_thread():
                         _prior_final_bos_direction = normalize_bos_direction(
                             _prior_final_state.get("direction")
                         )
+                        _current_direction_session_date = "".join(
+                            ch for ch in str(
+                                quant_result.get("EMA520_SESSION_DATE") or _session_date(mode) or ""
+                            ) if ch.isdigit()
+                        )[:8]
+                        _prior_final_session_date = "".join(
+                            ch for ch in str(_prior_final_state.get("session_date") or "")
+                            if ch.isdigit()
+                        )[:8]
+                        _prior_final_state_same_session = bool(
+                            _current_direction_session_date
+                            and _prior_final_session_date
+                            and _current_direction_session_date == _prior_final_session_date
+                        )
                         _bos_choch_authority_active = bool(
                             _bos_choch_algorithm_enabled
                             and (
@@ -24630,6 +24730,7 @@ def data_thread():
                                 or (
                                     _prior_final_source == "BOS_CHOCH"
                                     and _prior_final_bos_direction in ("BULLISH", "BEARISH")
+                                    and _prior_final_state_same_session
                                 )
                             )
                         )
