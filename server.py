@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.08
-# 11.27.08: Identify KOR/USA explicitly in startup direction and restored-state notices; localize session labels.
+# Version: 11.27.09
+# 11.27.09: Normalize every Telegram title to put [USA]/[KOR] first, split alert labels into a second bracket, and bold the title.
 # 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
@@ -551,7 +551,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.08"
+VERSION = "11.27.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -586,6 +586,7 @@ from telegram_direction_light import (
     infer_telegram_market,
     normalize_telegram_direction,
     prepend_telegram_direction_light,
+    normalize_telegram_market_title,
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
@@ -2690,6 +2691,9 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
                 f"{type(_telegram_direction_light_error).__name__}: "
                 f"{_telegram_direction_light_error}"
             )
+
+    # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
+    telegram_msg = normalize_telegram_market_title(telegram_msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <i>/<code> tags remain intact; EMA5 < EMA10 comparisons
