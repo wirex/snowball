@@ -22,6 +22,14 @@ class TestTelegramHtmlEscaping(unittest.TestCase):
             "<i>주의</i> <code>/auto on</code>",
         )
 
+    def test_preserves_bold_market_title_tags(self):
+        self.assertEqual(
+            escape_telegram_html(
+                "<b>🟢 🔴 [USA] [조기 반전 관찰] 단기 하락 감지</b>"
+            ),
+            "<b>🟢 🔴 [USA] [조기 반전 관찰] 단기 하락 감지</b>",
+        )
+
     def test_preserves_existing_html_entities(self):
         self.assertEqual(
             escape_telegram_html("이미 안전한 &lt; 비교식 &amp;"),
