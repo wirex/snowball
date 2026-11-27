@@ -77,6 +77,14 @@ def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
             if match:
                 return match.group(1).upper()
 
+    # Some legacy trade alerts put the market on its own line immediately
+    # below the title, e.g. "[매매] ..." followed by "USA" and then "DAY".
+    if lines and ("[" in lines[0] or "📌" in lines[0]):
+        for line in lines[1:5]:
+            standalone = re.fullmatch(r"\s*(USA|KOR)\s*", line, re.IGNORECASE)
+            if standalone:
+                return standalone.group(1).upper()
+
     # Many operational alerts put the market after a descriptor, e.g.
     # "[RAPID MOVE GUARD] USA". Use the first line only for this fallback.
     if lines:
