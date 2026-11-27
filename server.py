@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.27.16
+# 11.27.16: Use completed KOR 3-minute candles for HH/HL, BOS, and afternoon VWAP retests; retain 1-minute source VWAP.
 # 11.27.15: Put [USA]/[KOR] at the absolute start of Telegram titles; strip suffix and standalone market labels.
 # 11.27.14: Make /rg an independent persistent USA account-wide price-range sell guard, separate from /auto and /exit.
 # 11.27.13: Prefix USA EMA trade alerts with [USA] before [매매]; preserve existing KOR title format.
