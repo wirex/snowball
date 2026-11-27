@@ -3,7 +3,7 @@
 
 This module contains deterministic strategy calculations only. Broker calls,
 position reconciliation, persistence, and order submission remain in server.py.
-All candle inputs must be completed KST 1-minute bars.
+KIS supplies completed KST 1-minute bars; all structure and entry signals are evaluated on complete 3-minute candles aggregated from them.
 """
 from datetime import datetime, time as dtime, timedelta
 
@@ -175,6 +175,7 @@ def build_1130_position_review_message(
 def default_state(session_date=""):
     return {
         "version": 1, "session_date": str(session_date or ""),
+        "timeframe_strategy": "3m",
         "minute_bars": [], "history_gap": False,
         "morning_used": False, "afternoon_used": False, "position": None,
         "overnight_position": False, "flow_history": [],
@@ -337,7 +338,8 @@ def _confirmed_swing_points(bars, left_bars=2, right_bars=2):
     return highs, lows
 
 
-def _are_consecutive_minute_bars(bars):
+def _are_consecutive_three_minute_bars(bars):
+    """Return true only when adjacent completed 3m candles are exactly three minutes apart."""
     rows = list(bars or [])
     if len(rows) < 2:
         return False
@@ -346,52 +348,60 @@ def _are_consecutive_minute_bars(bars):
         return False
     for row in rows[1:]:
         current = _bar_datetime(row)
-        if current is None or current - previous != timedelta(minutes=1):
+        if current is None or current - previous != timedelta(minutes=3):
             return False
         previous = current
     return True
 
 
-def _aggregate_completed_5m_bars(minute_bars):
-    """Aggregate only exact five-minute buckets containing all five completed 1m bars."""
+def _aggregate_completed_3m_bars(minute_bars):
+    """Aggregate exact 3-minute buckets from all three completed 1m source bars.
+
+    The bar_key records the final minute of the 3m candle, not its opening minute,
+    so the timestamp always identifies the moment at which the signal became usable.
+    """
     grouped = {}
     for bar in minute_bars or []:
         dt = _bar_datetime(bar) if isinstance(bar, dict) else None
         if dt is None:
             continue
-        bucket = dt.replace(minute=(dt.minute // 5) * 5, second=0, microsecond=0)
+        bucket = dt.replace(minute=(dt.minute // 3) * 3, second=0, microsecond=0)
         grouped.setdefault(bucket, []).append((dt, bar))
 
     result = []
     for bucket in sorted(grouped):
         rows = sorted(grouped[bucket], key=lambda item: item[0])
-        expected = [bucket + timedelta(minutes=offset) for offset in range(5)]
+        expected = [bucket + timedelta(minutes=offset) for offset in range(3)]
         if [item[0] for item in rows] != expected:
             continue
-        bars = [item[1] for item in rows]
-        opens = [_number(item.get("open")) for item in bars]
-        highs = [_number(item.get("high")) for item in bars]
-        lows = [_number(item.get("low")) for item in bars]
-        closes = [_number(item.get("close")) for item in bars]
+        source_bars = [item[1] for item in rows]
+        opens = [_number(item.get("open")) for item in source_bars]
+        highs = [_number(item.get("high")) for item in source_bars]
+        lows = [_number(item.get("low")) for item in source_bars]
+        closes = [_number(item.get("close")) for item in source_bars]
         if any(value is None for value in opens + highs + lows + closes):
             continue
         result.append({
-            "bar_key": bucket.strftime("%Y%m%d%H%M"),
+            "bar_key": (bucket + timedelta(minutes=2)).strftime("%Y%m%d%H%M"),
             "open": float(opens[0]),
             "high": float(max(highs)),
             "low": float(min(lows)),
             "close": float(closes[-1]),
-            "volume": float(sum(_number(item.get("volume"), 0.0) or 0.0 for item in bars)),
+            "volume": float(sum(_number(item.get("volume"), 0.0) or 0.0 for item in source_bars)),
         })
     return result
 
 
-def _classify_5m_structure_trend(bars):
-    """Return BULLISH only for confirmed HH+HL and BEARISH only for LH+LL."""
+def _classify_3m_structure_trend(bars):
+    """Return BULLISH only for confirmed HH+HL and BEARISH only for confirmed LH+LL.
+
+    Structure uses the latest 30 completed 3m candles and two completed candles
+    on each side of a swing point; no developing candle can confirm a pivot.
+    """
     rows = list(bars or [])[-30:]
-    if len(rows) < 8:
+    if len(rows) < 10:
         return "NEUTRAL"
-    highs, lows = _confirmed_swing_points(rows, left_bars=1, right_bars=1)
+    highs, lows = _confirmed_swing_points(rows, left_bars=2, right_bars=2)
     if len(highs) < 2 or len(lows) < 2:
         return "NEUTRAL"
     previous_high, latest_high = highs[-2], highs[-1]
@@ -403,14 +413,14 @@ def _classify_5m_structure_trend(bars):
     return "NEUTRAL"
 
 
-def _detect_1m_bos(bars, lookback_bars=30):
-    """Detect a fresh close-through of a confirmed 1m swing level in the latest completed bar."""
+def _detect_3m_bos(bars, lookback_bars=30):
+    """Detect a close-through of the latest confirmed 3m swing level on a completed 3m bar."""
     rows = list(bars or [])[-max(10, int(lookback_bars)):]
     result = {
         "ready": False, "event": False, "direction": "NEUTRAL",
         "bar_key": "", "pivot_bar_key": "", "level": None,
     }
-    if len(rows) < 10 or not _are_consecutive_minute_bars(rows):
+    if len(rows) < 10 or not _are_consecutive_three_minute_bars(rows):
         return result
     highs, lows = _confirmed_swing_points(rows, left_bars=2, right_bars=2)
     if not highs or not lows:
@@ -465,9 +475,10 @@ def market_snapshot(state, now):
         and age_sec is not None and age_sec <= 150.0
         and not bool(state.get("history_gap", False))
     )
-    five_minute_bars = _aggregate_completed_5m_bars(regular_bars)
-    five_minute_trend = _classify_5m_structure_trend(five_minute_bars)
-    one_minute_bos = _detect_1m_bos(regular_bars, lookback_bars=30)
+    three_minute_bars = _aggregate_completed_3m_bars(regular_bars)
+    three_minute_trend = _classify_3m_structure_trend(three_minute_bars)
+    three_minute_bos = _detect_3m_bos(three_minute_bars, lookback_bars=30)
+    last_three_minute = three_minute_bars[-1] if three_minute_bars else None
     return {
         "ready": ready, "history_gap": bool(state.get("history_gap", False)),
         "bars": regular_bars, "opening_bars": opening_bars,
@@ -481,11 +492,13 @@ def market_snapshot(state, now):
         "last_bar_key": str(last.get("bar_key") or "") if last else "",
         "last_bar_age_sec": age_sec, "bar_count": len(regular_bars),
         "opening_bar_count": len(opening_bars),
-        "five_minute_bars": five_minute_bars,
-        "five_minute_trend_direction": five_minute_trend,
-        "five_minute_trend_ready": five_minute_trend in ("BULLISH", "BEARISH"),
-        "one_minute_bos": one_minute_bos,
-        "one_minute_bos_direction": one_minute_bos["direction"],
+        "three_minute_bars": three_minute_bars,
+        "last_three_minute_bar": last_three_minute,
+        "last_three_minute_bar_key": str(last_three_minute.get("bar_key") or "") if last_three_minute else "",
+        "three_minute_trend_direction": three_minute_trend,
+        "three_minute_trend_ready": three_minute_trend in ("BULLISH", "BEARISH"),
+        "three_minute_bos": three_minute_bos,
+        "three_minute_bos_direction": three_minute_bos["direction"],
     }
 
 
@@ -512,7 +525,7 @@ def flow_confirms_morning_long(flow, now_ts, max_age_sec=420.0):
 
 def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
                            min_daily_range_pct=0.60, flow_max_age_sec=420.0):
-    """Trade only after the first-hour observation: 5m structure filter + fresh 1m BOS."""
+    """Trade after the first-hour observation using completed 3m HH+HL and 3m BOS."""
     now_naive = _kst_naive(now)
     # 09:00–10:00 is observation-only. First actionable morning entry is 10:00.
     if not (dtime(10, 0) <= now_naive.time() < dtime(11, 0)):
@@ -525,10 +538,10 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     if not flow_confirms_morning_long(flow, now.timestamp(), flow_max_age_sec):
         return None
 
-    # The 5m HH+HL structure is the trend filter; 1m BOS is the actual entry trigger.
-    if str(market.get("five_minute_trend_direction") or "").upper() != "BULLISH":
+    # Structure and breakout trigger now use the same completed 3m timeframe.
+    if str(market.get("three_minute_trend_direction") or "").upper() != "BULLISH":
         return None
-    bos = market.get("one_minute_bos") or {}
+    bos = market.get("three_minute_bos") or {}
     if not (
         isinstance(bos, dict)
         and bool(bos.get("ready"))
@@ -537,18 +550,22 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     ):
         return None
 
-    key = str(bos.get("bar_key") or market.get("last_bar_key") or "")
+    key = str(bos.get("bar_key") or market.get("last_three_minute_bar_key") or "")
     try:
         bos_bar_time = datetime.strptime(key, "%Y%m%d%H%M").time()
     except (TypeError, ValueError):
         return None
-    # A BOS completed at 09:59 is still part of the observation hour.
+    # bar_key is the 3m candle closing minute; the 09:57-09:59 candle
+    # remains in the observation hour and cannot trigger a morning entry.
     if bos_bar_time < dtime(10, 0):
         return None
 
-    last = market.get("last")
+    last_three_minute = market.get("last_three_minute_bar")
     vwap = _number(market.get("vwap"))
-    close = _number(last.get("close")) if isinstance(last, dict) else None
+    close = (
+        _number(last_three_minute.get("close"))
+        if isinstance(last_three_minute, dict) else None
+    )
     if close is None or vwap is None or vwap <= 0 or close <= vwap:
         return None
     if not key or key == str(state.get("last_signal_key") or ""):
@@ -557,8 +574,8 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
         "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
         "direction": "BULLISH", "bar_key": key,
         "reason": (
-            "첫 1시간 추세 관찰 완료 + 5분봉 HH/HL 상승구조 확인 + "
-            f"1분봉 신규 Bullish BOS({float(bos.get('level')):,.2f}) + "
+            "첫 1시간 추세 관찰 완료 + 3분봉 HH/HL 상승구조 확인 + "
+            f"3분봉 신규 Bullish BOS({float(bos.get('level')):,.2f}) + "
             f"VWAP 상단 + 외국인 선물 및 현물/프로그램 수급 확인 "
             f"| 5일 평균 일중범위={avg_range:.2f}%"
         ),
@@ -566,12 +583,21 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
 
 
 def _update_afternoon_retest_state(state, market, tolerance_pct=0.08):
-    bars = market.get("bars") or []
-    if len(bars) < 3:
+    if state.get("timeframe_strategy") != "3m":
+        # Remove old 1m markers so they are not mixed with 3m retest events.
+        state["afternoon_breakdown_key"] = ""
+        state["afternoon_retest_key"] = ""
+        state["afternoon_retest_failed_key"] = ""
+        state["afternoon_last_processed_key"] = ""
+        state["timeframe_strategy"] = "3m"
+
+    three_minute_bars = market.get("three_minute_bars") or []
+    minute_bars = market.get("bars") or []
+    if len(three_minute_bars) < 3 or not minute_bars:
         return
     tolerance = max(0.0, float(tolerance_pct)) / 100.0
     last_processed = str(state.get("afternoon_last_processed_key") or "")
-    for index, bar in enumerate(bars):
+    for index, bar in enumerate(three_minute_bars):
         key = str(bar.get("bar_key") or "")
         if not key or key <= last_processed:
             continue
@@ -579,12 +605,24 @@ def _update_afternoon_retest_state(state, market, tolerance_pct=0.08):
         if dt is None or not (dtime(11, 0) <= dt.time() < dtime(14, 40)):
             state["afternoon_last_processed_key"] = key
             continue
-        previous = bars[index - 1] if index > 0 else None
+        previous = three_minute_bars[index - 1] if index > 0 else None
         if not isinstance(previous, dict):
             state["afternoon_last_processed_key"] = key
             continue
-        vwap = _vwap_for_bars(bars[:index + 1])
-        prev_vwap = _vwap_for_bars(bars[:index]) if index > 0 else None
+
+        # Use 3m OHLC for the retest trigger and 1m source bars for accurate
+        # cumulative session VWAP at each completed 3m candle close.
+        bars_to_now = [
+            item for item in minute_bars
+            if str(item.get("bar_key") or "") <= key
+        ]
+        previous_key = str(previous.get("bar_key") or "")
+        bars_to_previous = [
+            item for item in minute_bars
+            if str(item.get("bar_key") or "") <= previous_key
+        ]
+        vwap = _vwap_for_bars(bars_to_now)
+        prev_vwap = _vwap_for_bars(bars_to_previous)
         close = _number(bar.get("close"))
         prev_close = _number(previous.get("close"))
         high = _number(bar.get("high"))
