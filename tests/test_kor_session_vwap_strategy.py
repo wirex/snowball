@@ -91,10 +91,9 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertAlmostEqual(snapshot["opening_range_high"], 100.5)
         self.assertAlmostEqual(snapshot["opening_range_low"], 99.5)
 
-    def test_morning_long_requires_breakout_vwap_and_fresh_foreign_flow(self):
-        now = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
-        state = update_minute_bars(default_state(TRADE_DATE), make_morning_rows(), now)
-        snapshot = market_snapshot(state, now)
+    def test_morning_entry_waits_first_hour_and_requires_1m_bos_with_5m_trend(self):
+        now = datetime(2026, 11, 26, 10, 5, tzinfo=KST)
+        state = default_state(TRADE_DATE)
         flow = {
             "timestamp": now.timestamp(),
             "futures_ok": True,
@@ -104,17 +103,49 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "program_ok": False,
             "program_net_buy_amt": None,
         }
-        signal = evaluate_morning_entry(state, snapshot, flow, now, 1.2)
+        market = {
+            "ready": True,
+            "vwap": 104.0,
+            "last": {"close": 106.0},
+            "last_bar_key": "202611261005",
+            "five_minute_trend_direction": "BULLISH",
+            "one_minute_bos": {
+                "ready": True, "event": True, "direction": "BULLISH",
+                "bar_key": "202611261005", "level": 105.0,
+            },
+        }
+
+        # The whole first hour is observation-only, even when the setup is ready.
+        before_open = datetime(2026, 11, 26, 9, 59, tzinfo=KST)
+        self.assertIsNone(
+            evaluate_morning_entry(state, market, flow, before_open, 1.2)
+        )
+
+        signal = evaluate_morning_entry(state, market, flow, now, 1.2)
         self.assertIsNotNone(signal)
         self.assertEqual(signal["ticker"], KOR_200)
         self.assertEqual(signal["phase"], "MORNING_LONG")
+        self.assertIn("1분봉 신규 Bullish BOS", signal["reason"])
+        self.assertIn("5분봉 HH/HL", signal["reason"])
+
+        neutral_market = dict(market, five_minute_trend_direction="NEUTRAL")
+        self.assertIsNone(
+            evaluate_morning_entry(state, neutral_market, flow, now, 1.2)
+        )
+        no_bos_market = dict(
+            market,
+            one_minute_bos=dict(market["one_minute_bos"], event=False),
+        )
+        self.assertIsNone(
+            evaluate_morning_entry(state, no_bos_market, flow, now, 1.2)
+        )
 
         stale_flow = dict(flow, timestamp=now.timestamp() - 900)
         self.assertIsNone(
-            evaluate_morning_entry(state, snapshot, stale_flow, now, 1.2)
+            evaluate_morning_entry(state, market, stale_flow, now, 1.2)
         )
         self.assertIsNone(
-            evaluate_morning_entry(state, snapshot, flow, now, 0.45)
+            evaluate_morning_entry(state, market, flow, now, 0.45)
         )
 
     def test_afternoon_inverse_requires_vwap_retest_failure(self):
@@ -133,7 +164,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "entry_price": 100.0,
             "phase": "MORNING_LONG",
         }
-        morning_review = datetime(2026, 11, 26, 11, 31, tzinfo=KST)
+        morning_review = datetime(2026, 11, 26, 11, 15, tzinfo=KST)
 
         # At 11:30, a profitable position above VWAP remains open.
         market = {"vwap": 99.0, "last_close": 101.0, "ready": True}
@@ -187,8 +218,8 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertFalse(stale["down_stable"])
 
     def test_1130_review_schedule_is_once_daily_and_independent_of_auto(self):
-        before = datetime(2026, 11, 26, 11, 29, 59, tzinfo=KST)
-        due = datetime(2026, 11, 26, 11, 30, tzinfo=KST)
+        before = datetime(2026, 11, 26, 11, 14, 59, tzinfo=KST)
+        due = datetime(2026, 11, 26, 11, 15, tzinfo=KST)
         self.assertFalse(should_send_1130_position_review(before, ""))
         self.assertTrue(should_send_1130_position_review(due, ""))
         self.assertFalse(should_send_1130_position_review(due, "2026-11-26"))
@@ -210,7 +241,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             holdings={},
             auto_enabled=False,
         )
-        self.assertIn("[KOR 11:30 오전 포지션 점검]", message)
+        self.assertIn("[KOR 11:15 오전 포지션 점검]", message)
         self.assertIn("자동매매: OFF", message)
         self.assertIn("자동매매 설정과 무관하게 발송", message)
         self.assertIn("오전 전략 포지션: 없음", message)
