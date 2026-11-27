@@ -212,6 +212,26 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertIn("3분봉 신규 Bullish BOS", signal["reason"])
         self.assertIn("3분봉 HH/HL", signal["reason"])
 
+        # Once the prior position is closed, a distinct later 3m BOS may
+        # start another morning cycle even when the legacy one-shot flag is set.
+        repeat_state = default_state(TRADE_DATE)
+        repeat_state["morning_used"] = True
+        repeat_state["last_signal_key"] = signal["bar_key"]
+        repeat_key = "202611261005"
+        repeat_market = dict(
+            market,
+            last_three_minute_bar_key=repeat_key,
+            last_three_minute_bar={"bar_key": repeat_key, "close": 106.2},
+            three_minute_bos=dict(
+                market["three_minute_bos"], bar_key=repeat_key
+            ),
+        )
+        repeated = evaluate_morning_entry(
+            repeat_state, repeat_market, flow, now, 1.2
+        )
+        self.assertIsNotNone(repeated)
+        self.assertEqual(repeated["bar_key"], repeat_key)
+
         neutral_market = dict(market, three_minute_trend_direction="NEUTRAL")
         self.assertIsNone(
             evaluate_morning_entry(state, neutral_market, flow, now, 1.2)
