@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.19
+# Version: 11.27.20
+# 11.27.20: Standardize Telegram headers under TRADE, INVEST and MONITOR purpose/category tags.
 # 11.27.19: Record market-first [매매] decision headers in TRADING regardless of observation mode.
 # 11.27.18: Preserve dual monitoring on sheet sync, remove orphan restore state, and log KOR completed-3m entry gates.
 # 11.27.17: Allow repeated KOR 3m and USA SOXX ORB trade cycles after each prior position is closed.
@@ -559,7 +560,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.19"
+VERSION = "11.27.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -595,6 +596,7 @@ from telegram_direction_light import (
     normalize_telegram_direction,
     prepend_telegram_direction_light,
     normalize_telegram_market_title,
+    normalize_telegram_category_title,
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
@@ -2709,6 +2711,8 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
 
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
     telegram_msg = normalize_telegram_market_title(telegram_msg)
+    # 11.27.20: Add a consistent top-level purpose and six-category label after market normalization.
+    telegram_msg = normalize_telegram_category_title(telegram_msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <b>/<i>/<code> tags remain intact; EMA5 < EMA10 comparisons
