@@ -1853,6 +1853,30 @@ class TestBosChoChPriorityLatch(unittest.TestCase):
             direction_event_source="SESSION_EMA",
         )
 
+    def test_previous_market_date_bos_event_cannot_override_today_direction(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261127",
+            initial_direction="BEARISH",
+            ema_direction="BEARISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611270915",
+            bos_direction="BULLISH",
+            bos_event_type="BOS",
+            bos_new_event=True,
+            bos_event_key="USA:202611251840:202611251825:202611251855",
+            bos_bar_key="202611251855",
+            source_timezone="America/New_York",
+            allow_structural_direction=True,
+        )
+        self.assertEqual(state["direction"], "BEARISH")
+        self.assertEqual(state["direction_source"], "EMA_BASELINE")
+        self.assertFalse(state["bos_event_applied"])
+        self.assertTrue(state["stale_bos_event_ignored"])
+        self.assertEqual(
+            state["stale_bos_event_session_date"], "20261127"
+        )
+
     def test_bullish_bos_overrides_a_later_bearish_ema_event(self):
         state = self._step(
             {}, ema_direction="BEARISH", ema_changed=True,
