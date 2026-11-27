@@ -30,6 +30,125 @@ def _kst_naive(now):
     return now.replace(tzinfo=None) if now.tzinfo else now
 
 
+def should_send_1130_position_review(now, reviewed_date="", session_date=None):
+    """Send the KOR 11:30 review once per trading date, independent of AUTO."""
+    current = _kst_naive(now)
+    target_date = str(session_date or current.strftime("%Y-%m-%d"))
+    return (
+        current.time() >= dtime(11, 30)
+        and str(reviewed_date or "") != target_date
+    )
+
+
+def build_1130_position_review_message(
+    position,
+    market,
+    live_price=None,
+    holdings=None,
+    auto_enabled=False,
+    exit_reason="",
+):
+    """Build a daily KOR 11:30 position report, including the no-position case."""
+    lines = [
+        "🟡 [KOR 11:30 오전 포지션 점검]",
+        f"• 자동매매: {'ON' if auto_enabled else 'OFF'} "
+        "(점검 알림은 자동매매 설정과 무관하게 발송)",
+    ]
+    managed = position if isinstance(position, dict) else None
+    phase = str((managed or {}).get("phase") or "")
+    is_morning_position = bool(managed and phase == "MORNING_LONG")
+
+    if is_morning_position:
+        ticker = str(managed.get("ticker") or "")
+        ticker_name = {
+            KOR_200: "KODEX 200(069500)",
+            KOR_INVERSE: "KODEX 인버스(114800)",
+        }.get(ticker, ticker or "종목 미확인")
+        qty = _number(managed.get("qty"), 0.0) or 0.0
+        entry_price = _number(managed.get("entry_price"), 0.0) or 0.0
+        current_price = _number(live_price, 0.0) or 0.0
+        lines.append(f"• 오전 보유 포지션: {ticker_name} {qty:,.0f}주")
+        if entry_price > 0:
+            lines.append(f"• 평균 매입가: {entry_price:,.0f}원")
+        if current_price > 0:
+            return_pct = (current_price / max(0.0001, entry_price) - 1.0) * 100.0
+            lines.append(f"• 현재가: {current_price:,.0f}원")
+            lines.append(f"• 평가 수익률: {return_pct:+.3f}%")
+            reason = str(exit_reason or "").strip().upper()
+            if reason:
+                reason_label = {
+                    "HARD_STOP": "손절",
+                    "TAKE_PROFIT": "익절",
+                    "VWAP_LOSS": "VWAP 이탈",
+                    "VWAP_RECLAIM": "VWAP 회복",
+                    "EOD_15_15": "장마감",
+                }.get(reason, reason)
+                if auto_enabled:
+                    lines.append(
+                        f"• 판단: {reason_label} 조건 발생 — 청산 주문 처리/체결 확인"
+                    )
+                else:
+                    lines.append(
+                        f"• 판단: {reason_label} 청산 신호 발생 — AUTO OFF, 실제 매도 주문 미실행"
+                    )
+            else:
+                lines.append(
+                    "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유"
+                )
+        else:
+            lines.append("• 현재가: 조회 실패")
+            lines.append("• 판단: 현재가 확인 불가 — 평가 및 추가 청산 판단 보류")
+        snapshot = market if isinstance(market, dict) else {}
+        vwap = _number(snapshot.get("vwap"), None)
+        last_close = _number(snapshot.get("last_close"), None)
+        if bool(snapshot.get("ready")) and vwap is not None and last_close is not None:
+            relation = "VWAP 상단" if last_close >= vwap else "VWAP 하단"
+            lines.append(f"• 시장 확인: KODEX 200 {relation} 유지")
+        else:
+            lines.append("• 시장 확인: VWAP/완료봉 자료 미확인")
+    else:
+        lines.append("• 오전 전략 포지션: 없음")
+        if managed:
+            ticker = str(managed.get("ticker") or "")
+            ticker_name = {
+                KOR_200: "KODEX 200(069500)",
+                KOR_INVERSE: "KODEX 인버스(114800)",
+            }.get(ticker, ticker or "종목 미확인")
+            qty = _number(managed.get("qty"), 0.0) or 0.0
+            lines.append(
+                f"• 현재 시스템 관리 포지션: {ticker_name} {qty:,.0f}주 "
+                f"({phase or '상태 미확인'})"
+            )
+
+        if holdings is None:
+            lines.append("• 계좌 보유 현황: 잔고 조회 실패 — 보유수량 미확인")
+        else:
+            holding_items = []
+            for code, name in (
+                (KOR_200, "KODEX 200(069500)"),
+                (KOR_INVERSE, "KODEX 인버스(114800)"),
+            ):
+                info = holdings.get(code) or {}
+                qty = _number(info.get("qty"), 0.0) or 0.0
+                if qty <= 0:
+                    continue
+                avg_price = _number(info.get("avg_price"), 0.0) or 0.0
+                item = f"{name} {qty:,.0f}주"
+                if avg_price > 0:
+                    item += f" (평균 {avg_price:,.0f}원)"
+                holding_items.append(item)
+            lines.append(
+                "• 계좌 보유 현황: " + (" / ".join(holding_items) if holding_items else "KODEX 200·인버스 보유 없음")
+            )
+        lines.append("• 판단: 오전 전략 보유 포지션이 없어 오전 포지션 유지/청산 판단 대상 없음")
+
+    lines.append(
+        "• 이후 관리: 손절·익절·VWAP 조건 계속 감시, "
+        "15:15에는 시스템 관리 중인 잔여 포지션 전체 장마감 청산"
+    )
+    return "\n".join(lines)
+
+
 def default_state(session_date=""):
     return {
         "version": 1, "session_date": str(session_date or ""),
