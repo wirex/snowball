@@ -87,6 +87,39 @@ def make_history(include_trigger=True, omit_opening_minute=False):
     return pd.DataFrame(rows)
 
 
+def inject_orb_cycle(frame, start_minute):
+    """Create one complete SOXX breakout -> retest -> continuation cycle."""
+    for offset in range(15):
+        minute_index = int(start_minute) + offset
+        stamp = datetime(2026, 11, 26, 9, 30, tzinfo=NY) + timedelta(minutes=minute_index)
+        key = stamp.strftime("%Y%m%d%H%M")
+        matches = frame.index[frame["minute_key"].astype(str).eq(key)]
+        if len(matches) != 1:
+            raise AssertionError(f"Expected one source minute for {key}")
+        row_index = matches[0]
+        stage = offset // 5
+        within = offset % 5
+        if stage == 0:
+            base = 104.35 + within * 0.002
+            volume = 1800.0
+            low = base - 0.015
+        elif stage == 1:
+            base = 104.04 + within * 0.001
+            volume = 1000.0
+            # Pull back to the original range boundary but close above it.
+            low = 104.01
+        else:
+            base = 104.35 + within * 0.01
+            volume = 1600.0
+            low = base - 0.015
+        frame.loc[row_index, "stck_oprc"] = base - 0.003
+        frame.loc[row_index, "stck_hgpr"] = base + 0.015
+        frame.loc[row_index, "stck_lwpr"] = low
+        frame.loc[row_index, "stck_prpr"] = base
+        frame.loc[row_index, "volume"] = volume
+    return frame
+
+
 class TestUSASOXXOpeningRange(unittest.TestCase):
     def test_waits_for_all_thirty_opening_range_minutes(self):
         frame = make_history(omit_opening_minute=True)
@@ -379,13 +412,43 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         )
         self.assertEqual(stopped["action"], "EXIT_STOP")
 
-    def test_morning_entry_is_not_replayed_after_new_york_1130(self):
+    def test_fresh_afternoon_entry_and_reentry_are_allowed_after_1130(self):
+        frame = make_history(include_trigger=False)
+        inject_orb_cycle(frame, 120)  # 11:30–11:44 ET
+
+        first = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 11, 50, tzinfo=NY),
+            state=default_state(),
+        )
+        self.assertEqual(first["action"], "ENTRY_1")
+        self.assertEqual(first["direction"], "BULLISH")
+
+        # Simulate a fully closed first position. The next distinct 5m
+        # breakout/retest/continuation is allowed to start a new cycle.
+        state = first["state"]
+        state["active_trade"] = None
+        inject_orb_cycle(frame, 150)  # 12:00–12:14 ET
+
+        second = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 12, 20, tzinfo=NY),
+            state=state,
+        )
+        self.assertEqual(second["action"], "ENTRY_1")
+        self.assertNotEqual(
+            second["event_key"], first["event_key"],
+        )
+
+    def test_morning_entry_is_not_replayed_after_new_york_1130_without_a_new_setup(self):
         frame = make_history()
         result = evaluate(
             frame,
             now=datetime(2026, 11, 26, 11, 35, tzinfo=NY),
             state=default_state(),
         )
+        # The old 10:00 setup is not replayed. Only a fresh post-11:30
+        # breakout/retest/continuation sequence can create an afternoon entry.
         self.assertNotEqual(result["action"], "ENTRY_1")
 
     def test_afternoon_add_requires_latest_completed_bar_after_new_york_1130(self):
