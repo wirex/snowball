@@ -77,7 +77,10 @@ def make_afternoon_rows():
     ))
     for minute in range(3, 35):
         dt = datetime(2026, 11, 26, 11, minute, tzinfo=KST)
-        if 6 <= minute < 9:
+        if 3 <= minute < 6:
+            # The completed 11:03-11:05 candle retests VWAP from below.
+            rows.append(make_row(dt, 99.0, 103.0, 98.0, volume=100))
+        elif 6 <= minute < 9:
             rows.append(make_row(dt, 98.7, 99.1, 98.4, volume=100))
         else:
             rows.append(make_row(dt, 99.0, 100.0, 98.0, volume=100))
