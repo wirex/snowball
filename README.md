@@ -323,7 +323,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.26.24 — verified in server.py as VERSION = "11.26.24".
+11.27.13 — verified in server.py as VERSION = "11.27.13".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
