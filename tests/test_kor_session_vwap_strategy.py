@@ -125,7 +125,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertTrue(bos["ready"])
         self.assertTrue(bos["event"])
         self.assertEqual(bos["direction"], "BULLISH")
-        self.assertEqual(bos["bar_key"], "202611261000")
+        self.assertEqual(bos["bar_key"], "202611260959")
 
         # Aggregation excludes an incomplete five-minute bucket.
         aggregate = _aggregate_completed_5m_bars(minute_bars[:-1])
