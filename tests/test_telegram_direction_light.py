@@ -19,16 +19,15 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "<b>[USA] [TRADE] [당일매매] 🔴 🔴 📌 [매매] — 🔴 [BEARISH]</b>",
         )
 
-    def test_invest_category_adds_usa_header_to_daily_split_radar(self):
+    def test_invest_category_removes_redundant_traffic_light_banner(self):
         message = (
-            "🟢🟢🟢🟢\n"
+            ("🔴 " * 20).strip() + "\n"
             "🚀 SNOWBALL\n"
             "💎 DAILY SPLIT RADAR\n"
             "🧭 [SOXL 분할매수 감시] BUY1_READY"
         )
         expected = (
             "<b>[USA] [INVEST] [장기 분할매수 감시]</b>\n"
-            "🟢🟢🟢🟢\n"
             "🚀 SNOWBALL\n"
             "💎 DAILY SPLIT RADAR\n"
             "🧭 [SOXL 분할매수 감시] BUY1_READY"
