@@ -28,39 +28,35 @@ Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the def
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
-## Dedicated KOR 1-minute BOS / 5-minute structure strategy
+## Dedicated KOR 3-minute BOS / structure strategy
 
 When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
 
 - KODEX 200 (069500) for the morning long setup.
 - KODEX Inverse (114800) for the afternoon bearish setup.
 
+### Signal timeframe and candle construction
+
+- KIS minute bars remain the raw broker feed, but all KOR structure, BOS and afternoon retest triggers use completed 3-minute candles.
+- A 3-minute candle is accepted only when all three constituent completed 1-minute candles are present. A partial bucket or a bucket containing a missing source minute is discarded.
+- The 3-minute candle timestamp records its closing minute (for example, the 09:57–09:59 candle is stamped 09:59). The forming 3-minute candle is never used.
+- Structure classification checks the latest 30 completed 3-minute candles. Swing highs/lows require two completed candles on the left and two on the right; HH+HL is BULLISH, LH+LL is BEARISH, otherwise NEUTRAL.
+- BOS is confirmed only when a completed 3-minute close crosses the latest confirmed swing high/low. That pivot also requires two completed 3-minute candles on either side. No 1-minute BOS or 5-minute structure filter remains in KOR entry decisions.
+- Session VWAP continues to use the underlying 1-minute source data for accuracy. Morning VWAP comparison is aligned to the close time of the latest completed 3-minute signal candle.
+
 ### Session plan (KST)
 
-- **09:00–10:00 — First-hour observation:** Continuously collect completed KODEX 200 one-minute bars and build completed five-minute structure. No morning or afternoon entry is allowed during this first hour; the engine only observes and classifies the trend.
-- **09:00–09:10 — Opening-range reference:** Keep recording the 09:00–09:09 OR high/low for diagnostics and the investor/FX report. It is no longer the morning entry trigger.
-- **10:00–11:00 — Morning long:** Buy KODEX 200 only when the completed five-minute structure confirms HH+HL (BULLISH), a fresh completed one-minute BOS closes above its latest confirmed swing high (two bars left / two bars right to confirm the swing), price is above session VWAP, fresh investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily range is at least 0.60%. A NEUTRAL or BEARISH five-minute structure blocks the long entry.
+- **09:00–10:00 — First-hour observation:** Collect completed 1-minute source data and aggregate completed 3-minute candles. No entry is allowed during this first hour.
+- **09:00–09:10 — Opening-range reference:** Keep recording the 09:00–09:09 OR high/low for diagnostics and the investor/FX report. It is not the morning entry trigger.
+- **10:00–11:00 — Morning long:** Buy KODEX 200 only when the 3-minute structure is BULLISH (HH+HL), a fresh completed 3-minute Bullish BOS closes above the latest confirmed swing high, the signal-candle close is above its corresponding session VWAP, fresh investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily range is at least 0.60%. NEUTRAL or BEARISH structure blocks the long entry.
 - **10:30 — Investor / FX report:** Send one Telegram recommendation: KODEX 200, KODEX Inverse, or WAIT. It compares the current KOSPI200 futures investor snapshot with the last pre-10:30 sample, shows foreign / institution / individual futures and KOSPI spot net flow, optional explicit total program flow, USD/KRW 15-minute direction and five-minute stability, and the KODEX 200 VWAP / opening-range state. This report is advisory only; it never places an order. Missing, stale, or incomplete comparison data forces WAIT.
 - **11:15 — Morning position review:** Check the morning KODEX 200 position. Sell only when an existing stop-loss, take-profit, or VWAP-loss condition is met; otherwise keep holding. All remaining strategy-owned positions are still liquidated at 15:15.
-- **11:30–14:40 — Afternoon inverse:** Buy KODEX Inverse only after KODEX 200 has crossed below VWAP, returned to test VWAP from below, and then produced a subsequent completed one-minute close back below VWAP and below the prior close. A VWAP reclaim invalidates the setup.
-- **15:15 — Flat by close:** Strategy-owned positions receive a full exit instruction. If the order is still unfilled or KIS prices are unavailable, SnowBall keeps the position tracked and reports the issue; it does not pretend the position was closed.
+- **11:30–14:40 — Afternoon inverse:** Buy KODEX Inverse only after a completed 3-minute KODEX 200 candle closes below session VWAP, a later completed 3-minute candle retests VWAP from below, and a subsequent completed 3-minute candle closes back below VWAP and below the prior 3-minute close. The cumulative session VWAP is sampled from the underlying 1-minute bars at each 3-minute close. A VWAP reclaim invalidates the setup.
+- **15:15 — Flat by close:** Strategy-owned positions receive a full exit instruction. If an order is still unfilled, the existing position reconciliation and safety handling remain responsible for its status.
 
-### Limits and defaults
+### Existing protections retained
 
-- At most one morning entry and one afternoon entry per KOR session; the strategy holds no more than one KODEX position at a time.
-- A five-completed-session average KODEX 200 daily range below 0.60% blocks new entries. If five valid daily candles are unavailable, entry is also blocked.
-- Initial defaults: order up to 95% of KIS's currently orderable whole-share quantity, hard stop 0.40%, take profit 0.65%, and afternoon VWAP retest tolerance 0.08%. These are starting values, not backtest-optimized parameters.
-- The existing KOR emergency Hard Stop remains active when /auto on; its HARD_STOP_PERCENT default is also 0.40%.
-- /auto off remains the server default: Telegram signals and the 10:30 report are available, but no automatic live BUY/SELL is submitted. /auto on is required for live strategy orders, subject to existing KIS order, balance, and risk gates.
-- Existing/manual KODEX holdings that are not owned by this strategy are never adopted or liquidated by this strategy. An unknown holding, unreadable balance, or state-file error blocks new entries.
-- A KIS SELL order whose fill status is pending is tracked and not resent blindly, to avoid duplicate sells.
-
-### Data and limitations
-
-- KOSPI200 futures and KOSPI spot investor snapshots use KIS inquire-investor-time-by-market (FHPTJ04030000); program flow uses KIS investor-program-trade-today (HHPPG046600C1). Those investor-data endpoints are not available in KIS mock mode, so mock mode cannot validate the 10:30 investor-flow recommendation or the flow-gated morning entry.
-- USD/KRW intraday context uses Yahoo Finance's KRW=X chart endpoint at one-minute interval, with a five-minute freshness limit. It is a secondary, unofficial quote source and is not an execution price. A falling exchange rate is only labelled as KRW strength; the actual party selling dollars cannot be identified from this data.
-- The program-flow value is displayed only when the API returns an explicit total row. The strategy does not sum investor-category rows or manufacture a total.
-- Backtests and paper summaries must later account for commissions, bid-ask spread, slippage, distributions, and the inverse ETF's actual tax base / holding-period tax rules. This release does not apply a simplistic flat 15.4% deduction to every inverse trade and does not claim that the pasted design has been backtest-validated.
+The first-hour observation, 10:00 morning start, 11:15 conditional position review, 11:30 afternoon start, investor-flow freshness checks, 0.60% five-session average-range filter, VWAP safeguards, one-trade-per-session restrictions, and 15:15 close-out are unchanged. Existing order routing, /auto authorization, execution locking, and persisted-position safety are not bypassed by the timeframe change.
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
@@ -328,7 +324,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.27.15 — verified in server.py as VERSION = "11.27.15".
+11.27.16 — verified in server.py as VERSION = "11.27.16".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
