@@ -22072,7 +22072,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
 
     if not isinstance(active_trade, dict):
         if stage_number != 1:
-            return False, "오전 1차 포지션 없음 — 오후 2차 단독 진입 금지"
+            return False, "1차 포지션 없음 — 2차 단독 추가진입 금지"
         price = float(fetch_current_price(ticker, mode="USA") or 0.0)
         if price <= 0:
             return False, "SOXL/SOXS 현재가 확인 실패"
@@ -22114,7 +22114,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
             "trailing_active": False,
             "exit_triggered": False,
             "paper": False,
-            "strategy_revision": "11.26.25",
+            "strategy_revision": "11.27.17",
             "session_date": str(result.get("session_date") or ""),
             "entry_event_key": str(result.get("event_key") or ""),
             "started_at": _as_kst_datetime().isoformat(timespec="seconds"),
@@ -22126,9 +22126,9 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         if bool(active_trade.get("legacy_plan_locked", False)):
             return False, "구버전 보유 포지션은 기존 수량 그대로 전량청산 관리 — 신규추가 금지"
         if stage_number == 1:
-            return False, "이미 전략 포지션 존재 — 오전 1차 중복매수 차단"
+            return False, "이미 전략 포지션 존재 — 1차 신규진입 중복 차단"
         if int(active_trade.get("stage_filled", 0) or 0) != 1:
-            return False, "오전 1차 체결 상태 미확인 — 오후 2차 매수 차단"
+            return False, "1차 체결 상태 미확인 — 2차 추가매수 차단"
 
         total_equity_usd = max(0.0, float(active_trade.get("account_equity_usd") or 0.0))
         stored_alloc_pct = min(
@@ -22162,7 +22162,7 @@ def _usa_soxx_orb_submit_buy(state, result, stage_number, ticker):
         )
         state["active_trade"] = active_trade
         _usa_soxx_orb_save_state(state)
-        return True, f"{'오전 1차' if stage_number == 1 else '오후 2차'} 배정수량 0주 — 단계 종료"
+        return True, f"{'1차 신규' if stage_number == 1 else '2차 추가'} 배정수량 0주 — 단계 종료"
 
     current_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
     if current_price <= 0:
@@ -22587,13 +22587,13 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             state["active_trade"] = active_trade
             _usa_soxx_orb_notify(
                 result, action, ticker,
-                "NY 11:30 이후 오후 2차 50% 가상진입 — 오전 보유분 매도 없이 유지",
+                "NY 11:30 이후 2차 50% 가상추가진입 — 1차 포지션 유지",
             )
             _usa_soxx_orb_save_state(state)
             return True
         if is_observation_mode():
             state["pending_action"] = action
-            _usa_soxx_orb_notify(result, action, ticker, "AUTO OFF — 오후 2차 50% 실매수 보류")
+            _usa_soxx_orb_notify(result, action, ticker, "AUTO OFF — 2차 50% 추가매수 실주문 보류")
             _usa_soxx_orb_save_state(state)
             return False
         ok, note = _usa_soxx_orb_submit_buy(state, result, 2, str(active_trade.get("ticker") or ticker))
