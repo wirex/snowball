@@ -15,9 +15,9 @@ from kor_session_vwap_strategy import (
     score_1030_recommendation,
     should_send_1130_position_review,
     build_1130_position_review_message,
-    _aggregate_completed_5m_bars,
-    _classify_5m_structure_trend,
-    _detect_1m_bos,
+    _aggregate_completed_3m_bars,
+    _classify_3m_structure_trend,
+    _detect_3m_bos,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -75,9 +75,12 @@ def make_afternoon_rows():
         datetime(2026, 11, 26, 11, 2, tzinfo=KST),
         99.0, 102.0, 98.0, volume=100,
     ))
-    for minute in range(3, 32):
+    for minute in range(3, 35):
         dt = datetime(2026, 11, 26, 11, minute, tzinfo=KST)
-        rows.append(make_row(dt, 99.0, 100.0, 98.0, volume=100))
+        if 6 <= minute < 9:
+            rows.append(make_row(dt, 98.7, 99.1, 98.4, volume=100))
+        else:
+            rows.append(make_row(dt, 99.0, 100.0, 98.0, volume=100))
     return rows
 
 
@@ -94,44 +97,61 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertAlmostEqual(snapshot["opening_range_high"], 100.5)
         self.assertAlmostEqual(snapshot["opening_range_low"], 99.5)
 
-    def test_five_minute_structure_and_one_minute_bos_use_completed_bars(self):
-        # A rising sequence with confirmed higher swing highs and higher swing lows.
-        five_minute_closes = [100, 102, 101, 103, 102, 104, 103, 105, 104, 106, 105, 107]
-        five_minute_bars = [
+    def test_three_minute_structure_and_bos_use_only_completed_bars(self):
+        # Confirmed higher highs and higher lows on completed 3m candles.
+        rising_closes = [100, 102, 101, 103, 102, 104, 103, 105, 104, 106, 105, 107]
+        three_minute_bars = [
             {
-                "bar_key": (datetime(2026, 11, 26, 9, 0) + timedelta(minutes=5 * i)).strftime("%Y%m%d%H%M"),
+                "bar_key": (datetime(2026, 11, 26, 9, 0) + timedelta(minutes=3 * i + 2)).strftime("%Y%m%d%H%M"),
                 "open": close, "high": close + 0.5, "low": close - 0.5, "close": close,
             }
-            for i, close in enumerate(five_minute_closes)
+            for i, close in enumerate(rising_closes)
         ]
-        self.assertEqual(_classify_5m_structure_trend(five_minute_bars), "BULLISH")
+        self.assertEqual(_classify_3m_structure_trend(three_minute_bars), "BULLISH")
 
-        # The last completed 1m close crosses a previously confirmed swing high.
-        one_minute_closes = [
+        # A completed 3m close breaks the latest confirmed swing high.
+        three_minute_closes = [
             100, 101, 100, 102, 101, 103, 102, 104, 103, 105,
             104, 106, 105, 107, 106, 108, 107, 109, 108, 110,
             112, 110, 109, 108, 108.5, 109, 109.5, 110, 111, 113,
         ]
-        minute_bars = []
-        start = datetime(2026, 11, 26, 9, 30)
-        for i, close in enumerate(one_minute_closes):
-            dt = start + timedelta(minutes=i)
-            minute_bars.append({
+        bos_bars = []
+        start = datetime(2026, 11, 26, 9, 0)
+        for i, close in enumerate(three_minute_closes):
+            dt = start + timedelta(minutes=3 * i + 2)
+            bos_bars.append({
                 "bar_key": dt.strftime("%Y%m%d%H%M"),
                 "open": close, "high": close + 0.2,
                 "low": close - 0.2, "close": close,
             })
-        bos = _detect_1m_bos(minute_bars, lookback_bars=30)
+        bos = _detect_3m_bos(bos_bars, lookback_bars=30)
         self.assertTrue(bos["ready"])
         self.assertTrue(bos["event"])
         self.assertEqual(bos["direction"], "BULLISH")
-        self.assertEqual(bos["bar_key"], "202611260959")
+        self.assertEqual(bos["bar_key"], "202611261047")
 
-        # Aggregation excludes an incomplete five-minute bucket.
-        aggregate = _aggregate_completed_5m_bars(minute_bars[:-1])
-        self.assertEqual(len(aggregate), 5)
+        # Aggregate raw 1m candles only when all 3 source bars are present.
+        minute_bars = []
+        raw_start = datetime(2026, 11, 26, 9, 30)
+        for i in range(30):
+            dt = raw_start + timedelta(minutes=i)
+            close = 100.0 + i
+            minute_bars.append({
+                "bar_key": dt.strftime("%Y%m%d%H%M"),
+                "open": close, "high": close + 0.2,
+                "low": close - 0.2, "close": close, "volume": 10,
+            })
+        aggregate = _aggregate_completed_3m_bars(minute_bars)
+        self.assertEqual(len(aggregate), 10)
+        self.assertEqual(aggregate[0]["bar_key"], "202611260932")
+        self.assertEqual(aggregate[-1]["bar_key"], "202611260959")
+        self.assertEqual(len(_aggregate_completed_3m_bars(minute_bars[:-1])), 9)
 
-    def test_morning_entry_waits_first_hour_and_requires_1m_bos_with_5m_trend(self):
+        # A missing source minute invalidates only its affected 3m bucket.
+        with_gap = minute_bars[:4] + minute_bars[5:]
+        self.assertEqual(len(_aggregate_completed_3m_bars(with_gap)), 9)
+
+    def test_morning_entry_waits_first_hour_and_requires_3m_bos_with_3m_trend(self):
         now = datetime(2026, 11, 26, 10, 5, tzinfo=KST)
         state = default_state(TRADE_DATE)
         flow = {
@@ -148,10 +168,12 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "vwap": 104.0,
             "last": {"close": 106.0},
             "last_bar_key": "202611261004",
-            "five_minute_trend_direction": "BULLISH",
-            "one_minute_bos": {
+            "last_three_minute_bar": {"bar_key": "202611261002", "close": 106.0},
+            "last_three_minute_bar_key": "202611261002",
+            "three_minute_trend_direction": "BULLISH",
+            "three_minute_bos": {
                 "ready": True, "event": True, "direction": "BULLISH",
-                "bar_key": "202611261004", "level": 105.0,
+                "bar_key": "202611261002", "level": 105.0,
             },
         }
 
@@ -163,9 +185,10 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
 
         pre_hour_bos = dict(
             market,
-            last_bar_key="202611260959",
-            one_minute_bos=dict(
-                market["one_minute_bos"], bar_key="202611260959"
+            last_three_minute_bar_key="202611260959",
+            last_three_minute_bar={"bar_key": "202611260959", "close": 106.0},
+            three_minute_bos=dict(
+                market["three_minute_bos"], bar_key="202611260959"
             ),
         )
         self.assertIsNone(
@@ -176,16 +199,16 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertIsNotNone(signal)
         self.assertEqual(signal["ticker"], KOR_200)
         self.assertEqual(signal["phase"], "MORNING_LONG")
-        self.assertIn("1분봉 신규 Bullish BOS", signal["reason"])
-        self.assertIn("5분봉 HH/HL", signal["reason"])
+        self.assertIn("3분봉 신규 Bullish BOS", signal["reason"])
+        self.assertIn("3분봉 HH/HL", signal["reason"])
 
-        neutral_market = dict(market, five_minute_trend_direction="NEUTRAL")
+        neutral_market = dict(market, three_minute_trend_direction="NEUTRAL")
         self.assertIsNone(
             evaluate_morning_entry(state, neutral_market, flow, now, 1.2)
         )
         no_bos_market = dict(
             market,
-            one_minute_bos=dict(market["one_minute_bos"], event=False),
+            three_minute_bos=dict(market["three_minute_bos"], event=False),
         )
         self.assertIsNone(
             evaluate_morning_entry(state, no_bos_market, flow, now, 1.2)
@@ -200,7 +223,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         )
 
     def test_afternoon_inverse_requires_vwap_retest_failure(self):
-        now = datetime(2026, 11, 26, 11, 32, tzinfo=KST)
+        now = datetime(2026, 11, 26, 11, 35, tzinfo=KST)
         state = update_minute_bars(default_state(TRADE_DATE), make_afternoon_rows(), now)
         snapshot = market_snapshot(state, now)
         self.assertTrue(snapshot["ready"])
