@@ -162,6 +162,8 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
     def test_morning_entry_waits_first_hour_and_requires_3m_bos_with_3m_trend(self):
         now = datetime(2026, 11, 26, 10, 5, tzinfo=KST)
         state = default_state(TRADE_DATE)
+        # Legacy per-phase flags must not block another clean setup this session.
+        state["morning_used"] = True
         flow = {
             "timestamp": now.timestamp(),
             "futures_ok": True,
@@ -233,12 +235,21 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
     def test_afternoon_inverse_requires_vwap_retest_failure(self):
         now = datetime(2026, 11, 26, 11, 35, tzinfo=KST)
         state = update_minute_bars(default_state(TRADE_DATE), make_afternoon_rows(), now)
+        # Legacy one-afternoon-entry flag must not block fresh retest sequences.
+        state["afternoon_used"] = True
         snapshot = market_snapshot(state, now)
         self.assertTrue(snapshot["ready"])
         signal = evaluate_afternoon_entry(state, snapshot, now, 1.1)
         self.assertIsNotNone(signal)
         self.assertEqual(signal["ticker"], KOR_INVERSE)
         self.assertEqual(signal["phase"], "AFTERNOON_INVERSE")
+        self.assertEqual(
+            state["afternoon_signal_consumed_key"], signal["bar_key"]
+        )
+        # The exact same breakdown/retest/failure sequence cannot re-fire.
+        self.assertIsNone(
+            evaluate_afternoon_entry(state, snapshot, now, 1.1)
+        )
 
     def test_morning_1130_review_holds_unless_exit_rule_fires_and_eod_exits(self):
         position = {
