@@ -147,11 +147,11 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
             "ready": True,
             "vwap": 104.0,
             "last": {"close": 106.0},
-            "last_bar_key": "202611261005",
+            "last_bar_key": "202611261004",
             "five_minute_trend_direction": "BULLISH",
             "one_minute_bos": {
                 "ready": True, "event": True, "direction": "BULLISH",
-                "bar_key": "202611261005", "level": 105.0,
+                "bar_key": "202611261004", "level": 105.0,
             },
         }
 
@@ -159,6 +159,17 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         before_open = datetime(2026, 11, 26, 9, 59, tzinfo=KST)
         self.assertIsNone(
             evaluate_morning_entry(state, market, flow, before_open, 1.2)
+        )
+
+        pre_hour_bos = dict(
+            market,
+            last_bar_key="202611260959",
+            one_minute_bos=dict(
+                market["one_minute_bos"], bar_key="202611260959"
+            ),
+        )
+        self.assertIsNone(
+            evaluate_morning_entry(state, pre_hour_bos, flow, now, 1.2)
         )
 
         signal = evaluate_morning_entry(state, market, flow, now, 1.2)
