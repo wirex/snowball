@@ -5,7 +5,7 @@ This module contains deterministic strategy calculations only. Broker calls,
 position reconciliation, persistence, and order submission remain in server.py.
 All candle inputs must be completed KST 1-minute bars.
 """
-from datetime import datetime, time as dtime
+from datetime import datetime, time as dtime, timedelta
 
 KOR_200 = "069500"
 KOR_INVERSE = "114800"
@@ -30,17 +30,22 @@ def _kst_naive(now):
     return now.replace(tzinfo=None) if now.tzinfo else now
 
 
-def should_send_1130_position_review(now, reviewed_date="", session_date=None):
-    """Send the KOR 11:30 review once per trading date, independent of AUTO."""
+def should_send_1115_position_review(now, reviewed_date="", session_date=None):
+    """Send the KOR 11:15 morning-position review once per trading date, independent of AUTO."""
     current = _kst_naive(now)
     target_date = str(session_date or current.strftime("%Y-%m-%d"))
     return (
-        current.time() >= dtime(11, 30)
+        current.time() >= dtime(11, 15)
         and str(reviewed_date or "") != target_date
     )
 
 
-def build_1130_position_review_message(
+def should_send_1130_position_review(now, reviewed_date="", session_date=None):
+    """Backward-compatible name; the morning review now runs at 11:15 KST."""
+    return should_send_1115_position_review(now, reviewed_date, session_date)
+
+
+def build_1115_position_review_message(
     position,
     market,
     live_price=None,
@@ -50,7 +55,7 @@ def build_1130_position_review_message(
 ):
     """Build a daily KOR 11:30 position report, including the no-position case."""
     lines = [
-        "🟡 [KOR 11:30 오전 포지션 점검]",
+        "🟡 [KOR 11:15 오전 포지션 점검]",
         f"• 자동매매: {'ON' if auto_enabled else 'OFF'} "
         "(점검 알림은 자동매매 설정과 무관하게 발송)",
     ]
@@ -151,6 +156,20 @@ def build_1130_position_review_message(
         "15:15에는 시스템 관리 중인 잔여 포지션 전체 장마감 청산"
     )
     return "\n".join(lines)
+
+
+def build_1130_position_review_message(
+    position,
+    market,
+    live_price=None,
+    holdings=None,
+    auto_enabled=False,
+    exit_reason="",
+):
+    """Backward-compatible name; the morning review message is labelled 11:15."""
+    return build_1115_position_review_message(
+        position, market, live_price, holdings, auto_enabled, exit_reason
+    )
 
 
 def default_state(session_date=""):
@@ -285,6 +304,140 @@ def _vwap_for_bars(bars):
     return pv / total_volume if total_volume > 0 else None
 
 
+def _confirmed_swing_points(bars, left_bars=2, right_bars=2):
+    """Find confirmed OHLC swing highs/lows; right-side bars must already be complete."""
+    highs, lows = [], []
+    rows = list(bars or [])
+    left = max(1, int(left_bars))
+    right = max(1, int(right_bars))
+    if len(rows) < left + right + 1:
+        return highs, lows
+    for index in range(left, len(rows) - right):
+        current = rows[index]
+        high = _number(current.get("high"))
+        low = _number(current.get("low"))
+        if high is None or low is None:
+            continue
+        left_highs = [_number(item.get("high")) for item in rows[index-left:index]]
+        right_highs = [_number(item.get("high")) for item in rows[index+1:index+right+1]]
+        left_lows = [_number(item.get("low")) for item in rows[index-left:index]]
+        right_lows = [_number(item.get("low")) for item in rows[index+1:index+right+1]]
+        if all(value is not None for value in left_highs + right_highs):
+            if high > max(left_highs) and high >= max(right_highs):
+                highs.append({
+                    "index": index, "price": high,
+                    "bar_key": str(current.get("bar_key") or ""),
+                })
+        if all(value is not None for value in left_lows + right_lows):
+            if low < min(left_lows) and low <= min(right_lows):
+                lows.append({
+                    "index": index, "price": low,
+                    "bar_key": str(current.get("bar_key") or ""),
+                })
+    return highs, lows
+
+
+def _are_consecutive_minute_bars(bars):
+    rows = list(bars or [])
+    if len(rows) < 2:
+        return False
+    previous = _bar_datetime(rows[0])
+    if previous is None:
+        return False
+    for row in rows[1:]:
+        current = _bar_datetime(row)
+        if current is None or current - previous != timedelta(minutes=1):
+            return False
+        previous = current
+    return True
+
+
+def _aggregate_completed_5m_bars(minute_bars):
+    """Aggregate only exact five-minute buckets containing all five completed 1m bars."""
+    grouped = {}
+    for bar in minute_bars or []:
+        dt = _bar_datetime(bar) if isinstance(bar, dict) else None
+        if dt is None:
+            continue
+        bucket = dt.replace(minute=(dt.minute // 5) * 5, second=0, microsecond=0)
+        grouped.setdefault(bucket, []).append((dt, bar))
+
+    result = []
+    for bucket in sorted(grouped):
+        rows = sorted(grouped[bucket], key=lambda item: item[0])
+        expected = [bucket + timedelta(minutes=offset) for offset in range(5)]
+        if [item[0] for item in rows] != expected:
+            continue
+        bars = [item[1] for item in rows]
+        opens = [_number(item.get("open")) for item in bars]
+        highs = [_number(item.get("high")) for item in bars]
+        lows = [_number(item.get("low")) for item in bars]
+        closes = [_number(item.get("close")) for item in bars]
+        if any(value is None for value in opens + highs + lows + closes):
+            continue
+        result.append({
+            "bar_key": bucket.strftime("%Y%m%d%H%M"),
+            "open": float(opens[0]),
+            "high": float(max(highs)),
+            "low": float(min(lows)),
+            "close": float(closes[-1]),
+            "volume": float(sum(_number(item.get("volume"), 0.0) or 0.0 for item in bars)),
+        })
+    return result
+
+
+def _classify_5m_structure_trend(bars):
+    """Return BULLISH only for confirmed HH+HL and BEARISH only for LH+LL."""
+    rows = list(bars or [])[-30:]
+    if len(rows) < 8:
+        return "NEUTRAL"
+    highs, lows = _confirmed_swing_points(rows, left_bars=1, right_bars=1)
+    if len(highs) < 2 or len(lows) < 2:
+        return "NEUTRAL"
+    previous_high, latest_high = highs[-2], highs[-1]
+    previous_low, latest_low = lows[-2], lows[-1]
+    if latest_high["price"] > previous_high["price"] and latest_low["price"] > previous_low["price"]:
+        return "BULLISH"
+    if latest_high["price"] < previous_high["price"] and latest_low["price"] < previous_low["price"]:
+        return "BEARISH"
+    return "NEUTRAL"
+
+
+def _detect_1m_bos(bars, lookback_bars=30):
+    """Detect a fresh close-through of a confirmed 1m swing level in the latest completed bar."""
+    rows = list(bars or [])[-max(10, int(lookback_bars)):]
+    result = {
+        "ready": False, "event": False, "direction": "NEUTRAL",
+        "bar_key": "", "pivot_bar_key": "", "level": None,
+    }
+    if len(rows) < 10 or not _are_consecutive_minute_bars(rows):
+        return result
+    highs, lows = _confirmed_swing_points(rows, left_bars=2, right_bars=2)
+    if not highs or not lows:
+        return result
+    previous_close = _number(rows[-2].get("close"))
+    latest_close = _number(rows[-1].get("close"))
+    if previous_close is None or latest_close is None:
+        return result
+    result["ready"] = True
+    result["bar_key"] = str(rows[-1].get("bar_key") or "")
+    latest_high = highs[-1]
+    latest_low = lows[-1]
+    if previous_close <= latest_high["price"] < latest_close:
+        result.update({
+            "event": True, "direction": "BULLISH",
+            "pivot_bar_key": latest_high["bar_key"],
+            "level": latest_high["price"],
+        })
+    elif previous_close >= latest_low["price"] > latest_close:
+        result.update({
+            "event": True, "direction": "BEARISH",
+            "pivot_bar_key": latest_low["bar_key"],
+            "level": latest_low["price"],
+        })
+    return result
+
+
 def market_snapshot(state, now):
     now_naive = _kst_naive(now)
     today_key = now_naive.strftime("%Y%m%d")
@@ -312,6 +465,9 @@ def market_snapshot(state, now):
         and age_sec is not None and age_sec <= 150.0
         and not bool(state.get("history_gap", False))
     )
+    five_minute_bars = _aggregate_completed_5m_bars(regular_bars)
+    five_minute_trend = _classify_5m_structure_trend(five_minute_bars)
+    one_minute_bos = _detect_1m_bos(regular_bars, lookback_bars=30)
     return {
         "ready": ready, "history_gap": bool(state.get("history_gap", False)),
         "bars": regular_bars, "opening_bars": opening_bars,
@@ -325,6 +481,11 @@ def market_snapshot(state, now):
         "last_bar_key": str(last.get("bar_key") or "") if last else "",
         "last_bar_age_sec": age_sec, "bar_count": len(regular_bars),
         "opening_bar_count": len(opening_bars),
+        "five_minute_bars": five_minute_bars,
+        "five_minute_trend_direction": five_minute_trend,
+        "five_minute_trend_ready": five_minute_trend in ("BULLISH", "BEARISH"),
+        "one_minute_bos": one_minute_bos,
+        "one_minute_bos_direction": one_minute_bos["direction"],
     }
 
 
@@ -351,8 +512,10 @@ def flow_confirms_morning_long(flow, now_ts, max_age_sec=420.0):
 
 def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
                            min_daily_range_pct=0.60, flow_max_age_sec=420.0):
+    """Trade only after the first-hour observation: 5m structure filter + fresh 1m BOS."""
     now_naive = _kst_naive(now)
-    if not (dtime(9, 10) <= now_naive.time() < dtime(11, 0)):
+    # 09:00–10:00 is observation-only. First actionable morning entry is 10:00.
+    if not (dtime(10, 0) <= now_naive.time() < dtime(11, 0)):
         return None
     if state.get("morning_used") or state.get("position") or state.get("history_gap") or not market.get("ready"):
         return None
@@ -361,26 +524,34 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
         return None
     if not flow_confirms_morning_long(flow, now.timestamp(), flow_max_age_sec):
         return None
+
+    # The 5m HH+HL structure is the trend filter; 1m BOS is the actual entry trigger.
+    if str(market.get("five_minute_trend_direction") or "").upper() != "BULLISH":
+        return None
+    bos = market.get("one_minute_bos") or {}
+    if not (
+        isinstance(bos, dict)
+        and bool(bos.get("ready"))
+        and bool(bos.get("event"))
+        and str(bos.get("direction") or "").upper() == "BULLISH"
+    ):
+        return None
+
     last = market.get("last")
-    previous = market.get("previous")
-    or_high = _number(market.get("opening_range_high"))
     vwap = _number(market.get("vwap"))
     close = _number(last.get("close")) if isinstance(last, dict) else None
-    prev_close = _number(previous.get("close")) if isinstance(previous, dict) else None
-    if None in (or_high, vwap, close, prev_close) or or_high <= 0 or vwap <= 0:
+    if close is None or vwap is None or vwap <= 0 or close <= vwap:
         return None
-    # Two completed one-minute closes must hold above both OR_High and VWAP.
-    if close <= or_high or prev_close <= or_high or close <= vwap:
-        return None
-    key = str(market.get("last_bar_key") or "")
+    key = str(bos.get("bar_key") or market.get("last_bar_key") or "")
     if not key or key == str(state.get("last_signal_key") or ""):
         return None
     return {
         "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
         "direction": "BULLISH", "bar_key": key,
         "reason": (
-            f"OR_High 돌파·2개 완료봉 유지 + VWAP 상단 + "
-            f"외국인 선물 순매수 및 현물/프로그램 매수 확인 "
+            "첫 1시간 추세 관찰 완료 + 5분봉 HH/HL 상승구조 확인 + "
+            f"1분봉 신규 Bullish BOS({float(bos.get('level')):,.2f}) + "
+            f"VWAP 상단 + 외국인 선물 및 현물/프로그램 수급 확인 "
             f"| 5일 평균 일중범위={avg_range:.2f}%"
         ),
     }
