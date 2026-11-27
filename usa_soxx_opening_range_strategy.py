@@ -753,20 +753,9 @@ def evaluate(
                 breakout = None
                 action_reason = "신규 진입 마감(15:15 ET) 이후"
                 continue
-            morning_entry_cutoff = datetime.strptime(
-                str(cfg["morning_entry_cutoff"]), "%H:%M"
-            ).time()
-            if (
-                bar["_bucket"].timetz().replace(tzinfo=None) >= morning_entry_cutoff
-                or now_ny.timetz().replace(tzinfo=None) >= morning_entry_cutoff
-            ):
-                breakout = None
-                action_reason = (
-                    "NY 11:30 오전 1차 진입 마감 — 오후에는 오전 보유분의 2차 추가매수만 허용"
-                )
-                continue
-
-            # No position: confirm breakout -> retest -> continuation.
+            # No position: allow a fresh breakout -> retest -> continuation cycle
+            # throughout both the morning and afternoon entry windows. After 11:30,
+            # this is a new first-stage entry, not a forced add to an old morning trade.
             if breakout is None:
                 if regime["direction"] == "BULLISH":
                     broke = close > or_high * (1.0 + float(cfg["breakout_buffer_pct"]) / 100.0)
