@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.20
+# Version: 11.27.21
+# 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
 # 11.27.20: Standardize Telegram headers under TRADE, INVEST and MONITOR purpose/category tags.
 # 11.27.19: Record market-first [매매] decision headers in TRADING regardless of observation mode.
 # 11.27.18: Preserve dual monitoring on sheet sync, remove orphan restore state, and log KOR completed-3m entry gates.
@@ -560,7 +561,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.20"
+VERSION = "11.27.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
