@@ -265,6 +265,29 @@ Every market-aware Telegram title starts with the market tag before any light or
 - The trade-decision row is an audit of the strategy's direction/entry judgment, not evidence of an order or fill. Actual order requests, order status, and verified fills remain separate event rows.
 - The title classifier recognizes both legacy `📌 [매매] USA` headings and market-first headings such as `[USA] 🔴 📌 [매매]`.
 
+## Telegram purpose and category headers — 11.27.20
+
+Every market-aware Telegram alert now receives one consistent purpose tag and one detailed category tag immediately after the market label. The three purpose groups and six detailed categories are:
+
+| Purpose group | Detailed category | Scope |
+|---|---|---|
+| `TRADE` | `당일매매` | KOR/USA intraday signals, entry decisions, orders, fills and execution status |
+| `INVEST` | `장기 분할매수 감시` | SOXL/SOXS completed-daily-bar accumulation review, BUY1/BUY2/BUY3 readiness and SPLIT reports |
+| `MONITOR` | `단기 수급 감시` | FLOW WATCH and intraday ACCUMULATION WATCH |
+| `MONITOR` | `추세·급변동 경고` | Reversal, CHoCH/BOS observations, rapid moves and structure warnings |
+| `MONITOR` | `계좌·보유종목 보호` | /rg range guard, /b position guard, hard stops and risk-only exits |
+| `MONITOR` | `시장 브리핑` | Session state, investor/FX reports, market context and direction summaries |
+
+Examples:
+- `[KOR] [TRADE] [당일매매] ...`
+- `[USA] [INVEST] [장기 분할매수 감시] ...`
+- `[USA] [MONITOR] [단기 수급 감시] ...`
+- `[USA] [MONITOR] [추세·급변동 경고] ...`
+- `[USA] [MONITOR] [계좌·보유종목 보호] ...`
+- `[KOR] [MONITOR] [시장 브리핑] ...`
+
+The category prefix is applied at the final Telegram presentation layer after market-title normalization. Existing alert labels and body text are retained. Unrelated generic command replies and unclassified internal/system messages are not forced into a market category. Header classification does not change signals, entry filters, observation mode, order authorization, execution, or fills.
+
 ## Google Sheets and Telegram
 
 - New direction rows use the canonical hybrid algorithm `EMA20_5M_1M_HYBRID` in every session. Historical rows are not silently rewritten.
@@ -331,7 +354,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.27.19 — verified in server.py as VERSION = "11.27.19".
+11.27.20 — verified in server.py as VERSION = "11.27.20".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
