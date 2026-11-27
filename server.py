@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.10
+# Version: 11.27.11
+# 11.27.11: Send the KOR 11:30 position review once every trading day, independent of AUTO ON/OFF or whether a managed morning position exists.
 # 11.27.09: Normalize every Telegram title to put [USA]/[KOR] first, split alert labels into a second bracket, and bold the title.
 # 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
@@ -551,7 +552,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.10"
+VERSION = "11.27.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -699,6 +700,8 @@ from kor_session_vwap_strategy import (
     evaluate_exit as kor_vwap_evaluate_exit,
     analyze_usdkrw_series as kor_vwap_analyze_usdkrw_series,
     score_1030_recommendation as kor_vwap_score_1030_recommendation,
+    should_send_1130_position_review as kor_vwap_should_send_1130_review,
+    build_1130_position_review_message as kor_vwap_build_1130_review_message,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from usa_soxx_opening_range_strategy import (
@@ -21415,12 +21418,19 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 state["report_1030_date"] = session_date
                 _kor_vwap_state_save(force=True)
 
+    morning_review_position_snapshot = None
+    morning_review_live_price = None
+    morning_review_exit_reason = ""
     position = state.get("position") if isinstance(state.get("position"), dict) else None
     if position:
         ticker = str(position.get("ticker") or "")
         ticker_label = _kor_vwap_ticker_label(ticker)
+        if str(position.get("phase") or "") == "MORNING_LONG":
+            morning_review_position_snapshot = dict(position)
         live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
         if live_price > 0:
+            if morning_review_position_snapshot is not None:
+                morning_review_live_price = live_price
             exit_plan = kor_vwap_evaluate_exit(
                 position,
                 market,
@@ -21434,40 +21444,13 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 ),
             )
             if exit_plan:
+                if morning_review_position_snapshot is not None:
+                    morning_review_exit_reason = str(
+                        exit_plan.get("reason") or ""
+                    )
                 _kor_vwap_submit_exit(
                     state, position, exit_plan, holdings=holdings
                 )
-            elif (
-                str(position.get("phase") or "") == "MORNING_LONG"
-                and now.time() >= dtime(11, 30)
-                and str(state.get("morning_review_date") or "") != session_date
-            ):
-                entry_price = max(
-                    0.0001, _safe_float(position.get("entry_price"), live_price)
-                )
-                review_return_pct = (live_price / entry_price - 1.0) * 100.0
-                review_vwap = _safe_float(market.get("vwap"), None)
-                review_index_close = _safe_float(market.get("last_close"), None)
-                review_market_text = (
-                    "KODEX200 VWAP 상단 유지"
-                    if (
-                        bool(market.get("ready"))
-                        and review_vwap is not None
-                        and review_index_close is not None
-                        and review_index_close >= review_vwap
-                    )
-                    else "VWAP/완료봉 자료 미확인 — 보유 유지하며 가격·손익 조건 계속 감시"
-                )
-                _kor_vwap_send(
-                    f"🟡 [KOR 11:30 오전 포지션 점검] <b>{ticker_label}</b>\n"
-                    "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유\n"
-                    f"• 평가 수익률: {review_return_pct:+.3f}%\n"
-                    f"• 시장 확인: {review_market_text}\n"
-                    "• 이후 청산: 손절 / 익절 / VWAP 이탈 조건 발생 시 실행, "
-                    "15:15에는 잔여 보유분 전체 장마감 청산"
-                )
-                state["morning_review_date"] = session_date
-                _kor_vwap_state_save(force=True)
         else:
             log_event_keepalive(
                 "KOR_VWAP_POSITION_QUOTE_MISSING",
@@ -21523,6 +21506,43 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 )
             if entry:
                 _kor_vwap_submit_entry(state, entry)
+
+    # Daily 11:30 review is independent of AUTO ON/OFF and does not require
+    # an AUTO-managed MORNING_LONG position to exist.
+    if kor_vwap_should_send_1130_review(
+        now, state.get("morning_review_date"), session_date
+    ):
+        review_position = (
+            morning_review_position_snapshot
+            if morning_review_position_snapshot is not None
+            else (
+                state.get("position")
+                if isinstance(state.get("position"), dict)
+                else None
+            )
+        )
+        review_live_price = morning_review_live_price
+        if (
+            review_position
+            and str(review_position.get("phase") or "") == "MORNING_LONG"
+            and review_live_price is None
+        ):
+            review_ticker = str(review_position.get("ticker") or "")
+            review_live_price = float(
+                fetch_current_price(review_ticker, mode="KOR") or 0.0
+            )
+        review_holdings = _kor_vwap_holdings(force=True)
+        review_message = kor_vwap_build_1130_review_message(
+            review_position,
+            market,
+            live_price=review_live_price,
+            holdings=review_holdings,
+            auto_enabled=not is_observation_mode(),
+            exit_reason=morning_review_exit_reason,
+        )
+        if _kor_vwap_send(review_message):
+            state["morning_review_date"] = session_date
+            _kor_vwap_state_save(force=True)
 
     _kor_vwap_state_save(force=False)
     return True
