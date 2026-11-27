@@ -176,7 +176,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.27.20"')
+        self.assertEqual(version_line, 'VERSION = "11.27.21"')
 
 
 if __name__ == "__main__":
