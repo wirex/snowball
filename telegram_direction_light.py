@@ -93,7 +93,7 @@ def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
 
 
 def normalize_telegram_market_title(message: Any) -> str:
-    """Put an explicit KOR/USA market tag first in a Telegram title.
+    """Put an explicit KOR/USA market tag first in every Telegram title line.
 
     Examples:
       🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지
@@ -101,9 +101,8 @@ def normalize_telegram_market_title(message: Any) -> str:
       📌 [매매] USA | REGULAR
         -> <b>📌 [USA] [매매] | REGULAR</b>
 
-    Only the first line is changed. Messages without an explicit KOR/USA
-    market in their title are left untouched, so command replies are not
-    mislabeled from the process-wide active market.
+    Only title-like lines with an explicit KOR/USA marker are changed.
+    Bullet/body rows and messages without an explicit market remain untouched.
     """
     text = str(message or "")
     if not text:
@@ -113,37 +112,25 @@ def normalize_telegram_market_title(message: Any) -> str:
     if not lines:
         return text
 
-    original_line = lines[0]
-    leading = original_line[: len(original_line) - len(original_line.lstrip())]
-    line = original_line.lstrip()
-    normalized = line
-    explicit_market = False
+    prefix = r"(?P<prefix>[^\w\[\]\r\n]*?)"
 
-    # Allow a leading run of direction/report/flag emojis before the title.
-    # ASCII letters/numbers are excluded so prose is never mistaken for a prefix.
-    prefix = r"(?P<prefix>[^A-Za-z0-9\[\]\r\n]*?)"
+    def _normalize_title_line(original_line: str) -> str:
+        leading = original_line[: len(original_line) - len(original_line.lstrip())]
+        line = original_line.lstrip()
+        if not line:
+            return original_line
 
-    # 1) Existing style: [USA category] -> [USA] [category].
-    match = re.match(
-        prefix
-        + r"\[(?P<market>USA|KOR)[ \t]+(?P<category>[^\]\r\n]+)\](?P<tail>.*)$",
-        line,
-        flags=re.IGNORECASE,
-    )
-    if match:
-        market = match.group("market").upper()
-        normalized = (
-            f"{match.group('prefix')}[{market}] "
-            f"[{match.group('category').strip()}]{match.group('tail')}"
-        )
-        explicit_market = True
+        # Never turn ordinary explanatory/bullet rows into headings.
+        if line.startswith(("•", "·", "└", "├", "↳", "- ")):
+            return original_line
 
-    # 2) Older style: [alert category] USA ... -> [USA] [alert category] ...
-    if not explicit_market:
+        normalized = line
+        explicit_market = False
+
+        # 1) Existing style: [USA category] -> [USA] [category].
         match = re.match(
             prefix
-            + r"\[(?P<category>[^\]\r\n]+)\][ \t]+"
-            + r"(?P<market>USA|KOR)\b(?P<tail>.*)$",
+            + r"\[(?P<market>USA|KOR)[ \t]+(?P<category>[^\]\r\n]+)\](?P<tail>.*)$",
             line,
             flags=re.IGNORECASE,
         )
@@ -155,54 +142,76 @@ def normalize_telegram_market_title(message: Any) -> str:
             )
             explicit_market = True
 
-    # 3) Market followed by a bracketed category: USA [CATEGORY] ...
-    if not explicit_market:
-        match = re.match(
-            prefix
-            + r"(?P<market>USA|KOR)\b[ \t]+\[(?P<category>[^\]\r\n]+)\](?P<tail>.*)$",
-            line,
-            flags=re.IGNORECASE,
-        )
-        if match:
-            market = match.group("market").upper()
-            normalized = (
-                f"{match.group('prefix')}[{market}] "
-                f"[{match.group('category').strip()}]{match.group('tail')}"
+        # 2) Older style: [alert category] USA ... -> [USA] [alert category] ...
+        if not explicit_market:
+            match = re.match(
+                prefix
+                + r"\[(?P<category>[^\]\r\n]+)\][ \t]+"
+                + r"(?P<market>USA|KOR)\b(?P<tail>.*)$",
+                line,
+                flags=re.IGNORECASE,
             )
-            explicit_market = True
+            if match:
+                market = match.group("market").upper()
+                normalized = (
+                    f"{match.group('prefix')}[{market}] "
+                    f"[{match.group('category').strip()}]{match.group('tail')}"
+                )
+                explicit_market = True
 
-    # 4) Already-standardized [USA] / [KOR] headings.
-    if not explicit_market:
-        match = re.match(
-            prefix + r"\[(?P<market>USA|KOR)\](?P<tail>.*)$",
-            line,
-            flags=re.IGNORECASE,
-        )
-        if match:
-            market = match.group("market").upper()
-            normalized = f"{match.group('prefix')}[{market}]{match.group('tail')}"
-            explicit_market = True
+        # 3) Market followed by a bracketed category: USA [CATEGORY] ...
+        if not explicit_market:
+            match = re.match(
+                prefix
+                + r"(?P<market>USA|KOR)\b[ \t]+\[(?P<category>[^\]\r\n]+)\](?P<tail>.*)$",
+                line,
+                flags=re.IGNORECASE,
+            )
+            if match:
+                market = match.group("market").upper()
+                normalized = (
+                    f"{match.group('prefix')}[{market}] "
+                    f"[{match.group('category').strip()}]{match.group('tail')}"
+                )
+                explicit_market = True
 
-    # 5) Titles like "USA ..." with no category bracket yet.
-    if not explicit_market:
-        match = re.match(
-            prefix + r"(?P<market>USA|KOR)\b[ \t]+(?P<tail>.+)$",
-            line,
-            flags=re.IGNORECASE,
-        )
-        if match:
-            market = match.group("market").upper()
-            normalized = f"{match.group('prefix')}[{market}] {match.group('tail')}"
-            explicit_market = True
+        # 4) Already-standardized [USA] / [KOR] headings.
+        if not explicit_market:
+            match = re.match(
+                prefix + r"\[(?P<market>USA|KOR)\](?P<tail>.*)$",
+                line,
+                flags=re.IGNORECASE,
+            )
+            if match:
+                market = match.group("market").upper()
+                normalized = (
+                    f"{match.group('prefix')}[{market}]{match.group('tail')}"
+                )
+                explicit_market = True
 
-    if not explicit_market:
-        return text
+        # 5) Titles like "USA ..." with no category bracket yet.
+        if not explicit_market:
+            match = re.match(
+                prefix + r"(?P<market>USA|KOR)\b[ \t]+(?P<tail>.+)$",
+                line,
+                flags=re.IGNORECASE,
+            )
+            if match:
+                market = match.group("market").upper()
+                normalized = (
+                    f"{match.group('prefix')}[{market}] {match.group('tail')}"
+                )
+                explicit_market = True
 
-    # The entire Telegram title is bold. Strip nested bold tags first because
-    # some individual market alerts already bold the instrument name in line 1.
-    normalized = re.sub(r"</?b>", "", normalized, flags=re.IGNORECASE)
-    lines[0] = f"{leading}<b>{normalized}</b>"
-    return "\n".join(lines)
+        if not explicit_market:
+            return original_line
+
+        # Entire market title is bold. Strip nested bold tags first because
+        # some alert builders already bold the instrument name inside line 1.
+        normalized = re.sub(r"</?b>", "", normalized, flags=re.IGNORECASE)
+        return f"{leading}<b>{normalized}</b>"
+
+    return "\n".join(_normalize_title_line(line) for line in lines)
 
 def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     """Normalize Telegram title lights using the shared SnowBall color contract.
