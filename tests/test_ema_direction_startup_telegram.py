@@ -49,8 +49,8 @@ class TestStartupDirectionTelegram(unittest.TestCase):
         start = self.source.index("def send_telegram_message(msg")
         end = self.source.index("\ndef ", start + 5)
         sender = self.source[start:end]
-        self.assertIn('and "[시작 방향]" not in str(msg)', sender)
-        self.assertIn('and "[시작 상태 복원]" not in str(msg)', sender)
+        self.assertIn('and "시작 방향]" not in str(msg)', sender)
+        self.assertIn('and "시작 상태 복원]" not in str(msg)', sender)
 
     def test_usa_gap_quiet_window_is_preserved(self):
         start = self.source.index(
