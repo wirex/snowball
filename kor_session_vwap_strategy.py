@@ -190,7 +190,10 @@ def default_state(session_date=""):
         "afternoon_breakdown_key": "",
         "afternoon_retest_key": "", "afternoon_retest_failed_key": "",
         "afternoon_signal_consumed_key": "",
-        "afternoon_last_processed_key": "", "last_save_ts": 0.0,
+        "afternoon_last_processed_key": "",
+        "three_minute_bos_latched_direction": "NEUTRAL",
+        "three_minute_bos_latched_bar_key": "",
+        "last_save_ts": 0.0,
         "state_load_error": False,
     }
 
@@ -482,6 +485,31 @@ def market_snapshot(state, now):
     three_minute_bars = _aggregate_completed_3m_bars(regular_bars)
     three_minute_trend = _classify_3m_structure_trend(three_minute_bars)
     three_minute_bos = _detect_3m_bos(three_minute_bars, lookback_bars=30)
+    # Latch each new completed 3m BOS once. The current BOS event is a one-bar
+    # event; keeping its direction lets the later VWAP retest use the same
+    # structural authority without requiring BOS and retest to occur together.
+    bos_event_key = str(three_minute_bos.get("bar_key") or "")
+    bos_event_direction = str(three_minute_bos.get("direction") or "NEUTRAL").upper()
+    prior_bos_key = str(state.get("three_minute_bos_latched_bar_key") or "")
+    if (
+        bool(three_minute_bos.get("ready"))
+        and bool(three_minute_bos.get("event"))
+        and bos_event_direction in ("BULLISH", "BEARISH")
+        and bos_event_key
+        and bos_event_key != prior_bos_key
+    ):
+        state["three_minute_bos_latched_direction"] = bos_event_direction
+        state["three_minute_bos_latched_bar_key"] = bos_event_key
+    latched_bos_direction = str(
+        state.get("three_minute_bos_latched_direction") or "NEUTRAL"
+    ).upper()
+    three_minute_direction_aligned = bool(
+        three_minute_trend in ("BULLISH", "BEARISH")
+        and latched_bos_direction == three_minute_trend
+    )
+    three_minute_trade_direction = (
+        latched_bos_direction if three_minute_direction_aligned else "NEUTRAL"
+    )
     last_three_minute = three_minute_bars[-1] if three_minute_bars else None
     last_three_minute_key = str(last_three_minute.get("bar_key") or "") if last_three_minute else ""
     bars_to_last_three_minute = [
@@ -509,6 +537,14 @@ def market_snapshot(state, now):
         "three_minute_trend_ready": three_minute_trend in ("BULLISH", "BEARISH"),
         "three_minute_bos": three_minute_bos,
         "three_minute_bos_direction": three_minute_bos["direction"],
+        "three_minute_bos_latched_direction": latched_bos_direction,
+        "three_minute_bos_latched_bar_key": str(state.get("three_minute_bos_latched_bar_key") or ""),
+        "three_minute_direction_aligned": three_minute_direction_aligned,
+        "three_minute_trade_direction": three_minute_trade_direction,
+        "three_minute_direction_wait_reason": (
+            f"BOS={latched_bos_direction}, HH/HL·LH/LL 구조={three_minute_trend} — 방향 불일치"
+            if not three_minute_direction_aligned else ""
+        ),
     }
 
 
@@ -550,6 +586,9 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
 
     # Structure and breakout trigger now use the same completed 3m timeframe.
     if str(market.get("three_minute_trend_direction") or "").upper() != "BULLISH":
+        return None
+    snapshot_trade_direction = market.get("three_minute_trade_direction")
+    if snapshot_trade_direction is not None and str(snapshot_trade_direction).upper() != "BULLISH":
         return None
     bos = market.get("three_minute_bos") or {}
     if not (
@@ -665,6 +704,10 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
         return None
     if state.get("position") or state.get("history_gap") or not market.get("ready"):
         return None
+    # Afternoon inverse entries require the same confirmed bearish 3m BOS +
+    # LH/LL structure authority as the morning long uses for bullish direction.
+    if str(market.get("three_minute_trade_direction") or "NEUTRAL").upper() != "BEARISH":
+        return None
     avg_range = _number(avg_daily_range_pct)
     if avg_range is None or avg_range < float(min_daily_range_pct):
         return None
@@ -715,6 +758,12 @@ def build_entry_diagnostic(
     bos_direction = str(bos.get("direction") or "NEUTRAL").upper()
     bos_ready = bool(bos.get("ready"))
     bos_event = bool(bos.get("event"))
+    bos_latched_direction = str(
+        market.get("three_minute_bos_latched_direction") or "NEUTRAL"
+    ).upper()
+    trade_direction = str(
+        market.get("three_minute_trade_direction") or "NEUTRAL"
+    ).upper()
     average_range = _number(avg_daily_range_pct)
     flow_ok = flow_confirms_morning_long(flow, now_ts, flow_max_age_sec)
 
@@ -779,7 +828,14 @@ def build_entry_diagnostic(
         failed = str(state.get("afternoon_retest_failed_key") or "")
         consumed = str(state.get("afternoon_signal_consumed_key") or "")
         status = "WAIT"
-        if failed and failed == consumed:
+        if trend != "BEARISH":
+            reason = f"3분봉 LH+LL 하락 구조 미확정 (현재 {trend}) — 인버스 신규진입 대기"
+        elif bos_latched_direction != "BEARISH" or trade_direction != "BEARISH":
+            reason = (
+                f"3분봉 Bearish BOS 확인 대기 "
+                f"(최근 확정 BOS={bos_latched_direction}, 구조={trend}) — 인버스 신규진입 대기"
+            )
+        elif failed and failed == consumed:
             reason = "기존 VWAP 이탈·재시험 시퀀스 소진 — 새 VWAP 하향 이탈 대기"
         elif not breakdown:
             reason = "3분봉 KODEX200 VWAP 하향 이탈 대기"
