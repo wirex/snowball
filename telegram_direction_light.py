@@ -425,6 +425,11 @@ def normalize_telegram_category_title(message: Any) -> str:
         or line_plain.upper() in ("🚀 SNOWBALL", "💎 DAILY SPLIT RADAR")
     )
     if decorative:
+        # The purpose/category heading replaces the old decorative traffic-light
+        # banner. Remove only a standalone line made exclusively of repeated
+        # signal lights; keep meaningful lights attached to actual alert titles.
+        if re.fullmatch(r"(?:[🟢🔴🟡⚪🔵⚫][ \t]*){2,}", line_plain):
+            lines.pop(first_index)
         ticker_market = (
             "USA" if re.search(r"\bSOXL\b|\bSOXS\b", context)
             else "KOR" if re.search(r"\bKODEX\b|069500|114800", context)
