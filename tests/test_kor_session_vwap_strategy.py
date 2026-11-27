@@ -195,6 +195,13 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertTrue(should_send_1130_position_review(
             due, "2026-11-25", "2026-11-26"
         ))
+        # A legacy marker could have been written even when Telegram delivery failed.
+        # The new delivery marker must therefore be checked independently.
+        state = default_state("2026-11-26")
+        state["morning_review_date"] = "2026-11-26"
+        self.assertTrue(should_send_1130_position_review(
+            due, state.get("morning_review_report_date"), "2026-11-26"
+        ))
 
     def test_1130_report_is_sent_when_no_position_and_auto_is_off(self):
         message = build_1130_position_review_message(
