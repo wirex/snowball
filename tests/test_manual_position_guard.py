@@ -79,8 +79,8 @@ class TestManualPositionGuard(unittest.TestCase):
             SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
         )
 
-    def test_version_is_11_27_16(self):
-        self.assertIn('VERSION = "11.27.18"', SOURCE)
+    def test_version_is_11_27_19(self):
+        self.assertIn('VERSION = "11.27.19"', SOURCE)
 
 
 if __name__ == "__main__":
