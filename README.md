@@ -14,7 +14,7 @@ When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), S
 - **Orders:** this does not turn on live trading. The server still starts in observation mode; `/auto on` is required for live automatic orders, and the existing order, balance, risk, and pending-fill protections remain active.
 - **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the main-KOR path from advancing the same persisted KOR state concurrently. Complete `execute_order` transactions are serialized, each worker reads its own thread-local order result, and order-status messages use the actual market/ticker rather than inheriting the other market's global direction.
 
-Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing.
+Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing. While dual monitoring is `TRUE`, a sheet `CURRENT_MODE` value of `KOR` or `USA` is normalized to runtime `AUTO` so `/sync` cannot stop the other market's worker; Telegram `/mode kor|usa|none` remains the explicit single-market override.
 
 
 ## Temporary regular-session-only AUTO orders — 11.26.24
@@ -324,7 +324,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.27.17 — verified in server.py as VERSION = "11.27.17".
+11.27.18 — verified in server.py as VERSION = "11.27.18".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07

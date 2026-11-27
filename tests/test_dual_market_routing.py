@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     should_run_kor_vwap_worker,
+    normalize_sheet_current_mode,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -156,6 +157,20 @@ class DualMarketAutoRoutingTests(unittest.TestCase):
         self.assertTrue(should_run_kor_vwap_worker(
             stamp, is_kor_trading_day=True, raw_mode="SIDEWAYS"
         ))
+
+
+    def test_sheet_kor_or_usa_keeps_runtime_auto_when_dual_monitor_is_enabled(self):
+        self.assertEqual(normalize_sheet_current_mode("KOR", True), "AUTO")
+        self.assertEqual(normalize_sheet_current_mode("USA", True), "AUTO")
+
+    def test_sheet_market_selection_remains_single_market_when_dual_monitor_is_disabled(self):
+        self.assertEqual(normalize_sheet_current_mode("KOR", False), "KOR")
+        self.assertEqual(normalize_sheet_current_mode("USA", False), "USA")
+
+    def test_sheet_wait_and_unknown_values_are_normalized(self):
+        self.assertEqual(normalize_sheet_current_mode("WAIT", True), "NONE")
+        self.assertEqual(normalize_sheet_current_mode("AUTO", True), "AUTO")
+        self.assertEqual(normalize_sheet_current_mode("", True), "AUTO")
 
 
 if __name__ == "__main__":

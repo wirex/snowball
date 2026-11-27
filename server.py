@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.17
+# Version: 11.27.18
+# 11.27.18: Preserve dual monitoring on sheet sync, remove orphan restore state, and log KOR completed-3m entry gates.
 # 11.27.17: Allow repeated KOR 3m and USA SOXX ORB trade cycles after each prior position is closed.
 # 11.27.16: Use completed KOR 3-minute candles for HH/HL, BOS, and afternoon VWAP retests; retain 1-minute source VWAP.
 # 11.27.15: Put [USA]/[KOR] at the absolute start of Telegram titles; strip suffix and standalone market labels.
@@ -557,7 +558,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.17"
+VERSION = "11.27.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -692,6 +693,7 @@ from soxl_accumulation_watcher import SOXLAccumulationWatcher, format_soxl_accum
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     should_run_kor_vwap_worker,
+    normalize_sheet_current_mode,
 )
 from kor_session_vwap_strategy import (
     KOR_200 as KOR_VWAP_LEV,
@@ -700,6 +702,7 @@ from kor_session_vwap_strategy import (
     reset_for_session as kor_vwap_reset_for_session,
     update_minute_bars as kor_vwap_update_minute_bars,
     market_snapshot as kor_vwap_market_snapshot,
+    build_entry_diagnostic as kor_vwap_build_entry_diagnostic,
     evaluate_morning_entry as kor_vwap_evaluate_morning_entry,
     evaluate_afternoon_entry as kor_vwap_evaluate_afternoon_entry,
     evaluate_exit as kor_vwap_evaluate_exit,
@@ -5066,24 +5069,25 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
+        # CURRENT_MODE: manual Telegram /mode always wins. With dual monitoring,
+        # a sheet KOR/USA label must not collapse AUTO to one market's engine.
         if "CURRENT_MODE" in row:
+            sheet_mode = str(row.get("CURRENT_MODE") or "").strip().upper()
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
             if manual_override in ("KOR", "USA", "NONE"):
-                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.
-                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = sheet_mode
             else:
-                m = str(row["CURRENT_MODE"]).strip().upper()
-                if m in ("KOR", "USA"):
-                    LIVE_CONFIG["RAW_CURRENT_MODE"] = m
-                    LIVE_CONFIG["MarketType"] = m
-                elif m in ("NONE", "WAIT"):
-                    # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
-                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
-                    LIVE_CONFIG["MarketType"] = "NONE"
-                else:
-                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
-                    LIVE_CONFIG["MarketType"] = "AUTO"
+                dual_enabled = bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True))
+                runtime_mode = normalize_sheet_current_mode(
+                    sheet_mode, dual_monitor_enabled=dual_enabled
+                )
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = sheet_mode
+                LIVE_CONFIG["RAW_CURRENT_MODE"] = runtime_mode
+                LIVE_CONFIG["MarketType"] = runtime_mode
+                if runtime_mode != sheet_mode:
+                    updated_keys.append(
+                        f"CURRENT_MODE={sheet_mode or 'AUTO'} → {runtime_mode} (듀얼 감시 유지)"
+                    )
 
                 active_mode = LIVE_CONFIG.get("CURRENT_MODE")
                 if active_mode == "USA":
@@ -8224,9 +8228,8 @@ def apply_saved_engine_state(current_mode: str) -> str:
             ),
         )
 
-        # 10.27.10: Local AI approval/rejection state is no longer allowed to rewind Quant.
-        if mode == "KOR":
-            _kor_guards.pop(mode, None)
+        # 11.27.18: Remove obsolete KOR restore guard cleanup; saved-state recovery
+        # must not reference a deleted runtime guard mapping.
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
         LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
@@ -20763,15 +20766,15 @@ def _kor_vwap_collect_flow(force=False):
         # K2I/F001 = KOSPI200 futures; KSP/0001 = KOSPI composite spot market.
         futures_row = _kor_vwap_fetch_investor_row("K2I", "F001")
     except Exception as exc:
-        errors.append(f"선물:{type(exc).__name__}")
+        errors.append(f"선물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
         spot_row = _kor_vwap_fetch_investor_row("KSP", "0001")
     except Exception as exc:
-        errors.append(f"현물:{type(exc).__name__}")
+        errors.append(f"현물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
         program_amount = _kor_vwap_fetch_program_flow()
     except Exception as exc:
-        errors.append(f"프로그램:{type(exc).__name__}")
+        errors.append(f"프로그램:{type(exc).__name__}:{str(exc)[:100]}")
 
     def _field(row, key):
         if not isinstance(row, dict):
@@ -21428,6 +21431,38 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
     return False
 
 
+def _kor_vwap_log_3m_entry_diagnostic(diagnostic):
+    """Log one explicit KOR entry-gate decision for each distinct completed 3m candle."""
+    if not isinstance(diagnostic, dict):
+        return
+    bar_key = str(diagnostic.get("bar_key") or "").strip()
+    if not bar_key:
+        log_event_keepalive(
+            "KOR_3M_ENTRY_DIAGNOSTIC_WAIT",
+            "🔎 [KOR 3M ENTRY CHECK] 완료 3분봉 없음 — 원본 1분봉 3개가 모두 수집될 때까지 진입 평가 대기",
+            interval_sec=180,
+        )
+        return
+    if bar_key == str(LIVE_CONFIG.get("_KOR_VWAP_LAST_3M_DIAGNOSTIC_BAR") or ""):
+        return
+    LIVE_CONFIG["_KOR_VWAP_LAST_3M_DIAGNOSTIC_BAR"] = bar_key
+    def _fmt(value):
+        return "미확인" if value is None else f"{float(value):,.2f}"
+    log_to_file(
+        "🔎 [KOR 3M ENTRY CHECK] "
+        f"완료봉={bar_key} | 원본1분봉={diagnostic.get('bars_1m', 0)} | "
+        f"완료3분봉={diagnostic.get('bars_3m', 0)} (최근 30봉 구조) | "
+        f"구조={diagnostic.get('trend', 'NEUTRAL')} | "
+        f"BOS={'READY' if diagnostic.get('bos_ready') else 'WAIT'}:"
+        f"{diagnostic.get('bos_direction', 'NEUTRAL')}"
+        f"{'/EVENT' if diagnostic.get('bos_event') else ''} | "
+        f"돌파가격={_fmt(diagnostic.get('bos_level'))} | "
+        f"종가={_fmt(diagnostic.get('close'))} | VWAP={_fmt(diagnostic.get('vwap'))} | "
+        f"5일평균범위={_fmt(diagnostic.get('average_range_pct'))}% | "
+        f"판정={diagnostic.get('status', 'WAIT')} | 사유={diagnostic.get('reason', '-')}"
+    )
+
+
 def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
     global KOR_VWAP_STATE
@@ -21561,6 +21596,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     morning_review_live_price = None
     morning_review_exit_reason = ""
     position = state.get("position") if isinstance(state.get("position"), dict) else None
+    entry = None
     if position:
         ticker = str(position.get("ticker") or "")
         ticker_label = _kor_vwap_ticker_label(ticker)
@@ -21643,8 +21679,21 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                         LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
                     ),
                 )
-            if entry:
-                _kor_vwap_submit_entry(state, entry)
+    _kor_diag = kor_vwap_build_entry_diagnostic(
+        state, market, flow, now, average_range,
+        allow_new_entries=allow_new_entries,
+        pending_active=pending_active,
+        min_daily_range_pct=_safe_float(
+            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+        ),
+        flow_max_age_sec=_safe_float(
+            LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
+        ),
+        entry=entry,
+    )
+    _kor_vwap_log_3m_entry_diagnostic(_kor_diag)
+    if entry:
+        _kor_vwap_submit_entry(state, entry)
 
     # Daily 11:30 review is independent of AUTO ON/OFF and does not require
     # an AUTO-managed MORNING_LONG position to exist.
