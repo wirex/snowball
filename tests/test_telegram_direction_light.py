@@ -266,6 +266,13 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "<b>🟢 📌 [USA] [매매] ⚡ 5분 매우 강한 상승 추세 (+15.96°) | DAY</b>",
         )
 
+    def test_usa_trade_range_guard_heading_is_market_first(self):
+        title = "🚨 [USA RANGE GUARD] SOXL 상한 초과 — 전량 매도 실행"
+        self.assertEqual(
+            normalize_telegram_market_title(title),
+            "<b>🚨 [USA] [RANGE GUARD] SOXL 상한 초과 — 전량 매도 실행</b>",
+        )
+
     def test_market_title_normalization_is_idempotent(self):
         message = "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지"
         normalized = normalize_telegram_market_title(message)
