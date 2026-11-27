@@ -70,7 +70,12 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("if _bos_final_authority_for_quant:", self.source)
         self.assertIn('5분 EMA20 방향=', self.source)
         self.assertIn('({_quant_final_direction_source})', self.source)
-        self.assertIn('EMA 방향 정렬(5분/1분)=', self.source)
+        data_thread = self.functions["data_thread"]
+        self.assertIn("classify_ema_direction_alignment(", data_thread)
+        self.assertIn("primary_direction=new_signal", data_thread)
+        self.assertIn("entry_direction=_quant_1m_direction", data_thread)
+        self.assertIn('_quant_alignment_label = "BOS/1분 EMA 정렬"', data_thread)
+        self.assertIn('_quant_alignment_label = "EMA 방향 정렬(5분/1분)"', data_thread)
 
     def test_bos_direction_requires_1m_ema_entry_alignment_without_5m_ema_veto(self):
         calculate = self.functions["_calculate_session_ema_direction"]
