@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.24
+# Version: 11.28.01
+# 11.28.01: Separate structural direction from executable direction; WAIT on EMA/BOS conflict, apply 3m BOS+LH/LL authority to KOR afternoon, and keep USA SOXX ORB direction observable when external holdings are present.
 # 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
 # 11.27.23: Compare 1m EMA entry alignment with the latched 5m BOS/CHoCH final direction in QUANT diagnostics.
 # 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
@@ -563,7 +564,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.24"
+VERSION = "11.28.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -679,7 +680,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import calculate_atr_percentage_context, calculate_adaptive_ema_angle_threshold, classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit, resolve_ema_published_direction, build_bos_authority_quant_reason
+from ema_primary_bos_manager import calculate_atr_percentage_context, calculate_adaptive_ema_angle_threshold, classify_ema20_angle_direction, classify_ema_direction_alignment, classify_ema_trend_persistence, update_ema_direction_confirmation, ema_pct_slope_angle_degrees, ema_slope_rule_angle_degrees, ema_angle_signal_light, resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, build_ema_angle_strength_title, update_bullish_dead_cross_watch, update_ema520_cross_verification, resolve_trade_alert_previous_direction, classify_bos_ema_relation, apply_5m_direction_backup, update_primary_trend_state, update_primary_direction_signal_latch, update_20bar_swing_structure_state, update_30bar_swing_structure_state, evaluate_one_hour_structure_context, evaluate_swing_entry_observation, update_ema_reversal_watch, update_ema_countertrend_risk_exit, resolve_ema_published_direction, build_bos_authority_quant_reason, resolve_bos_trade_decision
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -2905,6 +2906,29 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
             ).upper()
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
             direction = "NEUTRAL"
+
+        # A structural trend may remain latched while the lower timeframe is
+        # countertrend. Show WAIT (no target ETF) for the trading decision;
+        # actual order-status calls with a concrete ticker remain authoritative.
+        direction_wait = False
+        if ticker is None:
+            decisions = LIVE_CONFIG.get("_DIRECTION_DECISION_BY_MODE") or {}
+            decision = decisions.get(mode) if isinstance(decisions, dict) else None
+            if isinstance(decision, dict):
+                decision_status = str(decision.get("status") or "WAIT").upper().strip()
+                if decision_status != "ALLOW":
+                    direction = "NEUTRAL"
+                    direction_wait = True
+                else:
+                    trade_direction = str(
+                        decision.get("trade_direction") or "NEUTRAL"
+                    ).upper().strip()
+                    direction = (
+                        trade_direction
+                        if trade_direction in ("BULLISH", "BEARISH")
+                        else "NEUTRAL"
+                    )
+                    direction_wait = direction == "NEUTRAL"
         if ticker is not None:
             TRADING_STATUS["ticker"] = ticker_text
         if side is not None:
@@ -2926,7 +2950,7 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
             str(target_map.get(mode) or "").upper().strip()
             if isinstance(target_map, dict) else ""
         )
-        target = directional_target or remembered_target or "-"
+        target = "WAIT" if direction_wait else (directional_target or remembered_target or "-")
         stage = TRADING_STATUS.get("state") or "WAIT"
         attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
         filled = float(TRADING_STATUS.get("filled_qty") or 0)
@@ -22599,18 +22623,15 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         state["active_trade"] = active_trade
         _usa_soxx_orb_save_state(state)
 
+    unmanaged_holdings = []
     if not isinstance(active_trade, dict):
         holdings = _usa_soxx_orb_holdings(force=False)
         if holdings is None:
             return False
-        for ticker in (USA_LEV, USA_INV):
-            if _usa_soxx_orb_qty(holdings, ticker) > 0:
-                log_event_keepalive(
-                    f"USA_SOXX_ORB_UNMANAGED_{ticker}",
-                    f"🛡️ [USA SOXX ORB] 기존 미등록 보유 {ticker} 확인 — 자동 인수/추가매수 금지",
-                    interval_sec=300,
-                )
-                return False
+        unmanaged_holdings = [
+            ticker for ticker in (USA_LEV, USA_INV)
+            if _usa_soxx_orb_qty(holdings, ticker) > 0
+        ]
 
     history = current_soxx_df if isinstance(current_soxx_df, pd.DataFrame) else pd.DataFrame()
     latest_key = ""
@@ -22640,6 +22661,50 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
     LIVE_CONFIG["_USA_SOXX_ORB_STATE"] = state
     action = str(result.get("action") or "WAIT").upper()
     active_trade = state.get("active_trade")
+    _orb_regime = result.get("regime") if isinstance(result.get("regime"), dict) else {}
+    _orb_direction = str(
+        result.get("direction") or _orb_regime.get("direction") or "NEUTRAL"
+    ).upper().strip()
+    _orb_entry_action = action in ("ENTRY_1", "ADD_2")
+    _orb_direction_decision = {
+        "structure_direction": _orb_direction if _orb_direction in ("BULLISH", "BEARISH") else "NEUTRAL",
+        "entry_direction": _orb_direction if _orb_direction in ("BULLISH", "BEARISH") else "NEUTRAL",
+        "trade_direction": _orb_direction if _orb_entry_action and not unmanaged_holdings else "NEUTRAL",
+        "status": "ALLOW" if _orb_entry_action and not unmanaged_holdings and _orb_direction in ("BULLISH", "BEARISH") else "WAIT",
+        "source": "USA_SOXX_ORB",
+        "reason": str(result.get("reason") or "SOXX 개장 레인지 돌파·리테스트 대기"),
+        "session_date": today_ny,
+    }
+    direction_map = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
+    if not isinstance(direction_map, dict):
+        direction_map = {}
+        LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = direction_map
+    direction_map["USA"] = _orb_direction_decision
+    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"
+    LIVE_CONFIG["USA_SOXX_ORB_DIRECTION"] = _orb_direction
+    log_event_keepalive(
+        f"USA_DIRECTION_AUTHORITY_{_orb_direction}_{_orb_direction_decision['status']}",
+        f"🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | "
+        f"주방향={_orb_direction} | 매매판정={_orb_direction_decision['status']} "
+        f"| 목표={('SOXL' if _orb_direction == 'BULLISH' else 'SOXS' if _orb_direction == 'BEARISH' else 'WAIT') if _orb_direction_decision['status'] == 'ALLOW' else 'WAIT'} "
+        f"| 사유={_orb_direction_decision['reason']}",
+        interval_sec=60,
+    )
+    if unmanaged_holdings:
+        _unmanaged_text = ",".join(unmanaged_holdings)
+        log_event_keepalive(
+            "USA_SOXX_ORB_UNMANAGED_HOLDINGS",
+            f"🛡️ [USA SOXX ORB] 기존 미등록 보유={_unmanaged_text} — SOXX 방향 감시는 계속, "
+            "자동 인수·추가매수·매도는 하지 않음",
+            interval_sec=300,
+        )
+        _usa_soxx_orb_notify(
+            result, "UNMANAGED HOLDING", "",
+            f"미등록 계좌 보유 {_unmanaged_text} 존재 — 방향 모니터링만 수행, "
+            "전략 포지션으로 자동 인수하지 않음",
+        )
+        _usa_soxx_orb_save_state(state)
+        return False
     if isinstance(active_trade, dict):
         latest_soxx = float(result.get("soxx_price") or active_trade.get("last_soxx_price") or 0.0)
         if latest_soxx > 0:
@@ -26298,10 +26363,12 @@ def data_thread():
                 except (TypeError, ValueError, OverflowError):
                     _ema_1m_threshold_for_log = "미확인"
                 _bos_entry_target_for_log = (
-                    USA_LEV if new_signal == "BULLISH" else USA_INV
-                ) if mode == "USA" else (
-                    KOR_LEV if new_signal == "BULLISH" else KOR_INV
-                )
+                    (
+                        USA_LEV if new_signal == "BULLISH" else USA_INV
+                    ) if mode == "USA" else (
+                        KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                    )
+                ) if _bos_ema_entry_allowed else "WAIT (방향·진입 확인)"
                 if _bos_price_action_override:
                     _bos_entry_reason_for_log = "1분 가격충격 관리 상태 — 신규진입 확인 대기"
                 elif _bos_quality_pending:
@@ -26381,6 +26448,65 @@ def data_thread():
                     f"REVERSAL_WATCH({quant_result.get('EMA_REVERSAL_WATCH_DIRECTION', 'NEUTRAL')}) — "
                     f"{quant_result.get('EMA_REVERSAL_WATCH_REASON') or '5분봉 확정 대기'}"
                 )
+
+            # Publish one unambiguous trade decision separately from the latched
+            # structural direction. Risk/exit code keeps the structural direction;
+            # new entries require an aligned, confirmed 1m EMA.
+            _direction_authority = (
+                "BOS_CHOCH_5M" if _bos_final_authority_enabled
+                else str(quant_result.get("SIGNAL_ENGINE") or "SESSION_EMA")
+            )
+            _direction_decision = resolve_bos_trade_decision(
+                structure_direction=new_signal,
+                entry_direction=quant_result.get("EMA20_1M_DIRECTION"),
+                structure_ready=(
+                    _bos_final_authority_enabled
+                    or bool(quant_result.get("SESSION_EMA_READY", False))
+                ),
+                entry_ready=bool(quant_result.get("EMA20_1M_READY", False)),
+                entry_allowed=bool(entry_filter_allowed),
+                reversal_watch_active=_reversal_watch_active,
+                reversal_watch_direction=quant_result.get("EMA_REVERSAL_WATCH_DIRECTION", "NEUTRAL"),
+                authority=_direction_authority,
+            )
+            quant_result["STRUCTURE_DIRECTION"] = _direction_decision["structure_direction"]
+            quant_result["TRADE_DIRECTION"] = (
+                _direction_decision["trade_direction"]
+                if _direction_decision["allowed"] else "WAIT"
+            )
+            quant_result["TRADE_DIRECTION_ALLOWED"] = bool(_direction_decision["allowed"])
+            quant_result["DIRECTION_DECISION_STATUS"] = _direction_decision["status"]
+            quant_result["DIRECTION_DECISION_REASON"] = _direction_decision["reason"]
+            quant_result["DIRECTION_AUTHORITY"] = _direction_authority
+            _direction_decisions = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
+            if not isinstance(_direction_decisions, dict):
+                _direction_decisions = {}
+                LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = _direction_decisions
+            _direction_decisions[mode] = {
+                **_direction_decision,
+                "source": _direction_authority,
+                "session_date": str(_session_date(mode)),
+                "updated_at": _as_kst_datetime().isoformat(),
+            }
+            _direction_target = (
+                USA_LEV if mode == "USA" and _direction_decision["trade_direction"] == "BULLISH"
+                else USA_INV if mode == "USA" and _direction_decision["trade_direction"] == "BEARISH"
+                else KOR_LEV if mode == "KOR" and _direction_decision["trade_direction"] == "BULLISH"
+                else KOR_INV if mode == "KOR" and _direction_decision["trade_direction"] == "BEARISH"
+                else "WAIT"
+            )
+            log_event_keepalive(
+                f"DIRECTION_DECISION_{mode}_{_direction_decision['status']}_{_direction_decision['structure_direction']}_{_direction_decision['entry_direction']}",
+                f"🧭 [DIRECTION DECISION] {mode} | 주구조={_direction_decision['structure_direction']} "
+                f"({_direction_authority}) | 진입 EMA={_direction_decision['entry_direction']} "
+                f"| 매매방향={quant_result['TRADE_DIRECTION']} | 목표={_direction_target} "
+                f"| 판정={_direction_decision['status']} | {_direction_decision['reason']}",
+                interval_sec=60,
+            )
+            reason = str(quant_result.get("REASON") or reason)
+            if _direction_decision["status"] != "ALLOW":
+                reason = f"{reason} | 매매판정 WAIT: {_direction_decision['reason']}"
+                quant_result["REASON"] = reason
 
             # Send a separate one-shot observation when the opposite 1m trend becomes actionable.
             if bool(quant_result.get("EMA_REVERSAL_WATCH_TRIGGERED_NOW", False)):
@@ -26793,8 +26919,10 @@ def data_thread():
                         f"  └ 기울기 비교: 최근 {_quant_lookback_bars}개 5분봉 ({_quant_5m_compare_minutes}분)\n"
                         f"  └ 계산 데이터: 완료봉 {_quant_5m_completed}개 | 최소 필요 {_quant_5m_required}개 | {_quant_5m_status_text}\n"
                         f"{_quant_5m_diag_text}"
-                        f"• 최종 방향: {_quant_final_direction_display} ({_quant_final_direction_source})\n"
-                        f"• 최종 판정 사유: {_quant_final_reason}\n"
+                        f"• 메인 구조 방향: {_quant_final_direction_display} ({_quant_final_direction_source})\n"
+                        f"• 실제 매매 방향: {quant_result.get('TRADE_DIRECTION', new_signal)} "
+                        f"({'진입 허용' if quant_result.get('TRADE_DIRECTION_ALLOWED', False) else 'WAIT — 신규매수 금지'})\n"
+                        f"• 판정 근거: {quant_result.get('DIRECTION_DECISION_REASON') or _quant_final_reason}\n"
                         f"• 진입 판정: {_quant_entry_status_display}\n"
                         f"| 1분 방향={quant_result.get('EMA20_1M_DIRECTION', 'NEUTRAL')} "
                         f"| {_quant_alignment_label}={_quant_alignment} "
@@ -27943,12 +28071,13 @@ def data_thread():
                         )
                         if bool(quant_result.get("EMA_REVERSAL_WATCH_ACTIVE", False)):
                             target_word = (
-                                f"5분 BOS {new_signal} 방향 유지 / 1분 EMA {_entry_ema_direction} 반전 감시 — 신규진입 차단"
+                                f"메인 구조={new_signal} / 1분 EMA={_entry_ema_direction} 반전 감시 — "
+                                "매매방향 WAIT, 목표 ETF 미지정, 신규매수 금지"
                             )
                         elif not _bos_ema_ready_for_alert:
                             target_word = (
-                                f"5분 BOS {new_signal} 방향 유지 / 1분 EMA {_entry_ema_direction} "
-                                "방향·완료봉 지속성 확인 대기 — 신규진입 보류"
+                                f"메인 구조={new_signal} / 1분 EMA={_entry_ema_direction} — "
+                                "진입 확인 전까지 매매방향 WAIT, 목표 ETF 미지정"
                             )
                         else:
                             _bos_entry_target_word = (
