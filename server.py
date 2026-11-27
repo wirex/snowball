@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.16
+# Version: 11.27.17
+# 11.27.17: Allow repeated KOR 3m and USA SOXX ORB trade cycles after each prior position is closed.
 # 11.27.16: Use completed KOR 3-minute candles for HH/HL, BOS, and afternoon VWAP retests; retain 1-minute source VWAP.
 # 11.27.15: Put [USA]/[KOR] at the absolute start of Telegram titles; strip suffix and standalone market labels.
 # 11.27.14: Make /rg an independent persistent USA account-wide price-range sell guard, separate from /auto and /exit.
@@ -556,7 +557,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.16"
+VERSION = "11.27.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
