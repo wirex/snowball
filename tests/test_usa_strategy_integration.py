@@ -11,7 +11,7 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
-        self.assertIn('VERSION = "11.27.20"', self.server)
+        self.assertIn('VERSION = "11.27.21"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
         self.assertIn("def execute_decision(", self.server)
         self.assertIn("def execute_order(", self.server)
