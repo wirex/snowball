@@ -34,8 +34,8 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.27.21")
-        self.assertIn("# Version: 11.27.21", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.27.24")
+        self.assertIn("# Version: 11.27.24", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("Current production direction engine — 11.26.08", self.readme)
         self.assertIn("11.25.10", self.readme)
@@ -227,6 +227,13 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("신규진입: 차단", session_branch)
         self.assertNotIn("BOS", session_branch)
         self.assertNotIn("CHoCH", session_branch)
+
+    def test_bos_structure_uses_only_the_current_market_date(self):
+        evaluate_bos = self.functions["_evaluate_5m_swing_bos"]
+        self.assertIn("_bos_session_date = _bos_day_key(_session_date(mode))", evaluate_bos)
+        self.assertIn('work["_ts"].dt.strftime("%Y%m%d").eq(_bos_session_date)', evaluate_bos)
+        self.assertIn("이전 날짜 분봉은 EMA 워밍업 전용", evaluate_bos)
+        self.assertIn('"session_5m_bars": int(len(bars))', evaluate_bos)
 
     def test_bos_choch_owns_direction_and_ema_is_the_entry_confirmation(self):
         calculate = self.functions["_calculate_session_ema_direction"]
