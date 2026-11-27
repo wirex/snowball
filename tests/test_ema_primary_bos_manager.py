@@ -21,8 +21,52 @@ from ema_primary_bos_manager import (
     apply_5m_direction_backup,
     build_bos_authority_quant_reason,
     classify_ema_direction_alignment,
+    resolve_bos_trade_decision,
 )
 
+
+
+class TestStructuralVsTradeDirection(unittest.TestCase):
+    def test_countertrend_entry_is_wait_without_overwriting_structure(self):
+        decision = resolve_bos_trade_decision(
+            structure_direction="BULLISH",
+            entry_direction="BEARISH",
+            structure_ready=True,
+            entry_ready=True,
+            entry_allowed=False,
+        )
+        self.assertEqual(decision["structure_direction"], "BULLISH")
+        self.assertEqual(decision["entry_direction"], "BEARISH")
+        self.assertEqual(decision["trade_direction"], "NEUTRAL")
+        self.assertEqual(decision["status"], "WAIT")
+        self.assertFalse(decision["allowed"])
+        self.assertIn("방향 충돌", decision["reason"])
+
+    def test_confirmed_aligned_entry_publishes_trade_direction(self):
+        decision = resolve_bos_trade_decision(
+            structure_direction="BEARISH",
+            entry_direction="BEARISH",
+            structure_ready=True,
+            entry_ready=True,
+            entry_allowed=True,
+        )
+        self.assertEqual(decision["structure_direction"], "BEARISH")
+        self.assertEqual(decision["trade_direction"], "BEARISH")
+        self.assertEqual(decision["status"], "ALLOW")
+        self.assertTrue(decision["allowed"])
+
+    def test_reversal_watch_forces_wait_even_when_ema_points_same_way(self):
+        decision = resolve_bos_trade_decision(
+            structure_direction="BULLISH",
+            entry_direction="BULLISH",
+            structure_ready=True,
+            entry_ready=True,
+            entry_allowed=True,
+            reversal_watch_active=True,
+            reversal_watch_direction="BEARISH",
+        )
+        self.assertEqual(decision["status"], "WAIT")
+        self.assertEqual(decision["trade_direction"], "NEUTRAL")
 
 
 class TestEmaSlopeAngleDisplay(unittest.TestCase):
