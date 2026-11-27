@@ -2907,28 +2907,22 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
             direction = "NEUTRAL"
 
-        # A structural trend may remain latched while the lower timeframe is
-        # countertrend. Show WAIT (no target ETF) for the trading decision;
-        # actual order-status calls with a concrete ticker remain authoritative.
+        # Keep the confirmed structural direction visible even while entry is
+        # WAIT. The trade permission and ETF target are separate fields.
         direction_wait = False
+        direction_status = ""
         if ticker is None:
             decisions = LIVE_CONFIG.get("_DIRECTION_DECISION_BY_MODE") or {}
             decision = decisions.get(mode) if isinstance(decisions, dict) else None
             if isinstance(decision, dict):
                 decision_status = str(decision.get("status") or "WAIT").upper().strip()
-                if decision_status != "ALLOW":
-                    direction = "NEUTRAL"
-                    direction_wait = True
-                else:
-                    trade_direction = str(
-                        decision.get("trade_direction") or "NEUTRAL"
-                    ).upper().strip()
-                    direction = (
-                        trade_direction
-                        if trade_direction in ("BULLISH", "BEARISH")
-                        else "NEUTRAL"
-                    )
-                    direction_wait = direction == "NEUTRAL"
+                structure_direction = str(
+                    decision.get("structure_direction") or "NEUTRAL"
+                ).upper().strip()
+                if structure_direction in ("BULLISH", "BEARISH"):
+                    direction = structure_direction
+                direction_wait = decision_status != "ALLOW"
+                direction_status = decision_status
         if ticker is not None:
             TRADING_STATUS["ticker"] = ticker_text
         if side is not None:
@@ -2965,11 +2959,18 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
         ):
             return
 
-        log_to_file(
-            f"📌 [TRADING STATUS] {mode} | {session} | {direction} | "
-            f"목표={target} | 단계={stage}{attempt_text} | "
-            f"체결누적={filled:g}주 | 자동매매={auto}"
-        )
+        if direction_status:
+            log_to_file(
+                f"📌 [TRADING STATUS] {mode} | {session} | 주구조={direction} | "
+                f"매매판정={direction_status} | 목표={target} | 단계={stage}{attempt_text} | "
+                f"체결누적={filled:g}주 | 자동매매={auto}"
+            )
+        else:
+            log_to_file(
+                f"📌 [TRADING STATUS] {mode} | {session} | {direction} | "
+                f"목표={target} | 단계={stage}{attempt_text} | "
+                f"체결누적={filled:g}주 | 자동매매={auto}"
+            )
         LAST_TRADING_STATUS_LOG_TS = now
         LAST_TRADING_STATUS_LOG_SIGNATURE = status_signature
     except Exception as e:
@@ -21820,6 +21821,69 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
         ),
         entry=entry,
+    )
+
+    # Publish the independent KOR VWAP engine's structure and current trade
+    # decision into the common status map. No USA/global direction is reused.
+    _kor_structure_direction = str(
+        market.get("three_minute_trend_direction") or "NEUTRAL"
+    ).upper().strip()
+    _kor_bos_direction = str(
+        market.get("three_minute_bos_latched_direction") or "NEUTRAL"
+    ).upper().strip()
+    _kor_structure_aligned = bool(
+        market.get("three_minute_direction_aligned", False)
+    )
+    _kor_active_structure = (
+        _kor_structure_direction
+        if _kor_structure_direction in ("BULLISH", "BEARISH")
+        else "NEUTRAL"
+    )
+    _kor_entry_direction = str(
+        (entry or {}).get("direction") or "NEUTRAL"
+    ).upper().strip()
+    _kor_entry_ready = bool(
+        entry
+        and _kor_structure_aligned
+        and _kor_entry_direction == _kor_bos_direction
+        and _kor_entry_direction == _kor_structure_direction
+    )
+    _kor_decision_status = (
+        "ALLOW" if _kor_entry_ready and not is_observation_mode() and allow_new_entries
+        else "WAIT"
+    )
+    _kor_direction_map = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
+    if not isinstance(_kor_direction_map, dict):
+        _kor_direction_map = {}
+        LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = _kor_direction_map
+    _kor_direction_map["KOR"] = {
+        "structure_direction": _kor_active_structure,
+        "bos_direction": _kor_bos_direction,
+        "entry_direction": _kor_entry_direction,
+        "trade_direction": (
+            _kor_entry_direction if _kor_decision_status == "ALLOW" else "NEUTRAL"
+        ),
+        "status": _kor_decision_status,
+        "source": "KOR_3M_BOS_HH_HL_LH_LL",
+        "reason": (
+            str((entry or {}).get("reason") or "새 3분봉 BOS/VWAP 진입조건 대기")
+            if _kor_entry_ready
+            else str(
+                market.get("three_minute_direction_wait_reason")
+                or f"3분 구조={_kor_active_structure}, 최근 확정 BOS={_kor_bos_direction} — "
+                   "구조 일치 및 신규 진입조건 대기"
+            )
+        ),
+        "session_date": session_date,
+        "updated_at": now.isoformat(),
+    }
+    log_event_keepalive(
+        f"KOR_DIRECTION_DECISION_{_kor_active_structure}_{_kor_bos_direction}_{_kor_decision_status}",
+        f"🧭 [KOR DIRECTION DECISION] source=3M BOS + HH/HL/LH/LL "
+        f"| 주구조={_kor_active_structure} | 확정 BOS={_kor_bos_direction} "
+        f"| 진입신호={_kor_entry_direction} | 매매판정={_kor_decision_status} "
+        f"| {_kor_direction_map['KOR']['reason']}",
+        interval_sec=60,
     )
     _kor_vwap_log_3m_entry_diagnostic(_kor_diag)
     if entry:
