@@ -34,8 +34,8 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.26.24")
-        self.assertIn("# Version: 11.26.24", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.27.13")
+        self.assertIn("# Version: 11.27.13", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
         self.assertIn("Current production direction engine — 11.26.08", self.readme)
         self.assertIn("11.25.10", self.readme)
@@ -208,7 +208,10 @@ class SessionEMAEngineTests(unittest.TestCase):
         self.assertIn("build_ema_angle_strength_title(", self.source)
         self.assertIn('quant_result.get("EMA20_5M_ANGLE_DEG")', self.source)
         self.assertIn('if bool(quant_result.get("SESSION_EMA_ENGINE_ENABLED", False))', self.source)
-        self.assertIn('f"📌 [매매] {_timing_angle_title} | {mode} | {_session_display}"', self.source)
+        self.assertIn('_timing_market_tag = (', self.source)
+        self.assertIn('"[USA] " if str(mode or "").strip().upper() == "USA" else ""', self.source)
+        self.assertIn('f"📌 {_timing_market_tag}[매매] {_timing_angle_title}{_timing_market_suffix} | {_session_display}"', self.source)
+        self.assertIn('f"📌 {_timing_market_tag}[매매]{_timing_market_suffix} | {_session_display}"', self.source)
         self.assertIn('r"(?m)^\\s*📌\\s*\\[매매\\]\\s"', self.source)
 
     def test_session_telegram_evidence_separates_5m_trend_from_1m_entry_direction(self):
