@@ -19577,7 +19577,7 @@ def handle_telegram_command(text, chat_id):
             else:
                 _rg_status_lines.append("• 시작: /rg 하한 상한 (예: /rg 25 45)")
             _rg_status_lines.append("• 중지: /rg off")
-            send_telegram_message("\\n".join(_rg_status_lines))
+            send_telegram_message("\n".join(_rg_status_lines))
             return
 
         if len(parts) == 2 and parts[1].lower() == "off":
@@ -19590,8 +19590,8 @@ def handle_telegram_command(text, chat_id):
                 _range_guard_save_state(_rg_state)
             RANGE_GUARD_PENDING_TICKERS.clear()
             send_telegram_message(
-                "🔴 [USA RANGE GUARD] 감시를 중지했습니다.\\n"
-                "• /auto 및 /exit 설정은 변경하지 않았습니다.\\n"
+                "🔴 [USA RANGE GUARD] 감시를 중지했습니다.\n"
+                "• /auto 및 /exit 설정은 변경하지 않았습니다.\n"
                 "• 이미 KIS에 접수된 매도 주문은 거래소 주문 상태에 따라 계속 처리될 수 있습니다."
             )
             return
@@ -19620,8 +19620,8 @@ def handle_telegram_command(text, chat_id):
         if (_old_rg_state.get("pending_orders") or {}):
             _pending_rg_names = ", ".join((_old_rg_state.get("pending_orders") or {}).keys())
             send_telegram_message(
-                "🟡 [USA RANGE GUARD] 기존 청산 주문의 체결 확인이 진행 중입니다.\\n"
-                f"• 확인 대상: {_pending_rg_names}\\n"
+                "🟡 [USA RANGE GUARD] 기존 청산 주문의 체결 확인이 진행 중입니다.\n"
+                f"• 확인 대상: {_pending_rg_names}\n"
                 "• 주문 상태 확인 전 새 범위로 덮어쓰지 않았습니다."
             )
             return
@@ -19641,7 +19641,7 @@ def handle_telegram_command(text, chat_id):
         _rg_cache_age = max(0.0, time.time() - _rg_cache_ts) if _rg_cache_ts > 0 else float("inf")
         if _rg_cache_age > 45.0:
             send_telegram_message(
-                f"❌ [USA RANGE GUARD] 잔고 스냅샷이 오래되어 감시를 시작하지 않았습니다.\\n"
+                f"❌ [USA RANGE GUARD] 잔고 스냅샷이 오래되어 감시를 시작하지 않았습니다.\n"
                 f"• 잔고 갱신 경과: {_rg_cache_age:.1f}초"
             )
             return
@@ -19679,7 +19679,7 @@ def handle_telegram_command(text, chat_id):
 
         if not _rg_tickers:
             send_telegram_message(
-                "⚠️ [USA RANGE GUARD] 현재 미국 계좌에 감시할 보유 종목이 없습니다.\\n"
+                "⚠️ [USA RANGE GUARD] 현재 미국 계좌에 감시할 보유 종목이 없습니다.\n"
                 "• 범위는 저장하지 않았고 자동 감시도 시작하지 않았습니다."
             )
             return
@@ -19703,12 +19703,12 @@ def handle_telegram_command(text, chat_id):
         RANGE_GUARD_PENDING_TICKERS.clear()
 
         send_telegram_message(
-            f"🟢 [USA RANGE GUARD] 감시 시작\\n"
-            f"• 하한: ${_range_min_new:,.2f} 미만 → 해당 종목 전량 매도\\n"
-            f"• 상한: ${_range_max_new:,.2f} 초과 → 해당 종목 전량 매도\\n"
-            "• /auto 및 /exit ON/OFF와 독립적으로 작동합니다.\\n"
+            f"🟢 [USA RANGE GUARD] 감시 시작\n"
+            f"• 하한: ${_range_min_new:,.2f} 미만 → 해당 종목 전량 매도\n"
+            f"• 상한: ${_range_max_new:,.2f} 초과 → 해당 종목 전량 매도\n"
+            "• /auto 및 /exit ON/OFF와 독립적으로 작동합니다.\n"
             "• 현재 미국 계좌 보유 종목:"
-            + ("\\n" + "\\n".join(_rg_display_lines) if _rg_display_lines else "")
+            + ("\n" + "\n".join(_rg_display_lines) if _rg_display_lines else "")
         )
         log_to_file(
             f"🟢 [USA RANGE GUARD] started | low={_range_min_new:.4f} "
@@ -29685,8 +29685,8 @@ def range_guard_thread():
                     _manual_position_save_state(manual_state)
 
                 send_telegram_message(
-                    f"🚨 [USA RANGE GUARD] {ticker} {trigger_side_text} — 전량 매도 실행\\n"
-                    f"• 현재가: ${trigger_price:,.2f} | 범위: ${low:,.2f} 미만 / ${high:,.2f} 초과\\n"
+                    f"🚨 [USA RANGE GUARD] {ticker} {trigger_side_text} — 전량 매도 실행\n"
+                    f"• 현재가: ${trigger_price:,.2f} | 범위: ${low:,.2f} 미만 / ${high:,.2f} 초과\n"
                     f"• KIS 보유수량: {sell_qty:g}주 | /auto 및 /exit와 독립"
                 )
                 log_to_file(
@@ -29739,8 +29739,8 @@ def range_guard_thread():
                         })
                         _manual_position_save_state(manual_state)
                     send_telegram_message(
-                        f"🟡 [USA RANGE GUARD] {ticker} 매도 주문 접수/상태 확인 대기\\n"
-                        f"• 상태: {order_status} | 주문번호: {order_no or '확인 대기'}\\n"
+                        f"🟡 [USA RANGE GUARD] {ticker} 매도 주문 접수/상태 확인 대기\n"
+                        f"• 상태: {order_status} | 주문번호: {order_no or '확인 대기'}\n"
                         "• 잔고 0주 확인 전까지 중복 매도 주문을 보내지 않습니다."
                     )
                     log_to_file(
@@ -29765,7 +29765,7 @@ def range_guard_thread():
                         })
                         _manual_position_save_state(manual_state)
                     send_telegram_message(
-                        f"❌ [USA RANGE GUARD] {ticker} 매도 주문 전송 실패\\n"
+                        f"❌ [USA RANGE GUARD] {ticker} 매도 주문 전송 실패\n"
                         f"• 상태: {order_status} | 20초 후 조건을 다시 확인합니다."
                     )
                     log_to_file(
@@ -29777,7 +29777,7 @@ def range_guard_thread():
         except Exception as exc:
             log_to_file(
                 f"❌ [USA RANGE GUARD] monitor error: "
-                f"{type(exc).__name__}: {exc}\\n{traceback.format_exc()}"
+                f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"
             )
             time.sleep(5.0)
 
