@@ -258,6 +258,10 @@ The standard `[매매]` Telegram title may add a display-only strength label fro
 
 FLOW WATCH headings always use two direction lights: the first light is the current confirmed USA market trend (BULLISH green, BEARISH red, NEUTRAL yellow, unknown white); the second light is the detected flow event (buy pressure green, sell pressure red, neutral/unclear yellow). For example, an existing bullish market with detected sell pressure is `🟢 🔴 [FLOW WATCH]`; bullish market with buy pressure is `🟢 🟢 [FLOW WATCH]`. The global Telegram direction-light normalizer may refresh the first light immediately before sending while preserving the second event light. FLOW WATCH remains observation-only.
 
+## Telegram market-first title convention — 11.27.15
+
+Every market-aware Telegram title starts with the market tag before any light or alert icon: `[USA] 🟢 ⚠️ [REVERSAL WATCH]` or `[KOR] 🟢 📌 [매매]`. The shared sender normalizes market labels embedded in headings, trailing `— USA/KOR` suffixes, and legacy standalone market lines. A duplicate standalone market line is removed; session labels such as `DAY` remain visible. Body rows and ordinary USA/KOR text are not rewritten.
+
 ## Google Sheets and Telegram
 
 - New direction rows use the canonical hybrid algorithm `EMA20_5M_1M_HYBRID` in every session. Historical rows are not silently rewritten.
