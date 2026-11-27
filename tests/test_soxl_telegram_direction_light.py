@@ -18,6 +18,23 @@ class TestSOXLTelegramDirectionLight(unittest.TestCase):
             source,
         )
 
+    def test_all_outgoing_titles_use_market_first_normalization(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("normalize_telegram_market_title", source)
+        self.assertIn(
+            "telegram_msg = normalize_telegram_market_title(telegram_msg)",
+            source,
+        )
+        light_position = source.index(
+            "telegram_msg = prepend_telegram_direction_light("
+        )
+        title_position = source.index(
+            "telegram_msg = normalize_telegram_market_title(telegram_msg)"
+        )
+        html_position = source.index("telegram_msg = escape_telegram_html(telegram_msg)")
+        self.assertLess(light_position, title_position)
+        self.assertLess(title_position, html_position)
+
     def test_soxl_alert_still_uses_shared_telegram_transport(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("message = format_soxl_accumulation_alert(result)", source)
