@@ -89,6 +89,11 @@ def make_afternoon_rows():
 
 
 class KorSessionVwapStrategyTests(unittest.TestCase):
+    def test_default_state_starts_without_a_confirmed_3m_bos_direction(self):
+        state = default_state(TRADE_DATE)
+        self.assertEqual(state["three_minute_bos_latched_direction"], "NEUTRAL")
+        self.assertEqual(state["three_minute_bos_latched_bar_key"], "")
+
     def test_completed_minute_bars_and_opening_range(self):
         now = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
         state = update_minute_bars(default_state(TRADE_DATE), make_morning_rows(), now)
