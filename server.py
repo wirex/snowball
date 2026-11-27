@@ -11375,6 +11375,7 @@ def _evaluate_5m_swing_bos(
                 "source_symbol": source_symbol,
                 "session_date": _bos_session_date,
             }
+            state_map[mode] = saved_state
             log_to_file(
                 f"🔄 [BOS SESSION RESET] {mode} | 이전 구조 이벤트를 현재 거래일에서 재사용하지 않음 "
                 f"| 이전 세션={_saved_bos_session_date or _saved_bos_bar_date or 'UNKNOWN'} "
