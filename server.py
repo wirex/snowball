@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.05
+# Version: 11.27.06
+# 11.27.06: Show Korean KODEX names beside ticker codes in all KOR VWAP entry/exit Telegram alerts.
 # 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
 # 11.27.01: Review KOR morning position at 11:15 KST; exit only on existing stop/profit/VWAP conditions, otherwise keep holding; retain full EOD exit at 15:15.
@@ -550,7 +551,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.05"
+VERSION = "11.27.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21002,8 +21003,19 @@ def _kor_vwap_register_filled_position(state, entry, holdings=None):
     return True
 
 
+def _kor_vwap_ticker_label(ticker):
+    """Return a human-readable KOR ETF label while preserving the broker symbol."""
+    code = str(ticker or "").strip()
+    name = {
+        "069500": "KODEX 200",
+        "114800": "KODEX 인버스",
+    }.get(code)
+    return f"{code} {name}" if name else code
+
+
 def _kor_vwap_submit_entry(state, entry):
     ticker = str(entry.get("ticker") or "")
+    ticker_label = _kor_vwap_ticker_label(ticker)
     phase = str(entry.get("phase") or "")
     now_text = _as_kst_datetime().strftime("%H:%M:%S")
     notify_key = (
@@ -21014,7 +21026,7 @@ def _kor_vwap_submit_entry(state, entry):
     if is_observation_mode():
         if not state.get(notify_key):
             _kor_vwap_send(
-                f"📌 [KOR VWAP 매수 신호] {ticker} {phase}\n"
+                f"📌 [KOR VWAP 매수 신호] {ticker_label} {phase}\n"
                 f"• 시각: {now_text} KST\n"
                 f"• 근거: {entry.get('reason')}\n"
                 "• 상태: /auto OFF — 실제 주문은 전송하지 않습니다."
@@ -21087,7 +21099,7 @@ def _kor_vwap_submit_entry(state, entry):
         return False
 
     _kor_vwap_send(
-        f"🟢 [KOR VWAP 실제 매수 시도] {ticker} {phase}\n"
+        f"🟢 [KOR VWAP 실제 매수 시도] {ticker_label} {phase}\n"
         f"• 주문가능수량: {max_qty:,}주 × {allocation_pct:.1f}% = {qty:,}주\n"
         f"• 현재가: ₩{price:,.0f}\n"
         f"• 근거: {entry.get('reason')}"
@@ -21159,6 +21171,7 @@ def _kor_vwap_try_pending_entry(state):
 
 def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
     ticker = str(position.get("ticker") or "")
+    ticker_label = _kor_vwap_ticker_label(ticker)
     reason = str(exit_plan.get("reason") or "STRATEGY_EXIT")
     return_pct = _safe_float(exit_plan.get("return_pct"), 0.0)
 
@@ -21195,7 +21208,7 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
         )
         if state.get("last_exit_signal_key") != key:
             _kor_vwap_send(
-                f"🔴 [KOR VWAP 청산 신호] {ticker}\n"
+                f"🔴 [KOR VWAP 청산 신호] {ticker_label}\n"
                 f"• 조건: {reason}\n"
                 f"• 현재 수익률: {return_pct:+.3f}%\n"
                 "• 상태: /auto OFF — 실제 매도 주문은 전송하지 않습니다."
@@ -21227,7 +21240,7 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
     )
     if state.get("exit_notice_key") != exit_key:
         _kor_vwap_send(
-            f"🔴 [KOR VWAP 청산 실행] {ticker}\n"
+            f"🔴 [KOR VWAP 청산 실행] {ticker_label}\n"
             f"• 조건: {reason}\n"
             f"• 현재 수익률: {return_pct:+.3f}%\n"
             f"• 수량: {qty:,}주"
@@ -21398,6 +21411,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     position = state.get("position") if isinstance(state.get("position"), dict) else None
     if position:
         ticker = str(position.get("ticker") or "")
+        ticker_label = _kor_vwap_ticker_label(ticker)
         live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
         if live_price > 0:
             exit_plan = kor_vwap_evaluate_exit(
@@ -21438,7 +21452,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                     else "VWAP/완료봉 자료 미확인 — 보유 유지하며 가격·손익 조건 계속 감시"
                 )
                 _kor_vwap_send(
-                    f"🟡 [KOR 11:15 오전 포지션 점검] {ticker}\n"
+                    f"🟡 [KOR 11:15 오전 포지션 점검] {ticker_label}\n"
                     "• 판단: 손절·익절·VWAP 이탈 조건 미충족 — 계속 보유\n"
                     f"• 평가 수익률: {review_return_pct:+.3f}%\n"
                     f"• 시장 확인: {review_market_text}\n"
