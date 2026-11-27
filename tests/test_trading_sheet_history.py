@@ -1,3 +1,4 @@
+import ast
 import re
 import unittest
 from pathlib import Path
@@ -87,6 +88,38 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIsNotNone(
             timing_pattern.search("📌 [매매] USA | REGULAR")
         )
+
+    def test_market_first_trade_alerts_are_logged_even_in_observation_mode(self):
+        tree = ast.parse(self.source)
+        helper = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_is_trade_signal_sheet_row"
+        )
+        namespace = {"re": re}
+        module = ast.Module(body=[helper], type_ignores=[])
+        exec(compile(module, "<trade-sheet-helper>", "exec"), namespace)
+        is_trade_row = namespace["_is_trade_signal_sheet_row"]
+
+        messages = (
+            "📌 [매매] USA | REGULAR\n• 진입 판정: WAIT",
+            "📌 [USA] [매매] | DAY\n• 진입 판정: BLOCKED",
+            "<b>[USA] 🔴 📌 [매매]</b>\nDAY\n• 상태: 관망모드(자동매매 OFF)",
+            "**[KOR] 🟢 📌 [매매]**\nREGULAR\n• 상태: 관망모드(자동매매 OFF)",
+        )
+        for message in messages:
+            with self.subTest(message=message.splitlines()[0]):
+                self.assertTrue(is_trade_row(message))
+
+        self.assertFalse(
+            is_trade_row("📊 [USA] [시장 브리핑]\n• 설명: [매매]와는 별도 메시지")
+        )
+        self.assertIn(
+            "is_trade_signal_row = _is_trade_signal_sheet_row(log_msg)",
+            self.sheet_logger,
+        )
+        self.assertNotIn("is_observation_mode()", self.sheet_logger)
+        self.assertIn("log_to_all(COL_SUMM, timing_msg, trend_direction=new_signal)", self.source)
 
     def test_startup_direction_notice_is_saved_as_ema_direction_history(self):
         self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
