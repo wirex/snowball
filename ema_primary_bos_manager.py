@@ -385,6 +385,68 @@ def build_bos_authority_quant_reason(
     return " — ".join(parts)
 
 
+
+def resolve_bos_trade_decision(
+    structure_direction: object,
+    entry_direction: object,
+    *,
+    structure_ready: object = True,
+    entry_ready: object = True,
+    entry_allowed: object = False,
+    reversal_watch_active: object = False,
+    reversal_watch_direction: object = "NEUTRAL",
+    authority: object = "BOS_CHOCH",
+) -> dict:
+    """Separate the latched structural trend from the direction currently safe to trade.
+
+    The structural direction remains available for position/risk management. A
+    tradable direction is published only when the entry timeframe agrees and
+    its persistence gate has passed. During a reversal watch or data conflict,
+    the trading decision is WAIT and no leveraged ETF target is published.
+    """
+    structure = _direction(structure_direction)
+    entry = _direction(entry_direction)
+    watch = bool(reversal_watch_active)
+    ready = bool(structure_ready and structure in _DIRECTIONS)
+    entry_is_ready = bool(entry_ready and entry in _DIRECTIONS)
+    allowed = bool(entry_allowed)
+
+    if not ready:
+        status = "WAIT"
+        reason = "구조 방향 미확정 — 신규매수 대기"
+    elif watch:
+        status = "WAIT"
+        reason = (
+            f"주구조 {structure} 유지 중 { _direction(reversal_watch_direction) } "
+            "반전 감시 — 방향 충돌, 신규매수 금지"
+        )
+    elif not entry_is_ready:
+        status = "WAIT"
+        reason = f"주구조 {structure} / 진입 EMA 데이터 대기 — 신규매수 대기"
+    elif entry != structure:
+        status = "WAIT"
+        reason = (
+            f"주구조 {structure}와 진입 EMA {entry} 반대 — "
+            "방향 충돌, 신규매수 금지"
+        )
+    elif not allowed:
+        status = "WAIT"
+        reason = f"주구조 {structure} / 진입 EMA {entry} 일치 — 지속성·진입조건 확인 대기"
+    else:
+        status = "ALLOW"
+        reason = f"주구조 {structure}와 진입 EMA {entry} 일치 — 신규진입 허용"
+
+    return {
+        "structure_direction": structure if ready else "NEUTRAL",
+        "entry_direction": entry if entry_is_ready else "NEUTRAL",
+        "trade_direction": structure if status == "ALLOW" else "NEUTRAL",
+        "status": status,
+        "allowed": status == "ALLOW",
+        "authority": str(authority or "BOS_CHOCH").strip().upper(),
+        "reason": reason,
+    }
+
+
 def update_ema_direction_confirmation(
     state: object,
     candidate_direction: object,
