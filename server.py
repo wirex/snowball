@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.27.11
-# 11.27.11: Send the KOR 11:30 position review once every trading day, independent of AUTO ON/OFF or whether a managed morning position exists.
+# Version: 11.27.12
+# 11.27.12: Send the KOR 11:30 position review every trading day regardless of AUTO ON/OFF or position; track successful delivery separately from legacy state.
 # 11.27.09: Normalize every Telegram title to put [USA]/[KOR] first, split alert labels into a second bracket, and bold the title.
 # 11.27.05: Keep KOR VWAP entry-signal evaluation active in AUTO OFF observation mode even with existing/manual KODEX holdings; retain live-order holding guard.
 # 11.26.25: Split USA SOXX ORB into 50% morning + 50% NY 11:30 afternoon entry phases; size each phase from USA account equity and keep all exit sells full-quantity.
@@ -552,7 +552,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.27.11"
+VERSION = "11.27.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -21404,7 +21404,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         # The overnight safety-exit path normally returns early. Still deliver
         # the scheduled 11:30 report if an overnight holding keeps this path active.
         if kor_vwap_should_send_1130_review(
-            now, state.get("morning_review_date"), session_date
+            now, state.get("morning_review_report_date"), session_date
         ):
             review_holdings = _kor_vwap_holdings(force=True)
             review_message = kor_vwap_build_1130_review_message(
@@ -21417,6 +21417,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             )
             if _kor_vwap_send(review_message):
                 state["morning_review_date"] = session_date
+                state["morning_review_report_date"] = session_date
                 _kor_vwap_state_save(force=True)
         return True
 
@@ -21527,7 +21528,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     # Daily 11:30 review is independent of AUTO ON/OFF and does not require
     # an AUTO-managed MORNING_LONG position to exist.
     if kor_vwap_should_send_1130_review(
-        now, state.get("morning_review_date"), session_date
+        now, state.get("morning_review_report_date"), session_date
     ):
         review_position = (
             morning_review_position_snapshot
