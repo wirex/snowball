@@ -15,7 +15,7 @@ def _block(start_marker, end_marker):
 
 
 class USARangeGuardTests(unittest.TestCase):
-    def test_version_is_11_27_14(self):
+    def test_version_is_11_27_16(self):
         self.assertIn('VERSION = "11.27.16"', SOURCE)
         self.assertIn("# Version: 11.27.16", SOURCE.splitlines()[:10])
 
