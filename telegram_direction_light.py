@@ -240,6 +240,224 @@ def normalize_telegram_market_title(message: Any) -> str:
 
     return "\n".join(output)
 
+def normalize_telegram_category_title(message: Any) -> str:
+    """Add SnowBall's three-level purpose/category tags to market-aware alerts.
+
+    Canonical headings:
+      [USA] [TRADE] [당일매매] ...
+      [USA] [INVEST] [장기 분할매수 감시] ...
+      [USA] [MONITOR] [단기 수급 감시|추세·급변동 경고|계좌·보유종목 보호|시장 브리핑] ...
+
+    Existing alert labels and message bodies are preserved. This runs at the final
+    Telegram presentation layer, after routing/logging, so legacy predicates and
+    Google Sheets event classification continue to see their original messages.
+    """
+    text = str(message or "")
+    if not text:
+        return text
+
+    lines = text.splitlines()
+    if not lines:
+        return text
+    first_index = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if first_index is None:
+        return text
+
+    first_line = lines[first_index]
+    plain_lines = [
+        re.sub(r"</?b>|</?strong>|\*\*", "", line, flags=re.IGNORECASE)
+        for line in lines[:8]
+    ]
+    context = "\n".join(plain_lines).upper()
+
+    # Do not add a second taxonomy prefix if this formatter is called again.
+    if re.search(
+        r"\[(?:TRADE|INVEST|MONITOR)\]\s*\["
+        r"(?:당일매매|장기 분할매수 감시|단기 수급 감시|추세·급변동 경고|"
+        r"계좌·보유종목 보호|시장 브리핑)\]",
+        "\n".join(plain_lines[:3]),
+        flags=re.IGNORECASE,
+    ):
+        return text
+
+    category = None
+
+    # Long-horizon daily accumulation is distinct from the intraday
+    # ACCUMULATION WATCH observer, which is handled under short-term flow.
+    if any(token in context for token in (
+        "DAILY SPLIT RADAR",
+        "SOXL DCA WATCH",
+        "SOXS DCA WATCH",
+        "장기 분할매수 감시",
+        "분할매수 감시] WATCH",
+    )):
+        category = ("INVEST", "장기 분할매수 감시")
+
+    elif any(token in context for token in (
+        "FLOW WATCH",
+        "ACCUMULATION WATCH",
+        "SMART MONEY FLOW",
+        "KOR VWAP FLOW",
+    )):
+        category = ("MONITOR", "단기 수급 감시")
+
+    elif any(token in context for token in (
+        "RANGE GUARD",
+        "MANUAL POSITION GUARD",
+        "HARD STOP",
+        "SOFT STOP",
+        "STOP LOSS",
+        "RISK ALERT",
+        "RISK MANAGEMENT EXIT",
+        "RISK EXIT SIGNAL",
+        "AUTO PROTECTION",
+        "SLIPPAGE GUARD",
+        "계좌 보호",
+        "보유종목 보호",
+    )):
+        category = ("MONITOR", "계좌·보유종목 보호")
+
+    elif any(token in context for token in (
+        "REVERSAL WATCH",
+        "RAPID MOVE",
+        "EARLY REVERSAL",
+        "EARLY WARNING",
+        "DEEP REVERSAL",
+        "RESISTANCE FAILURE",
+        "RESISTANCE BREAKOUT",
+        "BOS STALE GUARD",
+        "CHOCH",
+        "CHoCH",
+        "EARLY STRUCTURE",
+        "STRUCTURE GATE",
+        "COUNTERTREND",
+        "WHIPSAW",
+        "EMA CROSS",
+        "추세 전환",
+        "급변동",
+        "반전 관찰",
+    )):
+        category = ("MONITOR", "추세·급변동 경고")
+
+    elif any(token in context for token in (
+        "[매매]",
+        "[매매 타이밍]",
+        "BUY SIGNAL",
+        "ORDER REQUEST",
+        "ORDER_PENDING",
+        "ORDER_FAIL",
+        "ORDER_STATUS",
+        "ORDER CANCEL",
+        "ORDER REJECT",
+        "ORDER EXCEPT",
+        "TRADE COMMAND",
+        "MANUAL BUY",
+        "MANUAL SELL",
+        "MANUAL SELL REPLACE",
+        "TRADING STATUS",
+        "KOR VWAP 매수",
+        "KOR VWAP 청산",
+        "USA SOXX ORB",
+        "USA DAY AFTER SIGNAL",
+        "USA DAY AFTER SPECIAL ENTRY",
+        "당일매매",
+        "전량체결",
+        "부분체결",
+        "주문 완료",
+        "매수 완료",
+        "매도 완료",
+    )):
+        category = ("TRADE", "당일매매")
+
+    elif any(token in context for token in (
+        "[SESSION]",
+        "[DIRECTION]",
+        "DIRECTION NOTICE",
+        "USA FINAL DIRECTION",
+        "10:30 수급",
+        "수급·환율 판단",
+        "MACRO MONITOR",
+        "DAY AFTER CONTEXT",
+        "PREMARKET",
+        "GAP RECOVERY",
+        "OPEN WARMUP",
+        "PREOPEN GAP",
+        "MARKET CLOSE",
+        "정규장 통계",
+        "누적 실현수익률",
+        "가상매매 집계",
+        "시장 브리핑",
+    )):
+        category = ("MONITOR", "시장 브리핑")
+
+    else:
+        # All other explicitly market-tagged operational/analysis alerts belong
+        # to MONITOR / market briefing. Untagged generic command replies stay as-is.
+        market_in_context = re.search(r"\[(USA|KOR)\]", context, flags=re.IGNORECASE)
+        if market_in_context:
+            category = ("MONITOR", "시장 브리핑")
+
+    if category is None:
+        return text
+
+    group, label = category
+    line_plain = re.sub(
+        r"</?b>|</?strong>|\*\*",
+        "",
+        first_line,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    # The long-term daily report starts with a decorative traffic-light banner,
+    # followed by SNOWBALL / DAILY SPLIT RADAR. Give it a clean standalone heading
+    # instead of burying the category tags inside the icon banner.
+    decorative = bool(
+        re.fullmatch(r"[🟢🔴🟡⚪🔵⚫✅🚀💎📊✨ \t]+", line_plain)
+        or line_plain.upper() in ("🚀 SNOWBALL", "💎 DAILY SPLIT RADAR")
+    )
+    if decorative:
+        ticker_market = (
+            "USA" if re.search(r"\bSOXL\b|\bSOXS\b", context)
+            else "KOR" if re.search(r"\bKODEX\b|069500|114800", context)
+            else ""
+        )
+        prefix = f"[{ticker_market}] " if ticker_market else ""
+        new_heading = f"{prefix}[{group}] [{label}]"
+        lines.insert(first_index, f"<b>{new_heading}</b>")
+        return "\n".join(lines)
+
+    # Market-first headings keep [USA]/[KOR] as the absolute first label.
+    market_match = re.match(r"^(?:<b>)?\s*\[(USA|KOR)\](.*?)(?:</b>)?$", first_line.strip(), flags=re.IGNORECASE)
+    if market_match:
+        market = market_match.group(1).upper()
+        rest = market_match.group(2).strip()
+        # A market marker followed by the new taxonomy is already canonical.
+        if re.match(r"^\[(?:TRADE|INVEST|MONITOR)\]\s*\[", rest, flags=re.IGNORECASE):
+            return text
+        if rest:
+            new_line = f"<b>[{market}] [{group}] [{label}] {rest}</b>"
+        else:
+            new_line = f"<b>[{market}] [{group}] [{label}]</b>"
+    else:
+        # Infer the market only from the message's own ticker, never from the
+        # currently selected global worker (KOR and USA can run concurrently).
+        inferred_market = (
+            "USA" if re.search(r"\bSOXL\b|\bSOXS\b", context)
+            else "KOR" if re.search(r"\bKODEX\b|069500|114800", context)
+            else ""
+        )
+        market_prefix = f"[{inferred_market}] " if inferred_market else ""
+        title_is_bold = bool(re.match(r"^\s*<b>", first_line, flags=re.IGNORECASE))
+        if title_is_bold:
+            new_line = f"<b>{market_prefix}[{group}] [{label}] {line_plain}</b>"
+        else:
+            new_line = f"{market_prefix}[{group}] [{label}] {line_plain}"
+
+    leading = first_line[: len(first_line) - len(first_line.lstrip())]
+    lines[first_index] = leading + new_line
+    return "\n".join(lines)
+
+
 def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     """Normalize Telegram title lights using the shared SnowBall color contract.
 
