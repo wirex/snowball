@@ -15,6 +15,9 @@ from kor_session_vwap_strategy import (
     score_1030_recommendation,
     should_send_1130_position_review,
     build_1130_position_review_message,
+    _aggregate_completed_5m_bars,
+    _classify_5m_structure_trend,
+    _detect_1m_bos,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -90,6 +93,43 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(snapshot["opening_bar_count"], 10)
         self.assertAlmostEqual(snapshot["opening_range_high"], 100.5)
         self.assertAlmostEqual(snapshot["opening_range_low"], 99.5)
+
+    def test_five_minute_structure_and_one_minute_bos_use_completed_bars(self):
+        # A rising sequence with confirmed higher swing highs and higher swing lows.
+        five_minute_closes = [100, 102, 101, 103, 102, 104, 103, 105, 104, 106, 105, 107]
+        five_minute_bars = [
+            {
+                "bar_key": (datetime(2026, 11, 26, 9, 0) + timedelta(minutes=5 * i)).strftime("%Y%m%d%H%M"),
+                "open": close, "high": close + 0.5, "low": close - 0.5, "close": close,
+            }
+            for i, close in enumerate(five_minute_closes)
+        ]
+        self.assertEqual(_classify_5m_structure_trend(five_minute_bars), "BULLISH")
+
+        # The last completed 1m close crosses a previously confirmed swing high.
+        one_minute_closes = [
+            100, 101, 100, 102, 101, 103, 102, 104, 103, 105,
+            104, 106, 105, 107, 106, 108, 107, 109, 108, 110,
+            112, 110, 109, 108, 109, 110, 109, 110, 111, 113,
+        ]
+        minute_bars = []
+        start = datetime(2026, 11, 26, 9, 30)
+        for i, close in enumerate(one_minute_closes):
+            dt = start + timedelta(minutes=i)
+            minute_bars.append({
+                "bar_key": dt.strftime("%Y%m%d%H%M"),
+                "open": close, "high": close + 0.2,
+                "low": close - 0.2, "close": close,
+            })
+        bos = _detect_1m_bos(minute_bars, lookback_bars=30)
+        self.assertTrue(bos["ready"])
+        self.assertTrue(bos["event"])
+        self.assertEqual(bos["direction"], "BULLISH")
+        self.assertEqual(bos["bar_key"], "202611261000")
+
+        # Aggregation excludes an incomplete five-minute bucket.
+        aggregate = _aggregate_completed_5m_bars(minute_bars[:-1])
+        self.assertEqual(len(aggregate), 5)
 
     def test_morning_entry_waits_first_hour_and_requires_1m_bos_with_5m_trend(self):
         now = datetime(2026, 11, 26, 10, 5, tzinfo=KST)
