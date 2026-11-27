@@ -258,6 +258,13 @@ FLOW WATCH headings always use two direction lights: the first light is the curr
 
 Every market-aware Telegram title starts with the market tag before any light or alert icon: `[USA] 🟢 ⚠️ [REVERSAL WATCH]` or `[KOR] 🟢 📌 [매매]`. The shared sender normalizes market labels embedded in headings, trailing `— USA/KOR` suffixes, and legacy standalone market lines. A duplicate standalone market line is removed; session labels such as `DAY` remain visible. Body rows and ordinary USA/KOR text are not rewritten.
 
+
+## Trade-decision history in Google Sheets — 11.27.19
+
+- Every Telegram `[매매]` decision message is recorded in the `TRADING` worksheet, including `WAIT`, `BLOCKED`, and observation mode (`/auto off`).
+- The trade-decision row is an audit of the strategy's direction/entry judgment, not evidence of an order or fill. Actual order requests, order status, and verified fills remain separate event rows.
+- The title classifier recognizes both legacy `📌 [매매] USA` headings and market-first headings such as `[USA] 🔴 📌 [매매]`.
+
 ## Google Sheets and Telegram
 
 - New direction rows use the canonical hybrid algorithm `EMA20_5M_1M_HYBRID` in every session. Historical rows are not silently rewritten.
@@ -324,7 +331,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.27.18 — verified in server.py as VERSION = "11.27.18".
+11.27.19 — verified in server.py as VERSION = "11.27.19".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
