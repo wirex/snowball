@@ -2538,8 +2538,8 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         is_market_opening_warmup_active(_opening_warmup_mode)
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
-        and "[시작 방향]" not in str(msg)
-        and "[시작 상태 복원]" not in str(msg)
+        and "시작 방향]" not in str(msg)
+        and "시작 상태 복원]" not in str(msg)
         and "[USA MACRO MONITOR]" not in str(msg)
         and "[GLOBAL AI MARKET SHIFT]" not in str(msg)
         and "[GLOBAL LOCAL MARKET SHIFT]" not in str(msg)
@@ -5202,7 +5202,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     # 11.13.04: A confirmed startup direction is a first-class direction audit row.
     is_start_direction_row = bool(
-        re.search(r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[시작 방향\]\s*$", log_msg)
+        re.search(
+            r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[(?:(?:KOR 국장|USA 미장) )?시작 방향\]\s*$",
+            log_msg,
+        )
     )
     # 11.06.16: The consolidated binary USA direction is also a first-class TRADING row.
     is_final_direction_row = bool(
