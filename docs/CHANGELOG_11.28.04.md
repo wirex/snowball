@@ -12,6 +12,7 @@
 - Send `ENTRY SIGNAL`, `ADD SIGNAL`, and `EXIT SIGNAL` notices before order processing. Existing order/acceptance/fill notices remain separate.
 - A failed KIS holdings snapshot no longer stops SOXX signal evaluation. The technical signal remains visible, while new exposure is blocked until account holdings can be verified.
 - Existing unmanaged-holding and manual-position protections remain in force.
+- KOR and USA ORB signal de-duplication keys are committed only after Telegram confirms delivery, allowing failed notices to be retried on a later poll.
 
 ## Safety retained
 - `/auto OFF` remains observation-only; it never sends automatic broker orders.
