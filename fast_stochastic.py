@@ -2,8 +2,8 @@
 
 KIS one-minute OHLC data is aggregated into contiguous, completed 10-minute
 candles. Fast %K uses a 14-bar high/low range and Fast %D is its 3-bar SMA.
-The requested observation thresholds are direct: %K <= 20 is BUY and
-%K >= 80 is SELL. This module never submits orders.
+The requested observation thresholds are direct: %K <= 17 is BUY and
+%K >= 83 is SELL. This module never submits orders.
 """
 from __future__ import annotations
 
@@ -177,8 +177,8 @@ def calculate_fast_stochastic_10m(
     bars: Any,
     k_period: int = 14,
     d_period: int = 3,
-    oversold: float = 20.0,
-    overbought: float = 80.0,
+    oversold: float = 17.0,
+    overbought: float = 83.0,
 ) -> dict:
     """Calculate Fast %K and the display-only Fast %D from completed 10m bars."""
     try:
@@ -288,6 +288,8 @@ def evaluate_fast_stochastic_10m(
     market: str = "USA",
     k_period: int = 14,
     d_period: int = 3,
+    oversold: float = 17.0,
+    overbought: float = 83.0,
 ) -> dict:
     """Build complete 10m candles from 1m source data and evaluate Fast Stochastic."""
     bars = build_completed_10m_bars(
@@ -295,7 +297,7 @@ def evaluate_fast_stochastic_10m(
     )
     result = calculate_fast_stochastic_10m(
         bars, k_period=k_period, d_period=d_period,
-        oversold=20.0, overbought=80.0,
+        oversold=oversold, overbought=overbought,
     )
     result["timeframe_minutes"] = 10
     result["source"] = "KIS_1M_AGGREGATED_COMPLETED_10M"
