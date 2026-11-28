@@ -1,8 +1,10 @@
-"""Completed 10-minute Fast Stochastic (14, 3) helpers for SnowBall.
+"""Completed 10-minute Fast Stochastic helpers for SnowBall.
 
-KIS one-minute OHLC data is aggregated into contiguous, completed 10-minute
-candles. Fast %K uses a 14-bar high/low range and Fast %D is its 3-bar SMA.
-BUY timing is a completed-bar Fast %K/%D bullish crossover while Fast %K <= 20.
+The standard defaults are Fast %K(14), Fast %D(3), oversold 20 and
+informational overbought 80. The live server can override these four values
+from the Google Sheets SETTING tab. Signals use contiguous, completed
+10-minute candles only. BUY timing is a completed-bar Fast %K/%D bullish
+crossover while Fast %K is at or below the configured oversold threshold.
 Selling is determined separately by a completed 3-minute bearish BOS. This
 module computes signals only and never submits orders.
 """
@@ -179,7 +181,7 @@ def calculate_fast_stochastic_10m(
     k_period: int = 14,
     d_period: int = 3,
     oversold: float = 20.0,
-    overbought: float = 83.0,
+    overbought: float = 80.0,
 ) -> dict:
     """Calculate Fast %K and the display-only Fast %D from completed 10m bars."""
     try:
@@ -318,7 +320,7 @@ def evaluate_fast_stochastic_10m(
     k_period: int = 14,
     d_period: int = 3,
     oversold: float = 20.0,
-    overbought: float = 83.0,
+    overbought: float = 80.0,
 ) -> dict:
     """Build complete 10m candles from 1m source data and evaluate Fast Stochastic."""
     bars = build_completed_10m_bars(
