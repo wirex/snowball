@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.02
-# 11.28.02: Allow a provisional SOXX 15m EMA20 regime until the full EMA20/50 archive is ready; report valid ORB entry signals even when existing unregistered SOXL/SOXS holdings block orders.
+# Version: 11.28.03
+# 11.28.03: Remove the 53-bar USA SOXX ORB warmup gate; use EMA20 after 20 bars and EMA50 only as confirmation after 50 bars.
 # 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
 # 11.27.23: Compare 1m EMA entry alignment with the latched 5m BOS/CHoCH final direction in QUANT diagnostics.
 # 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
@@ -564,7 +564,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.02"
+VERSION = "11.28.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
