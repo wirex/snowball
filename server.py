@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.01
-# 11.28.01: Separate structural direction from executable direction; WAIT on EMA/BOS conflict, apply 3m BOS+LH/LL authority to KOR afternoon, and keep USA SOXX ORB direction observable when external holdings are present.
+# Version: 11.28.02
+# 11.28.02: Allow a provisional SOXX 15m EMA20 regime until the full EMA20/50 archive is ready; report valid ORB entry signals even when existing unregistered SOXL/SOXS holdings block orders.
 # 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
 # 11.27.23: Compare 1m EMA entry alignment with the latched 5m BOS/CHoCH final direction in QUANT diagnostics.
 # 11.27.21: Remove redundant repeated traffic-light banners from Telegram headers.
@@ -564,7 +564,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.01"
+VERSION = "11.28.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22730,13 +22730,32 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         result.get("direction") or _orb_regime.get("direction") or "NEUTRAL"
     ).upper().strip()
     _orb_entry_action = action in ("ENTRY_1", "ADD_2")
+    _orb_signal_blocked_by_holdings = bool(
+        _orb_entry_action and unmanaged_holdings
+    )
+    _orb_direction_status = (
+        "SIGNAL_BLOCKED_UNMANAGED"
+        if _orb_signal_blocked_by_holdings
+        else "ALLOW"
+        if _orb_entry_action and _orb_direction in ("BULLISH", "BEARISH")
+        else "WAIT"
+    )
     _orb_direction_decision = {
         "structure_direction": _orb_direction if _orb_direction in ("BULLISH", "BEARISH") else "NEUTRAL",
         "entry_direction": _orb_direction if _orb_direction in ("BULLISH", "BEARISH") else "NEUTRAL",
-        "trade_direction": _orb_direction if _orb_entry_action and not unmanaged_holdings else "NEUTRAL",
-        "status": "ALLOW" if _orb_entry_action and not unmanaged_holdings and _orb_direction in ("BULLISH", "BEARISH") else "WAIT",
+        "trade_direction": (
+            _orb_direction
+            if _orb_direction_status == "ALLOW"
+            else "NEUTRAL"
+        ),
+        "status": _orb_direction_status,
         "source": "USA_SOXX_ORB",
-        "reason": str(result.get("reason") or "SOXX 개장 레인지 돌파·리테스트 대기"),
+        "reason": (
+            f"{result.get('reason') or 'SOXX ORB 신호'} | "
+            f"미등록 보유 {','.join(unmanaged_holdings)} — 신호만 보고, 주문은 차단"
+            if _orb_signal_blocked_by_holdings
+            else str(result.get("reason") or "SOXX 개장 레인지 돌파·리테스트 대기")
+        ),
         "session_date": today_ny,
     }
     direction_map = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
@@ -22762,11 +22781,33 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             "자동 인수·추가매수·매도는 하지 않음",
             interval_sec=300,
         )
-        _usa_soxx_orb_notify(
-            result, "UNMANAGED HOLDING", "",
-            f"미등록 계좌 보유 {_unmanaged_text} 존재 — 방향 모니터링만 수행, "
-            "전략 포지션으로 자동 인수하지 않음",
-        )
+        if _orb_signal_blocked_by_holdings:
+            _signal_ticker = (
+                USA_LEV if _orb_direction == "BULLISH"
+                else USA_INV if _orb_direction == "BEARISH"
+                else ""
+            )
+            _signal_reason = (
+                f"SOXX 구조·레짐·5분 돌파/리테스트 진입신호 확인. "
+                f"기존 미등록 보유 {_unmanaged_text}가 있어 신규주문은 차단했습니다. "
+                "계좌 보유분을 전략 포지션으로 자동 인수하거나 매도하지 않습니다."
+            )
+            log_event_keepalive(
+                f"USA_SOXX_ORB_SIGNAL_BLOCKED_{result.get('event_key') or action}",
+                f"🎯 [USA SOXX ORB SIGNAL BLOCKED] direction={_orb_direction} "
+                f"| target={_signal_ticker} | existing={_unmanaged_text} "
+                f"| event={result.get('event_key') or '-'} | {_signal_reason}",
+                interval_sec=1,
+            )
+            _usa_soxx_orb_notify(
+                result, "ENTRY SIGNAL — ORDER BLOCKED", _signal_ticker, _signal_reason
+            )
+        else:
+            _usa_soxx_orb_notify(
+                result, "UNMANAGED HOLDING", "",
+                f"미등록 계좌 보유 {_unmanaged_text} 존재 — 방향 모니터링만 수행, "
+                "전략 포지션으로 자동 인수하지 않음",
+            )
         _usa_soxx_orb_save_state(state)
         return False
     if isinstance(active_trade, dict):
