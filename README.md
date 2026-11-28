@@ -1,16 +1,22 @@
 # SnowBall
 
-## 10-minute Fast Stochastic entry / 3-minute Bearish BOS exit observer — 11.29.03
+## 10-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.29.04
 
-SnowBall monitors KOR and USA independently. This layer sends entry/exit timing alerts only; it does not submit orders or replace the existing KOR VWAP / USA SOXX ORB execution engines.
+SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now connected to the live order path when `/auto on` is active; startup remains observation-only.
 
-- **KOR premarket context (KST 08:00–08:50):** query the KIS NXT market (FID_COND_MRKT_DIV_CODE=NX) for Samsung Electronics (005930), SK Hynix (000660), Hyundai Motor (005380), and NAVER (035420). At least three valid NXT quotes are required. Average move and advancing/declining breadth form a premarket bias.
-- **Other KOR pre-open context:** retain KOSPI200 night-futures context from 08:00, F-session futures from 08:45, and KODEX 200 indicative auction gap around 08:59. NXT and futures/auction are context only; no synthetic KODEX ETF candles are created from NXT.
-- **KOR signal gate:** a KODEX 200 BUY candidate requires NXT BULLISH context; a KODEX Inverse BUY candidate requires NXT BEARISH context. A conflicting K200F/indicative-auction bias blocks the candidate. Missing or insufficient NXT data fails closed.
-- **10-minute BUY timing:** use only actual KRX (J) ETF one-minute bars aggregated into contiguous completed 10-minute candles. Fast %K(14) must cross above Fast %D(3) on the newly completed candle, and %K must be <= 20. Merely entering the oversold zone is not a buy signal. A crossover requires 17 completed 10-minute candles so both current and previous %D values exist. The observer attempts to restore prior KRX minute bars to warm up the first signal earlier in the session.
-- **3-minute SELL timing:** use completed 3-minute candles only. A sell-timing alert is emitted when the completed close crosses below the latest confirmed swing low (two bars on each side, within the recent 30-bar structure). Treat it as a review signal when that ticker is held; it is not an order.
-- **USA:** apply the same 10-minute Stochastic BUY and 3-minute Bearish BOS exit observers to SOXL and SOXS during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions. No KOR NXT filter is applied to USA.
-- Signals are sent to Telegram and recorded in the DECISION worksheet. All actual order, account, /auto, and risk gates remain unchanged. Stochastic %K >= 83 is now informational only; it no longer generates a sell signal.
+- **BUY:** On a newly completed 10-minute candle, Fast %K(14) must cross above Fast %D(3) while %K is at or below 20. The matching ETF is bought: KOR KODEX 200 (069500) / KODEX Inverse (114800), USA SOXL / SOXS.
+- **KOR premarket gate:** A KODEX 200 buy requires same-day NXT BULLISH context; a KODEX Inverse buy requires NXT BEARISH context. Conflicting KOSPI200 futures / indicative auction context or missing NXT evidence blocks the live entry.
+- **SELL:** A completed 3-minute bearish BOS on the same ETF currently owned by this Stochastic strategy requests a full-quantity exit. BOS never buys the opposite ETF.
+- **Entry windows:** KOR KST 09:10–14:40; USA New York 09:30–15:15. Actual automatic orders still require the selected market's regular session, `/auto on`, fresh KIS balances, available buying power, and all shared risk / order gates.
+- **Sizing:** default KOR allocation is 95% of available orderable quantity; default USA allocation is 50% of account equity. Adjust with `FAST_STOCH_KOR_ALLOC_PCT` and `FAST_STOCH_USA_ALLOC_PCT` in `SETTING`.
+- **Position ownership:** only positions opened and recorded by the Stochastic executor are auto-managed by its BOS exit. Existing manual or untracked holdings are never adopted. One Stochastic-managed position per market is allowed at a time; pending KIS orders are reconciled against updated balances before another order is sent.
+- **Legacy engines:** while `FAST_STOCHASTIC_LIVE_TRADING_ENABLED=TRUE` (default), the KOR VWAP and USA SOXX ORB engines do not open new automatic positions, but continue managing exits for positions they already own. Set the new switch to `FALSE` to restore their prior entry behavior.
+- **Exit safeguards:** the common hard-stop monitor remains active. Stochastic-owned positions also request a safety exit at KOR 15:15 KST / USA 15:50 ET and are checked for overnight recovery. Actual automatic exits remain restricted to regular sessions.
+
+- **10-minute data:** KOR uses actual KRX (J) ETF one-minute bars aggregated into contiguous completed 10-minute candles. K(14) needs 17 completed candles before the first valid K/D crossover; the observer attempts to restore prior KRX minute bars for warm-up.
+- **3-minute BOS data:** completed 3-minute candles only; the latest confirmed swing low uses two completed candles on each side within the recent 30-bar structure.
+- **USA context:** Stochastic signals are observed during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions, but automatic orders are restricted to USA REGULAR. Stochastic %K >= 83 is informational only and never generates a sell signal.
+
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Dual-market AUTO monitor — 11.28.06
@@ -390,7 +396,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.28.04 — verified in server.py as VERSION = "11.28.04".
+11.29.04 — verified in server.py as VERSION = "11.29.04".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
