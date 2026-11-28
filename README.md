@@ -359,18 +359,19 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The final-direction latch rejects a BOS/CHoCH event whose source or confirmation bar key belongs to a different market date. A prior-session event cannot seed a new session's direction.
 - A new, confirmed opposite 5-minute BOS/CHoCH event on the current market date can still change the latched direction. The 1-minute EMA remains an entry-alignment/persistence check.
 
-## Direction authority and explicit WAIT decisions — 11.28.01
+## Direction authority and ORB warmup fixes — 11.28.02
 
 - KOR uses only completed 3-minute candles for structure. The latest 30 completed 3-minute bars define HH+HL (BULLISH) or LH+LL (BEARISH); a separately latched completed 3-minute BOS must agree with that structure before either side is eligible for entry.
 - KOR morning KODEX 200 entry still requires its original opening-range, VWAP, foreign-flow and fresh Bullish BOS conditions. KOR afternoon KODEX Inverse entry additionally requires the latched Bearish 3-minute BOS and confirmed LH+LL structure before the VWAP breakdown/retest/failure setup can trigger.
 - On the USA QUANT sessions, the active structural authority determines the main direction. The 1-minute EMA is an entry-alignment/persistence and risk signal only; it cannot silently rewrite the main direction or authorize the opposite ETF.
-- When structure and entry direction conflict, are warming up, or are under reversal watch, the published trade decision is WAIT. The structural direction is retained separately for context and risk management; no SOXL/SOXS or KODEX target ETF is advertised as an executable entry.
-- During USA REGULAR, SOXX ORB remains the sole direction/entry strategy. Existing unregistered SOXL/SOXS holdings no longer stop SOXX analysis from running; they remain unadopted and are not auto-added-to or auto-sold by ORB.
+- When structure and entry direction conflict, are warming up, or are under reversal watch, the published trade decision is WAIT. The structural direction is retained separately for context and risk management.
+- During USA REGULAR, SOXX ORB remains the sole direction/entry strategy. It publishes a provisional 15-minute EMA20 regime after 20 completed 15-minute bars while the SOXX-specific archive is being established; after 53 bars it automatically switches to the full EMA20/50 regime. The ORB's opening-range breakout, 5-minute retest/continuation, RVOL and risk gates remain mandatory.
+- Existing unregistered SOXL/SOXS holdings do not stop SOXX analysis or suppress a valid entry-signal alert. Such a signal is reported as **ENTRY SIGNAL — ORDER BLOCKED**; ORB does not adopt, add to or sell the unregistered holding.
 - KOR and USA direction decisions are stored separately in `_DIRECTION_DECISION_BY_MODE`. Trading-status logs show the market's structural direction, entry permission and target separately rather than borrowing a stale global direction.
 
 ## Current version
 
-11.28.01 — verified in server.py as VERSION = "11.28.01".
+11.28.02 — verified in server.py as VERSION = "11.28.02".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
