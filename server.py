@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.05
+# Version: 11.28.06
+# 11.28.06: Restore KOSPI200 night-futures contract discovery and 08:00/08:45 pre-open context; use futures + KODEX200 gap as confirmation only, never as an order trigger.
 # 11.28.05: Start KOR monitoring pre-open; use KODEX200 indicative auction gap as confirmation while keeping orders regular-session-only.
 # 11.28.04: Separate KOR VWAP and USA SOXX ORB signal notifications from AUTO/order execution; preserve technical candidates through order-safety blocks.
 # 11.28.03: Remove the 53-bar USA SOXX ORB warmup gate; use EMA20 after 20 bars and EMA50 only as confirmation after 50 bars.
@@ -566,7 +567,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.05"
+VERSION = "11.28.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -883,6 +884,8 @@ KIS_LAST_REQUEST_TS = 0.0
 
 # 락
 KIS_API_LOCK = threading.Lock()
+# 11.28.06: Serialize K200F pre-open sampling and cache the prior night session summary.
+K200F_PREOPEN_LOCK = threading.Lock()
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
@@ -6731,6 +6734,484 @@ def fetch_current_price(ticker, mode="KOR"):
     except Exception as e:
         log_to_file(f"❌ [PRICE] 현재가 조회 실패 ({ticker}): {e}")
     return 0.0
+
+
+def _second_thursday(year, month):
+    first_day = datetime(int(year), int(month), 1)
+    offset = (3 - first_day.weekday()) % 7
+    return first_day + timedelta(days=offset + 7)
+
+
+def kospi200_front_fut_codes(now_kst=None):
+    """Return dynamically calculated KOSPI200 front-quarter contract codes."""
+    now = _as_kst_datetime(now_kst)
+    codes = []
+    for add_months in range(0, 25):
+        total_month = now.month + add_months
+        year = now.year + (total_month - 1) // 12
+        month = (total_month - 1) % 12 + 1
+        if month not in (3, 6, 9, 12):
+            continue
+        expiry = _second_thursday(year, month)
+        if expiry.date() < now.date():
+            continue
+        if year <= 2025:
+            legacy_letters = {2024: "V", 2025: "W"}
+            letter = legacy_letters.get(year)
+            if not letter:
+                continue
+            code = f"101{letter}{month:02d}"
+        else:
+            # KIS current contract format: A01 + last year digit + quarter month.
+            code = f"A01{year % 10}{month:02d}"
+        if code not in codes:
+            codes.append(code)
+        if len(codes) >= 3:
+            break
+    if codes:
+        log_event_keepalive(
+            "K200F_FRONT_CODES",
+            f"✅ [K200F CODE] 자동 만기 탐색: {codes}",
+            interval_sec=3600,
+        )
+    else:
+        log_event_keepalive(
+            "K200F_FRONT_CODES_UNAVAILABLE",
+            "⚠️ [K200F CODE] 유효한 분기월물 계산 실패 — 고정 종목코드 사용 안 함",
+            interval_sec=1800,
+        )
+    return codes
+
+
+def _is_kor_business_date(date_value):
+    if date_value.weekday() >= 5:
+        return False
+    return date_value.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+
+
+def _previous_k200_night_session_date(ref_date):
+    """Find the last KOSPI200 night session that had a valid cash-market date on both sides."""
+    # KRX applies night-session holidays based on the session START date.
+    # Therefore Friday 18:00 -> Saturday 06:00 is valid; Saturday itself
+    # being a non-business day must not make us skip Friday night's data.
+    candidate = ref_date - timedelta(days=1)
+    for _ in range(15):
+        if _is_kor_business_date(candidate):
+            return candidate
+        candidate -= timedelta(days=1)
+    return None
+
+
+def _fetch_k200_night_summary(code, ref_dt):
+    """Get the last completed CM night-futures minute and its prior regular settlement."""
+    try:
+        base = CONFIG.get("URL_BASE")
+        headers = build_headers("FHKIF03020200")
+        if not base or not headers:
+            return None
+
+        query_date = _previous_k200_night_session_date(ref_dt.date())
+        if query_date is None:
+            return None
+        time_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
+        time_params = {
+            "FID_COND_MRKT_DIV_CODE": "CM",
+            "FID_INPUT_ISCD": str(code),
+            "FID_HOUR_CLS_CODE": "60",
+            "FID_PW_DATA_INCU_YN": "Y",
+            "FID_FAKE_TICK_INCU_YN": "N",
+            "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+            "FID_INPUT_HOUR_1": "300000",
+        }
+        response = kis_request(
+            "GET", time_url, headers=headers, params=time_params, timeout=6
+        )
+        data = response.json()
+        rows = data.get("output2") or [] if str(data.get("rt_cd") or "") == "0" else []
+        valid = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            price = _safe_float(row.get("futs_prpr"))
+            if price <= 0:
+                continue
+            row_date = str(row.get("stck_bsop_date") or query_date.strftime("%Y%m%d"))
+            row_time = str(row.get("stck_cntg_hour") or "")
+            time_key = int(row_time) if len(row_time) == 6 and row_time.isdigit() else -1
+            prev_close = _safe_float(row.get("futs_prdy_clpr"))
+            valid.append((row_date, time_key, row_time, price, prev_close))
+        if not valid:
+            return None
+        valid.sort(key=lambda item: (item[0], item[1]))
+        _, _, last_time, night_close, row_prev_close = valid[-1]
+        prev_close = row_prev_close if row_prev_close > 0 else 0.0
+
+        # The F-session daily chart gives the prior regular settlement where available.
+        daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
+        daily_params = {
+            "FID_COND_MRKT_DIV_CODE": "F",
+            "FID_INPUT_ISCD": str(code),
+            "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+            "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
+            "FID_PERIOD_DIV_CODE": "D",
+        }
+        try:
+            daily_response = kis_request(
+                "GET", daily_url,
+                headers=build_headers("FHKIF03020100"),
+                params=daily_params, timeout=6,
+            )
+            daily_data = daily_response.json()
+            daily_rows = (
+                daily_data.get("output2") or []
+                if str(daily_data.get("rt_cd") or "") == "0" else []
+            )
+            daily_valid = []
+            for row in daily_rows if isinstance(daily_rows, list) else []:
+                if not isinstance(row, dict):
+                    continue
+                daily_price = _safe_float(row.get("futs_prpr"))
+                if daily_price > 0:
+                    daily_valid.append((
+                        str(row.get("stck_bsop_date") or ""), daily_price
+                    ))
+            if daily_valid:
+                daily_valid.sort(key=lambda item: item[0])
+                daily_date, prev_close = daily_valid[-1]
+                log_event_keepalive(
+                    "K200F_PREV_DAILY",
+                    f"🔎 [K200F PREV] {code} 기준일={daily_date} 정규장 종가={prev_close:.2f}",
+                    interval_sec=3600,
+                )
+        except Exception as daily_error:
+            log_event_keepalive(
+                "K200F_PREV_DAILY_ERROR",
+                f"⚠️ [K200F PREV] 일봉 기준가 보정 실패: {type(daily_error).__name__}: {daily_error}",
+                interval_sec=1800,
+            )
+
+        if prev_close <= 0:
+            quote_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-price"
+            quote_response = kis_request(
+                "GET", quote_url,
+                headers=build_headers("FHMIF10000000"),
+                params={
+                    "FID_COND_MRKT_DIV_CODE": "F",
+                    "FID_INPUT_ISCD": str(code),
+                },
+                timeout=6,
+            )
+            quote_data = quote_response.json()
+            quote_out = quote_data.get("output1")
+            quote_out = quote_out if isinstance(quote_out, dict) else {}
+            prev_close = _safe_float(quote_out.get("futs_prdy_clpr"))
+
+        pt = night_close - prev_close if prev_close > 0 else 0.0
+        pct = (pt / prev_close * 100.0) if prev_close > 0 else None
+        result = {
+            "price": night_close,
+            "prev": prev_close,
+            "pt": pt,
+            "pct": pct,
+            "time": last_time,
+            "date": query_date.strftime("%Y%m%d"),
+            "code": str(code),
+        }
+        log_event_keepalive(
+            "K200F_NIGHT_CLOSE",
+            f"🌙 [K200F NIGHT] {code} 야간마감={night_close:.2f} "
+            f"기준가={prev_close:.2f} 변화={pt:+.2f}pt "
+            f"({pct:+.2f}%)" if pct is not None else
+            f"🌙 [K200F NIGHT] {code} 야간마감={night_close:.2f} 기준가 확인 대기",
+            interval_sec=300,
+        )
+        return result
+    except Exception as exc:
+        log_event_keepalive(
+            "K200F_NIGHT_QUERY_ERROR",
+            f"⚠️ [K200F NIGHT] 조회 실패: {type(exc).__name__}: {exc}",
+            interval_sec=900,
+        )
+        return None
+
+
+def fetch_k200_futures_quote(now_kst=None):
+    """Fetch context-only KOSPI200 futures: last night close, then 08:45 pre-open F quote."""
+    now = _as_kst_datetime(now_kst)
+    hhmm = now.hour * 100 + now.minute
+    if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+        return None
+    if not (800 <= hhmm < 900):
+        return None
+
+    with K200F_PREOPEN_LOCK:
+        codes = kospi200_front_fut_codes(now)
+        if not codes:
+            return None
+
+        cache = LIVE_CONFIG.get("_KOR_K200F_NIGHT_SUMMARY_CACHE")
+        if not isinstance(cache, dict) or cache.get("session_date") != now.strftime("%Y-%m-%d"):
+            cache = {"session_date": now.strftime("%Y-%m-%d"), "by_code": {}}
+        by_code = cache.get("by_code") or {}
+        attempted_at = cache.get("attempted_at") or {}
+        night_summary = None
+        selected_code = ""
+        for code in codes:
+            candidate = by_code.get(code)
+            if not isinstance(candidate, dict):
+                last_attempt = _safe_float(attempted_at.get(code))
+                if time.time() - last_attempt >= 60.0:
+                    attempted_at[code] = time.time()
+                    candidate = _fetch_k200_night_summary(code, now)
+                    if candidate:
+                        by_code[code] = dict(candidate)
+            if isinstance(candidate, dict) and _safe_float(candidate.get("price")) > 0:
+                night_summary = dict(candidate)
+                selected_code = code
+                break
+        cache["by_code"] = by_code
+        cache["attempted_at"] = attempted_at
+        LIVE_CONFIG["_KOR_K200F_NIGHT_SUMMARY_CACHE"] = cache
+
+        # Before 08:45 the cash-index futures day session has not opened.
+        if hhmm < 845:
+            if not night_summary:
+                return None
+            return {
+                "price": _safe_float(night_summary.get("price")),
+                "prev": _safe_float(night_summary.get("prev")),
+                "pt": _safe_float(night_summary.get("pt")),
+                "pct": night_summary.get("pct"),
+                "night_close": _safe_float(night_summary.get("price")),
+                "night_pct": night_summary.get("pct"),
+                "code": selected_code,
+                "session": "NIGHT_CLOSE",
+                "market_div": "CM",
+                "quote_time": night_summary.get("time"),
+                "quote_date": night_summary.get("date"),
+            }
+
+        # From 08:45 to 09:00, read the live F-session futures quote.
+        base = CONFIG.get("URL_BASE")
+        url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-price"
+        headers = build_headers("FHMIF10000000")
+        if not headers:
+            return None
+        for code in codes:
+            try:
+                response = kis_request(
+                    "GET", url,
+                    headers=headers,
+                    params={
+                        "FID_COND_MRKT_DIV_CODE": "F",
+                        "FID_INPUT_ISCD": code,
+                    },
+                    timeout=6,
+                )
+                data = response.json()
+                if str(data.get("rt_cd") or "") != "0":
+                    continue
+                out = data.get("output1")
+                if not isinstance(out, dict):
+                    continue
+                price = _safe_float(out.get("futs_prpr") or out.get("prpr"))
+                prev = _safe_float(out.get("futs_prdy_clpr") or out.get("prdy_clpr"))
+                pt = _safe_float(out.get("futs_prdy_vrss"))
+                pct = _safe_float(out.get("futs_prdy_ctrt"))
+                if price <= 0:
+                    continue
+                if prev > 0:
+                    if abs(pt) < 1e-12:
+                        pt = price - prev
+                    if abs(pct) < 1e-12:
+                        pct = (price / prev - 1.0) * 100.0
+                return {
+                    "price": price,
+                    "prev": prev,
+                    "pt": pt,
+                    "pct": pct if prev > 0 else None,
+                    "night_close": _safe_float(night_summary.get("price")) if night_summary else None,
+                    "night_pct": night_summary.get("pct") if night_summary else None,
+                    "code": code,
+                    "session": "PREOPEN_F",
+                    "market_div": "F",
+                }
+            except Exception as exc:
+                log_event_keepalive(
+                    "K200F_PREOPEN_F_QUOTE_ERROR",
+                    f"⚠️ [K200F PREOPEN] {code} 주간선물 조회 실패: {type(exc).__name__}: {exc}",
+                    interval_sec=900,
+                )
+        if night_summary:
+            return {
+                "price": _safe_float(night_summary.get("price")),
+                "prev": _safe_float(night_summary.get("prev")),
+                "pt": _safe_float(night_summary.get("pt")),
+                "pct": night_summary.get("pct"),
+                "night_close": _safe_float(night_summary.get("price")),
+                "night_pct": night_summary.get("pct"),
+                "code": selected_code,
+                "session": "NIGHT_CLOSE_FALLBACK",
+                "market_div": "CM",
+            }
+        return None
+
+
+def _kor_preopen_futures_window_change(history, minutes, latest_ts):
+    samples = [
+        item for item in (history or [])
+        if isinstance(item, dict) and item.get("market_div") == "F"
+    ]
+    if len(samples) < 2:
+        return None
+    latest = samples[-1]
+    latest_price = _safe_float(latest.get("price"))
+    target_ts = float(latest_ts) - float(minutes) * 60.0
+    base = None
+    for item in reversed(samples[:-1]):
+        stamp = _safe_float(item.get("ts"))
+        if stamp <= target_ts:
+            base = item
+            break
+    if not base:
+        return None
+    base_ts = _safe_float(base.get("ts"))
+    base_price = _safe_float(base.get("price"))
+    if (
+        latest_price <= 0 or base_price <= 0
+        or target_ts - base_ts > max(120.0, float(minutes) * 60.0 * 0.25)
+        or latest_ts - base_ts < float(minutes) * 60.0 * 0.75
+    ):
+        return None
+    return round((latest_price / base_price - 1.0) * 100.0, 4)
+
+
+def collect_kor_premarket_futures_snapshot(now_kst=None):
+    """Sample the overnight K200F close once, then the 08:45-08:59 F quote every 45s."""
+    now = _as_kst_datetime(now_kst)
+    if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+        return None
+    hhmm = now.hour * 100 + now.minute
+    if not (800 <= hhmm < 900):
+        return None
+
+    session_date = now.strftime("%Y-%m-%d")
+    now_ts = time.time()
+    last_date = str(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_DATE") or "")
+    last_ts = _safe_float(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_LAST_POLL_TS"))
+    history = LIVE_CONFIG.get("_KOR_K200F_PREOPEN_HISTORY")
+    history = history if isinstance(history, list) else []
+    if last_date != session_date:
+        history = []
+        LIVE_CONFIG["_KOR_K200F_PREOPEN_HISTORY"] = history
+        LIVE_CONFIG["_KOR_K200F_PREOPEN_DATE"] = session_date
+        LIVE_CONFIG["_KOR_K200F_PREOPEN_LAST_POLL_TS"] = 0.0
+        last_ts = 0.0
+
+    latest_night = next(
+        (
+            item for item in reversed(history)
+            if isinstance(item, dict) and item.get("session") == "NIGHT_CLOSE"
+        ),
+        None,
+    )
+    if hhmm < 845 and latest_night:
+        return dict(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT") or latest_night)
+    if hhmm >= 845 and now_ts - last_ts < 45.0:
+        return dict(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT") or {}) or None
+
+    LIVE_CONFIG["_KOR_K200F_PREOPEN_LAST_POLL_TS"] = now_ts
+    quote = fetch_k200_futures_quote(now)
+    if not isinstance(quote, dict) or _safe_float(quote.get("price")) <= 0:
+        return None
+
+    sample = {
+        "ts": now_ts,
+        "kst": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "session_date": session_date,
+        "code": str(quote.get("code") or ""),
+        "session": str(quote.get("session") or ""),
+        "market_div": str(quote.get("market_div") or ""),
+        "price": _safe_float(quote.get("price")),
+        "prev": _safe_float(quote.get("prev")),
+        "pct": quote.get("pct"),
+        "night_close": quote.get("night_close"),
+        "night_pct": quote.get("night_pct"),
+        "quote_time": quote.get("quote_time"),
+        "quote_date": quote.get("quote_date"),
+    }
+    if sample["session"] == "NIGHT_CLOSE" and latest_night:
+        return dict(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT") or latest_night)
+
+    if history:
+        last = history[-1]
+        if (
+            isinstance(last, dict)
+            and last.get("session") == sample["session"]
+            and abs(_safe_float(last.get("price")) - sample["price"]) < 1e-12
+            and now_ts - _safe_float(last.get("ts")) < 45.0
+        ):
+            return dict(LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT") or last)
+
+    history.append(sample)
+    LIVE_CONFIG["_KOR_K200F_PREOPEN_HISTORY"] = history[-50:]
+    f_samples = [item for item in history if item.get("market_div") == "F"]
+    latest_f = f_samples[-1] if f_samples else None
+    overnight = latest_night or (
+        sample if sample.get("session") == "NIGHT_CLOSE" else None
+    )
+    context = {
+        "session_date": session_date,
+        "futures_code": str((latest_f or sample).get("code") or ""),
+        "futures_session": str((latest_f or sample).get("session") or ""),
+        "futures_price": _safe_float((latest_f or sample).get("price")),
+        "futures_pct": (
+            _safe_float(latest_f.get("pct"))
+            if latest_f and latest_f.get("pct") is not None else None
+        ),
+        "futures_overnight_pct": (
+            _safe_float(overnight.get("night_pct", overnight.get("pct")))
+            if overnight and overnight.get("night_pct", overnight.get("pct")) is not None else None
+        ),
+        "futures_preopen_change_5m_pct": _kor_preopen_futures_window_change(history, 5, now_ts),
+        "futures_preopen_change_10m_pct": _kor_preopen_futures_window_change(history, 10, now_ts),
+        "futures_as_of_kst": str((latest_f or sample).get("kst") or ""),
+        "futures_history_count": len(history),
+        "futures_contract": str((latest_f or sample).get("code") or ""),
+        "futures_market_div": str((latest_f or sample).get("market_div") or ""),
+        "futures_quote_date": str((latest_f or sample).get("quote_date") or ""),
+    }
+    LIVE_CONFIG["_KOR_K200F_PREOPEN_SNAPSHOT"] = context
+    log_event_keepalive(
+        "KOR_K200F_PREOPEN_SNAPSHOT",
+        f"📡 [K200F PREOPEN] {context['futures_contract']} "
+        f"| 세션={context['futures_session']} 현재={context['futures_price']:.2f} "
+        f"| 주간선물대비={context['futures_pct'] if context['futures_pct'] is not None else 'N/A'}% "
+        f"| 야간변화={context['futures_overnight_pct'] if context['futures_overnight_pct'] is not None else 'N/A'}% "
+        f"| 5분={context['futures_preopen_change_5m_pct'] if context['futures_preopen_change_5m_pct'] is not None else 'N/A'}% "
+        f"| 10분={context['futures_preopen_change_10m_pct'] if context['futures_preopen_change_10m_pct'] is not None else 'N/A'}%",
+        interval_sec=45,
+    )
+    return context
+
+
+def _build_kor_preopen_context(session_date=None):
+    """Merge only same-session KODEX200 auction and K200F futures context."""
+    context = {}
+    date_value = str(session_date or "").strip()
+    gap = LIVE_CONFIG.get("_KOR_PREOPEN_GAP_SNAPSHOT")
+    futures = LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT")
+    if isinstance(gap, dict):
+        gap_date = str(gap.get("session_date") or "")
+        if not date_value or gap_date == date_value:
+            context.update(gap)
+    if isinstance(futures, dict):
+        futures_date = str(futures.get("session_date") or "")
+        if not date_value or futures_date == date_value:
+            context.update(futures)
+    if date_value and context:
+        context["session_date"] = date_value
+    return context
 
 
 def _capture_kor_preopen_gap_snapshot(now_kst=None):
@@ -21805,9 +22286,9 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             KOR_VWAP_STATE = state
         _kor_vwap_state_save(force=True)
 
-    # Reuse same-date pre-open context from AUTO dual worker or explicit KOR loop.
-    # It is context only; no synthetic regular-session minute candle is created.
-    preopen_context = LIVE_CONFIG.get("_KOR_PREOPEN_GAP_SNAPSHOT")
+    # Reuse same-date cash-auction and K200F futures context from either route.
+    # Neither source becomes a synthetic regular-session minute candle.
+    preopen_context = _build_kor_preopen_context(session_date)
     if (
         isinstance(preopen_context, dict)
         and str(preopen_context.get("session_date") or "") == session_date
@@ -22147,7 +22628,7 @@ def kor_session_vwap_thread():
     global KOR_VWAP_STATE
     log_to_file(
         "🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 "
-        "| 08:30 장전 컨텍스트 + 09:00~15:30 정규장 전략"
+        "| 08:00 야간선물/장전선물 + 08:59 예상체결가 + 09:00~15:30 정규장 전략"
     )
     was_active = False
     was_entry_enabled = None
@@ -22158,7 +22639,7 @@ def kor_session_vwap_thread():
             now_time = now_kst.time().replace(tzinfo=None)
             in_kor_monitor_window = (
                 now_kst.weekday() < 5
-                and dtime(8, 30) <= now_time < dtime(15, 30)
+                and dtime(8, 0) <= now_time < dtime(15, 30)
             )
             in_kor_regular = (
                 now_kst.weekday() < 5
@@ -22266,7 +22747,7 @@ def kor_session_vwap_thread():
                 msg = (
                     "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작/전환\n"
                     f"• 감시 모드: {mode_label}\n"
-                    f"• KST 분석 구간: {now_kst:%Y-%m-%d 08:30~15:30}\n"
+                    f"• KST 분석 구간: {now_kst:%Y-%m-%d 08:00~15:30}\n"
                     "• 실제 신규 주문: 09:00~15:30 정규장에만 허용\n"
                     "• USA QUANT는 별도 메인 엔진에서 감시합니다.\n"
                     "• 정규장 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
@@ -22277,31 +22758,38 @@ def kor_session_vwap_thread():
                 was_entry_enabled = allow_new_entries
 
             if not in_kor_regular:
-                # KRX pre-open is context-only: never synthesize regular 1m/3m
-                # candles or compute VWAP/BOS before 09:00.
+                # KRX pre-open is context-only: no synthetic regular 1m/3m bars,
+                # no regular VWAP/BOS, and no order evaluation before 09:00.
+                collect_kor_premarket_futures_snapshot(now_kst)
                 if now_kst.strftime("%H%M") == "0859":
-                    preopen_snapshot = _capture_kor_preopen_gap_snapshot(now_kst)
-                    if isinstance(preopen_snapshot, dict):
+                    _capture_kor_preopen_gap_snapshot(now_kst)
+                    preopen_context = _build_kor_preopen_context(
+                        now_kst.strftime("%Y-%m-%d")
+                    )
+                    if preopen_context:
                         preopen_date = now_kst.strftime("%Y-%m-%d")
                         preopen_state = _kor_vwap_state_load()
                         if preopen_state.get("session_date") != preopen_date:
                             preopen_state = kor_vwap_reset_for_session(preopen_state, preopen_date)
-                            with KOR_VWAP_STATE_LOCK:
-                                KOR_VWAP_STATE = preopen_state
-                        preopen_state["preopen_context"] = dict(preopen_snapshot)
+                        preopen_state["preopen_context"] = dict(preopen_context)
+                        with KOR_VWAP_STATE_LOCK:
+                            KOR_VWAP_STATE = preopen_state
                         _kor_vwap_state_save(force=True)
                         log_event_keepalive(
                             "KOR_VWAP_PREOPEN_CONTEXT_SAVED",
-                            f"📌 [KOR VWAP PREOPEN] KODEX200 예상갭="
-                            f"{preopen_snapshot.get('index_gap_pct') if preopen_snapshot.get('index_gap_pct') is not None else '미확인'}% "
-                            "| 정규장 완료 1분/3분봉 및 VWAP 확인의 보조자료로 저장",
+                            f"📌 [KOR VWAP PREOPEN] KODEX200 gap="
+                            f"{preopen_context.get('index_gap_pct', 'N/A')}% "
+                            f"| K200F day={preopen_context.get('futures_pct', 'N/A')}% "
+                            f"| night={preopen_context.get('futures_overnight_pct', 'N/A')}% "
+                            "| 정규장 3분봉/VWAP 판단의 보조자료로 저장",
                             interval_sec=300,
                         )
                 log_event_keepalive(
                     "KOR_VWAP_PREOPEN_MONITOR",
-                    f"🕘 [KOR VWAP PREOPEN] 장전 컨텍스트 감시 "
-                    f"| KST={now_kst:%H:%M:%S} | 08:59 예상체결가 스냅샷 "
-                    "| 09:00 전 신규 주문·정규장 VWAP/BOS 계산 없음",
+                    f"🕘 [KOR PREOPEN] 장전 컨텍스트 감시 "
+                    f"| KST={now_kst:%H:%M:%S} "
+                    "| 08:00 야간마감 수집, 08:45 주간선물, 08:59 KODEX 예상체결가 "
+                    "| 09:00 전 신규 주문·VWAP/BOS 계산 없음",
                     interval_sec=60,
                 )
                 time.sleep(5.0)
@@ -23534,31 +24022,39 @@ def data_thread():
             # 10.27.05: KOR 08:59 삼성전자 예상체결가를 AUTO 상태와 무관하게 저장해 09:00 방향 판단에 사용.
             if mode == "KOR":
                 _capture_kor_preopen_gap_snapshot()
-            # 11.28.05: Explicit KOR mode owns the main loop, so collect the
-            # same pre-open context here while the exchange is still closed.
+            # 11.28.06: Explicit KOR mode collects the overnight futures close,
+            # 08:45 F-session futures, and the 08:59 KODEX200 auction gap.
             if mode == "KOR" and not force_test_active:
                 _kor_preopen_now = _as_kst_datetime()
                 if (
                     _kor_preopen_now.weekday() < 5
-                    and dtime(8, 30) <= _kor_preopen_now.time().replace(tzinfo=None) < dtime(9, 0)
+                    and dtime(8, 0) <= _kor_preopen_now.time().replace(tzinfo=None) < dtime(9, 0)
                     and _kor_preopen_now.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
                 ):
-                    _kor_preopen_snapshot = _capture_kor_preopen_gap_snapshot(_kor_preopen_now)
-                    if isinstance(_kor_preopen_snapshot, dict):
-                        _kor_preopen_date = _kor_preopen_now.strftime("%Y-%m-%d")
-                        _kor_preopen_state = _kor_vwap_state_load()
-                        if _kor_preopen_state.get("session_date") != _kor_preopen_date:
-                            _kor_preopen_state = kor_vwap_reset_for_session(
-                                _kor_preopen_state, _kor_preopen_date
-                            )
-                            with KOR_VWAP_STATE_LOCK:
-                                KOR_VWAP_STATE = _kor_preopen_state
-                        _kor_preopen_state["preopen_context"] = dict(_kor_preopen_snapshot)
+                    _collect_kor_preopen_futures = collect_kor_premarket_futures_snapshot(
+                        _kor_preopen_now
+                    )
+                    if _kor_preopen_now.strftime("%H%M") == "0859":
+                        _capture_kor_preopen_gap_snapshot(_kor_preopen_now)
+                    _kor_preopen_context = _build_kor_preopen_context(
+                        _kor_preopen_now.strftime("%Y-%m-%d")
+                    )
+                    _kor_preopen_date = _kor_preopen_now.strftime("%Y-%m-%d")
+                    _kor_preopen_state = _kor_vwap_state_load()
+                    if _kor_preopen_state.get("session_date") != _kor_preopen_date:
+                        _kor_preopen_state = kor_vwap_reset_for_session(
+                            _kor_preopen_state, _kor_preopen_date
+                        )
+                    if _kor_preopen_context:
+                        _kor_preopen_state["preopen_context"] = dict(_kor_preopen_context)
+                        with KOR_VWAP_STATE_LOCK:
+                            KOR_VWAP_STATE = _kor_preopen_state
                         _kor_vwap_state_save(force=True)
                     log_event_keepalive(
                         "KOR_MAIN_PREOPEN_MONITOR",
                         f"🕘 [KOR PREOPEN] 장전 컨텍스트 수집 "
                         f"| KST={_kor_preopen_now:%H:%M:%S} "
+                        f"| K200F={_kor_preopen_context.get('futures_pct', _kor_preopen_context.get('futures_overnight_pct', 'N/A'))}% "
                         "| 09:00 전 신규 주문 및 정규장 VWAP/BOS 계산 없음",
                         interval_sec=60,
                     )

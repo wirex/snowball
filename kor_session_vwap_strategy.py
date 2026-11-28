@@ -465,14 +465,63 @@ def market_snapshot(state, now):
     bars.sort(key=lambda item: str(item.get("bar_key") or ""))
     preopen_context = state.get("preopen_context")
     preopen_context = preopen_context if isinstance(preopen_context, dict) else {}
-    # Use only the direct KODEX200 auction gap. Samsung gap remains a separate
-    # legacy reference and must not be silently treated as index data.
+    # Keep KODEX200 auction gap and K200F futures as separate inputs.
     preopen_gap_pct = _number(preopen_context.get("index_gap_pct"))
     preopen_gap_direction = (
         "BULLISH" if preopen_gap_pct is not None and preopen_gap_pct >= 0.30
         else "BEARISH" if preopen_gap_pct is not None and preopen_gap_pct <= -0.30
         else "NEUTRAL" if preopen_gap_pct is not None
         else "UNKNOWN"
+    )
+    futures_day_pct = _number(preopen_context.get("futures_pct"))
+    futures_overnight_pct = _number(preopen_context.get("futures_overnight_pct"))
+    futures_change_5m_pct = _number(preopen_context.get("futures_preopen_change_5m_pct"))
+    futures_change_10m_pct = _number(preopen_context.get("futures_preopen_change_10m_pct"))
+    if futures_change_5m_pct is not None and abs(futures_change_5m_pct) >= 0.12:
+        preopen_futures_pct = futures_change_5m_pct
+        preopen_futures_source = "5M_MOMENTUM"
+        futures_threshold = 0.12
+    elif futures_change_10m_pct is not None and abs(futures_change_10m_pct) >= 0.18:
+        preopen_futures_pct = futures_change_10m_pct
+        preopen_futures_source = "10M_MOMENTUM"
+        futures_threshold = 0.18
+    elif futures_day_pct is not None and abs(futures_day_pct) >= 0.25:
+        preopen_futures_pct = futures_day_pct
+        preopen_futures_source = "DAY_FUTURES"
+        futures_threshold = 0.25
+    elif futures_overnight_pct is not None and abs(futures_overnight_pct) >= 0.25:
+        preopen_futures_pct = futures_overnight_pct
+        preopen_futures_source = "OVERNIGHT_CM"
+        futures_threshold = 0.25
+    else:
+        preopen_futures_pct = (
+            futures_day_pct if futures_day_pct is not None
+            else futures_overnight_pct
+        )
+        preopen_futures_source = (
+            "DAY_FUTURES" if futures_day_pct is not None
+            else "OVERNIGHT_CM" if futures_overnight_pct is not None
+            else "UNKNOWN"
+        )
+        futures_threshold = 0.25
+    preopen_futures_direction = (
+        "BULLISH" if preopen_futures_pct is not None and preopen_futures_pct >= futures_threshold
+        else "BEARISH" if preopen_futures_pct is not None and preopen_futures_pct <= -futures_threshold
+        else "NEUTRAL" if preopen_futures_pct is not None
+        else "UNKNOWN"
+    )
+    preopen_countertrend_long_block = bool(
+        preopen_gap_direction == "BEARISH"
+        or preopen_futures_direction == "BEARISH"
+    )
+    preopen_countertrend_inverse_block = bool(
+        preopen_gap_direction == "BULLISH"
+        or preopen_futures_direction == "BULLISH"
+    )
+    preopen_context_conflict = bool(
+        preopen_gap_direction in ("BULLISH", "BEARISH")
+        and preopen_futures_direction in ("BULLISH", "BEARISH")
+        and preopen_gap_direction != preopen_futures_direction
     )
     opening_bars = [
         bar for bar in bars if "0900" <= str(bar.get("bar_key", ""))[8:12] < "0910"
@@ -532,6 +581,14 @@ def market_snapshot(state, now):
         "preopen_context": preopen_context,
         "preopen_gap_pct": preopen_gap_pct,
         "preopen_gap_direction": preopen_gap_direction,
+        "preopen_futures_pct": preopen_futures_pct,
+        "preopen_futures_direction": preopen_futures_direction,
+        "preopen_futures_source": preopen_futures_source,
+        "preopen_futures_change_5m_pct": futures_change_5m_pct,
+        "preopen_futures_change_10m_pct": futures_change_10m_pct,
+        "preopen_countertrend_long_block": preopen_countertrend_long_block,
+        "preopen_countertrend_inverse_block": preopen_countertrend_inverse_block,
+        "preopen_context_conflict": preopen_context_conflict,
         "bars": regular_bars, "opening_bars": opening_bars,
         "opening_ready": opening_ready, "opening_range_high": or_high,
         "opening_range_low": or_low,
@@ -631,18 +688,24 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     )
     if close is None or vwap is None or vwap <= 0 or close <= vwap:
         return None
-    preopen_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
     opening_high = _number(market.get("opening_range_high"))
-    # Strong negative KODEX200 pre-open gaps need a first-10m high reclaim
-    # before a counter-gap long can be released.
-    if preopen_direction == "BEARISH" and (opening_high is None or close <= opening_high):
+    # A bearish KODEX200 gap OR bearish K200F overnight/pre-open move needs
+    # the first-10m high to be reclaimed before a countertrend KODEX200 long.
+    if bool(market.get("preopen_countertrend_long_block")) and (
+        opening_high is None or close <= opening_high
+    ):
         return None
     if not key or key == str(state.get("last_signal_key") or ""):
         return None
     preopen_gap = _number(market.get("preopen_gap_pct"))
+    preopen_futures_pct = _number(market.get("preopen_futures_pct"))
     preopen_note = (
-        f" | KODEX200 장전 예상갭={preopen_gap:+.3f}%"
-        if preopen_gap is not None else " | KODEX200 장전 예상갭 미확인"
+        f" | KODEX200 장전갭={preopen_gap:+.3f}%"
+        if preopen_gap is not None else " | KODEX200 장전갭 미확인"
+    )
+    preopen_note += (
+        f" | K200F={preopen_futures_pct:+.3f}% ({market.get('preopen_futures_source') or '선물'})"
+        if preopen_futures_pct is not None else " | K200F 미확인"
     )
     return {
         "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
@@ -744,13 +807,12 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
     if not last_key or last_key < failed_key:
         return None
 
-    preopen_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
-    if preopen_direction == "BULLISH":
+    if bool(market.get("preopen_countertrend_inverse_block")):
         opening_low = _number(market.get("opening_range_low"))
         last_three = market.get("last_three_minute_bar")
         last_three_close = _number(last_three.get("close")) if isinstance(last_three, dict) else None
-        # Strong positive KODEX200 pre-open gaps need a first-10m low break
-        # before a counter-gap inverse signal can be released.
+        # A bullish KODEX200 gap OR bullish K200F overnight/pre-open move needs
+        # a first-10m low break before a countertrend inverse entry.
         if opening_low is None or last_three_close is None or last_three_close >= opening_low:
             return None
 
@@ -803,6 +865,10 @@ def build_entry_diagnostic(
     flow_ok = flow_confirms_morning_long(flow, now_ts, flow_max_age_sec)
     preopen_gap_pct = _number(market.get("preopen_gap_pct"))
     preopen_gap_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
+    preopen_futures_pct = _number(market.get("preopen_futures_pct"))
+    preopen_futures_direction = str(market.get("preopen_futures_direction") or "UNKNOWN").upper()
+    countertrend_long_block = bool(market.get("preopen_countertrend_long_block"))
+    countertrend_inverse_block = bool(market.get("preopen_countertrend_inverse_block"))
 
     if isinstance(entry, dict):
         status = "SIGNAL"
@@ -844,14 +910,16 @@ def build_entry_diagnostic(
                 reason = "외국인 KOSPI200 선물 순매수 미확인"
             else:
                 reason = "외국인 현물 순매수 또는 명시적 프로그램 전체 순매수 미확인"
-        elif preopen_gap_direction == "BEARISH" and (
+        elif countertrend_long_block and (
             market.get("opening_range_high") is None
             or close is None
             or close <= (_number(market.get("opening_range_high")) or float("inf"))
         ):
             reason = (
-                f"장전 KODEX200 하락갭({preopen_gap_pct:+.3f}%) 반대 진입 — "
-                "09:00~09:10 시초 고가 회복 확인 대기"
+                "장전 하락 컨텍스트 반대 매수 대기 — "
+                f"KODEX200={preopen_gap_pct if preopen_gap_pct is not None else 'N/A'}%, "
+                f"K200F={preopen_futures_pct if preopen_futures_pct is not None else 'N/A'}% "
+                "| 09:00~09:10 시초 고가 회복 확인"
             )
         elif trend != "BULLISH":
             reason = f"3분봉 HH+HL 상승구조 미확정 (현재 {trend})"
@@ -874,14 +942,16 @@ def build_entry_diagnostic(
         failed = str(state.get("afternoon_retest_failed_key") or "")
         consumed = str(state.get("afternoon_signal_consumed_key") or "")
         status = "WAIT"
-        if preopen_gap_direction == "BULLISH" and (
+        if countertrend_inverse_block and (
             market.get("opening_range_low") is None
             or close is None
             or close >= (_number(market.get("opening_range_low")) or 0.0)
         ):
             reason = (
-                f"장전 KODEX200 상승갭({preopen_gap_pct:+.3f}%) 반대 진입 — "
-                "09:00~09:10 시초 저가 하향 이탈 확인 대기"
+                "장전 상승 컨텍스트 반대 인버스 대기 — "
+                f"KODEX200={preopen_gap_pct if preopen_gap_pct is not None else 'N/A'}%, "
+                f"K200F={preopen_futures_pct if preopen_futures_pct is not None else 'N/A'}% "
+                "| 09:00~09:10 시초 저가 하향 이탈 확인"
             )
         elif trend != "BEARISH":
             reason = f"3분봉 LH+LL 하락 구조 미확정 (현재 {trend}) — 인버스 신규진입 대기"
@@ -912,6 +982,10 @@ def build_entry_diagnostic(
         "close": close, "vwap": vwap, "average_range_pct": average_range,
         "preopen_gap_pct": preopen_gap_pct,
         "preopen_gap_direction": preopen_gap_direction,
+        "preopen_futures_pct": preopen_futures_pct,
+        "preopen_futures_direction": preopen_futures_direction,
+        "preopen_countertrend_long_block": countertrend_long_block,
+        "preopen_countertrend_inverse_block": countertrend_inverse_block,
         "flow_ok": flow_ok,
     }
 

@@ -29,6 +29,23 @@ class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.source)
 
+    def test_k200f_preopen_context_does_not_restore_old_divergence_alerts(self):
+        for marker in (
+            "def kospi200_front_fut_codes(",
+            "def _fetch_k200_night_summary(",
+            "def fetch_k200_futures_quote(",
+            "def collect_kor_premarket_futures_snapshot(",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.source)
+        for marker in (
+            "monitor_kor_futures_etf_divergence(",
+            "K200F_DIVERGENCE_ALERT",
+            "def _evaluate_usa_nq_soxl_entry_risk(",
+        ):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.source)
+
     def test_yahoo_market_context_polling_is_removed(self):
         for marker in (
             "fetch_yahoo_intraday_window_changes(",
