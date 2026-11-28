@@ -201,6 +201,24 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
             state, datetime(2026, 11, 27, 10, 0, tzinfo=NY), max_daily_stops=2
         ), "")
 
+    def test_daily_stop_blocks_order_but_preserves_technical_entry_signal(self):
+        frame = make_history()
+        state = default_state()
+        state.update({
+            "risk_session_date": "20261126",
+            "daily_stop_count": 2,
+            "daily_stop_shutdown": True,
+        })
+        result = evaluate(
+            frame,
+            now=datetime(2026, 11, 26, 10, 15, tzinfo=NY),
+            state=state,
+        )
+        self.assertEqual(result["action"], "WAIT")
+        self.assertEqual(result["signal_action"], "ENTRY_1")
+        self.assertTrue(result["signal_event_key"])
+        self.assertIn("당일 하드스탑", result["entry_block_reason"])
+
     def test_official_fomc_and_cpi_windows_are_recognized_in_new_york_time(self):
         cpi_before_open = event_blackout_at(
             datetime(2026, 12, 10, 9, 45, tzinfo=NY), BUILTIN_EVENT_BLACKOUTS
@@ -315,7 +333,9 @@ class TestUSASOXXOpeningRange(unittest.TestCase):
         first = evaluate(frame, now=now, state=default_state())
         replay = evaluate(frame, now=now, state=first["state"])
         self.assertEqual(first["action"], "ENTRY_1")
+        self.assertEqual(first["signal_action"], "ENTRY_1")
         self.assertEqual(replay["action"], "WAIT")
+        self.assertEqual(replay["signal_action"], "")
 
     def test_stale_soxx_data_blocks_new_entries(self):
         frame = make_history()
