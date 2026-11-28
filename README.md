@@ -359,7 +359,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The final-direction latch rejects a BOS/CHoCH event whose source or confirmation bar key belongs to a different market date. A prior-session event cannot seed a new session's direction.
 - A new, confirmed opposite 5-minute BOS/CHoCH event on the current market date can still change the latched direction. The 1-minute EMA remains an entry-alignment/persistence check.
 
-## Direction authority and ORB warmup fixes — 11.28.02
+## Direction authority and ORB warmup fixes — 11.28.03
 
 - KOR uses only completed 3-minute candles for structure. The latest 30 completed 3-minute bars define HH+HL (BULLISH) or LH+LL (BEARISH); a separately latched completed 3-minute BOS must agree with that structure before either side is eligible for entry.
 - KOR morning KODEX 200 entry still requires its original opening-range, VWAP, foreign-flow and fresh Bullish BOS conditions. KOR afternoon KODEX Inverse entry additionally requires the latched Bearish 3-minute BOS and confirmed LH+LL structure before the VWAP breakdown/retest/failure setup can trigger.
