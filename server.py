@@ -568,7 +568,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.09"
+VERSION = "11.28.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -30355,13 +30355,42 @@ def _soxl_split_buy_decision(watch):
     return "WAIT"
 
 
+# A열은 항목 이름, B열은 최신 분석값이다. 새 기록은 매번 B열에 삽입해
+# 기존 B열과 과거 기록을 오른쪽으로 이동시킨다.
 SOXL_SPLIT_SHEET_HEADERS = [
-    "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "FIELD", "VALUE",
+    "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION",
+    "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "HIGH_252_USD",
+    "LOW_252_USD", "DRAWDOWN_52W_PCT", "DISTANCE_FROM_52W_LOW_PCT",
+    "ATR14_USD", "ATR_PCT", "ATR_RATIO", "RSI14", "EMA20_USD",
+    "SMA50_USD", "SMA200_USD", "WATCH_ZONE_LOW_USD", "WATCH_ZONE_HIGH_USD",
+    "BUY1_TRIGGER_PRICE_USD", "BUY2_EMA20_PRICE_USD", "BUY3_SMA50_PRICE_USD",
+    "RISK_SHOCK", "ENTRY_RISK_BLOCK", "INVALIDATED", "SELL_PRESSURE_STATUS",
+    "SELL_PRESSURE_VOLUME_RATIO", "PRESSURE_EASING_SCORE",
+    "PRESSURE_EASING_STREAK", "SOXX_DIRECTION", "SOXX_OK", "SOXX_SCORE",
+    "SOX_DIRECTION", "SOX_CHANGE_3D_PCT", "SOX_SCORE", "MACRO_STATUS",
+    "MACRO_SCORE", "NOMINAL_10Y_PCT", "REAL_10Y_PCT", "HY_OAS_PCT",
+    "CREDIT_STRESS", "SEASONALITY_MONTH", "SEASONALITY_BIAS",
+    "BEST_FUTURE_MONTHS", "REASON", "SCORE_COMPONENTS_JSON", "DETAIL_JSON",
 ]
 
 
+def _soxl_split_update_range(worksheet, values, range_name):
+    """Write a matrix with gspread 5.x/6.x-compatible argument ordering."""
+    updater = getattr(worksheet, "update", None)
+    if not callable(updater):
+        raise RuntimeError("SPLIT 시트 update API 사용 불가")
+    try:
+        return updater(
+            values, range_name=range_name, value_input_option="RAW"
+        )
+    except TypeError:
+        return updater(
+            range_name, values, value_input_option="RAW"
+        )
+
+
 def _soxl_split_append_rows(worksheet, rows):
-    """Append rows in bounded batches, with a compatibility fallback."""
+    """Append a backup matrix in bounded batches."""
     rows = [list(row) for row in (rows or [])]
     if not rows:
         return
@@ -30372,96 +30401,292 @@ def _soxl_split_append_rows(worksheet, rows):
         return
     append_row = getattr(worksheet, "append_row", None)
     if not callable(append_row):
-        raise RuntimeError("SPLIT 세로 데이터 append_rows/append_row API 사용 불가")
+        raise RuntimeError("SPLIT 백업 append_rows API 사용 불가")
     for row in rows:
         append_row(row, value_input_option="RAW")
 
 
-def _soxl_split_vertical_record_rows(record, header_values):
-    """Convert one ticker snapshot dict into vertical FIELD/VALUE rows."""
-    header_map = {}
-    for index, raw_header in enumerate(header_values or []):
-        name = str(raw_header or "").strip().upper()
-        if name and name not in header_map:
-            header_map[name] = index
-    required = ("TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "FIELD", "VALUE")
-    missing = [name for name in required if name not in header_map]
-    if missing:
-        raise RuntimeError("SPLIT 세로 헤더 누락: " + ", ".join(missing))
-
-    metadata = {
-        "TIMESTAMP_KST": (record or {}).get("TIMESTAMP_KST", ""),
-        "EVENT": (record or {}).get("EVENT", ""),
-        "TICKER": (record or {}).get("TICKER", ""),
-        "DIRECTION": (record or {}).get("DIRECTION", ""),
-        "BAR_DATE": (record or {}).get("BAR_DATE", ""),
-    }
-    rows = []
-    for field, value in (record or {}).items():
-        field_name = str(field or "").strip().upper()
-        if not field_name or field_name in metadata:
-            continue
-        row = [""] * len(header_values)
-        for name, meta_value in metadata.items():
-            row[header_map[name]] = "" if meta_value is None else meta_value
-        row[header_map["FIELD"]] = field_name
-        row[header_map["VALUE"]] = "" if value is None else value
-        rows.append(row)
-    return rows
-
-
-def _soxl_split_legacy_to_vertical_rows(existing_values, vertical_headers):
-    """Convert existing horizontal SPLIT rows to FIELD/VALUE records."""
+def _soxl_split_horizontal_snapshots(existing_values):
+    """Convert the former one-row-per-ticker format to newest-first snapshots."""
     if not existing_values:
         return []
     legacy_headers = list(existing_values[0] or [])
-    legacy_map = {}
-    for index, raw_header in enumerate(legacy_headers):
-        name = str(raw_header or "").strip().upper()
-        if name and name not in legacy_map:
-            legacy_map[name] = index
-    vertical_map = {
-        str(name).strip().upper(): index
-        for index, name in enumerate(vertical_headers or [])
-        if str(name or "").strip()
-    }
-    required = ("TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "FIELD", "VALUE")
-    missing = [name for name in required if name not in vertical_map]
-    if missing:
-        raise RuntimeError("SPLIT 세로 헤더 정의 누락: " + ", ".join(missing))
-
-    metadata_fields = {"TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE"}
-    rows = []
+    snapshots = []
     for legacy_row in existing_values[1:]:
         if not any(str(value or "").strip() for value in (legacy_row or [])):
             continue
-        metadata = {
-            name: (
-                legacy_row[legacy_map[name]]
-                if name in legacy_map and legacy_map[name] < len(legacy_row)
-                else ""
+        snapshot = {}
+        for index, raw_header in enumerate(legacy_headers):
+            field = str(raw_header or "").strip().upper()
+            if not field:
+                field = f"COLUMN_{index + 1}"
+            snapshot[field] = (
+                legacy_row[index] if index < len(legacy_row) else ""
             )
-            for name in metadata_fields
-        }
-        field_indexes = list(range(len(legacy_headers)))
-        field_indexes.extend(range(len(legacy_headers), len(legacy_row or [])))
-        for index in field_indexes:
-            raw_header = legacy_headers[index] if index < len(legacy_headers) else ""
-            field_name = str(raw_header or "").strip().upper() or f"COLUMN_{index + 1}"
-            if field_name in metadata_fields:
-                continue
-            value = legacy_row[index] if index < len(legacy_row) else ""
-            row = [""] * len(vertical_headers)
-            for name, meta_value in metadata.items():
-                row[vertical_map[name]] = meta_value
-            row[vertical_map["FIELD"]] = field_name
-            row[vertical_map["VALUE"]] = "" if value is None else value
-            rows.append(row)
-    return rows
+        for index in range(len(legacy_headers), len(legacy_row or [])):
+            snapshot[f"COLUMN_{index + 1}"] = legacy_row[index]
+        snapshots.append(snapshot)
+    snapshots.sort(
+        key=lambda item: str(item.get("TIMESTAMP_KST") or ""),
+        reverse=True,
+    )
+    return snapshots
+
+
+def _soxl_split_long_snapshots(existing_values):
+    """Convert the previous FIELD/VALUE row format into one snapshot per ticker/date."""
+    if not existing_values:
+        return []
+    raw_headers = list(existing_values[0] or [])
+    header_map = {
+        str(name or "").strip().upper(): index
+        for index, name in enumerate(raw_headers)
+        if str(name or "").strip()
+    }
+    required = (
+        "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION",
+        "BAR_DATE", "FIELD", "VALUE",
+    )
+    if any(name not in header_map for name in required):
+        raise RuntimeError("기존 SPLIT 세로형 헤더를 해석할 수 없습니다.")
+
+    groups = {}
+    for row in existing_values[1:]:
+        if not any(str(value or "").strip() for value in (row or [])):
+            continue
+        metadata = tuple(
+            str(row[header_map[name]] if header_map[name] < len(row) else "")
+            for name in required[:5]
+        )
+        snapshot = groups.setdefault(
+            metadata,
+            dict(zip(required[:5], metadata)),
+        )
+        field = str(
+            row[header_map["FIELD"]]
+            if header_map["FIELD"] < len(row) else ""
+        ).strip().upper()
+        if field:
+            snapshot[field] = (
+                row[header_map["VALUE"]]
+                if header_map["VALUE"] < len(row) else ""
+            )
+    return sorted(
+        groups.values(),
+        key=lambda item: str(item.get("TIMESTAMP_KST") or ""),
+        reverse=True,
+    )
+
+
+def _soxl_split_snapshot_matrix(snapshots, field_order):
+    """Build A=field labels, B=latest snapshot, C+=older snapshots."""
+    snapshots = [item for item in (snapshots or []) if isinstance(item, dict)]
+    fields = []
+    seen = set()
+    for raw_field in list(field_order or []) + [
+        key for snapshot in snapshots for key in snapshot.keys()
+    ]:
+        field = str(raw_field or "").strip().upper()
+        if not field or field == "TIMESTAMP_KST" or field in seen:
+            continue
+        seen.add(field)
+        fields.append(field)
+
+    matrix = [
+        ["항목"] + [
+            "" if snapshot.get("TIMESTAMP_KST") is None
+            else snapshot.get("TIMESTAMP_KST", "")
+            for snapshot in snapshots
+        ]
+    ]
+    for field in fields:
+        matrix.append(
+            [field] + [
+                "" if snapshot.get(field) is None else snapshot.get(field, "")
+                for snapshot in snapshots
+            ]
+        )
+    return matrix
+
+
+def _soxl_split_backup_legacy_sheet(doc, existing_values, timestamp):
+    """Back up the complete former SPLIT tab before changing its layout."""
+    stamp = "".join(ch for ch in str(timestamp or "") if ch.isdigit())[:14]
+    base = f"SPLIT_LEGACY_{stamp or 'MIGRATION'}"
+    titles = {
+        str(getattr(item, "title", "") or "")
+        for item in (doc.worksheets() or [])
+    }
+    title = base
+    suffix = 2
+    while title in titles:
+        title = f"{base}_{suffix}"
+        suffix += 1
+
+    max_columns = max((len(row) for row in existing_values or []), default=1)
+    backup = doc.add_worksheet(
+        title=title,
+        rows=max(1000, len(existing_values or [])),
+        cols=max(1, max_columns),
+    )
+    _soxl_split_update_range(backup, existing_values, "A1")
+    copied_values = list(backup.get_all_values() or [])
+
+    def normalize(rows):
+        result = []
+        for row in rows or []:
+            cells = list(row or [])
+            while cells and str(cells[-1] or "") == "":
+                cells.pop()
+            result.append(cells)
+        return result
+
+    if normalize(copied_values) != normalize(existing_values):
+        raise RuntimeError(
+            f"기존 SPLIT 백업 검증 실패 — {title} 보존 후 원본은 변경하지 않음"
+        )
+    return title
+
+
+def _soxl_split_write_worker(worksheet, doc, existing_values, headers, record):
+    """Create/append a snapshot while keeping metric names fixed in column A."""
+    headers = list(headers or SOXL_SPLIT_SHEET_HEADERS)
+    record = dict(record or {})
+    now_value = str(record.get("TIMESTAMP_KST") or "")
+
+    if not existing_values:
+        field_order = [
+            name for name in headers if str(name).strip().upper() != "TIMESTAMP_KST"
+        ]
+        field_order.extend(
+            name for name in record
+            if name not in field_order and name != "TIMESTAMP_KST"
+        )
+        first_column = [["항목"]] + [[name] for name in field_order]
+        _soxl_split_update_range(worksheet, first_column, "A1")
+        field_names = list(field_order)
+    else:
+        first_row = list(existing_values[0] or [])
+        first_cell = str(first_row[0] if first_row else "").strip().upper()
+        if first_cell in ("항목", "FIELD", "TITLE", "항목명"):
+            if first_cell != "항목":
+                worksheet.update_cell(1, 1, "항목")
+            field_names = [
+                str(row[0]).strip().upper()
+                for row in existing_values[1:]
+                if row and str(row[0] or "").strip()
+            ]
+        else:
+            header_map = {
+                str(name or "").strip().upper(): index
+                for index, name in enumerate(first_row)
+                if str(name or "").strip()
+            }
+            is_horizontal = (
+                "TIMESTAMP_KST" in header_map
+                and "TICKER" in header_map
+                and "STATUS" in header_map
+                and "FIELD" not in header_map
+            )
+            is_previous_long = (
+                "TIMESTAMP_KST" in header_map
+                and "FIELD" in header_map
+                and "VALUE" in header_map
+            )
+            if not (is_horizontal or is_previous_long):
+                raise RuntimeError(
+                    "SPLIT 시트 형식을 확인할 수 없습니다. "
+                    "기존 가로형 또는 최신 항목/값형 구조가 필요합니다."
+                )
+
+            backup_title = _soxl_split_backup_legacy_sheet(
+                doc, existing_values, now_value
+            )
+            old_snapshots = (
+                _soxl_split_horizontal_snapshots(existing_values)
+                if is_horizontal
+                else _soxl_split_long_snapshots(existing_values)
+            )
+            snapshots = [record] + old_snapshots
+            field_order = [
+                name for name in headers
+                if str(name).strip().upper() != "TIMESTAMP_KST"
+            ]
+            matrix = _soxl_split_snapshot_matrix(snapshots, field_order)
+
+            needed_rows = len(matrix)
+            needed_columns = max((len(row) for row in matrix), default=1)
+            current_rows = int(getattr(worksheet, "row_count", 0) or 0)
+            current_columns = int(getattr(worksheet, "col_count", 0) or 0)
+            if current_rows < needed_rows:
+                worksheet.add_rows(needed_rows - current_rows)
+            if current_columns < needed_columns:
+                worksheet.add_cols(needed_columns - current_columns)
+
+            worksheet.clear()
+            _soxl_split_update_range(worksheet, matrix, "A1")
+            log_to_file(
+                f"✅ [SPLIT SHEET] 가로/구형 세로형을 항목-값형으로 변환 완료 "
+                f"| backup={backup_title} | history={len(old_snapshots)}"
+            )
+            return True
+
+    # Preserve existing/custom field labels in A and add any new metrics at the bottom.
+    existing_values = list(worksheet.get_all_values() or [])
+    field_names = [
+        str(row[0]).strip().upper()
+        for row in existing_values[1:]
+        if row and str(row[0] or "").strip()
+    ]
+    seen_fields = set(field_names)
+    desired_fields = [
+        str(name or "").strip().upper()
+        for name in headers
+        if str(name or "").strip().upper() not in ("", "TIMESTAMP_KST")
+    ]
+    desired_fields.extend(
+        str(name or "").strip().upper()
+        for name in record
+        if str(name or "").strip().upper() not in ("", "TIMESTAMP_KST")
+    )
+    missing_fields = []
+    for field in desired_fields:
+        if field not in seen_fields:
+            seen_fields.add(field)
+            missing_fields.append(field)
+
+    if missing_fields:
+        start_row = len(existing_values) + 1
+        current_rows = int(getattr(worksheet, "row_count", 0) or 0)
+        required_rows = start_row + len(missing_fields) - 1
+        if current_rows < required_rows:
+            worksheet.add_rows(required_rows - current_rows)
+        _soxl_split_update_range(
+            worksheet,
+            [[field] for field in missing_fields],
+            f"A{start_row}",
+        )
+        field_names.extend(missing_fields)
+
+    # insert_cols accepts one list per column; this creates a new B column.
+    values_by_field = {
+        str(key or "").strip().upper(): value
+        for key, value in record.items()
+        if str(key or "").strip().upper() != "TIMESTAMP_KST"
+    }
+    new_column = [now_value] + [
+        "" if values_by_field.get(field) is None
+        else values_by_field.get(field, "")
+        for field in field_names
+    ]
+    worksheet.insert_cols(
+        [new_column], col=2, value_input_option="RAW"
+    )
+    return True
 
 
 def _soxl_audit_sheet_write_worker(worksheet_name, headers, record):
-    """Append each SPLIT metric as a vertical FIELD/VALUE row."""
+    """Write a new SPLIT snapshot into column B and shift previous snapshots right."""
     try:
         if str(worksheet_name or "").strip().upper() != "SPLIT":
             return False
@@ -30487,141 +30712,15 @@ def _soxl_audit_sheet_write_worker(worksheet_name, headers, record):
         with SHEET_LOG_INSERT_LOCK:
             doc = client.open_by_key(spreadsheet_id)
             worksheet = doc.worksheet(str(worksheet_name))
-            vertical_headers = list(headers or SOXL_SPLIT_SHEET_HEADERS)
             existing_values = list(worksheet.get_all_values() or [])
-            header_values = list(existing_values[0] or []) if existing_values else []
-            header_is_empty = not any(
-                str(value or "").strip() for value in header_values
+            _soxl_split_write_worker(
+                worksheet, doc, existing_values, headers, record
             )
 
-            if header_is_empty:
-                header_values = list(vertical_headers)
-                current_columns = int(getattr(worksheet, "col_count", 0) or 0)
-                if current_columns < len(header_values):
-                    worksheet.add_cols(len(header_values) - current_columns)
-                worksheet.append_row(header_values, value_input_option="RAW")
-                existing_values = [header_values]
-            else:
-                existing_header_map = {}
-                for index, raw_header in enumerate(header_values):
-                    name = str(raw_header or "").strip().upper()
-                    if name and name not in existing_header_map:
-                        existing_header_map[name] = index
-
-                is_vertical = (
-                    "FIELD" in existing_header_map and "VALUE" in existing_header_map
-                )
-                is_legacy_horizontal = (
-                    "TICKER" in existing_header_map and "STATUS" in existing_header_map
-                    and not is_vertical
-                )
-                if is_legacy_horizontal:
-                    # Preserve the original wide sheet in a backup tab before conversion.
-                    timestamp_digits = "".join(
-                        ch for ch in str((record or {}).get("TIMESTAMP_KST") or "")
-                        if ch.isdigit()
-                    )
-                    backup_stamp = timestamp_digits[:14] or "MIGRATION"
-                    existing_titles = {
-                        str(getattr(item, "title", "") or "")
-                        for item in (doc.worksheets() or [])
-                    }
-                    backup_base = f"SPLIT_LEGACY_{backup_stamp}"
-                    backup_title = backup_base
-                    suffix = 2
-                    while backup_title in existing_titles:
-                        backup_title = f"{backup_base}_{suffix}"
-                        suffix += 1
-                    backup = doc.add_worksheet(
-                        title=backup_title,
-                        rows=max(1000, len(existing_values)),
-                        cols=max(7, max((len(row) for row in existing_values), default=7)),
-                    )
-                    _soxl_split_append_rows(backup, existing_values)
-                    backup_values = list(backup.get_all_values() or [])
-
-                    def _normalized_sheet_rows(values):
-                        normalized = []
-                        for row in values or []:
-                            current = list(row or [])
-                            while current and str(current[-1] or "") == "":
-                                current.pop()
-                            normalized.append(current)
-                        return normalized
-
-                    if _normalized_sheet_rows(backup_values) != _normalized_sheet_rows(existing_values):
-                        raise RuntimeError(
-                            f"기존 SPLIT 백업 검증 실패 — {backup_title} 보존 후 원본은 변경하지 않음"
-                        )
-
-                    migrated_rows = _soxl_split_legacy_to_vertical_rows(
-                        existing_values, vertical_headers
-                    )
-                    needed_rows = len(migrated_rows) + 1
-                    current_rows = int(getattr(worksheet, "row_count", 0) or 0)
-                    if current_rows < needed_rows:
-                        worksheet.add_rows(needed_rows - current_rows)
-                    current_columns = int(getattr(worksheet, "col_count", 0) or 0)
-                    if current_columns < len(vertical_headers):
-                        worksheet.add_cols(len(vertical_headers) - current_columns)
-
-                    worksheet.clear()
-                    _soxl_split_append_rows(
-                        worksheet, [vertical_headers] + migrated_rows
-                    )
-                    header_values = list(vertical_headers)
-                    existing_values = [header_values] + migrated_rows
-                    log_to_file(
-                        f"✅ [SPLIT SHEET] 가로형 데이터를 세로형으로 변환 완료 "
-                        f"| backup={backup_title} | migrated_rows={len(migrated_rows)}"
-                    )
-                elif not is_vertical:
-                    raise RuntimeError(
-                        "SPLIT 시트 형식을 확인할 수 없습니다. "
-                        "가로형(TICKER/STATUS) 또는 세로형(FIELD/VALUE) 헤더가 필요합니다."
-                    )
-                else:
-                    missing_headers = [
-                        name for name in vertical_headers
-                        if str(name).strip().upper() not in existing_header_map
-                    ]
-                    first_missing_col = len(header_values) + 1
-                    current_columns = int(
-                        getattr(worksheet, "col_count", 0) or len(header_values)
-                    )
-                    required_columns = len(header_values) + len(missing_headers)
-                    if current_columns < required_columns:
-                        worksheet.add_cols(required_columns - current_columns)
-                    if missing_headers:
-                        for offset, name in enumerate(missing_headers):
-                            worksheet.update_cell(
-                                1, first_missing_col + offset, name
-                            )
-                        header_values.extend(missing_headers)
-                    existing_values[0] = header_values
-
-            header_map = {
-                str(name or "").strip().upper(): index
-                for index, name in enumerate(header_values)
-                if str(name or "").strip()
-            }
-            rows = _soxl_split_vertical_record_rows(record or {}, header_values)
-
-            used_rows = len(existing_values)
-            required_rows = used_rows + len(rows)
-            current_rows = int(getattr(worksheet, "row_count", 0) or 0)
-            if current_rows < required_rows:
-                worksheet.add_rows(required_rows - current_rows)
-            required_columns = len(header_values)
-            current_columns = int(getattr(worksheet, "col_count", 0) or 0)
-            if current_columns < required_columns:
-                worksheet.add_cols(required_columns - current_columns)
-            _soxl_split_append_rows(worksheet, rows)
-
         log_to_file(
-            f"✅ [{worksheet_name} SHEET] 세로 기록 완료 "
+            f"✅ [{worksheet_name} SHEET] 기록 완료 "
             f"| event={record.get('EVENT')} | ticker={record.get('TICKER') or '-'} "
-            f"| fields={len(rows)}"
+            f"| latest=B / history=shifted-right"
         )
         return True
     except Exception as exc:
