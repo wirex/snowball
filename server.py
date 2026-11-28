@@ -22808,8 +22808,9 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                 f"미등록 계좌 보유 {_unmanaged_text} 존재 — 방향 모니터링만 수행, "
                 "전략 포지션으로 자동 인수하지 않음",
             )
-        _usa_soxx_orb_save_state(state)
-        return False
+            # Do not return here. Continue through WAIT/WATCH so confirmed
+            # SOXX regime-direction notifications are still delivered. The
+            # ENTRY_1/ADD_2 path above already blocks any new order.
     if isinstance(active_trade, dict):
         latest_soxx = float(result.get("soxx_price") or active_trade.get("last_soxx_price") or 0.0)
         if latest_soxx > 0:
