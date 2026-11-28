@@ -21300,14 +21300,15 @@ def _kor_vwap_submit_entry(state, entry):
         block_key = f"{phase}:{signal_key}:{reason_text}"
         if str(state.get("last_entry_block_notice_key") or "") == block_key:
             return
-        _kor_vwap_send(
+        block_sent = _kor_vwap_send(
             f"🛡️ [KOR 주문 차단] <b>{ticker_label}</b> {phase}\n"
             f"• 신호 봉: {signal_key}\n"
             f"• 차단 사유: {reason_text}\n"
             "• 기술적 매매 신호는 발생했으며, 실제 주문은 실행하지 않았습니다."
         )
-        state["last_entry_block_notice_key"] = block_key
-        _kor_vwap_state_save(force=True)
+        if block_sent:
+            state["last_entry_block_notice_key"] = block_key
+            _kor_vwap_state_save(force=True)
 
     # Signal lifecycle is independent from /auto. Notify once per completed
     # 3-minute signal candle before any order, balance, or risk checks.
@@ -21317,15 +21318,22 @@ def _kor_vwap_submit_entry(state, entry):
             if not is_observation_mode()
             else "/auto OFF — 신호만 통지, 실제 주문 없음"
         )
-        _kor_vwap_send(
+        signal_sent = _kor_vwap_send(
             f"🎯 [KOR 매매 신호 발생] <b>{ticker_label}</b> {phase}\n"
             f"• 시각: {now_text} KST\n"
             f"• 신호 봉: {signal_key}\n"
             f"• 근거: {entry.get('reason')}\n"
             f"• 주문 상태: {auto_text}"
         )
-        state[notify_key] = signal_key
-        _kor_vwap_state_save(force=True)
+        if signal_sent:
+            state[notify_key] = signal_key
+            _kor_vwap_state_save(force=True)
+        else:
+            log_event_keepalive(
+                f"KOR_VWAP_SIGNAL_TELEGRAM_RETRY_{phase}",
+                f"⚠️ [KOR VWAP] {ticker_label} 신호 알림 전송 실패 — 다음 주기에 재시도",
+                interval_sec=10,
+            )
 
     if is_observation_mode():
         return False
@@ -21541,15 +21549,16 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
             if not is_observation_mode()
             else "/auto OFF — 청산 신호만 통지, 실제 주문 없음"
         )
-        _kor_vwap_send(
+        exit_signal_sent = _kor_vwap_send(
             f"🎯 [KOR VWAP 청산 신호 발생] <b>{ticker_label}</b>\n"
             f"• 조건: {reason}\n"
             f"• 현재 수익률: {return_pct:+.3f}%\n"
             f"• 신호 시각: {now_kst:%H:%M:%S} KST\n"
             f"• 주문 상태: {auto_text}"
         )
-        state["last_exit_signal_notice_key"] = signal_key
-        _kor_vwap_state_save(force=True)
+        if exit_signal_sent:
+            state["last_exit_signal_notice_key"] = signal_key
+            _kor_vwap_state_save(force=True)
 
     if is_observation_mode():
         state["last_exit_signal_key"] = signal_key
@@ -22298,8 +22307,6 @@ def _usa_soxx_orb_notify(result, action, ticker="", note=""):
             interval_sec=300,
         )
         return ""
-    LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_KEY"] = notice_key
-    LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_TS"] = now_ts
     direction = str(result.get("direction") or "NEUTRAL").upper()
     direction_text = (
         "🟢 BULLISH" if direction == "BULLISH"
@@ -22340,8 +22347,24 @@ def _usa_soxx_orb_notify(result, action, ticker="", note=""):
     lines.append(f"• 자동매매: {'ON' if not is_observation_mode() else 'OFF(관망)'}")
     message = "\n".join(lines)
     log_to_file(message.replace("\n", " | "))
-    send_telegram_message(message, apply_direction_light=False)
-    return message
+    try:
+        delivered = bool(send_telegram_message(message, apply_direction_light=False))
+    except Exception as exc:
+        delivered = False
+        log_to_file(
+            f"⚠️ [USA SOXX ORB TELEGRAM] 전송 예외 "
+            f"| {type(exc).__name__}: {exc}"
+        )
+    if delivered:
+        LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_KEY"] = notice_key
+        LIVE_CONFIG["_USA_SOXX_ORB_LAST_NOTICE_TS"] = now_ts
+    else:
+        log_event_keepalive(
+            "USA_SOXX_ORB_NOTICE_RETRY",
+            f"⚠️ [USA SOXX ORB] {action} Telegram 전송 실패 — 다음 주기에 재시도",
+            interval_sec=10,
+        )
+    return message if delivered else ""
 
 
 def _usa_soxx_orb_reconcile_pending(state):
