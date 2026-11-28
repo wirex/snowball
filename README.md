@@ -1,6 +1,6 @@
 # SnowBall
 
-## 10-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.29.05
+## 10-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.29.06
 
 SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now connected to the live order path when `/auto on` is active; startup remains observation-only.
 
@@ -396,7 +396,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.29.05 — verified in server.py as VERSION = "11.29.05".
+11.29.06 — verified in server.py as VERSION = "11.29.06".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
