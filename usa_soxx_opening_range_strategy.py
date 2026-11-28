@@ -986,6 +986,13 @@ def evaluate(
                 result["daily_stop_count"] = int(current_state.get("daily_stop_count", 0) or 0)
                 result["stop_cooldown_until"] = str(current_state.get("stop_cooldown_until") or "")
 
+        # Preserve a completed technical entry candidate separately from order permission.
+        # AUTO, daily-stop cooldown and macro blackout must not erase the user's signal alert.
+        signal_action = action if action in ("ENTRY_1", "ADD_2") else ""
+        signal_reason = action_reason if signal_action else ""
+        signal_event_key = event_key if signal_action else ""
+        entry_block_reason = ""
+
         # Events block new exposure only; stop/TP/trailing/EOD management above remains live.
         current_event_blackout = (
             event_blackout_at(now_ny, event_schedule)
@@ -998,15 +1005,17 @@ def evaluate(
                 current_state, now_ny, max_daily_stops=int(cfg["max_daily_stops"])
             )
             if lock_reason:
+                entry_block_reason = lock_reason
                 action = "WAIT"
                 action_reason = lock_reason
                 event_key = ""
             elif current_event_blackout:
-                action = "WAIT"
-                action_reason = (
+                entry_block_reason = (
                     f"{current_event_blackout['name']} 이벤트 블랙아웃 "
                     f"({current_event_blackout['start']}~{current_event_blackout['end']} ET)"
                 )
+                action = "WAIT"
+                action_reason = entry_block_reason
                 event_key = ""
             if action == "WAIT" and not active_trade:
                 breakout = None
@@ -1014,6 +1023,10 @@ def evaluate(
 
         result.update({
             "action": action,
+            "signal_action": signal_action,
+            "signal_reason": signal_reason,
+            "signal_event_key": signal_event_key,
+            "entry_block_reason": entry_block_reason,
             "status": "SIGNAL" if action != "WAIT" else "WATCH",
             "reason": action_reason or (
                 f"{regime['reason']} | ORH={or_high:.2f} ORL={or_low:.2f} "
