@@ -22802,6 +22802,9 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             _usa_soxx_orb_notify(
                 result, "ENTRY SIGNAL — ORDER BLOCKED", _signal_ticker, _signal_reason
             )
+            # The alert is informational only. Suppress the order action before
+            # the normal ENTRY_1/ADD_2 handling below.
+            action = "WAIT"
         else:
             _usa_soxx_orb_notify(
                 result, "UNMANAGED HOLDING", "",
