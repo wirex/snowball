@@ -30505,6 +30505,16 @@ def _soxl_split_live_entry_decision(watch, minute_frame, now_ny):
             "decision": "WAIT", "eligible": True,
             "reason": "정규장 시가부터 누적 VWAP 데이터 부족",
         }
+    last_complete_minute = frame["_minute_dt"].max()
+    expected_minutes = pd.date_range(
+        start=session_open, end=last_complete_minute, freq="min"
+    )
+    observed_minutes = pd.DatetimeIndex(frame["_minute_dt"].drop_duplicates())
+    if len(observed_minutes) != len(expected_minutes) or not expected_minutes.isin(observed_minutes).all():
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "정규장 1분봉 누락 — VWAP 계산 보류",
+        }
 
     frame["_bucket"] = frame["_minute_dt"].dt.floor("5min")
     typical_price = (frame["high"] + frame["low"] + frame["close"]) / 3.0
@@ -32071,6 +32081,14 @@ def soxl_accumulation_watcher_thread():
     if not isinstance(runtime, dict):
         runtime = {}
         LIVE_CONFIG["_SOXL_ACCUMULATION_RUNTIME"] = runtime
+    # Restore the most recent completed-daily-bar candidates before the next
+    # US session so a process restart does not silently disable DECISION checks.
+    observer_state = _soxl_accumulation_state_load()
+    LIVE_CONFIG["_SOXL_ACCUMULATION_PERSISTED_STATE"] = observer_state
+    persisted_results = observer_state.get("latest_results")
+    runtime["latest_watch_results"] = (
+        persisted_results if isinstance(persisted_results, dict) else {}
+    )
 
     while True:
         try:
