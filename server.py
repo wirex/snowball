@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.01
+# Version: 11.29.03
 # 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
 # 11.28.12: Add final SPLIT DECISION; require complete daily-stage confirmation plus a completed regular-session 5m retest/reclaim above VWAP. Display-only, no order placement.
 # 11.28.07: Publish KOR pre-open direction from multi-horizon K200F + KODEX200 auction context; regular 3m structure/BOS supersedes it, orders remain regular-only.
@@ -570,7 +570,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.02"
+VERSION = "11.29.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -726,7 +726,11 @@ from kor_session_vwap_strategy import (
     build_1130_position_review_message as kor_vwap_build_1130_review_message,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
-from fast_stochastic import build_completed_10m_bars, calculate_fast_stochastic_10m
+from fast_stochastic import (
+    build_completed_10m_bars, build_completed_3m_bars,
+    calculate_fast_stochastic_10m, detect_bearish_bos_3m,
+    summarize_nxt_premarket_quotes,
+)
 from usa_soxx_opening_range_strategy import (
     BUILTIN_EVENT_BLACKOUTS as USA_SOXX_ORB_BUILTIN_EVENT_BLACKOUTS,
     default_state as usa_soxx_orb_default_state,
@@ -891,6 +895,7 @@ KIS_LAST_REQUEST_TS = 0.0
 KIS_API_LOCK = threading.Lock()
 # 11.28.06: Serialize K200F pre-open sampling and cache the prior night session summary.
 K200F_PREOPEN_LOCK = threading.Lock()
+KOR_NXT_PREMARKET_LOCK = threading.Lock()
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
@@ -7200,12 +7205,99 @@ def collect_kor_premarket_futures_snapshot(now_kst=None):
     return context
 
 
+def collect_kor_nxt_premarket_snapshot(now_kst=None):
+    """Collect NXT 08:00-08:50 representative-stock quotes as KOR entry context only."""
+    now = _as_kst_datetime(now_kst)
+    if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+        return None
+    if not (dtime(8, 0) <= now.time().replace(tzinfo=None) < dtime(8, 50)):
+        return None
+    session_date = now.strftime("%Y-%m-%d")
+    cache = LIVE_CONFIG.get("_KOR_NXT_PREMARKET_SNAPSHOT")
+    cache_age = (
+        time.time() - _safe_float(cache.get("captured_at_epoch"), 0.0)
+        if isinstance(cache, dict) and str(cache.get("session_date") or "") == session_date
+        else float("inf")
+    )
+    symbols = (
+        ("005930", "삼성전자"), ("000660", "SK하이닉스"),
+        ("005380", "현대차"), ("035420", "NAVER"),
+    )
+    with KOR_NXT_PREMARKET_LOCK:
+        last_poll = _safe_float(LIVE_CONFIG.get("_KOR_NXT_PREMARKET_LAST_POLL_TS"), 0.0)
+        now_epoch = time.time()
+        if now_epoch - last_poll < 60.0 and cache_age < 180.0:
+            return dict(cache)
+        LIVE_CONFIG["_KOR_NXT_PREMARKET_LAST_POLL_TS"] = now_epoch
+        quote_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-price"
+        headers = build_headers("FHKST01010100")
+        quotes = []
+        for ticker, label in symbols:
+            try:
+                response = kis_request(
+                    "GET", quote_url, headers=headers,
+                    params={"FID_COND_MRKT_DIV_CODE": "NX", "FID_INPUT_ISCD": ticker},
+                    timeout=5,
+                ).json()
+                if str(response.get("rt_cd") or "") != "0":
+                    continue
+                output = response.get("output") or {}
+                if not isinstance(output, dict):
+                    continue
+                price = _safe_float(output.get("stck_prpr"))
+                prior_close = _safe_float(output.get("stck_prdy_clpr") or output.get("stck_sdpr"))
+                change_pct = _safe_float(output.get("stck_prdy_ctrt"))
+                if change_pct is None and price > 0 and prior_close > 0:
+                    change_pct = (price / prior_close - 1.0) * 100.0
+                volume = _safe_float(output.get("acml_vol"), 0.0)
+                if price <= 0 or change_pct is None or volume <= 0:
+                    continue
+                quotes.append({
+                    "ticker": ticker, "label": label, "price": price,
+                    "prior_close": prior_close, "change_pct": float(change_pct),
+                    "volume": volume,
+                    "quote_time": str(output.get("stck_cntg_hour") or ""),
+                })
+            except Exception as exc:
+                log_event_keepalive(
+                    f"KOR_NXT_PREMARKET_QUOTE_{ticker}",
+                    f"⚠️ [KOR NXT PREMARKET] {label} 조회 실패 "
+                    f"| {type(exc).__name__}: {exc}",
+                    interval_sec=300,
+                )
+        summary = summarize_nxt_premarket_quotes(quotes, min_symbols=3)
+        snapshot = {
+            "session_date": session_date, "captured_at_epoch": now_epoch,
+            "captured_at_kst": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "nxt_ready": bool(summary.get("ready")),
+            "nxt_direction": str(summary.get("direction") or "UNKNOWN"),
+            "nxt_symbol_count": int(summary.get("symbol_count") or 0),
+            "nxt_average_change_pct": summary.get("average_change_pct"),
+            "nxt_advancing_ratio": summary.get("advancing_ratio"),
+            "nxt_declining_ratio": summary.get("declining_ratio"),
+            "nxt_quotes": quotes,
+            "nxt_reason": str(summary.get("reason") or ""),
+            "nxt_market_code": "NX",
+        }
+        LIVE_CONFIG["_KOR_NXT_PREMARKET_SNAPSHOT"] = snapshot
+    log_event_keepalive(
+        "KOR_NXT_PREMARKET_SNAPSHOT",
+        f"📡 [KOR NXT PREMARKET] {snapshot['nxt_direction']} "
+        f"| 유효 {snapshot['nxt_symbol_count']}/4 종목 "
+        f"| 평균={snapshot['nxt_average_change_pct'] if snapshot['nxt_average_change_pct'] is not None else 'N/A'}% "
+        f"| {snapshot['nxt_reason']}",
+        interval_sec=60,
+    )
+    return snapshot
+
+
 def _build_kor_preopen_context(session_date=None):
     """Merge only same-session KODEX200 auction and K200F futures context."""
     context = {}
     date_value = str(session_date or "").strip()
     gap = LIVE_CONFIG.get("_KOR_PREOPEN_GAP_SNAPSHOT")
     futures = LIVE_CONFIG.get("_KOR_K200F_PREOPEN_SNAPSHOT")
+    nxt = LIVE_CONFIG.get("_KOR_NXT_PREMARKET_SNAPSHOT")
     if isinstance(gap, dict):
         gap_date = str(gap.get("session_date") or "")
         if not date_value or gap_date == date_value:
@@ -7214,6 +7306,10 @@ def _build_kor_preopen_context(session_date=None):
         futures_date = str(futures.get("session_date") or "")
         if not date_value or futures_date == date_value:
             context.update(futures)
+    if isinstance(nxt, dict):
+        nxt_date = str(nxt.get("session_date") or "")
+        if not date_value or nxt_date == date_value:
+            context.update(nxt)
     if date_value and context:
         context["session_date"] = date_value
     return context
@@ -22913,6 +23009,7 @@ def kor_session_vwap_thread():
 
 
 # ==============================================================================
+# 11.29.03: Use 10m Fast Stochastic K/D bullish cross <=20 for BUY; 3m Bearish BOS for SELL; include 08:00 NXT premarket context.
 # 11.29.02: Set KOR/USA completed-10m Fast Stochastic alert thresholds to %K 17/83.
 # 11.29.01: Independent completed-10m Fast Stochastic (14,3) observer.
 # Signals are advisory only; existing KOR/USA order engines remain authoritative.
@@ -22920,13 +23017,125 @@ def kor_session_vwap_thread():
 # ==============================================================================
 FAST_STOCHASTIC_RUNTIME = {}
 FAST_STOCHASTIC_RUNTIME_LOCK = threading.RLock()
-FAST_STOCHASTIC_LAST_POLL = {"KOR": "", "USA": ""}
+FAST_STOCHASTIC_LAST_POLL = {
+    "KOR_STOCH": "", "KOR_BOS": "",
+    "USA_STOCH": "", "USA_BOS": "",
+}
+FAST_STOCHASTIC_KOR_WARMUP_CACHE = {}
+FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED = {}
 
 
-def _fast_stochastic_observe_ticker(mode, ticker, now_kst):
+def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
+    """Load previous KRX ETF 1m bars once daily for early 10m K/D crossover readiness."""
+    today = now_kst.strftime("%Y-%m-%d")
+    cache_key = f"{today}:{str(ticker)}"
+    cached = FAST_STOCHASTIC_KOR_WARMUP_CACHE.get(cache_key)
+    if isinstance(cached, pd.DataFrame) and not cached.empty:
+        return pd.concat([current_frame, cached], ignore_index=True)
+    if FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED.get(cache_key):
+        return current_frame
+    FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED[cache_key] = True
+
+    headers = build_headers("FHKST03010230")
+    if not headers:
+        return current_frame
+    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice"
+    prior_rows = []
+    cursor_date = now_kst.date() - timedelta(days=1)
+    tried_days = 0
+    while tried_days < 4 and len(prior_rows) < 240:
+        date_text = cursor_date.strftime("%Y-%m-%d")
+        if cursor_date.weekday() < 5 and date_text not in KOR_HOLIDAYS:
+            tried_days += 1
+            for cutoff in ("153000", "133000"):
+                try:
+                    response = kis_request(
+                        "GET", url, headers=headers,
+                        params={
+                            "FID_COND_MRKT_DIV_CODE": "J",
+                            "FID_INPUT_ISCD": str(ticker),
+                            "FID_INPUT_DATE_1": cursor_date.strftime("%Y%m%d"),
+                            "FID_INPUT_HOUR_1": cutoff,
+                            "FID_PW_DATA_INCU_YN": "N",
+                            "FID_FAKE_TICK_INCU_YN": "N",
+                        },
+                        timeout=6,
+                    ).json()
+                    if str(response.get("rt_cd") or "") == "0":
+                        output = response.get("output2") or []
+                        if isinstance(output, dict):
+                            output = [output]
+                        if isinstance(output, list):
+                            prior_rows.extend(row for row in output if isinstance(row, dict))
+                except Exception as exc:
+                    log_event_keepalive(
+                        f"FAST_STOCH_KOR_HISTORY_{ticker}",
+                        f"⚠️ [FAST STOCHASTIC] {ticker} 이전 KRX 1분봉 복구 실패 "
+                        f"| {type(exc).__name__}: {exc}",
+                        interval_sec=600,
+                    )
+                combined = (
+                    pd.concat([current_frame, pd.DataFrame(prior_rows)], ignore_index=True)
+                    if prior_rows else current_frame
+                )
+                completed = build_completed_10m_bars(
+                    combined, now=now_kst, market="KOR", width_minutes=10
+                )
+                if len(completed) >= 17:
+                    history_frame = pd.DataFrame(prior_rows)
+                    FAST_STOCHASTIC_KOR_WARMUP_CACHE[cache_key] = history_frame
+                    return combined
+        cursor_date -= timedelta(days=1)
+
+    history_frame = pd.DataFrame(prior_rows)
+    if not history_frame.empty:
+        FAST_STOCHASTIC_KOR_WARMUP_CACHE[cache_key] = history_frame
+        return pd.concat([current_frame, history_frame], ignore_index=True)
+    return current_frame
+
+
+def _kor_fast_stochastic_premarket_gate(ticker, now_kst):
+    """Require same-day NXT breadth and no opposing futures/auction bias for KOR buys."""
+    today = now_kst.strftime("%Y-%m-%d")
+    snapshot = LIVE_CONFIG.get("_KOR_NXT_PREMARKET_SNAPSHOT")
+    if not isinstance(snapshot, dict) or str(snapshot.get("session_date") or "") != today:
+        return False, "당일 NXT 프리마켓 데이터 없음"
+    if not bool(snapshot.get("nxt_ready")):
+        return False, str(snapshot.get("nxt_reason") or "NXT 프리마켓 데이터 부족")
+
+    nxt_direction = str(snapshot.get("nxt_direction") or "UNKNOWN").upper()
+    expected_direction = "BULLISH" if str(ticker) == str(KOR_LEV) else "BEARISH"
+    if nxt_direction != expected_direction:
+        return False, (
+            f"NXT 방향 불일치 (NXT={nxt_direction}, "
+            f"종목매수 방향={expected_direction})"
+        )
+
+    preopen_context = _build_kor_preopen_context(today)
+    if preopen_context:
+        classified = kor_vwap_classify_preopen_context(preopen_context)
+        preopen_direction = str(classified.get("preopen_bias_direction") or "UNKNOWN").upper()
+        preopen_status = str(classified.get("preopen_bias_status") or "UNAVAILABLE").upper()
+        if preopen_status == "CONFLICT":
+            return False, "K200F·KRX 예상체결가 장전 방향 충돌"
+        if preopen_direction in ("BULLISH", "BEARISH") and preopen_direction != expected_direction:
+            return False, (
+                f"K200F/예상체결가 방향 불일치 "
+                f"(장전={preopen_direction}, 매수={expected_direction})"
+            )
+    average = snapshot.get("nxt_average_change_pct")
+    return True, (
+        f"NXT={nxt_direction} 평균={average if average is not None else 'N/A'}% "
+        f"({snapshot.get('nxt_symbol_count', 0)}종목)"
+    )
+
+
+def _fast_stochastic_observe_ticker(
+    mode, ticker, now_kst, run_stochastic=True, run_bos=False
+):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
-    if mode not in ("KOR", "USA") or not ticker:
+    if mode not in ("KOR", "USA") or not ticker or not (run_stochastic or run_bos):
         return
 
     if mode == "KOR":
@@ -22938,163 +23147,185 @@ def _fast_stochastic_observe_ticker(mode, ticker, now_kst):
 
     if not isinstance(minute_frame, pd.DataFrame) or minute_frame.empty:
         log_event_keepalive(
-            f"FAST_STOCH_10M_DATA_{mode}_{ticker}",
-            f"⏳ [FAST STOCHASTIC 10M] {mode} {ticker} 1분봉 데이터 대기",
+            f"FAST_STOCH_DATA_{mode}_{ticker}",
+            f"⏳ [STOCH/BOS] {mode} {ticker} 1분봉 데이터 대기",
             interval_sec=300,
         )
         return
 
-    completed = build_completed_10m_bars(
-        minute_frame,
-        now=source_now,
-        market=mode,
-        width_minutes=10,
+    period_key = (
+        now_kst.strftime("%Y%m%d") if mode == "KOR"
+        else source_now.strftime("%Y%m%d")
     )
-    if completed is None or completed.empty:
-        log_event_keepalive(
-            f"FAST_STOCH_10M_WARMUP_{mode}_{ticker}",
-            f"⏳ [FAST STOCHASTIC 10M] {mode} {ticker} 완성된 10분봉 대기 "
-            "| 1분봉 10개 연속 확인 및 진행 중인 봉 제외",
-            interval_sec=300,
+    key = f"{mode}:{ticker}"
+    bos_alert = None
+    stochastic_result = None
+    stochastic_context = ""
+    latest_stoch_key = ""
+
+    if run_bos:
+        three_minute = build_completed_3m_bars(
+            minute_frame, now=source_now, market=mode
         )
-        return
+        if not three_minute.empty:
+            latest3 = three_minute.iloc[-1].to_dict()
+            latest3_key = str(latest3.get("bar_key") or "")
+            latest3_date = str(latest3.get("session_date") or latest3_key[:8])
+            latest3_session = str(latest3.get("session") or "")
+            scoped3 = (
+                three_minute[
+                    three_minute["session_date"].astype(str).eq(latest3_date)
+                ].copy()
+                if "session_date" in three_minute.columns else three_minute
+            )
+            if latest3_session and "session" in scoped3.columns:
+                scoped3 = scoped3[
+                    scoped3["session"].astype(str).str.upper().eq(latest3_session.upper())
+                ]
+            bos_result = detect_bearish_bos_3m(
+                scoped3, lookback_bars=30, swing_side_bars=2
+            )
+            with FAST_STOCHASTIC_RUNTIME_LOCK:
+                state = FAST_STOCHASTIC_RUNTIME.get(key)
+                if not isinstance(state, dict) or str(state.get("period_key") or "") != period_key:
+                    state = {
+                        "period_key": period_key, "bars": [],
+                        "last_bar_key": "", "last_signal": "WAIT",
+                        "last_bos_alert_bar_key": "",
+                    }
+                if (
+                    bos_result.get("ready") and bos_result.get("event")
+                    and latest3_key
+                    and latest3_key != str(state.get("last_bos_alert_bar_key") or "")
+                ):
+                    state["last_bos_alert_bar_key"] = latest3_key
+                    bos_alert = dict(bos_result)
+                FAST_STOCHASTIC_RUNTIME[key] = state
 
-    fresh_rows = completed.to_dict("records")
-    latest = fresh_rows[-1]
-    latest_bar_key = str(latest.get("bar_key") or "").strip()
-    if not latest_bar_key:
-        return
+    if run_stochastic:
+        completed = build_completed_10m_bars(
+            minute_frame, now=source_now, market=mode, width_minutes=10
+        )
+        if mode == "KOR" and len(completed) < 17:
+            minute_frame = _fetch_kor_fast_stochastic_warmup(
+                ticker, now_kst, minute_frame
+            )
+            completed = build_completed_10m_bars(
+                minute_frame, now=source_now, market=mode, width_minutes=10
+            )
 
-    period_key = str(
-        latest.get("session_date")
-        or latest_bar_key[:8]
-    ).strip()
-    if not period_key:
-        return
+        if completed is None or completed.empty:
+            log_event_keepalive(
+                f"FAST_STOCH_10M_WARMUP_{mode}_{ticker}",
+                f"⏳ [FAST STOCHASTIC 10M] {mode} {ticker} "
+                "| 완료된 10분봉 및 이전 거래일 워밍업 데이터 대기",
+                interval_sec=300,
+            )
+        else:
+            fresh_rows = completed.to_dict("records")
+            latest = fresh_rows[-1]
+            latest_stoch_key = str(latest.get("bar_key") or "").strip()
+            if latest_stoch_key:
+                with FAST_STOCHASTIC_RUNTIME_LOCK:
+                    state = FAST_STOCHASTIC_RUNTIME.get(key)
+                    if not isinstance(state, dict) or str(state.get("period_key") or "") != period_key:
+                        state = {
+                            "period_key": period_key, "bars": [],
+                            "last_bar_key": "", "last_signal": "WAIT",
+                            "last_bos_alert_bar_key": "",
+                        }
+                    merged = {}
+                    for row in list(state.get("bars") or []) + fresh_rows:
+                        if isinstance(row, dict):
+                            row_key = str(row.get("bar_key") or "").strip()
+                            if row_key:
+                                merged[row_key] = dict(row)
+                    history = [merged[row_key] for row_key in sorted(merged)][-120:]
+                    if history and str(history[-1].get("bar_key") or "") == latest_stoch_key:
+                        if latest_stoch_key != str(state.get("last_bar_key") or ""):
+                            result = calculate_fast_stochastic_10m(
+                                history, k_period=14, d_period=3,
+                                oversold=20.0, overbought=83.0,
+                            )
+                            result.update({
+                                "market": mode, "ticker": ticker,
+                                "period_key": period_key, "timeframe_minutes": 10,
+                                "source": "KIS_1M_COMPLETED_10M",
+                            })
+                            stochastic_result = result
+                            state.update({
+                                "period_key": period_key, "bars": history,
+                                "last_bar_key": latest_stoch_key,
+                                "last_signal": "BUY" if result.get("signal") == "BUY" else "WAIT",
+                                "latest": dict(result),
+                            })
+                        else:
+                            state["bars"] = history
+                    else:
+                        state["bars"] = history
+                    FAST_STOCHASTIC_RUNTIME[key] = state
 
-    market_label = {
-        "KOR": "국장",
-        "USA": "미장",
-    }.get(mode, mode)
+    market_label = "국장" if mode == "KOR" else "미장"
     ticker_label = {
-        "069500": "KODEX 200",
-        "114800": "KODEX 인버스",
-        "SOXL": "SOXL",
-        "SOXS": "SOXS",
+        "069500": "KODEX 200", "114800": "KODEX 인버스",
+        "SOXL": "SOXL", "SOXS": "SOXS",
     }.get(ticker, ticker)
 
-    with FAST_STOCHASTIC_RUNTIME_LOCK:
-        key = f"{mode}:{ticker}"
-        state = FAST_STOCHASTIC_RUNTIME.get(key)
-        if not isinstance(state, dict) or str(state.get("period_key") or "") != period_key:
-            state = {
-                "period_key": period_key,
-                "bars": [],
-                "last_bar_key": "",
-                "last_signal": "WAIT",
-            }
-
-        merged = {}
-        for row in list(state.get("bars") or []) + fresh_rows:
-            if not isinstance(row, dict):
-                continue
-            row_key = str(row.get("bar_key") or "").strip()
-            row_period = str(row.get("session_date") or period_key).strip()
-            if row_key and row_period == period_key:
-                merged[row_key] = dict(row)
-
-        history = [merged[row_key] for row_key in sorted(merged)]
-        history = history[-80:]
-        if not history or str(history[-1].get("bar_key") or "") != latest_bar_key:
-            # The feed may return old rows only. Do not replay a previous signal.
-            FAST_STOCHASTIC_RUNTIME[key] = {
-                **state,
-                "bars": history,
-            }
-            return
-
-        if latest_bar_key == str(state.get("last_bar_key") or ""):
-            FAST_STOCHASTIC_RUNTIME[key] = {**state, "bars": history}
-            return
-
-        result = calculate_fast_stochastic_10m(
-            history,
-            k_period=14,
-            d_period=3,
-            oversold=17.0,
-            overbought=83.0,
+    if bos_alert:
+        message = (
+            f"🔴 [{market_label}] [BOS 3분봉 매도 타이밍] {ticker_label}\n"
+            f"• 완료 3분봉: {bos_alert.get('bar_key')}\n"
+            f"• 확정 스윙저점: {float(bos_alert.get('level') or 0):,.4f}\n"
+            f"• 종가: {float(bos_alert.get('close') or 0):,.4f}\n"
+            f"• 판정: {bos_alert.get('reason') or ''}\n"
+            "• 관찰 신호입니다. 실제 주문은 기존 매매 엔진과 별도입니다."
         )
-        result.update({
-            "market": mode,
-            "market_label": market_label,
-            "ticker": ticker,
-            "ticker_label": ticker_label,
-            "period_key": period_key,
-            "timeframe_minutes": 10,
-            "source": "KIS_1M_COMPLETED_10M",
-        })
+        log_to_sheet_col(COL_DECI, message, dedup_sec=60)
+        send_telegram_message(message, apply_direction_light=False)
 
-        previous_signal = str(state.get("last_signal") or "WAIT").upper().strip()
-        signal = str(result.get("signal") or "DATA_WAIT").upper().strip()
-        send_signal = bool(
-            result.get("ready")
-            and signal in ("BUY", "SELL")
-            and signal != previous_signal
-        )
-        next_signal = signal if signal in ("BUY", "SELL") else "WAIT"
-
-        state = {
-            "period_key": period_key,
-            "bars": history,
-            "last_bar_key": latest_bar_key,
-            "last_signal": next_signal,
-            "latest": dict(result),
-        }
-        FAST_STOCHASTIC_RUNTIME[key] = state
-
-    if not result.get("ready"):
-        log_event_keepalive(
-            f"FAST_STOCH_10M_WARMUP_{mode}_{ticker}",
-            f"⏳ [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
-            f"| 완료 10분봉={result.get('completed_bars', 0)}/"
-            f"{result.get('required_bars', 16)} "
-            "| Fast Stochastic (14,3) 초기 데이터 확보 중",
-            interval_sec=300,
-        )
+    if stochastic_result is None:
         return
 
+    result = stochastic_result
+    signal = str(result.get("signal") or "DATA_WAIT").upper()
     k_value = float(result.get("fast_k") or 0.0)
     d_value = result.get("fast_d")
     d_text = f"{float(d_value):.2f}" if d_value is not None else "N/A"
-    signal_text = {
-        "BUY": "매수",
-        "SELL": "매도",
-        "WAIT": "대기",
-    }.get(signal, signal)
+
+    if signal == "BUY" and mode == "KOR":
+        allowed, stochastic_context = _kor_fast_stochastic_premarket_gate(ticker, now_kst)
+        if not allowed:
+            log_event_keepalive(
+                f"FAST_STOCH_NXT_GATE_{ticker}_{latest_stoch_key}",
+                f"⛔ [KOR STOCH BUY 보류] {ticker_label} "
+                f"| K(14)={k_value:.2f} D(3)={d_text} "
+                f"| NXT/장전 방향 확인 불충분: {stochastic_context}",
+                interval_sec=60,
+            )
+            return
+    elif signal == "BUY":
+        stochastic_context = f"미장 활성 세션={get_usa_session(now_kst)}"
+
     log_event_keepalive(
-        f"FAST_STOCH_10M_{mode}_{ticker}_{latest_bar_key}",
+        f"FAST_STOCH_10M_{mode}_{ticker}_{latest_stoch_key}",
         f"📊 [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
         f"| K(14)={k_value:.2f} | D(3)={d_text} "
-        f"| 판정={signal_text} | 완료봉={latest_bar_key} "
-        f"| {result.get('reason') or ''}",
+        f"| 판정={'매수' if signal == 'BUY' else '대기'} "
+        f"| 완료봉={latest_stoch_key} | {result.get('reason') or ''}",
         interval_sec=60,
     )
-
-    if not send_signal:
+    if signal != "BUY":
         return
 
-    emoji = "🟢" if signal == "BUY" else "🔴"
-    action = "매수 신호" if signal == "BUY" else "매도 신호"
-    threshold = "K(14) ≤ 17" if signal == "BUY" else "K(14) ≥ 83"
     message = (
-        f"{emoji} [{market_label}] [FAST STOCHASTIC 10분봉] "
-        f"{ticker_label} {action}\n"
+        f"🟢 [{market_label}] [STOCHASTIC 10분봉 매수 타이밍] {ticker_label}\n"
         f"• Fast %K(14): {k_value:.2f}\n"
         f"• Fast %D(3): {d_text}\n"
-        f"• 조건: {threshold}\n"
-        f"• 완료 10분봉: {latest_bar_key}\n"
+        "• 조건: 완료봉에서 K가 D를 상향 돌파 + K≤20\n"
+        f"• 완료 10분봉: {latest_stoch_key}\n"
+        f"• 장전/세션 확인: {stochastic_context or '확인 완료'}\n"
         f"• 판정: {result.get('reason') or ''}\n"
-        "• 지표 관찰 신호입니다. 기존 매매 엔진과 실제 주문은 별도입니다."
+        "• 관찰 신호입니다. 실제 주문은 기존 매매 엔진과 별도입니다."
     )
     log_to_sheet_col(COL_DECI, message, dedup_sec=60)
     send_telegram_message(message, apply_direction_light=False)
@@ -23107,73 +23338,94 @@ def _fast_stochastic_poll_market(mode, now_kst):
         local_time = local_now.time().replace(second=0, microsecond=0, tzinfo=None)
         if (
             local_now.weekday() >= 5
-            or not (dtime(9, 10) <= local_time <= dtime(15, 30))
-            or int(local_now.minute) % 10 != 0
-            or int(local_now.second) < 10
+            or local_now.strftime("%Y-%m-%d") in KOR_HOLIDAYS
         ):
             return
-        poll_key = local_now.strftime("%Y%m%d%H%M")
+        # NXT premarket and the existing futures/auction context are collected
+        # independently from KODEX ETF candle calculations.
+        if dtime(8, 0) <= local_time < dtime(9, 0):
+            collect_kor_nxt_premarket_snapshot(local_now)
+            collect_kor_premarket_futures_snapshot(local_now)
+            if local_now.strftime("%H%M") == "0859":
+                _capture_kor_preopen_gap_snapshot(local_now)
+            return
+        if not (dtime(9, 3) <= local_time <= dtime(15, 30)):
+            return
+        run_bos = int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10
+        run_stochastic = (
+            dtime(9, 10) <= local_time <= dtime(15, 30)
+            and int(local_now.minute) % 10 == 0
+            and int(local_now.second) >= 10
+        )
+        if not (run_bos or run_stochastic):
+            return
+        market_open, market_reason = is_trading_day(mode="KOR")
     elif mode == "USA":
         session = get_usa_session(now_kst)
         if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
             return
-        # The observer runs independently of the currently selected main market.
-        # Keep the shared KIS USA minute-fetch routing on the actual current session.
         LIVE_CONFIG["USA_SESSION"] = session
         local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
-        if int(local_now.minute) % 10 != 0 or int(local_now.second) < 10:
+        run_bos = int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10
+        run_stochastic = int(local_now.minute) % 10 == 0 and int(local_now.second) >= 10
+        if not (run_bos or run_stochastic):
             return
-        poll_key = f"{session}:{local_now.strftime('%Y%m%d%H%M')}"
+        market_open, market_reason = is_trading_day(mode="USA")
     else:
         return
 
-    with FAST_STOCHASTIC_RUNTIME_LOCK:
-        if FAST_STOCHASTIC_LAST_POLL.get(mode) == poll_key:
-            return
-        FAST_STOCHASTIC_LAST_POLL[mode] = poll_key
-
-    try:
-        market_open, market_reason = is_trading_day(mode=mode)
-        if not market_open:
-            log_event_keepalive(
-                f"FAST_STOCH_10M_CLOSED_{mode}",
-                f"⏸️ [FAST STOCHASTIC 10M] {mode} 휴장 — {market_reason}",
-                interval_sec=1800,
-            )
-            return
-    except Exception as exc:
+    if not market_open:
         log_event_keepalive(
-            f"FAST_STOCH_10M_CALENDAR_{mode}",
-            f"⚠️ [FAST STOCHASTIC 10M] {mode} 거래일 확인 실패 "
-            f"| {type(exc).__name__}: {exc}",
-            interval_sec=600,
+            f"STOCH_BOS_CLOSED_{mode}",
+            f"⏸️ [STOCH/BOS] {mode} 휴장 — {market_reason}",
+            interval_sec=1800,
         )
         return
 
-    tickers = (
-        (KOR_LEV, KOR_INV)
-        if mode == "KOR"
-        else (USA_LEV, USA_INV)
-    )
+    poll_specs = []
+    if run_bos:
+        poll_specs.append((f"{mode}_BOS", local_now.strftime("%Y%m%d%H%M")))
+    if run_stochastic:
+        poll_specs.append((f"{mode}_STOCH", local_now.strftime("%Y%m%d%H%M")))
+    run_bos = False
+    run_stochastic = False
+    with FAST_STOCHASTIC_RUNTIME_LOCK:
+        for key_name, poll_key in poll_specs:
+            if FAST_STOCHASTIC_LAST_POLL.get(key_name) == poll_key:
+                continue
+            FAST_STOCHASTIC_LAST_POLL[key_name] = poll_key
+            if key_name.endswith("_BOS"):
+                run_bos = True
+            else:
+                run_stochastic = True
+    if not (run_bos or run_stochastic):
+        return
+
+    tickers = (KOR_LEV, KOR_INV) if mode == "KOR" else (USA_LEV, USA_INV)
     for ticker in tickers:
         try:
-            _fast_stochastic_observe_ticker(mode, ticker, now_kst)
+            _fast_stochastic_observe_ticker(
+                mode, ticker, now_kst,
+                run_stochastic=run_stochastic, run_bos=run_bos,
+            )
         except Exception as exc:
             log_event_keepalive(
-                f"FAST_STOCH_10M_ERROR_{mode}_{ticker}",
-                f"⚠️ [FAST STOCHASTIC 10M] {mode} {ticker} 계산 오류 "
+                f"FAST_STOCH_BOS_ERROR_{mode}_{ticker}",
+                f"⚠️ [STOCH/BOS] {mode} {ticker} 계산 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=300,
             )
 
 
 def fast_stochastic_monitor_thread():
-    """Monitor both markets independently using completed 10-minute bars."""
+    """Monitor 10m stochastic entries and 3m bearish BOS exits independently."""
     log_to_file(
-        "📊 [FAST STOCHASTIC] 독립 양시장 감시 시작 "
-        "| KOR=069500/114800 | USA=SOXL/SOXS "
-        "| 10분봉 Fast %K(14), %D(3) | K≤20 BUY / K≥80 SELL "
-        "| 완료봉 기준 | 관찰 전용, 자동주문 없음"
+        "📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 "
+        "| KOR NXT 08:00~08:50 장전 방향 수집 "
+        "| BUY=완료 10분봉 Fast %K(14) K/D 상향 교차 + K≤20 "
+        "| SELL=완료 3분봉 Bearish BOS "
+        "| KOR ETF 10분봉은 KRX J 데이터만 사용 "
+        "| 관찰 전용, 실제 주문 연결 없음"
     )
     while True:
         try:
@@ -23183,8 +23435,8 @@ def fast_stochastic_monitor_thread():
                 _fast_stochastic_poll_market("USA", now_kst)
         except Exception as exc:
             log_event_keepalive(
-                "FAST_STOCH_10M_THREAD_ERROR",
-                f"⚠️ [FAST STOCHASTIC] 감시 스레드 오류 "
+                "FAST_STOCH_BOS_THREAD_ERROR",
+                f"⚠️ [STOCH/BOS] 감시 스레드 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=300,
             )
