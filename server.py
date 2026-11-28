@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.03
+# Version: 11.29.04
+# 11.29.04: Connect live orders to completed-10m Stochastic BUY and completed-3m Bearish BOS SELL; preserve AUTO/session/risk protections.
 # 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
 # 11.28.12: Add final SPLIT DECISION; require complete daily-stage confirmation plus a completed regular-session 5m retest/reclaim above VWAP. Display-only, no order placement.
 # 11.28.07: Publish KOR pre-open direction from multi-horizon K200F + KODEX200 auction context; regular 3m structure/BOS supersedes it, orders remain regular-only.
@@ -23365,8 +23366,7 @@ def _fast_stochastic_observe_ticker(
         f"• 완료 10분봉: {latest_stoch_key}\n"
         f"• 장전/세션 확인: {stochastic_context or '확인 완료'}\n"
         f"• 판정: {result.get('reason') or ''}\n"
-        "• 관찰 신호입니다. 실제 주문은 기존 매매 엔진과 별도입니다."
-    )
+        f"• 주문 정책: {'/auto OFF — 신호만 기록' if is_observation_mode() else '/auto ON — 정규장/잔고/리스크 조건 통과 시 실제 주문 시도'}"\n    )
     log_to_sheet_col(COL_DECI, message, dedup_sec=60)
     send_telegram_message(message, apply_direction_light=False)
     _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
@@ -23828,6 +23828,10 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
         "mode": mode, "ticker": ticker, "direction": direction,
         "qty": 0, "entry_price": price, "signal_key": str(signal_key),
         "entry_at": now_kst.isoformat(timespec="seconds"),
+        "session_date": (
+            now_kst.strftime("%Y%m%d") if mode == "KOR"
+            else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+        ),
         "allocation_pct": allocation_pct, "paper": False,
         "exit_requested": False, "last_order_attempt_ts": 0.0,
     }
@@ -23921,6 +23925,22 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         return False
     if str(position.get("ticker") or "").upper() != ticker:
         return False
+    current_session_date = (
+        now_kst.strftime("%Y%m%d") if mode == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    )
+    entry_session_date = str(position.get("session_date") or "")
+    if entry_session_date and current_session_date != entry_session_date:
+        position["exit_requested"] = True
+        position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"
+    elif mode == "KOR" and now_kst.time().replace(tzinfo=None) >= dtime(15, 15):
+        position["exit_requested"] = True
+        position["exit_reason"] = "EOD_15_15"
+    elif mode == "USA":
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+        if now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50):
+            position["exit_requested"] = True
+            position["exit_reason"] = "EOD_15_50"
     if bos_alert and bool(bos_alert.get("event")):
         bar_key = str(bos_alert.get("bar_key") or "")
         if bar_key and bar_key != str(state["last_exit_keys"].get(mode) or ""):
@@ -23985,7 +24005,7 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
 
     state["pending_orders"][mode] = {
         "side": "SELL", "ticker": ticker, "before_qty": qty,
-        "action": "BOS_EXIT", "created_at": time.time(),
+        "action": str(position.get("exit_reason") or "BOS_EXIT"), "created_at": time.time(),
     }
     position["last_order_attempt_ts"] = time.time()
     state["positions"][mode] = position
