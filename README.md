@@ -1,17 +1,16 @@
 # SnowBall
 
-## 10-minute Fast Stochastic (14,3) observer — 11.29.01
+## 10-minute Fast Stochastic entry / 3-minute Bearish BOS exit observer — 11.29.03
 
-SnowBall independently monitors both markets using completed KIS one-minute source bars:
+SnowBall monitors KOR and USA independently. This layer sends entry/exit timing alerts only; it does not submit orders or replace the existing KOR VWAP / USA SOXX ORB execution engines.
 
-- **KOR:** KODEX 200 (069500) and KODEX Inverse (114800).
-- **USA:** SOXL and SOXS during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions.
-- Ten consecutive completed one-minute bars are required for each 10-minute candle. Missing minutes, partial buckets, and forming bars are rejected.
-- Fast %K uses a 14-candle high/low range; Fast %D is a 3-candle simple moving average of %K. The 14,3 calculation waits for 16 completed 10-minute candles so both lines are available.
-- **BUY alert:** Fast %K <= 17. **SELL alert:** Fast %K >= 83. Otherwise the state is WAIT.
-- Each signal is reported once while the ticker remains in that signal zone, then can alert again after returning to WAIT and re-entering a zone.
-- Signals are sent to Telegram and recorded in the DECISION worksheet. This is an independent observation layer only: it does not place orders or override the KOR VWAP / USA SOXX ORB execution strategies.
-
+- **KOR premarket context (KST 08:00–08:50):** query the KIS NXT market (FID_COND_MRKT_DIV_CODE=NX) for Samsung Electronics (005930), SK Hynix (000660), Hyundai Motor (005380), and NAVER (035420). At least three valid NXT quotes are required. Average move and advancing/declining breadth form a premarket bias.
+- **Other KOR pre-open context:** retain KOSPI200 night-futures context from 08:00, F-session futures from 08:45, and KODEX 200 indicative auction gap around 08:59. NXT and futures/auction are context only; no synthetic KODEX ETF candles are created from NXT.
+- **KOR signal gate:** a KODEX 200 BUY candidate requires NXT BULLISH context; a KODEX Inverse BUY candidate requires NXT BEARISH context. A conflicting K200F/indicative-auction bias blocks the candidate. Missing or insufficient NXT data fails closed.
+- **10-minute BUY timing:** use only actual KRX (J) ETF one-minute bars aggregated into contiguous completed 10-minute candles. Fast %K(14) must cross above Fast %D(3) on the newly completed candle, and %K must be <= 20. Merely entering the oversold zone is not a buy signal. A crossover requires 17 completed 10-minute candles so both current and previous %D values exist. The observer attempts to restore prior KRX minute bars to warm up the first signal earlier in the session.
+- **3-minute SELL timing:** use completed 3-minute candles only. A sell-timing alert is emitted when the completed close crosses below the latest confirmed swing low (two bars on each side, within the recent 30-bar structure). Treat it as a review signal when that ticker is held; it is not an order.
+- **USA:** apply the same 10-minute Stochastic BUY and 3-minute Bearish BOS exit observers to SOXL and SOXS during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions. No KOR NXT filter is applied to USA.
+- Signals are sent to Telegram and recorded in the DECISION worksheet. All actual order, account, /auto, and risk gates remain unchanged. Stochastic %K >= 83 is now informational only; it no longer generates a sell signal.
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Dual-market AUTO monitor — 11.28.06
