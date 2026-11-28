@@ -1,6 +1,10 @@
 import ast
 import threading
 import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pandas as pd
 from pathlib import Path
 
 
@@ -171,7 +175,7 @@ def _load_buy_decision(source):
 
 class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
     HEADERS = [
-        "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION",
+        "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION", "DECISION",
         "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "RSI14",
     ]
 
@@ -209,6 +213,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             "BAR_DATE": "20261127",
             "STATUS": "WATCH",
             "BUY_DECISION": "BUY1 검토",
+            "DECISION": "WAIT",
             "STAGE": 1,
             "SCORE": 35,
             "SCORE_COMPLETE": False,
@@ -222,6 +227,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         labels = {row[0]: row[1] for row in ws.rows}
         self.assertEqual(labels["TICKER"], "SOXL")
         self.assertEqual(labels["BUY_DECISION"], "BUY1 검토")
+        self.assertEqual(labels["DECISION"], "WAIT")
         self.assertEqual(labels["RSI14"], 32.95)
 
     def test_each_new_snapshot_inserts_b_and_shifts_previous_b_to_c(self):
@@ -376,12 +382,75 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             "BLOCKED",
         )
 
+    def test_decision_column_is_a_separate_final_gate(self):
+        self.assertIn('"DECISION"', self.source)
+        self.assertIn("_soxl_split_entry_gate(watch)", self.source)
+        self.assertIn("_soxl_split_live_entry_decision", self.source)
+        self.assertIn("order_placed", self.source)
+
+    def _load_live_decision_helpers(self):
+        tree = ast.parse(self.source)
+        wanted = {"_soxl_split_entry_gate", "_soxl_split_live_entry_decision"}
+        nodes = [
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in wanted
+        ]
+        namespace = {"pd": pd}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]),
+                     "<soxl-split-live-decision>", "exec"), namespace)
+        return namespace["_soxl_split_entry_gate"], namespace["_soxl_split_live_entry_decision"]
+
+    def _buy1_ready_watch(self):
+        return {
+            "ready": True, "stage": 2, "score_complete": True,
+            "entry_risk_block": False, "invalidated": False,
+            "buy1_trigger_price": 100.0,
+            "buy1_confirmation": {
+                "drawdown_ok": True, "rsi_recovery": True, "no_new_low": True,
+                "higher_closes": True, "structure_break": True,
+                "volatility_ok": True, "macro_credit_ok": True, "entry_risk_ok": True,
+            },
+        }
+
+    def test_decision_waits_for_intraday_5m_retest_and_vwap_reclaim(self):
+        gate, live_decision = self._load_live_decision_helpers()
+        watch = self._buy1_ready_watch()
+        self.assertEqual(gate(watch)["decision"], "WAIT")
+        now_ny = datetime(2026, 11, 30, 9, 50, tzinfo=ZoneInfo("America/New_York"))
+        rows = []
+        for minute in range(30, 45):
+            last_five = minute >= 40
+            rows.append({
+                "minute_key": f"20261130{9:02d}{minute:02d}",
+                "open": 100.5 if not last_five else 100.0,
+                "high": 101.0 if not last_five else 102.0,
+                "low": 100.0 if not last_five else 99.0,
+                "close": 100.5 if not last_five else 101.0,
+                "volume": 100.0,
+            })
+        result = live_decision(watch, pd.DataFrame(rows), now_ny)
+        self.assertEqual(result["decision"], "BUY")
+        self.assertGreater(result["entry_price"], result["trigger_price"])
+        self.assertGreater(result["entry_price"], result["vwap"])
+
+    def test_decision_never_buys_when_daily_data_is_incomplete_or_risk_blocked(self):
+        gate, live_decision = self._load_live_decision_helpers()
+        watch = self._buy1_ready_watch()
+        watch["score_complete"] = False
+        self.assertFalse(gate(watch)["eligible"])
+        watch = self._buy1_ready_watch()
+        watch["entry_risk_block"] = True
+        self.assertEqual(gate(watch)["decision"], "BLOCK")
+        now_ny = datetime(2026, 11, 30, 9, 50, tzinfo=ZoneInfo("America/New_York"))
+        result = live_decision(watch, pd.DataFrame(), now_ny)
+        self.assertEqual(result["decision"], "BLOCK")
+
     def test_source_version_matches_current_release(self):
         version_line = next(
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.28.11"')
+        self.assertEqual(version_line, 'VERSION = "11.28.12"')
 
 
 if __name__ == "__main__":
