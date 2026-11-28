@@ -42,8 +42,8 @@ def make_10m_bars(close, count=17):
         {
             "bar_key": (base + timedelta(minutes=index * 10 + 9)).strftime("%Y%m%d%H%M"),
             "session_date": "20261127",
-            "high": 100.0,
-            "low": 0.0,
+            "high": 101.0,
+            "low": 1.0,
             "close": float(close),
         }
         for index in range(count)
@@ -57,8 +57,8 @@ def make_kd_cross_bars(values=(10.0, 5.0, 5.0, 12.0)):
         {
             "bar_key": (base + timedelta(minutes=index * 10)).strftime("%Y%m%d%H%M"),
             "session_date": "20261126",
-            "high": 100.0,
-            "low": 0.0,
+            "high": 101.0,
+            "low": 1.0,
             "close": float(close),
         }
         for index, close in enumerate(closes)
