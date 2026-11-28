@@ -227,7 +227,8 @@ def calculate_fast_stochastic_10m(
         return {
             "ready": False, "signal_ready": False, "signal": "DATA_WAIT",
             "zone": "DATA_WAIT", "fast_k": None, "fast_d": None,
-            "previous_fast_k": None, "bar_key": latest_bar_key,
+            "previous_fast_k": None, "previous_fast_d": None,
+            "bullish_cross": False, "bar_key": latest_bar_key,
             "completed_bars": len(clean), "required_bars": required_bars,
             "k_period": k_length, "d_period": d_length,
             "reason": f"완료 10분봉 부족 ({len(clean)}/{required_bars})",
