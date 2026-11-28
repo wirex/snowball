@@ -123,24 +123,31 @@ def inject_orb_cycle(frame, start_minute):
 
 
 class TestUSASOXXOpeningRange(unittest.TestCase):
-    def test_ema20_fallback_publishes_provisional_regime_before_full_ema50_warmup(self):
-        bars = pd.DataFrame({
-            "close": [100.0 + index * 0.25 for index in range(24)]
-        })
-        regime = _regime(bars, DEFAULT_CONFIG)
-        self.assertEqual(regime["direction"], "BULLISH")
-        self.assertEqual(regime["warmup_mode"], "EMA20_FALLBACK")
-        self.assertFalse(regime["full_warmup_ready"])
-        self.assertIn("EMA50 준비 중", regime["reason"])
+    def test_ema20_publishes_direction_from_20_to_49_bars_without_ema50(self):
+        for count in (20, 24, 49):
+            with self.subTest(count=count):
+                bars = pd.DataFrame({
+                    "close": [100.0 + index * 0.25 for index in range(count)]
+                })
+                regime = _regime(bars, DEFAULT_CONFIG)
+                self.assertEqual(regime["direction"], "BULLISH")
+                self.assertEqual(regime["warmup_mode"], "EMA20_ONLY")
+                self.assertTrue(regime["ema20_ready"])
+                self.assertFalse(regime["ema50_confirmation_ready"])
+                self.assertFalse(regime["full_warmup_ready"])
+                self.assertIsNone(regime["ema50"])
+                self.assertIn(f"{count}/50", regime["reason"])
 
-    def test_full_regime_switches_to_ema20_ema50_after_53_bars(self):
+    def test_ema50_becomes_additional_confirmation_at_50_completed_bars(self):
         bars = pd.DataFrame({
-            "close": [100.0 + index * 0.25 for index in range(60)]
+            "close": [100.0 + index * 0.25 for index in range(50)]
         })
         regime = _regime(bars, DEFAULT_CONFIG)
         self.assertEqual(regime["direction"], "BULLISH")
-        self.assertEqual(regime["warmup_mode"], "FULL_EMA20_50")
+        self.assertEqual(regime["warmup_mode"], "EMA20_50_CONFIRM")
+        self.assertTrue(regime["ema50_confirmation_ready"])
         self.assertTrue(regime["full_warmup_ready"])
+        self.assertEqual(regime["ema50_confirmation_bars_required"], 50)
 
     def test_less_than_20_completed_15m_bars_stays_neutral(self):
         bars = pd.DataFrame({
