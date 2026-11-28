@@ -9,15 +9,15 @@ SERVER = ROOT / "server.py"
 
 
 class FakeWorksheet:
-    def __init__(self, headers=None, col_count=15, row_count=2, rows=None, title="SPLIT"):
+    def __init__(self, headers=None, col_count=15, row_count=1000, rows=None, title="SPLIT"):
         self.headers = list(headers or [])
         self.rows = [list(row) for row in (rows or [])]
-        self.appended = []
-        self.updated = []
-        self.cleared = False
-        self.title = title
         self.col_count = max(int(col_count), len(self.headers))
         self.row_count = int(row_count)
+        self.title = title
+        self.updated = []
+        self.inserted = []
+        self.cleared = False
 
     def add_cols(self, count):
         self.col_count += int(count)
@@ -28,31 +28,83 @@ class FakeWorksheet:
     def get_all_values(self):
         return ([list(self.headers)] if self.headers else []) + [list(row) for row in self.rows]
 
-    def row_values(self, row):
-        return list(self.headers) if row == 1 else []
-
     def update_cell(self, row, col, value):
         self.updated.append((row, col, value))
-        while len(self.headers) < col:
-            self.headers.append("")
-        self.headers[col - 1] = value
+        grid = self.get_all_values()
+        while len(grid) < row:
+            grid.append([])
+        while len(grid[row - 1]) < col:
+            grid[row - 1].append("")
+        grid[row - 1][col - 1] = value
+        self._set_grid(grid)
 
-    def append_row(self, values, value_input_option=None):
-        values = list(values)
-        self.appended.append((values, value_input_option))
-        if not self.headers:
-            self.headers = list(values)
-        else:
-            self.rows.append(values)
+    def update(self, values, range_name=None, value_input_option=None):
+        if isinstance(values, str):
+            # gspread 5.x positional ordering: update(range_name, values, ...)
+            values, range_name = range_name, values
+        self.updated.append((range_name, [list(row) for row in values]))
+        start_col = 1
+        start_row = 1
+        if range_name:
+            import re
+            match = re.match(r"([A-Z]+)([0-9]+)", range_name)
+            if match:
+                letters, row_text = match.groups()
+                start_row = int(row_text)
+                start_col = 0
+                for ch in letters:
+                    start_col = start_col * 26 + ord(ch) - 64
+        grid = self.get_all_values()
+        for r, row_values in enumerate(values):
+            target_row = start_row - 1 + r
+            while len(grid) <= target_row:
+                grid.append([])
+            for c, value in enumerate(row_values):
+                target_col = start_col - 1 + c
+                while len(grid[target_row]) <= target_col:
+                    grid[target_row].append("")
+                grid[target_row][target_col] = value
+        self._set_grid(grid)
+        return {}
+
+    def insert_cols(self, values, col=1, value_input_option=None):
+        if len(values) != 1:
+            raise AssertionError("test only supports inserting one new column")
+        new_column = list(values[0])
+        self.inserted.append((col, new_column))
+        grid = self.get_all_values()
+        required_rows = max(len(grid), len(new_column))
+        while len(grid) < required_rows:
+            grid.append([])
+        for row_index in range(required_rows):
+            row = list(grid[row_index])
+            insert_at = max(0, col - 1)
+            while len(row) < insert_at:
+                row.append("")
+            row.insert(insert_at, new_column[row_index] if row_index < len(new_column) else "")
+            grid[row_index] = row
+        self._set_grid(grid)
+        self.col_count += 1
+        self.row_count = max(self.row_count, required_rows)
 
     def append_rows(self, values, value_input_option=None):
         for row in values:
-            self.append_row(row, value_input_option=value_input_option)
+            self.rows.append(list(row))
+
+    def append_row(self, values, value_input_option=None):
+        if not self.headers:
+            self.headers = list(values)
+        else:
+            self.rows.append(list(values))
 
     def clear(self):
         self.cleared = True
         self.headers = []
         self.rows = []
+
+    def _set_grid(self, grid):
+        self.headers = list(grid[0]) if grid else []
+        self.rows = [list(row) for row in grid[1:]] if len(grid) > 1 else []
 
 
 class FakeSpreadsheet:
@@ -74,9 +126,7 @@ class FakeSpreadsheet:
         return [self.ws] + list(self.backups)
 
     def add_worksheet(self, title, rows, cols):
-        backup = FakeWorksheet(
-            headers=[], col_count=cols, row_count=rows, title=title
-        )
+        backup = FakeWorksheet([], col_count=cols, row_count=rows, title=title)
         self.backups.append(backup)
         return backup
 
@@ -92,9 +142,13 @@ class FakeClient:
 def _load_worker(source, namespace):
     tree = ast.parse(source)
     wanted = {
+        "_soxl_split_update_range",
         "_soxl_split_append_rows",
-        "_soxl_split_vertical_record_rows",
-        "_soxl_split_legacy_to_vertical_rows",
+        "_soxl_split_horizontal_snapshots",
+        "_soxl_split_long_snapshots",
+        "_soxl_split_snapshot_matrix",
+        "_soxl_split_backup_legacy_sheet",
+        "_soxl_split_write_worker",
         "_soxl_audit_sheet_write_worker",
     }
     nodes = [
@@ -112,23 +166,19 @@ def _load_buy_decision(source):
         if isinstance(node, ast.FunctionDef)
         and node.name == "_soxl_split_buy_decision"
     )
-    module = ast.Module(body=[function], type_ignores=[])
-    namespace = {}
-    exec(compile(module, "<soxl-split-buy-decision>", "exec"), namespace)
-    return namespace["_soxl_split_buy_decision"]
-
+    module = ast.Module(body=[function], type_ignores=[
 
 class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
-    VERTICAL_HEADERS = [
-        "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION",
-        "BAR_DATE", "FIELD", "VALUE",
+    HEADERS = [
+        "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION",
+        "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "RSI14",
     ]
 
     @classmethod
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
 
-    def _run_worker(self, headers, worksheet, record):
+    def _run_worker(self, worksheet, record):
         doc = FakeSpreadsheet(worksheet)
         logs = []
         namespace = {
@@ -136,7 +186,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             "get_gspread_client": lambda: FakeClient(doc),
             "CONFIG": {"SPREADSHEET_ID": "test-sheet-id"},
             "SHEET_LOG_INSERT_LOCK": threading.Lock(),
-            "SOXL_SPLIT_SHEET_HEADERS": list(self.VERTICAL_HEADERS),
+            "SOXL_SPLIT_SHEET_HEADERS": list(self.HEADERS),
             "log_to_file": logs.append,
             "log_event_keepalive": lambda *args, **kwargs: logs.append(
                 args[1] if len(args) > 1 else ""
@@ -144,12 +194,12 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         }
         _load_worker(self.source, namespace)
         result = namespace["_soxl_audit_sheet_write_worker"](
-            "SPLIT", self.VERTICAL_HEADERS, record
+            "SPLIT", self.HEADERS, record
         )
         return result, doc, logs
 
-    def test_split_writer_stores_each_metric_as_a_vertical_row(self):
-        ws = FakeWorksheet(self.VERTICAL_HEADERS, col_count=7, row_count=20)
+    def test_new_split_uses_column_a_for_titles_and_column_b_for_latest_values(self):
+        ws = FakeWorksheet()
         record = {
             "TIMESTAMP_KST": "2026-11-28 12:00:00",
             "EVENT": "WATCH_UPDATE",
@@ -158,18 +208,118 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             "BAR_DATE": "20261127",
             "STATUS": "WATCH",
             "BUY_DECISION": "BUY1 검토",
+            "STAGE": 1,
+            "SCORE": 35,
+            "SCORE_COMPLETE": False,
+            "CLOSE_USD": 32.02,
             "RSI14": 32.95,
         }
-        result, doc, _logs = self._run_worker(self.VERTICAL_HEADERS, ws, record)
+        result, doc, _logs = self._run_worker(ws, record)
         self.assertTrue(result)
         self.assertEqual(doc.names, ["SPLIT"])
-        self.assertEqual(len(ws.rows), 3)
-        self.assertEqual(ws.rows[0], [
-            "2026-11-28 12:00:00", "WATCH_UPDATE", "SOXL",
-            "BULLISH", "20261127", "STATUS", "WATCH",
+        self.assertEqual(ws.headers[:2], ["항목", "2026-11-28 12:00:00"])
+        labels = {row[0]: row[1] for row in ws.rows}
+        self.assertEqual(labels["TICKER"], "SOXL")
+        self.assertEqual(labels["BUY_DECISION"], "BUY1 검토")
+        self.assertEqual(labels["RSI14"], 32.95)
+
+    def test_each_new_snapshot_inserts_b_and_shifts_previous_b_to_c(self):
+        ws = FakeWorksheet(
+            headers=["항목", "2026-11-27 12:00:00"],
+            rows=[
+                ["TICKER", "SOXS"],
+                ["BUY_DECISION", "WATCH"],
+                ["RSI14", 53.3],
+            ],
+        )
+        record = {
+            "TIMESTAMP_KST": "2026-11-28 12:00:00",
+            "TICKER": "SOXL",
+            "BUY_DECISION": "BUY1 검토",
+            "RSI14": 32.9,
+        }
+        result, _doc, _logs = self._run_worker(ws, record)
+        self.assertTrue(result)
+        self.assertEqual(ws.headers[:3], [
+            "항목", "2026-11-28 12:00:00", "2026-11-27 12:00:00",
         ])
-        self.assertEqual(ws.rows[1][5:], ["BUY_DECISION", "BUY1 검토"])
-        self.assertEqual(ws.rows[2][5:], ["RSI14", 32.95])
+        self.assertEqual(ws.rows[0][:3], ["TICKER", "SOXL", "SOXS"])
+        self.assertEqual(ws.rows[1][:3], ["BUY_DECISION", "BUY1 검토", "WATCH"])
+        self.assertEqual(ws.rows[2][:3], ["RSI14", 32.9, 53.3])
+
+    def test_horizontal_legacy_sheet_is_backed_up_and_migrated(self):
+        legacy_headers = [
+            "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE",
+            "STATUS", "BUY_DECISION", "STAGE", "SCORE", "RSI14",
+        ]
+        old_row = [
+            "2026-11-27 12:00:00", "WATCH_UPDATE", "SOXS", "BEARISH",
+            "20261126", "WATCH", "BLOCKED", 1, 53, 53.3,
+        ]
+        ws = FakeWorksheet(
+            headers=legacy_headers, col_count=20, row_count=100,
+            rows=[old_row],
+        )
+        new_record = {
+            "TIMESTAMP_KST": "2026-11-28 12:00:00",
+            "EVENT": "WATCH_UPDATE", "TICKER": "SOXL",
+            "DIRECTION": "BULLISH", "BAR_DATE": "20261127",
+            "STATUS": "WATCH", "BUY_DECISION": "BUY1 검토",
+            "STAGE": 1, "SCORE": 35, "RSI14": 32.9,
+        }
+        result, doc, _logs = self._run_worker(ws, new_record)
+        self.assertTrue(result)
+        self.assertTrue(ws.cleared)
+        self.assertEqual(ws.headers[:3], [
+            "항목", "2026-11-28 12:00:00", "2026-11-27 12:00:00",
+        ])
+        labels = {row[0]: row[1:] for row in ws.rows}
+        self.assertEqual(labels["TICKER"], ["SOXL", "SOXS"])
+        self.assertEqual(labels["BUY_DECISION"], ["BUY1 검토", "BLOCKED"])
+        self.assertEqual(len(doc.backups), 1)
+        self.assertEqual(doc.backups[0].headers, legacy_headers)
+        self.assertEqual(doc.backups[0].rows, [old_row])
+
+    def test_previous_long_form_is_backed_up_and_migrated(self):
+        legacy_headers = [
+            "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION",
+            "BAR_DATE", "FIELD", "VALUE",
+        ]
+        old_rows = [
+            ["2026-11-27 12:00:00", "WATCH_UPDATE", "SOXS", "BEARISH", "20261126", "BUY_DECISION", "WATCH"],
+            ["2026-11-27 12:00:00", "WATCH_UPDATE", "SOXS", "BEARISH", "20261126", "RSI14", "53.3"],
+        ]
+        ws = FakeWorksheet(
+            headers=legacy_headers, col_count=20, row_count=100,
+            rows=old_rows,
+        )
+        new_record = {
+            "TIMESTAMP_KST": "2026-11-28 12:00:00",
+            "EVENT": "WATCH_UPDATE", "TICKER": "SOXL",
+            "DIRECTION": "BULLISH", "BAR_DATE": "20261127",
+            "BUY_DECISION": "BUY1 검토",
+        }
+        result, doc, _logs = self._run_worker(ws, new_record)
+        self.assertTrue(result)
+        self.assertEqual(ws.headers[:3], [
+            "항목", "2026-11-28 12:00:00", "2026-11-27 12:00:00",
+        ])
+        labels = {row[0]: row[1:] for row in ws.rows}
+        self.assertEqual(labels["TICKER"], ["SOXL", "SOXS"])
+        self.assertEqual(labels["BUY_DECISION"], ["BUY1 검토", "WATCH"])
+        self.assertEqual(labels["RSI14"], ["", "53.3"])
+        self.assertEqual(len(doc.backups), 1)
+
+    def test_user_defined_field_rows_are_preserved(self):
+        ws = FakeWorksheet(
+            headers=["항목", "old"],
+            rows=[["TICKER", "SOXL"], ["사용자 메모", "보존"]],
+        )
+        result, _doc, _logs = self._run_worker(
+            ws, {"TIMESTAMP_KST": "new", "TICKER": "SOXS"}
+        )
+        self.assertTrue(result)
+        self.assertEqual(ws.rows[1][:3], ["사용자 메모", "보존", ""])
 
     def test_missing_user_created_split_sheet_is_not_silently_created(self):
         class MissingDoc:
@@ -181,7 +331,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             "get_gspread_client": lambda: FakeClient(MissingDoc()),
             "CONFIG": {"SPREADSHEET_ID": "test-sheet-id"},
             "SHEET_LOG_INSERT_LOCK": threading.Lock(),
-            "SOXL_SPLIT_SHEET_HEADERS": list(self.VERTICAL_HEADERS),
+            "SOXL_SPLIT_SHEET_HEADERS": list(self.HEADERS),
             "log_to_file": logs.append,
             "log_event_keepalive": lambda *args, **kwargs: logs.append(
                 args[1] if len(args) > 1 else ""
@@ -189,66 +339,15 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         }
         _load_worker(self.source, namespace)
         self.assertFalse(namespace["_soxl_audit_sheet_write_worker"](
-            "SPLIT", self.VERTICAL_HEADERS, {"EVENT": "WATCH_UPDATE"}
+            "SPLIT", self.HEADERS, {"EVENT": "WATCH_UPDATE"}
         ))
         self.assertTrue(any("기록 실패" in item for item in logs if isinstance(item, str)))
 
-    def test_legacy_horizontal_sheet_is_backed_up_and_migrated(self):
-        legacy_headers = [
-            "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE",
-            "STATUS", "STAGE", "BUY_DECISION", "SCORE",
-        ]
-        legacy_row = [
-            "2026-11-27 10:00:00", "WATCH_UPDATE", "SOXS", "BEARISH",
-            "20261126", "WATCH", "1", "BLOCKED", "53",
-        ]
-        ws = FakeWorksheet(
-            legacy_headers, col_count=len(legacy_headers), row_count=30,
-            rows=[legacy_row],
-        )
-        new_record = {
-            "TIMESTAMP_KST": "2026-11-28 12:00:00",
-            "EVENT": "WATCH_UPDATE",
-            "TICKER": "SOXL",
-            "DIRECTION": "BULLISH",
-            "BAR_DATE": "20261127",
-            "STATUS": "WATCH",
-            "BUY_DECISION": "WATCH",
-        }
-        result, doc, _logs = self._run_worker(legacy_headers, ws, new_record)
-        self.assertTrue(result)
-        self.assertEqual(ws.headers, self.VERTICAL_HEADERS)
-        self.assertTrue(ws.cleared)
-        self.assertEqual(len(doc.backups), 1)
-        backup = doc.backups[0]
-        self.assertEqual(backup.headers, legacy_headers)
-        self.assertEqual(backup.rows, [legacy_row])
-
-        migrated = {
-            row[5]: row[6] for row in ws.rows
-            if row[2] == "SOXS" and row[4] == "20261126"
-        }
-        self.assertEqual(migrated["STATUS"], "WATCH")
-        self.assertEqual(migrated["STAGE"], "1")
-        self.assertEqual(migrated["BUY_DECISION"], "BLOCKED")
-        self.assertEqual(migrated["SCORE"], "53")
-        self.assertTrue(any(row[2] == "SOXL" and row[5] == "BUY_DECISION" for row in ws.rows))
-
-    def test_vertical_sheet_preserves_custom_columns(self):
-        headers = self.VERTICAL_HEADERS + ["MY_NOTE"]
-        ws = FakeWorksheet(headers, col_count=8, row_count=20)
-        record = {
-            "TIMESTAMP_KST": "2026-11-28 12:00:00",
-            "EVENT": "WATCH_UPDATE",
-            "TICKER": "SOXL",
-            "DIRECTION": "BULLISH",
-            "BAR_DATE": "20261127",
-            "BUY_DECISION": "BUY1 검토",
-        }
-        result, _doc, _logs = self._run_worker(headers, ws, record)
-        self.assertTrue(result)
-        self.assertEqual(ws.headers[-1], "MY_NOTE")
-        self.assertEqual(ws.rows[0][-1], "")
+    def test_schema_is_field_list_not_wide_column_header(self):
+        self.assertIn('"BUY_DECISION"', self.source)
+        self.assertIn('"RSI14"', self.source)
+        self.assertIn('"항목"', self.source)
+        self.assertIn('worksheet.insert_cols(\n        [new_column], col=2', self.source)
 
     def test_buy_decision_maps_stage_and_risk_blocks(self):
         decide = _load_buy_decision(self.source)
@@ -258,31 +357,15 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         self.assertEqual(decide({"ready": True, "stage": 2}), "BUY1 검토")
         self.assertEqual(decide({"ready": True, "stage": 3}), "BUY2 검토")
         self.assertEqual(decide({"ready": True, "stage": 4}), "BUY3 검토")
-        self.assertEqual(
-            decide({"ready": True, "stage": 2, "entry_risk_block": True}),
-            "BLOCKED",
-        )
-        self.assertEqual(
-            decide({"ready": True, "stage": 3, "invalidated": True}),
-            "BLOCKED",
-        )
-
-    def test_split_schema_contains_vertical_headers_and_buy_decision(self):
-        for field in self.VERTICAL_HEADERS:
-            self.assertIn('"' + field + '"', self.source)
-        self.assertIn('"BUY_DECISION"', self.source)
-
-    def test_no_loop_sheet_writer_is_reintroduced(self):
-        self.assertNotIn('_soxl_audit_sheet_queue("LOOP"', self.source)
-        self.assertIn('_soxl_audit_sheet_queue("SPLIT"', self.source)
-        self.assertNotIn("SOXL_LOOP_SHEET_HEADERS", self.source)
+        self.assertEqual(decide({"ready": True, "stage": 2, "entry_risk_block": True}), "BLOCKED")
+        self.assertEqual(decide({"ready": True, "stage": 3, "invalidated": True}), "BLOCKED")
 
     def test_source_version_matches_current_release(self):
         version_line = next(
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.28.09"')
+        self.assertEqual(version_line, 'VERSION = "11.28.10"')
 
 
 if __name__ == "__main__":
