@@ -133,6 +133,13 @@ class TestFastStochastic10m(unittest.TestCase):
         self.assertGreater(result["fast_k"], 20.0)
         self.assertEqual(result["signal"], "WAIT")
 
+    def test_standard_overbought_default_is_80(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(85.0))
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["overbought"], 80.0)
+        self.assertEqual(result["zone"], "OVERBOUGHT")
+        self.assertEqual(result["signal"], "WAIT")
+
     def test_stochastic_overbought_does_not_generate_sell(self):
         result = calculate_fast_stochastic_10m(make_10m_bars(90.0))
         self.assertTrue(result["ready"])
