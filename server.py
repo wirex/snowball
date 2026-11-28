@@ -22845,13 +22845,32 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
     _orb_direction = str(
         result.get("direction") or _orb_regime.get("direction") or "NEUTRAL"
     ).upper().strip()
-    _orb_entry_action = action in ("ENTRY_1", "ADD_2")
+    _orb_signal_action = str(result.get("signal_action") or "").upper().strip()
+    if _orb_signal_action not in ("ENTRY_1", "ADD_2"):
+        _orb_signal_action = (
+            action if action in ("ENTRY_1", "ADD_2")
+            else action if action in ("EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME")
+            else ""
+        )
+    _orb_signal_event_key = str(
+        result.get("signal_event_key") or result.get("event_key") or ""
+    )
+    _orb_signal_reason = str(
+        result.get("signal_reason") or result.get("reason") or "SOXX ORB 조건 확인"
+    )
+    _orb_entry_block_reason = str(result.get("entry_block_reason") or "")
+    _orb_entry_action = _orb_signal_action in ("ENTRY_1", "ADD_2")
     _orb_signal_blocked_by_holdings = bool(
         _orb_entry_action and unmanaged_holdings
+    )
+    _orb_signal_blocked_by_risk = bool(
+        _orb_entry_action and _orb_entry_block_reason
     )
     _orb_direction_status = (
         "SIGNAL_BLOCKED_UNMANAGED"
         if _orb_signal_blocked_by_holdings
+        else "SIGNAL_BLOCKED_RISK"
+        if _orb_signal_blocked_by_risk
         else "ALLOW"
         if _orb_entry_action and _orb_direction in ("BULLISH", "BEARISH")
         else "WAIT"
@@ -22889,6 +22908,50 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         f"| 사유={_orb_direction_decision['reason']}",
         interval_sec=60,
     )
+
+    # Publish technical signals before considering AUTO, unmanaged holdings,
+    # account/orderability checks, or order submission. Execution is a separate event.
+    if _orb_signal_action:
+        _signal_result = dict(result)
+        if _orb_signal_event_key:
+            _signal_result["event_key"] = _orb_signal_event_key
+        _signal_result["reason"] = _orb_signal_reason
+        if _orb_signal_action in ("ENTRY_1", "ADD_2"):
+            if _orb_signal_blocked_by_holdings:
+                _signal_note = (
+                    f"기술적 진입 신호 발생. 기존 미등록 보유 {','.join(unmanaged_holdings)}가 있어 "
+                    "신규주문은 차단했습니다. 계좌 보유분을 전략 포지션으로 인수하지 않습니다."
+                )
+            elif _orb_entry_block_reason:
+                _signal_note = (
+                    f"기술적 진입 신호 발생. 주문은 위험관리 조건으로 차단: "
+                    f"{_orb_entry_block_reason}"
+                )
+            elif is_observation_mode():
+                _signal_note = "/auto OFF — 신호만 통지하며 실제 주문은 하지 않습니다."
+            else:
+                _signal_note = "/auto ON — 실제 주문 여부와 체결 결과는 별도 통지합니다."
+            _signal_notice_action = (
+                "ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1" else "ADD SIGNAL"
+            )
+            _signal_notice_ticker = (
+                USA_LEV if _orb_direction == "BULLISH" else USA_INV
+            )
+        else:
+            _signal_note = (
+                "청산 조건 발생 — 실제 매도 주문과 체결 결과는 별도 통지합니다."
+                if not is_observation_mode()
+                else "/auto OFF — 청산 신호만 통지하며 실제 매도 주문은 하지 않습니다."
+            )
+            _signal_notice_action = "EXIT SIGNAL"
+            _signal_notice_ticker = (
+                str((active_trade or {}).get("ticker") or "")
+                or (USA_LEV if _orb_direction == "BULLISH" else USA_INV)
+            )
+        _usa_soxx_orb_notify(
+            _signal_result, _signal_notice_action, _signal_notice_ticker, _signal_note
+        )
+
     if unmanaged_holdings:
         _unmanaged_text = ",".join(unmanaged_holdings)
         log_event_keepalive(
@@ -22915,11 +22978,8 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                 f"| event={result.get('event_key') or '-'} | {_signal_reason}",
                 interval_sec=1,
             )
-            _usa_soxx_orb_notify(
-                result, "ENTRY SIGNAL — ORDER BLOCKED", _signal_ticker, _signal_reason
-            )
-            # The alert is informational only. Suppress the order action before
-            # the normal ENTRY_1/ADD_2 handling below.
+            # Signal notification was already delivered independently above.
+            # This branch only suppresses the order action for unmanaged holdings.
             action = "WAIT"
         else:
             _usa_soxx_orb_notify(
