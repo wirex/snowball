@@ -6,7 +6,10 @@ import pandas as pd
 
 from fast_stochastic import (
     build_completed_10m_bars,
+    build_completed_3m_bars,
     calculate_fast_stochastic_10m,
+    detect_bearish_bos_3m,
+    summarize_nxt_premarket_quotes,
     evaluate_fast_stochastic_10m,
 )
 
@@ -33,17 +36,32 @@ def make_kor_minute_rows(start="202611270900", count=20, missing=(), short_time=
     return pd.DataFrame(rows)
 
 
-def make_10m_bars(close, count=16):
+def make_10m_bars(close, count=17):
     base = datetime(2026, 11, 27, 9, 0)
     return [
         {
             "bar_key": (base + timedelta(minutes=index * 10 + 9)).strftime("%Y%m%d%H%M"),
             "session_date": "20261127",
-            "high": 101.0,
-            "low": 1.0,
+            "high": 100.0,
+            "low": 0.0,
             "close": float(close),
         }
         for index in range(count)
+    ]
+
+
+def make_kd_cross_bars(values=(10.0, 5.0, 5.0, 12.0)):
+    base = datetime(2026, 11, 26, 13, 0)
+    closes = [10.0] * 13 + list(values)
+    return [
+        {
+            "bar_key": (base + timedelta(minutes=index * 10)).strftime("%Y%m%d%H%M"),
+            "session_date": "20261126",
+            "high": 100.0,
+            "low": 0.0,
+            "close": float(close),
+        }
+        for index, close in enumerate(closes)
     ]
 
 
@@ -77,35 +95,41 @@ class TestFastStochastic10m(unittest.TestCase):
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertTrue(bars.empty)
 
-    def test_fast_stochastic_14_3_oversold_k_emits_buy(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars(5.0))
+    def test_fast_stochastic_buy_requires_kd_bullish_cross_at_or_below_20(self):
+        result = calculate_fast_stochastic_10m(make_kd_cross_bars())
         self.assertTrue(result["ready"])
+        self.assertEqual(result["required_bars"], 17)
         self.assertEqual(result["k_period"], 14)
         self.assertEqual(result["d_period"], 3)
         self.assertEqual(result["signal"], "BUY")
-        self.assertLessEqual(result["fast_k"], 17.0)
-        self.assertIsNotNone(result["fast_d"])
+        self.assertTrue(result["bullish_cross"])
+        self.assertLessEqual(result["fast_k"], 20.0)
+        self.assertGreater(result["fast_k"], result["fast_d"])
+        self.assertLessEqual(result["previous_fast_k"], result["previous_fast_d"])
 
-    def test_fast_stochastic_14_3_overbought_k_emits_sell(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars(95.0))
+    def test_oversold_without_kd_cross_is_wait(self):
+        result = calculate_fast_stochastic_10m(
+            make_kd_cross_bars(values=(10.0, 12.0, 11.0, 9.0))
+        )
         self.assertTrue(result["ready"])
-        self.assertEqual(result["signal"], "SELL")
-        self.assertGreaterEqual(result["fast_k"], 83.0)
-        self.assertIsNotNone(result["fast_d"])
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["zone"], "OVERSOLD")
+        self.assertFalse(result["bullish_cross"])
 
-    def test_buy_threshold_is_inclusive_at_17(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars(18.0))
-        self.assertAlmostEqual(result["fast_k"], 17.0)
-        self.assertEqual(result["signal"], "BUY")
-        self.assertEqual(result["oversold"], 17.0)
-        self.assertEqual(result["overbought"], 83.0)
+    def test_kd_cross_above_20_is_not_buy(self):
+        result = calculate_fast_stochastic_10m(
+            make_kd_cross_bars(values=(10.0, 5.0, 5.0, 30.0))
+        )
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["bullish_cross"])
+        self.assertGreater(result["fast_k"], 20.0)
+        self.assertEqual(result["signal"], "WAIT")
 
-    def test_sell_threshold_is_inclusive_at_83(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars(84.0))
-        self.assertAlmostEqual(result["fast_k"], 83.0)
-        self.assertEqual(result["signal"], "SELL")
-        self.assertEqual(result["oversold"], 17.0)
-        self.assertEqual(result["overbought"], 83.0)
+    def test_stochastic_overbought_does_not_generate_sell(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(90.0))
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["zone"], "OVERBOUGHT")
+        self.assertEqual(result["signal"], "WAIT")
 
     def test_mid_range_is_wait(self):
         result = calculate_fast_stochastic_10m(make_10m_bars(50.0))
@@ -113,11 +137,55 @@ class TestFastStochastic10m(unittest.TestCase):
         self.assertEqual(result["zone"], "NEUTRAL")
         self.assertEqual(result["signal"], "WAIT")
 
-    def test_requires_sixteen_complete_bars_for_fast_14_3(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars(5.0, count=15))
+    def test_requires_seventeen_complete_bars_for_kd_crossover(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(5.0, count=16))
         self.assertFalse(result["ready"])
         self.assertEqual(result["signal"], "DATA_WAIT")
-        self.assertEqual(result["required_bars"], 16)
+        self.assertEqual(result["required_bars"], 17)
+
+    
+    def test_build_completed_3m_bars_uses_three_source_minutes(self):
+        frame = make_kor_minute_rows(count=6)
+        now = datetime(2026, 11, 27, 9, 6, tzinfo=ZoneInfo("Asia/Seoul"))
+        bars = build_completed_3m_bars(frame, now=now, market="KOR")
+        self.assertEqual(len(bars), 2)
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611270902")
+        self.assertEqual(bars.iloc[1]["bar_key"], "202611270905")
+
+    def test_bearish_bos_requires_completed_close_below_confirmed_swing_low(self):
+        bars = [
+            {"bar_key": str(i), "high": high, "low": low, "close": close}
+            for i, (high, low, close) in enumerate([
+                (13, 10, 12), (12, 9, 11), (11, 8, 10),
+                (8, 5, 6), (11, 8, 10), (12, 9, 11),
+                (6, 4, 4.5),
+            ])
+        ]
+        result = detect_bearish_bos_3m(bars)
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["event"])
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["pivot_bar_key"], "3")
+        self.assertEqual(result["level"], 5.0)
+
+    def test_nxt_premarket_context_uses_breadth_and_average_move(self):
+        result = summarize_nxt_premarket_quotes([
+            {"ticker": "005930", "change_pct": 0.40},
+            {"ticker": "000660", "change_pct": 0.25},
+            {"ticker": "005380", "change_pct": 0.18},
+            {"ticker": "035420", "change_pct": -0.02},
+        ])
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["symbol_count"], 4)
+
+    def test_nxt_premarket_context_waits_when_too_few_quotes(self):
+        result = summarize_nxt_premarket_quotes([
+            {"ticker": "005930", "change_pct": 0.50},
+            {"ticker": "000660", "change_pct": 0.30},
+        ])
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["direction"], "UNKNOWN")
 
     def test_minute_frame_evaluator_reports_timeframe_and_source(self):
         frame = make_kor_minute_rows(count=170)
