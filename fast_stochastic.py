@@ -2,8 +2,9 @@
 
 KIS one-minute OHLC data is aggregated into contiguous, completed 10-minute
 candles. Fast %K uses a 14-bar high/low range and Fast %D is its 3-bar SMA.
-The requested observation thresholds are direct: %K <= 17 is BUY and
-%K >= 83 is SELL. This module never submits orders.
+BUY timing is a completed-bar Fast %K/%D bullish crossover while Fast %K <= 20.
+Selling is determined separately by a completed 3-minute bearish BOS. This
+module computes signals only and never submits orders.
 """
 from __future__ import annotations
 
@@ -177,7 +178,7 @@ def calculate_fast_stochastic_10m(
     bars: Any,
     k_period: int = 14,
     d_period: int = 3,
-    oversold: float = 17.0,
+    oversold: float = 20.0,
     overbought: float = 83.0,
 ) -> dict:
     """Calculate Fast %K and the display-only Fast %D from completed 10m bars."""
@@ -219,7 +220,9 @@ def calculate_fast_stochastic_10m(
         })
 
     latest_bar_key = clean[-1]["bar_key"] if clean else ""
-    required_bars = k_length + d_length - 1
+    # A crossover requires both current and previous %D(3), therefore
+    # K(14) needs 17 completed candles (not merely 16). 
+    required_bars = k_length + d_length
     if len(clean) < required_bars:
         return {
             "ready": False, "signal_ready": False, "signal": "DATA_WAIT",
@@ -251,14 +254,37 @@ def calculate_fast_stochastic_10m(
         sum(recent_k[-d_length:]) / float(d_length)
         if len(recent_k) >= d_length else None
     )
-    signal_ready = current_d is not None
+    previous_d = (
+        sum(recent_k[-d_length - 1:-1]) / float(d_length)
+        if len(recent_k) >= d_length + 1 else None
+    )
+    bullish_cross = bool(
+        current_d is not None and previous_d is not None
+        and previous_k is not None
+        and previous_k <= previous_d
+        and current_k > current_d
+    )
+    signal_ready = current_d is not None and previous_d is not None
 
-    if current_k <= float(oversold):
-        zone, signal = "OVERSOLD", "BUY"
-        reason = f"Fast %K {current_k:.2f} ≤ {float(oversold):.0f}, 매수 구간"
+    if bullish_cross and current_k <= float(oversold):
+        zone, signal = "BUY_SETUP", "BUY"
+        reason = (
+            f"Fast %K가 %D 상향 돌파 "
+            f"({previous_k:.2f}≤{previous_d:.2f} → {current_k:.2f}>{current_d:.2f}) "
+            f"및 %K≤{float(oversold):.0f}"
+        )
+    elif current_k <= float(oversold):
+        zone, signal = "OVERSOLD", "WAIT"
+        reason = (
+            f"과매도 구간(%K={current_k:.2f})이나 "
+            "K/%D 상향 교차 미확정 — 매수 대기"
+        )
     elif current_k >= float(overbought):
-        zone, signal = "OVERBOUGHT", "SELL"
-        reason = f"Fast %K {current_k:.2f} ≥ {float(overbought):.0f}, 매도 구간"
+        zone, signal = "OVERBOUGHT", "WAIT"
+        reason = (
+            f"과매수 참고 구간(%K={current_k:.2f}) "
+            "— Stochastic 매도는 사용하지 않고 BOS 청산을 대기"
+        )
     else:
         zone, signal = "NEUTRAL", "WAIT"
         reason = f"Fast %K {current_k:.2f} 중립 구간"
@@ -271,6 +297,8 @@ def calculate_fast_stochastic_10m(
         "fast_k": current_k,
         "fast_d": current_d,
         "previous_fast_k": previous_k,
+        "previous_fast_d": previous_d,
+        "bullish_cross": bullish_cross,
         "bar_key": latest_bar_key,
         "completed_bars": len(clean),
         "required_bars": required_bars,
@@ -288,7 +316,7 @@ def evaluate_fast_stochastic_10m(
     market: str = "USA",
     k_period: int = 14,
     d_period: int = 3,
-    oversold: float = 17.0,
+    oversold: float = 20.0,
     overbought: float = 83.0,
 ) -> dict:
     """Build complete 10m candles from 1m source data and evaluate Fast Stochastic."""
@@ -303,3 +331,153 @@ def evaluate_fast_stochastic_10m(
     result["source"] = "KIS_1M_AGGREGATED_COMPLETED_10M"
     result["source_1m_bars"] = int(len(minute_frame)) if isinstance(minute_frame, pd.DataFrame) else 0
     return result
+
+
+
+def build_completed_3m_bars(
+    minute_frame: Any,
+    now: datetime | None = None,
+    market: str = "USA",
+) -> pd.DataFrame:
+    """Aggregate only complete, contiguous 1-minute inputs into 3-minute bars."""
+    return build_completed_10m_bars(
+        minute_frame, now=now, market=market, width_minutes=3
+    )
+
+
+def detect_bearish_bos_3m(
+    bars: Any,
+    lookback_bars: int = 30,
+    swing_side_bars: int = 2,
+) -> dict:
+    """Detect a fresh completed-3m close below the latest confirmed swing low."""
+    if isinstance(bars, pd.DataFrame):
+        rows = bars.to_dict("records")
+    elif isinstance(bars, (list, tuple)):
+        rows = list(bars)
+    else:
+        rows = []
+
+    clean = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            high = float(row.get("high"))
+            low = float(row.get("low"))
+            close = float(row.get("close"))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not all(math.isfinite(v) and v > 0 for v in (high, low, close)):
+            continue
+        if high < low or close < low - 1e-9 or close > high + 1e-9:
+            continue
+        clean.append({
+            "high": high, "low": low, "close": close,
+            "bar_key": str(row.get("bar_key") or row.get("bucket_key") or ""),
+        })
+
+    side = max(1, min(5, int(swing_side_bars or 2)))
+    lookback = max(7, min(200, int(lookback_bars or 30)))
+    recent = clean[-lookback:]
+    latest_key = recent[-1]["bar_key"] if recent else ""
+    empty = {
+        "ready": False, "event": False, "direction": "NEUTRAL",
+        "bar_key": latest_key, "pivot_bar_key": "", "level": None,
+        "close": recent[-1]["close"] if recent else None,
+        "previous_close": recent[-2]["close"] if len(recent) >= 2 else None,
+        "reason": "완료 3분봉 또는 확정 스윙저점 데이터 부족",
+    }
+    if len(recent) < side * 2 + 3:
+        return empty
+
+    current = recent[-1]
+    previous = recent[-2]
+    pivots = []
+    # The last 'side' bars are right-side confirmation bars; the current bar
+    # is tested only for the break and cannot itself become a confirmed pivot.
+    for index in range(side, len(recent) - side - 1):
+        candidate = recent[index]["low"]
+        left = [recent[pos]["low"] for pos in range(index - side, index)]
+        right = [recent[pos]["low"] for pos in range(index + 1, index + side + 1)]
+        if candidate < min(left) and candidate < min(right):
+            pivots.append((index, recent[index]))
+    if not pivots:
+        return {**empty, "ready": True, "reason": "확정된 3분봉 스윙저점 없음"}
+
+    pivot_index, pivot = pivots[-1]
+    level = float(pivot["low"])
+    event = bool(previous["close"] >= level and current["close"] < level)
+    return {
+        "ready": True,
+        "event": event,
+        "direction": "BEARISH" if event else "NEUTRAL",
+        "bar_key": current["bar_key"],
+        "pivot_bar_key": pivot["bar_key"],
+        "level": level,
+        "close": float(current["close"]),
+        "previous_close": float(previous["close"]),
+        "pivot_index": pivot_index,
+        "reason": (
+            f"완료 3분봉 종가 {current['close']:.4f}가 "
+            f"확정 스윙저점 {level:.4f} 하향 이탈"
+            if event else "신규 Bearish BOS 없음"
+        ),
+    }
+
+
+def summarize_nxt_premarket_quotes(
+    quotes: Any,
+    min_symbols: int = 3,
+    direction_threshold_pct: float = 0.15,
+    breadth_threshold: float = 0.60,
+) -> dict:
+    """Summarize current NXT premarket constituent quotes as KOR market context."""
+    valid = []
+    for quote in quotes if isinstance(quotes, (list, tuple)) else []:
+        if not isinstance(quote, dict):
+            continue
+        try:
+            change = float(quote.get("change_pct"))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(change):
+            continue
+        valid.append({
+            "ticker": str(quote.get("ticker") or ""),
+            "change_pct": change,
+        })
+
+    count = len(valid)
+    if count < max(1, int(min_symbols)):
+        return {
+            "ready": False, "direction": "UNKNOWN", "symbol_count": count,
+            "average_change_pct": None, "advancing_ratio": None,
+            "declining_ratio": None, "quotes": valid,
+            "reason": f"NXT 유효 종목 부족 ({count}/{max(1, int(min_symbols))})",
+        }
+
+    average = sum(item["change_pct"] for item in valid) / count
+    advancing = sum(1 for item in valid if item["change_pct"] > 0.0)
+    declining = sum(1 for item in valid if item["change_pct"] < 0.0)
+    advancing_ratio = advancing / count
+    declining_ratio = declining / count
+    if average >= abs(float(direction_threshold_pct)) and advancing_ratio >= float(breadth_threshold):
+        direction = "BULLISH"
+    elif average <= -abs(float(direction_threshold_pct)) and declining_ratio >= float(breadth_threshold):
+        direction = "BEARISH"
+    else:
+        direction = "NEUTRAL"
+
+    return {
+        "ready": True, "direction": direction, "symbol_count": count,
+        "average_change_pct": round(average, 4),
+        "advancing_ratio": round(advancing_ratio, 4),
+        "declining_ratio": round(declining_ratio, 4),
+        "quotes": valid,
+        "reason": (
+            f"NXT {count}종목 평균 {average:+.3f}% "
+            f"| 상승 {advancing}/{count} | 하락 {declining}/{count} "
+            f"| 방향 {direction}"
+        ),
+    }
