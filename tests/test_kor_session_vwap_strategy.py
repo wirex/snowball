@@ -95,7 +95,7 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(state["three_minute_bos_latched_bar_key"], "")
 
 
-    def test_preopen_k200f_context_is_exposed_as_confirmation_only(self):
+    def test_preopen_context_combines_futures_horizons_into_directional_bias(self):
         state = default_state(TRADE_DATE)
         state["preopen_context"] = {
             "session_date": TRADE_DATE,
@@ -107,6 +107,11 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         }
         snapshot = market_snapshot(state, datetime(2026, 11, 26, 10, 0, tzinfo=KST))
         self.assertEqual(snapshot["preopen_futures_direction"], "BEARISH")
+        self.assertEqual(snapshot["preopen_bias_direction"], "BEARISH")
+        self.assertEqual(snapshot["preopen_bias_strength"], "MODERATE")
+        self.assertEqual(snapshot["market_direction"], "BEARISH")
+        self.assertEqual(snapshot["market_direction_source"], "PREOPEN_CONTEXT")
+        self.assertFalse(snapshot["market_direction_actionable"])
         self.assertTrue(snapshot["preopen_countertrend_long_block"])
         self.assertFalse(snapshot["preopen_countertrend_inverse_block"])
 
@@ -136,6 +141,42 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(snapshot["preopen_futures_direction"], "BULLISH")
         self.assertTrue(snapshot["preopen_countertrend_inverse_block"])
         self.assertFalse(snapshot["preopen_countertrend_long_block"])
+
+
+    def test_preopen_all_futures_horizons_are_voted_instead_of_short_sample_override(self):
+        state = default_state(TRADE_DATE)
+        state["preopen_context"] = {
+            "session_date": TRADE_DATE,
+            "index_gap_pct": -0.05,
+            "futures_pct": -0.42,
+            "futures_overnight_pct": -0.35,
+            "futures_preopen_change_5m_pct": 0.16,
+            "futures_preopen_change_10m_pct": -0.22,
+        }
+        snapshot = market_snapshot(state, datetime(2026, 11, 26, 8, 59, tzinfo=KST))
+        self.assertEqual(snapshot["preopen_futures_direction"], "BEARISH")
+        self.assertEqual(snapshot["preopen_bias_direction"], "BEARISH")
+        self.assertEqual(snapshot["preopen_bias_status"], "SINGLE_SOURCE")
+        self.assertEqual(snapshot["preopen_futures_source"], "5M_MOMENTUM")
+        self.assertGreater(len(snapshot["preopen_futures_votes"]), 2)
+
+    def test_preopen_auction_and_futures_conflict_stays_neutral_until_regular_breakout(self):
+        state = default_state(TRADE_DATE)
+        state["preopen_context"] = {
+            "session_date": TRADE_DATE,
+            "index_gap_pct": 0.42,
+            "futures_pct": -0.48,
+            "futures_overnight_pct": -0.36,
+            "futures_preopen_change_5m_pct": -0.02,
+            "futures_preopen_change_10m_pct": -0.03,
+        }
+        snapshot = market_snapshot(state, datetime(2026, 11, 26, 8, 59, tzinfo=KST))
+        self.assertEqual(snapshot["preopen_bias_direction"], "NEUTRAL")
+        self.assertEqual(snapshot["preopen_bias_strength"], "CONFLICT")
+        self.assertEqual(snapshot["market_direction"], "NEUTRAL")
+        self.assertEqual(snapshot["market_direction_status"], "PREOPEN_CONTEXT_CONFLICT")
+        self.assertTrue(snapshot["preopen_countertrend_long_block"])
+        self.assertTrue(snapshot["preopen_countertrend_inverse_block"])
 
     def test_completed_minute_bars_and_opening_range(self):
         now = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
