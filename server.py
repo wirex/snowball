@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.07
+# Version: 11.29.08
+# 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
 # 11.29.07: Label legacy USA SOXX ORB entry events as observation-only while Fast Stochastic owns live entries.
 # 11.29.06: Persist BOS/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
 # 11.29.05: Fix escaped newline in live Stochastic order notification; no strategy change.
@@ -574,7 +575,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.07"
+VERSION = "11.29.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -957,6 +958,10 @@ LIVE_CONFIG = {
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "USA_SOXX_ORB_ENABLED": True,
     "FAST_STOCHASTIC_LIVE_TRADING_ENABLED": True,
+    "FAST_STOCH_K_PERIOD": 14,
+    "FAST_STOCH_D_PERIOD": 3,
+    "FAST_STOCH_OVERSOLD": 20.0,
+    "FAST_STOCH_OVERBOUGHT": 80.0,
     "FAST_STOCH_KOR_ALLOC_PCT": 95.0,
     "FAST_STOCH_USA_ALLOC_PCT": 50.0,
     "USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0,
@@ -4962,6 +4967,65 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
+
+        # 11.29.08: Configurable Fast Stochastic parameters (SETTING A=KEY, B=VALUE).
+        # K and D periods are validated independently; OB/OS thresholds are validated as a pair.
+        for _key, _default, _minimum, _maximum in (
+            ("FAST_STOCH_K_PERIOD", 14, 2, 50),
+            ("FAST_STOCH_D_PERIOD", 3, 1, 20),
+        ):
+            _raw = str(row.get(_key) or "").strip()
+            if not _raw:
+                continue
+            _value = parse_num(_raw, float("nan"))
+            if (
+                math.isfinite(_value)
+                and float(_value).is_integer()
+                and _minimum <= int(_value) <= _maximum
+            ):
+                _value = int(_value)
+                if LIVE_CONFIG.get(_key, _default) != _value:
+                    LIVE_CONFIG[_key] = _value
+                    updated_keys.append(f"{_key}={_value}")
+            else:
+                log_event_keepalive(
+                    f"SETTING_INVALID_{_key}",
+                    f"⚠️ [SETTING] {_key}={_raw!r} 오류 — "
+                    f"{_minimum}~{_maximum} 정수 필요, 기존값 유지",
+                    interval_sec=300,
+                )
+
+        _stoch_os_raw = str(row.get("FAST_STOCH_OVERSOLD") or "").strip()
+        _stoch_ob_raw = str(row.get("FAST_STOCH_OVERBOUGHT") or "").strip()
+        if _stoch_os_raw or _stoch_ob_raw:
+            _stoch_os = parse_num(
+                _stoch_os_raw,
+                _safe_float(LIVE_CONFIG.get("FAST_STOCH_OVERSOLD"), 20.0),
+            )
+            _stoch_ob = parse_num(
+                _stoch_ob_raw,
+                _safe_float(LIVE_CONFIG.get("FAST_STOCH_OVERBOUGHT"), 80.0),
+            )
+            if (
+                math.isfinite(_stoch_os)
+                and math.isfinite(_stoch_ob)
+                and 0.0 <= _stoch_os < _stoch_ob <= 100.0
+            ):
+                if float(LIVE_CONFIG.get("FAST_STOCH_OVERSOLD", 20.0)) != float(_stoch_os):
+                    LIVE_CONFIG["FAST_STOCH_OVERSOLD"] = float(_stoch_os)
+                    updated_keys.append(f"FAST_STOCH_OVERSOLD={_stoch_os:g}")
+                if float(LIVE_CONFIG.get("FAST_STOCH_OVERBOUGHT", 80.0)) != float(_stoch_ob):
+                    LIVE_CONFIG["FAST_STOCH_OVERBOUGHT"] = float(_stoch_ob)
+                    updated_keys.append(f"FAST_STOCH_OVERBOUGHT={_stoch_ob:g}")
+            else:
+                log_event_keepalive(
+                    "SETTING_INVALID_FAST_STOCH_THRESHOLDS",
+                    "⚠️ [SETTING] FAST_STOCH_OVERSOLD / FAST_STOCH_OVERBOUGHT 오류 "
+                    f"| OS={_stoch_os_raw or LIVE_CONFIG.get('FAST_STOCH_OVERSOLD')} "
+                    f"| OB={_stoch_ob_raw or LIVE_CONFIG.get('FAST_STOCH_OVERBOUGHT')} "
+                    "| 0 ≤ OS < OB ≤ 100 필요 — 기존값 유지",
+                    interval_sec=300,
+                )
 
         # 11.26.14: Dual-market monitoring is enabled by default; SETTING can explicitly disable it.
         if "DUAL_MARKET_MONITOR_ENABLED" in row and str(row.get("DUAL_MARKET_MONITOR_ENABLED") or "").strip():
@@ -19900,7 +19964,12 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message("🔄 구글 시트 설정 동기화를 시작합니다...")
         try:
             sync_sheet_settings()
-            send_telegram_message("✅ 구글 시트 설정값 동기화가 완료되었습니다.")
+            _stoch_k, _stoch_d, _stoch_os, _stoch_ob = _fast_stochastic_runtime_parameters()
+            send_telegram_message(
+                "✅ 구글 시트 설정값 동기화 완료\n"
+                f"• Stochastic: K={_stoch_k}, D={_stoch_d}, "
+                f"과매도={_stoch_os:g}, 과매수={_stoch_ob:g}"
+            )
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
@@ -23051,6 +23120,37 @@ FAST_STOCHASTIC_KOR_WARMUP_CACHE = {}
 FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED = {}
 
 
+
+def _fast_stochastic_runtime_parameters():
+    """Return validated live K/D periods and OB/OS thresholds."""
+    try:
+        k_period = int(LIVE_CONFIG.get("FAST_STOCH_K_PERIOD", 14))
+    except (TypeError, ValueError, OverflowError):
+        k_period = 14
+    try:
+        d_period = int(LIVE_CONFIG.get("FAST_STOCH_D_PERIOD", 3))
+    except (TypeError, ValueError, OverflowError):
+        d_period = 3
+    k_period = max(2, min(50, k_period))
+    d_period = max(1, min(20, d_period))
+
+    try:
+        oversold = float(LIVE_CONFIG.get("FAST_STOCH_OVERSOLD", 20.0))
+    except (TypeError, ValueError, OverflowError):
+        oversold = 20.0
+    try:
+        overbought = float(LIVE_CONFIG.get("FAST_STOCH_OVERBOUGHT", 80.0))
+    except (TypeError, ValueError, OverflowError):
+        overbought = 80.0
+    if (
+        not math.isfinite(oversold)
+        or not math.isfinite(overbought)
+        or not (0.0 <= oversold < overbought <= 100.0)
+    ):
+        oversold, overbought = 20.0, 80.0
+    return k_period, d_period, oversold, overbought
+
+
 def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
     """Load previous KRX ETF 1m bars once daily for early 10m K/D crossover readiness."""
     today = now_kst.strftime("%Y-%m-%d")
@@ -23064,10 +23164,12 @@ def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
         pd.concat([current_frame, pd.DataFrame(cached_rows)], ignore_index=True)
         if cached_rows else current_frame
     )
+    k_period, d_period, _, _ = _fast_stochastic_runtime_parameters()
+    required_bars = k_period + d_period
     cached_completed = build_completed_10m_bars(
         combined_cached, now=now_kst, market="KOR", width_minutes=10
     )
-    if len(cached_completed) >= 17:
+    if len(cached_completed) >= required_bars:
         return combined_cached
 
     last_attempt = _safe_float(
@@ -23122,7 +23224,7 @@ def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
                 completed = build_completed_10m_bars(
                     combined, now=now_kst, market="KOR", width_minutes=10
                 )
-                if len(completed) >= 17:
+                if len(completed) >= required_bars:
                     history_frame = pd.DataFrame(prior_rows)
                     FAST_STOCHASTIC_KOR_WARMUP_CACHE[cache_key] = history_frame
                     return combined
@@ -23176,6 +23278,7 @@ def _fast_stochastic_observe_ticker(
 ):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
+    k_period, d_period, oversold, overbought = _fast_stochastic_runtime_parameters()
     if mode not in ("KOR", "USA") or not ticker or not (run_stochastic or run_bos):
         return
 
@@ -23247,7 +23350,7 @@ def _fast_stochastic_observe_ticker(
         completed = build_completed_10m_bars(
             minute_frame, now=source_now, market=mode, width_minutes=10
         )
-        if mode == "KOR" and len(completed) < 17:
+        if mode == "KOR" and len(completed) < (k_period + d_period):
             minute_frame = _fetch_kor_fast_stochastic_warmup(
                 ticker, now_kst, minute_frame
             )
@@ -23285,8 +23388,8 @@ def _fast_stochastic_observe_ticker(
                     if history and str(history[-1].get("bar_key") or "") == latest_stoch_key:
                         if latest_stoch_key != str(state.get("last_bar_key") or ""):
                             result = calculate_fast_stochastic_10m(
-                                history, k_period=14, d_period=3,
-                                oversold=20.0, overbought=83.0,
+                                history, k_period=k_period, d_period=d_period,
+                                oversold=oversold, overbought=overbought,
                             )
                             result.update({
                                 "market": mode, "ticker": ticker,
@@ -23342,7 +23445,7 @@ def _fast_stochastic_observe_ticker(
             log_event_keepalive(
                 f"FAST_STOCH_NXT_GATE_{ticker}_{latest_stoch_key}",
                 f"⛔ [KOR STOCH BUY 보류] {ticker_label} "
-                f"| K(14)={k_value:.2f} D(3)={d_text} "
+                f"| K({k_period})={k_value:.2f} D({d_period})={d_text} "
                 f"| NXT/장전 방향 확인 불충분: {stochastic_context}",
                 interval_sec=60,
             )
@@ -23353,7 +23456,7 @@ def _fast_stochastic_observe_ticker(
     log_event_keepalive(
         f"FAST_STOCH_10M_{mode}_{ticker}_{latest_stoch_key}",
         f"📊 [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
-        f"| K(14)={k_value:.2f} | D(3)={d_text} "
+        f"| K({k_period})={k_value:.2f} | D({d_period})={d_text} "
         f"| 판정={'매수' if signal == 'BUY' else '대기'} "
         f"| 완료봉={latest_stoch_key} | {result.get('reason') or ''}",
         interval_sec=60,
@@ -23363,9 +23466,9 @@ def _fast_stochastic_observe_ticker(
 
     message = (
         f"🟢 [{market_label}] [STOCHASTIC 10분봉 매수 타이밍] {ticker_label}\n"
-        f"• Fast %K(14): {k_value:.2f}\n"
-        f"• Fast %D(3): {d_text}\n"
-        "• 조건: 완료봉에서 K가 D를 상향 돌파 + K≤20\n"
+        f"• Fast %K({k_period}): {k_value:.2f}\n"
+        f"• Fast %D({d_period}): {d_text}\n"
+        f"• 조건: 완료봉에서 K가 D를 상향 돌파 + K≤{oversold:g}\n"
         f"• 완료 10분봉: {latest_stoch_key}\n"
         f"• 장전/세션 확인: {stochastic_context or '확인 완료'}\n"
         f"• 판정: {result.get('reason') or ''}\n"
@@ -23467,7 +23570,8 @@ def fast_stochastic_monitor_thread():
     log_to_file(
         "📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 "
         "| KOR NXT 08:00~08:50 장전 방향 수집 "
-        "| BUY=완료 10분봉 Fast %K(14) K/D 상향 교차 + K≤20 "
+        f"| BUY=완료 10분봉 Fast %K({ _fast_stochastic_runtime_parameters()[0] }) "
+        f"K/D 상향 교차 + K≤{ _fast_stochastic_runtime_parameters()[2]:g} "
         "| SELL=완료 3분봉 Bearish BOS "
         "| KOR ETF 10분봉은 KRX J 데이터만 사용 "
         "| 관찰 전용, 실제 주문 연결 없음"
@@ -23848,7 +23952,9 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
 
     send_telegram_message(
         f"🟢 [STOCH 실제 매수 주문] [{mode}] {ticker}\n"
-        f"• 10분봉 K/D 상향 교차 + K≤20\n"
+        f"• 10분봉 K({int(stoch_result.get('k_period') or 14)})/"
+        f"D({int(stoch_result.get('d_period') or 3)}) 상향 교차 "
+        f"+ K≤{float(stoch_result.get('oversold') if stoch_result.get('oversold') is not None else 20.0):g}\n"
         f"• 주문수량: {qty:,}주 | 배정: {allocation_pct:.1f}%\n"
         f"• 기준가: {price:,.4f}\n"
         "• KIS 주문 전송 — 실제 체결은 계좌 잔고로 확인합니다."
@@ -33542,6 +33648,18 @@ def soxl_accumulation_watcher_thread():
 # 9.23.01: 완료봉 식별 유틸리티
 # ==============================================================================
 if __name__ == "__main__":
+    try:
+        sync_sheet_settings()
+        _startup_stoch_k, _startup_stoch_d, _startup_stoch_os, _startup_stoch_ob = _fast_stochastic_runtime_parameters()
+        log_to_file(
+            f"✅ [STARTUP SETTING] Stochastic K={_startup_stoch_k}, D={_startup_stoch_d}, "
+            f"과매도={_startup_stoch_os:g}, 과매수={_startup_stoch_ob:g}"
+        )
+    except Exception as _startup_setting_error:
+        log_to_file(
+            f"⚠️ [STARTUP SETTING] Google Sheet 동기화 실패 — 코드 기본값/기존값 유지: "
+            f"{type(_startup_setting_error).__name__}: {_startup_setting_error}"
+        )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
         "KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path."
