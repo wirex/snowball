@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.06
+# Version: 11.29.07
+# 11.29.07: Label legacy USA SOXX ORB entry events as observation-only while Fast Stochastic owns live entries.
 # 11.29.06: Persist BOS/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
 # 11.29.05: Fix escaped newline in live Stochastic order notification; no strategy change.
 # 11.29.04: Connect live orders to completed-10m Stochastic BUY and completed-3m Bearish BOS SELL; preserve AUTO/session/risk protections.
@@ -573,7 +574,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.06"
+VERSION = "11.29.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -24810,6 +24811,11 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         if _orb_signal_blocked_by_holdings
         else "SIGNAL_BLOCKED_RISK"
         if _orb_signal_blocked_by_risk
+        else "WAIT_STOCHASTIC"
+        if (
+            _orb_entry_action
+            and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True))
+        )
         else "ALLOW"
         if _orb_entry_action and _orb_direction in ("BULLISH", "BEARISH")
         else "WAIT"
@@ -24876,10 +24882,17 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                 )
             elif is_observation_mode():
                 _signal_note = "/auto OFF — 신호만 통지하며 실제 주문은 하지 않습니다."
+            elif bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
+                _signal_note = (
+                    "SOXX ORB는 방향/구조 관찰 전용입니다. "
+                    "실제 신규매수는 10분 Stochastic K/D 상향 교차 + K≤20에서만 시도합니다."
+                )
             else:
                 _signal_note = "/auto ON — 실제 주문 여부와 체결 결과는 별도 통지합니다."
             _signal_notice_action = (
-                "ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1" else "ADD SIGNAL"
+                "ORB WATCH"
+                if bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True))
+                else ("ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1" else "ADD SIGNAL")
             )
             _signal_notice_ticker = (
                 USA_LEV if _orb_direction == "BULLISH" else USA_INV
