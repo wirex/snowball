@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.04
+# Version: 11.28.05
+# 11.28.05: Start KOR monitoring pre-open; use KODEX200 indicative auction gap as confirmation while keeping orders regular-session-only.
 # 11.28.04: Separate KOR VWAP and USA SOXX ORB signal notifications from AUTO/order execution; preserve technical candidates through order-safety blocks.
 # 11.28.03: Remove the 53-bar USA SOXX ORB warmup gate; use EMA20 after 20 bars and EMA50 only as confirmation after 50 bars.
 # 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
@@ -565,7 +566,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.04"
+VERSION = "11.28.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6743,7 +6744,7 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
             return None
         last_poll = float(LIVE_CONFIG.get("_KOR_PREOPEN_GAP_LAST_POLL_TS", 0.0) or 0.0)
         request_epoch = time.time()
-        if request_epoch - last_poll < 7.0:
+        if request_epoch - last_poll < 15.0:
             return None
         LIVE_CONFIG["_KOR_PREOPEN_GAP_LAST_POLL_TS"] = request_epoch
         quote_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-price"
@@ -6822,6 +6823,60 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
         if expected_price <= 0:
             raise ValueError("Samsung expected opening price (output2.antc_cnpr) unavailable")
         gap_pct = ((expected_price / prior_close) - 1.0) * 100.0
+
+        # KODEX 200 indicative auction gap is a direct ETF proxy for the
+        # index's pre-open direction. Keep Samsung fields for legacy compatibility.
+        index_expected_price = None
+        index_prior_close = None
+        index_gap_pct = None
+        try:
+            index_params = {
+                "FID_COND_MRKT_DIV_CODE": "J",
+                "FID_INPUT_ISCD": "069500",
+            }
+            index_quote_res = kis_request(
+                "GET", quote_url,
+                headers=build_headers("FHKST01010100"),
+                params=index_params, timeout=5,
+            ).json()
+            if str(index_quote_res.get("rt_cd") or "") == "0":
+                index_quote_out = index_quote_res.get("output") or {}
+                index_prior_close = float(str(
+                    index_quote_out.get("stck_prdy_clpr")
+                    or index_quote_out.get("stck_sdpr")
+                    or index_quote_out.get("prdy_clpr")
+                    or "0"
+                ).replace(",", "").strip() or 0)
+
+            index_expected_res = kis_request(
+                "GET", expected_url,
+                headers=build_headers("FHKST01010200"),
+                params=index_params, timeout=5,
+            ).json()
+            if str(index_expected_res.get("rt_cd") or "") == "0":
+                index_expected_out = index_expected_res.get("output2") or {}
+                if isinstance(index_expected_out, list):
+                    index_expected_out = index_expected_out[0] if index_expected_out else {}
+                index_expected_price = float(str(
+                    index_expected_out.get("antc_cnpr") or "0"
+                ).replace(",", "").strip() or 0)
+
+            if (
+                index_expected_price and index_expected_price > 0
+                and index_prior_close and index_prior_close > 0
+            ):
+                index_gap_pct = (index_expected_price / index_prior_close - 1.0) * 100.0
+            else:
+                index_expected_price = None
+                index_prior_close = None
+        except Exception as index_exc:
+            log_event_keepalive(
+                "KOR_PREOPEN_KODEX200_GAP_UNAVAILABLE",
+                f"⚠️ [KOR PREOPEN GAP] KODEX200 예상체결가 미확인 "
+                f"| {type(index_exc).__name__}: {index_exc}",
+                interval_sec=300,
+            )
+
         snapshot = {
             "session_date": session_date,
             "captured_at_epoch": request_epoch,
@@ -6830,12 +6885,22 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
             "prior_close": prior_close,
             "prior_close_source": prior_close_source,
             "gap_pct": gap_pct,
+            "index_ticker": "069500",
+            "index_expected_price": index_expected_price,
+            "index_prior_close": index_prior_close,
+            "index_gap_pct": index_gap_pct,
         }
         LIVE_CONFIG["_KOR_PREOPEN_GAP_SNAPSHOT"] = snapshot
         log_to_file(
             f"📊 [KOR PREOPEN GAP] Samsung=005930 expected={expected_price:,.0f} "
-            f"prior_close={prior_close:,.0f} source={prior_close_source} gap={gap_pct:+.3f}% "
-            f"| sample={snapshot['captured_at_kst']} KST | AUTO={'ON' if not is_observation_mode() else 'OFF(관망)'}"
+            f"prior_close={prior_close:,.0f} source={prior_close_source} Samsung_gap={gap_pct:+.3f}% "
+            + (
+                f"| KODEX200=069500 expected={index_expected_price:,.2f} "
+                f"prior_close={index_prior_close:,.2f} gap={index_gap_pct:+.3f}% "
+                if index_gap_pct is not None else "| KODEX200 예상갭=미확인 "
+            )
+            + f"| sample={snapshot['captured_at_kst']} KST "
+            f"| AUTO={'ON' if not is_observation_mode() else 'OFF(관망)'}"
         )
         return snapshot
     except Exception as e:
@@ -21740,6 +21805,17 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             KOR_VWAP_STATE = state
         _kor_vwap_state_save(force=True)
 
+    # Reuse same-date pre-open context from AUTO dual worker or explicit KOR loop.
+    # It is context only; no synthetic regular-session minute candle is created.
+    preopen_context = LIVE_CONFIG.get("_KOR_PREOPEN_GAP_SNAPSHOT")
+    if (
+        isinstance(preopen_context, dict)
+        and str(preopen_context.get("session_date") or "") == session_date
+        and state.get("preopen_context") != preopen_context
+    ):
+        state["preopen_context"] = dict(preopen_context)
+        _kor_vwap_state_save(force=True)
+
     state = kor_vwap_update_minute_bars(state, df_lev, now)
     market = kor_vwap_market_snapshot(state, now)
 
@@ -22067,10 +22143,11 @@ def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_ent
 
 
 def kor_session_vwap_thread():
-    """Run KOR VWAP beside USA QUANT; retain exit-only monitoring for owned KOR positions."""
+    """Collect KOR pre-open context, then run the regular-session VWAP strategy."""
+    global KOR_VWAP_STATE
     log_to_file(
-        "🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 "
-        "| AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시"
+        "🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 "
+        "| 08:30 장전 컨텍스트 + 09:00~15:30 정규장 전략"
     )
     was_active = False
     was_entry_enabled = None
@@ -22079,11 +22156,15 @@ def kor_session_vwap_thread():
         try:
             now_kst = _as_kst_datetime()
             now_time = now_kst.time().replace(tzinfo=None)
+            in_kor_monitor_window = (
+                now_kst.weekday() < 5
+                and dtime(8, 30) <= now_time < dtime(15, 30)
+            )
             in_kor_regular = (
                 now_kst.weekday() < 5
                 and dtime(9, 0) <= now_time < dtime(15, 30)
             )
-            if not in_kor_regular or not IS_ENGINE_RUNNING:
+            if not in_kor_monitor_window or not IS_ENGINE_RUNNING:
                 LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
                 if was_active:
                     log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
@@ -22134,15 +22215,18 @@ def kor_session_vwap_thread():
             has_managed_kor_state = has_managed_position or has_managed_order
 
             kor_open, kor_reason = is_trading_day(mode="KOR")
-            allow_new_entries = should_run_kor_vwap_worker(
-                now_kst,
-                is_kor_trading_day=kor_open,
-                strategy_enabled=strategy_enabled,
-                dual_monitor_enabled=dual_enabled,
-                raw_mode=raw_mode,
-                manual_override=manual_override,
-                has_managed_position=False,
-                primary_market_mode=primary_mode,
+            allow_new_entries = bool(
+                in_kor_regular
+                and should_run_kor_vwap_worker(
+                    now_kst,
+                    is_kor_trading_day=kor_open,
+                    strategy_enabled=strategy_enabled,
+                    dual_monitor_enabled=dual_enabled,
+                    raw_mode=raw_mode,
+                    manual_override=manual_override,
+                    has_managed_position=False,
+                    primary_market_mode=primary_mode,
+                )
             )
             should_run = should_run_kor_vwap_worker(
                 now_kst,
@@ -22174,18 +22258,54 @@ def kor_session_vwap_thread():
 
             LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = True
             if not was_active or was_entry_enabled != allow_new_entries:
-                mode_label = "신규진입 + 보유관리" if allow_new_entries else "기존 KOR 보유분 청산감시 전용"
+                mode_label = (
+                    "장전 컨텍스트 분석 전용 — 실제 주문 불가"
+                    if not in_kor_regular
+                    else ("신규진입 + 보유관리" if allow_new_entries else "기존 KOR 보유분 청산감시 전용")
+                )
                 msg = (
-                    "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작\n"
+                    "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작/전환\n"
                     f"• 감시 모드: {mode_label}\n"
-                    f"• KST 세션: {now_kst:%Y-%m-%d 09:00~15:30}\n"
+                    f"• KST 분석 구간: {now_kst:%Y-%m-%d 08:30~15:30}\n"
+                    "• 실제 신규 주문: 09:00~15:30 정규장에만 허용\n"
                     "• USA QUANT는 별도 메인 엔진에서 감시합니다.\n"
-                    "• 실제 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
+                    "• 정규장 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
                 )
                 log_to_file(msg.replace("\n", " | "))
                 send_telegram_message(msg)
                 was_active = True
                 was_entry_enabled = allow_new_entries
+
+            if not in_kor_regular:
+                # KRX pre-open is context-only: never synthesize regular 1m/3m
+                # candles or compute VWAP/BOS before 09:00.
+                if now_kst.strftime("%H%M") == "0859":
+                    preopen_snapshot = _capture_kor_preopen_gap_snapshot(now_kst)
+                    if isinstance(preopen_snapshot, dict):
+                        preopen_date = now_kst.strftime("%Y-%m-%d")
+                        preopen_state = _kor_vwap_state_load()
+                        if preopen_state.get("session_date") != preopen_date:
+                            preopen_state = kor_vwap_reset_for_session(preopen_state, preopen_date)
+                            with KOR_VWAP_STATE_LOCK:
+                                KOR_VWAP_STATE = preopen_state
+                        preopen_state["preopen_context"] = dict(preopen_snapshot)
+                        _kor_vwap_state_save(force=True)
+                        log_event_keepalive(
+                            "KOR_VWAP_PREOPEN_CONTEXT_SAVED",
+                            f"📌 [KOR VWAP PREOPEN] KODEX200 예상갭="
+                            f"{preopen_snapshot.get('index_gap_pct') if preopen_snapshot.get('index_gap_pct') is not None else '미확인'}% "
+                            "| 정규장 완료 1분/3분봉 및 VWAP 확인의 보조자료로 저장",
+                            interval_sec=300,
+                        )
+                log_event_keepalive(
+                    "KOR_VWAP_PREOPEN_MONITOR",
+                    f"🕘 [KOR VWAP PREOPEN] 장전 컨텍스트 감시 "
+                    f"| KST={now_kst:%H:%M:%S} | 08:59 예상체결가 스냅샷 "
+                    "| 09:00 전 신규 주문·정규장 VWAP/BOS 계산 없음",
+                    interval_sec=60,
+                )
+                time.sleep(5.0)
+                continue
 
             df_lev = fetch_market_dataframe(KOR_LEV, mode="KOR")
             run_kor_session_vwap_strategy_serialized(
@@ -23414,6 +23534,35 @@ def data_thread():
             # 10.27.05: KOR 08:59 삼성전자 예상체결가를 AUTO 상태와 무관하게 저장해 09:00 방향 판단에 사용.
             if mode == "KOR":
                 _capture_kor_preopen_gap_snapshot()
+            # 11.28.05: Explicit KOR mode owns the main loop, so collect the
+            # same pre-open context here while the exchange is still closed.
+            if mode == "KOR" and not force_test_active:
+                _kor_preopen_now = _as_kst_datetime()
+                if (
+                    _kor_preopen_now.weekday() < 5
+                    and dtime(8, 30) <= _kor_preopen_now.time().replace(tzinfo=None) < dtime(9, 0)
+                    and _kor_preopen_now.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+                ):
+                    _kor_preopen_snapshot = _capture_kor_preopen_gap_snapshot(_kor_preopen_now)
+                    if isinstance(_kor_preopen_snapshot, dict):
+                        _kor_preopen_date = _kor_preopen_now.strftime("%Y-%m-%d")
+                        _kor_preopen_state = _kor_vwap_state_load()
+                        if _kor_preopen_state.get("session_date") != _kor_preopen_date:
+                            _kor_preopen_state = kor_vwap_reset_for_session(
+                                _kor_preopen_state, _kor_preopen_date
+                            )
+                            with KOR_VWAP_STATE_LOCK:
+                                KOR_VWAP_STATE = _kor_preopen_state
+                        _kor_preopen_state["preopen_context"] = dict(_kor_preopen_snapshot)
+                        _kor_vwap_state_save(force=True)
+                    log_event_keepalive(
+                        "KOR_MAIN_PREOPEN_MONITOR",
+                        f"🕘 [KOR PREOPEN] 장전 컨텍스트 수집 "
+                        f"| KST={_kor_preopen_now:%H:%M:%S} "
+                        "| 09:00 전 신규 주문 및 정규장 VWAP/BOS 계산 없음",
+                        interval_sec=60,
+                    )
+
             # 9.25.5: 시장 분석은 USA DAY/PREMARKET/REGULAR/AFTER에서 계속한다.
             # 실제 자동주문은 execute_decision()의 정규장 세션 게이트에서 별도로 차단한다.
             if not force_test_active and not check_market_time():
