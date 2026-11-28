@@ -2,14 +2,14 @@
 
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
-## Dual-market AUTO monitor — 11.26.14
+## Dual-market AUTO monitor — 11.28.06
 
 When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), SnowBall runs two independent market workers:
 
-- **KOR worker:** the dedicated KODEX 200 / KODEX Inverse opening-range + VWAP strategy runs on KOR business days from **KST 09:00–15:30**.
+- **KOR worker:** starts context-only monitoring from **KST 08:00** (previous KOSPI200 night-session close, 08:45 F-session futures quote, and 08:59 KODEX 200 indicative auction gap), then runs the dedicated KODEX 200 / KODEX Inverse completed-1m/3m opening-range + VWAP strategy from **KST 09:00–15:30**. Pre-open data is confirmation context only; no pre-open synthetic candles, VWAP/BOS calculations, or orders are created.
 - **USA main worker:** the existing USA QUANT engine runs whenever the USA session is `DAY`, `PREMARKET`, `REGULAR`, or `AFTER`.
 - **Overlap:** during KIS USA DAY trading, KST **10:00–15:30** (DST) or **10:00–15:30** (standard time; DAY ends at 18:00), both workers can run at the same time. KOR VWAP uses its own market-data request, persisted strategy state, and explicit KOR order routing; USA QUANT retains its USA direction/order context.
-- **KOR-only window:** KST 09:00–10:00, while USA is in GAP, the KOR worker continues and the USA main loop waits.
+- **KOR-only window:** KST 08:00–10:00, while USA is in GAP, the KOR worker collects pre-open futures context and then continues regular-session trading; the USA main loop waits.
 - **Manual override:** `/mode kor` hands KOR VWAP ownership back to the main KOR loop. `/mode usa` or `/mode none` stops new KOR entries but keeps the independent KOR worker in exit-only mode while a KOR VWAP-owned position or pending order exists; it will not leave a managed KOR position unmonitored.
 - **Orders:** this does not turn on live trading. The server still starts in observation mode; `/auto on` is required for live automatic orders, and the existing order, balance, risk, and pending-fill protections remain active.
 - **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the main-KOR path from advancing the same persisted KOR state concurrently. Complete `execute_order` transactions are serialized, each worker reads its own thread-local order result, and order-status messages use the actual market/ticker rather than inheriting the other market's global direction.

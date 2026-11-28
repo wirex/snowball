@@ -32,7 +32,9 @@ class DualMarketAutoRoutingTests(unittest.TestCase):
 
     def test_kor_worker_uses_kor_regular_session_boundaries(self):
         cases = (
-            (datetime(2026, 11, 26, 8, 59, tzinfo=KST), False),
+            (datetime(2026, 11, 26, 7, 59, tzinfo=KST), False),
+            (datetime(2026, 11, 26, 8, 0, tzinfo=KST), True),
+            (datetime(2026, 11, 26, 8, 59, tzinfo=KST), True),
             (datetime(2026, 11, 26, 9, 0, tzinfo=KST), True),
             (datetime(2026, 11, 26, 15, 29, tzinfo=KST), True),
             (datetime(2026, 11, 26, 15, 30, tzinfo=KST), False),

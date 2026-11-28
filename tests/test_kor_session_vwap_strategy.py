@@ -94,6 +94,49 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(state["three_minute_bos_latched_direction"], "NEUTRAL")
         self.assertEqual(state["three_minute_bos_latched_bar_key"], "")
 
+
+    def test_preopen_k200f_context_is_exposed_as_confirmation_only(self):
+        state = default_state(TRADE_DATE)
+        state["preopen_context"] = {
+            "session_date": TRADE_DATE,
+            "index_gap_pct": 0.10,
+            "futures_pct": -0.42,
+            "futures_overnight_pct": -0.31,
+            "futures_preopen_change_5m_pct": -0.03,
+            "futures_preopen_change_10m_pct": -0.04,
+        }
+        snapshot = market_snapshot(state, datetime(2026, 11, 26, 10, 0, tzinfo=KST))
+        self.assertEqual(snapshot["preopen_futures_direction"], "BEARISH")
+        self.assertTrue(snapshot["preopen_countertrend_long_block"])
+        self.assertFalse(snapshot["preopen_countertrend_inverse_block"])
+
+        # Prefer a material 10m move when the latest 5m move is too small.
+        state["preopen_context"] = {
+            "session_date": TRADE_DATE,
+            "index_gap_pct": 0.05,
+            "futures_pct": 0.04,
+            "futures_overnight_pct": 0.03,
+            "futures_preopen_change_5m_pct": -0.02,
+            "futures_preopen_change_10m_pct": -0.24,
+        }
+        snapshot = market_snapshot(state, datetime(2026, 11, 26, 10, 0, tzinfo=KST))
+        self.assertEqual(snapshot["preopen_futures_source"], "10M_MOMENTUM")
+        self.assertEqual(snapshot["preopen_futures_direction"], "BEARISH")
+        self.assertTrue(snapshot["preopen_countertrend_long_block"])
+
+        state["preopen_context"] = {
+            "session_date": TRADE_DATE,
+            "index_gap_pct": -0.10,
+            "futures_pct": 0.48,
+            "futures_overnight_pct": 0.36,
+            "futures_preopen_change_5m_pct": 0.02,
+            "futures_preopen_change_10m_pct": 0.03,
+        }
+        snapshot = market_snapshot(state, datetime(2026, 11, 26, 10, 0, tzinfo=KST))
+        self.assertEqual(snapshot["preopen_futures_direction"], "BULLISH")
+        self.assertTrue(snapshot["preopen_countertrend_inverse_block"])
+        self.assertFalse(snapshot["preopen_countertrend_long_block"])
+
     def test_completed_minute_bars_and_opening_range(self):
         now = datetime(2026, 11, 26, 10, 30, tzinfo=KST)
         state = update_minute_bars(default_state(TRADE_DATE), make_morning_rows(), now)
@@ -218,6 +261,24 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertIn("3분봉 신규 Bullish BOS", signal["reason"])
         self.assertIn("3분봉 HH/HL", signal["reason"])
 
+        # A bearish KODEX200/K200F pre-open context blocks a countertrend
+        # morning long until the first-10m opening high is reclaimed.
+        blocked_preopen = dict(
+            market,
+            preopen_countertrend_long_block=True,
+            opening_range_high=106.1,
+        )
+        self.assertIsNone(
+            evaluate_morning_entry(state, blocked_preopen, flow, now, 1.2)
+        )
+        reclaimed_preopen = dict(
+            blocked_preopen,
+            opening_range_high=105.9,
+        )
+        self.assertIsNotNone(
+            evaluate_morning_entry(state, reclaimed_preopen, flow, now, 1.2)
+        )
+
         # Once the prior position is closed, a distinct later 3m BOS may
         # start another morning cycle even when the legacy one-shot flag is set.
         repeat_state = default_state(TRADE_DATE)
@@ -288,6 +349,36 @@ class KorSessionVwapStrategyTests(unittest.TestCase):
         self.assertEqual(
             state["afternoon_signal_consumed_key"], signal["bar_key"]
         )
+
+        # A bullish KODEX200/K200F pre-open context blocks a countertrend
+        # inverse entry until the first-10m opening low is broken.
+        last_three_close = bearish_snapshot["last_three_minute_bar"]["close"]
+        blocked_inverse_state = update_minute_bars(
+            default_state(TRADE_DATE), make_afternoon_rows(), now
+        )
+        blocked_inverse_market = dict(
+            bearish_snapshot,
+            preopen_countertrend_inverse_block=True,
+            opening_range_low=last_three_close - 0.1,
+        )
+        self.assertIsNone(
+            evaluate_afternoon_entry(
+                blocked_inverse_state, blocked_inverse_market, now, 1.1
+            )
+        )
+        allowed_inverse_state = update_minute_bars(
+            default_state(TRADE_DATE), make_afternoon_rows(), now
+        )
+        allowed_inverse_market = dict(
+            bearish_snapshot,
+            preopen_countertrend_inverse_block=True,
+            opening_range_low=last_three_close + 0.1,
+        )
+        allowed_inverse = evaluate_afternoon_entry(
+            allowed_inverse_state, allowed_inverse_market, now, 1.1
+        )
+        self.assertIsNotNone(allowed_inverse)
+
         # The exact same breakdown/retest/failure sequence cannot re-fire.
         self.assertIsNone(
             evaluate_afternoon_entry(state, snapshot, now, 1.1)
