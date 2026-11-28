@@ -94,10 +94,44 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("주구조=", update_status)
         self.assertIn("매매판정=", update_status)
 
+    def test_kor_entry_and_exit_signals_are_sent_before_auto_or_order_gates(self):
+        entry = self.functions["_kor_vwap_submit_entry"]
+        self.assertIn("[KOR 매매 신호 발생]", entry)
+        self.assertIn("# Signal lifecycle is independent from /auto.", entry)
+        self.assertLess(
+            entry.index("# Signal lifecycle is independent from /auto."),
+            entry.index("if is_observation_mode():"),
+        )
+        self.assertLess(
+            entry.index("if is_observation_mode():"),
+            entry.index("if BUY_DISABLED or TRADING_SHUTDOWN_TODAY:"),
+        )
+        self.assertIn("last_entry_block_notice_key", entry)
+        self.assertIn("[KOR 실제 매수 체결 확인]", entry)
+
+        exit_fn = self.functions["_kor_vwap_submit_exit"]
+        self.assertIn("[KOR VWAP 청산 신호 발생]", exit_fn)
+        self.assertLess(
+            exit_fn.index("[KOR VWAP 청산 신호 발생]"),
+            exit_fn.index("if is_observation_mode():"),
+        )
+        self.assertIn("[KOR 실제 매도 체결 확인]", exit_fn)
+
+    def test_usa_orb_candidate_is_preserved_when_order_permissions_block(self):
+        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
+        self.assertIn('result.get("signal_action")', orb)
+        self.assertIn('result.get("signal_event_key")', orb)
+        self.assertIn("entry_block_reason", orb)
+        self.assertIn("_usa_orb_unmanaged_holdings_unavailable", orb)
+        self.assertIn("_usa_orb_managed_holdings_unavailable", orb)
+        self.assertIn("_signal_result", orb)
+        self.assertIn("Execution is a separate event.", orb)
+
     def test_unmanaged_usa_holdings_do_not_suppress_orb_entry_signal_alerts(self):
         orb = self.functions["_run_usa_soxx_opening_range_strategy"]
         self.assertIn("_orb_signal_blocked_by_holdings", orb)
-        self.assertIn('result, "ENTRY SIGNAL — ORDER BLOCKED"', orb)
+        self.assertIn('"ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1"', orb)
+        self.assertIn("_signal_result", orb)
         self.assertIn("기존 미등록 보유", orb)
         self.assertIn("자동 인수하거나 매도하지 않습니다", orb)
         self.assertIn("Continue through WAIT/WATCH", orb)
