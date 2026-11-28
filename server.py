@@ -568,7 +568,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.10"
+VERSION = "11.28.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -30633,12 +30633,12 @@ def _soxl_split_write_worker(worksheet, doc, existing_values, headers, record):
 
     # Preserve existing/custom field labels in A and add any new metrics at the bottom.
     existing_values = list(worksheet.get_all_values() or [])
-    field_names = [
-        str(row[0]).strip().upper()
+    # Keep the exact A-column row positions, including user-inserted blank rows.
+    field_rows = [
+        str(row[0] or "").strip().upper() if row else ""
         for row in existing_values[1:]
-        if row and str(row[0] or "").strip()
     ]
-    seen_fields = set(field_names)
+    seen_fields = {field for field in field_rows if field}
     desired_fields = [
         str(name or "").strip().upper()
         for name in headers
@@ -30656,7 +30656,7 @@ def _soxl_split_write_worker(worksheet, doc, existing_values, headers, record):
             missing_fields.append(field)
 
     if missing_fields:
-        start_row = len(existing_values) + 1
+        start_row = len(field_rows) + 2
         current_rows = int(getattr(worksheet, "row_count", 0) or 0)
         required_rows = start_row + len(missing_fields) - 1
         if current_rows < required_rows:
@@ -30666,7 +30666,7 @@ def _soxl_split_write_worker(worksheet, doc, existing_values, headers, record):
             [[field] for field in missing_fields],
             f"A{start_row}",
         )
-        field_names.extend(missing_fields)
+        field_rows.extend(missing_fields)
 
     # insert_cols accepts one list per column; this creates a new B column.
     values_by_field = {
@@ -30675,9 +30675,11 @@ def _soxl_split_write_worker(worksheet, doc, existing_values, headers, record):
         if str(key or "").strip().upper() != "TIMESTAMP_KST"
     }
     new_column = [now_value] + [
-        "" if values_by_field.get(field) is None
-        else values_by_field.get(field, "")
-        for field in field_names
+        (
+            "" if not field or values_by_field.get(field) is None
+            else values_by_field.get(field, "")
+        )
+        for field in field_rows
     ]
     worksheet.insert_cols(
         [new_column], col=2, value_input_option="RAW"
