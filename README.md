@@ -369,9 +369,17 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - Existing unregistered SOXL/SOXS holdings do not stop SOXX analysis or suppress a valid entry-signal alert. Such a signal is reported as **ENTRY SIGNAL — ORDER BLOCKED**; ORB does not adopt, add to or sell the unregistered holding.
 - KOR and USA direction decisions are stored separately in `_DIRECTION_DECISION_BY_MODE`. Trading-status logs show the market's structural direction, entry permission and target separately rather than borrowing a stale global direction.
 
+## Signal notifications separated from execution — 11.28.04
+
+- KOR VWAP sends each completed 3-minute entry signal once, regardless of `/auto`; order checks, order acceptance, and verified fills are reported separately.
+- KOR VWAP exit conditions are notified before the AUTO/order path. Actual sell attempts, pending orders, failures, and verified exits have distinct messages.
+- USA SOXX ORB preserves a completed `ENTRY_1`/`ADD_2` candidate separately from its order action. Daily-stop cooldown and event-blackout gates can block an order without erasing the technical signal.
+- A failed KIS holdings snapshot no longer prevents USA SOXX ORB from calculating and publishing a signal. New orders remain blocked until holdings can be verified.
+- Existing session restrictions, AUTO control, manual-position protections, balance checks, event blackouts, and stop controls remain in force.
+
 ## Current version
 
-11.28.03 — verified in server.py as VERSION = "11.28.03".
+11.28.04 — verified in server.py as VERSION = "11.28.04".
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
