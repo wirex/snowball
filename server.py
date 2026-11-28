@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.04
+# Version: 11.29.05
+# 11.29.05: Fix escaped newline in live Stochastic order notification; no strategy change.
 # 11.29.04: Connect live orders to completed-10m Stochastic BUY and completed-3m Bearish BOS SELL; preserve AUTO/session/risk protections.
 # 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
 # 11.28.12: Add final SPLIT DECISION; require complete daily-stage confirmation plus a completed regular-session 5m retest/reclaim above VWAP. Display-only, no order placement.
@@ -571,7 +572,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.04"
+VERSION = "11.29.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -23366,7 +23367,8 @@ def _fast_stochastic_observe_ticker(
         f"• 완료 10분봉: {latest_stoch_key}\n"
         f"• 장전/세션 확인: {stochastic_context or '확인 완료'}\n"
         f"• 판정: {result.get('reason') or ''}\n"
-        f"• 주문 정책: {'/auto OFF — 신호만 기록' if is_observation_mode() else '/auto ON — 정규장/잔고/리스크 조건 통과 시 실제 주문 시도'}"\n    )
+        f"• 주문 정책: {'/auto OFF — 신호만 기록' if is_observation_mode() else '/auto ON — 정규장/잔고/리스크 조건 통과 시 실제 주문 시도'}"
+    )
     log_to_sheet_col(COL_DECI, message, dedup_sec=60)
     send_telegram_message(message, apply_direction_light=False)
     _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
