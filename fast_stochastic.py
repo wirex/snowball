@@ -184,7 +184,7 @@ def calculate_fast_stochastic_10m(
     try:
         k_length = max(2, min(50, int(k_period)))
     except (TypeError, ValueError, OverflowError):
-        k_length = 5
+        k_length = 14
     try:
         d_length = max(1, min(20, int(d_period)))
     except (TypeError, ValueError, OverflowError):
