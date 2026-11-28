@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.07
+# Version: 11.29.01
+# 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
 # 11.28.12: Add final SPLIT DECISION; require complete daily-stage confirmation plus a completed regular-session 5m retest/reclaim above VWAP. Display-only, no order placement.
 # 11.28.07: Publish KOR pre-open direction from multi-horizon K200F + KODEX200 auction context; regular 3m structure/BOS supersedes it, orders remain regular-only.
 # 11.28.06: Restore KOSPI200 night-futures contract discovery and 08:00/08:45 pre-open context.
@@ -569,7 +570,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.12"
+VERSION = "11.29.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -725,6 +726,7 @@ from kor_session_vwap_strategy import (
     build_1130_position_review_message as kor_vwap_build_1130_review_message,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
+from fast_stochastic import build_completed_10m_bars, calculate_fast_stochastic_10m
 from usa_soxx_opening_range_strategy import (
     BUILTIN_EVENT_BLACKOUTS as USA_SOXX_ORB_BUILTIN_EVENT_BLACKOUTS,
     default_state as usa_soxx_orb_default_state,
@@ -22910,6 +22912,279 @@ def kor_session_vwap_thread():
 
 
 
+# ==============================================================================
+# 11.29.01: Independent completed-10m Fast Stochastic (14,3) observer.
+# Signals are advisory only; existing KOR/USA order engines remain authoritative.
+# KOR: KODEX 200 / KODEX Inverse. USA: SOXL / SOXS, including active extended sessions.
+# ==============================================================================
+FAST_STOCHASTIC_RUNTIME = {}
+FAST_STOCHASTIC_RUNTIME_LOCK = threading.RLock()
+FAST_STOCHASTIC_LAST_POLL = {"KOR": "", "USA": ""}
+
+
+def _fast_stochastic_observe_ticker(mode, ticker, now_kst):
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    if mode not in ("KOR", "USA") or not ticker:
+        return
+
+    if mode == "KOR":
+        minute_frame = fetch_market_dataframe(ticker, mode="KOR")
+        source_now = now_kst
+    else:
+        minute_frame = fetch_usa_kis_minute_dataframe(ticker, force_refresh=True)
+        source_now = now_kst.astimezone(ZoneInfo("America/New_York"))
+
+    if not isinstance(minute_frame, pd.DataFrame) or minute_frame.empty:
+        log_event_keepalive(
+            f"FAST_STOCH_10M_DATA_{mode}_{ticker}",
+            f"⏳ [FAST STOCHASTIC 10M] {mode} {ticker} 1분봉 데이터 대기",
+            interval_sec=300,
+        )
+        return
+
+    completed = build_completed_10m_bars(
+        minute_frame,
+        now=source_now,
+        market=mode,
+        width_minutes=10,
+    )
+    if completed is None or completed.empty:
+        log_event_keepalive(
+            f"FAST_STOCH_10M_WARMUP_{mode}_{ticker}",
+            f"⏳ [FAST STOCHASTIC 10M] {mode} {ticker} 완성된 10분봉 대기 "
+            "| 1분봉 10개 연속 확인 및 진행 중인 봉 제외",
+            interval_sec=300,
+        )
+        return
+
+    fresh_rows = completed.to_dict("records")
+    latest = fresh_rows[-1]
+    latest_bar_key = str(latest.get("bar_key") or "").strip()
+    if not latest_bar_key:
+        return
+
+    period_key = str(
+        latest.get("session_date")
+        or latest_bar_key[:8]
+    ).strip()
+    if not period_key:
+        return
+
+    market_label = {
+        "KOR": "국장",
+        "USA": "미장",
+    }.get(mode, mode)
+    ticker_label = {
+        "069500": "KODEX 200",
+        "114800": "KODEX 인버스",
+        "SOXL": "SOXL",
+        "SOXS": "SOXS",
+    }.get(ticker, ticker)
+
+    with FAST_STOCHASTIC_RUNTIME_LOCK:
+        key = f"{mode}:{ticker}"
+        state = FAST_STOCHASTIC_RUNTIME.get(key)
+        if not isinstance(state, dict) or str(state.get("period_key") or "") != period_key:
+            state = {
+                "period_key": period_key,
+                "bars": [],
+                "last_bar_key": "",
+                "last_signal": "WAIT",
+            }
+
+        merged = {}
+        for row in list(state.get("bars") or []) + fresh_rows:
+            if not isinstance(row, dict):
+                continue
+            row_key = str(row.get("bar_key") or "").strip()
+            row_period = str(row.get("session_date") or period_key).strip()
+            if row_key and row_period == period_key:
+                merged[row_key] = dict(row)
+
+        history = [merged[row_key] for row_key in sorted(merged)]
+        history = history[-80:]
+        if not history or str(history[-1].get("bar_key") or "") != latest_bar_key:
+            # The feed may return old rows only. Do not replay a previous signal.
+            FAST_STOCHASTIC_RUNTIME[key] = {
+                **state,
+                "bars": history,
+            }
+            return
+
+        if latest_bar_key == str(state.get("last_bar_key") or ""):
+            FAST_STOCHASTIC_RUNTIME[key] = {**state, "bars": history}
+            return
+
+        result = calculate_fast_stochastic_10m(
+            history,
+            k_period=14,
+            d_period=3,
+            oversold=20.0,
+            overbought=80.0,
+        )
+        result.update({
+            "market": mode,
+            "market_label": market_label,
+            "ticker": ticker,
+            "ticker_label": ticker_label,
+            "period_key": period_key,
+            "timeframe_minutes": 10,
+            "source": "KIS_1M_COMPLETED_10M",
+        })
+
+        previous_signal = str(state.get("last_signal") or "WAIT").upper().strip()
+        signal = str(result.get("signal") or "DATA_WAIT").upper().strip()
+        send_signal = bool(
+            result.get("ready")
+            and signal in ("BUY", "SELL")
+            and signal != previous_signal
+        )
+        next_signal = signal if signal in ("BUY", "SELL") else "WAIT"
+
+        state = {
+            "period_key": period_key,
+            "bars": history,
+            "last_bar_key": latest_bar_key,
+            "last_signal": next_signal,
+            "latest": dict(result),
+        }
+        FAST_STOCHASTIC_RUNTIME[key] = state
+
+    if not result.get("ready"):
+        log_event_keepalive(
+            f"FAST_STOCH_10M_WARMUP_{mode}_{ticker}",
+            f"⏳ [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
+            f"| 완료 10분봉={result.get('completed_bars', 0)}/"
+            f"{result.get('required_bars', 16)} "
+            "| Fast Stochastic (14,3) 초기 데이터 확보 중",
+            interval_sec=300,
+        )
+        return
+
+    k_value = float(result.get("fast_k") or 0.0)
+    d_value = result.get("fast_d")
+    d_text = f"{float(d_value):.2f}" if d_value is not None else "N/A"
+    signal_text = {
+        "BUY": "매수",
+        "SELL": "매도",
+        "WAIT": "대기",
+    }.get(signal, signal)
+    log_event_keepalive(
+        f"FAST_STOCH_10M_{mode}_{ticker}_{latest_bar_key}",
+        f"📊 [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
+        f"| K(14)={k_value:.2f} | D(3)={d_text} "
+        f"| 판정={signal_text} | 완료봉={latest_bar_key} "
+        f"| {result.get('reason') or ''}",
+        interval_sec=60,
+    )
+
+    if not send_signal:
+        return
+
+    emoji = "🟢" if signal == "BUY" else "🔴"
+    action = "매수 신호" if signal == "BUY" else "매도 신호"
+    threshold = "K(14) ≤ 20" if signal == "BUY" else "K(14) ≥ 80"
+    message = (
+        f"{emoji} [{market_label}] [FAST STOCHASTIC 10분봉] "
+        f"{ticker_label} {action}\n"
+        f"• Fast %K(14): {k_value:.2f}\n"
+        f"• Fast %D(3): {d_text}\n"
+        f"• 조건: {threshold}\n"
+        f"• 완료 10분봉: {latest_bar_key}\n"
+        f"• 판정: {result.get('reason') or ''}\n"
+        "• 지표 관찰 신호입니다. 기존 매매 엔진과 실제 주문은 별도입니다."
+    )
+    log_to_sheet_col(COL_DECI, message, dedup_sec=60)
+    send_telegram_message(message, apply_direction_light=False)
+
+
+def _fast_stochastic_poll_market(mode, now_kst):
+    mode = str(mode or "").upper().strip()
+    if mode == "KOR":
+        local_now = now_kst
+        if (
+            local_now.weekday() >= 5
+            or not (dtime(9, 10) <= local_now.time().replace(tzinfo=None) <= dtime(15, 30))
+            or int(local_now.minute) % 10 != 0
+        ):
+            return
+        poll_key = local_now.strftime("%Y%m%d%H%M")
+    elif mode == "USA":
+        session = get_usa_session(now_kst)
+        if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+            return
+        local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
+        if int(local_now.minute) % 10 != 0:
+            return
+        poll_key = f"{session}:{local_now.strftime('%Y%m%d%H%M')}"
+    else:
+        return
+
+    with FAST_STOCHASTIC_RUNTIME_LOCK:
+        if FAST_STOCHASTIC_LAST_POLL.get(mode) == poll_key:
+            return
+        FAST_STOCHASTIC_LAST_POLL[mode] = poll_key
+
+    try:
+        market_open, market_reason = is_trading_day(mode=mode)
+        if not market_open:
+            log_event_keepalive(
+                f"FAST_STOCH_10M_CLOSED_{mode}",
+                f"⏸️ [FAST STOCHASTIC 10M] {mode} 휴장 — {market_reason}",
+                interval_sec=1800,
+            )
+            return
+    except Exception as exc:
+        log_event_keepalive(
+            f"FAST_STOCH_10M_CALENDAR_{mode}",
+            f"⚠️ [FAST STOCHASTIC 10M] {mode} 거래일 확인 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=600,
+        )
+        return
+
+    tickers = (
+        (KOR_LEV, KOR_INV)
+        if mode == "KOR"
+        else (USA_LEV, USA_INV)
+    )
+    for ticker in tickers:
+        try:
+            _fast_stochastic_observe_ticker(mode, ticker, now_kst)
+        except Exception as exc:
+            log_event_keepalive(
+                f"FAST_STOCH_10M_ERROR_{mode}_{ticker}",
+                f"⚠️ [FAST STOCHASTIC 10M] {mode} {ticker} 계산 오류 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=300,
+            )
+
+
+def fast_stochastic_monitor_thread():
+    """Monitor both markets independently using completed 10-minute bars."""
+    log_to_file(
+        "📊 [FAST STOCHASTIC] 독립 양시장 감시 시작 "
+        "| KOR=069500/114800 | USA=SOXL/SOXS "
+        "| 10분봉 Fast %K(14), %D(3) | K≤20 BUY / K≥80 SELL "
+        "| 완료봉 기준 | 관찰 전용, 자동주문 없음"
+    )
+    while True:
+        try:
+            if IS_ENGINE_RUNNING:
+                now_kst = _as_kst_datetime()
+                _fast_stochastic_poll_market("KOR", now_kst)
+                _fast_stochastic_poll_market("USA", now_kst)
+        except Exception as exc:
+            log_event_keepalive(
+                "FAST_STOCH_10M_THREAD_ERROR",
+                f"⚠️ [FAST STOCHASTIC] 감시 스레드 오류 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=300,
+            )
+        time.sleep(2.0)
+
+
 def _usa_soxx_orb_default_state():
     state = usa_soxx_orb_default_state()
     state.update({"pending_order": None, "pending_action": ""})
@@ -32344,6 +32619,7 @@ if __name__ == "__main__":
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
+    t_fast_stoch = threading.Thread(target=fast_stochastic_monitor_thread, name="FastStochasticMonitor", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_vwap.start()
@@ -32351,6 +32627,7 @@ if __name__ == "__main__":
     t_stop.start()
     t_tele.start()
     t_soxl_dca.start()
+    t_fast_stoch.start()
     t_manual_guard.start()
     t_range_guard.start()
 
