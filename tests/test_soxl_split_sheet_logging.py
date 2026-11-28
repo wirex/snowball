@@ -314,13 +314,18 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
     def test_user_defined_field_rows_are_preserved(self):
         ws = FakeWorksheet(
             headers=["항목", "old"],
-            rows=[["TICKER", "SOXL"], ["사용자 메모", "보존"]],
+            rows=[
+                ["TICKER", "SOXL"],
+                ["", "빈 행 데이터"],
+                ["사용자 메모", "보존"],
+            ],
         )
         result, _doc, _logs = self._run_worker(
             ws, {"TIMESTAMP_KST": "new", "TICKER": "SOXS"}
         )
         self.assertTrue(result)
-        self.assertEqual(ws.rows[1][:3], ["사용자 메모", "보존", ""])
+        self.assertEqual(ws.rows[1][:3], ["", "", "빈 행 데이터"])
+        self.assertEqual(ws.rows[2][:3], ["사용자 메모", "", "보존"])
 
     def test_missing_user_created_split_sheet_is_not_silently_created(self):
         class MissingDoc:
@@ -376,7 +381,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.28.10"')
+        self.assertEqual(version_line, 'VERSION = "11.28.11"')
 
 
 if __name__ == "__main__":
