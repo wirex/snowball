@@ -21284,28 +21284,53 @@ def _kor_vwap_submit_entry(state, entry):
     ticker = str(entry.get("ticker") or "")
     ticker_label = _kor_vwap_ticker_label(ticker)
     phase = str(entry.get("phase") or "")
-    now_text = _as_kst_datetime().strftime("%H:%M:%S")
+    now_kst = _as_kst_datetime()
+    now_text = now_kst.strftime("%H:%M:%S")
     notify_key = (
         "morning_signal_last_notified_key"
         if phase == "MORNING_LONG" else "afternoon_signal_last_notified_key"
     )
-    signal_key = str(entry.get("bar_key") or "")
+    signal_key = str(entry.get("bar_key") or "").strip() or (
+        f"{now_kst:%Y%m%d}:{phase}"
+    )
+
+    def _notify_entry_block(reason):
+        reason_text = str(reason or "주문 안전조건 미충족").strip()
+        block_key = f"{phase}:{signal_key}:{reason_text}"
+        if str(state.get("last_entry_block_notice_key") or "") == block_key:
+            return
+        _kor_vwap_send(
+            f"🛡️ [KOR 주문 차단] <b>{ticker_label}</b> {phase}\n"
+            f"• 신호 봉: {signal_key}\n"
+            f"• 차단 사유: {reason_text}\n"
+            "• 기술적 매매 신호는 발생했으며, 실제 주문은 실행하지 않았습니다."
+        )
+        state["last_entry_block_notice_key"] = block_key
+        _kor_vwap_state_save(force=True)
+
+    # Signal lifecycle is independent from /auto. Notify once per completed
+    # 3-minute signal candle before any order, balance, or risk checks.
+    if signal_key and str(state.get(notify_key) or "") != signal_key:
+        auto_text = (
+            "/auto ON — 주문 안전조건 확인 후 실행 결과 별도 통지"
+            if not is_observation_mode()
+            else "/auto OFF — 신호만 통지, 실제 주문 없음"
+        )
+        _kor_vwap_send(
+            f"🎯 [KOR 매매 신호 발생] <b>{ticker_label}</b> {phase}\n"
+            f"• 시각: {now_text} KST\n"
+            f"• 신호 봉: {signal_key}\n"
+            f"• 근거: {entry.get('reason')}\n"
+            f"• 주문 상태: {auto_text}"
+        )
+        state[notify_key] = signal_key
+        _kor_vwap_state_save(force=True)
 
     if is_observation_mode():
-        # Notify once per distinct completed 3m signal candle, not once per day.
-        if signal_key and str(state.get(notify_key) or "") != signal_key:
-            _kor_vwap_send(
-                f"📌 [KOR VWAP 반복 매수 신호] <b>{ticker_label}</b> {phase}\n"
-                f"• 시각: {now_text} KST\n"
-                f"• 신호 봉: {signal_key}\n"
-                f"• 근거: {entry.get('reason')}\n"
-                "• 상태: /auto OFF — 실제 주문은 전송하지 않습니다."
-            )
-            state[notify_key] = signal_key
-            _kor_vwap_state_save(force=True)
         return False
 
     if BUY_DISABLED or TRADING_SHUTDOWN_TODAY:
+        _notify_entry_block("전역 BUY_DISABLED 또는 당일 거래 셧다운")
         log_event_keepalive(
             "KOR_VWAP_ENTRY_BLOCKED_BY_RISK",
             "🛡️ [KOR VWAP] 위험관리 차단 상태 — 신규 진입 보류",
@@ -21313,18 +21338,26 @@ def _kor_vwap_submit_entry(state, entry):
         )
         return False
     if state.get("pending_entry"):
+        _notify_entry_block("기존 매수 주문 체결 확인 대기 — 중복 주문 금지")
         return False
 
     last_attempt = float(state.get("entry_last_attempt_ts", 0.0) or 0.0)
     if time.time() - last_attempt < 45.0:
+        log_event_keepalive(
+            "KOR_VWAP_ENTRY_RETRY_COOLDOWN",
+            f"⏳ [KOR VWAP] {ticker_label} 직전 주문 시도 후 45초 재시도 대기",
+            interval_sec=45,
+        )
         return False
     state["entry_last_attempt_ts"] = time.time()
 
     holdings = _kor_vwap_holdings(force=True)
     if holdings is None:
+        _notify_entry_block("KIS 계좌 잔고 조회 실패")
         return False
     protected = {str(item).upper().strip() for item in MANUAL_PROTECTED_TICKERS}
     if KOR_LEV in protected or KOR_INV in protected:
+        _notify_entry_block("KODEX 종목이 수동 보호(/b) 상태")
         log_event_keepalive(
             "KOR_VWAP_MANUAL_POSITION_BLOCK",
             "🔐 [KOR VWAP] KODEX 종목이 수동 보호 상태 — 자동 신규 진입 차단",
@@ -21336,6 +21369,7 @@ def _kor_vwap_submit_entry(state, entry):
         _kor_vwap_holding_qty(holdings, KOR_LEV) > 0
         or _kor_vwap_holding_qty(holdings, KOR_INV) > 0
     ):
+        _notify_entry_block("기존/미추적 KODEX 보유분 존재 — 전략 포지션으로 자동 인수하지 않음")
         log_event_keepalive(
             "KOR_VWAP_UNTRACKED_POSITION_BLOCK",
             "🔐 [KOR VWAP] 기존/미추적 KODEX 보유분 발견 — 자동 진입 차단",
@@ -21345,6 +21379,7 @@ def _kor_vwap_submit_entry(state, entry):
 
     price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
     if price <= 0:
+        _notify_entry_block("매수 종목 현재가 조회 실패")
         log_event_keepalive(
             "KOR_VWAP_ENTRY_PRICE_MISSING",
             f"⚠️ [KOR VWAP] {ticker} 현재가 조회 실패 — 진입 보류",
@@ -21360,6 +21395,9 @@ def _kor_vwap_submit_entry(state, entry):
     )
     qty = int(max_qty * allocation_pct / 100.0)
     if qty <= 0:
+        _notify_entry_block(
+            f"주문가능수량 부족 (최대 {max_qty:,}주, 배정 {allocation_pct:.1f}%)"
+        )
         log_event_keepalive(
             "KOR_VWAP_ORDERABLE_QTY_ZERO",
             f"⚠️ [KOR VWAP] {ticker} 주문가능수량 부족 "
@@ -21369,9 +21407,9 @@ def _kor_vwap_submit_entry(state, entry):
         return False
 
     _kor_vwap_send(
-        f"🟢 [KOR VWAP 실제 매수 시도] <b>{ticker_label}</b> {phase}\n"
+        f"🟢 [KOR VWAP 매수 주문 실행] <b>{ticker_label}</b> {phase}\n"
         f"• 주문가능수량: {max_qty:,}주 × {allocation_pct:.1f}% = {qty:,}주\n"
-        f"• 현재가: ₩{price:,.0f}\n"
+        f"• 기준가: ₩{price:,.0f}\n"
         f"• 근거: {entry.get('reason')}"
     )
     order_ok = execute_order(
@@ -21384,6 +21422,11 @@ def _kor_vwap_submit_entry(state, entry):
         state["pending_entry_ts"] = time.time()
         state["pending_entry_order_no"] = str(order_result.get("order_no") or "")
         _kor_vwap_state_save(force=True)
+        _kor_vwap_send(
+            f"🟡 [KOR 매수 주문 접수] <b>{ticker_label}</b>\n"
+            f"• 주문번호: {state['pending_entry_order_no'] or '-'}\n"
+            "• KIS 체결 및 잔고 확인 대기 — 중복 주문은 보내지 않습니다."
+        )
         return False
 
     if order_ok:
@@ -21391,8 +21434,23 @@ def _kor_vwap_submit_entry(state, entry):
         if refreshed is not None and _kor_vwap_register_filled_position(
             state, entry, refreshed
         ):
+            position = state.get("position") or {}
+            _kor_vwap_send(
+                f"✅ [KOR 실제 매수 체결 확인] <b>{ticker_label}</b> {phase}\n"
+                f"• 체결 수량: {int(position.get('qty') or 0):,}주\n"
+                f"• 평균 체결가: ₩{float(position.get('entry_price') or 0):,.0f}\n"
+                f"• 신호 봉: {signal_key}"
+            )
             return True
 
+    failure_reason = (
+        order_result.get("reason")
+        or order_result.get("msg1")
+        or order_result.get("message")
+        or order_result.get("error")
+        or order_status
+        or "체결/잔고 미확인"
+    )
     if order_status not in ("PENDING", "FILLED", "PARTIAL"):
         log_event_keepalive(
             "KOR_VWAP_BUY_FAILED",
@@ -21400,8 +21458,13 @@ def _kor_vwap_submit_entry(state, entry):
             f"| status={order_status or 'UNKNOWN'}",
             interval_sec=60,
         )
+    _kor_vwap_send(
+        f"⚠️ [KOR 매수 주문 결과 미확인] <b>{ticker_label}</b>\n"
+        f"• 상태: {order_status or 'UNKNOWN'}\n"
+        f"• 사유: {str(failure_reason)[:180]}\n"
+        "• 계좌 잔고를 확인하기 전까지 전략 포지션으로 등록하지 않습니다."
+    )
     return False
-
 
 def _kor_vwap_try_pending_entry(state):
     pending = state.get("pending_entry")
@@ -21466,30 +21529,49 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
         _kor_vwap_state_save(force=False)
         return False
 
-    if is_observation_mode():
-        key = (
-            f"{_as_kst_datetime().strftime('%Y%m%d')}:{ticker}:"
-            f"{reason}:{state.get('last_signal_key') or ''}"
+    now_kst = _as_kst_datetime()
+    signal_key = (
+        f"{now_kst.strftime('%Y%m%d')}:{ticker}:"
+        f"{reason}:{state.get('last_signal_key') or ''}"
+    )
+    if str(state.get("last_exit_signal_notice_key") or "") != signal_key:
+        auto_text = (
+            "/auto ON — 매도 주문 안전조건 확인 후 실행 결과 별도 통지"
+            if not is_observation_mode()
+            else "/auto OFF — 청산 신호만 통지, 실제 주문 없음"
         )
-        if state.get("last_exit_signal_key") != key:
-            _kor_vwap_send(
-                f"🔴 [KOR VWAP 청산 신호] <b>{ticker_label}</b>\n"
-                f"• 조건: {reason}\n"
-                f"• 현재 수익률: {return_pct:+.3f}%\n"
-                "• 상태: /auto OFF — 실제 매도 주문은 전송하지 않습니다."
-            )
-            state["last_exit_signal_key"] = key
-            _kor_vwap_state_save(force=True)
+        _kor_vwap_send(
+            f"🎯 [KOR VWAP 청산 신호 발생] <b>{ticker_label}</b>\n"
+            f"• 조건: {reason}\n"
+            f"• 현재 수익률: {return_pct:+.3f}%\n"
+            f"• 신호 시각: {now_kst:%H:%M:%S} KST\n"
+            f"• 주문 상태: {auto_text}"
+        )
+        state["last_exit_signal_notice_key"] = signal_key
+        _kor_vwap_state_save(force=True)
+
+    if is_observation_mode():
+        state["last_exit_signal_key"] = signal_key
+        _kor_vwap_state_save(force=True)
         return False
 
     last_attempt = float(state.get("exit_last_attempt_ts", 0.0) or 0.0)
     if time.time() - last_attempt < 20.0:
+        log_event_keepalive(
+            "KOR_VWAP_EXIT_RETRY_COOLDOWN",
+            f"⏳ [KOR VWAP] {ticker} 직전 매도 시도 후 20초 재시도 대기",
+            interval_sec=20,
+        )
         return False
     state["exit_last_attempt_ts"] = time.time()
 
     if not isinstance(holdings, dict):
         holdings = _kor_vwap_holdings(force=True)
     if holdings is None:
+        _kor_vwap_send(
+            f"🛡️ [KOR 매도 주문 차단] <b>{ticker_label}</b>\n"
+            "• KIS 잔고 조회 실패 — 확인되지 않은 수량은 매도하지 않습니다."
+        )
         return False
     qty = int(_kor_vwap_holding_qty(holdings, ticker))
     if qty <= 0:
@@ -21497,18 +21579,18 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
         state["last_exit_signal_key"] = ""
         state["overnight_position"] = False
         _kor_vwap_state_save(force=True)
+        _kor_vwap_send(
+            f"ℹ️ [KOR VWAP] <b>{ticker_label}</b> 잔고 0주 확인 — 이미 청산된 포지션으로 처리"
+        )
         return True
 
-    exit_key = (
-        f"{_as_kst_datetime().strftime('%Y%m%d')}:{ticker}:{reason}:"
-        f"{state.get('last_signal_key') or ''}"
-    )
+    exit_key = signal_key
     if state.get("exit_notice_key") != exit_key:
         _kor_vwap_send(
-            f"🔴 [KOR VWAP 청산 실행] <b>{ticker_label}</b>\n"
+            f"🔴 [KOR VWAP 매도 주문 실행] <b>{ticker_label}</b>\n"
             f"• 조건: {reason}\n"
             f"• 현재 수익률: {return_pct:+.3f}%\n"
-            f"• 수량: {qty:,}주"
+            f"• 주문 수량: {qty:,}주"
         )
         state["exit_notice_key"] = exit_key
 
@@ -21537,18 +21619,49 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
                 "| 동일 매도 주문 재전송 금지",
                 interval_sec=60,
             )
+            _kor_vwap_send(
+                f"🟡 [KOR 매도 주문 접수] <b>{ticker_label}</b>\n"
+                f"• 주문번호: {state['pending_exit'].get('order_no') or '-'}\n"
+                "• 체결 및 잔고 확인 대기"
+            )
+        else:
+            failure = (
+                order_result.get("reason")
+                or order_result.get("msg1")
+                or order_result.get("message")
+                or order_result.get("error")
+                or order_result.get("status")
+                or "주문 실패"
+            )
+            _kor_vwap_send(
+                f"⚠️ [KOR 매도 주문 실패] <b>{ticker_label}</b>\n"
+                f"• 사유: {str(failure)[:180]}\n"
+                "• 보유 잔고 및 주문 상태를 재확인합니다."
+            )
         _kor_vwap_state_save(force=True)
         return False
     refreshed = _kor_vwap_holdings(force=True)
     if refreshed is None:
+        _kor_vwap_send(
+            f"🟡 [KOR 매도 주문 결과 확인 대기] <b>{ticker_label}</b>\n"
+            "• 매도 주문 응답은 완료됐지만 최신 잔고 조회가 실패했습니다."
+        )
         return False
     remaining = int(_kor_vwap_holding_qty(refreshed, ticker))
     if remaining <= 0:
+        sold_qty = int(position.get("qty") or qty)
         state["position"] = None
         state["last_exit_signal_key"] = ""
         state["exit_notice_key"] = ""
+        state["last_exit_signal_notice_key"] = ""
         state["overnight_position"] = False
         _kor_vwap_state_save(force=True)
+        _kor_vwap_send(
+            f"✅ [KOR 실제 매도 체결 확인] <b>{ticker_label}</b>\n"
+            f"• 청산 확인 수량: {sold_qty:,}주\n"
+            f"• 조건: {reason}\n"
+            f"• 수익률: {return_pct:+.3f}%"
+        )
         return True
     position["qty"] = remaining
     state["position"] = position
@@ -21558,9 +21671,12 @@ def _kor_vwap_submit_exit(state, position, exit_plan, holdings=None):
         "다음 주기에서 잔여 청산을 다시 확인",
         interval_sec=20,
     )
+    _kor_vwap_send(
+        f"🟠 [KOR 부분 매도 확인] <b>{ticker_label}</b>\n"
+        f"• 잔여 수량: {remaining:,}주 — 다음 주기에서 추가 청산 확인"
+    )
     _kor_vwap_state_save(force=True)
     return False
-
 
 def _kor_vwap_log_3m_entry_diagnostic(diagnostic):
     """Log one explicit KOR entry-gate decision for each distinct completed 3m candle."""
