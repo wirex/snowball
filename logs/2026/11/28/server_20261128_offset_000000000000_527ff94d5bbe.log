@@ -1,0 +1,1932 @@
+[2026-11-28 00:00:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.92 → total=394.92
+[2026-11-28 00:00:02] 📊 [USA] 잔고 조회 완료: total=$394.92, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:00:12] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:00:19] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:00:19] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=125 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:00:51] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.20 → total=391.20
+[2026-11-28 00:00:51] 📊 [USA] 잔고 조회 완료: total=$391.20, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:00:56] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=125 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:00:56] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:125
+[2026-11-28 00:01:40] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.84 → total=390.84
+[2026-11-28 00:01:40] 📊 [USA] 잔고 조회 완료: total=$390.84, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:02:29] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.66 → total=393.66
+[2026-11-28 00:02:29] 📊 [USA] 잔고 조회 완료: total=$393.66, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:03:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.44 → total=391.44
+[2026-11-28 00:03:17] 📊 [USA] 잔고 조회 완료: total=$391.44, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:04:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.63 → total=392.63
+[2026-11-28 00:04:05] 📊 [USA] 잔고 조회 완료: total=$392.63, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:04:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.48 → total=390.48
+[2026-11-28 00:04:55] 📊 [USA] 잔고 조회 완료: total=$390.48, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:05:15] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:05:20] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:05:25] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=130 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:05:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.16 → total=389.16
+[2026-11-28 00:05:44] 📊 [USA] 잔고 조회 완료: total=$389.16, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:06:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.56 → total=391.56
+[2026-11-28 00:06:31] 📊 [USA] 잔고 조회 완료: total=$391.56, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:06:48] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=131 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:06:48] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:131
+[2026-11-28 00:07:20] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.34 → total=393.34
+[2026-11-28 00:07:20] 📊 [USA] 잔고 조회 완료: total=$393.34, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:08:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.58 → total=395.58
+[2026-11-28 00:08:09] 📊 [USA] 잔고 조회 완료: total=$395.58, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:08:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.52 → total=398.52
+[2026-11-28 00:08:58] 📊 [USA] 잔고 조회 완료: total=$398.52, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:09:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.54 → total=394.54
+[2026-11-28 00:09:46] 📊 [USA] 잔고 조회 완료: total=$394.54, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:10:18] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:10:23] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:10:33] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=135 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:10:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.12 → total=396.12
+[2026-11-28 00:10:35] 📊 [USA] 잔고 조회 완료: total=$396.12, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:11:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.38 → total=398.38
+[2026-11-28 00:11:24] 📊 [USA] 잔고 조회 완료: total=$398.38, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:12:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=401.38 → total=401.38
+[2026-11-28 00:12:13] 📊 [USA] 잔고 조회 완료: total=$401.38, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:12:38] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=137 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:12:38] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:137
+[2026-11-28 00:13:00] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=401.22 → total=401.22
+[2026-11-28 00:13:00] 📊 [USA] 잔고 조회 완료: total=$401.22, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:13:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=405.35 → total=405.35
+[2026-11-28 00:13:51] 📊 [USA] 잔고 조회 완료: total=$405.35, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:14:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.42 → total=406.42
+[2026-11-28 00:14:40] 📊 [USA] 잔고 조회 완료: total=$406.42, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:15:22] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:15:27] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:15:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=404.74 → total=404.74
+[2026-11-28 00:15:29] 📊 [USA] 잔고 조회 완료: total=$404.74, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:15:44] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=140 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:16:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=402.00 → total=402.00
+[2026-11-28 00:16:18] 📊 [USA] 잔고 조회 완료: total=$402.00, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:17:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=402.75 → total=402.75
+[2026-11-28 00:17:05] 📊 [USA] 잔고 조회 완료: total=$402.75, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:17:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=405.12 → total=405.12
+[2026-11-28 00:17:54] 📊 [USA] 잔고 조회 완료: total=$405.12, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:18:31] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=143 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:18:31] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:143
+[2026-11-28 00:18:42] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=409.56 → total=409.56
+[2026-11-28 00:18:43] 📊 [USA] 잔고 조회 완료: total=$409.56, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:19:32] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=407.88 → total=407.88
+[2026-11-28 00:19:32] 📊 [USA] 잔고 조회 완료: total=$407.88, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:20:19] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=404.40 → total=404.40
+[2026-11-28 00:20:20] 📊 [USA] 잔고 조회 완료: total=$404.40, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:20:26] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:20:31] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:20:51] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=145 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:21:08] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=402.72 → total=402.72
+[2026-11-28 00:21:08] 📊 [USA] 잔고 조회 완료: total=$402.72, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:21:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=400.80 → total=400.80
+[2026-11-28 00:21:57] 📊 [USA] 잔고 조회 완료: total=$400.80, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:22:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=405.66 → total=405.66
+[2026-11-28 00:22:46] 📊 [USA] 잔고 조회 완료: total=$405.66, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:23:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=404.99 → total=404.99
+[2026-11-28 00:23:33] 📊 [USA] 잔고 조회 완료: total=$404.99, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:24:21] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=149 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:24:21] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:149
+[2026-11-28 00:24:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.44 → total=406.44
+[2026-11-28 00:24:23] 📊 [USA] 잔고 조회 완료: total=$406.44, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:25:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.66 → total=406.66
+[2026-11-28 00:25:11] 📊 [USA] 잔고 조회 완료: total=$406.66, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:25:27] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:25:32] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:25:48] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 00:25:59] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=150 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:26:00] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=405.48 → total=405.48
+[2026-11-28 00:26:00] 📊 [USA] 잔고 조회 완료: total=$405.48, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:26:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=403.30 → total=403.30
+[2026-11-28 00:26:48] 📊 [USA] 잔고 조회 완료: total=$403.30, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:27:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=403.91 → total=403.91
+[2026-11-28 00:27:37] 📊 [USA] 잔고 조회 완료: total=$403.91, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:28:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.92 → total=406.92
+[2026-11-28 00:28:25] 📊 [USA] 잔고 조회 완료: total=$406.92, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:29:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=403.08 → total=403.08
+[2026-11-28 00:29:15] 📊 [USA] 잔고 조회 완료: total=$403.08, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:30:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=404.10 → total=404.10
+[2026-11-28 00:30:02] 📊 [USA] 잔고 조회 완료: total=$404.10, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:30:09] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=155 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:30:09] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:155
+[2026-11-28 00:30:29] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:30:34] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:30:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=408.90 → total=408.90
+[2026-11-28 00:30:51] 📊 [USA] 잔고 조회 완료: total=$408.90, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:31:07] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=156 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:31:40] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.18 → total=406.18
+[2026-11-28 00:31:40] 📊 [USA] 잔고 조회 완료: total=$406.18, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:32:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=409.10 → total=409.10
+[2026-11-28 00:32:29] 📊 [USA] 잔고 조회 완료: total=$409.10, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:33:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.32 → total=406.32
+[2026-11-28 00:33:16] 📊 [USA] 잔고 조회 완료: total=$406.32, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:34:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.14 → total=406.14
+[2026-11-28 00:34:05] 📊 [USA] 잔고 조회 완료: total=$406.14, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:34:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=406.50 → total=406.50
+[2026-11-28 00:34:54] 📊 [USA] 잔고 조회 완료: total=$406.50, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:35:31] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:35:36] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:35:42] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=411.74 → total=411.74
+[2026-11-28 00:35:43] 📊 [USA] 잔고 조회 완료: total=$411.74, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:35:58] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=160 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:35:58] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:160
+[2026-11-28 00:36:14] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=161 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:36:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=414.14 → total=414.14
+[2026-11-28 00:36:31] 📊 [USA] 잔고 조회 완료: total=$414.14, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:37:19] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=415.86 → total=415.86
+[2026-11-28 00:37:19] 📊 [USA] 잔고 조회 완료: total=$415.86, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:38:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=418.74 → total=418.74
+[2026-11-28 00:38:08] 📊 [USA] 잔고 조회 완료: total=$418.74, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:38:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=419.64 → total=419.64
+[2026-11-28 00:38:57] 📊 [USA] 잔고 조회 완료: total=$419.64, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:39:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=419.18 → total=419.18
+[2026-11-28 00:39:44] 📊 [USA] 잔고 조회 완료: total=$419.18, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:40:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=417.84 → total=417.84
+[2026-11-28 00:40:33] 📊 [USA] 잔고 조회 완료: total=$417.84, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:40:33] 🛡️ [USA SOXX ORB] 기존 미등록 보유 SOXL 확인 — 자동 인수/추가매수 금지
+[2026-11-28 00:40:38] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:41:21] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=166 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:41:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=417.90 → total=417.90
+[2026-11-28 00:41:23] 📊 [USA] 잔고 조회 완료: total=$417.90, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:41:48] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=166 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:41:48] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:166
+[2026-11-28 00:42:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=414.24 → total=414.24
+[2026-11-28 00:42:11] 📊 [USA] 잔고 조회 완료: total=$414.24, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:42:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=416.40 → total=416.40
+[2026-11-28 00:42:59] 📊 [USA] 잔고 조회 완료: total=$416.40, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:43:34] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-28 00:43:34] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-28 00:43:34] 🇰🇷 [DUAL KOR ENGINE] 독립 VWAP 감시 스레드 시작 | AUTO 신규진입 + 기존 KOR 보유분 별도 청산감시
+[2026-11-28 00:43:34] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-28 00:43:34] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-28 00:43:34] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-28 00:43:34] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-28 00:43:34] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.28.01
+[2026-11-28 00:43:34] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-11-28 00:43:34] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-28 00:43:36] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 00:43:36] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-28 00:43:37] 🔵 [USA] [SESSION] ACTIVE — USA REGULAR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시)
+• 감지 시각: 2026-11-28 00:43:36 KST
+[2026-11-28 00:43:37] ✅ [SESSION NOTICE] USA ACTIVE Telegram 전송 성공 | session=REGULAR key=USA:2026-11-27:REGULAR
+[2026-11-28 00:43:37] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=ACTIVE | session=REGULAR key=USA:2026-11-27:REGULAR
+[2026-11-28 00:43:37] ✅ [STATE] 2880초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-27 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-28 00:43:37] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-28 00:43:37] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-28 00:43:38] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:43:38] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:120
+[2026-11-28 00:43:39] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:43:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=418.10 → total=418.10
+[2026-11-28 00:43:40] 📊 [KOR] 잔고 조회 완료: total=43,913원, cash=44,408원, holdings=['114800']
+[2026-11-28 00:43:40] 💡 [USA] 통합증거금: ₩44,408 - 예비 ₩0 → $32.89 (환율 1350.0)
+[2026-11-28 00:43:40] 📊 [USA] 잔고 조회 완료: total=$418.10, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:43:40] 📌 [EQUITY BASELINE] USA 거래일 기준 평가금액 = $418.10 | USA_LATE_START
+[2026-11-28 00:43:40] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(11/53)
+[2026-11-28 00:43:40] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXL — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 00:43:40] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.63 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(11/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(11/53) | • 실행: 미등록 계좌 보유 SOXL 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 00:43:46] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:43:46] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 00:44:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=417.10 → total=417.10
+[2026-11-28 00:44:30] 📊 [USA] 잔고 조회 완료: total=$417.10, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:44:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(11/53)
+[2026-11-28 00:45:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=418.50 → total=418.50
+[2026-11-28 00:45:21] 📊 [USA] 잔고 조회 완료: total=$418.50, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:45:44] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:46:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=419.70 → total=419.70
+[2026-11-28 00:46:12] 📊 [USA] 잔고 조회 완료: total=$419.70, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:46:46] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:47:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=421.19 → total=421.19
+[2026-11-28 00:47:03] 📊 [USA] 잔고 조회 완료: total=$421.19, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:47:47] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:47:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=417.31 → total=417.31
+[2026-11-28 00:47:54] 📊 [USA] 잔고 조회 완료: total=$417.31, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:48:44] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=125 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:48:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=418.68 → total=418.68
+[2026-11-28 00:48:45] 📊 [USA] 잔고 조회 완료: total=$418.68, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:48:46] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXL — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 00:48:46] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.63 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(12/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(12/53) | • 실행: 미등록 계좌 보유 SOXL 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 00:48:52] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:48:52] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:48:52] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 00:49:24] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=126 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:49:24] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:126
+[2026-11-28 00:49:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=417.12 → total=417.12
+[2026-11-28 00:49:36] 📊 [USA] 잔고 조회 완료: total=$417.12, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:49:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:50:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=415.56 → total=415.56
+[2026-11-28 00:50:27] 📊 [USA] 잔고 조회 완료: total=$415.56, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:50:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:51:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=413.58 → total=413.58
+[2026-11-28 00:51:19] 📊 [USA] 잔고 조회 완료: total=$413.58, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:51:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:52:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=413.46 → total=413.46
+[2026-11-28 00:52:10] 📊 [USA] 잔고 조회 완료: total=$413.46, cash=$32.89, holdings=['SOXL']
+[2026-11-28 00:53:00] 📊 [USA] 잔고 조회 완료: total=$0.00, cash=$32.89, holdings=[]
+[2026-11-28 00:53:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:53:00] 🇺🇸 [USA SOXX ORB] OPENING RANGE READY | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.36 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(12/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(12/53) | • 실행: 09:30~10:00 ET SOXX 30개 완료 1분봉 확정 — 5분 돌파·리테스트 대기 | • 자동매매: OFF(관망)
+[2026-11-28 00:53:01] 🇺🇸 [USA SOXX ORB WATCH] 방향=🟡 NEUTRAL | ORH=132.3 ORL=128.01 | 15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:53:49] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=130 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:53:57] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:54:03] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:55:05] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=132 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:55:05] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:132
+[2026-11-28 00:55:05] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:56:07] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:57:09] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:58:07] 🇺🇸 [USA SOXX ORB WATCH] 방향=🟡 NEUTRAL | ORH=132.3 ORL=128.01 | 15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:58:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 00:58:54] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=135 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 00:59:01] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 00:59:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(12/53)
+[2026-11-28 01:00:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:00:44] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=137 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:00:44] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:137
+[2026-11-28 01:01:17] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:02:20] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:03:10] 🇺🇸 [USA SOXX ORB WATCH] 방향=🟡 NEUTRAL | ORH=132.3 ORL=128.01 | 15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:03:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:03:59] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=140 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:04:00] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=399.49 → total=399.49
+[2026-11-28 01:04:01] 📊 [USA] 잔고 조회 완료: total=$399.49, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:04:01] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:04:01] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(13/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(13/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:04:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:04:08] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:04:25] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:04:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.30 → total=398.30
+[2026-11-28 01:04:53] 📊 [USA] 잔고 조회 완료: total=$398.30, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:05:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:05:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.02 → total=398.02
+[2026-11-28 01:05:44] 📊 [USA] 잔고 조회 완료: total=$398.02, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:06:23] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=143 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:06:23] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:143
+[2026-11-28 01:06:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:06:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.88 → total=397.88
+[2026-11-28 01:06:35] 📊 [USA] 잔고 조회 완료: total=$397.88, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:07:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.27 → total=396.27
+[2026-11-28 01:07:27] 📊 [USA] 잔고 조회 완료: total=$396.27, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:07:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:08:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.29 → total=397.29
+[2026-11-28 01:08:16] 📊 [USA] 잔고 조회 완료: total=$397.29, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:08:34] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:09:06] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=146 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:09:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.71 → total=395.71
+[2026-11-28 01:09:07] 📊 [USA] 잔고 조회 완료: total=$395.71, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:09:07] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:09:07] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.80 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(13/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(13/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:09:14] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:09:14] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:09:36] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:09:59] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.60 → total=396.60
+[2026-11-28 01:09:59] 📊 [USA] 잔고 조회 완료: total=$396.60, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:10:39] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:10:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.58 → total=398.58
+[2026-11-28 01:10:51] 📊 [USA] 잔고 조회 완료: total=$398.58, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:11:41] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=399.42 → total=399.42
+[2026-11-28 01:11:42] 📊 [USA] 잔고 조회 완료: total=$399.42, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:11:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:12:08] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=149 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:12:08] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:149
+[2026-11-28 01:12:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.09 → total=398.09
+[2026-11-28 01:12:31] 📊 [USA] 잔고 조회 완료: total=$398.09, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:12:43] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:13:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.67 → total=397.67
+[2026-11-28 01:13:23] 📊 [USA] 잔고 조회 완료: total=$397.67, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:13:40] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 01:13:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:14:12] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=151 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:14:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.69 → total=396.69
+[2026-11-28 01:14:14] 📊 [USA] 잔고 조회 완료: total=$396.69, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:14:14] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:14:14] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.79 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(13/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(13/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:14:20] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:14:20] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:14:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(13/53)
+[2026-11-28 01:15:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.95 → total=396.95
+[2026-11-28 01:15:05] 📊 [USA] 잔고 조회 완료: total=$396.95, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:15:49] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:15:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.56 → total=397.56
+[2026-11-28 01:15:57] 📊 [USA] 잔고 조회 완료: total=$397.56, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:16:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.80 → total=397.80
+[2026-11-28 01:16:48] 📊 [USA] 잔고 조회 완료: total=$397.80, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:16:53] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:17:37] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.18 → total=397.18
+[2026-11-28 01:17:37] 📊 [USA] 잔고 조회 완료: total=$397.18, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:17:49] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=154 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:17:49] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:154
+[2026-11-28 01:17:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:18:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=399.21 → total=399.21
+[2026-11-28 01:18:28] 📊 [USA] 잔고 조회 완료: total=$399.21, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:18:56] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:19:17] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=156 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:19:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.47 → total=398.47
+[2026-11-28 01:19:19] 📊 [USA] 잔고 조회 완료: total=$398.47, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:19:19] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:19:19] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.64 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(14/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(14/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:19:25] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:19:26] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:19:59] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:20:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.17 → total=398.17
+[2026-11-28 01:20:05] 📊 [USA] 잔고 조회 완료: total=$398.17, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:20:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.85 → total=395.85
+[2026-11-28 01:20:56] 📊 [USA] 잔고 조회 완료: total=$395.85, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:21:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:21:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.97 → total=396.97
+[2026-11-28 01:21:46] 📊 [USA] 잔고 조회 완료: total=$396.97, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:22:03] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:22:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.85 → total=395.85
+[2026-11-28 01:22:36] 📊 [USA] 잔고 조회 완료: total=$395.85, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:23:05] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:23:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.15 → total=395.15
+[2026-11-28 01:23:27] 📊 [USA] 잔고 조회 완료: total=$395.15, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:23:32] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=160 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:23:32] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:160
+[2026-11-28 01:24:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:24:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.11 → total=394.11
+[2026-11-28 01:24:18] 📊 [USA] 잔고 조회 완료: total=$394.11, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:24:23] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=161 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:24:23] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:24:23] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.89 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(14/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(14/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:24:29] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:24:30] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:25:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.54 → total=393.54
+[2026-11-28 01:25:09] 📊 [USA] 잔고 조회 완료: total=$393.54, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:25:09] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:25:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.58 → total=391.58
+[2026-11-28 01:25:58] 📊 [USA] 잔고 조회 완료: total=$391.58, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:26:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:26:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.70 → total=392.70
+[2026-11-28 01:26:50] 📊 [USA] 잔고 조회 완료: total=$392.70, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:27:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:27:40] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.61 → total=393.61
+[2026-11-28 01:27:40] 📊 [USA] 잔고 조회 완료: total=$393.61, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:28:14] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:28:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.75 → total=393.75
+[2026-11-28 01:28:31] 📊 [USA] 잔고 조회 완료: total=$393.75, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:29:09] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=166 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:29:09] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:166
+[2026-11-28 01:29:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(14/53)
+[2026-11-28 01:29:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.28 → total=392.28
+[2026-11-28 01:29:22] 📊 [USA] 잔고 조회 완료: total=$392.28, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:29:27] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=166 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:29:27] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:29:27] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.16 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(14/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(14/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:29:33] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:29:34] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:30:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.79 → total=391.79
+[2026-11-28 01:30:13] 📊 [USA] 잔고 조회 완료: total=$391.79, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:30:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:31:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.07 → total=392.07
+[2026-11-28 01:31:03] 📊 [USA] 잔고 조회 완료: total=$392.07, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:31:21] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:31:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.70 → total=392.70
+[2026-11-28 01:31:54] 📊 [USA] 잔고 조회 완료: total=$392.70, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:32:23] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:32:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.07 → total=392.07
+[2026-11-28 01:32:45] 📊 [USA] 잔고 조회 완료: total=$392.07, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:33:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:33:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.44 → total=391.44
+[2026-11-28 01:33:36] 📊 [USA] 잔고 조회 완료: total=$391.44, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:34:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.71 → total=388.71
+[2026-11-28 01:34:26] 📊 [USA] 잔고 조회 완료: total=$388.71, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:34:26] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:34:32] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=171 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:34:32] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:34:32] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.44 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(15/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(15/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:34:38] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:34:38] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:34:49] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=171 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:34:49] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:171
+[2026-11-28 01:35:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.22 → total=388.22
+[2026-11-28 01:35:17] 📊 [USA] 잔고 조회 완료: total=$388.22, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:35:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:36:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=387.49 → total=387.49
+[2026-11-28 01:36:08] 📊 [USA] 잔고 조회 완료: total=$387.49, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:36:31] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:36:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.50 → total=388.50
+[2026-11-28 01:36:58] 📊 [USA] 잔고 조회 완료: total=$388.50, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:37:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:37:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.19 → total=390.19
+[2026-11-28 01:37:49] 📊 [USA] 잔고 조회 완료: total=$390.19, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:38:34] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:38:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.81 → total=390.81
+[2026-11-28 01:38:40] 📊 [USA] 잔고 조회 완료: total=$390.81, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:39:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.07 → total=392.07
+[2026-11-28 01:39:31] 📊 [USA] 잔고 조회 완료: total=$392.07, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:39:36] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=176 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:39:37] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:39:37] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:39:37] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.36 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(15/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(15/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:39:43] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:39:43] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:40:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.21 → total=392.21
+[2026-11-28 01:40:21] 📊 [USA] 잔고 조회 완료: total=$392.21, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:40:27] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=177 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:40:27] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:177
+[2026-11-28 01:40:39] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:41:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.51 → total=391.51
+[2026-11-28 01:41:13] 📊 [USA] 잔고 조회 완료: total=$391.51, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:41:41] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:42:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.90 → total=389.90
+[2026-11-28 01:42:03] 📊 [USA] 잔고 조회 완료: total=$389.90, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:42:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:42:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.11 → total=390.11
+[2026-11-28 01:42:54] 📊 [USA] 잔고 조회 완료: total=$390.11, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:43:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.93 → total=391.93
+[2026-11-28 01:43:45] 📊 [USA] 잔고 조회 완료: total=$391.93, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:43:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:44:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.48 → total=389.48
+[2026-11-28 01:44:34] 📊 [USA] 잔고 조회 완료: total=$389.48, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:44:41] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 01:44:41] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=181 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:44:42] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:44:42] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.38 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(15/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(15/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:44:48] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:44:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(15/53)
+[2026-11-28 01:44:48] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:45:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=385.35 → total=385.35
+[2026-11-28 01:45:21] 📊 [USA] 잔고 조회 완료: total=$385.35, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:45:49] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:46:05] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=183 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:46:05] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:183
+[2026-11-28 01:46:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=385.77 → total=385.77
+[2026-11-28 01:46:12] 📊 [USA] 잔고 조회 완료: total=$385.77, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:46:51] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:47:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=386.05 → total=386.05
+[2026-11-28 01:47:03] 📊 [USA] 잔고 조회 완료: total=$386.05, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:47:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=387.10 → total=387.10
+[2026-11-28 01:47:54] 📊 [USA] 잔고 조회 완료: total=$387.10, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:47:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:48:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=385.35 → total=385.35
+[2026-11-28 01:48:43] 📊 [USA] 잔고 조회 완료: total=$385.35, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:48:56] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:49:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=386.40 → total=386.40
+[2026-11-28 01:49:34] 📊 [USA] 잔고 조회 완료: total=$386.40, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:49:45] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=186 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:49:45] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:49:45] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.91 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(16/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(16/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:49:53] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:49:53] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:49:58] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:50:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=386.46 → total=386.46
+[2026-11-28 01:50:26] 📊 [USA] 잔고 조회 완료: total=$386.46, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:51:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:51:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=384.89 → total=384.89
+[2026-11-28 01:51:17] 📊 [USA] 잔고 조회 완료: total=$384.89, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:51:49] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=188 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:51:49] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:188
+[2026-11-28 01:52:01] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:52:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=383.53 → total=383.53
+[2026-11-28 01:52:08] 📊 [USA] 잔고 조회 완료: total=$383.53, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:52:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=384.69 → total=384.69
+[2026-11-28 01:52:58] 📊 [USA] 잔고 조회 완료: total=$384.69, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:53:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:53:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=381.15 → total=381.15
+[2026-11-28 01:53:48] 📊 [USA] 잔고 조회 완료: total=$381.15, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:54:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:54:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=383.56 → total=383.56
+[2026-11-28 01:54:39] 📊 [USA] 잔고 조회 완료: total=$383.56, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:54:50] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=191 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:54:50] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:54:50] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.21 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(16/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(16/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:54:56] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:54:56] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 01:55:08] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:55:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=384.79 → total=384.79
+[2026-11-28 01:55:30] 📊 [USA] 잔고 조회 완료: total=$384.79, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:56:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:56:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=386.40 → total=386.40
+[2026-11-28 01:56:18] 📊 [USA] 잔고 조회 완료: total=$386.40, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:57:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.71 → total=388.71
+[2026-11-28 01:57:09] 📊 [USA] 잔고 조회 완료: total=$388.71, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:57:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:57:31] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=194 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:57:31] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:194
+[2026-11-28 01:57:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.06 → total=389.06
+[2026-11-28 01:57:59] 📊 [USA] 잔고 조회 완료: total=$389.06, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:58:17] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:58:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.44 → total=389.44
+[2026-11-28 01:58:50] 📊 [USA] 잔고 조회 완료: total=$389.44, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:59:18] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(16/53)
+[2026-11-28 01:59:41] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.81 → total=390.81
+[2026-11-28 01:59:42] 📊 [USA] 잔고 조회 완료: total=$390.81, cash=$32.89, holdings=['SOXS']
+[2026-11-28 01:59:52] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 01:59:52] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(16/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(16/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 01:59:58] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 01:59:59] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=196 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 01:59:59] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:00:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:00:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.60 → total=390.60
+[2026-11-28 02:00:34] 📊 [USA] 잔고 조회 완료: total=$390.60, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:01:24] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.69 → total=389.69
+[2026-11-28 02:01:25] 📊 [USA] 잔고 조회 완료: total=$389.69, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:01:25] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:02:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.04 → total=390.04
+[2026-11-28 02:02:15] 📊 [USA] 잔고 조회 완료: total=$390.04, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:02:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:03:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.25 → total=395.25
+[2026-11-28 02:03:06] 📊 [USA] 잔고 조회 완료: total=$395.25, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:03:11] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=200 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:03:11] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:200
+[2026-11-28 02:03:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:03:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.05 → total=395.05
+[2026-11-28 02:03:57] 📊 [USA] 잔고 조회 완료: total=$395.05, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:04:31] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:04:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.36 → total=395.36
+[2026-11-28 02:04:48] 📊 [USA] 잔고 조회 완료: total=$395.36, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:04:54] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:04:54] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.90 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(17/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(17/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:05:00] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:05:00] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:05:06] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=202 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:05:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.52 → total=394.52
+[2026-11-28 02:05:35] 📊 [USA] 잔고 조회 완료: total=$394.52, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:05:36] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:06:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.17 → total=394.17
+[2026-11-28 02:06:25] 📊 [USA] 잔고 조회 완료: total=$394.17, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:06:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:07:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.54 → total=393.54
+[2026-11-28 02:07:16] 📊 [USA] 잔고 조회 완료: total=$393.54, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:07:40] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:08:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.89 → total=393.89
+[2026-11-28 02:08:03] 📊 [USA] 잔고 조회 완료: total=$393.89, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:08:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:08:52] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=205 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:08:52] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:205
+[2026-11-28 02:08:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.49 → total=392.49
+[2026-11-28 02:08:54] 📊 [USA] 잔고 조회 완료: total=$392.49, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:09:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.70 → total=392.70
+[2026-11-28 02:09:45] 📊 [USA] 잔고 조회 완료: total=$392.70, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:09:46] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:09:57] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:09:57] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.14 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(17/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(17/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:10:03] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:10:03] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:10:14] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=207 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:10:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.14 → total=392.14
+[2026-11-28 02:10:36] 📊 [USA] 잔고 조회 완료: total=$392.14, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:10:50] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:11:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.60 → total=392.60
+[2026-11-28 02:11:23] 📊 [USA] 잔고 조회 완료: total=$392.60, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:11:52] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:12:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.12 → total=393.12
+[2026-11-28 02:12:15] 📊 [USA] 잔고 조회 완료: total=$393.12, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:12:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:13:06] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.40 → total=391.40
+[2026-11-28 02:13:07] 📊 [USA] 잔고 조회 완료: total=$391.40, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:13:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.90 → total=389.90
+[2026-11-28 02:13:59] 📊 [USA] 잔고 조회 완료: total=$389.90, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:13:59] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(17/53)
+[2026-11-28 02:14:36] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=211 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:14:36] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:211
+[2026-11-28 02:14:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.76 → total=389.76
+[2026-11-28 02:14:49] 📊 [USA] 잔고 조회 완료: total=$389.76, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:14:55] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 02:15:01] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:15:01] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:15:01] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(18/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(18/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:15:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:15:07] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:15:23] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=212 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:15:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.65 → total=389.65
+[2026-11-28 02:15:35] 📊 [USA] 잔고 조회 완료: total=$389.65, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:16:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:16:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.44 → total=390.44
+[2026-11-28 02:16:26] 📊 [USA] 잔고 조회 완료: total=$390.44, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:17:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:17:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.81 → total=390.81
+[2026-11-28 02:17:17] 📊 [USA] 잔고 조회 완료: total=$390.81, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:18:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.81 → total=390.81
+[2026-11-28 02:18:09] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:18:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.95 → total=390.95
+[2026-11-28 02:18:53] 📊 [USA] 잔고 조회 완료: total=$390.95, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:19:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:19:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.90 → total=389.90
+[2026-11-28 02:19:44] 📊 [USA] 잔고 조회 완료: total=$389.90, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:20:07] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:20:07] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.58 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(18/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(18/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:20:13] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:20:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:20:13] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:20:19] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=217 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:20:19] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:217
+[2026-11-28 02:20:29] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=217 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:20:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.16 → total=389.16
+[2026-11-28 02:20:31] 📊 [USA] 잔고 조회 완료: total=$389.16, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:21:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:21:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=387.87 → total=387.87
+[2026-11-28 02:21:22] 📊 [USA] 잔고 조회 완료: total=$387.87, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:22:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.06 → total=389.06
+[2026-11-28 02:22:14] 📊 [USA] 잔고 조회 완료: total=$389.06, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:22:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:23:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.92 → total=388.92
+[2026-11-28 02:23:03] 📊 [USA] 잔고 조회 완료: total=$388.92, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:23:21] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:23:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.55 → total=389.55
+[2026-11-28 02:23:54] 📊 [USA] 잔고 조회 완료: total=$389.55, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:24:23] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:24:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.11 → total=390.11
+[2026-11-28 02:24:46] 📊 [USA] 잔고 조회 완료: total=$390.11, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:25:08] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:25:08] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(18/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(18/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:25:14] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:25:14] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:25:26] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:25:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=389.62 → total=389.62
+[2026-11-28 02:25:32] 📊 [USA] 잔고 조회 완료: total=$389.62, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:25:37] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=222 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:25:59] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=222 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:25:59] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:222
+[2026-11-28 02:26:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.56 → total=391.56
+[2026-11-28 02:26:23] 📊 [USA] 잔고 조회 완료: total=$391.56, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:26:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:27:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.38 → total=392.38
+[2026-11-28 02:27:13] 📊 [USA] 잔고 조회 완료: total=$392.38, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:27:30] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:28:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.37 → total=391.37
+[2026-11-28 02:28:04] 📊 [USA] 잔고 조회 완료: total=$391.37, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:28:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:28:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.65 → total=391.65
+[2026-11-28 02:28:55] 📊 [USA] 잔고 조회 완료: total=$391.65, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:29:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(18/53)
+[2026-11-28 02:29:46] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.07 → total=392.07
+[2026-11-28 02:29:47] 📊 [USA] 잔고 조회 완료: total=$392.07, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:30:09] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:30:09] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.20 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(19/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(19/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:30:15] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:30:16] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:30:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.31 → total=394.31
+[2026-11-28 02:30:34] 📊 [USA] 잔고 조회 완료: total=$394.31, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:30:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:30:46] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=227 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:31:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.38 → total=394.38
+[2026-11-28 02:31:25] 📊 [USA] 잔고 조회 완료: total=$394.38, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:31:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:31:43] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=228 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:31:43] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:228
+[2026-11-28 02:32:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=393.54 → total=393.54
+[2026-11-28 02:32:12] 📊 [USA] 잔고 조회 완료: total=$393.54, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:32:41] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:32:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.61 → total=391.61
+[2026-11-28 02:32:58] 📊 [USA] 잔고 조회 완료: total=$391.61, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:33:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.00 → total=392.00
+[2026-11-28 02:33:45] 📊 [USA] 잔고 조회 완료: total=$392.00, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:33:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:34:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.25 → total=392.25
+[2026-11-28 02:34:35] 📊 [USA] 잔고 조회 완료: total=$392.25, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:34:47] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:35:14] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:35:14] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.16 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(19/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(19/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:35:20] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:35:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=392.63 → total=392.63
+[2026-11-28 02:35:22] 📊 [USA] 잔고 조회 완료: total=$392.63, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:35:22] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:35:50] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:35:55] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=232 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:36:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.41 → total=394.41
+[2026-11-28 02:36:13] 📊 [USA] 잔고 조회 완료: total=$394.41, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:36:53] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:37:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.22 → total=395.22
+[2026-11-28 02:37:05] 📊 [USA] 잔고 조회 완료: total=$395.22, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:37:26] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=234 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:37:26] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:234
+[2026-11-28 02:37:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=394.70 → total=394.70
+[2026-11-28 02:37:56] 📊 [USA] 잔고 조회 완료: total=$394.70, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:37:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:38:46] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.85 → total=395.85
+[2026-11-28 02:38:46] 📊 [USA] 잔고 조회 완료: total=$395.85, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:38:58] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:39:37] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.67 → total=397.67
+[2026-11-28 02:39:38] 📊 [USA] 잔고 조회 완료: total=$397.67, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:40:01] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:40:18] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:40:18] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.66 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(19/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(19/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:40:24] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:40:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=398.16 → total=398.16
+[2026-11-28 02:40:26] 📊 [USA] 잔고 조회 완료: total=$398.16, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:40:26] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:41:05] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=238 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:41:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:41:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=399.82 → total=399.82
+[2026-11-28 02:41:12] 📊 [USA] 잔고 조회 완료: total=$399.82, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:41:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.98 → total=397.98
+[2026-11-28 02:41:59] 📊 [USA] 잔고 조회 완료: total=$397.98, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:42:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:42:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.92 → total=395.92
+[2026-11-28 02:42:45] 📊 [USA] 잔고 조회 완료: total=$395.92, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:43:09] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:43:14] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=240 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:43:14] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:240
+[2026-11-28 02:43:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.71 → total=395.71
+[2026-11-28 02:43:36] 📊 [USA] 잔고 조회 완료: total=$395.71, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:44:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(19/53)
+[2026-11-28 02:44:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.57 → total=395.57
+[2026-11-28 02:44:28] 📊 [USA] 잔고 조회 완료: total=$395.57, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:45:14] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 02:45:15] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.64 → total=395.64
+[2026-11-28 02:45:15] 📊 [USA] 잔고 조회 완료: total=$395.64, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:45:16] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:45:21] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:45:21] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.97 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(20/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(20/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:45:27] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:45:28] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:46:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.06 → total=396.06
+[2026-11-28 02:46:07] 📊 [USA] 잔고 조회 완료: total=$396.06, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:46:20] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=243 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:46:20] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:46:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.39 → total=397.39
+[2026-11-28 02:46:58] 📊 [USA] 잔고 조회 완료: total=$397.39, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:47:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:47:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.49 → total=396.49
+[2026-11-28 02:47:50] 📊 [USA] 잔고 조회 완료: total=$396.49, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:48:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:48:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.34 → total=396.34
+[2026-11-28 02:48:37] 📊 [USA] 잔고 조회 완료: total=$396.34, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:48:58] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=245 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:48:58] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:245
+[2026-11-28 02:49:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.70 → total=396.70
+[2026-11-28 02:49:28] 📊 [USA] 잔고 조회 완료: total=$396.70, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:49:28] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:50:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.15 → total=395.15
+[2026-11-28 02:50:18] 📊 [USA] 잔고 조회 완료: total=$395.15, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:50:24] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:50:24] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 131.68 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(20/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(20/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:50:31] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:50:31] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:50:31] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:51:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.85 → total=395.85
+[2026-11-28 02:51:05] 📊 [USA] 잔고 조회 완료: total=$395.85, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:51:26] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=248 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:51:34] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:51:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=397.21 → total=397.21
+[2026-11-28 02:51:56] 📊 [USA] 잔고 조회 완료: total=$397.21, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:52:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:52:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=396.80 → total=396.80
+[2026-11-28 02:52:47] 📊 [USA] 잔고 조회 완료: total=$396.80, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:53:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=395.57 → total=395.57
+[2026-11-28 02:53:38] 📊 [USA] 잔고 조회 완료: total=$395.57, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:53:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:54:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=391.47 → total=391.47
+[2026-11-28 02:54:28] 📊 [USA] 잔고 조회 완료: total=$391.47, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:54:41] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=251 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:54:41] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:251
+[2026-11-28 02:54:41] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:55:19] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=390.39 → total=390.39
+[2026-11-28 02:55:19] 📊 [USA] 잔고 조회 완료: total=$390.39, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:55:25] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 02:55:25] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.17 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(20/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(20/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 02:55:36] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 02:55:37] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 02:55:44] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:56:06] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=388.79 → total=388.79
+[2026-11-28 02:56:07] 📊 [USA] 잔고 조회 완료: total=$388.79, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:56:34] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=253 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 02:56:46] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:56:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=386.61 → total=386.61
+[2026-11-28 02:56:58] 📊 [USA] 잔고 조회 완료: total=$386.61, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:57:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=383.39 → total=383.39
+[2026-11-28 02:57:49] 📊 [USA] 잔고 조회 완료: total=$383.39, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:57:49] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:58:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=383.43 → total=383.43
+[2026-11-28 02:58:38] 📊 [USA] 잔고 조회 완료: total=$383.43, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:58:51] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 02:59:29] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=376.95 → total=376.95
+[2026-11-28 02:59:30] 📊 [USA] 잔고 조회 완료: total=$376.95, cash=$32.89, holdings=['SOXS']
+[2026-11-28 02:59:53] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(20/53)
+[2026-11-28 03:00:20] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=257 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:00:20] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:257
+[2026-11-28 03:00:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:00:21] 📊 [USA] 잔고 조회 완료: total=$369.07, cash=$32.89, holdings=['SOXS']
+[2026-11-28 03:00:27] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:00:27] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 134.14 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(21/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(21/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:00:38] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:00:39] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:00:56] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:01:08] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:01:41] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=258 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:01:59] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:02:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:02:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:03:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:03:41] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:04:05] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:04:32] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:05:07] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:05:24] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:05:30] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:05:30] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 134.08 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(21/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(21/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:05:42] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:05:42] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:06:04] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=263 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:06:04] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:263
+[2026-11-28 03:06:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:06:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:06:49] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=263 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:07:01] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:07:14] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:07:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:08:16] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:08:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:09:18] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:09:34] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:10:20] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:10:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:10:32] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:10:32] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.98 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(21/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(21/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:10:43] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:10:43] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:11:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:11:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:11:45] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=268 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:11:45] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:268
+[2026-11-28 03:11:56] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=268 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:12:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:12:25] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:12:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:13:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:13:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:14:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(21/53)
+[2026-11-28 03:14:40] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:15:31] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 03:15:32] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:15:33] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:15:33] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:15:33] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.36 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(22/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(22/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:15:45] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:15:45] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:16:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:16:36] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:17:03] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=273 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:17:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:17:26] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=274 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:17:26] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:274
+[2026-11-28 03:17:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:18:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:18:40] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:18:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:19:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:19:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:20:37] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=369.07 → total=369.07
+[2026-11-28 03:20:38] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:20:38] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.29 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(22/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(22/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:20:46] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:20:46] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:20:46] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:21:24] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:21:25] 📊 [USA] 잔고 조회 완료: total=$370.58, cash=$32.89, holdings=['SOXS']
+[2026-11-28 03:21:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:22:10] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=279 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:22:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:22:50] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:23:06] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=280 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:23:06] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:280
+[2026-11-28 03:23:07] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:23:52] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:23:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:24:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:24:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:25:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:25:40] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:25:40] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.80 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(22/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(22/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:25:46] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:25:46] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:25:59] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:26:27] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:27:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:27:17] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=284 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:27:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:28:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:28:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:28:48] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=285 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:28:48] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:285
+[2026-11-28 03:29:00] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:29:08] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(22/53)
+[2026-11-28 03:29:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:30:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:30:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:30:45] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:30:45] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.90 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(23/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(23/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:30:51] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:30:52] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:31:14] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:31:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:32:16] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:32:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:32:28] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=289 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:33:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:33:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:34:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:34:21] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:34:32] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=291 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:34:32] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:291
+[2026-11-28 03:34:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:35:23] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:35:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:35:45] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:35:45] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 132.80 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(23/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(23/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:35:51] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:35:52] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:36:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:36:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:37:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:37:30] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:37:35] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=294 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:38:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:38:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:39:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:39:34] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:39:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:40:13] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=297 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:40:13] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:297
+[2026-11-28 03:40:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:40:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:40:47] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:40:47] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.19 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(23/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(23/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:40:53] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:40:54] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:41:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:41:40] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:42:29] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:42:42] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=299 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:42:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:43:20] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:43:43] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:44:11] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:44:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(23/53)
+[2026-11-28 03:45:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:45:47] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 03:45:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:45:48] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:45:48] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.10 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(24/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(24/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:45:54] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:45:54] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=302 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:45:54] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:302
+[2026-11-28 03:45:55] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:45:56] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:46:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:46:53] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:47:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:47:47] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=304 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:47:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:48:27] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:48:56] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:49:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:49:58] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:50:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:50:48] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:50:48] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.15 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(24/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(24/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:50:54] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:51:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:51:03] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:51:03] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:51:40] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=308 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:51:40] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:308
+[2026-11-28 03:51:51] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:52:05] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:52:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:52:55] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=309 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:53:07] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:53:29] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:54:09] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:54:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:55:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:55:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:55:51] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 03:55:51] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.23 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(24/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(24/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 03:55:57] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 03:56:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:56:05] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 03:56:17] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:56:55] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:57:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:57:24] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=314 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:57:24] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:314
+[2026-11-28 03:57:47] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:58:04] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=315 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 03:58:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:58:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 03:59:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(24/53)
+[2026-11-28 03:59:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:00:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:00:28] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:00:55] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:00:55] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.28 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(25/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(25/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:01:01] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:01:07] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:01:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:01:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:02:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:02:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:02:58] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:03:09] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=320 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:03:09] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:320
+[2026-11-28 04:03:15] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=320 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:03:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:03:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:04:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:04:43] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:05:27] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:05:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:05:56] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:05:56] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.11 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(25/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(25/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:06:02] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:06:09] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:06:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:06:49] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:07:01] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:07:53] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:07:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:08:27] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=325 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:08:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:08:57] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=325 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:08:57] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:325
+[2026-11-28 04:08:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:09:36] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:10:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:10:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:10:57] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:10:57] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.16 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(25/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(25/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:11:03] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:11:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:11:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:11:11] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:12:01] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:12:07] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:12:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:13:11] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:13:38] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=330 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:13:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:14:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(25/53)
+[2026-11-28 04:14:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:14:41] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=331 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:14:41] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:331
+[2026-11-28 04:15:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:15:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:16:00] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:16:00] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.28 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(26/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(26/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:16:07] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 04:16:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:16:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:16:15] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:16:20] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:17:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:17:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:17:55] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:18:25] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:18:46] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=335 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:18:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:19:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:19:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:20:24] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=337 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:20:24] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:337
+[2026-11-28 04:20:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:20:31] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:21:04] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:21:04] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.43 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(26/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(26/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:21:10] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:21:15] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:21:24] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:21:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:22:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:22:37] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:23:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:23:40] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:23:56] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=340 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:23:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:24:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:24:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:25:40] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:25:47] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:26:09] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=343 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:26:09] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:343
+[2026-11-28 04:26:10] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:26:10] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.51 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(26/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(26/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:26:16] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:26:16] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:26:27] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:26:51] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:27:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:27:53] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:28:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:28:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:28:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(26/53)
+[2026-11-28 04:29:08] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=345 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:29:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:30:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:30:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:31:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:31:13] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:31:13] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.40 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(27/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(27/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:31:19] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:31:19] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:31:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:31:54] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=348 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:31:54] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:348
+[2026-11-28 04:32:05] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:32:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:33:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:33:10] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:34:01] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:34:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:34:17] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=351 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:34:51] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:35:14] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:35:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:36:18] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:36:18] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:36:18] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.41 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(27/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(27/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:36:24] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:36:24] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:36:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:37:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:37:22] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:37:38] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=354 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:37:38] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:354
+[2026-11-28 04:38:12] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:38:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:39:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:39:26] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=355 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:39:27] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:39:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:40:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:40:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:41:20] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:41:20] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.28 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(27/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(27/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:41:26] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:41:27] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:41:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:41:33] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:42:20] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:42:37] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:43:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:43:23] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=360 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:43:23] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:360
+[2026-11-28 04:43:39] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:44:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:44:36] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=361 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:44:42] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(27/53)
+[2026-11-28 04:44:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:45:45] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:45:46] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:46:24] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:46:24] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.28 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:46:32] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 04:46:32] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:46:33] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:46:33] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:46:50] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:47:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:47:52] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:48:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:48:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:49:05] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=366 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:49:05] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:366
+[2026-11-28 04:49:06] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:49:46] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=365 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:49:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:49:58] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:50:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:51:01] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:51:28] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:51:28] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.36 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:51:34] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:51:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:51:36] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:52:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:52:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:53:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:53:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:54:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:54:10] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:54:47] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=371 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:54:47] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:371
+[2026-11-28 04:54:55] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=369 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 04:54:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:55:13] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:55:46] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:56:16] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:56:32] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 04:56:32] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.24 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 04:56:38] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 04:56:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:56:40] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 04:57:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:57:31] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:58:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:58:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 04:59:15] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 04:59:26] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:00:04] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=375 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:00:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:00:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:00:34] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=377 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:00:34] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:377
+[2026-11-28 05:00:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:01:32] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:01:32] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:01:32] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.19 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:01:38] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:01:44] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:01:45] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:02:32] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:02:33] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:03:23] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:03:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:04:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:04:37] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:05:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:05:16] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=378 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:05:39] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:05:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:06:18] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=383 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:06:18] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:383
+[2026-11-28 05:06:36] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:06:36] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.34 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:06:42] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:06:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:06:44] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:06:50] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:07:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:07:47] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:08:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:08:49] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:09:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:09:52] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:10:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:10:26] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=383 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:10:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:11:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:11:41] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:11:41] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.38 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:11:48] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:11:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:11:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:11:55] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:12:06] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=389 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:12:06] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:389
+[2026-11-28 05:12:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:12:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:13:25] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:14:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:14:16] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:15:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:15:08] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:15:35] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=388 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:16:00] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:16:06] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:16:44] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:16:44] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.34 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:16:50] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:16:51] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:16:57] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:17:04] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 05:17:10] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:17:42] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:17:49] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=394 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:17:49] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:394
+[2026-11-28 05:18:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:18:29] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:19:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:19:21] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:20:13] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:20:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:20:46] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=393 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:21:04] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:21:23] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:21:45] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:21:45] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.32 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:21:51] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:21:51] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:21:58] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:22:26] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:22:43] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:23:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:23:34] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=400 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:23:34] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:400
+[2026-11-28 05:23:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:24:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:24:33] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:25:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:25:35] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:25:57] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=398 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:26:03] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:26:38] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:26:50] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:26:50] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:26:50] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(28/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(28/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:26:56] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:27:02] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:27:37] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:27:43] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:28:27] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:28:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:29:18] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=406 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:29:18] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:406
+[2026-11-28 05:29:19] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:29:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(28/53)
+[2026-11-28 05:30:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:30:51] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:30:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:31:08] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=403 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:31:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:31:54] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:31:54] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:31:54] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.41 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:32:00] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:32:06] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:32:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:32:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:33:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:34:00] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:34:17] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:35:03] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=411 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:35:03] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:411
+[2026-11-28 05:35:03] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:35:09] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:36:01] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:36:08] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:36:18] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=408 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:36:52] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:36:58] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:36:58] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.50 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:37:06] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:37:06] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:37:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:37:39] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:38:15] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:38:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:39:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:39:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:40:08] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:40:21] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:40:48] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=417 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:40:48] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:417
+[2026-11-28 05:40:55] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:41:24] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=413 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:41:24] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:41:41] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:41:58] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:41:58] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.44 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:42:10] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:42:10] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:42:28] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:42:29] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:43:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:43:31] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:44:05] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:44:34] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:44:56] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:45:37] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:45:48] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:46:34] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=423 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:46:34] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:423
+[2026-11-28 05:46:34] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=417 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:46:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:46:41] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:47:03] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:47:03] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.36 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:47:15] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:47:15] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:47:26] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:47:34] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 05:47:45] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:48:18] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:48:48] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:49:10] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:49:51] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:50:02] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:50:54] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:50:55] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:51:45] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=421 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:51:46] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:51:57] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:52:03] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:52:03] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.42 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:52:20] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:52:20] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=429 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:52:20] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:429
+[2026-11-28 05:52:21] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:52:38] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:53:02] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:53:30] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:54:04] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:54:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:55:07] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:55:14] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:56:06] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:56:12] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:56:56] 📊 [USA KIS MINUTE SOURCE] SOXX NAS 완료 1분봉 | rows=426 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:56:57] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:57:04] 🛡️ [USA SOXX ORB] 기존 미등록 보유=SOXS — SOXX 방향 감시는 계속, 자동 인수·추가매수·매도는 하지 않음
+[2026-11-28 05:57:04] 🇺🇸 [USA SOXX ORB] UNMANAGED HOLDING | • 방향: 🟡 NEUTRAL | 주문 종목: 없음 | • SOXX 기준가: USD 133.33 | • 개장 레인지: 고가 132.30 / 저가 128.01 | • 15분 레짐: 15분 완료봉 워밍업 부족(29/53) | • RVOL: 미확인 | • 판단: 15분 완료봉 워밍업 부족(29/53) | • 실행: 미등록 계좌 보유 SOXS 존재 — 방향 모니터링만 수행, 전략 포지션으로 자동 인수하지 않음 | • 자동매매: OFF(관망)
+[2026-11-28 05:57:16] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:57:21] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-28 05:57:21] ℹ️ [USA SOXX ORB] 동일 알림 5분 중복 억제 | UNMANAGED HOLDING 
+[2026-11-28 05:57:49] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:58:07] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=435 | source_timezone=America/New_York | session=REGULAR
+[2026-11-28 05:58:07] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:435
+[2026-11-28 05:58:19] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 05:58:35] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:59:22] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=370.58 → total=370.58
+[2026-11-28 05:59:23] 🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | 주방향=🟡 NEUTRAL | 매매판정=WAIT | 목표=WAIT | 사유=15분 완료봉 워밍업 부족(29/53)
+[2026-11-28 06:00:03] 🔵 [USA] [SESSION] END — USA REGULAR 정규장 종료
+• 세션 시간: NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시)
+• 감지 시각: 2026-11-28 06:00:02 KST
+[2026-11-28 06:00:03] ✅ [SESSION NOTICE] USA END Telegram 전송 성공 | session=AFTER key=USA:2026-11-27:AFTER
+[2026-11-28 06:00:04] 🔵 [USA] [SESSION] START — USA AFTER 애프터마켓 시작
+• 세션 시간: NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / NY 16:00~17:00 / KST 06:00~07:00 익일 (표준시)
+• 감지 시각: 2026-11-28 06:00:02 KST
+[2026-11-28 06:00:04] ✅ [SESSION NOTICE] USA START Telegram 전송 성공 | session=AFTER key=USA:2026-11-27:AFTER
+[2026-11-28 06:00:04] ✅ [SESSION NOTICE] USA 세션 경계 알림 완료 | parts=END,START | session=AFTER key=USA:2026-11-27:AFTER
+[2026-11-28 06:00:04] 📊 [USA 정규장 통계] 거래일 2026-11-27 | 정규장 종료 NY 16:00 / KST KST 06:00
+• 실제 정규장 체결: 0건 (AUTO OFF)
+
+[2026-11-28 06:00:05] 👁️ [OBSERVATION_MODE] AUTO OFF 관망 모드
+• 실제 주문/체결 없이 확정 방향 신호로 가상매매를 기록합니다.
+• 최종 가상손익은 AFTER 장마감 가상청산 후 별도 메시지로 보고합니다.
+[2026-11-28 06:00:06] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:00 / KST 06:00
+[2026-11-28 06:00:07] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=120 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:00:07] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=1분 가격충격 관리 상태 — 신규진입 확인 대기 | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:00:07] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:00:07] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 0개 | ValueError: 완료 1분봉 데이터 없음
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 0개 | 최소 필요 25개 | 진행률 0% | 남은 완료봉 25개 | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 5분봉 집계: 완료=0/25 | 현재 세션 완료=0 | 원본 1분봉=0 (이전=0, 현재=0) | 집계 구간=0 | 미완료=0
+• 5분봉 대기 사유: ValueError: AFTER 세션의 EMA 입력 1분봉 없음
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:00:07] 🧾 [USA 미장 시작 상태 복원]
+• 마지막 저장 확정 추세: 🟢 BULLISH (상승)
+• 저장 시각: 2026-11-27 23:55:36 KST (21870초 전)
+• 현재 세션: 미국 애프터마켓(AFTER)
+• 현재 5분 EMA20: 워밍업 진행률 0% | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 최신 방향 확인: 대기 — 저장 방향은 현재 Quant 확정값으로 사용하지 않습니다.
+• 진입/주문 판단: WAIT — 최신 5분 EMA20 확인 전 신규 진입 없음
+[2026-11-28 06:00:08] ℹ️ [DIRECTION NOTICE] RESTORED_STATE 표시 전용 알림 | 현재 Quant/저장 방향 및 주문 상태 변경 없음
+[2026-11-28 06:00:08] ✅ [DIRECTION NOTICE TELEGRAM] USA 🟢 BULLISH 최초 상태 전송 완료
+[2026-11-28 06:00:08] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:00:40] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:01:03] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 1개 | ValueError: 1분 EMA20 워밍업(1/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 0개 | 최소 필요 25개 | 진행률 0% | 남은 완료봉 25개 | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 5분봉 집계: 완료=0/25 | 현재 세션 완료=0 | 원본 1분봉=1 (이전=0, 현재=1) | 집계 구간=1 | 미완료=1
+• 5분봉 대기 사유: ValueError: 완료 5분봉 구성 대기 (원본 1분봉 1개)
+• 미완료 구간 예시: 11-27 16:00 1/5분 (16:00~16:00)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:01:07] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(1/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:01:07] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:01:11] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:01:43] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:02:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 2개 | ValueError: 1분 EMA20 워밍업(2/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 0개 | 최소 필요 25개 | 진행률 0% | 남은 완료봉 25개 | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 5분봉 집계: 완료=0/25 | 현재 세션 완료=0 | 원본 1분봉=2 (이전=0, 현재=2) | 집계 구간=1 | 미완료=1
+• 5분봉 대기 사유: ValueError: 완료 5분봉 구성 대기 (원본 1분봉 2개)
+• 미완료 구간 예시: 11-27 16:00 2/5분 (16:00~16:01)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:02:08] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(2/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:02:08] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:02:14] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:02:23] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-28 06:02:46] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:03:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 3개 | ValueError: 1분 EMA20 워밍업(3/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 0개 | 최소 필요 25개 | 진행률 0% | 남은 완료봉 25개 | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 5분봉 집계: 완료=0/25 | 현재 세션 완료=0 | 원본 1분봉=3 (이전=0, 현재=3) | 집계 구간=1 | 미완료=1
+• 5분봉 대기 사유: ValueError: 완료 5분봉 구성 대기 (원본 1분봉 3개)
+• 미완료 구간 예시: 11-27 16:00 3/5분 (16:00~16:02)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:03:09] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(3/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:03:09] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:03:18] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:03:49] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:03:52] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=440 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:03:52] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:440
+[2026-11-28 06:04:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 4개 | ValueError: 1분 EMA20 워밍업(4/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 0개 | 최소 필요 25개 | 진행률 0% | 남은 완료봉 25개 | 남은 시간 산정 대기(1분봉 연속 데이터 확인)
+• 5분봉 집계: 완료=0/25 | 현재 세션 완료=0 | 원본 1분봉=4 (이전=0, 현재=4) | 집계 구간=1 | 미완료=1
+• 5분봉 대기 사유: ValueError: 완료 5분봉 구성 대기 (원본 1분봉 4개)
+• 미완료 구간 예시: 11-27 16:00 4/5분 (16:00~16:03)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:04:10] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(4/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:04:10] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:04:21] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:04:51] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:05:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 5개 | ValueError: 1분 EMA20 워밍업(5/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 1개 | 최소 필요 25개 | 진행률 4% | 남은 완료봉 24개 | 남은 시간 약 2시간
+• 5분봉 집계: 완료=1/25 | 현재 세션 완료=1 | 원본 1분봉=5 (이전=0, 현재=5) | 집계 구간=1 | 미완료=0
+• 5분봉 대기 사유: EMA20 워밍업(1/25 완료 5분봉)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:05:08] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:05 / KST 06:05
+[2026-11-28 06:05:12] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(5/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:05:12] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:05:20] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=125 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:05:23] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:05:53] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:06:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 6개 | ValueError: 1분 EMA20 워밍업(6/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 1개 | 최소 필요 25개 | 진행률 4% | 남은 완료봉 24개 | 남은 시간 약 1시간 59분
+• 5분봉 집계: 완료=1/25 | 현재 세션 완료=1 | 원본 1분봉=6 (이전=0, 현재=6) | 집계 구간=2 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(1/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:05 1/5분 (16:05~16:05)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:06:12] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(6/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:06:12] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:06:25] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:06:56] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:07:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 7개 | ValueError: 1분 EMA20 워밍업(7/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 1개 | 최소 필요 25개 | 진행률 4% | 남은 완료봉 24개 | 남은 시간 약 1시간 58분
+• 5분봉 집계: 완료=1/25 | 현재 세션 완료=1 | 원본 1분봉=7 (이전=0, 현재=7) | 집계 구간=2 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(1/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:05 2/5분 (16:05~16:06)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:07:14] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(7/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:07:14] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:07:25] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-28 06:07:27] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:07:57] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:08:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 8개 | ValueError: 1분 EMA20 워밍업(8/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 1개 | 최소 필요 25개 | 진행률 4% | 남은 완료봉 24개 | 남은 시간 약 1시간 57분
+• 5분봉 집계: 완료=1/25 | 현재 세션 완료=1 | 원본 1분봉=8 (이전=0, 현재=8) | 집계 구간=2 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(1/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:05 3/5분 (16:05~16:07)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:08:16] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(8/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:08:16] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:08:30] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:09:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 9개 | ValueError: 1분 EMA20 워밍업(9/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 1개 | 최소 필요 25개 | 진행률 4% | 남은 완료봉 24개 | 남은 시간 약 1시간 56분
+• 5분봉 집계: 완료=1/25 | 현재 세션 완료=1 | 원본 1분봉=9 (이전=0, 현재=9) | 집계 구간=2 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(1/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:05 4/5분 (16:05~16:08)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:09:00] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:09:16] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(9/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:09:16] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:09:25] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=446 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:09:25] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:446
+[2026-11-28 06:09:32] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:10:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 10개 | ValueError: 1분 EMA20 워밍업(10/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 2개 | 최소 필요 25개 | 진행률 8% | 남은 완료봉 23개 | 남은 시간 약 1시간 55분
+• 5분봉 집계: 완료=2/25 | 현재 세션 완료=2 | 원본 1분봉=10 (이전=0, 현재=10) | 집계 구간=2 | 미완료=0
+• 5분봉 대기 사유: EMA20 워밍업(2/25 완료 5분봉)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:10:02] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:10:08] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:10 / KST 06:10
+[2026-11-28 06:10:18] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(10/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:10:18] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:10:34] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=130 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:10:34] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:11:02] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 11개 | ValueError: 1분 EMA20 워밍업(11/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 2개 | 최소 필요 25개 | 진행률 8% | 남은 완료봉 23개 | 남은 시간 약 1시간 54분
+• 5분봉 집계: 완료=2/25 | 현재 세션 완료=2 | 원본 1분봉=11 (이전=0, 현재=11) | 집계 구간=3 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(2/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:10 1/5분 (16:10~16:10)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:11:04] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:11:18] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(11/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:11:18] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:11:36] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:12:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 12개 | ValueError: 1분 EMA20 워밍업(12/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 2개 | 최소 필요 25개 | 진행률 8% | 남은 완료봉 23개 | 남은 시간 약 1시간 53분
+• 5분봉 집계: 완료=2/25 | 현재 세션 완료=2 | 원본 1분봉=12 (이전=0, 현재=12) | 집계 구간=3 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(2/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:10 2/5분 (16:10~16:11)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:12:06] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:12:19] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(12/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:12:19] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:12:26] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-28 06:12:37] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:13:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 13개 | ValueError: 1분 EMA20 워밍업(13/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 2개 | 최소 필요 25개 | 진행률 8% | 남은 완료봉 23개 | 남은 시간 약 1시간 52분
+• 5분봉 집계: 완료=2/25 | 현재 세션 완료=2 | 원본 1분봉=13 (이전=0, 현재=13) | 집계 구간=3 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(2/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:10 3/5분 (16:10~16:12)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:13:07] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:13:21] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(13/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:13:21] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:13:39] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:14:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 14개 | ValueError: 1분 EMA20 워밍업(14/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 2개 | 최소 필요 25개 | 진행률 8% | 남은 완료봉 23개 | 남은 시간 약 1시간 51분
+• 5분봉 집계: 완료=2/25 | 현재 세션 완료=2 | 원본 1분봉=14 (이전=0, 현재=14) | 집계 구간=3 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(2/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:10 4/5분 (16:10~16:13)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:14:09] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:14:21] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(14/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:14:21] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:14:41] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:15:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 15개 | ValueError: 1분 EMA20 워밍업(15/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 3개 | 최소 필요 25개 | 진행률 12% | 남은 완료봉 22개 | 남은 시간 약 1시간 50분
+• 5분봉 집계: 완료=3/25 | 현재 세션 완료=3 | 원본 1분봉=15 (이전=0, 현재=15) | 집계 구간=3 | 미완료=0
+• 5분봉 대기 사유: EMA20 워밍업(3/25 완료 5분봉)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:15:03] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=452 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:15:03] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:452
+[2026-11-28 06:15:09] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:15 / KST 06:15
+[2026-11-28 06:15:11] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:15:24] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(15/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:15:24] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:15:43] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=135 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:15:43] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:16:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 16개 | ValueError: 1분 EMA20 워밍업(16/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 3개 | 최소 필요 25개 | 진행률 12% | 남은 완료봉 22개 | 남은 시간 약 1시간 49분
+• 5분봉 집계: 완료=3/25 | 현재 세션 완료=3 | 원본 1분봉=16 (이전=0, 현재=16) | 집계 구간=4 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(3/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:15 1/5분 (16:15~16:15)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:16:14] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:16:24] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(16/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:16:24] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:16:45] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:17:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 17개 | ValueError: 1분 EMA20 워밍업(17/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 3개 | 최소 필요 25개 | 진행률 12% | 남은 완료봉 22개 | 남은 시간 약 1시간 48분
+• 5분봉 집계: 완료=3/25 | 현재 세션 완료=3 | 원본 1분봉=17 (이전=0, 현재=17) | 집계 구간=4 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(3/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:15 2/5분 (16:15~16:16)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:17:15] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:17:25] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(17/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:17:25] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:17:27] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-28 06:17:47] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:18:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 18개 | ValueError: 1분 EMA20 워밍업(18/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 3개 | 최소 필요 25개 | 진행률 12% | 남은 완료봉 22개 | 남은 시간 약 1시간 47분
+• 5분봉 집계: 완료=3/25 | 현재 세션 완료=3 | 원본 1분봉=18 (이전=0, 현재=18) | 집계 구간=4 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(3/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:15 3/5분 (16:15~16:17)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:18:17] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:18:27] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-28 06:18:27] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(18/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:18:27] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:18:48] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:19:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 19개 | ValueError: 1분 EMA20 워밍업(19/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 3개 | 최소 필요 25개 | 진행률 12% | 남은 완료봉 22개 | 남은 시간 약 1시간 46분
+• 5분봉 집계: 완료=3/25 | 현재 세션 완료=3 | 원본 1분봉=19 (이전=0, 현재=19) | 집계 구간=4 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(3/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:15 4/5분 (16:15~16:18)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:19:18] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:19:28] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(19/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:19:28] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:19:50] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:20:00] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 20개 | ValueError: 1분 EMA20 워밍업(20/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 4개 | 최소 필요 25개 | 진행률 16% | 남은 완료봉 21개 | 남은 시간 약 1시간 45분
+• 5분봉 집계: 완료=4/25 | 현재 세션 완료=4 | 원본 1분봉=20 (이전=0, 현재=20) | 집계 구간=4 | 미완료=0
+• 5분봉 대기 사유: EMA20 워밍업(4/25 완료 5분봉)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:20:11] 👁️ [USA AFTER] 관망 모드 — 분석만 수행 | NY 16:20 / KST 06:20
+[2026-11-28 06:20:22] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:20:29] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(20/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:20:29] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:20:38] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=457 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:20:38] 🗃️ [USA SESSION HISTORY] session=AFTER | sampled=SOXS:457
+[2026-11-28 06:20:49] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=140 | source_timezone=America/New_York | session=AFTER
+[2026-11-28 06:20:53] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:21:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 21개 | ValueError: 1분 EMA20 워밍업(21/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 4개 | 최소 필요 25개 | 진행률 16% | 남은 완료봉 21개 | 남은 시간 약 1시간 44분
+• 5분봉 집계: 완료=4/25 | 현재 세션 완료=4 | 원본 1분봉=21 (이전=0, 현재=21) | 집계 구간=5 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(4/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:20 1/5분 (16:20~16:20)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:21:25] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:21:31] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(21/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:21:31] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:21:56] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:22:01] 🔍 [QUANT]
+• 세션: 애프터마켓
+• 1분봉 EMA20 각도: 미확인 (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 1분봉 (5분)
+  └ 계산 데이터: 완료봉 22개 | ValueError: 1분 EMA20 워밍업(22/25)
+• 5분봉 EMA20 각도: 미확인 (EMA 워밍업) (미확인 (판정 기준 ±2.50°))
+  └ 기울기 비교: 최근 5개 5분봉 (25분)
+  └ 계산 데이터: 완료봉 4개 | 최소 필요 25개 | 진행률 16% | 남은 완료봉 21개 | 남은 시간 약 1시간 43분
+• 5분봉 집계: 완료=4/25 | 현재 세션 완료=4 | 원본 1분봉=22 (이전=0, 현재=22) | 집계 구간=5 | 미완료=1
+• 5분봉 대기 사유: EMA20 워밍업(4/25 완료 5분봉)
+• 미완료 구간 예시: 11-27 16:20 2/5분 (16:20~16:21)
+• 메인 구조 방향: 🟢 BULLISH (5분 BOS/CHoCH)
+• 실제 매매 방향: WAIT (WAIT — 신규매수 금지)
+• 판정 근거: 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+• 진입 판정: WAIT
+| 1분 방향=🟡 NEUTRAL | BOS/1분 EMA 정렬=DATA_WAIT | 초기후보=🟡 NEUTRAL | EMA20 정렬=0/2 | 구조확인=False | 반전감시=NONE (🟡 NEUTRAL) | EMA20 각도가 상승/하락 후보 방향을 아직 만들지 못함
+[2026-11-28 06:22:28] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-11-28 06:22:28] 📌 [TRADING STATUS] USA | AFTER | 주구조=🟢 BULLISH | 매매판정=WAIT | 목표=WAIT | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-28 06:22:32] 🔎 [BOS EMA ENTRY CHECK] USA | 5분 BOS 방향=🟢 BULLISH | 1분 EMA20 방향=🟡 NEUTRAL | 1분 EMA 각도=미확인 (기준=±2.50°) | EMA 지속성 판정=WAIT | 신규진입=BLOCKED | 목표 ETF=WAIT (방향·진입 확인) | 사유=ValueError: 1분 EMA20 워밍업(22/25) | 주문·체결 여부는 별도 ORDER EXECUTION 로그에서 확인
+[2026-11-28 06:22:32] 🧭 [DIRECTION DECISION] USA | 주구조=🟢 BULLISH (BOS_CHOCH_5M) | 진입 EMA=🟡 NEUTRAL | 매매방향=WAIT | 목표=WAIT | 판정=WAIT | 주구조 🟢 BULLISH / 진입 EMA 데이터 대기 — 신규매수 대기
+[2026-11-28 06:23:00] 🔍 [QUANT]
+• 세션: 애프터마켓
