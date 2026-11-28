@@ -176,7 +176,7 @@ def default_state(session_date=""):
     return {
         "version": 1, "session_date": str(session_date or ""),
         "timeframe_strategy": "3m",
-        "minute_bars": [], "history_gap": False,
+        "minute_bars": [], "history_gap": False, "preopen_context": None,
         "morning_used": False, "afternoon_used": False, "position": None,
         "overnight_position": False, "flow_history": [],
         "flow_last_poll_ts": 0.0, "flow_status": "NOT_COLLECTED",
@@ -463,6 +463,17 @@ def market_snapshot(state, now):
         if isinstance(bar, dict) and str(bar.get("bar_key") or "").startswith(today_key)
     ]
     bars.sort(key=lambda item: str(item.get("bar_key") or ""))
+    preopen_context = state.get("preopen_context")
+    preopen_context = preopen_context if isinstance(preopen_context, dict) else {}
+    # Use only the direct KODEX200 auction gap. Samsung gap remains a separate
+    # legacy reference and must not be silently treated as index data.
+    preopen_gap_pct = _number(preopen_context.get("index_gap_pct"))
+    preopen_gap_direction = (
+        "BULLISH" if preopen_gap_pct is not None and preopen_gap_pct >= 0.30
+        else "BEARISH" if preopen_gap_pct is not None and preopen_gap_pct <= -0.30
+        else "NEUTRAL" if preopen_gap_pct is not None
+        else "UNKNOWN"
+    )
     opening_bars = [
         bar for bar in bars if "0900" <= str(bar.get("bar_key", ""))[8:12] < "0910"
     ]
@@ -518,6 +529,9 @@ def market_snapshot(state, now):
     last_three_minute_vwap = _vwap_for_bars(bars_to_last_three_minute)
     return {
         "ready": ready, "history_gap": bool(state.get("history_gap", False)),
+        "preopen_context": preopen_context,
+        "preopen_gap_pct": preopen_gap_pct,
+        "preopen_gap_direction": preopen_gap_direction,
         "bars": regular_bars, "opening_bars": opening_bars,
         "opening_ready": opening_ready, "opening_range_high": or_high,
         "opening_range_low": or_low,
@@ -617,16 +631,27 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
     )
     if close is None or vwap is None or vwap <= 0 or close <= vwap:
         return None
+    preopen_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
+    opening_high = _number(market.get("opening_range_high"))
+    # Strong negative KODEX200 pre-open gaps need a first-10m high reclaim
+    # before a counter-gap long can be released.
+    if preopen_direction == "BEARISH" and (opening_high is None or close <= opening_high):
+        return None
     if not key or key == str(state.get("last_signal_key") or ""):
         return None
+    preopen_gap = _number(market.get("preopen_gap_pct"))
+    preopen_note = (
+        f" | KODEX200 장전 예상갭={preopen_gap:+.3f}%"
+        if preopen_gap is not None else " | KODEX200 장전 예상갭 미확인"
+    )
     return {
         "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
         "direction": "BULLISH", "bar_key": key,
         "reason": (
             "첫 1시간 추세 관찰 완료 + 3분봉 HH/HL 상승구조 확인 + "
             f"3분봉 신규 Bullish BOS({float(bos.get('level')):,.2f}) + "
-            f"VWAP 상단 + 외국인 선물 및 현물/프로그램 수급 확인 "
-            f"| 5일 평균 일중범위={avg_range:.2f}%"
+            "VWAP 상단 + 외국인 선물 및 현물/프로그램 수급 확인"
+            f"{preopen_note} | 5일 평균 일중범위={avg_range:.2f}%"
         ),
     }
 
@@ -719,6 +744,16 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
     if not last_key or last_key < failed_key:
         return None
 
+    preopen_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
+    if preopen_direction == "BULLISH":
+        opening_low = _number(market.get("opening_range_low"))
+        last_three = market.get("last_three_minute_bar")
+        last_three_close = _number(last_three.get("close")) if isinstance(last_three, dict) else None
+        # Strong positive KODEX200 pre-open gaps need a first-10m low break
+        # before a counter-gap inverse signal can be released.
+        if opening_low is None or last_three_close is None or last_three_close >= opening_low:
+            return None
+
     # Consume this exact breakdown/retest/failure sequence once. A new
     # breakdown must occur before another afternoon entry can be generated.
     state["afternoon_signal_consumed_key"] = failed_key
@@ -766,6 +801,8 @@ def build_entry_diagnostic(
     ).upper()
     average_range = _number(avg_daily_range_pct)
     flow_ok = flow_confirms_morning_long(flow, now_ts, flow_max_age_sec)
+    preopen_gap_pct = _number(market.get("preopen_gap_pct"))
+    preopen_gap_direction = str(market.get("preopen_gap_direction") or "UNKNOWN").upper()
 
     if isinstance(entry, dict):
         status = "SIGNAL"
@@ -807,6 +844,15 @@ def build_entry_diagnostic(
                 reason = "외국인 KOSPI200 선물 순매수 미확인"
             else:
                 reason = "외국인 현물 순매수 또는 명시적 프로그램 전체 순매수 미확인"
+        elif preopen_gap_direction == "BEARISH" and (
+            market.get("opening_range_high") is None
+            or close is None
+            or close <= (_number(market.get("opening_range_high")) or float("inf"))
+        ):
+            reason = (
+                f"장전 KODEX200 하락갭({preopen_gap_pct:+.3f}%) 반대 진입 — "
+                "09:00~09:10 시초 고가 회복 확인 대기"
+            )
         elif trend != "BULLISH":
             reason = f"3분봉 HH+HL 상승구조 미확정 (현재 {trend})"
         elif not bos_ready:
@@ -828,7 +874,16 @@ def build_entry_diagnostic(
         failed = str(state.get("afternoon_retest_failed_key") or "")
         consumed = str(state.get("afternoon_signal_consumed_key") or "")
         status = "WAIT"
-        if trend != "BEARISH":
+        if preopen_gap_direction == "BULLISH" and (
+            market.get("opening_range_low") is None
+            or close is None
+            or close >= (_number(market.get("opening_range_low")) or 0.0)
+        ):
+            reason = (
+                f"장전 KODEX200 상승갭({preopen_gap_pct:+.3f}%) 반대 진입 — "
+                "09:00~09:10 시초 저가 하향 이탈 확인 대기"
+            )
+        elif trend != "BEARISH":
             reason = f"3분봉 LH+LL 하락 구조 미확정 (현재 {trend}) — 인버스 신규진입 대기"
         elif bos_latched_direction != "BEARISH" or trade_direction != "BEARISH":
             reason = (
@@ -855,6 +910,8 @@ def build_entry_diagnostic(
         "trend": trend, "bos_ready": bos_ready, "bos_event": bos_event,
         "bos_direction": bos_direction, "bos_level": _number(bos.get("level")),
         "close": close, "vwap": vwap, "average_range_pct": average_range,
+        "preopen_gap_pct": preopen_gap_pct,
+        "preopen_gap_direction": preopen_gap_direction,
         "flow_ok": flow_ok,
     }
 

@@ -46,7 +46,7 @@ def should_run_kor_vwap_worker(
     )
     if (
         current.weekday() >= 5
-        or not (dtime(9, 0) <= current.time().replace(tzinfo=None) < dtime(15, 30))
+        or not (dtime(8, 30) <= current.time().replace(tzinfo=None) < dtime(15, 30))
     ):
         return False
 
