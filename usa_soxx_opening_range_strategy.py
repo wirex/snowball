@@ -369,25 +369,49 @@ def _atr(bars: pd.DataFrame, period: int) -> Optional[float]:
 
 
 def _regime(bars15: pd.DataFrame, cfg: Mapping[str, Any]) -> dict:
+    """Use EMA20 as a labelled bootstrap regime until EMA50 has full history.
+
+    A new SOXX archive cannot have 53 completed 15m bars on its first session.
+    Requiring the full EMA20/50 warm-up before publishing *any* direction made
+    the regular-session strategy unable to signal for one or more whole days.
+    After 20 completed bars, publish a provisional EMA20-only regime; the
+    opening-range breakout, 5m retest/continuation, RVOL and risk gates remain
+    mandatory. Once the full configured history exists, switch to EMA20/50.
+    """
+    count = int(len(bars15))
+    required = max(1, int(cfg["min_15m_bars"]))
+    ema20_required = max(
+        int(cfg["ema_short"]),
+        int(cfg["ema_slope_lookback"]) + 1,
+        5,
+    )
     result = {
         "direction": "NEUTRAL",
         "reason": "15분 EMA20/50 정렬 대기",
         "ema20": None,
         "ema50": None,
         "ema20_slope_pct": None,
-        "bars": int(len(bars15)),
+        "bars": count,
+        "warmup_mode": "WAIT",
+        "full_warmup_ready": False,
+        "full_warmup_bars_required": required,
+        "ema20_warmup_bars_required": ema20_required,
     }
-    required = int(cfg["min_15m_bars"])
-    if len(bars15) < required:
-        result["reason"] = f"15분 완료봉 워밍업 부족({len(bars15)}/{required})"
+    close = pd.to_numeric(bars15["close"], errors="coerce").dropna()
+    if len(close) < ema20_required:
+        result["reason"] = (
+            f"15분 EMA20 초기 워밍업 부족({len(close)}/{ema20_required})"
+            f" | EMA50 완전 워밍업={required}봉 필요"
+        )
         return result
 
-    close = pd.to_numeric(bars15["close"], errors="coerce")
     ema20 = close.ewm(span=int(cfg["ema_short"]), adjust=False).mean()
     ema50 = close.ewm(span=int(cfg["ema_long"]), adjust=False).mean()
     lookback = max(1, int(cfg["ema_slope_lookback"]))
     if len(ema20) <= lookback:
+        result["reason"] = "15분 EMA 기울기 비교 데이터 대기"
         return result
+
     fast = _number(ema20.iloc[-1], 0.0)
     slow = _number(ema50.iloc[-1], 0.0)
     last_close = _number(close.iloc[-1], 0.0)
@@ -400,6 +424,33 @@ def _regime(bars15: pd.DataFrame, cfg: Mapping[str, Any]) -> dict:
         "close": last_close,
     })
     threshold = abs(float(cfg["ema_slope_min_pct"]))
+
+    if count < required:
+        result["warmup_mode"] = "EMA20_FALLBACK"
+        if last_close > fast and slope >= threshold:
+            result["direction"] = "BULLISH"
+            result["reason"] = (
+                f"초기 SOXX 15분 EMA20 상승 확인(EMA50 준비 중 "
+                f"{count}/{required}) | close={last_close:.2f} "
+                f"EMA20={fast:.2f} slope={slope:+.3f}%"
+            )
+        elif last_close < fast and slope <= -threshold:
+            result["direction"] = "BEARISH"
+            result["reason"] = (
+                f"초기 SOXX 15분 EMA20 하락 확인(EMA50 준비 중 "
+                f"{count}/{required}) | close={last_close:.2f} "
+                f"EMA20={fast:.2f} slope={slope:+.3f}%"
+            )
+        else:
+            result["reason"] = (
+                f"초기 SOXX 15분 EMA20 중립 | EMA50 준비 중 "
+                f"{count}/{required} | close={last_close:.2f} "
+                f"EMA20={fast:.2f} slope={slope:+.3f}%"
+            )
+        return result
+
+    result["warmup_mode"] = "FULL_EMA20_50"
+    result["full_warmup_ready"] = True
     if last_close > fast > slow and slope >= threshold:
         result["direction"] = "BULLISH"
         result["reason"] = "SOXX 15분 종가 > EMA20 > EMA50, EMA20 상승"
