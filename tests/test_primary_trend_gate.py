@@ -41,7 +41,7 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.28.01")
+        self.assertEqual(version, "11.28.02")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
         self.assertIn("Current production direction engine — 11.26.08", readme)
