@@ -107,6 +107,14 @@ class TestFastStochastic10m(unittest.TestCase):
         self.assertGreater(result["fast_k"], result["fast_d"])
         self.assertLessEqual(result["previous_fast_k"], result["previous_fast_d"])
 
+    def test_buy_threshold_includes_exactly_20(self):
+        result = calculate_fast_stochastic_10m(
+            make_kd_cross_bars(values=(10.0, 5.0, 5.0, 21.0))
+        )
+        self.assertAlmostEqual(result["fast_k"], 20.0)
+        self.assertTrue(result["bullish_cross"])
+        self.assertEqual(result["signal"], "BUY")
+
     def test_oversold_without_kd_cross_is_wait(self):
         result = calculate_fast_stochastic_10m(
             make_kd_cross_bars(values=(10.0, 12.0, 11.0, 9.0))
