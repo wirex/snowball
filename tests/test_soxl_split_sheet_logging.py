@@ -387,6 +387,8 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         self.assertIn("_soxl_split_entry_gate(watch)", self.source)
         self.assertIn("_soxl_split_live_entry_decision", self.source)
         self.assertIn("order_placed", self.source)
+        self.assertIn("Restore the most recent completed-daily-bar candidates", self.source)
+        self.assertIn("VWAP 계산 보류", self.source)
 
     def _load_live_decision_helpers(self):
         tree = ast.parse(self.source)
