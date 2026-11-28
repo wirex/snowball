@@ -22752,24 +22752,33 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         return False
 
     active_trade = state.get("active_trade")
+    _usa_orb_managed_holdings_unavailable = False
     if isinstance(active_trade, dict) and not bool(active_trade.get("paper", False)):
         live_holdings = _usa_soxx_orb_holdings(force=False)
         if live_holdings is None:
-            return False
-        live_qty = _usa_soxx_orb_qty(live_holdings, active_trade.get("ticker"))
-        if live_qty <= 0:
-            state["active_trade"] = None
-            state["pending_action"] = ""
-            state["pending_order"] = None
+            # Keep evaluating SOXX so a technical signal is still visible.
+            # The later order path remains blocked until KIS ownership is verified.
+            _usa_orb_managed_holdings_unavailable = True
             log_event_keepalive(
-                "USA_SOXX_ORB_EXTERNAL_FLAT",
-                "ℹ️ [USA SOXX ORB] KIS 잔고 0주 확인 — 수동/외부 청산으로 전략 상태 종료",
-                interval_sec=120,
+                "USA_SOXX_ORB_MANAGED_HOLDINGS_UNAVAILABLE",
+                "⚠️ [USA SOXX ORB] 전략 보유잔고 확인 실패 — SOXX 신호 감시는 계속, 추가주문은 안전 차단",
+                interval_sec=60,
             )
-            _usa_soxx_orb_save_state(state)
-            return False
-        active_trade["qty"] = live_qty
-        state["active_trade"] = active_trade
+        else:
+            live_qty = _usa_soxx_orb_qty(live_holdings, active_trade.get("ticker"))
+            if live_qty <= 0:
+                state["active_trade"] = None
+                state["pending_action"] = ""
+                state["pending_order"] = None
+                log_event_keepalive(
+                    "USA_SOXX_ORB_EXTERNAL_FLAT",
+                    "ℹ️ [USA SOXX ORB] KIS 잔고 0주 확인 — 수동/외부 청산으로 전략 상태 종료",
+                    interval_sec=120,
+                )
+                _usa_soxx_orb_save_state(state)
+                return False
+            active_trade["qty"] = live_qty
+            state["active_trade"] = active_trade
 
     active_trade = state.get("active_trade")
     if isinstance(active_trade, dict):
@@ -22804,14 +22813,22 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         _usa_soxx_orb_save_state(state)
 
     unmanaged_holdings = []
+    _usa_orb_unmanaged_holdings_unavailable = False
     if not isinstance(active_trade, dict):
         holdings = _usa_soxx_orb_holdings(force=False)
         if holdings is None:
-            return False
-        unmanaged_holdings = [
-            ticker for ticker in (USA_LEV, USA_INV)
-            if _usa_soxx_orb_qty(holdings, ticker) > 0
-        ]
+            # A failed account snapshot must not erase an otherwise valid SOXX signal.
+            _usa_orb_unmanaged_holdings_unavailable = True
+            log_event_keepalive(
+                "USA_SOXX_ORB_UNMANAGED_HOLDINGS_UNAVAILABLE",
+                "⚠️ [USA SOXX ORB] 계좌 보유잔고 확인 실패 — 신호 감시는 계속, 신규주문은 안전 차단",
+                interval_sec=60,
+            )
+        else:
+            unmanaged_holdings = [
+                ticker for ticker in (USA_LEV, USA_INV)
+                if _usa_soxx_orb_qty(holdings, ticker) > 0
+            ]
 
     history = current_soxx_df if isinstance(current_soxx_df, pd.DataFrame) else pd.DataFrame()
     latest_key = ""
@@ -22861,7 +22878,12 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
     _orb_entry_block_reason = str(result.get("entry_block_reason") or "")
     _orb_entry_action = _orb_signal_action in ("ENTRY_1", "ADD_2")
     _orb_signal_blocked_by_holdings = bool(
-        _orb_entry_action and unmanaged_holdings
+        _orb_entry_action
+        and (
+            unmanaged_holdings
+            or _usa_orb_unmanaged_holdings_unavailable
+            or _usa_orb_managed_holdings_unavailable
+        )
     )
     _orb_signal_blocked_by_risk = bool(
         _orb_entry_action and _orb_entry_block_reason
@@ -22918,9 +22940,17 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         _signal_result["reason"] = _orb_signal_reason
         if _orb_signal_action in ("ENTRY_1", "ADD_2"):
             if _orb_signal_blocked_by_holdings:
+                if unmanaged_holdings:
+                    _holdings_block_note = (
+                        f"기존 미등록 보유 {','.join(unmanaged_holdings)} 확인 — "
+                        "자동 인수·추가매수·매도하지 않습니다."
+                    )
+                elif _usa_orb_managed_holdings_unavailable:
+                    _holdings_block_note = "전략 보유잔고 조회 실패 — 기존 포지션 소유권 확인 전 추가주문 금지."
+                else:
+                    _holdings_block_note = "계좌 보유잔고 조회 실패 — 미등록 포지션 여부 확인 전 신규주문 금지."
                 _signal_note = (
-                    f"기술적 진입 신호 발생. 기존 미등록 보유 {','.join(unmanaged_holdings)}가 있어 "
-                    "신규주문은 차단했습니다. 계좌 보유분을 전략 포지션으로 인수하지 않습니다."
+                    f"기술적 진입 신호 발생. {_holdings_block_note}"
                 )
             elif _orb_entry_block_reason:
                 _signal_note = (
@@ -22951,6 +22981,10 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         _usa_soxx_orb_notify(
             _signal_result, _signal_notice_action, _signal_notice_ticker, _signal_note
         )
+
+    if _orb_signal_blocked_by_holdings and not unmanaged_holdings:
+        # Signal was already sent above; only suppress any execution attempt.
+        action = "WAIT"
 
     if unmanaged_holdings:
         _unmanaged_text = ",".join(unmanaged_holdings)
