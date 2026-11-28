@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.28.07
+# 11.28.12: Add final SPLIT DECISION; require complete daily-stage confirmation plus a completed regular-session 5m retest/reclaim above VWAP. Display-only, no order placement.
 # 11.28.07: Publish KOR pre-open direction from multi-horizon K200F + KODEX200 auction context; regular 3m structure/BOS supersedes it, orders remain regular-only.
 # 11.28.06: Restore KOSPI200 night-futures contract discovery and 08:00/08:45 pre-open context.
 # 11.28.05: Start KOR monitoring pre-open; use KODEX200 indicative auction gap as context while keeping orders regular-session-only.
@@ -568,7 +569,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.11"
+VERSION = "11.28.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -30355,10 +30356,303 @@ def _soxl_split_buy_decision(watch):
     return "WAIT"
 
 
+def _soxl_split_entry_gate(watch):
+    """Check completed-daily-bar readiness before looking for an intraday entry."""
+    if not isinstance(watch, dict) or not watch.get("ready"):
+        return {
+            "decision": "WAIT", "eligible": False,
+            "reason": "완료 일봉 데이터 대기",
+        }
+    if bool(watch.get("entry_risk_block")) or bool(watch.get("invalidated")):
+        return {
+            "decision": "BLOCK", "eligible": False,
+            "reason": "변동성/신용 위험 또는 매수 구조 무효화",
+        }
+    if not bool(watch.get("score_complete")):
+        return {
+            "decision": "WAIT", "eligible": False,
+            "reason": "SOXX·SOX·거시 데이터 완성 대기",
+        }
+    try:
+        stage = int(float(watch.get("stage") or 0))
+    except (TypeError, ValueError, OverflowError):
+        stage = 0
+    stage_rules = {
+        2: ("buy1_confirmation", "buy1_trigger_price", (
+            "drawdown_ok", "rsi_recovery", "no_new_low", "higher_closes",
+            "structure_break", "volatility_ok", "macro_credit_ok", "entry_risk_ok",
+        )),
+        3: ("buy2_confirmation", "buy2_trigger_price", (
+            "above_ema20", "ema20_slope_up",
+        )),
+        4: ("buy3_confirmation", "buy3_trigger_price", (
+            "above_sma50", "sma50_slope_up", "soxx_confirmed", "sox_confirmed",
+        )),
+    }
+    if stage not in stage_rules:
+        return {
+            "decision": "WAIT", "eligible": False,
+            "reason": "일봉 매수 단계 미충족",
+        }
+    confirmation_key, price_key, required_flags = stage_rules[stage]
+    confirmation = watch.get(confirmation_key)
+    if not isinstance(confirmation, dict) or not all(
+        bool(confirmation.get(flag)) for flag in required_flags
+    ):
+        return {
+            "decision": "WAIT", "eligible": False,
+            "reason": f"BUY{stage - 1} 일봉 확인 조건 미충족",
+        }
+    try:
+        trigger_price = float(watch.get(price_key) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        trigger_price = 0.0
+    if trigger_price <= 0:
+        return {
+            "decision": "WAIT", "eligible": False,
+            "reason": "단계별 매수 기준가격 없음",
+        }
+    return {
+        "decision": "WAIT", "eligible": True, "stage": stage,
+        "trigger_price": trigger_price,
+        "reason": "일봉 조건 충족 — 정규장 5분봉 되돌림/회복 확인 대기",
+    }
+
+
+def _soxl_split_live_entry_decision(watch, minute_frame, now_ny):
+    """Return BUY only after a completed regular-session 5m retest and VWAP reclaim."""
+    gate = _soxl_split_entry_gate(watch)
+    if not gate.get("eligible"):
+        return gate
+    if now_ny is None or not hasattr(now_ny, "strftime"):
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "뉴욕 현지 시각 확인 대기",
+        }
+    if now_ny.weekday() >= 5:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "미국 거래일 아님",
+        }
+    now_minutes = int(now_ny.hour) * 60 + int(now_ny.minute)
+    if now_minutes < (9 * 60 + 45) or now_minutes >= (16 * 60):
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "정규장 09:45 이후 진입 확인 시간 대기",
+        }
+    if not isinstance(minute_frame, pd.DataFrame) or minute_frame.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "KIS 정규장 1분봉 데이터 대기",
+        }
+    required_columns = {"minute_key", "open", "high", "low", "close", "volume"}
+    if not required_columns.issubset(set(minute_frame.columns)):
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "KIS 1분봉 필수 필드 부족",
+        }
+
+    frame = minute_frame.copy()
+    frame["minute_key"] = frame["minute_key"].astype(str).str.strip()
+    frame = frame[frame["minute_key"].str.fullmatch(r"\d{12}", na=False)].copy()
+    if frame.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "분봉 시각 데이터 대기",
+        }
+    frame["_minute_dt"] = pd.to_datetime(
+        frame["minute_key"], format="%Y%m%d%H%M", errors="coerce"
+    )
+    frame = frame.dropna(subset=["_minute_dt"])
+    today_key = now_ny.strftime("%Y%m%d")
+    frame = frame[frame["minute_key"].str.startswith(today_key)].copy()
+    if frame.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "오늘 뉴욕 정규장 분봉 대기",
+        }
+
+    for column in ("open", "high", "low", "close", "volume"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    frame = frame.dropna(subset=["open", "high", "low", "close", "volume"])
+    minute_of_day = frame["_minute_dt"].dt.hour * 60 + frame["_minute_dt"].dt.minute
+    frame = frame[
+        (minute_of_day >= 9 * 60 + 30)
+        & (minute_of_day < 16 * 60)
+    ].copy()
+    now_floor = pd.Timestamp(
+        now_ny.replace(tzinfo=None, second=0, microsecond=0)
+    )
+    # 1-minute candles are timestamped at their start; require the whole minute
+    # to have elapsed before using it in a completed 5-minute candle.
+    frame = frame[
+        frame["_minute_dt"] + pd.Timedelta(minutes=1) <= now_floor
+    ].copy()
+    frame = frame.sort_values("_minute_dt").drop_duplicates(
+        subset=["minute_key"], keep="last"
+    )
+    if frame.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "완료 1분봉 데이터 대기",
+        }
+
+    session_open = pd.Timestamp(f"{today_key} 09:30")
+    # VWAP is valid only when the feed contains the session open; a restarted
+    # process must not calculate a misleading partial-session VWAP from 120 bars.
+    if not bool((frame["_minute_dt"] == session_open).any()):
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "정규장 시가부터 누적 VWAP 데이터 부족",
+        }
+
+    frame["_bucket"] = frame["_minute_dt"].dt.floor("5min")
+    typical_price = (frame["high"] + frame["low"] + frame["close"]) / 3.0
+    frame["_price_volume"] = typical_price * frame["volume"]
+    grouped = frame.groupby("_bucket", sort=True).agg(
+        open=("open", "first"),
+        high=("high", "max"),
+        low=("low", "min"),
+        close=("close", "last"),
+        volume=("volume", "sum"),
+        price_volume=("_price_volume", "sum"),
+        minute_count=("_minute_dt", "nunique"),
+    )
+    # Reject incomplete buckets or gaps: every eligible 5m candle must contain
+    # all five distinct 1m bars and must have fully closed.
+    grouped = grouped[grouped["minute_count"] == 5].copy()
+    grouped = grouped[
+        grouped.index + pd.Timedelta(minutes=5) <= now_floor
+    ].copy()
+    if grouped.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "완료 5분봉 데이터 대기",
+        }
+    cumulative_volume = grouped["volume"].cumsum()
+    grouped["vwap"] = (
+        grouped["price_volume"].cumsum()
+        / cumulative_volume.where(cumulative_volume > 0)
+    )
+    grouped = grouped[
+        grouped.index + pd.Timedelta(minutes=5)
+        >= pd.Timestamp(f"{today_key} 09:45")
+    ]
+    if grouped.empty:
+        return {
+            "decision": "WAIT", "eligible": True,
+            "reason": "개장 후 15분 경과 대기",
+        }
+
+    latest = grouped.iloc[-1]
+    bar_start = grouped.index[-1]
+    bar_end = bar_start + pd.Timedelta(minutes=5)
+    trigger = float(gate.get("trigger_price") or 0.0)
+    low = float(latest.get("low") or 0.0)
+    close = float(latest.get("close") or 0.0)
+    vwap = float(latest.get("vwap") or 0.0)
+    if (
+        trigger > 0 and low <= trigger
+        and close > trigger and vwap > 0 and close > vwap
+    ):
+        return {
+            "decision": "BUY", "eligible": True,
+            "stage": gate.get("stage"), "trigger_price": trigger,
+            "entry_price": close, "vwap": vwap,
+            "bar_start": bar_start.strftime("%Y-%m-%d %H:%M"),
+            "entry_time": bar_end.strftime("%Y-%m-%d %H:%M"),
+            "reason": (
+                f"완료 5분봉 되돌림 회복 확인 | 기준가 {trigger:.2f} "
+                f"| 저가 {low:.2f} | 종가 {close:.2f} | VWAP {vwap:.2f}"
+            ),
+        }
+    return {
+        "decision": "WAIT", "eligible": True,
+        "stage": gate.get("stage"), "trigger_price": trigger,
+        "last_close": close, "last_low": low, "vwap": vwap,
+        "reason": (
+            f"5분봉 진입 대기 | 기준가 {trigger:.2f} "
+            f"| 최근 저가 {low:.2f} / 종가 {close:.2f} / VWAP {vwap:.2f}"
+        ),
+    }
+
+
+def _soxl_split_live_entry_monitor(runtime, now_ny):
+    """Observe staged-buy entry timing and write DECISION=BUY; never place orders."""
+    if now_ny is None or now_ny.weekday() >= 5:
+        return
+    now_minutes = int(now_ny.hour) * 60 + int(now_ny.minute)
+    if now_minutes < (9 * 60 + 45) or now_minutes >= (16 * 60):
+        return
+    # Poll once per completed 5-minute boundary, not on every quote refresh.
+    if int(now_ny.minute) % 5 != 0:
+        return
+    if not isinstance(runtime, dict):
+        return
+    observer_state = LIVE_CONFIG.get("_SOXL_ACCUMULATION_PERSISTED_STATE")
+    if not isinstance(observer_state, dict):
+        observer_state = _soxl_accumulation_state_load()
+        LIVE_CONFIG["_SOXL_ACCUMULATION_PERSISTED_STATE"] = observer_state
+    latest_results = runtime.get("latest_watch_results")
+    if not isinstance(latest_results, dict) or not latest_results:
+        latest_results = observer_state.get("latest_results")
+    if not isinstance(latest_results, dict):
+        return
+    entry_decisions = observer_state.setdefault("entry_decisions", {})
+    if not isinstance(entry_decisions, dict):
+        entry_decisions = {}
+        observer_state["entry_decisions"] = entry_decisions
+    ny_date = now_ny.strftime("%Y%m%d")
+    for ticker, direction in (("SOXL", "BULLISH"), ("SOXS", "BEARISH")):
+        if str(entry_decisions.get(ticker) or "") == ny_date:
+            continue
+        watch = latest_results.get(ticker)
+        gate = _soxl_split_entry_gate(watch)
+        if not gate.get("eligible"):
+            continue
+        try:
+            minute_frame = fetch_usa_kis_minute_dataframe(ticker, force_refresh=True)
+            live = _soxl_split_live_entry_decision(watch, minute_frame, now_ny)
+        except Exception as exc:
+            log_event_keepalive(
+                f"SOXL_SPLIT_DECISION_ERROR_{ticker}",
+                f"⚠️ [SPLIT DECISION] {ticker} 장중 판단 실패 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=300,
+            )
+            continue
+        if str(live.get("decision") or "") != "BUY":
+            continue
+
+        decision_record = dict(watch)
+        decision_record["decision"] = "BUY"
+        reason = (
+            f"DECISION=BUY | {ticker} {live.get('reason') or '5분봉 진입 조건 충족'} "
+            f"| 실제 주문은 실행하지 않음"
+        )
+        _soxl_split_sheet_log(
+            decision_record,
+            event="ENTRY_DECISION_BUY",
+            ticker=ticker,
+            direction=direction,
+            reason=reason,
+            extra={"entry_decision": live, "order_placed": False},
+        )
+        entry_decisions[ticker] = ny_date
+        observer_state["entry_decisions"] = entry_decisions
+        _soxl_accumulation_state_save(observer_state)
+        log_event_keepalive(
+            f"SOXL_SPLIT_DECISION_BUY_{ticker}_{ny_date}",
+            f"🟢 [SPLIT DECISION] {ticker} BUY 판정 "
+            f"| {live.get('reason')} | 주문 미실행",
+            interval_sec=60,
+        )
+
+
 # A열은 항목 이름, B열은 최신 분석값이다. 새 기록은 매번 B열에 삽입해
 # 기존 B열과 과거 기록을 오른쪽으로 이동시킨다.
 SOXL_SPLIT_SHEET_HEADERS = [
-    "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION",
+    "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS", "BUY_DECISION", "DECISION",
     "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "HIGH_252_USD",
     "LOW_252_USD", "DRAWDOWN_52W_PCT", "DISTANCE_FROM_52W_LOW_PCT",
     "ATR14_USD", "ATR_PCT", "ATR_RATIO", "RSI14", "EMA20_USD",
@@ -30791,6 +31085,7 @@ def _soxl_split_sheet_log(result, event="WATCH_UPDATE", ticker=None, direction=N
             "BAR_DATE": str(watch.get("bar_date") or ""),
             "STATUS": str(watch.get("status") or ("DATA_WAIT" if not watch.get("ready") else "")),
             "BUY_DECISION": _soxl_split_buy_decision(watch),
+            "DECISION": str(watch.get("decision") or _soxl_split_entry_gate(watch).get("decision") or "WAIT"),
             "STAGE": watch.get("stage"), "SCORE": watch.get("score"),
             "SCORE_COMPLETE": watch.get("score_complete"), "CLOSE_USD": watch.get("close"),
             "HIGH_252_USD": watch.get("high_252"), "LOW_252_USD": watch.get("low_252"),
@@ -30832,7 +31127,7 @@ def _soxl_split_sheet_log(result, event="WATCH_UPDATE", ticker=None, direction=N
 
 
 def _soxl_accumulation_state_default():
-    return {"version": 1, "watch_states": {}}
+    return {"version": 2, "watch_states": {}, "latest_results": {}, "entry_decisions": {}}
 
 
 def _soxl_accumulation_state_load():
@@ -30875,12 +31170,28 @@ def _soxl_accumulation_state_load():
             watch_states = raw.get("watch_states")
             if not isinstance(watch_states, dict):
                 watch_states = {}
+            latest_results = raw.get("latest_results")
+            if not isinstance(latest_results, dict):
+                latest_results = {}
+            entry_decisions = raw.get("entry_decisions")
+            if not isinstance(entry_decisions, dict):
+                entry_decisions = {}
             return {
-                "version": 1,
+                "version": 2,
                 "watch_states": {
                     str(key).upper(): dict(value)
                     for key, value in watch_states.items()
                     if isinstance(value, dict)
+                },
+                "latest_results": {
+                    str(key).upper(): dict(value)
+                    for key, value in latest_results.items()
+                    if isinstance(value, dict)
+                },
+                "entry_decisions": {
+                    str(key).upper(): str(value)
+                    for key, value in entry_decisions.items()
+                    if value not in (None, "")
                 },
             }
         except Exception as exc:
@@ -30905,12 +31216,31 @@ def _soxl_accumulation_state_save(state=None):
             watch_states = current.get("watch_states")
             if not isinstance(watch_states, dict):
                 watch_states = {}
+            latest_results = current.get("latest_results")
+            if not isinstance(latest_results, dict):
+                latest_results = {}
+            entry_decisions = current.get("entry_decisions")
+            if not isinstance(entry_decisions, dict):
+                entry_decisions = {}
             payload = {
-                "version": 1,
+                "version": 2,
                 "watch_states": {
                     str(key).upper(): dict(value)
                     for key, value in watch_states.items()
                     if isinstance(value, dict)
+                },
+                "latest_results": {
+                    str(key).upper(): {
+                        str(field): value for field, value in item.items()
+                        if str(field) != "state"
+                    }
+                    for key, item in latest_results.items()
+                    if isinstance(item, dict)
+                },
+                "entry_decisions": {
+                    str(key).upper(): str(value)
+                    for key, value in entry_decisions.items()
+                    if value not in (None, "")
                 },
             }
             os.makedirs(os.path.dirname(SOXL_ACCUMULATION_STATE_PATH), exist_ok=True)
@@ -31810,6 +32140,9 @@ def soxl_accumulation_watcher_thread():
                         observer_state = _soxl_accumulation_state_load()
                         LIVE_CONFIG["_SOXL_ACCUMULATION_PERSISTED_STATE"] = observer_state
                     watch_states = observer_state.setdefault("watch_states", {})
+                    persisted_results = observer_state.get("latest_results")
+                    if isinstance(persisted_results, dict):
+                        runtime["latest_watch_results"] = persisted_results
                     previous_state = (
                         LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE")
                         or watch_states.get("SOXL") or {}
@@ -31847,6 +32180,14 @@ def soxl_accumulation_watcher_thread():
                             "notify": False,
                             "state": dict(previous_soxs_state or {}),
                         }
+                    latest_results = {}
+                    for _ticker, _watch_result in (("SOXL", result), ("SOXS", soxs_result)):
+                        if isinstance(_watch_result, dict):
+                            _saved_result = dict(_watch_result)
+                            _saved_result.pop("state", None)
+                            latest_results[_ticker] = _saved_result
+                    observer_state["latest_results"] = latest_results
+                    runtime["latest_watch_results"] = latest_results
                     if result.get("ready"):
                         LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(result.get("state") or {})
                         runtime["last_data_bar_date"] = str(result.get("bar_date") or "")
@@ -31946,7 +32287,24 @@ def soxl_accumulation_watcher_thread():
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=600,
             )
-        time.sleep(300)
+        _entry_session_active = False
+        try:
+            _entry_now_ny = _as_kst_datetime().astimezone(ZoneInfo("America/New_York"))
+            _entry_now_minutes = int(_entry_now_ny.hour) * 60 + int(_entry_now_ny.minute)
+            _entry_session_active = bool(
+                _entry_now_ny.weekday() < 5
+                and 9 * 60 + 30 <= _entry_now_minutes < 16 * 60
+            )
+            if _entry_session_active:
+                _soxl_split_live_entry_monitor(runtime, _entry_now_ny)
+        except Exception as _entry_monitor_exc:
+            log_event_keepalive(
+                "SOXL_SPLIT_ENTRY_MONITOR_ERROR",
+                f"⚠️ [SPLIT DECISION] 장중 감시 예외 "
+                f"| {type(_entry_monitor_exc).__name__}: {_entry_monitor_exc}",
+                interval_sec=300,
+            )
+        time.sleep(60 if _entry_session_active else 300)
 
 
 # ==============================================================================
