@@ -23103,10 +23103,12 @@ def _fast_stochastic_poll_market(mode, now_kst):
     mode = str(mode or "").upper().strip()
     if mode == "KOR":
         local_now = now_kst
+        local_time = local_now.time().replace(second=0, microsecond=0, tzinfo=None)
         if (
             local_now.weekday() >= 5
-            or not (dtime(9, 10) <= local_now.time().replace(tzinfo=None) <= dtime(15, 30))
+            or not (dtime(9, 10) <= local_time <= dtime(15, 30))
             or int(local_now.minute) % 10 != 0
+            or int(local_now.second) < 10
         ):
             return
         poll_key = local_now.strftime("%Y%m%d%H%M")
@@ -23118,7 +23120,7 @@ def _fast_stochastic_poll_market(mode, now_kst):
         # Keep the shared KIS USA minute-fetch routing on the actual current session.
         LIVE_CONFIG["USA_SESSION"] = session
         local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
-        if int(local_now.minute) % 10 != 0:
+        if int(local_now.minute) % 10 != 0 or int(local_now.second) < 10:
             return
         poll_key = f"{session}:{local_now.strftime('%Y%m%d%H%M')}"
     else:
