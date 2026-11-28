@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -11,43 +11,45 @@ from fast_stochastic import (
 )
 
 
-def make_minute_rows(start="202611270900", count=20, missing=()):
+def make_kor_minute_rows(start="202611270900", count=20, missing=(), short_time=False):
     base = datetime.strptime(start, "%Y%m%d%H%M")
     rows = []
+    missing = set(missing)
     for offset in range(count):
-        if offset in set(missing):
+        if offset in missing:
             continue
-        stamp = base + pd.Timedelta(minutes=offset)
+        stamp = base + timedelta(minutes=offset)
         price = 100.0 + offset * 0.1
-        key = stamp.strftime("%Y%m%d%H%M")
+        time_key = stamp.strftime("%H%M") if short_time else stamp.strftime("%H%M%S")
         rows.append({
-            "minute_key": key,
-            "open": price,
-            "high": price + 0.2,
-            "low": price - 0.2,
-            "close": price + 0.05,
-            "volume": 100,
-            "session": "REGULAR",
-            "session_date": "20261127",
+            "stck_bsop_date": stamp.strftime("%Y%m%d"),
+            "stck_cntg_hour": time_key,
+            "stck_oprc": price,
+            "stck_hgpr": price + 0.2,
+            "stck_lwpr": price - 0.2,
+            "stck_prpr": price + 0.05,
+            "cntg_vol": 100,
         })
     return pd.DataFrame(rows)
 
 
-def make_10m_bars(closes):
+def make_10m_bars(close, count=16):
+    base = datetime(2026, 11, 27, 9, 0)
     return [
         {
-            "bar_key": f"20261127{900 + index * 10:04d}",
+            "bar_key": (base + timedelta(minutes=index * 10 + 9)).strftime("%Y%m%d%H%M"),
+            "session_date": "20261127",
             "high": 100.0,
-            "low": 0.0,
+            "low": 1.0,
             "close": float(close),
         }
-        for index, close in enumerate(closes)
+        for index in range(count)
     ]
 
 
 class TestFastStochastic10m(unittest.TestCase):
-    def test_aggregates_only_two_complete_contiguous_ten_minute_bars(self):
-        frame = make_minute_rows(count=20)
+    def test_aggregates_only_two_complete_contiguous_kor_ten_minute_bars(self):
+        frame = make_kor_minute_rows(count=20)
         now = datetime(2026, 11, 27, 9, 20, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertEqual(len(bars), 2)
@@ -55,50 +57,61 @@ class TestFastStochastic10m(unittest.TestCase):
         self.assertEqual(bars.iloc[1]["bar_key"], "202611270919")
         self.assertTrue((bars["minute_count"] == 10).all())
 
-    def test_discards_bucket_with_missing_minute(self):
-        frame = make_minute_rows(count=20, missing=(4,))
+    def test_accepts_kor_time_without_seconds(self):
+        frame = make_kor_minute_rows(count=10, short_time=True)
+        now = datetime(2026, 11, 27, 9, 10, tzinfo=ZoneInfo("Asia/Seoul"))
+        bars = build_completed_10m_bars(frame, now=now, market="KOR")
+        self.assertEqual(len(bars), 1)
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611270909")
+
+    def test_discards_bucket_with_missing_source_minute(self):
+        frame = make_kor_minute_rows(count=20, missing=(4,))
         now = datetime(2026, 11, 27, 9, 20, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertEqual(len(bars), 1)
         self.assertEqual(bars.iloc[0]["bar_key"], "202611270919")
 
     def test_does_not_use_forming_minute_or_incomplete_ten_minute_bucket(self):
-        frame = make_minute_rows(count=10)
+        frame = make_kor_minute_rows(count=10)
         now = datetime(2026, 11, 27, 9, 9, 30, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertTrue(bars.empty)
 
-    def test_fast_k_five_oversold_turn_up_emits_buy(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars([10, 15, 12, 8, 5, 15]))
+    def test_fast_stochastic_14_3_oversold_k_emits_buy(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(5.0))
         self.assertTrue(result["ready"])
-        self.assertEqual(result["k_period"], 5)
+        self.assertEqual(result["k_period"], 14)
+        self.assertEqual(result["d_period"], 3)
         self.assertEqual(result["signal"], "BUY")
         self.assertLessEqual(result["fast_k"], 20.0)
-        self.assertGreater(result["fast_k"], result["previous_fast_k"])
+        self.assertIsNotNone(result["fast_d"])
 
-    def test_fast_k_five_overbought_turn_down_emits_sell(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars([80, 85, 90, 95, 98, 90]))
+    def test_fast_stochastic_14_3_overbought_k_emits_sell(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(95.0))
         self.assertTrue(result["ready"])
         self.assertEqual(result["signal"], "SELL")
         self.assertGreaterEqual(result["fast_k"], 80.0)
-        self.assertLess(result["fast_k"], result["previous_fast_k"])
+        self.assertIsNotNone(result["fast_d"])
 
-    def test_oversold_while_still_falling_is_wait_not_buy(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars([15, 12, 10, 8, 5, 2]))
-        self.assertEqual(result["zone"], "OVERSOLD")
+    def test_mid_range_is_wait(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(50.0))
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["zone"], "NEUTRAL")
         self.assertEqual(result["signal"], "WAIT")
 
-    def test_d_line_is_display_only_and_does_not_gate_fast_k_signal(self):
-        result = calculate_fast_stochastic_10m(make_10m_bars([10, 15, 12, 8, 5, 15, 18]))
-        self.assertIsNotNone(result["fast_d"])
-        self.assertEqual(result["signal"], "BUY")
+    def test_requires_sixteen_complete_bars_for_fast_14_3(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(5.0, count=15))
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["signal"], "DATA_WAIT")
+        self.assertEqual(result["required_bars"], 16)
 
-    def test_minute_frame_evaluator_reports_source_and_timeframe(self):
-        frame = make_minute_rows(count=70)
-        now = datetime(2026, 11, 27, 10, 10, tzinfo=ZoneInfo("Asia/Seoul"))
+    def test_minute_frame_evaluator_reports_timeframe_and_source(self):
+        frame = make_kor_minute_rows(count=170)
+        now = datetime(2026, 11, 27, 11, 50, tzinfo=ZoneInfo("Asia/Seoul"))
         result = evaluate_fast_stochastic_10m(frame, now=now, market="KOR")
         self.assertEqual(result["timeframe_minutes"], 10)
         self.assertEqual(result["source"], "KIS_1M_AGGREGATED_COMPLETED_10M")
+        self.assertTrue(result["ready"])
 
 
 if __name__ == "__main__":
