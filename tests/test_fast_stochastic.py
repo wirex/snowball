@@ -39,7 +39,7 @@ def make_10m_bars(close, count=16):
         {
             "bar_key": (base + timedelta(minutes=index * 10 + 9)).strftime("%Y%m%d%H%M"),
             "session_date": "20261127",
-            "high": 100.0,
+            "high": 101.0,
             "low": 1.0,
             "close": float(close),
         }
@@ -83,15 +83,29 @@ class TestFastStochastic10m(unittest.TestCase):
         self.assertEqual(result["k_period"], 14)
         self.assertEqual(result["d_period"], 3)
         self.assertEqual(result["signal"], "BUY")
-        self.assertLessEqual(result["fast_k"], 20.0)
+        self.assertLessEqual(result["fast_k"], 17.0)
         self.assertIsNotNone(result["fast_d"])
 
     def test_fast_stochastic_14_3_overbought_k_emits_sell(self):
         result = calculate_fast_stochastic_10m(make_10m_bars(95.0))
         self.assertTrue(result["ready"])
         self.assertEqual(result["signal"], "SELL")
-        self.assertGreaterEqual(result["fast_k"], 80.0)
+        self.assertGreaterEqual(result["fast_k"], 83.0)
         self.assertIsNotNone(result["fast_d"])
+
+    def test_buy_threshold_is_inclusive_at_17(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(18.0))
+        self.assertAlmostEqual(result["fast_k"], 17.0)
+        self.assertEqual(result["signal"], "BUY")
+        self.assertEqual(result["oversold"], 17.0)
+        self.assertEqual(result["overbought"], 83.0)
+
+    def test_sell_threshold_is_inclusive_at_83(self):
+        result = calculate_fast_stochastic_10m(make_10m_bars(84.0))
+        self.assertAlmostEqual(result["fast_k"], 83.0)
+        self.assertEqual(result["signal"], "SELL")
+        self.assertEqual(result["oversold"], 17.0)
+        self.assertEqual(result["overbought"], 83.0)
 
     def test_mid_range_is_wait(self):
         result = calculate_fast_stochastic_10m(make_10m_bars(50.0))
