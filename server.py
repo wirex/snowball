@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.28.06
-# 11.28.06: Restore KOSPI200 night-futures contract discovery and 08:00/08:45 pre-open context; use futures + KODEX200 gap as confirmation only, never as an order trigger.
-# 11.28.05: Start KOR monitoring pre-open; use KODEX200 indicative auction gap as confirmation while keeping orders regular-session-only.
+# Version: 11.28.07
+# 11.28.07: Publish KOR pre-open direction from multi-horizon K200F + KODEX200 auction context; regular 3m structure/BOS supersedes it, orders remain regular-only.
+# 11.28.06: Restore KOSPI200 night-futures contract discovery and 08:00/08:45 pre-open context.
+# 11.28.05: Start KOR monitoring pre-open; use KODEX200 indicative auction gap as context while keeping orders regular-session-only.
 # 11.28.04: Separate KOR VWAP and USA SOXX ORB signal notifications from AUTO/order execution; preserve technical candidates through order-safety blocks.
 # 11.28.03: Remove the 53-bar USA SOXX ORB warmup gate; use EMA20 after 20 bars and EMA50 only as confirmation after 50 bars.
 # 11.27.24: Isolate BOS/CHoCH to the active market date; archived prior-session bars remain EMA warm-up only.
@@ -567,7 +568,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.06"
+VERSION = "11.28.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -712,6 +713,7 @@ from kor_session_vwap_strategy import (
     reset_for_session as kor_vwap_reset_for_session,
     update_minute_bars as kor_vwap_update_minute_bars,
     market_snapshot as kor_vwap_market_snapshot,
+    classify_preopen_context as kor_vwap_classify_preopen_context,
     build_entry_diagnostic as kor_vwap_build_entry_diagnostic,
     evaluate_morning_entry as kor_vwap_evaluate_morning_entry,
     evaluate_afternoon_entry as kor_vwap_evaluate_afternoon_entry,
@@ -7212,6 +7214,85 @@ def _build_kor_preopen_context(session_date=None):
     if date_value and context:
         context["session_date"] = date_value
     return context
+
+
+def _publish_kor_preopen_direction_context(preopen_context, now_kst=None):
+    """Publish the pre-open KOR directional prior without enabling any order path."""
+    if not isinstance(preopen_context, dict) or not preopen_context:
+        return None
+    now = _as_kst_datetime(now_kst)
+    session_date = now.strftime("%Y-%m-%d")
+    if str(preopen_context.get("session_date") or "") != session_date:
+        return None
+
+    classified = kor_vwap_classify_preopen_context(preopen_context)
+    direction = str(classified.get("preopen_bias_direction") or "UNKNOWN").upper()
+    strength = str(classified.get("preopen_bias_strength") or "UNKNOWN").upper()
+    bias_status = str(classified.get("preopen_bias_status") or "UNAVAILABLE").upper()
+    futures_direction = str(classified.get("preopen_futures_direction") or "UNKNOWN").upper()
+    futures_score = _safe_float(classified.get("preopen_futures_vote_score"), 0.0)
+    if direction in ("BULLISH", "BEARISH"):
+        market_status = "PREOPEN_BIAS_WAIT_REGULAR_CONFIRMATION"
+        reason = (
+            f"장전 방향 후보 {direction} ({strength}) "
+            f"| 근거={','.join(classified.get('preopen_bias_sources') or []) or '장전자료'} "
+            "| 정규장 완료 3분봉 구조/BOS/VWAP 확인 대기 "
+            "| 정규장 전 신규 주문 불가"
+        )
+    elif bias_status == "CONFLICT":
+        market_status = "PREOPEN_CONTEXT_CONFLICT"
+        reason = (
+            "K200F 선물과 KODEX200 예상체결가 방향 상충 "
+            "| 정규장 3분봉 구조/BOS 확인 후 방향 확정 "
+            "| 정규장 전 신규 주문 불가"
+        )
+    else:
+        market_status = "PREOPEN_CONTEXT_INCOMPLETE"
+        reason = (
+            "장전 데이터 방향 미확정 "
+            "| K200F 야간/주간선물 및 KODEX200 예상체결가 추가 수집 "
+            "| 정규장 전 신규 주문 불가"
+        )
+
+    by_mode = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
+    if not isinstance(by_mode, dict):
+        by_mode = {}
+        LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = by_mode
+    record = dict(by_mode.get("KOR") or {})
+    record.update({
+        "market_direction": direction if direction in ("BULLISH", "BEARISH") else "NEUTRAL",
+        "market_direction_source": "KOR_PREOPEN_FUTURES_AUCTION_CONTEXT",
+        "market_direction_status": market_status,
+        "market_direction_actionable": False,
+        "context_direction": direction if direction in ("BULLISH", "BEARISH") else "NEUTRAL",
+        "structure_direction": "NEUTRAL",
+        "bos_direction": "NEUTRAL",
+        "entry_direction": "NEUTRAL",
+        "trade_direction": "NEUTRAL",
+        "status": "WAIT",
+        "source": "KOR_PREOPEN_FUTURES_AUCTION_CONTEXT",
+        "reason": reason,
+        "preopen_bias_direction": direction,
+        "preopen_bias_strength": strength,
+        "preopen_bias_status": bias_status,
+        "preopen_gap_direction": classified.get("preopen_gap_direction"),
+        "preopen_futures_direction": futures_direction,
+        "preopen_futures_vote_score": futures_score,
+        "preopen_futures_source": classified.get("preopen_futures_source"),
+        "session_date": session_date,
+        "updated_at": now.isoformat(),
+    })
+    by_mode["KOR"] = record
+
+    log_event_keepalive(
+        f"KOR_PREOPEN_DIRECTION_{direction}_{bias_status}_{futures_direction}",
+        f"🧭 [KOR PREOPEN DIRECTION] 후보={direction}({strength}) "
+        f"| 상태={bias_status} | K200F={futures_direction} score={futures_score:+.2f} "
+        f"| KODEX200={classified.get('preopen_gap_direction')} "
+        "| 3분봉/BOS 정규장 확인 전 주문 불가",
+        interval_sec=60,
+    )
+    return record
 
 
 def _capture_kor_preopen_gap_snapshot(now_kst=None):
@@ -22531,6 +22612,11 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         and _kor_entry_direction == _kor_bos_direction
         and _kor_entry_direction == _kor_structure_direction
     )
+    _kor_market_direction = str(market.get("market_direction") or "NEUTRAL").upper()
+    _kor_market_direction_source = str(market.get("market_direction_source") or "NONE")
+    _kor_market_direction_status = str(market.get("market_direction_status") or "WAIT_DIRECTION_DATA")
+    _kor_preopen_bias_direction = str(market.get("preopen_bias_direction") or "UNKNOWN").upper()
+    _kor_preopen_bias_strength = str(market.get("preopen_bias_strength") or "UNKNOWN").upper()
     _kor_decision_status = (
         "ALLOW" if _kor_entry_ready and not is_observation_mode() and allow_new_entries
         else "WAIT"
@@ -22546,15 +22632,28 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         "trade_direction": (
             _kor_entry_direction if _kor_decision_status == "ALLOW" else "NEUTRAL"
         ),
+        "market_direction": _kor_market_direction,
+        "market_direction_source": _kor_market_direction_source,
+        "market_direction_status": _kor_market_direction_status,
+        "market_direction_actionable": bool(market.get("market_direction_actionable", False)),
+        "preopen_bias_direction": _kor_preopen_bias_direction,
+        "preopen_bias_strength": _kor_preopen_bias_strength,
+        "preopen_bias_status": str(market.get("preopen_bias_status") or "UNAVAILABLE"),
+        "preopen_futures_direction": str(market.get("preopen_futures_direction") or "UNKNOWN"),
+        "preopen_futures_vote_score": _safe_float(market.get("preopen_futures_vote_score"), 0.0),
         "status": _kor_decision_status,
         "source": "KOR_3M_BOS_HH_HL_LH_LL",
         "reason": (
             str((entry or {}).get("reason") or "새 3분봉 BOS/VWAP 진입조건 대기")
             if _kor_entry_ready
-            else str(
-                market.get("three_minute_direction_wait_reason")
-                or f"3분 구조={_kor_active_structure}, 최근 확정 BOS={_kor_bos_direction} — "
-                   "구조 일치 및 신규 진입조건 대기"
+            else (
+                f"장전방향={_kor_preopen_bias_direction}({_kor_preopen_bias_strength}) "
+                f"| {_kor_market_direction_status} | "
+                + str(
+                    market.get("three_minute_direction_wait_reason")
+                    or f"3분 구조={_kor_active_structure}, 최근 확정 BOS={_kor_bos_direction} — "
+                       "구조 일치 및 신규 진입조건 대기"
+                )
             )
         ),
         "session_date": session_date,
@@ -22562,7 +22661,10 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     }
     log_event_keepalive(
         f"KOR_DIRECTION_DECISION_{_kor_active_structure}_{_kor_bos_direction}_{_kor_decision_status}",
-        f"🧭 [KOR DIRECTION DECISION] source=3M BOS + HH/HL/LH/LL "
+        f"🧭 [KOR DIRECTION DECISION] source=PREOPEN CONTEXT → REGULAR 3M BOS + HH/HL/LH/LL "
+        f"| 시장방향={_kor_market_direction}({_kor_market_direction_source}) "
+        f"| 방향상태={_kor_market_direction_status} "
+        f"| 장전={_kor_preopen_bias_direction}({_kor_preopen_bias_strength}) "
         f"| 주구조={_kor_active_structure} | 확정 BOS={_kor_bos_direction} "
         f"| 진입신호={_kor_entry_direction} | 매매판정={_kor_decision_status} "
         f"| {_kor_direction_map['KOR']['reason']}",
@@ -22758,38 +22860,31 @@ def kor_session_vwap_thread():
                 was_entry_enabled = allow_new_entries
 
             if not in_kor_regular:
-                # KRX pre-open is context-only: no synthetic regular 1m/3m bars,
-                # no regular VWAP/BOS, and no order evaluation before 09:00.
+                # KRX pre-open: continuously build/publish a directional prior,
+                # but never synthesize regular bars or evaluate/submit orders.
                 collect_kor_premarket_futures_snapshot(now_kst)
                 if now_kst.strftime("%H%M") == "0859":
                     _capture_kor_preopen_gap_snapshot(now_kst)
-                    preopen_context = _build_kor_preopen_context(
-                        now_kst.strftime("%Y-%m-%d")
-                    )
-                    if preopen_context:
-                        preopen_date = now_kst.strftime("%Y-%m-%d")
-                        preopen_state = _kor_vwap_state_load()
-                        if preopen_state.get("session_date") != preopen_date:
-                            preopen_state = kor_vwap_reset_for_session(preopen_state, preopen_date)
+                preopen_context = _build_kor_preopen_context(
+                    now_kst.strftime("%Y-%m-%d")
+                )
+                if preopen_context:
+                    preopen_date = now_kst.strftime("%Y-%m-%d")
+                    preopen_state = _kor_vwap_state_load()
+                    if preopen_state.get("session_date") != preopen_date:
+                        preopen_state = kor_vwap_reset_for_session(preopen_state, preopen_date)
+                    if preopen_state.get("preopen_context") != preopen_context:
                         preopen_state["preopen_context"] = dict(preopen_context)
                         with KOR_VWAP_STATE_LOCK:
                             KOR_VWAP_STATE = preopen_state
                         _kor_vwap_state_save(force=True)
-                        log_event_keepalive(
-                            "KOR_VWAP_PREOPEN_CONTEXT_SAVED",
-                            f"📌 [KOR VWAP PREOPEN] KODEX200 gap="
-                            f"{preopen_context.get('index_gap_pct', 'N/A')}% "
-                            f"| K200F day={preopen_context.get('futures_pct', 'N/A')}% "
-                            f"| night={preopen_context.get('futures_overnight_pct', 'N/A')}% "
-                            "| 정규장 3분봉/VWAP 판단의 보조자료로 저장",
-                            interval_sec=300,
-                        )
+                    _publish_kor_preopen_direction_context(preopen_context, now_kst)
                 log_event_keepalive(
                     "KOR_VWAP_PREOPEN_MONITOR",
-                    f"🕘 [KOR PREOPEN] 장전 컨텍스트 감시 "
+                    f"🕘 [KOR PREOPEN] 장전 방향 분석 "
                     f"| KST={now_kst:%H:%M:%S} "
-                    "| 08:00 야간마감 수집, 08:45 주간선물, 08:59 KODEX 예상체결가 "
-                    "| 09:00 전 신규 주문·VWAP/BOS 계산 없음",
+                    "| 08:00 야간선물, 08:45 주간선물, 08:59 KODEX200 예상체결가 "
+                    "| 정규장 전 방향 후보만 산출 — 주문/VWAP/BOS 계산 없음",
                     interval_sec=60,
                 )
                 time.sleep(5.0)
@@ -24046,16 +24141,20 @@ def data_thread():
                             _kor_preopen_state, _kor_preopen_date
                         )
                     if _kor_preopen_context:
-                        _kor_preopen_state["preopen_context"] = dict(_kor_preopen_context)
-                        with KOR_VWAP_STATE_LOCK:
-                            KOR_VWAP_STATE = _kor_preopen_state
-                        _kor_vwap_state_save(force=True)
+                        if _kor_preopen_state.get("preopen_context") != _kor_preopen_context:
+                            _kor_preopen_state["preopen_context"] = dict(_kor_preopen_context)
+                            with KOR_VWAP_STATE_LOCK:
+                                KOR_VWAP_STATE = _kor_preopen_state
+                            _kor_vwap_state_save(force=True)
+                        _publish_kor_preopen_direction_context(
+                            _kor_preopen_context, _kor_preopen_now
+                        )
                     log_event_keepalive(
                         "KOR_MAIN_PREOPEN_MONITOR",
                         f"🕘 [KOR PREOPEN] 장전 컨텍스트 수집 "
                         f"| KST={_kor_preopen_now:%H:%M:%S} "
                         f"| K200F={_kor_preopen_context.get('futures_pct', _kor_preopen_context.get('futures_overnight_pct', 'N/A'))}% "
-                        "| 09:00 전 신규 주문 및 정규장 VWAP/BOS 계산 없음",
+                        "| 장전 방향 후보 갱신 중 — 09:00 전 신규 주문 및 정규장 VWAP/BOS 계산 없음",
                         interval_sec=60,
                     )
 
