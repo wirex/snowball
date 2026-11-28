@@ -23038,17 +23038,32 @@ def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
     today = now_kst.strftime("%Y-%m-%d")
     cache_key = f"{today}:{str(ticker)}"
     cached = FAST_STOCHASTIC_KOR_WARMUP_CACHE.get(cache_key)
-    if isinstance(cached, pd.DataFrame) and not cached.empty:
-        return pd.concat([current_frame, cached], ignore_index=True)
-    if FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED.get(cache_key):
-        return current_frame
-    FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED[cache_key] = True
+    cached_rows = (
+        cached.to_dict("records")
+        if isinstance(cached, pd.DataFrame) and not cached.empty else []
+    )
+    combined_cached = (
+        pd.concat([current_frame, pd.DataFrame(cached_rows)], ignore_index=True)
+        if cached_rows else current_frame
+    )
+    cached_completed = build_completed_10m_bars(
+        combined_cached, now=now_kst, market="KOR", width_minutes=10
+    )
+    if len(cached_completed) >= 17:
+        return combined_cached
+
+    last_attempt = _safe_float(
+        FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED.get(cache_key), 0.0
+    )
+    if time.time() - last_attempt < 300.0:
+        return combined_cached
+    FAST_STOCHASTIC_KOR_WARMUP_ATTEMPTED[cache_key] = time.time()
 
     headers = build_headers("FHKST03010230")
     if not headers:
-        return current_frame
+        return combined_cached
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice"
-    prior_rows = []
+    prior_rows = list(cached_rows)
     cursor_date = now_kst.date() - timedelta(days=1)
     tried_days = 0
     while tried_days < 4 and len(prior_rows) < 240:
@@ -23099,7 +23114,7 @@ def _fetch_kor_fast_stochastic_warmup(ticker, now_kst, current_frame):
     if not history_frame.empty:
         FAST_STOCHASTIC_KOR_WARMUP_CACHE[cache_key] = history_frame
         return pd.concat([current_frame, history_frame], ignore_index=True)
-    return current_frame
+    return combined_cached
 
 
 def _kor_fast_stochastic_premarket_gate(ticker, now_kst):
