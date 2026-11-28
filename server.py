@@ -7245,11 +7245,19 @@ def collect_kor_nxt_premarket_snapshot(now_kst=None):
                 if not isinstance(output, dict):
                     continue
                 price = _safe_float(output.get("stck_prpr"))
-                prior_close = _safe_float(output.get("stck_prdy_clpr") or output.get("stck_sdpr"))
-                change_pct = _safe_float(output.get("stck_prdy_ctrt"))
+                prior_close = _safe_float(
+                    output.get("stck_prdy_clpr")
+                    or output.get("stck_sdpr")
+                    or output.get("prdy_clpr")
+                )
+                change_pct = _safe_float(
+                    output.get("stck_prdy_ctrt") or output.get("prdy_ctrt")
+                )
                 if change_pct is None and price > 0 and prior_close > 0:
                     change_pct = (price / prior_close - 1.0) * 100.0
-                volume = _safe_float(output.get("acml_vol"), 0.0)
+                volume = _safe_float(
+                    output.get("acml_vol") or output.get("cntg_vol"), 0.0
+                )
                 if price <= 0 or change_pct is None or volume <= 0:
                     continue
                 quotes.append({
@@ -23278,7 +23286,7 @@ def _fast_stochastic_observe_ticker(
             f"• 확정 스윙저점: {float(bos_alert.get('level') or 0):,.4f}\n"
             f"• 종가: {float(bos_alert.get('close') or 0):,.4f}\n"
             f"• 판정: {bos_alert.get('reason') or ''}\n"
-            "• 관찰 신호입니다. 실제 주문은 기존 매매 엔진과 별도입니다."
+            "• 해당 종목 보유 시 매도 검토 신호입니다. 실제 주문은 별도입니다."
         )
         log_to_sheet_col(COL_DECI, message, dedup_sec=60)
         send_telegram_message(message, apply_direction_light=False)
