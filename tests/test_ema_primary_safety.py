@@ -100,6 +100,9 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('result, "ENTRY SIGNAL — ORDER BLOCKED"', orb)
         self.assertIn("기존 미등록 보유", orb)
         self.assertIn("자동 인수하거나 매도하지 않습니다", orb)
+        self.assertIn("Continue through WAIT/WATCH", orb)
+        self.assertIn('if action in ("WAIT", "WATCH"):', orb)
+        self.assertIn("SOXX REGIME CONFIRMED", orb)
 
     def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
         self.assertIn("build_bos_authority_quant_reason(", self.source)
