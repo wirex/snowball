@@ -78,7 +78,11 @@ def build_completed_10m_bars(
             return "".join(character for character in str(value or "") if character.isdigit())
 
         date_values = frame[date_column].map(lambda value: _digits(value)[:8])
-        time_values = frame[time_column].map(lambda value: _digits(value).zfill(6)[:4])
+        def _minute_hhmm(value: Any) -> str:
+            digits = _digits(value)
+            return digits[:4] if len(digits) >= 4 else digits.zfill(4)
+
+        time_values = frame[time_column].map(_minute_hhmm)
         frame["minute_key"] = date_values + time_values
 
     aliases = {
