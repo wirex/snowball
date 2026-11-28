@@ -1,5 +1,17 @@
 # SnowBall
 
+## 10-minute Fast Stochastic (14,3) observer — 11.29.01
+
+SnowBall independently monitors both markets using completed KIS one-minute source bars:
+
+- **KOR:** KODEX 200 (069500) and KODEX Inverse (114800).
+- **USA:** SOXL and SOXS during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions.
+- Ten consecutive completed one-minute bars are required for each 10-minute candle. Missing minutes, partial buckets, and forming bars are rejected.
+- Fast %K uses a 14-candle high/low range; Fast %D is a 3-candle simple moving average of %K. The 14,3 calculation waits for 16 completed 10-minute candles so both lines are available.
+- **BUY alert:** Fast %K <= 20. **SELL alert:** Fast %K >= 80. Otherwise the state is WAIT.
+- Each signal is reported once while the ticker remains in that signal zone, then can alert again after returning to WAIT and re-entering a zone.
+- Signals are sent to Telegram and recorded in the DECISION worksheet. This is an independent observation layer only: it does not place orders or override the KOR VWAP / USA SOXX ORB execution strategies.
+
 SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Dual-market AUTO monitor — 11.28.06
