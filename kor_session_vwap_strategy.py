@@ -455,6 +455,111 @@ def _detect_3m_bos(bars, lookback_bars=30):
     return result
 
 
+def classify_preopen_context(preopen_context):
+    """Combine KODEX200 auction and multiple K200F horizons into a non-actionable bias."""
+    context = preopen_context if isinstance(preopen_context, dict) else {}
+    gap_pct = _number(context.get("index_gap_pct"))
+    gap_direction = (
+        "BULLISH" if gap_pct is not None and gap_pct >= 0.30
+        else "BEARISH" if gap_pct is not None and gap_pct <= -0.30
+        else "NEUTRAL" if gap_pct is not None
+        else "UNKNOWN"
+    )
+    futures_day_pct = _number(context.get("futures_pct"))
+    futures_overnight_pct = _number(context.get("futures_overnight_pct"))
+    futures_change_5m_pct = _number(context.get("futures_preopen_change_5m_pct"))
+    futures_change_10m_pct = _number(context.get("futures_preopen_change_10m_pct"))
+    horizon_specs = (
+        ("5M_MOMENTUM", futures_change_5m_pct, 0.12, 1.50),
+        ("10M_MOMENTUM", futures_change_10m_pct, 0.18, 1.25),
+        ("DAY_FUTURES", futures_day_pct, 0.25, 1.00),
+        ("OVERNIGHT_CM", futures_overnight_pct, 0.25, 1.00),
+    )
+    votes = []
+    futures_vote_score = 0.0
+    for source, value, threshold, weight in horizon_specs:
+        if value is None:
+            continue
+        direction = (
+            "BULLISH" if value >= threshold
+            else "BEARISH" if value <= -threshold
+            else "NEUTRAL"
+        )
+        votes.append({
+            "source": source, "value_pct": value,
+            "threshold_pct": threshold, "weight": weight,
+            "direction": direction,
+        })
+        if direction == "BULLISH":
+            futures_vote_score += weight
+        elif direction == "BEARISH":
+            futures_vote_score -= weight
+    has_directional_vote = any(
+        item["direction"] in ("BULLISH", "BEARISH") for item in votes
+    )
+    if futures_vote_score >= 1.0:
+        futures_direction = "BULLISH"
+    elif futures_vote_score <= -1.0:
+        futures_direction = "BEARISH"
+    elif has_directional_vote:
+        futures_direction = "NEUTRAL"
+    else:
+        futures_direction = "NEUTRAL" if votes else "UNKNOWN"
+
+    selected = next(
+        (item for item in horizon_specs if item[1] is not None and abs(item[1]) >= item[2]),
+        next((item for item in horizon_specs if item[1] is not None), None),
+    )
+    futures_source, futures_pct = (
+        (selected[0], selected[1]) if selected else ("UNKNOWN", None)
+    )
+
+    if gap_direction in ("BULLISH", "BEARISH") and futures_direction in ("BULLISH", "BEARISH"):
+        if gap_direction == futures_direction:
+            bias_direction, bias_strength, bias_status, bias_score = gap_direction, "STRONG", "ALIGNED", 2
+        else:
+            bias_direction, bias_strength, bias_status, bias_score = "NEUTRAL", "CONFLICT", "CONFLICT", 0
+    elif gap_direction in ("BULLISH", "BEARISH"):
+        bias_direction = gap_direction
+        bias_strength, bias_status = "MODERATE", "SINGLE_SOURCE"
+        bias_score = 1 if gap_direction == "BULLISH" else -1
+    elif futures_direction in ("BULLISH", "BEARISH"):
+        bias_direction = futures_direction
+        bias_strength, bias_status = "MODERATE", "SINGLE_SOURCE"
+        bias_score = 1 if futures_direction == "BULLISH" else -1
+    elif gap_direction == "NEUTRAL" or futures_direction == "NEUTRAL":
+        bias_direction, bias_strength, bias_status, bias_score = "NEUTRAL", "WEAK", "NO_CLEAR_DIRECTION", 0
+    else:
+        bias_direction, bias_strength, bias_status, bias_score = "UNKNOWN", "UNKNOWN", "UNAVAILABLE", 0
+
+    bias_sources = []
+    if gap_direction in ("BULLISH", "BEARISH"):
+        bias_sources.append("KODEX200_AUCTION")
+    if futures_direction in ("BULLISH", "BEARISH"):
+        bias_sources.append("K200F_MULTI_HORIZON")
+    return {
+        "preopen_gap_pct": gap_pct,
+        "preopen_gap_direction": gap_direction,
+        "preopen_futures_pct": futures_pct,
+        "preopen_futures_source": futures_source,
+        "preopen_futures_direction": futures_direction,
+        "preopen_futures_vote_score": round(futures_vote_score, 2),
+        "preopen_futures_votes": votes,
+        "preopen_bias_direction": bias_direction,
+        "preopen_bias_strength": bias_strength,
+        "preopen_bias_status": bias_status,
+        "preopen_bias_score": bias_score,
+        "preopen_bias_sources": bias_sources,
+        "preopen_context_conflict": bias_status == "CONFLICT",
+        "preopen_countertrend_long_block": (
+            gap_direction == "BEARISH" or futures_direction == "BEARISH" or bias_status == "CONFLICT"
+        ),
+        "preopen_countertrend_inverse_block": (
+            gap_direction == "BULLISH" or futures_direction == "BULLISH" or bias_status == "CONFLICT"
+        ),
+    }
+
+
 def market_snapshot(state, now):
     now_naive = _kst_naive(now)
     today_key = now_naive.strftime("%Y%m%d")
@@ -465,64 +570,24 @@ def market_snapshot(state, now):
     bars.sort(key=lambda item: str(item.get("bar_key") or ""))
     preopen_context = state.get("preopen_context")
     preopen_context = preopen_context if isinstance(preopen_context, dict) else {}
-    # Keep KODEX200 auction gap and K200F futures as separate inputs.
-    preopen_gap_pct = _number(preopen_context.get("index_gap_pct"))
-    preopen_gap_direction = (
-        "BULLISH" if preopen_gap_pct is not None and preopen_gap_pct >= 0.30
-        else "BEARISH" if preopen_gap_pct is not None and preopen_gap_pct <= -0.30
-        else "NEUTRAL" if preopen_gap_pct is not None
-        else "UNKNOWN"
-    )
-    futures_day_pct = _number(preopen_context.get("futures_pct"))
-    futures_overnight_pct = _number(preopen_context.get("futures_overnight_pct"))
+    preopen_direction = classify_preopen_context(preopen_context)
+    preopen_gap_pct = preopen_direction["preopen_gap_pct"]
+    preopen_gap_direction = preopen_direction["preopen_gap_direction"]
+    preopen_futures_pct = preopen_direction["preopen_futures_pct"]
+    preopen_futures_source = preopen_direction["preopen_futures_source"]
+    preopen_futures_direction = preopen_direction["preopen_futures_direction"]
+    preopen_futures_vote_score = preopen_direction["preopen_futures_vote_score"]
+    preopen_futures_votes = preopen_direction["preopen_futures_votes"]
+    preopen_bias_direction = preopen_direction["preopen_bias_direction"]
+    preopen_bias_strength = preopen_direction["preopen_bias_strength"]
+    preopen_bias_status = preopen_direction["preopen_bias_status"]
+    preopen_bias_score = preopen_direction["preopen_bias_score"]
+    preopen_bias_sources = preopen_direction["preopen_bias_sources"]
+    preopen_countertrend_long_block = preopen_direction["preopen_countertrend_long_block"]
+    preopen_countertrend_inverse_block = preopen_direction["preopen_countertrend_inverse_block"]
+    preopen_context_conflict = preopen_direction["preopen_context_conflict"]
     futures_change_5m_pct = _number(preopen_context.get("futures_preopen_change_5m_pct"))
     futures_change_10m_pct = _number(preopen_context.get("futures_preopen_change_10m_pct"))
-    if futures_change_5m_pct is not None and abs(futures_change_5m_pct) >= 0.12:
-        preopen_futures_pct = futures_change_5m_pct
-        preopen_futures_source = "5M_MOMENTUM"
-        futures_threshold = 0.12
-    elif futures_change_10m_pct is not None and abs(futures_change_10m_pct) >= 0.18:
-        preopen_futures_pct = futures_change_10m_pct
-        preopen_futures_source = "10M_MOMENTUM"
-        futures_threshold = 0.18
-    elif futures_day_pct is not None and abs(futures_day_pct) >= 0.25:
-        preopen_futures_pct = futures_day_pct
-        preopen_futures_source = "DAY_FUTURES"
-        futures_threshold = 0.25
-    elif futures_overnight_pct is not None and abs(futures_overnight_pct) >= 0.25:
-        preopen_futures_pct = futures_overnight_pct
-        preopen_futures_source = "OVERNIGHT_CM"
-        futures_threshold = 0.25
-    else:
-        preopen_futures_pct = (
-            futures_day_pct if futures_day_pct is not None
-            else futures_overnight_pct
-        )
-        preopen_futures_source = (
-            "DAY_FUTURES" if futures_day_pct is not None
-            else "OVERNIGHT_CM" if futures_overnight_pct is not None
-            else "UNKNOWN"
-        )
-        futures_threshold = 0.25
-    preopen_futures_direction = (
-        "BULLISH" if preopen_futures_pct is not None and preopen_futures_pct >= futures_threshold
-        else "BEARISH" if preopen_futures_pct is not None and preopen_futures_pct <= -futures_threshold
-        else "NEUTRAL" if preopen_futures_pct is not None
-        else "UNKNOWN"
-    )
-    preopen_countertrend_long_block = bool(
-        preopen_gap_direction == "BEARISH"
-        or preopen_futures_direction == "BEARISH"
-    )
-    preopen_countertrend_inverse_block = bool(
-        preopen_gap_direction == "BULLISH"
-        or preopen_futures_direction == "BULLISH"
-    )
-    preopen_context_conflict = bool(
-        preopen_gap_direction in ("BULLISH", "BEARISH")
-        and preopen_futures_direction in ("BULLISH", "BEARISH")
-        and preopen_gap_direction != preopen_futures_direction
-    )
     opening_bars = [
         bar for bar in bars if "0900" <= str(bar.get("bar_key", ""))[8:12] < "0910"
     ]
@@ -570,6 +635,35 @@ def market_snapshot(state, now):
     three_minute_trade_direction = (
         latched_bos_direction if three_minute_direction_aligned else "NEUTRAL"
     )
+    preopen_regular_direction_conflict = bool(
+        preopen_bias_direction in ("BULLISH", "BEARISH")
+        and three_minute_trend in ("BULLISH", "BEARISH")
+        and preopen_bias_direction != three_minute_trend
+    )
+    if three_minute_direction_aligned:
+        market_direction = latched_bos_direction
+        market_direction_source = "REGULAR_3M_BOS"
+        market_direction_status = "REGULAR_BOS_CONFIRMED"
+    elif three_minute_trend in ("BULLISH", "BEARISH"):
+        market_direction = three_minute_trend
+        market_direction_source = "REGULAR_3M_STRUCTURE"
+        market_direction_status = (
+            "REGULAR_PREOPEN_CONFLICT_WAIT_BOS"
+            if preopen_regular_direction_conflict
+            else "REGULAR_STRUCTURE_WAIT_BOS"
+        )
+    elif preopen_bias_direction in ("BULLISH", "BEARISH"):
+        market_direction = preopen_bias_direction
+        market_direction_source = "PREOPEN_CONTEXT"
+        market_direction_status = "PREOPEN_BIAS_WAIT_REGULAR_CONFIRMATION"
+    else:
+        market_direction = "NEUTRAL"
+        market_direction_source = "PREOPEN_CONTEXT" if preopen_bias_status == "CONFLICT" else "NONE"
+        market_direction_status = (
+            "PREOPEN_CONTEXT_CONFLICT" if preopen_bias_status == "CONFLICT"
+            else "WAIT_DIRECTION_DATA"
+        )
+    market_direction_actionable = bool(three_minute_direction_aligned)
     last_three_minute = three_minute_bars[-1] if three_minute_bars else None
     last_three_minute_key = str(last_three_minute.get("bar_key") or "") if last_three_minute else ""
     bars_to_last_three_minute = [
@@ -589,6 +683,18 @@ def market_snapshot(state, now):
         "preopen_countertrend_long_block": preopen_countertrend_long_block,
         "preopen_countertrend_inverse_block": preopen_countertrend_inverse_block,
         "preopen_context_conflict": preopen_context_conflict,
+        "preopen_futures_vote_score": preopen_futures_vote_score,
+        "preopen_futures_votes": preopen_futures_votes,
+        "preopen_bias_direction": preopen_bias_direction,
+        "preopen_bias_strength": preopen_bias_strength,
+        "preopen_bias_status": preopen_bias_status,
+        "preopen_bias_score": preopen_bias_score,
+        "preopen_bias_sources": preopen_bias_sources,
+        "preopen_regular_direction_conflict": preopen_regular_direction_conflict,
+        "market_direction": market_direction,
+        "market_direction_source": market_direction_source,
+        "market_direction_status": market_direction_status,
+        "market_direction_actionable": market_direction_actionable,
         "bars": regular_bars, "opening_bars": opening_bars,
         "opening_ready": opening_ready, "opening_range_high": or_high,
         "opening_range_low": or_low,
@@ -704,8 +810,12 @@ def evaluate_morning_entry(state, market, flow, now, avg_daily_range_pct,
         if preopen_gap is not None else " | KODEX200 장전갭 미확인"
     )
     preopen_note += (
-        f" | K200F={preopen_futures_pct:+.3f}% ({market.get('preopen_futures_source') or '선물'})"
+        f" | K200F 대표값={preopen_futures_pct:+.3f}% ({market.get('preopen_futures_source') or '선물'})"
         if preopen_futures_pct is not None else " | K200F 미확인"
+    )
+    preopen_note += (
+        f" | 장전종합={market.get('preopen_bias_direction', 'UNKNOWN')}"
+        f"({market.get('preopen_bias_strength', 'UNKNOWN')})"
     )
     return {
         "action": "BUY", "ticker": KOR_200, "phase": "MORNING_LONG",
@@ -822,12 +932,16 @@ def evaluate_afternoon_entry(state, market, now, avg_daily_range_pct,
     state["afternoon_breakdown_key"] = ""
     state["afternoon_retest_key"] = ""
     state["afternoon_retest_failed_key"] = ""
+    preopen_bias_note = (
+        f"장전종합={market.get('preopen_bias_direction', 'UNKNOWN')}"
+        f"({market.get('preopen_bias_strength', 'UNKNOWN')})"
+    )
     return {
         "action": "BUY", "ticker": KOR_INVERSE, "phase": "AFTERNOON_INVERSE",
         "direction": "BEARISH", "bar_key": failed_key,
         "reason": (
             "3분봉 KODEX200 VWAP 하향 이탈 → 재시험 → 재하락 확인, "
-            f"5일 평균 일중범위={avg_range:.2f}%"
+            f"{preopen_bias_note} | 5일 평균 일중범위={avg_range:.2f}%"
         ),
     }
 
@@ -869,6 +983,9 @@ def build_entry_diagnostic(
     preopen_futures_direction = str(market.get("preopen_futures_direction") or "UNKNOWN").upper()
     countertrend_long_block = bool(market.get("preopen_countertrend_long_block"))
     countertrend_inverse_block = bool(market.get("preopen_countertrend_inverse_block"))
+    preopen_bias_direction = str(market.get("preopen_bias_direction") or "UNKNOWN").upper()
+    preopen_bias_strength = str(market.get("preopen_bias_strength") or "UNKNOWN").upper()
+    preopen_bias_status = str(market.get("preopen_bias_status") or "UNAVAILABLE").upper()
 
     if isinstance(entry, dict):
         status = "SIGNAL"
@@ -986,6 +1103,15 @@ def build_entry_diagnostic(
         "preopen_futures_direction": preopen_futures_direction,
         "preopen_countertrend_long_block": countertrend_long_block,
         "preopen_countertrend_inverse_block": countertrend_inverse_block,
+        "preopen_bias_direction": preopen_bias_direction,
+        "preopen_bias_strength": preopen_bias_strength,
+        "preopen_bias_status": preopen_bias_status,
+        "preopen_futures_vote_score": _number(market.get("preopen_futures_vote_score"), 0.0),
+        "market_direction": str(market.get("market_direction") or "NEUTRAL"),
+        "market_direction_source": str(market.get("market_direction_source") or "NONE"),
+        "market_direction_status": str(market.get("market_direction_status") or "WAIT_DIRECTION_DATA"),
+        "market_direction_actionable": bool(market.get("market_direction_actionable", False)),
+        "preopen_regular_direction_conflict": bool(market.get("preopen_regular_direction_conflict", False)),
         "flow_ok": flow_ok,
     }
 
