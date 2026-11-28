@@ -1,9 +1,9 @@
-"""Completed 10-minute Fast Stochastic helper for SnowBall.
+"""Completed 10-minute Fast Stochastic (14, 3) helpers for SnowBall.
 
-The indicator consumes KIS one-minute OHLC candles, aggregates only complete,
-contiguous 10-minute candles, and calculates Fast %K(5) with Fast %D(3).
-Signals are observation-only: BUY requires %K <= 20 and turning upward;
-SELL requires %K >= 80 and turning downward.
+KIS one-minute OHLC data is aggregated into contiguous, completed 10-minute
+candles. Fast %K uses a 14-bar high/low range and Fast %D is its 3-bar SMA.
+The requested observation thresholds are direct: %K <= 20 is BUY and
+%K >= 80 is SELL. This module never submits orders.
 """
 from __future__ import annotations
 
@@ -60,8 +60,39 @@ def build_completed_10m_bars(
         return pd.DataFrame(columns=empty_columns)
 
     frame = minute_frame.copy()
+    # KOR KIS minute feed uses stck_bsop_date/stck_cntg_hour and stck_* OHLC
+    # fields; USA feed already has minute_key/open/high/low/close.
     if "minute_key" not in frame.columns:
-        return pd.DataFrame(columns=empty_columns)
+        date_column = next(
+            (name for name in ("stck_bsop_date", "xymd", "date") if name in frame.columns),
+            None,
+        )
+        time_column = next(
+            (name for name in ("stck_cntg_hour", "xhms", "time") if name in frame.columns),
+            None,
+        )
+        if not date_column or not time_column:
+            return pd.DataFrame(columns=empty_columns)
+
+        def _digits(value: Any) -> str:
+            return "".join(character for character in str(value or "") if character.isdigit())
+
+        date_values = frame[date_column].map(lambda value: _digits(value)[:8])
+        time_values = frame[time_column].map(lambda value: _digits(value).zfill(6)[:4])
+        frame["minute_key"] = date_values + time_values
+
+    aliases = {
+        "open": ("stck_oprc", "oprc"),
+        "high": ("stck_hgpr", "hgpr"),
+        "low": ("stck_lwpr", "lwpr"),
+        "close": ("stck_prpr", "last", "clos"),
+        "volume": ("cntg_vol", "evol", "tvol"),
+    }
+    for target, candidates in aliases.items():
+        if target not in frame.columns:
+            source = next((name for name in candidates if name in frame.columns), None)
+            if source:
+                frame[target] = frame[source]
 
     frame["minute_key"] = frame["minute_key"].astype(str).str.strip()
     frame["_minute_dt"] = pd.to_datetime(
@@ -140,7 +171,7 @@ def build_completed_10m_bars(
 
 def calculate_fast_stochastic_10m(
     bars: Any,
-    k_period: int = 5,
+    k_period: int = 14,
     d_period: int = 3,
     oversold: float = 20.0,
     overbought: float = 80.0,
@@ -184,14 +215,15 @@ def calculate_fast_stochastic_10m(
         })
 
     latest_bar_key = clean[-1]["bar_key"] if clean else ""
-    if len(clean) < k_length:
+    required_bars = k_length + d_length - 1
+    if len(clean) < required_bars:
         return {
             "ready": False, "signal_ready": False, "signal": "DATA_WAIT",
             "zone": "DATA_WAIT", "fast_k": None, "fast_d": None,
             "previous_fast_k": None, "bar_key": latest_bar_key,
-            "completed_bars": len(clean), "required_bars": k_length,
+            "completed_bars": len(clean), "required_bars": required_bars,
             "k_period": k_length, "d_period": d_length,
-            "reason": f"완료 10분봉 부족 ({len(clean)}/{k_length})",
+            "reason": f"완료 10분봉 부족 ({len(clean)}/{required_bars})",
         }
 
     k_values: list[float | None] = [None] * len(clean)
@@ -215,26 +247,14 @@ def calculate_fast_stochastic_10m(
         sum(recent_k[-d_length:]) / float(d_length)
         if len(recent_k) >= d_length else None
     )
-    signal_ready = previous_k is not None
+    signal_ready = current_d is not None
 
-    if not signal_ready:
-        zone = "OVERSOLD" if current_k <= float(oversold) else (
-            "OVERBOUGHT" if current_k >= float(overbought) else "NEUTRAL"
-        )
-        signal = "WARMUP"
-        reason = "Fast %K 이전 완료봉 비교 대기"
-    elif current_k <= float(oversold) and current_k > previous_k:
+    if current_k <= float(oversold):
         zone, signal = "OVERSOLD", "BUY"
-        reason = f"Fast %K {current_k:.2f} ≤ {float(oversold):.0f}, 과매도 구간 상향 전환"
-    elif current_k >= float(overbought) and current_k < previous_k:
-        zone, signal = "OVERBOUGHT", "SELL"
-        reason = f"Fast %K {current_k:.2f} ≥ {float(overbought):.0f}, 과매수 구간 하향 전환"
-    elif current_k <= float(oversold):
-        zone, signal = "OVERSOLD", "WAIT"
-        reason = f"Fast %K {current_k:.2f} 과매도 구간이나 하락/반전 미확인"
+        reason = f"Fast %K {current_k:.2f} ≤ {float(oversold):.0f}, 매수 구간"
     elif current_k >= float(overbought):
-        zone, signal = "OVERBOUGHT", "WAIT"
-        reason = f"Fast %K {current_k:.2f} 과매수 구간이나 하락/반전 미확인"
+        zone, signal = "OVERBOUGHT", "SELL"
+        reason = f"Fast %K {current_k:.2f} ≥ {float(overbought):.0f}, 매도 구간"
     else:
         zone, signal = "NEUTRAL", "WAIT"
         reason = f"Fast %K {current_k:.2f} 중립 구간"
@@ -249,7 +269,7 @@ def calculate_fast_stochastic_10m(
         "previous_fast_k": previous_k,
         "bar_key": latest_bar_key,
         "completed_bars": len(clean),
-        "required_bars": k_length + 1,
+        "required_bars": required_bars,
         "k_period": k_length,
         "d_period": d_length,
         "oversold": float(oversold),
@@ -262,7 +282,7 @@ def evaluate_fast_stochastic_10m(
     minute_frame: Any,
     now: datetime | None = None,
     market: str = "USA",
-    k_period: int = 5,
+    k_period: int = 14,
     d_period: int = 3,
 ) -> dict:
     """Build complete 10m candles from 1m source data and evaluate Fast Stochastic."""
