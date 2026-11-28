@@ -375,7 +375,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - KOR VWAP exit conditions are notified before the AUTO/order path. Actual sell attempts, pending orders, failures, and verified exits have distinct messages.
 - USA SOXX ORB preserves a completed `ENTRY_1`/`ADD_2` candidate separately from its order action. Daily-stop cooldown and event-blackout gates can block an order without erasing the technical signal.
 - A failed KIS holdings snapshot no longer prevents USA SOXX ORB from calculating and publishing a signal. New orders remain blocked until holdings can be verified.
-- Existing session restrictions, AUTO control, manual-position protections, balance checks, event blackouts, and stop controls remain in force.
+- Failed Telegram signal deliveries do not mark an event as notified; the relevant worker retries on its next polling cycle. Existing session restrictions, AUTO control, manual-position protections, balance checks, event blackouts, and stop controls remain in force.
 
 ## Current version
 
