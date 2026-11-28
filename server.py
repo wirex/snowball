@@ -570,7 +570,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.01"
+VERSION = "11.29.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -22913,6 +22913,7 @@ def kor_session_vwap_thread():
 
 
 # ==============================================================================
+# 11.29.02: Set KOR/USA completed-10m Fast Stochastic alert thresholds to %K 17/83.
 # 11.29.01: Independent completed-10m Fast Stochastic (14,3) observer.
 # Signals are advisory only; existing KOR/USA order engines remain authoritative.
 # KOR: KODEX 200 / KODEX Inverse. USA: SOXL / SOXS, including active extended sessions.
@@ -23020,8 +23021,8 @@ def _fast_stochastic_observe_ticker(mode, ticker, now_kst):
             history,
             k_period=14,
             d_period=3,
-            oversold=20.0,
-            overbought=80.0,
+            oversold=17.0,
+            overbought=83.0,
         )
         result.update({
             "market": mode,
@@ -23084,7 +23085,7 @@ def _fast_stochastic_observe_ticker(mode, ticker, now_kst):
 
     emoji = "🟢" if signal == "BUY" else "🔴"
     action = "매수 신호" if signal == "BUY" else "매도 신호"
-    threshold = "K(14) ≤ 20" if signal == "BUY" else "K(14) ≥ 80"
+    threshold = "K(14) ≤ 17" if signal == "BUY" else "K(14) ≥ 83"
     message = (
         f"{emoji} [{market_label}] [FAST STOCHASTIC 10분봉] "
         f"{ticker_label} {action}\n"
