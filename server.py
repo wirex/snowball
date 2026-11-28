@@ -568,7 +568,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.28.07"
+VERSION = "11.28.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -30334,9 +30334,30 @@ def _fetch_soxl_macro_daily_rows():
 
 
 
+def _soxl_split_buy_decision(watch):
+    """Return a human-readable staged-buy review state; never place an order."""
+    if not isinstance(watch, dict) or not watch.get("ready"):
+        return "DATA_WAIT"
+    if bool(watch.get("entry_risk_block")) or bool(watch.get("invalidated")):
+        return "BLOCKED"
+    try:
+        stage = int(float(watch.get("stage") or 0))
+    except (TypeError, ValueError, OverflowError):
+        stage = 0
+    if stage >= 4:
+        return "BUY3 검토"
+    if stage >= 3:
+        return "BUY2 검토"
+    if stage >= 2:
+        return "BUY1 검토"
+    if stage == 1:
+        return "WATCH"
+    return "WAIT"
+
+
 SOXL_SPLIT_SHEET_HEADERS = [
     "TIMESTAMP_KST", "EVENT", "TICKER", "DIRECTION", "BAR_DATE", "STATUS",
-    "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "HIGH_252_USD",
+    "BUY_DECISION", "STAGE", "SCORE", "SCORE_COMPLETE", "CLOSE_USD", "HIGH_252_USD",
     "LOW_252_USD", "DRAWDOWN_52W_PCT", "DISTANCE_FROM_52W_LOW_PCT",
     "ATR14_USD", "ATR_PCT", "ATR_RATIO", "RSI14", "EMA20_USD",
     "SMA50_USD", "SMA200_USD", "WATCH_ZONE_LOW_USD", "WATCH_ZONE_HIGH_USD",
@@ -30526,6 +30547,7 @@ def _soxl_split_sheet_log(result, event="WATCH_UPDATE", ticker=None, direction=N
             "DIRECTION": str(direction or watch.get("target_direction") or "NEUTRAL").upper(),
             "BAR_DATE": str(watch.get("bar_date") or ""),
             "STATUS": str(watch.get("status") or ("DATA_WAIT" if not watch.get("ready") else "")),
+            "BUY_DECISION": _soxl_split_buy_decision(watch),
             "STAGE": watch.get("stage"), "SCORE": watch.get("score"),
             "SCORE_COMPLETE": watch.get("score_complete"), "CLOSE_USD": watch.get("close"),
             "HIGH_252_USD": watch.get("high_252"), "LOW_252_USD": watch.get("low_252"),
