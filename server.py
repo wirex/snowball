@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.05
+# Version: 11.29.06
+# 11.29.06: Persist BOS/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
 # 11.29.05: Fix escaped newline in live Stochastic order notification; no strategy change.
 # 11.29.04: Connect live orders to completed-10m Stochastic BUY and completed-3m Bearish BOS SELL; preserve AUTO/session/risk protections.
 # 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
@@ -572,7 +573,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.05"
+VERSION = "11.29.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -23927,6 +23928,8 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         return False
     if str(position.get("ticker") or "").upper() != ticker:
         return False
+    exit_requested_before = bool(position.get("exit_requested", False))
+    exit_reason_before = str(position.get("exit_reason") or "")
     current_session_date = (
         now_kst.strftime("%Y%m%d") if mode == "KOR"
         else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
@@ -23950,8 +23953,16 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
             position["exit_requested"] = True
             position["exit_reason"] = str(bos_alert.get("reason") or "3M_BEARISH_BOS")
             position["exit_bar_key"] = bar_key
-            state["positions"][mode] = position
-            _fast_stochastic_trade_state_save()
+
+    if (
+        bool(position.get("exit_requested", False))
+        and (
+            not exit_requested_before
+            or str(position.get("exit_reason") or "") != exit_reason_before
+        )
+    ):
+        state["positions"][mode] = position
+        _fast_stochastic_trade_state_save()
 
     if not bool(position.get("exit_requested", False)):
         return False
