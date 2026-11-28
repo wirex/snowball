@@ -23114,6 +23114,9 @@ def _fast_stochastic_poll_market(mode, now_kst):
         session = get_usa_session(now_kst)
         if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
             return
+        # The observer runs independently of the currently selected main market.
+        # Keep the shared KIS USA minute-fetch routing on the actual current session.
+        LIVE_CONFIG["USA_SESSION"] = session
         local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
         if int(local_now.minute) % 10 != 0:
             return
