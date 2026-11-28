@@ -94,6 +94,13 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn("주구조=", update_status)
         self.assertIn("매매판정=", update_status)
 
+    def test_unmanaged_usa_holdings_do_not_suppress_orb_entry_signal_alerts(self):
+        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
+        self.assertIn("_orb_signal_blocked_by_holdings", orb)
+        self.assertIn('result, "ENTRY SIGNAL — ORDER BLOCKED"', orb)
+        self.assertIn("기존 미등록 보유", orb)
+        self.assertIn("자동 인수하거나 매도하지 않습니다", orb)
+
     def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
         self.assertIn("build_bos_authority_quant_reason(", self.source)
         self.assertIn("if _bos_final_authority_for_quant:", self.source)
