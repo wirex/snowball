@@ -12,6 +12,8 @@ from usa_soxx_opening_range_strategy import (
     evaluate,
     record_daily_stop,
     _risk_session_reset,
+    DEFAULT_CONFIG,
+    _regime,
 )
 
 
@@ -121,6 +123,34 @@ def inject_orb_cycle(frame, start_minute):
 
 
 class TestUSASOXXOpeningRange(unittest.TestCase):
+    def test_ema20_fallback_publishes_provisional_regime_before_full_ema50_warmup(self):
+        bars = pd.DataFrame({
+            "close": [100.0 + index * 0.25 for index in range(24)]
+        })
+        regime = _regime(bars, DEFAULT_CONFIG)
+        self.assertEqual(regime["direction"], "BULLISH")
+        self.assertEqual(regime["warmup_mode"], "EMA20_FALLBACK")
+        self.assertFalse(regime["full_warmup_ready"])
+        self.assertIn("EMA50 준비 중", regime["reason"])
+
+    def test_full_regime_switches_to_ema20_ema50_after_53_bars(self):
+        bars = pd.DataFrame({
+            "close": [100.0 + index * 0.25 for index in range(60)]
+        })
+        regime = _regime(bars, DEFAULT_CONFIG)
+        self.assertEqual(regime["direction"], "BULLISH")
+        self.assertEqual(regime["warmup_mode"], "FULL_EMA20_50")
+        self.assertTrue(regime["full_warmup_ready"])
+
+    def test_less_than_20_completed_15m_bars_stays_neutral(self):
+        bars = pd.DataFrame({
+            "close": [100.0 + index * 0.25 for index in range(19)]
+        })
+        regime = _regime(bars, DEFAULT_CONFIG)
+        self.assertEqual(regime["direction"], "NEUTRAL")
+        self.assertEqual(regime["warmup_mode"], "WAIT")
+        self.assertIn("초기 워밍업 부족(19/20)", regime["reason"])
+
     def test_waits_for_all_thirty_opening_range_minutes(self):
         frame = make_history(omit_opening_minute=True)
         now = datetime(2026, 11, 26, 10, 15, tzinfo=NY)
