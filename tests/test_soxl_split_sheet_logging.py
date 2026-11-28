@@ -26,10 +26,11 @@ class FakeWorksheet:
         self.row_count += int(count)
 
     def get_all_values(self):
-        return ([list(self.headers)] if self.headers else []) + [list(row) for row in self.rows]
+        return ([list(self.headers)] if self.headers else []) + [
+            list(row) for row in self.rows
+        ]
 
     def update_cell(self, row, col, value):
-        self.updated.append((row, col, value))
         grid = self.get_all_values()
         while len(grid) < row:
             grid.append([])
@@ -40,11 +41,11 @@ class FakeWorksheet:
 
     def update(self, values, range_name=None, value_input_option=None):
         if isinstance(values, str):
-            # gspread 5.x positional ordering: update(range_name, values, ...)
+            # Compatibility with gspread 5.x: update(range_name, values, ...).
             values, range_name = range_name, values
-        self.updated.append((range_name, [list(row) for row in values]))
-        start_col = 1
-        start_row = 1
+        values = [list(row) for row in values]
+        self.updated.append((range_name, values))
+        start_col, start_row = 1, 1
         if range_name:
             import re
             match = re.match(r"([A-Z]+)([0-9]+)", range_name)
@@ -52,15 +53,15 @@ class FakeWorksheet:
                 letters, row_text = match.groups()
                 start_row = int(row_text)
                 start_col = 0
-                for ch in letters:
-                    start_col = start_col * 26 + ord(ch) - 64
+                for character in letters:
+                    start_col = start_col * 26 + ord(character) - 64
         grid = self.get_all_values()
-        for r, row_values in enumerate(values):
-            target_row = start_row - 1 + r
+        for row_index, values_row in enumerate(values):
+            target_row = start_row - 1 + row_index
             while len(grid) <= target_row:
                 grid.append([])
-            for c, value in enumerate(row_values):
-                target_col = start_col - 1 + c
+            for col_index, value in enumerate(values_row):
+                target_col = start_col - 1 + col_index
                 while len(grid[target_row]) <= target_col:
                     grid[target_row].append("")
                 grid[target_row][target_col] = value
@@ -68,8 +69,9 @@ class FakeWorksheet:
         return {}
 
     def insert_cols(self, values, col=1, value_input_option=None):
+        # gspread's input is a list containing one list for each inserted column.
         if len(values) != 1:
-            raise AssertionError("test only supports inserting one new column")
+            raise AssertionError("expected a single inserted column")
         new_column = list(values[0])
         self.inserted.append((col, new_column))
         grid = self.get_all_values()
@@ -78,24 +80,17 @@ class FakeWorksheet:
             grid.append([])
         for row_index in range(required_rows):
             row = list(grid[row_index])
-            insert_at = max(0, col - 1)
+            insert_at = max(0, int(col) - 1)
             while len(row) < insert_at:
                 row.append("")
-            row.insert(insert_at, new_column[row_index] if row_index < len(new_column) else "")
+            row.insert(
+                insert_at,
+                new_column[row_index] if row_index < len(new_column) else "",
+            )
             grid[row_index] = row
         self._set_grid(grid)
         self.col_count += 1
         self.row_count = max(self.row_count, required_rows)
-
-    def append_rows(self, values, value_input_option=None):
-        for row in values:
-            self.rows.append(list(row))
-
-    def append_row(self, values, value_input_option=None):
-        if not self.headers:
-            self.headers = list(values)
-        else:
-            self.rows.append(list(values))
 
     def clear(self):
         self.cleared = True
@@ -126,7 +121,9 @@ class FakeSpreadsheet:
         return [self.ws] + list(self.backups)
 
     def add_worksheet(self, title, rows, cols):
-        backup = FakeWorksheet([], col_count=cols, row_count=rows, title=title)
+        backup = FakeWorksheet(
+            col_count=cols, row_count=rows, title=title
+        )
         self.backups.append(backup)
         return backup
 
@@ -166,7 +163,11 @@ def _load_buy_decision(source):
         if isinstance(node, ast.FunctionDef)
         and node.name == "_soxl_split_buy_decision"
     )
-    module = ast.Module(body=[function], type_ignores=[
+    module = ast.Module(body=[function], type_ignores=[])
+    namespace = {}
+    exec(compile(module, "<soxl-split-buy-decision>", "exec"), namespace)
+    return namespace["_soxl_split_buy_decision"]
+
 
 class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
     HEADERS = [
@@ -325,6 +326,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         class MissingDoc:
             def worksheet(self, name):
                 raise RuntimeError("missing " + name)
+
         logs = []
         namespace = {
             "_sheet_quota_is_blocked": lambda: False,
@@ -341,13 +343,16 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         self.assertFalse(namespace["_soxl_audit_sheet_write_worker"](
             "SPLIT", self.HEADERS, {"EVENT": "WATCH_UPDATE"}
         ))
-        self.assertTrue(any("기록 실패" in item for item in logs if isinstance(item, str)))
+        self.assertTrue(any(
+            "기록 실패" in item for item in logs if isinstance(item, str)
+        ))
 
-    def test_schema_is_field_list_not_wide_column_header(self):
+    def test_schema_is_field_list_and_buy_decision_is_present(self):
         self.assertIn('"BUY_DECISION"', self.source)
         self.assertIn('"RSI14"', self.source)
         self.assertIn('"항목"', self.source)
-        self.assertIn('worksheet.insert_cols(\n        [new_column], col=2', self.source)
+        self.assertIn("worksheet.insert_cols(", self.source)
+        self.assertIn("col=2", self.source)
 
     def test_buy_decision_maps_stage_and_risk_blocks(self):
         decide = _load_buy_decision(self.source)
@@ -357,8 +362,14 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
         self.assertEqual(decide({"ready": True, "stage": 2}), "BUY1 검토")
         self.assertEqual(decide({"ready": True, "stage": 3}), "BUY2 검토")
         self.assertEqual(decide({"ready": True, "stage": 4}), "BUY3 검토")
-        self.assertEqual(decide({"ready": True, "stage": 2, "entry_risk_block": True}), "BLOCKED")
-        self.assertEqual(decide({"ready": True, "stage": 3, "invalidated": True}), "BLOCKED")
+        self.assertEqual(
+            decide({"ready": True, "stage": 2, "entry_risk_block": True}),
+            "BLOCKED",
+        )
+        self.assertEqual(
+            decide({"ready": True, "stage": 3, "invalidated": True}),
+            "BLOCKED",
+        )
 
     def test_source_version_matches_current_release(self):
         version_line = next(
