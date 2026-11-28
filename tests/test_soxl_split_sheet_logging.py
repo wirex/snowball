@@ -72,6 +72,19 @@ def _load_worker(source, namespace):
     exec(compile(module, "<soxl-split-sheet-worker>", "exec"), namespace)
 
 
+def _load_buy_decision(source):
+    tree = ast.parse(source)
+    function = next(
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_soxl_split_buy_decision"
+    )
+    module = ast.Module(body=[function], type_ignores=[])
+    namespace = {}
+    exec(compile(module, "<soxl-split-buy-decision>", "exec"), namespace)
+    return namespace["_soxl_split_buy_decision"]
+
+
 class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -160,11 +173,42 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
 
     def test_split_schema_contains_required_accumulation_metrics(self):
         for field in (
-            "DRAWDOWN_52W_PCT", "RSI14", "SCORE", "STAGE",
+            "DRAWDOWN_52W_PCT", "RSI14", "SCORE", "STAGE", "BUY_DECISION",
             "SOXX_DIRECTION", "SOX_DIRECTION", "MACRO_STATUS",
             "CREDIT_STRESS", "SEASONALITY_BIAS",
         ):
             self.assertIn('"' + field + '"', self.source)
+
+    def test_buy_decision_maps_stage_and_risk_blocks(self):
+        decide = _load_buy_decision(self.source)
+        self.assertEqual(decide({"ready": False, "stage": 0}), "DATA_WAIT")
+        self.assertEqual(decide({"ready": True, "stage": 0}), "WAIT")
+        self.assertEqual(decide({"ready": True, "stage": 1}), "WATCH")
+        self.assertEqual(decide({"ready": True, "stage": 2}), "BUY1 검토")
+        self.assertEqual(decide({"ready": True, "stage": 3}), "BUY2 검토")
+        self.assertEqual(decide({"ready": True, "stage": 4}), "BUY3 검토")
+        self.assertEqual(
+            decide({"ready": True, "stage": 2, "entry_risk_block": True}),
+            "BLOCKED",
+        )
+        self.assertEqual(
+            decide({"ready": True, "stage": 3, "invalidated": True}),
+            "BLOCKED",
+        )
+
+    def test_split_row_logs_buy_decision(self):
+        headers = ["TIMESTAMP_KST", "STATUS", "BUY_DECISION"]
+        ws = FakeWorksheet(headers)
+        result, _doc, _logs = self._run_worker(
+            headers, ws,
+            {
+                "TIMESTAMP_KST": "2026-11-28 12:00:00",
+                "STATUS": "BUY1_READY",
+                "BUY_DECISION": "BUY1 검토",
+            },
+        )
+        self.assertTrue(result)
+        self.assertEqual(ws.rows[-1][2], "BUY1 검토")
 
     def test_removed_loop_has_no_separate_sheet_writer(self):
         self.assertNotIn('_soxl_audit_sheet_queue("LOOP"', self.source)
@@ -176,7 +220,7 @@ class TestSOXLAccumulationSplitSheetLogging(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.27.21"')
+        self.assertEqual(version_line, 'VERSION = "11.28.08"')
 
 
 if __name__ == "__main__":
