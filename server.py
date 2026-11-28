@@ -23574,7 +23574,7 @@ def fast_stochastic_monitor_thread():
         f"K/D 상향 교차 + K≤{ _fast_stochastic_runtime_parameters()[2]:g} "
         "| SELL=완료 3분봉 Bearish BOS "
         "| KOR ETF 10분봉은 KRX J 데이터만 사용 "
-        "| 관찰 전용, 실제 주문 연결 없음"
+        "| 실제 주문: /auto ON + 정규장/잔고/리스크 승인 시"
     )
     while True:
         try:
@@ -24991,7 +24991,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             elif bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
                 _signal_note = (
                     "SOXX ORB는 방향/구조 관찰 전용입니다. "
-                    "실제 신규매수는 10분 Stochastic K/D 상향 교차 + K≤20에서만 시도합니다."
+                    f"실제 신규매수는 10분 Stochastic K/D 상향 교차 + K≤{_fast_stochastic_runtime_parameters()[2]:g}에서만 시도합니다."
                 )
             else:
                 _signal_note = "/auto ON — 실제 주문 여부와 체결 결과는 별도 통지합니다."
