@@ -12,7 +12,7 @@ SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now con
 - **Synchronization:** `/sync` reads these values immediately and reports the active four values. Server startup also reads the `SETTING` tab before starting the trading/monitoring threads. The existing periodic sheet sync continues to apply later changes.
 - **Validation:** K period must be an integer from 2–50; D period an integer from 1–20; thresholds must satisfy `0 ≤ OVERSOLD < OVERBOUGHT ≤ 100`. Invalid entries are ignored and the previous valid values remain active.
 
-- **BUY:** On a newly completed 10-minute candle, Fast %K(14) must cross above Fast %D(3) while %K is at or below 20. The matching ETF is bought: KOR KODEX 200 (069500) / KODEX Inverse (114800), USA SOXL / SOXS.
+- **BUY:** On a newly completed 10-minute candle, Fast %K must cross above Fast %D while %K is at or below the configured oversold threshold (defaults: K=14, D=3, oversold=20). The matching ETF is bought: KOR KODEX 200 (069500) / KODEX Inverse (114800), USA SOXL / SOXS.
 - **KOR premarket gate:** A KODEX 200 buy requires same-day NXT BULLISH context; a KODEX Inverse buy requires NXT BEARISH context. Conflicting KOSPI200 futures / indicative auction context or missing NXT evidence blocks the live entry.
 - **SELL:** A completed 3-minute bearish BOS on the same ETF currently owned by this Stochastic strategy requests a full-quantity exit. BOS never buys the opposite ETF.
 - **Entry windows:** KOR KST 09:10–14:40; USA New York 09:30–15:15. Actual automatic orders still require the selected market's regular session, `/auto on`, fresh KIS balances, available buying power, and all shared risk / order gates.
