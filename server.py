@@ -576,7 +576,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.09"
+VERSION = "11.29.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -937,7 +937,7 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "HARD_STOP_PERCENT": 0.40,          # 국장 하드스탑 (%)
+    "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 3.00,      # 미장 비상 하드스탑 (%)
     "MAX_DAILY_TRADES": 6,
     "RESERVE_CASH": 0.0,
@@ -5122,7 +5122,7 @@ def sync_sheet_settings():
 
         # HARD_STOP_PERCENT (국장)
         if "HARD_STOP_PERCENT" in row:
-            val = abs(parse_num(row["HARD_STOP_PERCENT"], 0.40))
+            val = abs(parse_num(row["HARD_STOP_PERCENT"], 1.50))
             if LIVE_CONFIG.get("HARD_STOP_PERCENT") != val:
                 LIVE_CONFIG["HARD_STOP_PERCENT"] = val
                 updated_keys.append(f"HardStopKOR={val}%")
@@ -5721,7 +5721,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if actual_market_mode == "USA":
                     actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)
                 else:
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40)
+                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.50)
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
                 new_row_data[5] = actual_hard_stop
@@ -17332,7 +17332,7 @@ def stop_loss_thread():
             if bal_mode == "USA":
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00) or 3.00))
             else:
-                hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40) or 0.40))
+                hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.50) or 1.50))
             # _execute_stop_loss_order의 기존 인자 호환을 위해 유지한다.
             max_daily_loss = 0
             cooldown_sec = float(LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 150.0))
@@ -20327,7 +20327,7 @@ def handle_telegram_command(text, chat_id):
 
         profit_pct = float(LIVE_CONFIG.get("PROFIT_PCT", 0.0) or 0.0)
         stop_key = "HARD_STOP_PERCENT_USA" if mode == "USA" else "HARD_STOP_PERCENT"
-        stop_default = 3.0 if mode == "USA" else 0.40
+        stop_default = 3.0 if mode == "USA" else 1.50
         stop_loss_pct = abs(float(LIVE_CONFIG.get(stop_key, stop_default) or stop_default))
         if not (math.isfinite(profit_pct) and 0.1 <= profit_pct <= 100.0):
             send_telegram_message(
