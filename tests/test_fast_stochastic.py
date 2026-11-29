@@ -40,7 +40,7 @@ def make_10m_bars(close, count=17):
     base = datetime(2026, 11, 27, 9, 0)
     return [
         {
-            "bar_key": (base + timedelta(minutes=index * 10 + 9)).strftime("%Y%m%d%H%M"),
+            "bar_key": (base + timedelta(minutes=index * 5 + 4)).strftime("%Y%m%d%H%M"),
             "session_date": "20261127",
             "high": 101.0,
             "low": 1.0,
@@ -55,7 +55,7 @@ def make_kd_cross_bars(values=(10.0, 5.0, 5.0, 12.0)):
     closes = [10.0] * 13 + list(values)
     return [
         {
-            "bar_key": (base + timedelta(minutes=index * 10)).strftime("%Y%m%d%H%M"),
+            "bar_key": (base + timedelta(minutes=index * 5)).strftime("%Y%m%d%H%M"),
             "session_date": "20261126",
             "high": 101.0,
             "low": 1.0,
@@ -66,32 +66,34 @@ def make_kd_cross_bars(values=(10.0, 5.0, 5.0, 12.0)):
 
 
 class TestFastStochastic10m(unittest.TestCase):
-    def test_aggregates_only_two_complete_contiguous_kor_ten_minute_bars(self):
+    def test_aggregates_only_four_complete_contiguous_kor_five_minute_bars(self):
         frame = make_kor_minute_rows(count=20)
         now = datetime(2026, 11, 27, 9, 20, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
-        self.assertEqual(len(bars), 2)
-        self.assertEqual(bars.iloc[0]["bar_key"], "202611270909")
-        self.assertEqual(bars.iloc[1]["bar_key"], "202611270919")
-        self.assertTrue((bars["minute_count"] == 10).all())
+        self.assertEqual(len(bars), 4)
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611270904")
+        self.assertEqual(bars.iloc[1]["bar_key"], "202611270909")
+        self.assertEqual(bars.iloc[2]["bar_key"], "202611270914")
+        self.assertEqual(bars.iloc[3]["bar_key"], "202611270919")
+        self.assertTrue((bars["minute_count"] == 5).all())
 
     def test_accepts_kor_time_without_seconds(self):
-        frame = make_kor_minute_rows(count=10, short_time=True)
+        frame = make_kor_minute_rows(count=5, short_time=True)
         now = datetime(2026, 11, 27, 9, 10, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertEqual(len(bars), 1)
-        self.assertEqual(bars.iloc[0]["bar_key"], "202611270909")
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611270904")
 
     def test_discards_bucket_with_missing_source_minute(self):
-        frame = make_kor_minute_rows(count=20, missing=(4,))
+        frame = make_kor_minute_rows(count=10, missing=(4,))
         now = datetime(2026, 11, 27, 9, 20, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertEqual(len(bars), 1)
-        self.assertEqual(bars.iloc[0]["bar_key"], "202611270919")
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611270909")
 
-    def test_does_not_use_forming_minute_or_incomplete_ten_minute_bucket(self):
-        frame = make_kor_minute_rows(count=10)
-        now = datetime(2026, 11, 27, 9, 9, 30, tzinfo=ZoneInfo("Asia/Seoul"))
+    def test_does_not_use_forming_minute_or_incomplete_five_minute_bucket(self):
+        frame = make_kor_minute_rows(count=5)
+        now = datetime(2026, 11, 27, 9, 4, 30, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertTrue(bars.empty)
 
@@ -206,8 +208,8 @@ class TestFastStochastic10m(unittest.TestCase):
         frame = make_kor_minute_rows(count=170)
         now = datetime(2026, 11, 27, 11, 50, tzinfo=ZoneInfo("Asia/Seoul"))
         result = evaluate_fast_stochastic_10m(frame, now=now, market="KOR")
-        self.assertEqual(result["timeframe_minutes"], 10)
-        self.assertEqual(result["source"], "KIS_1M_AGGREGATED_COMPLETED_10M")
+        self.assertEqual(result["timeframe_minutes"], 5)
+        self.assertEqual(result["source"], "KIS_1M_AGGREGATED_COMPLETED_5M")
         self.assertTrue(result["ready"])
 
 
