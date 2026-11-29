@@ -1,9 +1,9 @@
-"""Completed 10-minute Fast Stochastic helpers for SnowBall.
+"""Completed 5-minute Fast Stochastic helpers for SnowBall.
 
 The standard defaults are Fast %K(14), Fast %D(3), oversold 20 and
 informational overbought 80. The live server can override these four values
 from the Google Sheets SETTING tab. Signals use contiguous, completed
-10-minute candles only. BUY timing is a completed-bar Fast %K/%D bullish
+5-minute candles only. BUY timing is a completed-bar Fast %K/%D bullish
 crossover while Fast %K is at or below the configured oversold threshold.
 Selling is determined separately by a completed 3-minute bearish BOS. This
 module computes signals only and never submits orders.
@@ -22,9 +22,9 @@ def build_completed_10m_bars(
     minute_frame: Any,
     now: datetime | None = None,
     market: str = "USA",
-    width_minutes: int = 10,
+    width_minutes: int = 5,
 ) -> pd.DataFrame:
-    """Aggregate contiguous, completed 1m bars into 10m OHLCV bars.
+    """Aggregate contiguous, completed 1m bars into OHLCV bars (5m for live signals).
 
     The minute_key is the source minute's opening timestamp. A source minute
     is complete only after minute_key + 1 minute <= the current local minute.
@@ -183,7 +183,7 @@ def calculate_fast_stochastic_10m(
     oversold: float = 20.0,
     overbought: float = 80.0,
 ) -> dict:
-    """Calculate Fast %K and the display-only Fast %D from completed 10m bars."""
+    """Calculate Fast %K and display-only Fast %D from completed bars (5m live timeframe)."""
     try:
         k_length = max(2, min(50, int(k_period)))
     except (TypeError, ValueError, OverflowError):
@@ -322,16 +322,16 @@ def evaluate_fast_stochastic_10m(
     oversold: float = 20.0,
     overbought: float = 80.0,
 ) -> dict:
-    """Build complete 10m candles from 1m source data and evaluate Fast Stochastic."""
+    """Build complete 5m candles from 1m source data and evaluate Fast Stochastic."""
     bars = build_completed_10m_bars(
-        minute_frame, now=now, market=market, width_minutes=10
+        minute_frame, now=now, market=market, width_minutes=5
     )
     result = calculate_fast_stochastic_10m(
         bars, k_period=k_period, d_period=d_period,
         oversold=oversold, overbought=overbought,
     )
-    result["timeframe_minutes"] = 10
-    result["source"] = "KIS_1M_AGGREGATED_COMPLETED_10M"
+    result["timeframe_minutes"] = 5
+    result["source"] = "KIS_1M_AGGREGATED_COMPLETED_5M"
     result["source_1m_bars"] = int(len(minute_frame)) if isinstance(minute_frame, pd.DataFrame) else 0
     return result
 
