@@ -329,6 +329,40 @@ class TestSOXLAccumulationWatcher(unittest.TestCase):
         self.assertTrue(ranked)
         self.assertNotIn("1", {str(x["month"]) for x in ranked[:0]})
 
+    def test_telegram_alert_displays_first_target_distance_and_required_rise(self):
+        cases = (
+            ("SOXL", "BULLISH", 36.57, 44.85, 8.28, 22.6),
+            ("SOXS", "BEARISH", 52.94, 76.08, 23.14, 43.7),
+        )
+        for ticker, direction, close, target, remaining, rise in cases:
+            with self.subTest(ticker=ticker):
+                message = format_soxl_accumulation_alert({
+                    "ready": True,
+                    "ticker": ticker,
+                    "target_direction": direction,
+                    "status": "WATCH",
+                    "bar_date": "2026-11-27",
+                    "close": close,
+                    "buy1_trigger_price": target,
+                })
+                self.assertIn(f"1차 목표: USD {target:,.2f}", message)
+                self.assertIn(f"목표까지 남은 금액: USD {remaining:,.2f}", message)
+                self.assertIn(f"필요 상승률: +{rise:.1f}%", message)
+
+    def test_telegram_alert_marks_first_target_as_reached(self):
+        message = format_soxl_accumulation_alert({
+            "ready": True,
+            "ticker": "SOXL",
+            "target_direction": "BULLISH",
+            "status": "WATCH",
+            "bar_date": "2026-11-27",
+            "close": 45.00,
+            "buy1_trigger_price": 44.85,
+        })
+        self.assertIn("목표까지 남은 금액: USD 0.00", message)
+        self.assertIn("필요 상승률: +0.0%", message)
+        self.assertIn("목표 도달", message)
+
     def test_telegram_alert_never_claims_an_order_was_sent(self):
         bars = make_daily_bars(falling_then_reversal())
         soxx = make_daily_bars([100 + i * 0.1 for i in range(260)])

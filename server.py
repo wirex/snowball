@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.08
+# Version: 11.29.09
+# 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
 # 11.29.07: Label legacy USA SOXX ORB entry events as observation-only while Fast Stochastic owns live entries.
 # 11.29.06: Persist BOS/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
@@ -575,7 +576,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.08"
+VERSION = "11.29.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
