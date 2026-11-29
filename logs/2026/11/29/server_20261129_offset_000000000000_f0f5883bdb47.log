@@ -1,0 +1,415 @@
+[2026-11-29 00:04:52] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:09:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:14:55] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 00:15:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:20:12] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:25:19] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:30:26] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:35:33] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:40:40] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:45:36] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 00:45:46] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:50:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 00:56:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:01:07] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:06:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:11:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:16:18] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 01:16:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:21:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:26:43] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:31:50] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:36:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:42:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:47:03] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 01:47:13] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:52:20] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 01:57:27] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:02:33] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:07:40] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:12:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:17:45] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 02:17:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:23:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:28:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:33:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:38:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:38:43] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-29 02:38:43] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-29 02:38:43] 🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 | 08:00 야간선물/장전선물 + 08:59 예상체결가 + 09:00~15:30 정규장 전략
+[2026-11-29 02:38:43] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-29 02:38:43] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-29 02:38:43] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-29 02:38:43] 📊 [FAST STOCHASTIC] 독립 양시장 감시 시작 | KOR=069500/114800 | USA=SOXL/SOXS | 10분봉 Fast %K(14), %D(3) | K≤20 BUY / K≥80 SELL | 완료봉 기준 | 관찰 전용, 자동주문 없음
+[2026-11-29 02:38:43] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.29.02
+[2026-11-29 02:38:43] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-29 02:38:43] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-11-29 02:38:43] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-29 02:38:45] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 02:38:45] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-29 02:38:45] ☕ [MODE] KOR → NONE (거래시장 없음 | MarketType=NONE)
+[2026-11-29 02:38:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:44:01] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:49:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:54:15] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 02:59:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:04:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:09:25] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 03:09:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:14:43] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:19:50] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:24:57] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:30:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:35:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:40:08] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 03:40:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:45:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:50:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 03:55:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:00:46] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:05:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:10:51] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 04:11:01] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:16:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:21:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:26:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:31:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:36:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:41:32] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 04:41:42] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:46:49] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:51:56] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 04:57:03] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:02:09] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:07:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:12:13] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 05:12:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:17:30] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:22:37] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:27:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:32:51] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:37:57] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:42:54] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 05:43:04] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:48:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:53:17] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 05:58:24] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:04:37] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:09:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:13:00] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 06:14:51] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:19:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:25:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:30:12] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:35:20] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:40:27] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:43:42] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 06:45:34] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:50:41] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 06:55:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:00:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:06:01] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:11:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:14:24] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 07:16:15] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:21:22] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:26:29] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:31:36] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:36:43] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:41:50] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:45:06] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 07:46:57] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:52:04] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 07:57:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:02:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:07:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:12:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:15:48] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 08:17:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:22:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:27:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:30:00] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-29 08:30:00] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-29 08:30:00] 🛡️ [DAILY RESET ISOLATION] KOR 초기화 요청을 건너뜀 | 활성시장=NONE | 활성시장 위험 상태 보존
+[2026-11-29 08:30:00] 🛡️ [KOR DAILY RESET] 활성시장은 NONE | 한국장 초기화가 활성시장 타이밍/위험 상태를 변경하지 않음
+[2026-11-29 08:33:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:38:07] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:43:13] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:46:29] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 08:48:20] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:53:27] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 08:57:36] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 08:57:36] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-29 08:57:36] ✅ [STARTUP SETTING] Stochastic K=14, D=3, 과매도=20, 과매수=80
+[2026-11-29 08:57:36] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-29 08:57:36] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-29 08:57:36] 🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 | 08:00 야간선물/장전선물 + 08:59 예상체결가 + 09:00~15:30 정규장 전략
+[2026-11-29 08:57:36] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-29 08:57:36] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-29 08:57:36] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-29 08:57:36] 📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 | KOR NXT 08:00~08:50 장전 방향 수집 | BUY=완료 10분봉 Fast %K(14) K/D 상향 교차 + K≤20 | SELL=완료 3분봉 🔴 Bearish BOS | KOR ETF 10분봉은 KRX J 데이터만 사용 | 실제 주문: /auto ON + 정규장/잔고/리스크 승인 시
+[2026-11-29 08:57:36] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.29.08
+[2026-11-29 08:57:36] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-29 08:57:36] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-11-29 08:57:36] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-29 08:57:37] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-29 08:57:37] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-29 08:57:37] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-29 08:57:38] ☕ [MODE] KOR → NONE (거래시장 없음 | MarketType=NONE)
+[2026-11-29 08:57:48] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:02:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:08:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:13:09] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:18:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:23:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:28:19] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 09:28:29] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:33:36] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:38:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:43:50] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:48:57] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:54:04] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 09:59:01] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 09:59:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:04:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:09:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:14:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:19:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:24:46] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:29:43] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 10:29:53] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:32:36] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-28 | KST=2026-11-29 10:32
+[2026-11-29 10:32:37] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-29 10:33:02] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 10:33:02] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 10:33:02] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 10:33:02] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-29 10:33:02] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-29 10:33:06] 🧭 [SOXL DCA WATCH] WATCH | close=USD 36.57 | drawdown=-87.9% | RSI14=36.0 | stage=1 | score=27/100 | PHLX_SOX=🔴 BEARISH (-6/12) | MACRO=DATA_WAIT (+0) | bar=20261127
+[2026-11-29 10:33:09] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL | latest=B / history=shifted-right
+[2026-11-29 10:33:11] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS | latest=B / history=shifted-right
+[2026-11-29 10:35:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:40:07] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:45:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:50:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 10:55:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:00:24] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 11:00:34] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:05:41] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:10:49] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:15:56] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:21:03] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:26:10] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:31:07] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 11:31:17] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:36:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:41:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:46:40] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:51:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 11:56:53] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:01:50] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 12:02:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:07:07] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:12:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:17:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:22:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:27:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:32:32] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 12:32:42] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:37:49] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:42:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:48:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:53:09] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 12:58:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:03:13] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 13:03:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:08:30] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:13:37] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:18:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:23:51] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:28:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:33:54] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 13:34:04] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:39:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:44:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:49:24] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:54:31] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 13:59:38] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:03:06] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-29 | KST=2026-11-29 14:03
+[2026-11-29 14:03:32] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 14:03:32] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 14:03:32] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 14:03:32] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-29 14:03:32] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-29 14:03:32] 🧭 [SOXL DCA WATCH] WATCH | close=USD 36.57 | drawdown=-87.9% | RSI14=36.0 | stage=1 | score=27/100 | PHLX_SOX=🔴 BEARISH (-6/12) | MACRO=DATA_WAIT (+0) | bar=20261127
+[2026-11-29 14:03:34] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL | latest=B / history=shifted-right
+[2026-11-29 14:03:37] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS | latest=B / history=shifted-right
+[2026-11-29 14:04:35] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 14:04:45] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:09:52] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:14:59] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:20:06] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:25:12] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:30:19] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:35:16] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 14:35:26] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:40:34] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:45:41] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:50:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 14:55:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:01:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:05:59] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 15:06:09] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:11:17] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:16:24] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:21:31] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:26:38] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:31:45] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:36:42] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 15:36:52] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:41:59] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:47:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:52:12] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 15:57:19] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:02:26] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:07:23] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 16:07:33] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:12:40] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:17:48] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:22:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:28:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:33:10] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:38:07] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 16:38:17] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:43:24] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:48:31] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:53:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 16:58:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:03:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:08:51] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 17:09:01] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:14:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:19:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:24:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:29:30] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:34:36] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:39:34] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 17:39:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:44:51] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:49:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 17:55:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:00:11] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:05:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:10:15] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 18:10:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:15:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:20:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:25:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:30:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:36:01] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:40:58] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 18:41:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:46:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:51:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 18:56:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:01:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:06:42] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:11:40] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 19:11:50] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:16:57] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:22:03] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:26:15] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 19:26:15] 🔄 [SETTING] 시트 설정 변경 반영됨: USA_SOXX_ORB_EVENT_BLACKOUTS=1 events, PROFIT_PCT=3%, HardStopKOR=3.0%, HardStopUSA=1.5%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-29 19:26:15] ✅ [STARTUP SETTING] Stochastic K=14, D=3, 과매도=20, 과매수=80
+[2026-11-29 19:26:15] 🧭 [MAIN SIGNAL SOURCE] SESSION_EMA | KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path.
+[2026-11-29 19:26:15] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-11-29 19:26:15] 🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 | 08:00 야간선물/장전선물 + 08:59 예상체결가 + 09:00~15:30 정규장 전략
+[2026-11-29 19:26:15] 🧭 [SOXL DCA WATCHER] 독립 일봉 감시 스레드 시작 | KIS SOXL/SOXX 일봉 + Yahoo PHLX ^SOX + FRED DGS10/DFII10/HY-OAS + SOXL 월별 계절성 | 주문 권한 없음 | KST 10:30 이후 일 1회 평가
+[2026-11-29 19:26:15] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-29 19:26:15] 🛡️ [MONITOR] 비상 Hard Stop 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-29 19:26:15] 📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 | KOR NXT 08:00~08:50 장전 방향 수집 | BUY=완료 10분봉 Fast %K(14) K/D 상향 교차 + K≤20 | SELL=완료 3분봉 🔴 Bearish BOS | KOR ETF 10분봉은 KRX J 데이터만 사용 | 실제 주문: /auto ON + 정규장/잔고/리스크 승인 시
+[2026-11-29 19:26:15] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.29.09
+[2026-11-29 19:26:15] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-11-29 19:26:15] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-11-29 19:26:15] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT
+[2026-11-29 19:26:15] 📊 [SOXL DCA DATA] 미국장 완료 일봉 데이터 갱신 시작 | NY=2026-11-29 | KST=2026-11-29 19:26
+[2026-11-29 19:26:16] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-11-29 19:26:16] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-11-29 19:26:16] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-11-29 19:26:16] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-29 19:26:17] ☕ [MODE] KOR → NONE (거래시장 없음 | MarketType=NONE)
+[2026-11-29 19:26:27] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:26:42] ⚠️ [SOXL DCA MACRO] FRED DFII10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 19:26:42] ⚠️ [SOXL DCA MACRO] FRED DGS10 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 19:26:42] ⚠️ [SOXL DCA MACRO] FRED BAMLH0A0HYM2 조회 실패 | ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=18)
+[2026-11-29 19:26:42] ⚠️ [SOXL DCA MACRO] FRED 거시 데이터 준비 부족 | 준비=- | 21개 유효 관측치 미확보, 거시 점수는 미반영
+[2026-11-29 19:26:42] ⚠️ [SOXL DCA MACRO] FRED 명목금리·실질금리·신용스프레드 확인 불가 — 거시 점수 미반영
+[2026-11-29 19:26:45] 🧭 [SOXL DCA WATCH] WATCH | close=USD 36.57 | drawdown=-87.9% | RSI14=36.0 | stage=1 | score=27/100 | PHLX_SOX=🔴 BEARISH (-6/12) | MACRO=DATA_WAIT (+0) | bar=20261127
+[2026-11-29 19:26:47] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXS | latest=B / history=shifted-right
+[2026-11-29 19:26:50] ✅ [SPLIT SHEET] 기록 완료 | event=WATCH_UPDATE | ticker=SOXL | latest=B / history=shifted-right
+[2026-11-29 19:31:34] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:36:41] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:41:47] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:46:55] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:52:02] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 19:57:00] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 19:57:10] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:02:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:07:24] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:10:18] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=1.5%
+[2026-11-29 20:11:20] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopUSA=3.0%
+[2026-11-29 20:12:31] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:17:38] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:22:44] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:27:41] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 20:27:51] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:32:58] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:38:05] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:43:12] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:48:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:53:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 20:58:22] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 20:58:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:03:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:08:46] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:13:53] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:19:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:24:07] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:29:04] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 21:29:14] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:34:21] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:39:28] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:44:35] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:49:42] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:54:49] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 21:59:46] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 21:59:56] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:05:03] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:10:10] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:15:18] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:20:25] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:25:32] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:30:29] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 22:30:39] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:35:46] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:40:54] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:46:00] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:51:08] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 22:56:16] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:01:13] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 23:01:23] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:06:30] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:11:37] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:16:45] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:21:52] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:26:59] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:31:56] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-11-29 23:32:06] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:37:13] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:42:20] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:47:27] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:52:34] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
+[2026-11-29 23:57:41] ℹ️ [MODE] 유지: NONE (MarketType=NONE)
