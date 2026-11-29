@@ -1008,8 +1008,13 @@ def format_soxl_accumulation_alert(result: dict) -> str:
             f" ~ {float(result.get('watch_zone_high') or 0):,.2f}"
         ),
         (
-            f"• 1차 확인 가격: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
-            f"| 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
+            f"• 1차 목표: USD {float(result.get('buy1_trigger_price') or 0):,.2f} "
+            f"| 목표까지 남은 금액: USD {max(0.0, float(result.get('buy1_trigger_price') or 0) - price):,.2f} "
+            f"| 필요 상승률: +{max(0.0, ((float(result.get('buy1_trigger_price') or 0) / price - 1.0) * 100.0) if price > 0 and float(result.get('buy1_trigger_price') or 0) > 0 else 0.0):.1f}%"
+            f"{' | 목표 도달' if float(result.get('buy1_trigger_price') or 0) > 0 and price >= float(result.get('buy1_trigger_price') or 0) else ''}"
+        ),
+        (
+            f"• 2차 EMA20: USD {float(result.get('buy2_trigger_price') or 0):,.2f} "
             f"| 3차 SMA50: USD {float(result.get('buy3_trigger_price') or 0):,.2f}"
         ),
     ]
