@@ -79,7 +79,7 @@ class TestFastStochastic10m(unittest.TestCase):
 
     def test_accepts_kor_time_without_seconds(self):
         frame = make_kor_minute_rows(count=5, short_time=True)
-        now = datetime(2026, 11, 27, 9, 10, tzinfo=ZoneInfo("Asia/Seoul"))
+        now = datetime(2026, 11, 27, 9, 5, tzinfo=ZoneInfo("Asia/Seoul"))
         bars = build_completed_10m_bars(frame, now=now, market="KOR")
         self.assertEqual(len(bars), 1)
         self.assertEqual(bars.iloc[0]["bar_key"], "202611270904")
