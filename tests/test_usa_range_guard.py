@@ -19,7 +19,7 @@ def _block(start_marker, end_marker):
 
 class USARangeGuardTests(unittest.TestCase):
     def test_version_matches_current_source(self):
-        self.assertIn('VERSION = "11.27.21"', SOURCE)
+        self.assertIn('VERSION = "11.30.15"', SOURCE)
         self.assertIn("# Version: 11.30.15", SOURCE.splitlines()[:10])
 
     def test_rg_command_reads_the_live_usa_account_and_reports_positions(self):
