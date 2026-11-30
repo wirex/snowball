@@ -1587,15 +1587,17 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
 
 def usa_market_regime_thread():
-    """Run the USA Decision Engine only from 16:00 through 08:00 KST."""
+    """Collect USA DAYMARKET candles, then run scoring during 16:00~08:00 KST."""
     log_to_file(
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
-        f"| 실행시간=16:00~익일 08:00 KST "
+        f"| DAYMARKET 이력수집=10:00~17:00/18:00 KST "
+        f"| 방향평가=16:00~익일 08:00 KST "
         f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
+    last_daymarket_warmup_bucket = ""
     last_window_active = None
     while True:
         try:
@@ -1605,10 +1607,61 @@ def usa_market_regime_thread():
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
                     f"🇺🇸 [USA DECISION ENGINE] {status} "
-                    f"| 허용시간=16:00~익일 08:00 KST | 현재={now_kst:%H:%M:%S}"
+                    f"| 방향평가=16:00~익일 08:00 KST "
+                    f"| 현재={now_kst:%H:%M:%S}"
                 )
                 last_window_active = window_active
             if not window_active:
+                # DAYMARKET overlaps the KOR scoring window. Collect only:
+                # no Decision Engine score, direction notification, or order.
+                if get_usa_session(now_kst) == "DAY":
+                    warmup_bucket = str(int(now_kst.timestamp() // 300.0))
+                    if warmup_bucket != last_daymarket_warmup_bucket:
+                        try:
+                            kis_collector = globals().get(
+                                "_fetch_kis_usa_market_regime_snapshot"
+                            )
+                            if not callable(kis_collector):
+                                raise RuntimeError("KIS USA history collector unavailable")
+                            raw = kis_collector(
+                                now_ts=now_kst.timestamp(),
+                                constituents=MARKET_REGIME_SOXX_CONSTITUENTS,
+                            )
+                            component_rows = (
+                                raw.get("components", {})
+                                if isinstance(raw, dict) else {}
+                            )
+                            ready_count = sum(
+                                1 for item in component_rows.values()
+                                if isinstance(item, dict)
+                                and isinstance(item.get("trend"), dict)
+                                and bool(item["trend"].get("ready"))
+                            )
+                            macro_rows = (
+                                raw.get("macro", {})
+                                if isinstance(raw, dict) else {}
+                            )
+                            ief_trend = (
+                                (macro_rows.get("US10Y") or {}).get("trend") or {}
+                            )
+                            vixy_trend = (
+                                (macro_rows.get("VIX") or {}).get("trend") or {}
+                            )
+                            log_to_file(
+                                "📚 [USA DAYMARKET WARMUP] KIS 완료 5분봉 저장 "
+                                f"| 준비 구성종목={ready_count}/{len(MARKET_REGIME_SOXX_CONSTITUENTS)} "
+                                f"| IEF={'READY' if ief_trend.get('ready') else 'WAIT'} "
+                                f"| VIXY={'READY' if vixy_trend.get('ready') else 'WAIT'} "
+                                "| 평가·알림·주문 미실행"
+                            )
+                        except Exception as warmup_exc:
+                            log_event_keepalive(
+                                "USA_DAYMARKET_WARMUP_ERROR",
+                                "⚠️ [USA DAYMARKET WARMUP] KIS 이력 수집 실패 — 다음 5분 주기 재시도 "
+                                f"| {type(warmup_exc).__name__}: {warmup_exc}",
+                                interval_sec=300,
+                            )
+                        last_daymarket_warmup_bucket = warmup_bucket
                 time.sleep(1.0)
                 continue
 
