@@ -463,7 +463,7 @@ def _market_regime_kor_result(now_kst, market):
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
     us_keys = ":".join(
         f"{key}={int(_safe_float((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
-        for key in ("SOX", "SOXX", "NQ")
+        for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX")
     )
     completed_bar_key = (
         f"{flow_ts // 60}:{fx_ts // 60}:"
