@@ -14,37 +14,21 @@ from urllib.parse import quote
 import requests
 
 
-# Top 25 SOXX holdings. Together these represented 97.11% of the fund on
-# 2026-11-25. Review weights against the latest iShares holdings CSV periodically.
-# Source: https://www.ishares.com/us/products/239705/ishares-semiconductor-etf-soxx
-SOXX_WEIGHTS_AS_OF = "2026-11-25"
+# Latest verified issuer holdings snapshot; dynamically refreshed once per New York
+# calendar day from BlackRock's official CSV. Fallback is the Nov. 27, 2026 snapshot.
+# Source: https://www.ishares.com/us/products/239705/ishares-semiconductor-etf/latest-holdings.csv
+SOXX_WEIGHTS_AS_OF = "2026-11-27"
+SOXX_HOLDINGS_URL = "https://www.ishares.com/us/products/239705/ishares-semiconductor-etf/latest-holdings.csv"
 SOXX_CONSTITUENTS = {
-    "AMD": 9.12,
-    "AVGO": 8.59,
-    "NVDA": 7.15,
-    "MU": 6.63,
-    "INTC": 6.43,
-    "TXN": 5.48,
-    "QCOM": 5.23,
-    "ADI": 4.86,
-    "NXPI": 4.57,
-    "MPWR": 4.14,
-    "KLAC": 4.05,
-    "AMAT": 3.59,
-    "TSM": 3.34,
-    "MRVL": 3.27,
-    "LRCX": 3.24,
-    "SKHY": 2.73,
-    "TER": 2.41,
-    "MCHP": 2.25,
-    "ALAB": 1.98,
-    "ON": 1.78,
-    "ASML": 1.55,
-    "ENTG": 1.43,
-    "CRDO": 1.32,
-    "MTSI": 1.04,
-    "TSEM": 0.93,
+    "AMD": 9.10, "AVGO": 8.51, "NVDA": 6.88, "MU": 6.81, "INTC": 6.47,
+    "TXN": 5.45, "QCOM": 5.31, "ADI": 4.82, "MPWR": 4.18, "NXPI": 4.13,
+    "KLAC": 4.05, "AMAT": 3.54, "MRVL": 3.35, "TSM": 3.29, "LRCX": 3.22,
+    "SKHY": 2.80, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
+    "ASML": 1.51, "ENTG": 1.44, "CRDO": 1.36, "MTSI": 1.04, "TSEM": 0.95,
+    "ASX": 0.89, "CBRS": 0.64, "UMC": 0.52, "STM": 0.45, "ARM": 0.42,
 }
+_SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
+_SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
 
 # Macro weight allocations sum to 35 points; semiconductor constituents carry 65.
 USA_MACRO_WEIGHTS = {
@@ -179,17 +163,65 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9)):
     return _extract_chart_snapshot(response.json(), now_ts=now_ts)
 
 
+def fetch_soxx_constituents(timeout=(4, 12)):
+    """Refresh issuer holdings once per NY day; fall back to the last verified weights."""
+    global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE
+    ny_date = datetime.now(timezone.utc).astimezone(
+        __import__("zoneinfo").ZoneInfo("America/New_York")
+    ).date().isoformat()
+    if _SOXX_HOLDINGS_CACHE and _SOXX_HOLDINGS_CACHE_DATE == ny_date:
+        return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
+    try:
+        response = requests.get(
+            SOXX_HOLDINGS_URL,
+            headers={"User-Agent": "Mozilla/5.0 SnowBall SOXX Holdings"},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        lines = str(response.text or "").splitlines()
+        header_index = next(
+            index for index, line in enumerate(lines)
+            if line.startswith("Ticker,Name,Sector,Asset Class,")
+        )
+        reader = __import__("csv").DictReader(lines[header_index:])
+        refreshed = {}
+        for row in reader:
+            ticker = str(row.get("Ticker") or "").strip().upper()
+            asset_class = str(row.get("Asset Class") or "").strip().upper()
+            weight = _number(row.get("Weight (%)"))
+            if not ticker or asset_class != "EQUITY" or weight is None or weight <= 0:
+                continue
+            refreshed[ticker] = float(weight)
+        if len(refreshed) < 20:
+            raise ValueError(f"issuer holdings incomplete: {len(refreshed)} equity rows")
+        date_line = next((line for line in lines if line.startswith('Fund Holdings as of,')), "")
+        as_of = date_line.split(",", 1)[1].strip().strip('"') if date_line else ny_date
+        _SOXX_HOLDINGS_CACHE = refreshed
+        _SOXX_HOLDINGS_CACHE_DATE = as_of
+    except Exception:
+        # Keep a known-good, date-labelled snapshot rather than replacing it with
+        # an empty/partial universe. Coverage checks still decide DATA_WAIT.
+        if not _SOXX_HOLDINGS_CACHE:
+            _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
+            _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
+    return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
+
+
 def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
-    """Fetch SOXX constituents and macro indicators concurrently."""
+    """Fetch all current SOXX equity holdings and macro indicators concurrently."""
+    constituents, holdings_as_of = fetch_soxx_constituents()
     symbols = {
-        **{ticker: ticker for ticker in SOXX_CONSTITUENTS},
+        **{ticker: ticker for ticker in constituents},
         "US10Y": "^TNX",
         "WTI": "CL=F",
         "DXY": "DX-Y.NYB",
         "VIX": "^VIX",
         "NQ": "NQ=F",
     }
-    snapshots = {"components": {}, "macro": {}, "errors": {}}
+    snapshots = {
+        "components": {}, "macro": {}, "errors": {},
+        "weights": constituents, "weights_as_of": holdings_as_of,
+    }
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
             pool.submit(fetch_yahoo_intraday_snapshot, symbol, now_ts): (key, symbol)
@@ -294,14 +326,17 @@ def score_usa_market_regime(snapshot):
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
     errors = snapshot.get("errors") if isinstance(snapshot.get("errors"), dict) else {}
 
-    total_component_weight = sum(SOXX_CONSTITUENTS.values())
+    weights = snapshot.get("weights") if isinstance(snapshot.get("weights"), dict) else SOXX_CONSTITUENTS
+    weights = {str(k).upper(): _number(v, 0.0) or 0.0 for k, v in weights.items()}
+    weights = {k: v for k, v in weights.items() if v > 0}
+    total_component_weight = sum(weights.values())
     weighted_component_total = 0.0
     available_component_weight = 0.0
     advancing_weight = 0.0
     declining_weight = 0.0
     component_rows = []
 
-    for ticker, weight in SOXX_CONSTITUENTS.items():
+    for ticker, weight in weights.items():
         snap = components.get(ticker)
         score = _component_score(snap)
         if score is None:
@@ -375,7 +410,7 @@ def score_usa_market_regime(snapshot):
     )
 
     if not ready:
-        direction = "NEUTRAL"
+        direction = "WAIT"
         status = "DATA_WAIT"
         reason = (
             f"자료 부족: SOXX 비중 커버리지 {component_coverage * 100:.1f}% "
@@ -392,7 +427,7 @@ def score_usa_market_regime(snapshot):
         status = "READY"
         reason = "SOXX 구성종목 가중 하락과 거시 위험회피가 같은 방향"
     else:
-        direction = "NEUTRAL"
+        direction = "WAIT"
         status = "READY"
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
@@ -411,5 +446,128 @@ def score_usa_market_regime(snapshot):
         "macro": macro_rows,
         "top_component_contributors": component_rows[:8],
         "errors": errors,
-        "weights_as_of": SOXX_WEIGHTS_AS_OF,
+        "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
+        "data_key": "|".join(
+            f"{key}:{int(_number((snap or {}).get('timestamp'), 0.0) or 0)}"
+            for key, snap in sorted({**components, **macro}.items())
+            if isinstance(snap, dict)
+        ),
     }
+
+
+def score_kor_market_regime(market, current_flow, previous_flow, fx):
+    """Return the same direction/score/status contract as the USA scorer."""
+    market = market if isinstance(market, dict) else {}
+    current_flow = current_flow if isinstance(current_flow, dict) else {}
+    previous_flow = previous_flow if isinstance(previous_flow, dict) else {}
+    fx = fx if isinstance(fx, dict) else {}
+
+    required_ok = (
+        bool(market.get("ready"))
+        and bool(current_flow.get("futures_ok"))
+        and bool(current_flow.get("spot_ok"))
+        and _number(current_flow.get("timestamp"), 0.0) > 0
+        and _number(previous_flow.get("timestamp"), 0.0) > 0
+        and fx.get("status") == "READY"
+    )
+    if not required_ok:
+        return {
+            "direction": "WAIT", "score": 0.0, "status": "DATA_WAIT",
+            "reason": "KOSPI200 선물·현물 수급, VWAP/시초 구간 또는 USD/KRW 데이터 부족",
+            "bull_score": 0, "bear_score": 0, "data_key": "",
+        }
+
+    bull = 0.0
+    bear = 0.0
+    reasons = []
+
+    def add_signed(value, bull_points=1.0, bear_points=1.0, positive=None):
+        nonlocal bull, bear
+        if value is None:
+            return
+        if positive is None:
+            positive = value > 0
+        if value == 0:
+            return
+        if positive:
+            bull += bull_points
+            reasons.append("상승 우호 수급")
+        else:
+            bear += bear_points
+            reasons.append("하락 우호 수급")
+
+    # Daily cumulative positioning is the broad context. One-minute changes in
+    # cumulative snapshots identify whether buying/selling pressure is accelerating.
+    for key, weight in (
+        ("futures_foreign_net_qty", 2.0),
+        ("futures_institution_net_qty", 1.0),
+        ("spot_foreign_net_qty", 1.0),
+        ("spot_institution_net_qty", 1.0),
+        ("program_net_buy_amt", 1.0),
+    ):
+        current = _number(current_flow.get(key))
+        previous = _number(previous_flow.get(key))
+        if current is not None:
+            add_signed(current, weight, weight)
+        if current is not None and previous is not None:
+            delta = current - previous
+            if abs(delta) > 0:
+                add_signed(delta, 0.75, 0.75)
+
+    if fx.get("down_stable"):
+        bull += 1.0
+        reasons.append("원·달러 하락 및 단기 안정")
+    elif fx.get("up_stable"):
+        bear += 1.0
+        reasons.append("원·달러 상승 및 단기 안정")
+
+    close = _number(market.get("last_close"))
+    vwap = _number(market.get("vwap"))
+    opening_high = _number(market.get("opening_range_high"))
+    opening_low = _number(market.get("opening_range_low"))
+    if close is not None and vwap is not None:
+        if close > vwap:
+            bull += 1.0
+            reasons.append("KODEX200 VWAP 상단")
+        elif close < vwap:
+            bear += 1.0
+            reasons.append("KODEX200 VWAP 하단")
+    if close is not None and opening_high is not None and opening_low is not None:
+        if close > opening_high:
+            bull += 1.0
+            reasons.append("시초 범위 상단")
+        elif close < opening_low:
+            bear += 1.0
+            reasons.append("시초 범위 하단")
+
+    difference = bull - bear
+    total = bull + bear
+    score = max(-100.0, min(100.0, difference / max(1.0, total) * 100.0))
+    if bull >= 4.0 and difference >= 2.0:
+        direction = "BULLISH"
+    elif bear >= 4.0 and difference <= -2.0:
+        direction = "BEARISH"
+    else:
+        direction = "WAIT"
+
+    flow_ts = int(_number(current_flow.get("timestamp"), 0.0) or 0)
+    fx_points = fx.get("points") or []
+    fx_ts = int(_number(fx_points[-1].get("timestamp"), 0.0) or 0) if fx_points and isinstance(fx_points[-1], dict) else 0
+    bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
+    return {
+        "direction": direction,
+        "score": round(score, 2),
+        "status": "READY",
+        "reason": " / ".join(reasons) if reasons else "수급 및 가격 우위 불충분",
+        "bull_score": round(bull, 2),
+        "bear_score": round(bear, 2),
+        "data_key": f"{flow_ts}:{fx_ts}:{bar_key}",
+        "details": {
+            "bull_score": round(bull, 2),
+            "bear_score": round(bear, 2),
+            "fx_change_15m_pct": _number(fx.get("change_15m_pct")),
+            "vwap": vwap,
+            "close": close,
+        },
+    }
+
