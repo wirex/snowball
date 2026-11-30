@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
 HELPER = ROOT / "ema_primary_bos_manager.py"
+RUNTIME = ROOT / "runtime_loop.py"
 
 
 def _functions(source):
@@ -25,6 +26,8 @@ class SessionEMAEngineTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
         cls.functions = _functions(cls.source)
+        cls.runtime_source = RUNTIME.read_text(encoding="utf-8")
+        cls.functions.update(_functions(cls.runtime_source))
         cls.helper_source = HELPER.read_text(encoding="utf-8")
         cls.helper_functions = _functions(cls.helper_source)
         cls.readme = README.read_text(encoding="utf-8")
@@ -34,10 +37,10 @@ class SessionEMAEngineTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.28.04")
-        self.assertIn("# Version: 11.28.04", self.source.splitlines()[:10])
+        self.assertEqual(version_line.split('"')[1], "11.30.15")
+        self.assertIn("# Version: 11.30.15", self.source.splitlines()[:10])
         self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn("Current production direction engine — 11.26.08", self.readme)
+        self.assertIn("Current production architecture — 11.30.15", self.readme)
         self.assertIn("11.25.10", self.readme)
 
     def test_quant_cache_keeps_live_poll_but_runs_once_per_completed_bar(self):
