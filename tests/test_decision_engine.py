@@ -8,8 +8,12 @@ class DecisionEngineTests(unittest.TestCase):
     def test_profiles_are_independent(self):
         self.assertIsNot(KOR_PARAMETERS, USA_PARAMETERS)
         self.assertIsNot(KOR_PARAMETERS, USA_PARAMETERS.get("macro_weights"))
-        self.assertEqual(KOR_PARAMETERS["flow_context_weight"], 50.0)
-        self.assertEqual(USA_PARAMETERS["constituent_weight"], 65.0)
+        self.assertEqual(KOR_PARAMETERS["flow_context_weight"], 40.0)
+        self.assertEqual(KOR_PARAMETERS["samsung_weight"], 20.0)
+        self.assertEqual(KOR_PARAMETERS["hynix_weight"], 20.0)
+        self.assertEqual(KOR_PARAMETERS["us_market_weight"], 20.0)
+        self.assertEqual(USA_PARAMETERS["constituent_weight"], 80.0)
+        self.assertEqual(sum(USA_PARAMETERS["macro_weights"].values()), 20.0)
 
     def test_shared_output_contract_and_market_specific_parameters(self):
         seen = {}
