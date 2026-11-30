@@ -26,7 +26,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn('_decision_engine_holding_qty("USA", holdings, ticker)', helper)
         self.assertIn('info.get("avg_price")', helper)
         self.assertIn('"account_adopted": True', helper)
-        self.assertIn("opposite direction ETF", helper)
+        self.assertIn("opposite-direction ETF", helper)
 
     def test_legacy_usa_holding_migration_checks_current_regime_direction(self):
         start = SERVER.index("def _daily_single_trade_adopt_legacy_position(")
