@@ -1019,6 +1019,8 @@ MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
 LIVE_CONFIG = {
+    # Optional StockData/API key for VIX/US10Y intraday failover.
+    "STOCKDATA_API_KEY": "",
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
     "EXIT_RANGE_HISTORY": False,
@@ -5073,6 +5075,15 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
+
+        # Optional intraday backup feed for critical US macro series.
+        if "STOCKDATA_API_KEY" in row:
+            stockdata_key = str(row.get("STOCKDATA_API_KEY") or "").strip()
+            if LIVE_CONFIG.get("STOCKDATA_API_KEY") != stockdata_key:
+                LIVE_CONFIG["STOCKDATA_API_KEY"] = stockdata_key
+                updated_keys.append(
+                    "STOCKDATA_API_KEY=" + ("SET" if stockdata_key else "CLEARED")
+                )
 
         # 11.30.17: Stochastic settings removed with the retired indicator strategy.
 
