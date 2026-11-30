@@ -16,8 +16,8 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.01.07"', DECISION)
-        self.assertIn('# Version: 12.01.07', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.01.08"', DECISION)
+        self.assertIn('# Version: 12.01.08', SERVER.splitlines()[:10])
 
 
     def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
@@ -92,7 +92,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', worker)
         self.assertIn("if not window_active:", worker)
-        self.assertIn("실행시간=16:00~익일 08:00 KST", worker)
+        self.assertIn('get_usa_session(now_kst) == "DAY"', worker)
+        self.assertIn('_fetch_kis_usa_market_regime_snapshot', worker)
+        self.assertIn("last_daymarket_warmup_bucket", worker)
+        self.assertIn("방향평가=16:00~익일 08:00 KST", worker)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn('range_period = "5d"', tick)
