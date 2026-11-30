@@ -164,6 +164,34 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("primary unavailable", result["fallback_reason"])
         self.assertIn("backup unavailable", result["fallback_reason"])
 
+    def test_stockdata_vix_intraday_is_used_before_fred_when_key_is_available(self):
+        stockdata_snapshot = {
+            "last": 21.7, "trend_score": -32.0, "source": "StockData/API",
+            "source_frequency": "1m", "source_delay_minutes": 15,
+        }
+        with patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            side_effect=ConnectionError("primary unavailable"),
+        ), patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            side_effect=TimeoutError("backup unavailable"),
+        ), patch.object(
+            strategy, "_fetch_stockdata_intraday_snapshot",
+            return_value=dict(stockdata_snapshot),
+        ) as stockdata, patch.object(
+            strategy, "_fetch_fred_daily_snapshot",
+        ) as fred:
+            result = strategy._fetch_critical_macro_snapshot(
+                "VIX", "^VIX", now_ts=1_795_000_100,
+                range_period="1d", provider_api_key="test-api-key",
+            )
+
+        stockdata.assert_called_once()
+        fred.assert_not_called()
+        self.assertEqual(result["source"], "StockData/API")
+        self.assertEqual(result["source_delay_minutes"], 15)
+        self.assertIn("primary unavailable", result["fallback_reason"])
+
     def test_critical_vix_reports_all_provider_failures(self):
         with patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
