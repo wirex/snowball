@@ -164,6 +164,8 @@ def _market_regime_usa_execution_context(result, now_kst, previous_direction="")
     now_kst = _as_kst_datetime(now_kst)
     session = get_usa_session(now_kst)
     _, local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_regime_state = _market_regime_state_load()
+    regime_state_error = bool(market_regime_state.get("state_load_error"))
     market_state = _market_regime_market_state("USA", session_date) or {}
     fast_state = _decision_engine_trade_state_load()
     fast_state = fast_state if isinstance(fast_state, dict) else {}
@@ -180,13 +182,16 @@ def _market_regime_usa_execution_context(result, now_kst, previous_direction="")
     candidate_count = int(_safe_float(market_state.get("candidate_count"), 0) or 0)
     required_confirmations = int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES)
     last_trade_direction = str(market_state.get("last_trade_direction") or "").upper().strip()
+    state_error = bool(regime_state_error or fast_state.get("state_load_error"))
 
     try:
         observation_mode = bool(is_observation_mode())
     except Exception:
         observation_mode = True
 
-    if status != "READY":
+    if state_error:
+        action = "STATE_LOAD_ERROR_BLOCK"
+    elif status != "READY":
         action = "DATA_WAIT"
     elif direction not in ("BULLISH", "BEARISH"):
         action = "NEUTRAL_HOLD" if held_direction else "NEUTRAL_WAIT"
@@ -210,7 +215,9 @@ def _market_regime_usa_execution_context(result, now_kst, previous_direction="")
     else:
         action = "OPEN_CANDIDATE"
 
-    if session != "REGULAR":
+    if state_error:
+        order_gate = "포지션/주문 상태 파일 오류 — 안전을 위해 신규 주문 차단"
+    elif session != "REGULAR":
         order_gate = "정규장 외 — 실제 주문 없음"
     elif observation_mode:
         order_gate = "AUTO OFF — 신호만 기록"
@@ -241,7 +248,7 @@ def _market_regime_usa_execution_context(result, now_kst, previous_direction="")
         "pending_order": bool(pending_order),
         "order_gate": order_gate,
         "auto_mode": "OFF" if observation_mode else "ON",
-        "state_error": bool(fast_state.get("state_load_error")),
+        "state_error": state_error,
     }
 
 def _market_regime_signal_message(mode, direction, result, action_text):
@@ -321,7 +328,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
         if action.startswith("FLIP_CONFIRM"):
             transition += f" ({confirmations}/{required}회 확인)"
         lines.append(
-            f"• 매매 전환/보유: {transition} | 현재 보유: {held} | 목표 ETF: {target} | 실행 판단: {action}"
+            f"• 매매 전환/포지션: {transition} | 엔진 등록 포지션: {held} | 목표 ETF: {target} | 실행 판단: {action}"
         )
         lines.append(
             f"• 신규 주문 게이트: AUTO {execution.get('auto_mode', 'OFF')} | {execution.get('order_gate') or '상태 확인 필요'}"
@@ -333,6 +340,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
         quality = details.get("data_quality") if isinstance(details.get("data_quality"), dict) else {}
         if quality:
             quality_status = str(quality.get("status") or "UNKNOWN")
+            quality_gate = "방향판정 허용" if quality.get("direction_ready") else "방향판정 보류"
             component_count = int(_safe_float(quality.get("component_available_count"), 0) or 0)
             expected_components = int(_safe_float(quality.get("component_expected_count"), 0) or 0)
             component_coverage = _safe_float(quality.get("component_coverage_pct"), 0.0)
@@ -341,7 +349,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
             macro_points = _safe_float(quality.get("macro_coverage_points"), 0.0)
             macro_total = _safe_float(quality.get("macro_configured_points"), 0.0)
             lines.append(
-                f"• 데이터 품질: {quality_status} | 구성종목 {component_count}/{expected_components} "
+                f"• 데이터 품질: {quality_status} ({quality_gate}) | 구성종목 {component_count}/{expected_components} "
                 f"({component_coverage:.1f}%; 기준 {int(_safe_float(quality.get('component_min_required_count'), 24) or 24)}개/"
                 f"{_safe_float(quality.get('component_min_coverage_pct'), 90.0):.0f}%)"
                 f" | 거시 {macro_count}/{expected_macro} ({macro_points:.1f}/{macro_total:.1f}점)"
