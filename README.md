@@ -1,6 +1,6 @@
 # SnowBall
 
-## Current production architecture — 12.01.08
+## Current production architecture — 12.01.09
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
