@@ -9206,6 +9206,35 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
                 f"{type(exc).__name__}: {str(exc)[:180]}"
             )
 
+    # SOXX is the 50% direct ETF trend anchor; keep it on the same KIS 5m path.
+    try:
+        payload = _kis_market_regime_api_get(
+            stock_path,
+            "HHDFS76950200",
+            {
+                "AUTH": "",
+                "EXCD": "NAS",
+                "SYMB": "SOXX",
+                "NMIN": "5",
+                "PINC": "1",
+                "NEXT": "",
+                "NREC": "120",
+                "FILL": "",
+                "KEYB": "",
+            },
+        )
+        bars = _kis_market_regime_parse_bars(payload, is_index=False)
+        result["reference"]["SOXX"] = build_usa_intraday_snapshot_from_bars(
+            bars,
+            now_ts=now_ts,
+            bar_interval_minutes=5,
+            source="KIS OpenAPI",
+        )
+    except Exception as exc:
+        result["errors"]["STOCK:SOXX"] = (
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
+
     # KIS 공식 해외지수 실시간 목록의 심볼: SOX, VIX.
     # 해외지수 분봉 API에는 분 간격 인자가 없으므로 1m 원자료를 받아
     # 5m 구조 분석에 필요한 연속 구간이 충분한지 확인하고, 부족하면 Yahoo 보완.
