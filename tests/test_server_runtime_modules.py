@@ -1,5 +1,6 @@
 """Regression tests for the extracted server runtime modules."""
 import unittest
+from pathlib import Path
 
 from server_runtime_binding import bind_server_function
 from runtime_loop import install_runtime_loop
@@ -7,6 +8,9 @@ from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
 from position_exit_runtime import install_position_exit_runtime
 from order_execution_runtime import install_order_execution_runtime
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class ServerRuntimeModuleTests(unittest.TestCase):
@@ -35,6 +39,13 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("_market_regime_usa_tick", installed)
         self.assertIn("_market_regime_apply_direction", installed)
         self.assertIn("usa_market_regime_thread", installed)
+
+    def test_market_workers_use_completed_minute_decision_api(self):
+        source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "KOR"', source)
+        self.assertIn('DECISION_ENGINE.evaluate_minute(\n        "USA"', source)
+        self.assertNotIn("DECISION_ENGINE.evaluate_kor(", source)
+        self.assertNotIn("DECISION_ENGINE.evaluate_usa(", source)
 
     def test_position_exit_module_installs_bos_exit_handler(self):
         installed = install_position_exit_runtime({})
