@@ -1412,7 +1412,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         ))
     )
     source_minutes = []
-    for item in list(components.values()) + list(macro.values()):
+    reference = snapshot.get("reference") if isinstance(snapshot.get("reference"), dict) else {}
+    for item in list(components.values()) + list(reference.values()) + list(macro.values()):
         if not isinstance(item, dict):
             continue
         frequency = str(item.get("source_frequency") or "1m").lower()
