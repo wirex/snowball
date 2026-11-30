@@ -1,8 +1,11 @@
 # SnowBall
 
-## Current production architecture — 11.30.17
+## Current production architecture — 11.30.42
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed one-minute source samples and scores **trend structure**, not a simple rise/fall in the latest price.
+
+- **Engine schedule (KST):** KOR Decision Engine runs from 08:00 to 16:00. USA Decision Engine runs from 16:00 to 08:00 the following day. The windows are exclusive, with no overlap or gap; only the assigned market scorer is active at a time.
+- **Position protection:** stop-loss monitoring, registered-position protection, and the independent position-exit manager continue separately from the scoring windows. The schedule pauses scoring for the inactive market, not protective position management.
 
 - **Trend model:** EMA20/EMA50 alignment, completed-bar EMA slopes, and a fast-EMA bend that can flag a sharp trend reversal before the slower EMA relationship crosses.
 - **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. semiconductor / Nasdaq / rates / volatility trend context.
@@ -19,7 +22,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
 - **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
-- Outside those windows, QUANT/VWAP/session analysis, market context, and Telegram observation alerts continue, but all non-manual automatic BUY/SELL orders are blocked at the final broker-order gate. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
+- Within a market's assigned Decision Engine window, its direction analysis may continue outside the exchange's regular auto-order session; outside that engine window, that market's scoring worker is suspended. All non-manual automatic BUY/SELL orders remain blocked at the final broker-order gate outside the regular session. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
 - The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
