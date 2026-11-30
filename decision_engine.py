@@ -12,7 +12,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "11.30.34"
+VERSION = "11.30.35"
 
 # Separate profiles: changing one market cannot silently modify the other.
 KOR_PARAMETERS: dict[str, Any] = {
@@ -35,7 +35,8 @@ USA_PARAMETERS: dict[str, Any] = {
     "bullish_threshold": 18.0,
     "bearish_threshold": -18.0,
     "constituent_weight": 80.0,
-    "min_component_count": 5,
+    "min_component_count": 15,
+    "min_component_coverage": 0.80,
     "macro_weights": {
         "US10Y": 10.0,
         "VIX": 5.0,
