@@ -8,6 +8,7 @@
 - KOR U.S. context: SOXX ×2.5, NQ ×1.2 (QQQ-like Nasdaq proxy), IEF ×1.0 and VIXY ×2.0. The weights are normalized to the existing U.S.-context group budget.
 - KOR USD/KRW trend vote is multiplied by 1.5 in the already inverse risk direction.
 - Runtime status displays the adjusted factor weights and original issuer weights where applicable.
+- Minimum USA constituent and KOR U.S.-context data-coverage gates use original issuer/sector weights; the new multipliers affect score contribution only and cannot loosen or tighten the required data coverage.
 
 ## Preserved safeguards
 - USA SOXX / constituent / macro budget remains 50/30/20.
