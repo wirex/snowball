@@ -78,8 +78,11 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "max_data_age_sec": 180.0,
         })
 
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIsNotNone(result["provisional_score"])
         self.assertEqual(result["component_coverage_pct"], 40.0)
+        self.assertIn("방향 판정은 보류", result["reason"])
         component_diag = result["data_diagnostics"]["component"]
         self.assertEqual(component_diag["imputed_count"], 2)
         self.assertEqual(component_diag["imputed_tickers"], ["BBB", "CCC"])
@@ -90,7 +93,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             if row["imputed"]
         }
         self.assertEqual(set(imputed_rows), {"BBB", "CCC"})
-        self.assertIn("가용 종목 가중평균", result["reason"])
+        self.assertIn("참고용 가용 종목 가중평균", result["reason"])
         self.assertEqual(
             result["data_diagnostics"]["component"]["missing_details"][0]["fetch_error"],
             "timeout",
@@ -319,9 +322,17 @@ class MarketRegimeScoringTests(unittest.TestCase):
         with patch.object(
             strategy, "fetch_soxx_constituents",
             return_value=({"NEW_TICKER": 100.0}, "2026-11-30")
-        ), patch.object(strategy, "fetch_yahoo_intraday_snapshot", return_value=snap):
+        ), patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot", return_value=snap
+        ) as yahoo_fetch:
             result = strategy.fetch_usa_market_snapshot(now_ts=1_795_000_100)
         self.assertIn("NEW_TICKER", result["components"])
+        self.assertTrue(yahoo_fetch.call_args_list)
+        self.assertTrue(all(call.args[3] == "5d" for call in yahoo_fetch.call_args_list))
+        self.assertTrue(all(
+            call.args[4] is strategy.analyze_usa_trend
+            for call in yahoo_fetch.call_args_list
+        ))
         self.assertNotIn("NEW_TICKER", result["macro"])
 
     def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
@@ -403,6 +414,53 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(strategy.analyze_trend(falling)["trend_direction"], "BEARISH")
         self.assertLess(strategy.analyze_trend(reversal)["trend_score"], 0.0)
 
+
+    def test_usa_trend_uses_multi_horizon_structure_not_ema_alignment(self):
+        rising_bars = []
+        falling_bars = []
+        base_ts = 1_795_000_000
+        for index in range(600):
+            rise = 100.0 + index * 0.01
+            if index >= 585:
+                rise -= (index - 584) * 0.04  # modest late pullback inside a larger uptrend
+            falling = 150.0 - index * 0.01
+            stamp = base_ts + index * 60
+            rising_bars.append({
+                "timestamp": stamp, "close": rise,
+                "high": rise + 0.025, "low": rise - 0.025,
+            })
+            falling_bars.append({
+                "timestamp": stamp, "close": falling,
+                "high": falling + 0.025, "low": falling - 0.025,
+            })
+
+        rising = strategy.analyze_usa_trend(rising_bars)
+        falling = strategy.analyze_usa_trend(falling_bars)
+
+        self.assertTrue(rising["ready"])
+        self.assertEqual(rising["trend_direction"], "BULLISH")
+        self.assertGreater(rising["trend_score"], 18.0)
+        self.assertGreater(rising["horizon_returns_pct"]["4h"], 0.0)
+        self.assertNotIn("ema20", rising)
+        self.assertNotIn("ema50", rising)
+        self.assertEqual(falling["trend_direction"], "BEARISH")
+        self.assertLess(falling["trend_score"], -18.0)
+        self.assertIn("HH/HL", strategy.analyze_usa_trend.__doc__)
+
+    def test_usa_trend_waits_when_five_minute_history_is_too_short(self):
+        bars = [
+            {
+                "timestamp": 1_795_000_000 + index * 60,
+                "close": 100.0 + index * 0.01,
+                "high": 100.1 + index * 0.01,
+                "low": 99.9 + index * 0.01,
+            }
+            for index in range(240)
+        ]
+        result = strategy.analyze_usa_trend(bars)
+        self.assertFalse(result["ready"])
+        self.assertIsNone(result["trend_score"])
+        self.assertEqual(result["trend_direction"], "WAIT")
 
 
 if __name__ == "__main__":
