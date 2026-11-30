@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.09
+# Version: 11.30.10
+# 11.30.10: Disable the residual USA SOXX ORB execution/exit loop; migrate verified legacy holdings to the daily 3m BOS manager.
 # 11.30.09: Remove residual 1m EMA/5m BOS exit queue; only held-ETF 3m Bearish BOS and forced EOD exits remain.
 # 11.30.08: One entry per market/date; KOR 10:30 KST, USA NY 10:00; held-ETF 3m BOS exit and EOD close.
 # 11.30.07: Use completed 5m Stochastic for KOR/USA BUY alerts; retain completed 3m Bearish BOS exit alerts.
@@ -580,7 +581,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.09"
+VERSION = "11.30.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -967,7 +968,7 @@ LIVE_CONFIG = {
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
-    "USA_SOXX_ORB_ENABLED": True,
+    "USA_SOXX_ORB_ENABLED": False,
     "FAST_STOCHASTIC_LIVE_TRADING_ENABLED": False,
     "FAST_STOCH_K_PERIOD": 14,
     "FAST_STOCH_D_PERIOD": 3,
@@ -23764,8 +23765,17 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
         _kor_vwap_state_save(force=True)
     else:
         legacy = _usa_soxx_orb_load_state()
+        if isinstance(legacy.get("pending_order"), dict):
+            if _usa_soxx_orb_reconcile_pending(legacy) == "WAIT":
+                return False
         old_trade = legacy.get("active_trade")
-        if not isinstance(old_trade, dict) or bool(old_trade.get("paper", False)) or legacy.get("pending_order"):
+        if isinstance(old_trade, dict) and bool(old_trade.get("paper", False)):
+            legacy["active_trade"] = None
+            legacy["pending_action"] = ""
+            legacy["pending_order"] = None
+            _usa_soxx_orb_save_state(legacy)
+            return False
+        if not isinstance(old_trade, dict) or legacy.get("pending_order"):
             return False
         ticker = str(old_trade.get("ticker") or "").upper().strip()
         if ticker not in (USA_LEV, USA_INV):
@@ -26015,18 +26025,8 @@ def data_thread():
 
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
-            _usa_soxx_orb_regular_active = bool(
-                mode == "USA"
-                and not force_test_active
-                and get_usa_session(_as_kst_datetime()) == "REGULAR"
-                and LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)
-                and not BOS_PRIMARY_ENTRY_ENABLED
-            )
-            df_lev = (
-                pd.DataFrame()
-                if _usa_soxx_orb_regular_active
-                else fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
-            )
+            _usa_soxx_orb_regular_active = False
+            df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
 
             # 11.26.13: KOR has its own ORB/VWAP strategy. Bypass legacy KOR direction
             # and order routing while this independent strategy is enabled; USA is untouched.
@@ -26042,46 +26042,10 @@ def data_thread():
                 time.sleep(10.0)
                 continue
 
-            # 11.26.16: NY regular-session trading uses SOXX as its sole direction/
-            # structure source; SOXL/SOXS are execution instruments only.
-            if _usa_soxx_orb_regular_active:
-                try:
-                    _soxx_frame = fetch_market_dataframe("SOXX", mode="USA")
-                    _run_usa_soxx_opening_range_strategy(
-                        _soxx_frame, now_kst=_as_kst_datetime()
-                    )
-                except Exception as _usa_soxx_orb_error:
-                    log_event_keepalive(
-                        "USA_SOXX_ORB_RUNTIME_ERROR",
-                        f"⚠️ [USA SOXX ORB] 정규장 엔진 예외 — 신규주문 안전 차단 | {type(_usa_soxx_orb_error).__name__}: {_usa_soxx_orb_error}",
-                        interval_sec=60,
-                    )
-                time.sleep(5.0)
-                continue
-
-            # Preserve old SOXX ORB positions under exit/reconciliation-only management.
-            if BOS_PRIMARY_ENTRY_ENABLED and mode == "USA" and get_usa_session(_as_kst_datetime()) == "REGULAR" and bool(LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)):
-                _orb_legacy_state = LIVE_CONFIG.get("_USA_SOXX_ORB_STATE")
-                if not isinstance(_orb_legacy_state, dict):
-                    _orb_legacy_state = _usa_soxx_orb_load_state()
-                _orb_has_legacy_state = bool(
-                    isinstance(_orb_legacy_state.get("active_trade"), dict)
-                    or isinstance(_orb_legacy_state.get("pending_order"), dict)
-                    or str(_orb_legacy_state.get("pending_action") or "").upper()
-                    in ("ENTRY_1", "ADD_2", "EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME")
-                )
-                if _orb_has_legacy_state:
-                    try:
-                        _soxx_exit_frame = fetch_market_dataframe("SOXX", mode="USA")
-                        _run_usa_soxx_opening_range_strategy(
-                            _soxx_exit_frame, now_kst=_as_kst_datetime(), allow_new_entries=False
-                        )
-                    except Exception as _usa_soxx_exit_error:
-                        log_event_keepalive(
-                            "USA_SOXX_ORB_EXIT_ONLY_ERROR",
-                            f"⚠️ [USA SOXX ORB] 기존 포지션 청산관리 오류 | {type(_usa_soxx_exit_error).__name__}: {_usa_soxx_exit_error}",
-                            interval_sec=60,
-                        )
+            # USA SOXX ORB is retired. Its existing real positions are migrated by
+            # _daily_single_trade_adopt_legacy_position() after a fresh KIS balance check.
+            # Legacy SOXX ORB no longer receives a management loop; the daily strategy
+            # monitor owns any verified migrated SOXL/SOXS position through 3m BOS/EOD.
 
             if df_lev is None or df_lev.empty or len(df_lev) < 2:
                 n = 0 if df_lev is None or df_lev.empty else len(df_lev)

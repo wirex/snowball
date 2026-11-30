@@ -1,6 +1,6 @@
 # SnowBall
 
-## One trade per market day — 11.30.09
+## One trade per market day — 11.30.10
 
 SnowBall uses one automatic entry decision per market trading date. Repeated KOR VWAP entries, Fast Stochastic BUY entries, USA SOXX ORB entries, and generic EMA/BOS direction-switch entries are disabled for automatic execution.
 
