@@ -289,7 +289,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
         )
         rows = details.get("component_scores_by_ticker")
         if isinstance(rows, list) and rows:
-            lines.append("• SOXX 구성종목별 EMA 추세점수 (점수/편입비중)")
+            lines.append("• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/점수·편입비중)")
             row_chunks = []
             for row in rows:
                 if not isinstance(row, dict):
@@ -444,6 +444,12 @@ def _market_regime_status_message(mode, result, now_kst=None):
         )
     else:
         age_text = "필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보"
+    provisional_score = _safe_float(details.get("provisional_score"), None)
+    if status != "READY" and provisional_score is not None:
+        lines.append(
+            f"• 참고 합산점수: {provisional_score:+.2f} "
+            "(실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)"
+        )
     lines.append(f"• 데이터 기준: {age_text} | 근거: {str(result.get('reason') or '-')[:500]}")
     lines.append(
         "• 실제 주문: 정규장 외 감시 전용·주문 없음"
@@ -1011,7 +1017,8 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
     cached = runtime.get("snapshot")
     cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
     cached_period = str(runtime.get("snapshot_range_period") or "")
-    ttl = 55.0 if range_period == "1d" else 300.0
+    # The 5d range is a history window, not a reason to cache the latest quote for 5 minutes.
+    ttl = 55.0
     if not allow_fetch and isinstance(cached, dict):
         return cached
     if (
@@ -1047,8 +1054,9 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     session = get_usa_session(now_kst)
-    market_data_session = session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
-    range_period = "1d" if market_data_session else "5d"
+    # Always keep the previous regular-session bars available during premarket
+    # and early trading; 1d contains too few bars for many USA constituents.
+    range_period = "5d"
     snapshot = _market_regime_fetch_usa_snapshot(
         force=force_fetch,
         allow_fetch=True,
