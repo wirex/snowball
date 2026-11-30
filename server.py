@@ -17,7 +17,7 @@ server.py - KOR / USA Unified Trading System
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
 # 11.29.07: Label legacy USA SOXX ORB entry events as observation-only while Fast Stochastic owns live entries.
-# 11.29.06: Persist BOS/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
+# 11.29.06: Persist 추세반전/EOD/overnight exit requests before AUTO/session waits so restart cannot drop the sell instruction.
 # 11.29.05: Fix escaped newline in live Stochastic order notification; no strategy change.
 # 11.29.04: Connect live orders to completed-10m Stochastic BUY and completed-3m Bearish BOS SELL; preserve AUTO/session/risk protections.
 # 11.29.01: Add completed-10m Fast Stochastic (14,3) BUY/SELL monitoring for KOR 069500/114800 and USA SOXL/SOXS; observation-only.
@@ -867,7 +867,7 @@ RANGE_GUARD_PENDING_TICKERS = set()
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 # Legacy path retained only to migrate a pre-existing verified holding once.
 USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
-FAST_STOCHASTIC_TRADE_STATE_PATH = os.path.join(SYS_DIR, "fast_stochastic_trade_state.json")
+DECISION_ENGINE_TRADE_STATE_PATH = os.path.join(SYS_DIR, "fast_stochastic_trade_state.json")
 MARKET_REGIME_STATE_PATH = os.path.join(SYS_DIR, "market_regime_state.json")
 MARKET_REGIME_STATE = None
 MARKET_REGIME_STATE_LOCK = threading.RLock()
@@ -876,14 +876,12 @@ USA_MARKET_REGIME_FETCH_LOCK = threading.Lock()
 KOR_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
 KOR_MARKET_REGIME_FETCH_LOCK = threading.Lock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
-SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
 KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
 KOR_VWAP_STATE = None
 KOR_VWAP_STATE_LOCK = threading.RLock()
 # Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
 KOR_VWAP_ENGINE_LOCK = threading.RLock()
 KOR_VWAP_DAILY_RANGE_CACHE = {}
-SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
@@ -1041,6 +1039,8 @@ LIVE_CONFIG = {
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
+    "DECISION_ENGINE_KOR_ALLOC_PCT": 95.0,
+    "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
@@ -8528,15 +8528,6 @@ def save_engine_state(preserve_last_direction=True):
                 ZoneInfo("Asia/Seoul")
             ).isoformat()
             state["sessions"] = sessions
-            _soxl_watch_state = LIVE_CONFIG.get("_SOXL_ACCUMULATION_WATCH_STATE") or {}
-            if isinstance(_soxl_watch_state, dict):
-                # Persist only the tiny stage/pivot/alert latch, never the price history.
-                state["SOXL_ACCUMULATION_WATCH_STATE"] = {
-                    key: _soxl_watch_state.get(key)
-                    for key in ("stage", "pivot_low", "last_bar_date", "last_alert_date")
-                    if key in _soxl_watch_state
-                }
-    
             tmp = STATE_PATH + ".tmp"
             os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
             with open(tmp, "w", encoding="utf-8") as f:
@@ -8571,9 +8562,6 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
     try:
         state = _load_engine_state_document()
-        _saved_soxl_watch_state = state.get("SOXL_ACCUMULATION_WATCH_STATE")
-        if isinstance(_saved_soxl_watch_state, dict):
-            LIVE_CONFIG["_SOXL_ACCUMULATION_WATCH_STATE"] = dict(_saved_soxl_watch_state)
         sessions = state.get("sessions") or {}
         saved = sessions.get(mode)
 
@@ -18814,10 +18802,10 @@ def _decision_engine_poll_positions(mode, now_kst):
     if mode not in ("KOR", "USA"):
         return
     now_kst = _as_kst_datetime(now_kst)
-    state = _fast_stochastic_trade_state_load()
+    state = _decision_engine_trade_state_load()
     if bool(state.get("state_load_error")):
         return
-    if _fast_stochastic_reconcile_pending(mode, state) == "WAIT":
+    if _decision_engine_reconcile_pending(mode, state) == "WAIT":
         return
     _daily_single_trade_adopt_legacy_position(mode, state, now_kst)
     position = (state.get("positions") or {}).get(mode)
@@ -18889,11 +18877,11 @@ def decision_engine_exit_monitor_thread():
 # 11.30.17: Decision Engine order/position ledger and verified broker execution bridge.
 # Direction and reversal come only from market_regime_runtime; order checks remain here.
 # ==============================================================================
-FAST_STOCHASTIC_TRADE_STATE = None
-FAST_STOCHASTIC_TRADE_STATE_LOCK = threading.RLock()
+DECISION_ENGINE_TRADE_STATE = None
+DECISION_ENGINE_TRADE_STATE_LOCK = threading.RLock()
 
 
-def _fast_stochastic_trade_state_default():
+def _decision_engine_trade_state_default():
     return {
         "positions": {"KOR": None, "USA": None},
         "pending_orders": {"KOR": None, "USA": None},
@@ -18904,22 +18892,22 @@ def _fast_stochastic_trade_state_default():
     }
 
 
-def _fast_stochastic_trade_state_load():
-    global FAST_STOCHASTIC_TRADE_STATE
-    with FAST_STOCHASTIC_TRADE_STATE_LOCK:
-        if isinstance(FAST_STOCHASTIC_TRADE_STATE, dict):
-            return FAST_STOCHASTIC_TRADE_STATE
-        state = _fast_stochastic_trade_state_default()
+def _decision_engine_trade_state_load():
+    global DECISION_ENGINE_TRADE_STATE
+    with DECISION_ENGINE_TRADE_STATE_LOCK:
+        if isinstance(DECISION_ENGINE_TRADE_STATE, dict):
+            return DECISION_ENGINE_TRADE_STATE
+        state = _decision_engine_trade_state_default()
         try:
-            if os.path.exists(FAST_STOCHASTIC_TRADE_STATE_PATH):
-                with open(FAST_STOCHASTIC_TRADE_STATE_PATH, "r", encoding="utf-8") as handle:
+            if os.path.exists(DECISION_ENGINE_TRADE_STATE_PATH):
+                with open(DECISION_ENGINE_TRADE_STATE_PATH, "r", encoding="utf-8") as handle:
                     loaded = json.load(handle)
                 if isinstance(loaded, dict):
                     state.update(loaded)
         except Exception as exc:
             log_event_keepalive(
-                "FAST_STOCH_TRADE_STATE_LOAD_ERROR",
-                f"⚠️ [STOCH/BOS] 주문 상태 파일 읽기 실패 — 신규 주문 안전 차단: "
+                "DECISION_ENGINE_TRADE_STATE_LOAD_ERROR",
+                f"⚠️ [DECISION ENGINE] 주문 상태 파일 읽기 실패 — 신규 주문 안전 차단: "
                 f"{type(exc).__name__}: {exc}",
                 interval_sec=300,
             )
@@ -18938,32 +18926,32 @@ def _fast_stochastic_trade_state_load():
             else:
                 for market, fallback in default.items():
                     value.setdefault(market, fallback)
-        FAST_STOCHASTIC_TRADE_STATE = state
+        DECISION_ENGINE_TRADE_STATE = state
         return state
 
 
-def _fast_stochastic_trade_state_save():
-    state = FAST_STOCHASTIC_TRADE_STATE
+def _decision_engine_trade_state_save():
+    state = DECISION_ENGINE_TRADE_STATE
     if not isinstance(state, dict):
         return False
-    with FAST_STOCHASTIC_TRADE_STATE_LOCK:
+    with DECISION_ENGINE_TRADE_STATE_LOCK:
         try:
-            os.makedirs(os.path.dirname(FAST_STOCHASTIC_TRADE_STATE_PATH), exist_ok=True)
-            temp_path = FAST_STOCHASTIC_TRADE_STATE_PATH + ".tmp"
+            os.makedirs(os.path.dirname(DECISION_ENGINE_TRADE_STATE_PATH), exist_ok=True)
+            temp_path = DECISION_ENGINE_TRADE_STATE_PATH + ".tmp"
             with open(temp_path, "w", encoding="utf-8") as handle:
                 json.dump(state, handle, ensure_ascii=False, indent=2)
-            os.replace(temp_path, FAST_STOCHASTIC_TRADE_STATE_PATH)
+            os.replace(temp_path, DECISION_ENGINE_TRADE_STATE_PATH)
             return True
         except Exception as exc:
             log_event_keepalive(
-                "FAST_STOCH_TRADE_STATE_SAVE_ERROR",
-                f"⚠️ [STOCH/BOS] 주문 상태 저장 실패: {type(exc).__name__}: {exc}",
+                "DECISION_ENGINE_TRADE_STATE_SAVE_ERROR",
+                f"⚠️ [DECISION ENGINE] 주문 상태 저장 실패: {type(exc).__name__}: {exc}",
                 interval_sec=300,
             )
             return False
 
 
-def _fast_stochastic_market_holdings(mode):
+def _decision_engine_market_holdings(mode):
     mode = str(mode or "").upper().strip()
     if mode == "KOR":
         return _kor_vwap_holdings(force=True)
@@ -18972,7 +18960,7 @@ def _fast_stochastic_market_holdings(mode):
     return None
 
 
-def _fast_stochastic_holding_qty(mode, holdings, ticker):
+def _decision_engine_holding_qty(mode, holdings, ticker):
     if not isinstance(holdings, dict):
         return 0
     if str(mode or "").upper().strip() == "KOR":
@@ -18980,23 +18968,23 @@ def _fast_stochastic_holding_qty(mode, holdings, ticker):
     return int(_usa_soxx_orb_qty(holdings, ticker) or 0)
 
 
-def _fast_stochastic_reconcile_pending(mode, state, holdings=None):
+def _decision_engine_reconcile_pending(mode, state, holdings=None):
     mode = str(mode or "").upper().strip()
     pending = (state.get("pending_orders") or {}).get(mode)
     if not isinstance(pending, dict):
         return "NONE"
     if not isinstance(holdings, dict):
-        holdings = _fast_stochastic_market_holdings(mode)
+        holdings = _decision_engine_market_holdings(mode)
     if holdings is None:
         log_event_keepalive(
-            f"FAST_STOCH_PENDING_BALANCE_WAIT_{mode}",
-            f"⏳ [STOCH/BOS] {mode} 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지",
+            f"DECISION_ENGINE_PENDING_BALANCE_WAIT_{mode}",
+            f"⏳ [DECISION ENGINE] {mode} 미체결 주문 — KIS 잔고 재조회 대기, 중복주문 금지",
             interval_sec=60,
         )
         return "WAIT"
     ticker = str(pending.get("ticker") or "").upper()
     before_qty = int(pending.get("before_qty", 0) or 0)
-    after_qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
+    after_qty = _decision_engine_holding_qty(mode, holdings, ticker)
     side = str(pending.get("side") or "").upper()
     changed = (
         (side == "BUY" and after_qty > before_qty)
@@ -19005,8 +18993,8 @@ def _fast_stochastic_reconcile_pending(mode, state, holdings=None):
     if not changed:
         age = max(0.0, time.time() - float(pending.get("created_at", time.time()) or time.time()))
         log_event_keepalive(
-            f"FAST_STOCH_PENDING_ORDER_WAIT_{mode}_{side}",
-            f"⏳ [STOCH/BOS] {mode} {ticker} {side} 주문 체결 미확인 "
+            f"DECISION_ENGINE_PENDING_ORDER_WAIT_{mode}_{side}",
+            f"⏳ [DECISION ENGINE] {mode} {ticker} {side} 주문 체결 미확인 "
             f"| 경과={age:.0f}s | 잔고 확인 전 재주문 금지",
             interval_sec=60,
         )
@@ -19037,12 +19025,12 @@ def _fast_stochastic_reconcile_pending(mode, state, holdings=None):
             position["exit_requested"] = True
             state["positions"][mode] = position
             log_event_keepalive(
-                f"FAST_STOCH_PARTIAL_EXIT_{mode}_{ticker}",
-                f"🟠 [BOS 부분체결] [{mode}] {ticker} 잔여 {after_qty:,}주 — "
-                "다음 3분봉 주기에서 잔여수량 재확인",
+                f"DECISION_ENGINE_PARTIAL_EXIT_{mode}_{ticker}",
+                f"🟠 [추세 청산 부분체결] [{mode}] {ticker} 잔여 {after_qty:,}주 — "
+                "다음 Decision Engine 주기에서 잔여수량 재확인",
                 interval_sec=20,
             )
-    _fast_stochastic_trade_state_save()
+    _decision_engine_trade_state_save()
     return "RECONCILED"
 
 
@@ -19075,10 +19063,10 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         )
         return False
 
-    state = _fast_stochastic_trade_state_load()
+    state = _decision_engine_trade_state_load()
     if bool(state.get("state_load_error")):
         return False
-    if _fast_stochastic_reconcile_pending(mode, state) == "WAIT":
+    if _decision_engine_reconcile_pending(mode, state) == "WAIT":
         return False
     if isinstance(state["positions"].get(mode), dict) or isinstance(state["pending_orders"].get(mode), dict):
         return False
@@ -19103,7 +19091,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         allocation_pct = min(
             100.0,
             max(1.0, _safe_float(
-                LIVE_CONFIG.get("FAST_STOCH_KOR_ALLOC_PCT",
+                LIVE_CONFIG.get("DECISION_ENGINE_KOR_ALLOC_PCT",
                                 LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT", 95.0)),
                 95.0,
             )),
@@ -19126,7 +19114,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         pair = (USA_LEV, USA_INV)
         allocation_pct = min(
             100.0,
-            max(1.0, _safe_float(LIVE_CONFIG.get("FAST_STOCH_USA_ALLOC_PCT", 50.0), 50.0)),
+            max(1.0, _safe_float(LIVE_CONFIG.get("DECISION_ENGINE_USA_ALLOC_PCT", 50.0), 50.0)),
         )
         reserve_cash = max(0.0, _safe_float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0.0), 0.0))
 
@@ -19141,7 +19129,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         )
         return False
 
-    holdings = _fast_stochastic_market_holdings(mode)
+    holdings = _decision_engine_market_holdings(mode)
     if holdings is None:
         log_event_keepalive(
             f"DAILY_SINGLE_TRADE_BALANCE_BLOCK_{mode}",
@@ -19149,7 +19137,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
             interval_sec=60,
         )
         return False
-    held = {item: _fast_stochastic_holding_qty(mode, holdings, item) for item in pair}
+    held = {item: _decision_engine_holding_qty(mode, holdings, item) for item in pair}
     if any(quantity > 0 for quantity in held.values()):
         log_event_keepalive(
             f"DAILY_SINGLE_TRADE_EXISTING_HOLDING_BLOCK_{mode}",
@@ -19199,7 +19187,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         "position": position, "created_at": time.time(),
     }
     state["last_entry_keys"][mode] = str(signal_key)
-    _fast_stochastic_trade_state_save()
+    _decision_engine_trade_state_save()
     send_telegram_message(
         f"🟢 [{mode} 실제 매수 주문] {ticker}\n"
         f"• 진입 기준: {'매분 시장 종합점수' if regime_entry else ('KST 10:30' if mode == 'KOR' else 'NY 10:00')} / {direction}\n"
@@ -19217,9 +19205,9 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     except Exception as exc:
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
 
-    refreshed = _fast_stochastic_market_holdings(mode)
+    refreshed = _decision_engine_market_holdings(mode)
     if refreshed is not None:
-        after_qty = _fast_stochastic_holding_qty(mode, refreshed, ticker)
+        after_qty = _decision_engine_holding_qty(mode, refreshed, ticker)
         if after_qty > 0:
             position["qty"] = after_qty
             info = refreshed.get(ticker) if isinstance(refreshed.get(ticker), dict) else {}
@@ -19230,12 +19218,12 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
             position["entry_price"] = average if average > 0 else price
             state["positions"][mode] = position
             state["pending_orders"][mode] = None
-            _fast_stochastic_trade_state_save()
+            _decision_engine_trade_state_save()
             send_telegram_message(
                 f"✅ [{mode} 실제 매수 체결 확인] {ticker}\n"
                 f"• 잔고 확인 수량: {after_qty:,}주\n"
                 f"• 평균단가: {position['entry_price']:,.4f}\n"
-                "• 매도: 보유 ETF 완료 3분봉 Bearish BOS 또는 장마감 강제청산"
+                "• 매도: Decision Engine 추세 반전 또는 장마감 강제청산"
             )
             return True
 
@@ -19246,7 +19234,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         or str(order.get("order_no") or "").strip()
     ):
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
         send_telegram_message(
             f"🟡 [{mode} 매수 체결 확인 대기] {ticker}\n"
             f"• 주문상태: {status or 'UNKNOWN'} | 잔고 확인 전 중복주문 금지"
@@ -19254,7 +19242,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         return False
 
     state["pending_orders"][mode] = None
-    _fast_stochastic_trade_state_save()
+    _decision_engine_trade_state_save()
     send_telegram_message(
         f"⚠️ [{mode} 실제 매수 미체결] {ticker}\n"
         f"• 주문상태: {status or 'FAILED'}\n"
