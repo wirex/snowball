@@ -292,8 +292,8 @@ def fetch_soxx_constituents(timeout=(4, 12)):
     return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
 
 
-def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
-    """Fetch all current SOXX equity holdings and macro indicators concurrently."""
+def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
+    """Fetch SOXX equity holdings and macro indicators from the selected intraday window."""
     constituents, holdings_as_of = fetch_soxx_constituents()
     symbols = {
         **{ticker: ticker for ticker in constituents},
@@ -309,7 +309,9 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
     }
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
-            pool.submit(fetch_yahoo_intraday_snapshot, symbol, now_ts): (key, symbol)
+            pool.submit(
+                fetch_yahoo_intraday_snapshot, symbol, now_ts, (4, 9), range_period
+            ): (key, symbol)
             for key, symbol in symbols.items()
         }
         for future in as_completed(future_map):
@@ -418,6 +420,11 @@ def score_usa_market_regime(snapshot, params=None):
         0.0, _number(params.get("min_macro_weight_coverage"), USA_MIN_MACRO_WEIGHT_COVERAGE)
     )
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
+    if bool(snapshot.get("off_session")):
+        max_data_age_sec = max(
+            max_data_age_sec,
+            _number(params.get("off_session_max_data_age_sec"), 259200.0),
+        )
     required_macro_keys = tuple(
         str(key).upper()
         for key in (params.get("required_macro_keys") or USA_REQUIRED_MACRO_KEYS)
@@ -648,6 +655,11 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     bullish_threshold = _number(params.get("bullish_threshold"), 18.0)
     bearish_threshold = _number(params.get("bearish_threshold"), -18.0)
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
+    if bool(market.get("off_session")):
+        max_data_age_sec = max(
+            max_data_age_sec,
+            _number(params.get("off_session_max_data_age_sec"), 259200.0),
+        )
     us_market_max_age_sec = max(
         60.0, _number(params.get("us_market_max_age_sec"), KOR_US_MARKET_MAX_AGE_SEC)
     )
@@ -699,6 +711,12 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "bull_score": 0.0,
             "bear_score": 0.0,
             "data_key": "",
+            "component_scores": {
+                "FLOW_FX_PRICE": None,
+                "SAMSUNG": round(samsung_score * 100.0, 2) if samsung_score is not None else None,
+                "SK_HYNIX": round(hynix_score * 100.0, 2) if hynix_score is not None else None,
+                "US_MARKET": None,
+            },
             "components": {
                 "FLOW_FX_PRICE": None,
                 "SAMSUNG": samsung_score,
@@ -753,10 +771,16 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "bull_score": 0.0,
             "bear_score": 0.0,
             "data_key": "",
-            "components": {
+            "component_scores": {
                 "FLOW_FX_PRICE": None,
                 "SAMSUNG": round(samsung_score * 100.0, 2),
                 "SK_HYNIX": round(hynix_score * 100.0, 2),
+                "US_MARKET": None,
+            },
+            "components": {
+                "FLOW_FX_PRICE": None,
+                "SAMSUNG": round(samsung_score, 4),
+                "SK_HYNIX": round(hynix_score, 4),
                 "US_MARKET": None,
             },
             "us_market_coverage_points": round(available_us_market_weight, 1),
