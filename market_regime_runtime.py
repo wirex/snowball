@@ -867,7 +867,11 @@ def _market_regime_fetch_kor_us_context(force=False):
         if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
             return cached
         from market_regime_strategy import fetch_kor_us_market_snapshot
-        snapshot = fetch_kor_us_market_snapshot(now_ts=now_ts, max_workers=3)
+        config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
+        provider_api_key = str(config.get("STOCKDATA_API_KEY") or "").strip()
+        snapshot = fetch_kor_us_market_snapshot(
+            now_ts=now_ts, max_workers=3, provider_api_key=provider_api_key
+        )
         runtime["us_market_snapshot"] = snapshot
         runtime["us_market_fetched_at"] = now_ts
         return snapshot
@@ -1020,8 +1024,13 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
             and now_ts - cached_at < ttl
         ):
             return cached
+        config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
+        provider_api_key = str(config.get("STOCKDATA_API_KEY") or "").strip()
         snapshot = fetch_usa_market_regime_snapshot(
-            now_ts=now_ts, max_workers=12, range_period=range_period
+            now_ts=now_ts,
+            max_workers=12,
+            range_period=range_period,
+            provider_api_key=provider_api_key,
         )
         runtime["snapshot"] = snapshot
         runtime["fetched_at"] = now_ts
