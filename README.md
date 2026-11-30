@@ -9,7 +9,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **USA profile:** dynamically weighted SOXX constituents' trend scores plus Treasury-yield, VIX, DXY and WTI trend context.
 - **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
 - **Orders:** BULLISH selects the leveraged ETF; BEARISH selects the inverse ETF. A direction reversal must be present in two distinct completed one-minute samples, then the held ETF is sold and the opposite ETF is bought after balance/order verification.
-- **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, and the independent SOXL accumulation/INVEST watcher do not create orders or user alerts.
+- **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, and the independent SOXL accumulation/INVEST watcher do not create orders or user alerts. The legacy multi-strategy `runtime_loop.py` is no longer imported or started.
 - **Exit:** Decision Engine trend reversal is the strategy exit. KOR 15:15 KST and USA 15:50 New York end-of-day liquidation remain as safeguards.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
