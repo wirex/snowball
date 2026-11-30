@@ -221,7 +221,7 @@ def analyze_usa_trend(values, daily=False):
             ("2h", 24, 1.00, 25.0),
             ("4h", 48, 1.80, 25.0),
         )
-        minimum_bars = 50
+        minimum_bars = 72
         segment_width = 24
         bar_label = "5m"
 
@@ -361,7 +361,7 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     if not bars:
         raise ValueError("Yahoo chart contains no completed one-minute candles")
 
-    latest_ts, latest, latest_volume = bars[-1]
+    latest_ts, latest, latest_volume = bars[-1][:3]
     previous_close = _number(
         meta.get("chartPreviousClose")
         or meta.get("previousClose")
@@ -1139,13 +1139,13 @@ def score_usa_market_regime(snapshot, params=None):
         status = "READY"
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
-    if ready and imputed_component_tickers:
+    if imputed_component_tickers:
         reason += (
             f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
-            f"가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
+            f"참고용 가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
         )
-    if ready and imputed_macro_keys:
-        reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 평균 대체"
+    if imputed_macro_keys:
+        reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 참고용 평균 대체"
 
     nq_reference = reference_macro.get("NQ")
     if nq_reference:
