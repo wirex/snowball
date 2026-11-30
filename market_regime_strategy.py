@@ -1459,11 +1459,15 @@ def score_usa_market_regime(snapshot, params=None):
             f"(최소 {min_macro_weight_coverage:.1f})"
         )
         reason = missing_text
-    elif composite_score >= bullish_threshold:
+    elif composite_score >= bullish_threshold and not bool(vix_risk.get("warning")):
         direction = "BULLISH"
         status = "READY"
         direction_text = "SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위"
         reason = direction_text
+    elif composite_score >= bullish_threshold and bool(vix_risk.get("warning")):
+        direction = "WAIT"
+        status = "READY"
+        reason = "VIX 급등 경계 구간 — 신규 SOXL 진입 보류, 급등 확정 조건 확인 중"
     elif composite_score <= bearish_threshold:
         direction = "BEARISH"
         status = "READY"
