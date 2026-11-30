@@ -2614,13 +2614,15 @@ def score_usa_market_regime(snapshot, params=None):
     expected_macro_count = len(macro_weights)
     data_quality_status = (
         "COMPLETE"
-        if len(available_component_tickers) == expected_component_count
+        if soxx_ready
+        and len(available_component_tickers) == expected_component_count
         and len(available_macro_keys) == expected_macro_count
         else "PARTIAL"
     )
     data_quality = {
         "status": data_quality_status,
         "direction_ready": bool(ready),
+        "soxx_ready": bool(soxx_ready),
         "component_available_count": len(available_component_tickers),
         "component_expected_count": expected_component_count,
         "component_coverage_pct": round(component_coverage * 100.0, 1),
