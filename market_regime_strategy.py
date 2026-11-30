@@ -432,6 +432,14 @@ def score_usa_market_regime(snapshot):
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
     component_rows.sort(key=lambda row: abs(row["score"] * row["weight_pct"]), reverse=True)
+    source_minutes = sorted(
+        int(_number((item or {}).get("timestamp"), 0.0) or 0) // 60
+        for item in list(components.values()) + list(macro.values())
+        if isinstance(item, dict)
+        and _number(item.get("timestamp"), 0.0) is not None
+        and _number(item.get("age_sec"), 1e9) <= 180.0
+    )
+    source_minute = source_minutes[len(source_minutes) // 2] if source_minutes else 0
     return {
         "direction": direction,
         "status": status,
@@ -447,11 +455,7 @@ def score_usa_market_regime(snapshot):
         "top_component_contributors": component_rows[:8],
         "errors": errors,
         "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
-        "data_key": "|".join(
-            f"{key}:{int(_number((snap or {}).get('timestamp'), 0.0) or 0)}"
-            for key, snap in sorted({**components, **macro}.items())
-            if isinstance(snap, dict)
-        ),
+        "data_key": str(source_minute),
     }
 
 
@@ -561,7 +565,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx):
         "reason": " / ".join(reasons) if reasons else "수급 및 가격 우위 불충분",
         "bull_score": round(bull, 2),
         "bear_score": round(bear, 2),
-        "data_key": f"{flow_ts}:{fx_ts}:{bar_key}",
+        "data_key": f"{flow_ts // 60}:{fx_ts // 60}:{bar_key}",
         "details": {
             "bull_score": round(bull, 2),
             "bear_score": round(bear, 2),
