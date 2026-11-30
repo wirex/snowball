@@ -158,12 +158,16 @@ class EMACountertrendRiskExitTests(unittest.TestCase):
 
 
     def test_bos_risk_telegram_notice_uses_real_line_breaks(self):
-        server = (ROOT / "server.py").read_text(encoding="utf-8")
-        tree = ast.parse(server)
+        sources = (
+            (ROOT / "server.py").read_text(encoding="utf-8"),
+            (ROOT / "runtime_loop.py").read_text(encoding="utf-8"),
+        )
+        trees = [ast.parse(source) for source in sources]
 
         def assignment_value(name):
             return next(
                 node.value
+                for tree in trees
                 for node in ast.walk(tree)
                 if isinstance(node, ast.Assign)
                 and any(
