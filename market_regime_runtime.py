@@ -389,6 +389,26 @@ def _market_regime_fetch_kor_bluechips(force=False):
         return snapshot
 
 
+def _market_regime_fetch_kor_us_context(force=False):
+    """Cache SOX/SOXX previous-session candles and the live Nasdaq futures sample."""
+    runtime = KOR_MARKET_REGIME_RUNTIME
+    now_ts = time.time()
+    cached = runtime.get("us_market_snapshot")
+    cached_at = _safe_float(runtime.get("us_market_fetched_at"), 0.0)
+    if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+        return cached
+    with KOR_MARKET_REGIME_FETCH_LOCK:
+        cached = runtime.get("us_market_snapshot")
+        cached_at = _safe_float(runtime.get("us_market_fetched_at"), 0.0)
+        if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+            return cached
+        from market_regime_strategy import fetch_kor_us_market_snapshot
+        snapshot = fetch_kor_us_market_snapshot(now_ts=now_ts, max_workers=3)
+        runtime["us_market_snapshot"] = snapshot
+        runtime["us_market_fetched_at"] = now_ts
+        return snapshot
+
+
 def _market_regime_kor_result(now_kst, market):
     """Return the common regime contract using KOSPI flows plus both chip leaders."""
     state = _kor_vwap_state_load()
@@ -397,6 +417,9 @@ def _market_regime_kor_result(now_kst, market):
     previous_flow = history[-2] if len(history) >= 2 else None
     fx = _kor_vwap_fetch_usdkrw_state(force=False)
     bluechips = _market_regime_fetch_kor_bluechips(force=False)
+    us_market = _market_regime_fetch_kor_us_context(force=False)
+    bluechips = dict(bluechips) if isinstance(bluechips, dict) else {}
+    bluechips["us_market"] = us_market if isinstance(us_market, dict) else {}
     now_ts = time.time()
     current_ts = _safe_float((current_flow or {}).get("timestamp"), 0.0)
     previous_ts = _safe_float((previous_flow or {}).get("timestamp"), 0.0)
@@ -438,9 +461,13 @@ def _market_regime_kor_result(now_kst, market):
     samsung_ts = int(_safe_float((bluechip_components.get("SAMSUNG") or {}).get("timestamp"), 0.0) or 0)
     hynix_ts = int(_safe_float((bluechip_components.get("SK_HYNIX") or {}).get("timestamp"), 0.0) or 0)
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
+    us_keys = ":".join(
+        f"{key}={int(_safe_float((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
+        for key in ("SOX", "SOXX", "NQ")
+    )
     completed_bar_key = (
         f"{flow_ts // 60}:{fx_ts // 60}:"
-        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}"
+        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}:US:{us_keys}"
     )
     return DECISION_ENGINE.evaluate_minute(
         "KOR",
@@ -548,7 +575,7 @@ def usa_market_regime_thread():
                             f"🇺🇸 [USA MARKET REGIME] {result.get('direction')} "
                             f"| score={result.get('score')} "
                             f"| SOXX coverage={result.get('component_coverage_pct')}% "
-                            f"| macro={result.get('macro_coverage_points')}/35 "
+                            f"| macro={result.get('macro_coverage_points')}/20 "
                             f"| {result.get('reason') or '-'}",
                             interval_sec=60,
                         )
@@ -571,7 +598,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_try_buy", "_market_regime_apply_direction",
-        "_market_regime_fetch_kor_bluechips", "_market_regime_kor_result",
+        "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context",
+        "_market_regime_kor_result",
         "_market_regime_kor_tick", "_market_regime_fetch_usa_snapshot",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
