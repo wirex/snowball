@@ -138,7 +138,7 @@ def _market_regime_signal_message(mode, direction, result, action_text):
     }.get(ticker, "관망")
     return (
         f"🧭 [{mode} 시장 종합판단] {direction}\\n"
-        f"• 평가: {score_text}\\n"
+        f"• 평가: {score_text} | 가중치={_safe_float(result.get('weight'), 0.0):.1f}/100\\n"
         f"• 선택: {target}{f' ({ticker})' if ticker else ''}\\n"
         f"• 처리: {action_text}\\n"
         f"• 근거: {detail[:420]}\\n"
@@ -427,7 +427,24 @@ def _market_regime_kor_result(now_kst, market):
             "reason": "최근 외국인 선물·현물 수급의 연속 표본 부족",
             "data_key": "",
         }
-    return DECISION_ENGINE.evaluate_kor(
+    # Use the same source key as score_kor_market_regime so each distinct
+    # completed source sample is scored once, even if the KOR worker loops faster.
+    flow_ts = int(_safe_float(current_flow.get("timestamp"), 0.0) or 0)
+    fx_points = fx.get("points") or []
+    fx_ts = (
+        int(_safe_float(fx_points[-1].get("timestamp"), 0.0) or 0)
+        if fx_points and isinstance(fx_points[-1], dict) else 0
+    )
+    samsung_ts = int(_safe_float((bluechip_components.get("SAMSUNG") or {}).get("timestamp"), 0.0) or 0)
+    hynix_ts = int(_safe_float((bluechip_components.get("SK_HYNIX") or {}).get("timestamp"), 0.0) or 0)
+    bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
+    completed_bar_key = (
+        f"{flow_ts // 60}:{fx_ts // 60}:"
+        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}"
+    )
+    return DECISION_ENGINE.evaluate_minute(
+        "KOR",
+        completed_bar_key,
         market=market,
         current_flow=current_flow,
         previous_flow=previous_flow,
@@ -467,7 +484,24 @@ def _market_regime_fetch_usa_snapshot(force=False):
 def _market_regime_usa_tick(now_kst=None, force_fetch=False):
     now_kst = _as_kst_datetime(now_kst)
     snapshot = _market_regime_fetch_usa_snapshot(force=force_fetch)
-    result = DECISION_ENGINE.evaluate_usa(snapshot=snapshot)
+    components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
+    macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
+    source_minutes = sorted(
+        int(_safe_float(item.get("timestamp"), 0.0) or 0) // 60
+        for item in list(components.values()) + list(macro.values())
+        if isinstance(item, dict)
+        and _safe_float(item.get("timestamp"), 0.0) > 0
+        and _safe_float(item.get("age_sec"), 1e9) <= 180.0
+    )
+    if source_minutes:
+        completed_bar_key = str(source_minutes[len(source_minutes) // 2])
+    else:
+        completed_bar_key = "NO_DATA:" + now_kst.astimezone(
+            ZoneInfo("America/New_York")
+        ).strftime("%Y%m%d%H%M")
+    result = DECISION_ENGINE.evaluate_minute(
+        "USA", completed_bar_key, snapshot=snapshot
+    )
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     if now_ny.timetz().replace(tzinfo=None) < dtime(10, 0):
         # Premarket and Nasdaq-futures context are collected, but orders wait for NY 10:00.
