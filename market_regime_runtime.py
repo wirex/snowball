@@ -908,21 +908,19 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
     return accepted_or_pending
 
 
-def _market_regime_usa_strong_direction(result, direction):
-    """Return true only when the USA composite score clears the strong-trend threshold."""
-    direction = str(direction or "").upper().strip()
-    result = result if isinstance(result, dict) else {}
-    score = _safe_float(result.get("score"), 0.0)
-    parameters = getattr(DECISION_ENGINE, "usa_parameters", {}) or {}
-    if direction == "BULLISH":
-        return score >= _safe_float(parameters.get("strong_bullish_threshold"), 35.0)
-    if direction == "BEARISH":
-        return score <= _safe_float(parameters.get("strong_bearish_threshold"), -35.0)
-    return False
+def _market_regime_usa_transition_action(held_direction, direction):
+    """Map a READY USA direction to the action for the currently held ETF."""
+    held = str(held_direction or "").upper().strip()
+    current = str(direction or "").upper().strip()
+    if current not in ("BULLISH", "BEARISH"):
+        return "WAIT"
+    if held not in ("BULLISH", "BEARISH"):
+        return "OPEN"
+    return "HOLD" if held == current else "FLIP"
 
 
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply market direction; USA weak/neutral regimes liquidate to cash."""
+    """Apply READY directions; USA NEUTRAL holds and opposite directions flip ETFs."""
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
         return False
@@ -1036,27 +1034,18 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             now_kst, market_state, signal_key,
         )
 
-    # A confirmed cash-out remains active until the managed ETF is verified flat.
+    # Discard legacy CASH requests from the previous weak/neutral liquidation rule.
+    # NEUTRAL is now a hold/wait state, not an instruction to exit a position.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip == "CASH":
-        if isinstance(position, dict):
-            ticker = str(position.get("ticker") or "").upper().strip()
-            _decision_engine_process_exit(
-                mode, ticker,
-                str(market_state.get("pending_flip_reason") or "USA_WEAK_REGIME_TO_CASH"),
-                now_kst,
-            )
-            _market_regime_state_save()
-            return False
         market_state["pending_flip_direction"] = ""
         market_state["pending_flip_reason"] = ""
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
+        pending_flip = ""
         _market_regime_state_save()
-        return False
 
-    # Once an opposite strong regime has been confirmed, complete SELL -> flat
-    # -> adopt matching pre-existing shares or BUY. Never BUY before verified flat.
+    # An opposite direction is completed only after SELL -> verified flat -> BUY.
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
@@ -1071,9 +1060,12 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         if status != "READY":
             _market_regime_state_save()
             return False
-        if direction != pending_flip or (
-            mode == "USA" and not _market_regime_usa_strong_direction(result, pending_flip)
-        ):
+        if direction == "NEUTRAL":
+            # Keep the confirmed opposite target pending through a temporary
+            # neutral sample while the broker reports the old position flat.
+            _market_regime_state_save()
+            return False
+        if direction != pending_flip:
             market_state["pending_flip_direction"] = ""
             market_state["pending_flip_reason"] = ""
             market_state["candidate_direction"] = ""
@@ -1124,22 +1116,20 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     if isinstance(position, dict):
         if mode == "USA" and held_direction in ("BULLISH", "BEARISH"):
-            # Keep a position only while its matching direction is strong.
-            if direction == held_direction and _market_regime_usa_strong_direction(result, held_direction):
+            transition_action = _market_regime_usa_transition_action(
+                held_direction, direction
+            )
+            if transition_action in ("HOLD", "WAIT"):
+                # BULLISH→NEUTRAL and BEARISH→NEUTRAL both keep the current ETF.
+                # Only an opposite READY direction can start a sell/buy reversal.
                 market_state["candidate_direction"] = ""
                 market_state["candidate_count"] = 0
                 _market_regime_state_save()
                 return False
 
-            # A strong opposite regime switches sides. Weak same/opposite
-            # regimes and NEUTRAL first liquidate to cash without buying the other ETF.
-            target = (
-                direction
-                if direction in ("BULLISH", "BEARISH")
-                and direction != held_direction
-                and _market_regime_usa_strong_direction(result, direction)
-                else "CASH"
-            )
+            # The Decision Engine's BULLISH/BEARISH classification is the
+            # entry/flip threshold; no separate ±35 strong-trend gate is applied.
+            target = direction
             candidate = str(market_state.get("candidate_direction") or "")
             if candidate == target:
                 market_state["candidate_count"] = int(market_state.get("candidate_count") or 0) + 1
@@ -1211,13 +1201,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    # New USA positions are opened only in a strong regime. Weak BULLISH /
-    # BEARISH and NEUTRAL remain cash; SOXX's direction is still shown separately.
-    if mode == "USA" and not _market_regime_usa_strong_direction(result, direction):
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        _market_regime_state_save()
-        return False
+    # Any READY BULLISH/BEARISH Decision Engine direction may open the mapped ETF.
 
     last_trade_direction = str(market_state.get("last_trade_direction") or "").upper().strip()
     if last_trade_direction in ("BULLISH", "BEARISH") and direction == last_trade_direction:
