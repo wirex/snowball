@@ -894,7 +894,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "source_frequency": "5m",
         }
         kis_payload = {
-            "components": {"AAA": dict(kis_snapshot)},
+            "components": {
+                "AAA": dict(kis_snapshot),
+                "BBB": {**kis_snapshot, "age_sec": 1200.0},
+            },
             "reference": {"SOXX": dict(kis_snapshot), "SOX": dict(kis_snapshot)},
             "macro": {"VIX": dict(kis_snapshot)},
             "errors": {},
@@ -933,6 +936,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertNotIn("^VIX", yahoo_keys)
         self.assertEqual(critical_macro.call_count, 1)
         self.assertEqual(result["source_health"]["kis_component_count"], 1)
+        self.assertEqual(result["source_health"]["kis_fallback_count"], 1)
+        self.assertIn("FALLBACK:BBB", result["kis_errors"])
         self.assertTrue(result["source_health"]["kis_soxx"])
         self.assertTrue(result["source_health"]["kis_sox"])
         self.assertTrue(result["source_health"]["kis_vix"])
