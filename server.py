@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.15
+# Version: 11.30.16
+# 11.30.16: Score USA with 80% SOXX constituents and 20% macro context; add US SOX/SOXX/NQ context to KOR and fix dynamic holdings classification.
 # 11.30.15: Split runtime loop, Telegram commands, market-regime runtime and held-position exit manager; retire SOXX ORB execution code.
 # 11.30.14: Clarify regime-only automated direction/order authority and update startup/exit monitor diagnostics.
 # 11.30.13: Add Samsung Electronics and SK hynix as mandatory 50% of the KOR market-regime score; evaluate both with completed 1m prices and volume.
@@ -586,7 +587,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.15"
+VERSION = "11.30.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
