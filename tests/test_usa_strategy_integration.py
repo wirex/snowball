@@ -8,13 +8,14 @@ class TestUSAStrategyIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
         self.assertIn('VERSION = "11.30.15"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
-        self.assertIn("def execute_decision(", self.server)
-        self.assertIn("def execute_order(", self.server)
+        self.assertIn("def execute_decision(", self.order_source)
+        self.assertIn("def execute_order(", self.order_source)
         self.assertNotIn("SOXL_LOOP_ENABLED", self.server)
         self.assertNotIn("soxl_loop_trading_thread", self.server)
         self.assertNotIn("is_soxl_loop", self.server)
