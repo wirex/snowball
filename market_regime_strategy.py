@@ -871,7 +871,14 @@ def score_usa_market_regime(snapshot, params=None):
         + macro_score * (100.0 - constituent_weight)
     )
 
-    component_ready = component_mean_score is not None and total_component_weight > 0
+    min_component_count = max(
+        1, int(_number(params.get("min_component_count"), 1) or 1)
+    )
+    component_ready = (
+        component_mean_score is not None
+        and total_component_weight > 0
+        and len(available_component_tickers) >= min_component_count
+    )
     macro_ready = (
         macro_coverage >= min_macro_weight_coverage
         and required_macro
@@ -882,8 +889,9 @@ def score_usa_market_regime(snapshot, params=None):
         direction = "WAIT"
         status = "DATA_WAIT"
         reason = (
-            f"SOXX 구성종목 EMA 점수 수집 0/{len(weights)}개 — 평균 보정 기준 데이터 없음. "
-            "구성종목 시세·완료봉·EMA 계산을 확인해야 함"
+            f"SOXX 구성종목 EMA 점수 실제 수집 {len(available_component_tickers)}/{len(weights)}개 "
+            f"(최소 {min_component_count}개) — 평균 보정 표본 부족. "
+            "누락 종목 시세·완료봉·EMA 계산을 확인해야 함"
         )
     elif not macro_ready:
         direction = "WAIT"
@@ -968,6 +976,7 @@ def score_usa_market_regime(snapshot, params=None):
             "component": {
                 "available_count": len(available_component_tickers),
                 "expected_count": len(weights),
+                "min_required_count": min_component_count,
                 "coverage_pct": round(component_coverage * 100.0, 1),
                 "imputed_count": len(imputed_component_tickers) if component_mean_score is not None else 0,
                 "imputed_tickers": imputed_component_tickers if component_mean_score is not None else [],
