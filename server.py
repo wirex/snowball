@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.23
+# Version: 11.30.24
+# 11.30.24: Restore verified migration of legacy KOR/USA holdings into the Decision Engine exit ledger.
 # 11.30.23: Restore independent /b manual-position and /rg USA range guards; prevent duplicate SELLs during pending range exits.
 # 11.30.17: Decision Engine trend-only strategy; retire BOS/Stochastic/VWAP strategy routes and non-trade alerts.
 # 11.30.16: Score USA with 80% SOXX constituents and 20% macro context; add US SOX/SOXX/NQ context to KOR and fix dynamic holdings classification.
@@ -589,7 +590,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.23"
+VERSION = "11.30.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -17029,6 +17030,221 @@ def kor_session_vwap_thread():
 
 DECISION_EXIT_POLL_LOCK = threading.RLock()
 DECISION_EXIT_LAST_POLL = {"KOR": "", "USA": ""}
+
+
+def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
+    """Adopt only a previously strategy-tracked position after live KIS verification.
+
+    KOR positions may remain in the retired VWAP state file and USA positions may
+    remain in the retired SOXX ORB state file. This migration never adopts an
+    untracked/manual account holding and never replaces a pending Decision Engine
+    order. The source state is intentionally left intact for audit/recovery.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA") or not isinstance(state, dict):
+        return False
+    if bool(state.get("state_load_error")):
+        return False
+
+    positions = state.setdefault("positions", {"KOR": None, "USA": None})
+    pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
+    if isinstance(positions.get(mode), dict) or isinstance(pending_orders.get(mode), dict):
+        return False
+
+    # Never adopt a /b-managed position: it has its own independent stop/profit guard.
+    manual_state = _manual_position_get_state() or {}
+    manual_tickers = {
+        str(item).upper().strip()
+        for item in ((manual_state.get("positions") or {}).keys())
+    }
+    protected_tickers = {
+        str(item).upper().strip()
+        for item in (MANUAL_PROTECTED_TICKERS or [])
+    }
+
+    legacy_position = None
+    legacy_source = ""
+    if mode == "KOR":
+        legacy_state = _kor_vwap_state_load()
+        if bool(legacy_state.get("state_load_error")):
+            log_event_keepalive(
+                "DAILY_SINGLE_TRADE_KOR_LEGACY_STATE_WAIT",
+                "⏳ [DECISION ENGINE] KOR 기존 포지션 상태 파일을 읽지 못해 마이그레이션 보류",
+                interval_sec=300,
+            )
+            return False
+        # A legacy order must be reconciled by its own order/holdings flow first.
+        if isinstance(legacy_state.get("pending_entry"), dict) or isinstance(legacy_state.get("pending_exit"), dict):
+            log_event_keepalive(
+                "DAILY_SINGLE_TRADE_KOR_LEGACY_ORDER_WAIT",
+                "⏳ [DECISION ENGINE] KOR 기존 VWAP 주문 체결 확인 중 — 중복 청산 방지",
+                interval_sec=120,
+            )
+            return False
+        legacy_position = legacy_state.get("position")
+        legacy_source = "KOR_VWAP"
+        allowed_tickers = (KOR_LEV, KOR_INV)
+    else:
+        legacy_state = _usa_soxx_orb_load_state()
+        if isinstance(legacy_state.get("pending_order"), dict):
+            reconcile = _usa_soxx_orb_reconcile_pending(legacy_state)
+            if reconcile == "WAIT":
+                log_event_keepalive(
+                    "DAILY_SINGLE_TRADE_USA_LEGACY_ORDER_WAIT",
+                    "⏳ [DECISION ENGINE] USA 기존 SOXX ORB 주문 체결 확인 중 — 중복 청산 방지",
+                    interval_sec=120,
+                )
+                return False
+        legacy_position = legacy_state.get("active_trade")
+        legacy_source = "USA_SOXX_ORB"
+        allowed_tickers = (USA_LEV, USA_INV)
+
+    if not isinstance(legacy_position, dict):
+        return False
+
+    ticker = str(legacy_position.get("ticker") or "").upper().strip()
+    if ticker not in allowed_tickers:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_LEGACY_TICKER_BLOCK_{mode}",
+            f"🛡️ [DECISION ENGINE] {mode} 기존 포지션 종목({ticker or 'UNKNOWN'}) 확인 불가 — 자동 인수 금지",
+            interval_sec=300,
+        )
+        return False
+    if ticker in manual_tickers or ticker in protected_tickers:
+        return False
+
+    # Adoption is permitted only when a fresh broker balance confirms real shares.
+    holdings = _decision_engine_market_holdings(mode)
+    if holdings is None:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_LEGACY_BALANCE_WAIT_{mode}",
+            f"⏳ [DECISION ENGINE] {mode} 기존 포지션의 KIS 잔고 확인 실패 — 마이그레이션 보류",
+            interval_sec=60,
+        )
+        return False
+    actual_qty = _decision_engine_holding_qty(mode, holdings, ticker)
+    if actual_qty <= 0:
+        return False
+
+    info = holdings.get(ticker) if isinstance(holdings.get(ticker), dict) else {}
+    entry_price = _safe_float(
+        info.get("avg_price")
+        or info.get("pchs_avg_pric")
+        or info.get("avg_buy_price"),
+        0.0,
+    )
+    if entry_price <= 0:
+        entry_price = _safe_float(
+            legacy_position.get("entry_price")
+            or legacy_position.get("avg_price")
+            or legacy_position.get("average_price"),
+            0.0,
+        )
+    if entry_price <= 0:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_LEGACY_AVG_WAIT_{mode}_{ticker}",
+            f"⏳ [DECISION ENGINE] {ticker} 실제 평균매입단가 미확인 — 포지션 인수 보류",
+            interval_sec=120,
+        )
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    entry_at = str(
+        legacy_position.get("entry_time")
+        or legacy_position.get("entry_at")
+        or legacy_position.get("opened_at")
+        or ""
+    ).strip()
+    current_session_date = (
+        now_kst.strftime("%Y%m%d") if mode == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    )
+
+    # Preserve the original session date when available so overnight safety exits
+    # are not accidentally reset by the migration.
+    session_date = ""
+    for candidate in (
+        legacy_position.get("session_date"),
+        legacy_position.get("entry_session_date"),
+        legacy_position.get("trade_date"),
+    ):
+        digits = re.sub(r"\D", "", str(candidate or ""))
+        if len(digits) >= 8:
+            session_date = digits[:8]
+            break
+    if not session_date and entry_at:
+        try:
+            parsed_entry = datetime.fromisoformat(entry_at.replace("Z", "+00:00"))
+            if parsed_entry.tzinfo is None:
+                parsed_entry = parsed_entry.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+            if mode == "USA":
+                parsed_entry = parsed_entry.astimezone(ZoneInfo("America/New_York"))
+            session_date = parsed_entry.strftime("%Y%m%d")
+        except (TypeError, ValueError, OverflowError):
+            session_date = ""
+    if not session_date:
+        session_date = current_session_date
+    if not entry_at:
+        entry_at = now_kst.isoformat(timespec="seconds")
+
+    direction = "BULLISH" if ticker in (KOR_LEV, USA_LEV) else "BEARISH"
+    position = {
+        "mode": mode,
+        "ticker": ticker,
+        "direction": direction,
+        "qty": int(actual_qty),
+        "entry_price": float(entry_price),
+        "signal_key": str(
+            legacy_position.get("signal_key")
+            or legacy_position.get("bar_key")
+            or legacy_position.get("last_signal_key")
+            or f"LEGACY:{legacy_source}:{ticker}:{session_date}"
+        ),
+        "entry_at": entry_at,
+        "session_date": session_date,
+        "allocation_pct": min(
+            100.0,
+            max(0.0, _safe_float(legacy_position.get("allocation_pct"), 100.0)),
+        ),
+        "paper": False,
+        "exit_requested": bool(
+            legacy_position.get("exit_requested")
+            or legacy_position.get("exit_triggered")
+        ),
+        "exit_reason": str(
+            legacy_position.get("exit_reason")
+            or ("LEGACY_EXIT_REQUESTED" if legacy_position.get("exit_requested") or legacy_position.get("exit_triggered") else "")
+        ),
+        "exit_source": "LEGACY_MIGRATION",
+        "legacy_source": legacy_source,
+        "last_order_attempt_ts": 0.0,
+    }
+
+    # Re-check the ledger immediately before writing; this function may be called
+    # every two seconds while the exit monitor is running.
+    if isinstance((state.get("positions") or {}).get(mode), dict):
+        return False
+    if isinstance((state.get("pending_orders") or {}).get(mode), dict):
+        return False
+    state["positions"][mode] = position
+    if not _decision_engine_trade_state_save():
+        state["positions"][mode] = None
+        return False
+
+    log_event_keepalive(
+        f"DAILY_SINGLE_TRADE_LEGACY_ADOPTED_{mode}_{ticker}",
+        f"✅ [DECISION ENGINE] 기존 {legacy_source} 포지션 인수 완료 | "
+        f"{ticker} {actual_qty:,}주 | 평단={entry_price:,.4f} | "
+        f"진입일={session_date} | KIS 잔고 검증 완료",
+        interval_sec=86400,
+    )
+    send_telegram_message(
+        f"🔄 [DECISION ENGINE] 기존 포지션 안전 인수 [{mode}] {ticker}\n"
+        f"• 실제 보유: {actual_qty:,}주 | 평균단가: {entry_price:,.4f}\n"
+        f"• 원본: {legacy_source} | 진입일: {session_date}\n"
+        "• 이후 추세반전 및 장마감 청산은 Decision Engine이 관리합니다."
+    )
+    return True
 
 
 def _decision_engine_poll_positions(mode, now_kst):
