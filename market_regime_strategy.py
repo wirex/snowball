@@ -1135,7 +1135,11 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         if confirmed else
         "VIX 급등 경계: " + ", ".join(warning_reasons)
         if warning and term_data_available else
-        "VIX3M 기간구조 자료가 없거나 노후 — VIX NORMAL 판정 보류"
+        "VIX3M 기간구조 자료가 없거나 노후 — "
+        + (
+            "VIX 단독 경계 감지: " + ", ".join(warning_reasons)
+            if warning else "VIX NORMAL 판정 보류"
+        )
         if not term_data_available else
         "VIX 급등 조건 미충족"
     )
