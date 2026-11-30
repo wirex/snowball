@@ -767,8 +767,39 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     direction = str(result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
 
+    # VIX panic is a separate emergency Risk-Off path. It bypasses the
+    # ordinary two-sample reversal confirmation, but it never bypasses
+    # SELL -> fill/reconcile -> confirmed-flat -> opposite ETF BUY.
+    result_details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    vix_risk = result_details.get("vix_risk") if isinstance(result_details.get("vix_risk"), dict) else {}
+    vix_emergency = bool(
+        mode == "USA"
+        and status == "READY"
+        and vix_risk.get("risk_off")
+        and direction == "BEARISH"
+    )
+    pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
+    if vix_emergency and isinstance(position, dict):
+        market_state["pending_flip_direction"] = "BEARISH"
+        market_state["pending_flip_reason"] = (
+            "VIX SPIKE + VIX/VIX3M 기간구조 역전 — " + str(vix_risk.get("reason") or "긴급 Risk-Off")
+        )
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        _market_regime_state_save()
+        ticker = str(position.get("ticker") or "").upper().strip()
+        _decision_engine_process_exit(
+            mode,
+            ticker,
+            "VIX_SPIKE_RISK_OFF_TO_BEARISH",
+            now_kst,
+        )
+        _market_regime_state_save()
+        return False
+
     # Once a reversal is confirmed, finish the sell/verify/buy sequence even
-    # if a later sample becomes temporarily unavailable.
+    # if a later sample becomes temporarily unavailable. VIX emergency exits
+    # have already set the same pending-flip state above.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
