@@ -146,7 +146,10 @@ class EMACountertrendRiskExitTests(unittest.TestCase):
         self.assertFalse(next_session["triggered_now"])
 
     def test_server_keeps_5m_direction_and_uses_exit_only_order_path(self):
-        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        server = (
+            (ROOT / "server.py").read_text(encoding="utf-8")
+            + (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        )
         self.assertIn('VERSION = "11.27.21"', server)
         self.assertIn("update_ema_countertrend_risk_exit(", server)
         self.assertIn('"EMA_1M_COUNTERTREND_EXIT_TRIGGERED"', server)
