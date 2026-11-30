@@ -33,6 +33,15 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(set(installed), {"handle_telegram_command"})
         self.assertEqual(installed["handle_telegram_command"].__name__, "handle_telegram_command")
 
+    def test_server_retires_legacy_multi_strategy_data_loop(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertNotIn("from runtime_loop import", source)
+        self.assertNotIn('t_data = threading.Thread(target=data_thread', source)
+        self.assertNotIn("t_data.start()", source)
+        self.assertIn("t_kor_decision.start()", source)
+        self.assertIn("t_usa_regime.start()", source)
+        self.assertIn("t_decision_exit.start()", source)
+
     def test_market_regime_runtime_installs_both_market_workers(self):
         installed = install_market_regime_runtime({})
         self.assertIn("_market_regime_kor_tick", installed)
