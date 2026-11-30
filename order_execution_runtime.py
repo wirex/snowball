@@ -1488,6 +1488,25 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     side = str(side).upper().strip()
     if mode is None:
         mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
+    if _range_guard_blocks_non_guard_sell(side, ticker, is_range_guard):
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": ticker,
+            "side": side,
+            "requested_qty": float(qty or 0),
+            "filled_qty": 0.0,
+            "avg_fill_price": 0.0,
+            "order_no": "",
+            "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "RANGE_GUARD_PENDING: existing range-guard SELL must be reconciled first",
+        }
+        log_event_keepalive(
+            f"RANGE_GUARD_DUPLICATE_SELL_BLOCK_{ticker}",
+            f"🛡️ [USA RANGE GUARD] {ticker} 매도 중복 방지 — 기존 범위 청산 주문 확인 대기",
+            interval_sec=30,
+        )
+        return False
+
 
     mode = str(mode or "").upper().strip()
 
