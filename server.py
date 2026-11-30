@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.37
-# 11.30.37: Apply SOXX-led 50/30/20 scoring and VIX spike/term-structure risk-off exit rules with confirmed-flat SOXS re-entry.
+# Version: 11.30.38
+# 11.30.38: Add VIX warning hold on new SOXL entries; preserve immediate confirmed-spike exits and confirmed-flat SOXS re-entry.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
 # 11.30.28: Preserve 7-day KOR flow/FX samples across calendar resets so 24h off-session scoring has completed data.
 # 11.30.27: Explicitly flag verified auto/manual trade fills for Telegram and throttle detailed Decision Engine sheet status rows.
@@ -596,7 +596,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.37"
+VERSION = "11.30.38"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
