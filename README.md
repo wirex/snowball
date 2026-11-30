@@ -2,7 +2,7 @@
 
 ## Current production architecture — 11.30.44
 
-SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed one-minute source samples and scores **trend structure**, not a simple rise/fall in the latest price.
+SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
 - **Engine schedule (KST):** KOR Decision Engine runs from 08:00 to 16:00. USA Decision Engine runs from 16:00 to 08:00 the following day. The windows are exclusive, with no overlap or gap; only the assigned market scorer is active at a time.
 - **KIS market data:** USA requests native 5-minute KIS OHLC candles for SOXX and the SOXX constituent basket (up to 120 bars per security). It also attempts KIS index-minute data for SOX and VIX; an index is accepted only when it yields at least 49 contiguous completed 5-minute bars. Missing or insufficient KIS coverage falls back per-symbol to Yahoo and is disclosed in the Decision Engine diagnostics.
