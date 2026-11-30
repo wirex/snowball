@@ -1,6 +1,8 @@
-"""Regression checks for USA strong-regime entries and matching account adoption."""
+"""Regression checks for USA direction transitions and matching account adoption."""
 from pathlib import Path
 import unittest
+
+from market_regime_runtime import _market_regime_usa_transition_action
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -10,13 +12,27 @@ DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
 class USADirectionalAccountAdoptionTests(unittest.TestCase):
     def test_version_is_current(self):
-        self.assertIn('VERSION = "11.30.41"', SERVER)
-        self.assertIn('# Version: 11.30.41', SERVER.splitlines()[:10])
-        self.assertIn('VERSION = "11.30.41"', DECISION)
+        self.assertIn('VERSION = "12.01.09"', DECISION)
+        self.assertIn('# Version: 12.01.09', SERVER.splitlines()[:10])
 
-    def test_usa_strong_direction_thresholds_are_symmetric(self):
-        self.assertIn('"strong_bullish_threshold": 35.0', DECISION)
-        self.assertIn('"strong_bearish_threshold": -35.0', DECISION)
+    def test_usa_transition_actions_match_neutral_wait_and_directional_flip(self):
+        cases = (
+            ("", "NEUTRAL", "WAIT"),
+            ("", "BULLISH", "OPEN"),
+            ("", "BEARISH", "OPEN"),
+            ("BULLISH", "BULLISH", "HOLD"),
+            ("BULLISH", "NEUTRAL", "WAIT"),
+            ("BULLISH", "BEARISH", "FLIP"),
+            ("BEARISH", "BEARISH", "HOLD"),
+            ("BEARISH", "NEUTRAL", "WAIT"),
+            ("BEARISH", "BULLISH", "FLIP"),
+        )
+        for held, current, expected in cases:
+            with self.subTest(held=held, current=current):
+                self.assertEqual(
+                    _market_regime_usa_transition_action(held, current),
+                    expected,
+                )
 
     def test_account_adoption_uses_only_same_direction_etf_and_real_average_cost(self):
         start = SERVER.index("def _daily_single_trade_adopt_matching_account_holding(")
@@ -44,12 +60,15 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn('opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV', helper)
         self.assertIn('자동 인수·청산하지 않고 무시합니다', helper)
 
-    def test_usa_weak_and_neutral_regimes_cash_out_and_strong_regimes_hold(self):
-        self.assertIn('if direction == held_direction and _market_regime_usa_strong_direction(result, held_direction):', REGIME)
-        self.assertIn('else "CASH"', REGIME)
-        self.assertIn('pending_flip == "CASH"', REGIME)
-        self.assertIn('USA_WEAK_REGIME_TO_CASH', REGIME)
-        self.assertIn('New USA positions are opened only in a strong regime', REGIME)
+    def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
+        self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
+        self.assertIn('if transition_action in ("HOLD", "WAIT"):', REGIME)
+        self.assertIn('target = direction', REGIME)
+        self.assertIn('if direction == "NEUTRAL":', REGIME)
+        self.assertIn('if direction != pending_flip:', REGIME)
+        self.assertNotIn('_market_regime_usa_strong_direction', REGIME)
+        self.assertNotIn('USA_WEAK_REGIME_TO_CASH', REGIME)
+        self.assertNotIn('else "CASH"', REGIME)
 
     def test_same_direction_holdings_are_adopted_before_new_position_logic(self):
         self.assertIn('_daily_single_trade_adopt_matching_account_holding(', REGIME)
