@@ -29,6 +29,7 @@ SOXX_CONSTITUENTS = {
 }
 _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
 _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
+_SOXX_HOLDINGS_CACHE_FETCH_DAY = ""
 
 # Macro weight allocations sum to 35 points; semiconductor constituents carry 65.
 USA_MACRO_WEIGHTS = {
@@ -165,11 +166,11 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9)):
 
 def fetch_soxx_constituents(timeout=(4, 12)):
     """Refresh issuer holdings once per NY day; fall back to the last verified weights."""
-    global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE
+    global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE, _SOXX_HOLDINGS_CACHE_FETCH_DAY
     ny_date = datetime.now(timezone.utc).astimezone(
         __import__("zoneinfo").ZoneInfo("America/New_York")
     ).date().isoformat()
-    if _SOXX_HOLDINGS_CACHE and _SOXX_HOLDINGS_CACHE_DATE == ny_date:
+    if _SOXX_HOLDINGS_CACHE and _SOXX_HOLDINGS_CACHE_FETCH_DAY == ny_date:
         return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
     try:
         response = requests.get(
@@ -198,12 +199,14 @@ def fetch_soxx_constituents(timeout=(4, 12)):
         as_of = date_line.split(",", 1)[1].strip().strip('"') if date_line else ny_date
         _SOXX_HOLDINGS_CACHE = refreshed
         _SOXX_HOLDINGS_CACHE_DATE = as_of
+        _SOXX_HOLDINGS_CACHE_FETCH_DAY = ny_date
     except Exception:
         # Keep a known-good, date-labelled snapshot rather than replacing it with
         # an empty/partial universe. Coverage checks still decide DATA_WAIT.
         if not _SOXX_HOLDINGS_CACHE:
             _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
             _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
+        _SOXX_HOLDINGS_CACHE_FETCH_DAY = ny_date
     return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
 
 
