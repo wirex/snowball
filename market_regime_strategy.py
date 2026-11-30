@@ -1079,10 +1079,15 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         us_market_weighted_total += weight * value
         available_us_market_weight += weight
         us_market_rows[key] = {
+            "last_value": _number(snap.get("last")),
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
             "age_sec": _number(snap.get("age_sec")),
             "weight": weight,
+            "source": str(snap.get("source") or "Yahoo Finance"),
+            "source_frequency": str(snap.get("source_frequency") or "1m"),
+            "data_date": str(snap.get("data_date") or ""),
+            "fallback_reason": str(snap.get("fallback_reason") or ""),
         }
 
     has_us_semiconductor_source = any(
@@ -1248,6 +1253,10 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         },
         "us_market_coverage_points": round(available_us_market_weight, 1),
         "us_market_scores": us_market_scores,
+        "us_market_rows": us_market_rows,
+        "us_market_errors": (
+            us_market.get("errors") if isinstance(us_market.get("errors"), dict) else {}
+        ),
         "details": {
             "flow_context_score": round(flow_context_score, 2),
             "fx_trend_score": round(fx_trend_score, 2) if fx_trend_score is not None else None,
@@ -1268,6 +1277,10 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "hynix_15m_change_pct": hynix_15m,
             "hynix_volume_ratio_20": hynix_vol,
             "us_market_scores": us_market_scores,
+            "us_market_rows": us_market_rows,
+            "us_market_errors": (
+                us_market.get("errors") if isinstance(us_market.get("errors"), dict) else {}
+            ),
             "us_market_coverage_points": round(available_us_market_weight, 1),
         },
     }
