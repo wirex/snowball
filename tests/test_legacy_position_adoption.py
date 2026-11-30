@@ -8,8 +8,8 @@ SOURCE = (ROOT / "server.py").read_text(encoding="utf-8")
 
 class LegacyPositionAdoptionTests(unittest.TestCase):
     def test_version_is_current(self):
-        self.assertIn('VERSION = "11.30.39"', SOURCE)
-        self.assertIn("# Version: 11.30.39", SOURCE.splitlines()[:10])
+        self.assertIn('VERSION = "11.30.40"', SOURCE)
+        self.assertIn("# Version: 11.30.40", SOURCE.splitlines()[:10])
 
     def test_monitor_calls_the_migration_before_reading_managed_position(self):
         poll = SOURCE[SOURCE.index("def _decision_engine_poll_positions("):]
