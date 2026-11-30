@@ -246,7 +246,7 @@ def normalize_telegram_category_title(message: Any) -> str:
     Canonical headings:
       [USA] [TRADE] [당일매매] ...
       [USA] [INVEST] [장기 분할매수 감시] ...
-      [USA] [MONITOR] [단기 수급 감시|추세·급변동 경고|계좌·보유종목 보호|시장 브리핑] ...
+      [USA] [MONITOR] [단기 수급 감시|추세·급반전 경고|계좌·보유종목 보호|시장 브리핑] ...
 
     Existing alert labels and message bodies are preserved. This runs at the final
     Telegram presentation layer, after routing/logging, so legacy predicates and
@@ -271,14 +271,16 @@ def normalize_telegram_category_title(message: Any) -> str:
     context = "\n".join(plain_lines).upper()
 
     # Do not add a second taxonomy prefix if this formatter is called again.
+    # Migrate the former category label in already-normalized messages as well.
+    existing_taxonomy = "\n".join(plain_lines[:3])
     if re.search(
         r"\[(?:TRADE|INVEST|MONITOR)\]\s*\["
-        r"(?:당일매매|장기 분할매수 감시|단기 수급 감시|추세·급변동 경고|"
-        r"계좌·보유종목 보호|시장 브리핑)\]",
-        "\n".join(plain_lines[:3]),
+        r"(?:당일매매|장기 분할매수 감시|단기 수급 감시|추세·급반전 경고|"
+        r"추세·급변동 경고|계좌·보유종목 보호|시장 브리핑)\]",
+        existing_taxonomy,
         flags=re.IGNORECASE,
     ):
-        return text
+        return re.sub(r"\[추세·급변동 경고\]", "[추세·급반전 경고]", text)
 
     category = None
 
@@ -335,10 +337,12 @@ def normalize_telegram_category_title(message: Any) -> str:
         "WHIPSAW",
         "EMA CROSS",
         "추세 전환",
+        "급반전",
+        "급반등",
         "급변동",
         "반전 관찰",
     )):
-        category = ("MONITOR", "추세·급변동 경고")
+        category = ("MONITOR", "추세·급반전 경고")
 
     elif any(token in context for token in (
         "[매매]",
