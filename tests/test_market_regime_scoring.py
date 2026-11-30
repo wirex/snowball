@@ -850,6 +850,41 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertFalse(risk["risk_off"])
         self.assertIn("VIX NORMAL 판정 보류", risk["reason"])
 
+    def test_fresh_kis_five_minute_bars_use_completed_bar_age_not_one_minute_limit(self):
+        snap = self.snapshot(age=240.0)
+        kis_component = {
+            **snap,
+            "age_sec": 240.0,
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+        }
+        kis_soxx = dict(kis_component)
+        fresh_macro = {
+            "US10Y": self.snapshot(),
+            "VIX": self.snapshot(),
+            "DXY": self.snapshot(),
+            "WTI": self.snapshot(),
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": kis_component},
+            "reference": {"SOXX": kis_soxx},
+            "macro": fresh_macro,
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "min_component_count": 1,
+            "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["component_coverage_pct"], 100.0)
+        self.assertTrue(result["soxx_data"]["ready"])
+
     def test_kis_snapshot_fetcher_is_preferred_and_yahoo_fills_only_missing_symbols(self):
         kis_snapshot = {
             "trend": {"ready": True, "trend_score": 55.0, "trend_direction": "BULLISH"},
