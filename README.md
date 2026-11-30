@@ -1,6 +1,6 @@
 # SnowBall
 
-## Current production architecture — 12.01.09
+## Current production architecture — 12.01.10
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
@@ -377,7 +377,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXX live constituents: **80 points**. Each constituent is evaluated from completed one-minute data using its daily move and latest 15-minute move (5-minute fallback), then aggregated by current issuer holding weight and market breadth.
 - Macro risk context: **20 points** — IEF Treasury ETF trend as the US10Y proxy 10, VIXY short-term volatility-futures ETF trend as the VIX proxy 5, DXY 3, WTI 2.
 - Nasdaq futures (NQ) remains fetched and shown as a reference, but is not added again to the score because the constituent basket already reflects much of the broad technology-market move.
-- Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX. Missing macro inputs remain neutral; the remaining sources do not inherit their points.
+- USA live direction requires at least 24 of 30 constituents and 90% of official issuer weight, plus at least 16 of 20 macro-weight points with both US10Y (KIS IEF) and VIX (KIS VIXY) scoring-ready. A passing result with missing optional DXY/WTI or missing constituents is explicitly marked PARTIAL; stale/incomplete observations are excluded from real scoring and may be replaced only by the available weighted mean for reference, without increasing coverage. The status report shows completeness and source ages separately.
 - Dynamic holding tickers are classified using the freshly fetched holdings dictionary, not the fallback hard-coded holdings list.
 
 ### KOR
