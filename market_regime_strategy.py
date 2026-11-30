@@ -1178,9 +1178,15 @@ def _fetch_intraday_snapshot_with_fallbacks(
                 trend_analyzer=trend_analyzer or analyze_usa_trend,
             ),
         ))
+    # Alpaca and Twelve Data stock endpoints must not be called for index,
+    # futures, or FX symbols (e.g. ^SOX, NQ=F, CL=F, DX-Y.NYB).
+    stock_or_etf_symbol = bool(symbol) and all(
+        character.isalnum() or character == "."
+        for character in str(symbol).upper().strip()
+    )
     alpaca_key = str(provider_keys.get("alpaca_api_key") or "").strip()
     alpaca_secret = str(provider_keys.get("alpaca_api_secret") or "").strip()
-    if alpaca_key and alpaca_secret:
+    if stock_or_etf_symbol and alpaca_key and alpaca_secret:
         attempts.append((
             "Alpaca",
             lambda: _fetch_alpaca_intraday_snapshot(
@@ -1192,7 +1198,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
             ),
         ))
     twelve_key = str(provider_keys.get("twelve_data_api_key") or "").strip()
-    if twelve_key:
+    if stock_or_etf_symbol and twelve_key:
         attempts.append((
             "Twelve Data",
             lambda: _fetch_twelvedata_intraday_snapshot(
