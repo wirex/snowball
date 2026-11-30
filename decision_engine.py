@@ -12,7 +12,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "11.30.42"
+VERSION = "11.30.43"
 
 # Separate profiles: changing one market cannot silently modify the other.
 KOR_PARAMETERS: dict[str, Any] = {
@@ -58,6 +58,8 @@ USA_PARAMETERS: dict[str, Any] = {
     },
     "min_macro_weight_coverage": 15.0,
     "max_data_age_sec": 180.0,
+    "off_session_intraday_max_age_sec": 900.0,
+    "off_session_daily_max_age_sec": 604800.0,
     "required_macro_keys": ("US10Y", "VIX"),
 }
 
