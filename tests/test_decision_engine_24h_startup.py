@@ -7,7 +7,8 @@ SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
-EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
+TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
+SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 
 class DecisionEngine24HourAndStartupTests(unittest.TestCase):
@@ -43,9 +44,11 @@ class DecisionEngine24HourAndStartupTests(unittest.TestCase):
         worker = REGIME[start:end]
         self.assertIn("while True:", worker)
         self.assertIn("_market_regime_usa_tick(", worker)
-        self.assertIn("allow_fetch=market_data_session", worker)
-        self.assertIn('("DAY", "PREMARKET", "REGULAR", "AFTER")', worker)
+        self.assertIn("allow_fetch=True", worker)
+        self.assertIn('range_period = "1d" if market_data_session else "5d"', REGIME)
         self.assertNotIn("if session in (", worker)
+        self.assertIn("off_session_max_data_age_sec", SCORES)
+        self.assertIn("604800.0", SCORES)
 
     def test_real_orders_remain_gated_to_regular_session_and_auto_on(self):
         self.assertIn("if local_clock < entry_start or local_clock >= close_start:", REGIME)
@@ -70,6 +73,43 @@ class DecisionEngine24HourAndStartupTests(unittest.TestCase):
         self.assertIn("_telegram_session_boundary", send)
         self.assertIn("_telegram_startup_notice", send)
         self.assertIn("not _telegram_startup_notice", send)
+
+
+    def test_status_output_is_score_first_and_contains_factor_breakdown(self):
+        self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
+        self.assertIn("항목별 평가 점수", REGIME)
+        self.assertIn("SOXX 구성종목별 EMA 추세점수", REGIME)
+        self.assertIn("거시 항목별 역방향 반영 점수", REGIME)
+        self.assertIn("국내 수급·환율", REGIME)
+        self.assertIn("component_scores_by_ticker", SCORES)
+
+    def test_telegram_direction_changes_are_confirmed_and_session_independent(self):
+        start = REGIME.index("def _market_regime_notify_direction_change(")
+        end = REGIME.index("def _market_regime_publish_status(", start)
+        notifier = REGIME[start:end]
+        self.assertIn("candidate_count >= MARKET_REGIME_REVERSAL_CONFIRM_MINUTES", notifier)
+        self.assertIn("send_telegram_message(message", notifier)
+        self.assertNotIn("is_regular_auto_trade_session", notifier)
+        self.assertIn("notifications[mode]", notifier)
+
+    def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
+        send_start = SERVER.index("def send_telegram_message(")
+        send_end = SERVER.index("def ", send_start + 10)
+        send_fn = SERVER[send_start:send_end]
+        self.assertIn("execution_fill=False", send_fn)
+        self.assertIn("bool(execution_fill)", send_fn)
+        self.assertIn('side_kor=("🟢▶️ [수동] 매수"', TRADES)
+        self.assertIn('else ("🟢▶️ 매수"', TRADES)
+        self.assertIn("send_telegram_message(fill_msg, execution_fill=True)", TRADES)
+        self.assertIn("• 매수 체결시각:", TRADES)
+        self.assertIn("• 매도 체결시각:", TRADES)
+
+    def test_detailed_sheet_status_is_throttled_without_delaying_direction_changes(self):
+        start = REGIME.index("def _market_regime_publish_status(")
+        end = REGIME.index("def _market_regime_try_buy(", start)
+        publish = REGIME[start:end]
+        self.assertIn("direction_changed = _market_regime_notify_direction_change", publish)
+        self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
 
 
 if __name__ == "__main__":
