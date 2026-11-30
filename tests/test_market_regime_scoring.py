@@ -222,6 +222,73 @@ class MarketRegimeScoringTests(unittest.TestCase):
         fallback = strategy._apply_sndk_substitution({"AMD": 9.1})
         self.assertEqual(fallback["SNDK"], 2.80)
 
+    def test_fred_daily_macro_is_reference_only_during_regular_session(self):
+        snap = self.snapshot()
+        daily_macro = {
+            "US10Y": {**snap, "trend_score": 35.0, "last": 4.2, "age_sec": 10_000,
+                      "source": "FRED/DGS10", "source_frequency": "1d"},
+            "VIX": {**snap, "trend_score": -42.0, "last": 19.8, "age_sec": 10_000,
+                    "source": "FRED/VIXCLS", "source_frequency": "1d"},
+        }
+        base = {
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": snap},
+            "macro": daily_macro,
+            "errors": {},
+        }
+        params = {
+            "constituent_weight": 80.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        }
+
+        regular_result = strategy.score_usa_market_regime(
+            {**base, "off_session": False}, params=params
+        )
+        self.assertEqual(regular_result["status"], "DATA_WAIT")
+        self.assertFalse(regular_result["required_macro_ready"])
+        self.assertIn("정규장 실시간 자료 필요", regular_result["reason"])
+
+        off_session_result = strategy.score_usa_market_regime(
+            {**base, "off_session": True}, params=params
+        )
+        self.assertEqual(off_session_result["status"], "READY")
+        self.assertTrue(off_session_result["required_macro_ready"])
+
+    def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
+        snap = self.snapshot()
+        macro = {
+            "US10Y": {
+                **snap, "trend_score": 20.0, "last": 4.2, "age_sec": 60.0,
+                "source": "StockData/API", "source_frequency": "1m",
+                "source_delay_minutes": 0,
+            },
+            "VIX": {
+                **snap, "trend_score": -40.0, "last": 21.7, "age_sec": 960.0,
+                "source": "StockData/API", "source_frequency": "1m",
+                "source_delay_minutes": 15,
+            },
+        }
+        result = strategy.score_usa_market_regime({
+            "off_session": False,
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": snap},
+            "macro": macro,
+            "errors": {},
+        }, params={
+            "constituent_weight": 80.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["required_macro_ready"])
+        self.assertEqual(result["macro"]["VIX"]["source"], "StockData/API")
+        self.assertEqual(result["macro"]["VIX"]["source_delay_minutes"], 15)
+
     def test_new_dynamic_soxx_holding_is_classified_as_a_constituent(self):
         snap = self.snapshot()
         with patch.object(
