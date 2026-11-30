@@ -150,7 +150,7 @@ class EMACountertrendRiskExitTests(unittest.TestCase):
             (ROOT / "server.py").read_text(encoding="utf-8")
             + (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
         )
-        self.assertIn('VERSION = "11.30.16"', server)
+        self.assertIn('VERSION = "11.30.17"', server)
         self.assertIn("update_ema_countertrend_risk_exit(", server)
         self.assertIn('"EMA_1M_COUNTERTREND_EXIT_TRIGGERED"', server)
         self.assertIn('exit_only=True,', server)
