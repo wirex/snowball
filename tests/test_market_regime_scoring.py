@@ -22,7 +22,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "age_sec": age,
         }
 
-    def test_usa_80_20_profile_uses_nq_as_reference_only(self):
+    def test_usa_50_30_20_profile_uses_nq_as_reference_only(self):
         snap = self.snapshot()
         macro = {
             "US10Y": {**snap, "last": 4.1, "previous_close": 4.0},
