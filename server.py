@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.32
-# 11.30.32: Add StockData/API intraday fallback for VIX/US10Y, FRED daily reference fallback, regular-session freshness guard, and source diagnostics.
+# Version: 11.30.33
+# 11.30.33: Add optional StockData/API intraday key via SETTING, require five live SOXX samples for averaging, and block regular-session decisions on FRED-only critical macro data.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
 # 11.30.28: Preserve 7-day KOR flow/FX samples across calendar resets so 24h off-session scoring has completed data.
 # 11.30.27: Explicitly flag verified auto/manual trade fills for Telegram and throttle detailed Decision Engine sheet status rows.
@@ -596,7 +596,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.32"
+VERSION = "11.30.33"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
