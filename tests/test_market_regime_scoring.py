@@ -48,8 +48,87 @@ class MarketRegimeScoringTests(unittest.TestCase):
         expected_macro = (
             10.0 * strategy._macro_score("US10Y", macro["US10Y"])
             + 5.0 * strategy._macro_score("VIX", macro["VIX"])
-        ) / 20.0 * 100.0
+        ) / 15.0 * 100.0
         self.assertAlmostEqual(result["macro_score"], expected_macro, places=2)
+        self.assertIn("DXY", result["macro_scores"])
+        self.assertIn("WTI", result["macro_scores"])
+        self.assertEqual(
+            set(result["data_diagnostics"]["macro"]["imputed_keys"]),
+            {"DXY", "WTI"},
+        )
+
+    def test_partial_component_coverage_is_filled_with_available_weighted_mean(self):
+        snap = self.snapshot()
+        macro = {
+            "US10Y": {**snap, "last": 4.1, "previous_close": 4.0},
+            "VIX": {**snap, "day_change_pct": -6.0, "change_15m_pct": -1.0},
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 40.0, "BBB": 30.0, "CCC": 30.0},
+            "components": {"AAA": snap},
+            "macro": macro,
+            "errors": {"BBB": "timeout", "CCC": "chart empty"},
+        }, params={
+            "constituent_weight": 80.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_component_coverage": 0.80,
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["component_coverage_pct"], 40.0)
+        component_diag = result["data_diagnostics"]["component"]
+        self.assertEqual(component_diag["imputed_count"], 2)
+        self.assertEqual(component_diag["imputed_tickers"], ["BBB", "CCC"])
+        self.assertAlmostEqual(component_diag["imputed_mean_score"], 65.0, places=2)
+        imputed_rows = {
+            row["ticker"]: row
+            for row in result["component_scores_by_ticker"]
+            if row["imputed"]
+        }
+        self.assertEqual(set(imputed_rows), {"BBB", "CCC"})
+        self.assertIn("가용 종목 가중평균", result["reason"])
+        self.assertEqual(
+            result["data_diagnostics"]["component"]["missing_details"][0]["fetch_error"],
+            "timeout",
+        )
+
+    def test_required_macro_absence_stays_wait_and_exposes_diagnostics(self):
+        snap = self.snapshot()
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": snap},
+            "macro": {"VIX": snap},
+            "errors": {"US10Y": "Yahoo HTTP 503"},
+        }, params={
+            "constituent_weight": 80.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertFalse(result["required_macro_ready"])
+        self.assertEqual(result["data_diagnostics"]["macro"]["required_missing"], ["US10Y"])
+        self.assertIn("US10Y", result["reason"])
+        self.assertIn("Yahoo HTTP 503", result["data_diagnostics"]["fetch_errors"]["US10Y"])
+
+    def test_sndk_substitution_replaces_skhy_and_keeps_official_sndk_weight(self):
+        replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.74})
+        self.assertNotIn("SKHY", replaced)
+        self.assertEqual(replaced["SNDK"], 2.74)
+
+        existing_sndk = strategy._apply_sndk_substitution({
+            "AMD": 9.1, "SKHY": 2.74, "SNDK": 3.10,
+        })
+        self.assertNotIn("SKHY", existing_sndk)
+        self.assertEqual(existing_sndk["SNDK"], 3.10)
+
+        fallback = strategy._apply_sndk_substitution({"AMD": 9.1})
+        self.assertEqual(fallback["SNDK"], 2.74)
 
     def test_new_dynamic_soxx_holding_is_classified_as_a_constituent(self):
         snap = self.snapshot()
