@@ -439,14 +439,18 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
-    _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
+    direction_changed = _market_regime_notify_direction_change(
+        mode, result, now_kst=now_kst
+    )
 
     last_logs = LIVE_CONFIG.get("_DECISION_ENGINE_STATUS_SHEET_TS")
     if not isinstance(last_logs, dict):
         last_logs = {"KOR": 0.0, "USA": 0.0}
     last_ts = _safe_float(last_logs.get(mode), 0.0)
-    evaluated = bool(result.get("evaluated", True))
-    if not evaluated and time.time() - last_ts < 300.0:
+    # Keep the detailed worksheet useful without appending an identical
+    # minute-by-minute off-session status. A confirmed direction change is
+    # written immediately; otherwise each market gets one status row/5 minutes.
+    if last_ts > 0 and time.time() - last_ts < 300.0 and not direction_changed:
         return False
 
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
