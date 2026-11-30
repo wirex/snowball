@@ -412,6 +412,8 @@ def _market_regime_kor_result(now_kst, market):
     current_flow = history[-1] if len(history) >= 1 else None
     previous_flow = history[-2] if len(history) >= 2 else None
     fx = _kor_vwap_fetch_usdkrw_state(force=False)
+    fx = dict(fx) if isinstance(fx, dict) else {}
+    fx.setdefault("points", list(state.get("fx_points") or []))
     bluechips = _market_regime_fetch_kor_bluechips(force=False)
     us_market = _market_regime_fetch_kor_us_context(force=False)
     bluechips = dict(bluechips) if isinstance(bluechips, dict) else {}
