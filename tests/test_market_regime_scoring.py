@@ -914,6 +914,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
 
         self.assertEqual(strategy.usa_market_cycle_key(now_ts), "2026-11-30")
+        after_market_ts = datetime(2026, 12, 1, 6, 10, tzinfo=kst).timestamp()
+        self.assertEqual(strategy.usa_market_cycle_key(after_market_ts), "2026-11-30")
         self.assertEqual(len(merged), len(full_history))
         trend = strategy.analyze_usa_trend(
             merged, input_interval_minutes=5
