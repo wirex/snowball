@@ -26,6 +26,8 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.functions = _tree_functions(cls.source)
         cls.runtime_source = (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
         cls.functions.update(_tree_functions(cls.runtime_source))
+        cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
+        cls.functions.update(_tree_functions(cls.order_source))
         cls.helper_functions = _tree_functions(cls.helper_source)
 
     def test_session_ema_is_fallback_until_a_bos_latch_exists(self):
