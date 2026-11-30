@@ -577,6 +577,43 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertTrue(result["vix_risk"]["risk_off"])
         self.assertLessEqual(result["score"], -35.0)
 
+    def test_vix_warning_blocks_new_soxl_but_does_not_force_soxs(self):
+        snap = self.snapshot()
+        vix = {
+            **snap, "last": 23.6, "day_change_pct": 16.0,
+            "trend_score": 65.0,
+            "daily_reference": {
+                "ready": True, "sma10": 20.0, "bollinger_upper20": 30.0,
+            },
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
+            "macro": {
+                "US10Y": snap,
+                "VIX": vix,
+                "VIX3M": {"last": 26.0, "age_sec": 20.0},
+                "DXY": snap,
+                "WTI": snap,
+            },
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "min_component_count": 1,
+            "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertTrue(result["vix_risk"]["warning"])
+        self.assertFalse(result["vix_risk"]["risk_off"])
+        self.assertFalse(result["vix_spike_override"])
+
     def test_usa_score_requires_direct_soxx_snapshot(self):
         snap = self.snapshot()
         result = strategy.score_usa_market_regime({
