@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.16
+# Version: 11.30.17
+# 11.30.17: Decision Engine trend-only strategy; retire BOS/Stochastic/VWAP strategy routes and non-trade alerts.
 # 11.30.16: Score USA with 80% SOXX constituents and 20% macro context; add US SOX/SOXX/NQ context to KOR and fix dynamic holdings classification.
 # 11.30.15: Split runtime loop, Telegram commands, market-regime runtime and held-position exit manager; retire SOXX ORB execution code.
 # 11.30.14: Clarify regime-only automated direction/order authority and update startup/exit monitor diagnostics.
@@ -587,7 +588,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.16"
+VERSION = "11.30.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2520,6 +2521,14 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     _manual_command_output = bool(manual_command) or bool(
         getattr(_TELEGRAM_THREAD_CONTEXT, "manual_command", False)
     )
+    _verified_trade_fill = bool(
+        re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", str(msg))
+        and ("체결시각" in str(msg) or "이번 체결" in str(msg) or "• 체결:" in str(msg))
+    )
+    # Automatic Telegram notifications mirror verified transaction rows in TRADING.
+    # Direct command replies remain available to the command sender.
+    if not _manual_command_output and not _verified_trade_fill:
+        return False
 
     # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
     # Manual command responses remain untouched; trade execution and data logic are unchanged.
@@ -2804,8 +2813,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
 
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
     telegram_msg = normalize_telegram_market_title(telegram_msg)
-    # 11.27.20: Add a consistent top-level purpose and six-category label after market normalization.
-    telegram_msg = normalize_telegram_category_title(telegram_msg)
+    # Purpose/category overlays removed; automatic trade output mirrors worksheet fill history.
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <b>/<i>/<code> tags remain intact; EMA5 < EMA10 comparisons
@@ -5224,6 +5232,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
     log_msg = str(trade_log_text or "")
     if not log_msg.strip():
+        return False
+    is_confirmed_fill_row = bool(
+        re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
+        and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
+    )
+    if not is_confirmed_fill_row:
         return False
 
     # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
@@ -18747,6 +18761,10 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 interval_sec=60,
             )
 
+    # 11.30.17: Stop here. KOR flow/futures/FX above is collected only for the Decision Engine.
+    # Legacy VWAP, BOS, and independent position-entry/exit logic are retired.
+    return True
+
     # An accepted-but-unverified entry is reconciled before considering another order.
     pending_active = isinstance(state.get("pending_entry"), dict)
     if pending_active:
@@ -19832,6 +19850,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
 
 
 def _fast_stochastic_poll_market(mode, now_kst):
+    """Decision-only position maintenance: pending-order reconciliation and EOD exits."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return
@@ -19839,24 +19858,6 @@ def _fast_stochastic_poll_market(mode, now_kst):
     state = _fast_stochastic_trade_state_load()
     if bool(state.get("state_load_error")):
         return
-
-    # Keep KOR pre-open futures/NXT context for the 10:30 decision, throttled to once/minute.
-    if mode == "KOR":
-        if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
-            return
-        local_clock = now_kst.time().replace(second=0, microsecond=0, tzinfo=None)
-        if dtime(8, 0) <= local_clock < dtime(9, 0):
-            poll_key = now_kst.strftime("%Y%m%d%H%M")
-            with FAST_STOCHASTIC_RUNTIME_LOCK:
-                if FAST_STOCHASTIC_LAST_POLL.get("KOR_PREOPEN") == poll_key:
-                    return
-                FAST_STOCHASTIC_LAST_POLL["KOR_PREOPEN"] = poll_key
-            collect_kor_nxt_premarket_snapshot(now_kst)
-            collect_kor_premarket_futures_snapshot(now_kst)
-            if now_kst.strftime("%H%M") == "0859":
-                _capture_kor_preopen_gap_snapshot(now_kst)
-            return
-
     if _fast_stochastic_reconcile_pending(mode, state) == "WAIT":
         return
     _daily_single_trade_adopt_legacy_position(mode, state, now_kst)
@@ -19872,91 +19873,41 @@ def _fast_stochastic_poll_market(mode, now_kst):
         else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
     )
     entry_date = str(position.get("session_date") or "")
-    overnight_exit_due = bool(entry_date and entry_date != current_date)
-    retry_due = bool(position.get("exit_requested", False))
+    reason = str(position.get("exit_reason") or "") if position.get("exit_requested") else ""
+    if entry_date and entry_date != current_date:
+        reason = "OVERNIGHT_SAFETY_EXIT"
 
     if mode == "KOR":
         local_now = now_kst
-        local_clock = local_now.time().replace(second=0, microsecond=0, tzinfo=None)
-        if not (dtime(9, 0) <= local_clock <= dtime(15, 30)):
-            return
-        market_open, _market_reason = is_trading_day(mode="KOR")
-        if not market_open:
-            return
-        due = (
-            (int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10)
-            or local_clock >= dtime(15, 15)
-            or overnight_exit_due
-            or retry_due
-        )
+        local_clock = local_now.time().replace(tzinfo=None)
+        if local_clock >= dtime(15, 15):
+            reason = "EOD_15_15"
     else:
         local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
         local_clock = local_now.timetz().replace(tzinfo=None)
-        if get_usa_session(now_kst) != "REGULAR":
-            return
-        market_open, _market_reason = is_trading_day(mode="USA")
-        if not market_open:
-            return
-        due = (
-            (int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10)
-            or local_clock >= dtime(15, 50)
-            or overnight_exit_due
-            or retry_due
-        )
+        if local_clock >= dtime(15, 50):
+            reason = "EOD_15_50"
 
-    if not due:
+    if not reason:
         return
+    market_open, _market_reason = is_trading_day(mode=mode)
+    if not market_open:
+        return
+
     poll_key = local_now.strftime("%Y%m%d%H%M")
-    poll_name = f"{mode}_BOS"
+    poll_name = f"{mode}_DECISION_EXIT"
     with FAST_STOCHASTIC_RUNTIME_LOCK:
         if FAST_STOCHASTIC_LAST_POLL.get(poll_name) == poll_key:
             return
         FAST_STOCHASTIC_LAST_POLL[poll_name] = poll_key
-
-    holdings = _fast_stochastic_market_holdings(mode)
-    if holdings is None:
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_EXIT_BALANCE_WAIT_{mode}",
-            f"⏳ [DAILY SINGLE TRADE] {mode} 계좌 잔고 확인 실패 — BOS/EOD 청산 판단 대기",
-            interval_sec=60,
-        )
-        return
-    actual_qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
-    if actual_qty <= 0:
-        state["positions"][mode] = None
-        state["pending_orders"][mode] = None
-        _fast_stochastic_trade_state_save()
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_EXTERNAL_FLAT_{mode}_{ticker}",
-            f"ℹ️ [DAILY SINGLE TRADE] {mode} {ticker} 잔고 0주 — 포지션 종료 확인",
-            interval_sec=120,
-        )
-        return
-    position["qty"] = actual_qty
-    state["positions"][mode] = position
-    _fast_stochastic_trade_state_save()
-
-    try:
-        _fast_stochastic_observe_ticker(
-            mode, ticker, now_kst, run_stochastic=False, run_bos=True
-        )
-    except Exception as exc:
-        log_event_keepalive(
-            f"DAILY_SINGLE_TRADE_BOS_ERROR_{mode}_{ticker}",
-            f"⚠️ [DAILY SINGLE TRADE] {mode} {ticker} 완료 3분봉 BOS 감시 오류 "
-            f"| {type(exc).__name__}: {exc}",
-            interval_sec=120,
-        )
+    _decision_engine_process_exit(mode, ticker, reason, now_kst)
 
 
-def fast_stochastic_monitor_thread():
-    """Manage held regime positions: exit-only 3m Bearish BOS and forced EOD liquidation."""
+def decision_engine_exit_monitor_thread():
+    """Maintain Decision Engine positions and end-of-day liquidation only."""
     log_to_file(
-        "📊 [MARKET REGIME] 보유 포지션 청산 감시 시작 "
-        "| 방향·진입은 독립 점수 엔진 전담 "
-        "| 완료 3분봉 Bearish BOS는 청산 전용 "
-        "| KOR 15:15 KST / USA 15:50 NY 전량청산 "
-        "| Stochastic/EMA/BOS 신규매수 및 반전판정 비활성"
+        "📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 "
+        "| KOR 15:15 KST / USA 15:50 NY 전량청산"
     )
     while True:
         try:
@@ -19966,8 +19917,8 @@ def fast_stochastic_monitor_thread():
                 _fast_stochastic_poll_market("USA", now_kst)
         except Exception as exc:
             log_event_keepalive(
-                "FAST_STOCH_BOS_THREAD_ERROR",
-                f"⚠️ [STOCH/BOS] 감시 스레드 오류 "
+                "DECISION_EXIT_THREAD_ERROR",
+                f"⚠️ [DECISION ENGINE] 청산 관리 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=300,
             )
@@ -23188,11 +23139,10 @@ if __name__ == "__main__":
 
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
-    t_kor_vwap = threading.Thread(target=kor_session_vwap_thread, name="KorVwapThread", daemon=True)
+    t_kor_vwap = threading.Thread(target=kor_session_vwap_thread, name="KorDecisionDataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
-    t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
-    t_fast_stoch = threading.Thread(target=fast_stochastic_monitor_thread, name="FastStochasticMonitor", daemon=True)
+    t_fast_stoch = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
@@ -23200,7 +23150,6 @@ if __name__ == "__main__":
     t_data.start()
     t_stop.start()
     t_tele.start()
-    t_soxl_dca.start()
     t_fast_stoch.start()
     t_usa_regime.start()
     t_manual_guard.start()
