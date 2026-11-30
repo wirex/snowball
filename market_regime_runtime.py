@@ -301,6 +301,16 @@ def _market_regime_status_message(mode, result, now_kst=None):
             f"  - 거시경제 종합: N/A ({macro_portfolio_weight:.0f}%)"
         )
         if soxx_data:
+            trend_detail = soxx_data.get("trend") if isinstance(soxx_data.get("trend"), dict) else {}
+            soxx_trend_direction = str(trend_detail.get("trend_direction") or "WAIT").upper()
+            soxx_trend_label = {
+                "BULLISH": "BULLISH 🟢",
+                "BEARISH": "BEARISH 🔴",
+                "WAIT": "WAIT 🟡",
+            }.get(soxx_trend_direction, soxx_trend_direction)
+            lines.append(
+                f"• SOXX 자체 추세 방향: {soxx_trend_label} | SnowBall 매매 판단: {direction_label}"
+            )
             last_soxx = _safe_float(soxx_data.get("last"), None)
             soxx_day = _safe_float(soxx_data.get("day_change_pct"), None)
             soxx_15m = _safe_float(soxx_data.get("change_15m_pct"), None)
@@ -816,8 +826,17 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             # Keep an already-held SOXS position; liquidate only the opposite
             # managed ETF, then reconcile flat before acquiring SOXS.
             if held_direction == "BEARISH":
+                # A renewed confirmed Risk-Off regime cancels a stale weak-regime
+                # cash-out request on the already-held SOXS position.
+                position["exit_requested"] = False
+                position["exit_reason"] = ""
+                position["exit_source"] = ""
+                fast_state["positions"]["USA"] = position
+                _decision_engine_trade_state_save()
                 market_state["pending_flip_direction"] = ""
                 market_state["pending_flip_reason"] = ""
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
                 _market_regime_state_save()
                 return False
             ticker = str(position.get("ticker") or "").upper().strip()
@@ -1382,7 +1401,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
-        "_market_regime_try_buy", "_market_regime_apply_direction",
+        "_market_regime_try_buy", "_market_regime_usa_strong_direction", "_market_regime_apply_direction",
         "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context",
         "_market_regime_kor_result",
         "_market_regime_kor_tick", "_market_regime_fetch_usa_snapshot",
