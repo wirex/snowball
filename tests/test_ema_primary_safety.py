@@ -24,6 +24,8 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         cls.source = SERVER.read_text(encoding="utf-8")
         cls.helper_source = HELPER.read_text(encoding="utf-8")
         cls.functions = _tree_functions(cls.source)
+        cls.runtime_source = (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        cls.functions.update(_tree_functions(cls.runtime_source))
         cls.helper_functions = _tree_functions(cls.helper_source)
 
     def test_session_ema_is_fallback_until_a_bos_latch_exists(self):
@@ -73,12 +75,13 @@ class TestEMA20PrimarySafety(unittest.TestCase):
         self.assertIn('quant_result["DIRECTION_DECISION_STATUS"]', data_thread)
         self.assertIn('else "WAIT (방향·진입 확인)"', data_thread)
 
-    def test_usa_regular_orb_keeps_direction_monitoring_with_unmanaged_holdings(self):
-        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
-        self.assertIn("unmanaged_holdings = []", orb)
-        self.assertLess(orb.index("result = evaluate_usa_soxx_orb("), orb.index("if unmanaged_holdings:"))
-        self.assertIn("SOXX 방향 감시는 계속", orb)
-        self.assertIn('LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"', orb)
+    def test_retired_usa_orb_route_is_removed_but_legacy_position_migration_remains(self):
+        self.assertNotIn("def _run_usa_soxx_opening_range_strategy(", self.source)
+        self.assertNotIn("from usa_soxx_opening_range_strategy import", self.source)
+        self.assertNotIn("USA_SOXX_ORB_ENABLED", self.source)
+        self.assertIn("def _daily_single_trade_adopt_legacy_position(", self.source)
+        self.assertIn("def _usa_soxx_orb_reconcile_pending(state):", self.source)
+        self.assertIn("USA_SOXX_ORB_STATE_PATH", self.source)
 
     def test_kor_independent_vwap_publishes_market_scoped_direction_decision(self):
         run_kor = self.functions["run_kor_session_vwap_strategy"]
@@ -116,27 +119,6 @@ class TestEMA20PrimarySafety(unittest.TestCase):
             exit_fn.index("if is_observation_mode():"),
         )
         self.assertIn("[KOR 실제 매도 체결 확인]", exit_fn)
-
-    def test_usa_orb_candidate_is_preserved_when_order_permissions_block(self):
-        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
-        self.assertIn('result.get("signal_action")', orb)
-        self.assertIn('result.get("signal_event_key")', orb)
-        self.assertIn("entry_block_reason", orb)
-        self.assertIn("_usa_orb_unmanaged_holdings_unavailable", orb)
-        self.assertIn("_usa_orb_managed_holdings_unavailable", orb)
-        self.assertIn("_signal_result", orb)
-        self.assertIn("Execution is a separate event.", orb)
-
-    def test_unmanaged_usa_holdings_do_not_suppress_orb_entry_signal_alerts(self):
-        orb = self.functions["_run_usa_soxx_opening_range_strategy"]
-        self.assertIn("_orb_signal_blocked_by_holdings", orb)
-        self.assertIn('"ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1"', orb)
-        self.assertIn("_signal_result", orb)
-        self.assertIn("기존 미등록 보유", orb)
-        self.assertIn("자동 인수하거나 매도하지 않습니다", orb)
-        self.assertIn("Continue through WAIT/WATCH", orb)
-        self.assertIn('if action in ("WAIT", "WATCH"):', orb)
-        self.assertIn("SOXX REGIME CONFIRMED", orb)
 
     def test_quant_diagnostic_uses_bos_final_direction_as_its_authority(self):
         self.assertIn("build_bos_authority_quant_reason(", self.source)
