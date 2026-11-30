@@ -25,7 +25,7 @@ SOXX_CONSTITUENTS = {
     "AMD": 9.10, "AVGO": 8.51, "NVDA": 6.88, "MU": 6.81, "INTC": 6.47,
     "TXN": 5.45, "QCOM": 5.31, "ADI": 4.82, "MPWR": 4.18, "NXPI": 4.13,
     "KLAC": 4.05, "AMAT": 3.54, "MRVL": 3.35, "TSM": 3.29, "LRCX": 3.22,
-    "SNDK": 2.74, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
+    "SNDK": 2.80, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
     "ASML": 1.51, "ENTG": 1.44, "CRDO": 1.36, "MTSI": 1.04, "TSEM": 0.95,
     "ASX": 0.89, "CBRS": 0.64, "UMC": 0.52, "STM": 0.45, "ARM": 0.42,
 }
@@ -383,10 +383,10 @@ def _apply_sndk_substitution(weights):
         if str(ticker).strip() and _number(weight, 0.0) > 0
     }
     skhy_weight = normalized.pop("SKHY", None)
-    # On 2026-11-27 the SOXX SKHY row was 2.74%; use that as the custom
+    # On 2026-11-27 the SOXX SKHY row was 2.80%; use that as the custom
     # proxy weight when the live holdings file no longer contains either ticker.
     if "SNDK" not in normalized:
-        normalized["SNDK"] = _number(skhy_weight, 2.74)
+        normalized["SNDK"] = _number(skhy_weight, 2.80)
     return normalized
 
 
