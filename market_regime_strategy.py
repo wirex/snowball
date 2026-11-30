@@ -1752,15 +1752,19 @@ def fetch_usa_market_snapshot(
     if not _trend_ready(snapshots["reference"].get("SOXX"), "SOXX"):
         _record_kis_fallback("reference", "SOXX")
         symbols["SOXX"] = "SOXX"
-    # Never treat a KIS spot-index VIX record as the VIXY ETF proxy.
-    prior_vix = snapshots["macro"].get("VIX")
-    if isinstance(prior_vix, dict) and str(
-        prior_vix.get("proxy_symbol") or prior_vix.get("symbol") or ""
-    ).upper() != "VIXY":
-        snapshots["macro"].pop("VIX", None)
-    if not _trend_ready(snapshots["macro"].get("VIX"), "VIX"):
-        _record_kis_fallback("macro", "VIX")
-        symbols["VIX"] = "VIXY"
+    # Never reuse native-yield or spot-index values as the requested ETF proxies.
+    for macro_key, expected_proxy in (("US10Y", "IEF"), ("VIX", "VIXY")):
+        prior_macro = snapshots["macro"].get(macro_key)
+        if isinstance(prior_macro, dict):
+            observed_proxy = str(
+                prior_macro.get("proxy_symbol") or prior_macro.get("symbol")
+                or prior_macro.get("source_symbol") or ""
+            ).upper()
+            if observed_proxy != expected_proxy:
+                snapshots["macro"].pop(macro_key, None)
+        if not _trend_ready(snapshots["macro"].get(macro_key), macro_key):
+            _record_kis_fallback("macro", macro_key)
+            symbols[macro_key] = expected_proxy
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
