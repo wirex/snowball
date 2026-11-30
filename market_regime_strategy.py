@@ -23,7 +23,7 @@ SOXX_CONSTITUENTS = {
     "AMD": 9.10, "AVGO": 8.51, "NVDA": 6.88, "MU": 6.81, "INTC": 6.47,
     "TXN": 5.45, "QCOM": 5.31, "ADI": 4.82, "MPWR": 4.18, "NXPI": 4.13,
     "KLAC": 4.05, "AMAT": 3.54, "MRVL": 3.35, "TSM": 3.29, "LRCX": 3.22,
-    "SKHY": 2.80, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
+    "SNDK": 2.74, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
     "ASML": 1.51, "ENTG": 1.44, "CRDO": 1.36, "MTSI": 1.04, "TSEM": 0.95,
     "ASX": 0.89, "CBRS": 0.64, "UMC": 0.52, "STM": 0.45, "ARM": 0.42,
 }
@@ -246,6 +246,21 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_per
     return _extract_chart_snapshot(response.json(), now_ts=now_ts)
 
 
+def _apply_sndk_substitution(weights):
+    """Replace SK hynix ADR (SKHY) with Sandisk (SNDK) in the USA model basket."""
+    normalized = {
+        str(ticker).upper().strip(): float(weight)
+        for ticker, weight in (weights or {}).items()
+        if str(ticker).strip() and _number(weight, 0.0) > 0
+    }
+    skhy_weight = normalized.pop("SKHY", None)
+    # On 2026-11-27 the SOXX SKHY row was 2.74%; use that as the custom
+    # proxy weight when the live holdings file no longer contains either ticker.
+    if "SNDK" not in normalized:
+        normalized["SNDK"] = _number(skhy_weight, 2.74)
+    return normalized
+
+
 def fetch_soxx_constituents(timeout=(4, 12)):
     """Refresh issuer holdings once per NY day; fall back to the last verified weights."""
     global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE, _SOXX_HOLDINGS_CACHE_FETCH_DAY
@@ -277,6 +292,8 @@ def fetch_soxx_constituents(timeout=(4, 12)):
             refreshed[ticker] = float(weight)
         if len(refreshed) < 20:
             raise ValueError(f"issuer holdings incomplete: {len(refreshed)} equity rows")
+        # SnowBall model override: substitute Sandisk for the SKHY constituent.
+        refreshed = _apply_sndk_substitution(refreshed)
         date_line = next((line for line in lines if line.startswith('Fund Holdings as of,')), "")
         as_of = date_line.split(",", 1)[1].strip().strip('"') if date_line else ny_date
         _SOXX_HOLDINGS_CACHE = refreshed
@@ -394,10 +411,11 @@ def _macro_score(key, snapshot):
 
 
 def score_usa_market_regime(snapshot, params=None):
-    """Return the USA directional score using the supplied USA-only parameters.
+    """Score the USA basket and impute missing members from the available weighted mean.
 
-    The score is a directional composite, not a probability. Missing or stale
-    sources are excluded; insufficient portfolio or macro coverage returns WAIT.
+    Missing individual constituents and optional macro indicators do not stop
+    scoring. A DATA_WAIT is reserved for a completely unavailable constituent
+    score set or missing required macro inputs; all such gaps are diagnosed.
     """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     params = params if isinstance(params, dict) else {}
@@ -413,9 +431,6 @@ def score_usa_market_regime(snapshot, params=None):
     )
     bullish_threshold = _number(params.get("bullish_threshold"), USA_BULLISH_THRESHOLD)
     bearish_threshold = _number(params.get("bearish_threshold"), USA_BEARISH_THRESHOLD)
-    min_component_coverage = max(
-        0.0, min(1.0, _number(params.get("min_component_coverage"), USA_MIN_COMPONENT_COVERAGE))
-    )
     min_macro_weight_coverage = max(
         0.0, _number(params.get("min_macro_weight_coverage"), USA_MIN_MACRO_WEIGHT_COVERAGE)
     )
@@ -442,14 +457,35 @@ def score_usa_market_regime(snapshot, params=None):
     advancing_weight = 0.0
     declining_weight = 0.0
     component_rows = []
+    component_missing_details = []
+    available_component_tickers = set()
 
     for ticker, weight in weights.items():
         snap = components.get(ticker)
         score = _component_score(snap)
-        if score is None:
+        age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
+        issue = None
+        if not isinstance(snap, dict):
+            issue = "시세 응답 없음"
+        elif age_sec > max_data_age_sec:
+            issue = f"데이터 노후({age_sec:.0f}s, 허용 {max_data_age_sec:.0f}s)"
+        elif score is None:
+            completed_bars = _number(snap.get("completed_bars"), None)
+            issue = (
+                f"EMA 계산용 완료봉 부족({int(completed_bars)}/55)"
+                if completed_bars is not None and completed_bars < 55
+                else "EMA trend_score 없음"
+            )
+
+        if issue:
+            component_missing_details.append({
+                "ticker": ticker,
+                "reason": issue,
+                "fetch_error": str(errors.get(ticker) or "")[:180],
+            })
             continue
-        if _number((snap or {}).get("age_sec"), 1e9) > max_data_age_sec:
-            continue
+
+        available_component_tickers.add(ticker)
         available_component_weight += weight
         weighted_component_total += weight * score
         if score > 0.10:
@@ -462,15 +498,43 @@ def score_usa_market_regime(snapshot, params=None):
             "score": round(score, 4),
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
+            "imputed": False,
         })
 
     component_coverage = (
         available_component_weight / total_component_weight
         if total_component_weight > 0 else 0.0
     )
-    if available_component_weight > 0:
-        weighted_score = weighted_component_total / available_component_weight
-        breadth_score = (advancing_weight - declining_weight) / available_component_weight
+    component_mean_score = (
+        weighted_component_total / available_component_weight
+        if available_component_weight > 0 else None
+    )
+    imputed_component_tickers = [
+        ticker for ticker in weights if ticker not in available_component_tickers
+    ]
+
+    if component_mean_score is not None and total_component_weight > 0:
+        imputed_component_weight = max(0.0, total_component_weight - available_component_weight)
+        for ticker in imputed_component_tickers:
+            weight = weights[ticker]
+            snap = components.get(ticker) if isinstance(components.get(ticker), dict) else {}
+            component_rows.append({
+                "ticker": ticker,
+                "weight_pct": weight,
+                "score": round(component_mean_score, 4),
+                "day_change_pct": _number(snap.get("day_change_pct")),
+                "change_15m_pct": _number(snap.get("change_15m_pct")),
+                "imputed": True,
+            })
+            if component_mean_score > 0.10:
+                advancing_weight += weight
+            elif component_mean_score < -0.10:
+                declining_weight += weight
+
+        weighted_score = (
+            weighted_component_total + imputed_component_weight * component_mean_score
+        ) / total_component_weight
+        breadth_score = (advancing_weight - declining_weight) / total_component_weight
         component_score = _clamp(0.70 * weighted_score + 0.30 * breadth_score)
     else:
         component_score = 0.0
@@ -479,42 +543,77 @@ def score_usa_market_regime(snapshot, params=None):
     available_macro_weight = 0.0
     macro_scores = {}
     macro_rows = {}
+    macro_missing_details = []
+    available_macro_keys = set()
+
     for key, weight in macro_weights.items():
         snap = macro.get(key)
-        score = _macro_score(key, snap)
-        if score is None:
+        value = _macro_score(key, snap)
+        age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
+        issue = None
+        if not isinstance(snap, dict):
+            issue = "거시 시세 응답 없음"
+        elif age_sec > max_data_age_sec:
+            issue = f"데이터 노후({age_sec:.0f}s, 허용 {max_data_age_sec:.0f}s)"
+        elif value is None:
+            completed_bars = _number(snap.get("completed_bars"), None)
+            issue = (
+                f"EMA 계산용 완료봉 부족({int(completed_bars)}/55)"
+                if completed_bars is not None and completed_bars < 55
+                else "거시 EMA trend_score 없음"
+            )
+
+        if issue:
+            macro_missing_details.append({
+                "key": key,
+                "reason": issue,
+                "fetch_error": str(errors.get(key) or "")[:180],
+            })
             continue
-        if _number((snap or {}).get("age_sec"), 1e9) > max_data_age_sec:
-            continue
-        macro_weighted_total += weight * score
+
+        available_macro_keys.add(key)
+        macro_weighted_total += weight * value
         available_macro_weight += weight
-        macro_scores[key] = round(score, 4)
+        macro_scores[key] = round(value, 4)
         macro_rows[key] = {
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
-            "age_sec": _number(snap.get("age_sec")),
+            "age_sec": age_sec,
+            "imputed": False,
         }
 
-    macro_coverage = available_macro_weight
-    # Require the 10-year yield and VIX. DXY/WTI are optional risk context;
-    # Nasdaq futures are reported separately and are not scored a second time.
-    required_macro = all(key in macro_scores for key in required_macro_keys)
-    ready = (
-        component_coverage >= min_component_coverage
-        and macro_coverage >= min_macro_weight_coverage
-        and required_macro
+    macro_mean_score = (
+        macro_weighted_total / available_macro_weight
+        if available_macro_weight > 0 else None
     )
+    imputed_macro_keys = []
+    if macro_mean_score is not None:
+        for key, weight in macro_weights.items():
+            if key in available_macro_keys:
+                continue
+            snap = macro.get(key) if isinstance(macro.get(key), dict) else {}
+            macro_scores[key] = round(macro_mean_score, 4)
+            macro_rows[key] = {
+                "day_change_pct": _number(snap.get("day_change_pct")),
+                "change_15m_pct": _number(snap.get("change_15m_pct")),
+                "age_sec": _number(snap.get("age_sec")),
+                "imputed": True,
+            }
+            imputed_macro_keys.append(key)
 
-    # Missing macro inputs keep their configured share neutral; they are not
-    # re-scaled into the weight of the sources that happened to be available.
+    macro_coverage = available_macro_weight
+    required_macro_missing = [
+        key for key in required_macro_keys if key not in available_macro_keys
+    ]
+    required_macro = not required_macro_missing
     configured_macro_weight = sum(macro_weights.values())
     macro_score = (
-        macro_weighted_total / configured_macro_weight
+        sum(weight * macro_scores.get(key, 0.0) for key, weight in macro_weights.items())
+        / configured_macro_weight
         if configured_macro_weight > 0 else 0.0
     )
 
-    # Nasdaq futures remain visible as a market reference, but are not scored
-    # again because the SOXX constituent basket already captures much of NQ.
+    # Nasdaq futures remain visible as a market reference, but are not scored twice.
     reference_macro_scores = {}
     reference_macro = {}
     for key in ("NQ",):
@@ -522,7 +621,8 @@ def score_usa_market_regime(snapshot, params=None):
         reference_score = _macro_score(key, snap)
         if (
             reference_score is not None
-            and _number((snap or {}).get("age_sec"), 1e9) <= max_data_age_sec
+            and isinstance(snap, dict)
+            and _number(snap.get("age_sec"), 1e9) <= max_data_age_sec
         ):
             reference_macro_scores[key] = round(reference_score, 4)
             reference_macro[key] = {
@@ -531,33 +631,56 @@ def score_usa_market_regime(snapshot, params=None):
                 "age_sec": _number(snap.get("age_sec")),
             }
 
-    # Scale each independently-normalized group by its agreed portfolio weight.
     composite_score = (
         component_score * constituent_weight
         + macro_score * (100.0 - constituent_weight)
     )
 
-    if not ready:
+    component_ready = component_mean_score is not None and total_component_weight > 0
+    macro_ready = (
+        macro_coverage >= min_macro_weight_coverage
+        and required_macro
+    )
+    ready = component_ready and macro_ready
+
+    if not component_ready:
         direction = "WAIT"
         status = "DATA_WAIT"
         reason = (
-            f"자료 부족: SOXX 비중 커버리지 {component_coverage * 100:.1f}% "
-            f"(필요 {min_component_coverage * 100:.0f}%), "
-            f"거시지표 가중치 {macro_coverage:.1f}/{sum(macro_weights.values()):.1f}, "
-            f"필수 US10Y·VIX 입력={'OK' if required_macro else 'MISSING'}"
+            f"SOXX 구성종목 EMA 점수 수집 0/{len(weights)}개 — 평균 보정 기준 데이터 없음. "
+            "구성종목 시세·완료봉·EMA 계산을 확인해야 함"
         )
+    elif not macro_ready:
+        direction = "WAIT"
+        status = "DATA_WAIT"
+        missing_text = (
+            "필수 거시지표 실제 데이터 누락: " + ", ".join(required_macro_missing)
+            if required_macro_missing else
+            f"거시 데이터 유효 가중치 {macro_coverage:.1f}/{configured_macro_weight:.1f} "
+            f"(최소 {min_macro_weight_coverage:.1f})"
+        )
+        reason = missing_text
     elif composite_score >= bullish_threshold:
         direction = "BULLISH"
         status = "READY"
-        reason = "SOXX 구성종목 가중 상승과 거시 위험선호가 같은 방향"
+        direction_text = "SOXX 구성종목 추세와 거시 위험선호가 상승 우위"
+        reason = direction_text
     elif composite_score <= bearish_threshold:
         direction = "BEARISH"
         status = "READY"
-        reason = "SOXX 구성종목 가중 하락과 거시 위험회피가 같은 방향"
+        reason = "SOXX 구성종목 추세와 거시 위험회피가 하락 우위"
     else:
         direction = "WAIT"
         status = "READY"
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
+
+    if ready and imputed_component_tickers:
+        reason += (
+            f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
+            f"가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
+        )
+    if ready and imputed_macro_keys:
+        reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 평균 대체"
 
     nq_reference = reference_macro.get("NQ")
     if nq_reference:
@@ -567,7 +690,9 @@ def score_usa_market_regime(snapshot, params=None):
             " (별도 가중치 미적용)"
         )
 
-    component_rows.sort(key=lambda row: abs(row["score"] * row["weight_pct"]), reverse=True)
+    component_rows.sort(
+        key=lambda row: abs(row["score"] * row["weight_pct"]), reverse=True
+    )
     source_minutes = sorted(
         int(_number((item or {}).get("timestamp"), 0.0) or 0) // 60
         for item in list(components.values()) + list(macro.values())
@@ -576,6 +701,7 @@ def score_usa_market_regime(snapshot, params=None):
         and _number(item.get("age_sec"), 1e9) <= max_data_age_sec
     )
     source_minute = source_minutes[len(source_minutes) // 2] if source_minutes else 0
+
     return {
         "direction": direction,
         "status": status,
@@ -599,14 +725,40 @@ def score_usa_market_regime(snapshot, params=None):
                 "weight_pct": round(row["weight_pct"], 2),
                 "day_change_pct": row.get("day_change_pct"),
                 "change_15m_pct": row.get("change_15m_pct"),
+                "imputed": bool(row.get("imputed")),
             }
             for row in component_rows
         ],
+        "data_diagnostics": {
+            "component": {
+                "available_count": len(available_component_tickers),
+                "expected_count": len(weights),
+                "coverage_pct": round(component_coverage * 100.0, 1),
+                "imputed_count": len(imputed_component_tickers) if component_mean_score is not None else 0,
+                "imputed_tickers": imputed_component_tickers if component_mean_score is not None else [],
+                "imputed_mean_score": (
+                    round(component_mean_score * 100.0, 2)
+                    if component_mean_score is not None else None
+                ),
+                "missing_details": component_missing_details,
+            },
+            "macro": {
+                "available_keys": sorted(available_macro_keys),
+                "coverage_points": round(macro_coverage, 1),
+                "imputed_keys": imputed_macro_keys,
+                "imputed_mean_score": (
+                    round(macro_mean_score * 100.0, 2)
+                    if macro_mean_score is not None else None
+                ),
+                "missing_details": macro_missing_details,
+                "required_missing": required_macro_missing,
+            },
+            "fetch_errors": errors,
+        },
         "errors": errors,
         "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
         "data_key": str(source_minute),
     }
-
 
 def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2, range_period="1d"):
     """Fetch completed one-minute Samsung Electronics and SK hynix quotes."""
