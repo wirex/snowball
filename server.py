@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.30.45
+# 11.30.45: Retry inadequate or stale USA sources through StockData/API and Yahoo; bypass KIS index-minute history.
 # 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
@@ -9153,7 +9154,7 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
 
 
 def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
-    """Fetch KIS 5m stock candles and best-effort SOX/VIX index-minute candles."""
+    """Fetch KIS 5m stock candles; route SOX/VIX index history to external providers."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     constituents = (
         dict(constituents) if isinstance(constituents, dict)
