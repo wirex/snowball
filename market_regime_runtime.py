@@ -963,6 +963,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
+        "_market_regime_status_message", "_market_regime_notify_direction_change",
+        "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_apply_direction",
         "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context",
         "_market_regime_kor_result",
