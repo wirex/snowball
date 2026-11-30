@@ -23120,7 +23120,7 @@ def kor_session_vwap_thread():
             should_run = should_run_kor_vwap_worker(
                 now_kst,
                 is_kor_trading_day=kor_open,
-                strategy_enabled=strategy_enabled,
+                strategy_enabled=(strategy_enabled or MARKET_REGIME_TRADING_ENABLED),
                 dual_monitor_enabled=dual_enabled,
                 raw_mode=raw_mode,
                 manual_override=manual_override,
