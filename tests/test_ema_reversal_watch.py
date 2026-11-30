@@ -116,22 +116,23 @@ class EMAReversalWatchTests(unittest.TestCase):
         self.assertFalse(next_session["triggered_now"])
 
     def test_reversal_watch_telegram_uses_real_newlines(self):
-        source = (
-            SERVER.read_text(encoding="utf-8")
-            + (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        source_files = (
+            SERVER.read_text(encoding="utf-8"),
+            (ROOT / "runtime_loop.py").read_text(encoding="utf-8"),
         )
-        tree = ast.parse(source)
+        trees = [ast.parse(source) for source in source_files]
 
         message_nodes = []
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Assign):
-                continue
-            if any(
-                isinstance(target, ast.Name)
-                and target.id in ("_watch_message", "_watch_clear_message")
-                for target in node.targets
-            ):
-                message_nodes.append(node.value)
+        for tree in trees:
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Assign):
+                    continue
+                if any(
+                    isinstance(target, ast.Name)
+                    and target.id in ("_watch_message", "_watch_clear_message")
+                    for target in node.targets
+                ):
+                    message_nodes.append(node.value)
 
         literal_parts = []
         for message_node in message_nodes:
