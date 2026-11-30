@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 12.01.08
+# 12.01.08: Warm USA Decision Engine with persisted DAYMARKET→PREMARKET→REGULAR completed 5m history.
 # Version: 12.01.07
 # 12.01.07: Apply V18 relative factor weights to completed trend scores without changing SnowBall group budgets.
 # Version: 12.01.06
@@ -728,6 +730,8 @@ from market_regime_strategy import (
     fetch_kor_bluechip_snapshots,
     fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
     build_usa_intraday_snapshot_from_bars,
+    usa_market_cycle_key,
+    merge_usa_market_session_bars,
 )
 from market_regime_strategy import analyze_trend as analyze_market_trend
 
@@ -891,6 +895,9 @@ MARKET_REGIME_STATE = None
 MARKET_REGIME_STATE_LOCK = threading.RLock()
 USA_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
 USA_MARKET_REGIME_FETCH_LOCK = threading.Lock()
+USA_MARKET_REGIME_HISTORY_PATH = os.path.join(SYS_DIR, "usa_market_regime_intraday_history.json")
+USA_MARKET_REGIME_HISTORY = None
+USA_MARKET_REGIME_HISTORY_LOCK = threading.RLock()
 KOR_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
 KOR_MARKET_REGIME_FETCH_LOCK = threading.Lock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
@@ -9158,55 +9165,180 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
     return payload
 
 
+def _usa_market_regime_history_default():
+    return {
+        "version": 1,
+        "trade_date": "",
+        "bars": {},
+        "last_save_ts": 0.0,
+    }
+
+
+def _usa_market_regime_history_load():
+    global USA_MARKET_REGIME_HISTORY
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        if isinstance(USA_MARKET_REGIME_HISTORY, dict):
+            return USA_MARKET_REGIME_HISTORY
+        state = _usa_market_regime_history_default()
+        try:
+            if os.path.exists(USA_MARKET_REGIME_HISTORY_PATH):
+                with open(USA_MARKET_REGIME_HISTORY_PATH, "r", encoding="utf-8") as handle:
+                    loaded = json.load(handle)
+                if not isinstance(loaded, dict):
+                    raise ValueError("USA market history root is not an object")
+                state.update(loaded)
+                if not isinstance(state.get("bars"), dict):
+                    raise ValueError("USA market history bars is not an object")
+                state["bars"] = {
+                    str(symbol).upper(): rows[-240:]
+                    for symbol, rows in state["bars"].items()
+                    if isinstance(rows, list)
+                }
+        except FileNotFoundError:
+            pass
+        except Exception as exc:
+            state = _usa_market_regime_history_default()
+            log_event_keepalive(
+                "USA_MARKET_HISTORY_LOAD_ERROR",
+                f"⚠️ [USA TREND HISTORY] 저장 이력 복원 실패 — 오늘 데이터부터 재수집 "
+                f"| {type(exc).__name__}: {str(exc)[:180]}",
+                interval_sec=300,
+            )
+        USA_MARKET_REGIME_HISTORY = state
+        return USA_MARKET_REGIME_HISTORY
+
+
+def _usa_market_regime_history_save(force=False):
+    state = _usa_market_regime_history_load()
+    now_ts = time.time()
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        last_save = _safe_float(state.get("last_save_ts"), 0.0)
+        if not force and now_ts - last_save < 15.0:
+            return True
+        try:
+            os.makedirs(os.path.dirname(USA_MARKET_REGIME_HISTORY_PATH), exist_ok=True)
+            state["last_save_ts"] = now_ts
+            temp_path = USA_MARKET_REGIME_HISTORY_PATH + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(state, handle, ensure_ascii=False, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, USA_MARKET_REGIME_HISTORY_PATH)
+            return True
+        except Exception as exc:
+            log_event_keepalive(
+                "USA_MARKET_HISTORY_SAVE_ERROR",
+                f"⚠️ [USA TREND HISTORY] 완료봉 저장 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:180]}",
+                interval_sec=120,
+            )
+            return False
+
+
+def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
+    trade_date = usa_market_cycle_key(now_ts)
+    if not trade_date:
+        return []
+    state = _usa_market_regime_history_load()
+    symbol = str(symbol or "").upper().strip()
+    if not symbol:
+        return []
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        if str(state.get("trade_date") or "") != trade_date:
+            state["trade_date"] = trade_date
+            state["bars"] = {}
+        existing = state.get("bars", {}).get(symbol, [])
+        merged = merge_usa_market_session_bars(
+            existing, incoming_bars, now_ts=now_ts, max_bars=240
+        )
+        state.setdefault("bars", {})[symbol] = merged
+        state["updated_at"] = float(now_ts)
+        return [dict(row) for row in merged]
+
+
+def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
+    """Fetch one KIS instrument and build trend from persisted same-cycle bars."""
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(float(now_ts), timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    best_snapshot = None
+    best_bar_count = -1
+    exchange_errors = []
+    for exchange in exchanges:
+        try:
+            payload = _kis_market_regime_api_get(
+                stock_path,
+                "HHDFS76950200",
+                {
+                    "AUTH": "", "EXCD": exchange, "SYMB": symbol,
+                    "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
+                    "FILL": "", "KEYB": "",
+                },
+            )
+            bars = _kis_market_regime_parse_bars(payload, is_index=False)
+            if not bars:
+                raise ValueError("KIS completed 5m bars empty")
+            trend_history = _usa_market_regime_history_merge(
+                symbol, bars, now_ts
+            )
+            snapshot = build_usa_intraday_snapshot_from_bars(
+                bars,
+                now_ts=now_ts,
+                bar_interval_minutes=5,
+                source="KIS OpenAPI",
+                trend_history_bars=trend_history,
+            )
+            snapshot.update({
+                "symbol": str(symbol).upper(),
+                "source_symbol": str(symbol).upper(),
+                "source_exchange": exchange,
+                "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
+            })
+            trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+            bar_count = int(trend.get("five_minute_bars") or 0)
+            if bar_count > best_bar_count:
+                best_snapshot = snapshot
+                best_bar_count = bar_count
+            # BAA is the DAYMARKET source. Once it supplies candles, do not
+            # replace that live feed with a closed NAS/AMS route.
+            if bool(trend.get("ready")) or (session == "DAY" and bars):
+                break
+        except Exception as exc:
+            exchange_errors.append(
+                f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
+            )
+    return best_snapshot, exchange_errors
+
+
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
-    """Fetch IEF and VIXY directly from KIS overseas-stock 5m ETF candles."""
+    """Fetch IEF and VIXY directly from KIS, joining same-cycle session history."""
     now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
-    # IEF is queried on NAS; VIXY tries the KIS-supported AMEX then NAS route.
-    # No third-party substitution is allowed for either ETF.
     etf_proxy_specs = (
         ("US10Y", "IEF", ("NAS",)),
         ("VIX", "VIXY", ("AMS", "NAS")),
     )
-    for macro_key, symbol, exchanges in etf_proxy_specs:
-        best_snapshot = None
-        best_bar_count = -1
-        exchange_errors = []
-        for exchange in exchanges:
-            try:
-                payload = _kis_market_regime_api_get(
-                    stock_path,
-                    "HHDFS76950200",
-                    {
-                        "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                        "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
-                        "FILL": "", "KEYB": "",
-                    },
-                )
-                bars = _kis_market_regime_parse_bars(payload, is_index=False)
-                snapshot = build_usa_intraday_snapshot_from_bars(
-                    bars, now_ts=now_ts, bar_interval_minutes=5,
-                    source="KIS OpenAPI",
-                )
-                snapshot.update({
-                    "symbol": symbol, "source_symbol": symbol,
-                    "proxy_symbol": symbol, "proxy_for": macro_key,
-                    "source_exchange": exchange,
-                })
-                trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
-                bar_count = int(trend.get("five_minute_bars") or 0)
-                if bar_count > best_bar_count:
-                    best_snapshot = snapshot
-                    best_bar_count = bar_count
-                if bool(trend.get("ready")):
-                    best_snapshot = snapshot
-                    break
-            except Exception as exc:
-                exchange_errors.append(
-                    f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
-                )
+    for macro_key, symbol, standard_exchanges in etf_proxy_specs:
+        exchanges = (
+            ("BAA",) + tuple(standard_exchanges)
+            if session == "DAY" else tuple(standard_exchanges)
+        )
+        best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
+            symbol, exchanges, now_ts, stock_path
+        )
         if best_snapshot is not None:
+            best_snapshot.update({
+                "symbol": symbol, "source_symbol": symbol,
+                "proxy_symbol": symbol, "proxy_for": macro_key,
+            })
             result["macro"][macro_key] = best_snapshot
             trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
             if not bool(trend.get("ready")):
@@ -9224,8 +9356,13 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
-    """Fetch KIS 5m stock candles plus IEF/VIXY ETF macro proxies; keep SOX index external."""
+    """Fetch BAA DAY candles then join NAS/AMS PREMARKET and REGULAR history."""
     now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
     constituents = (
         dict(constituents) if isinstance(constituents, dict)
         else dict(MARKET_REGIME_SOXX_CONSTITUENTS)
@@ -9236,74 +9373,43 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
     }
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
 
-    # Exchange metadata for ADRs that are NYSE-listed; most SOXX holdings are NASDAQ.
+    # DAYMARKET uses KIS BAA; PREMARKET/REGULAR use each instrument's
+    # native NAS/AMS/NYSE route. Both are merged by the same KST trade cycle.
     nyse_tickers = {"ASX", "STM", "TSM", "UMC"}
     for ticker in constituents:
         ticker = str(ticker).upper().strip()
-        exchange = (
+        standard_exchange = (
             "NYS" if ticker in nyse_tickers
             else "AMS" if _usa_exchange_for_ticker(ticker) == "AMEX"
             else "NAS"
         )
-        try:
-            payload = _kis_market_regime_api_get(
-                stock_path,
-                "HHDFS76950200",
-                {
-                    "AUTH": "",
-                    "EXCD": exchange,
-                    "SYMB": ticker,
-                    "NMIN": "5",
-                    "PINC": "1",
-                    "NEXT": "",
-                    "NREC": "120",
-                    "FILL": "",
-                    "KEYB": "",
-                },
-            )
-            bars = _kis_market_regime_parse_bars(payload, is_index=False)
-            snapshot = build_usa_intraday_snapshot_from_bars(
-                bars,
-                now_ts=now_ts,
-                bar_interval_minutes=5,
-                source="KIS OpenAPI",
-            )
+        exchanges = (
+            ("BAA", standard_exchange)
+            if session == "DAY" else (standard_exchange,)
+        )
+        snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
+            ticker, exchanges, now_ts, stock_path
+        )
+        if snapshot is not None:
             result["components"][ticker] = snapshot
-        except Exception as exc:
+        else:
             result["errors"][f"STOCK:{ticker}"] = (
-                f"{type(exc).__name__}: {str(exc)[:180]}"
+                f"KIS 수집 실패 | {'; '.join(exchange_errors) or '분봉 없음'}"
             )
 
-    # SOXX is the 50% direct ETF trend anchor; keep it on the same KIS 5m path.
-    try:
-        payload = _kis_market_regime_api_get(
-            stock_path,
-            "HHDFS76950200",
-            {
-                "AUTH": "",
-                "EXCD": "NAS",
-                "SYMB": "SOXX",
-                "NMIN": "5",
-                "PINC": "1",
-                "NEXT": "",
-                "NREC": "120",
-                "FILL": "",
-                "KEYB": "",
-            },
-        )
-        bars = _kis_market_regime_parse_bars(payload, is_index=False)
-        result["reference"]["SOXX"] = build_usa_intraday_snapshot_from_bars(
-            bars,
-            now_ts=now_ts,
-            bar_interval_minutes=5,
-            source="KIS OpenAPI",
-        )
-    except Exception as exc:
+    # SOXX is the 50% direct ETF trend anchor.
+    soxx_exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
+    soxx_snapshot, soxx_errors = _fetch_kis_usa_instrument_snapshot(
+        "SOXX", soxx_exchanges, now_ts, stock_path
+    )
+    if soxx_snapshot is not None:
+        result["reference"]["SOXX"] = soxx_snapshot
+    else:
         result["errors"]["STOCK:SOXX"] = (
-            f"{type(exc).__name__}: {str(exc)[:180]}"
+            f"KIS 수집 실패 | {'; '.join(soxx_errors) or '분봉 없음'}"
         )
 
-    # IEF and VIXY are tradable US-listed ETFs: obtain them from KIS directly.
+    # IEF and VIXY remain KIS-only macro proxies.
     etf_data = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
     result["macro"].update(etf_data.get("macro") or {})
     result["errors"].update(etf_data.get("errors") or {})
@@ -9314,13 +9420,10 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
         "KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용"
     )
 
-    # KIS overseas-futures history is not enabled here: dated contract rolls
-    # and exchange-local timestamps are not yet verified against this account's master.
-    # NQ/WTI therefore remain on their existing external-data provider path.
-
+    # NQ/WTI remain on the existing external-data provider path.
     result["fetched_at"] = now_ts
+    _usa_market_regime_history_save(force=True)
     return result
-
 
 
 def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
