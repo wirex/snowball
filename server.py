@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.03
-# 11.30.03: Make completed-5m BOS/CHoCH + 1m EMA the live entry path; Stochastic becomes monitor-only.
+# Version: 11.30.04
+# 11.30.04: Keep KOR 3m BOS/VWAP entries; route USA entries through 5m BOS/CHoCH + 1m EMA; Stochastic monitor-only.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
@@ -578,7 +578,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.03"
+VERSION = "11.30.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -23058,7 +23058,7 @@ def kor_session_vwap_thread():
             )
             strategy_enabled = bool(
                 LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)
-            ) and not BOS_PRIMARY_ENTRY_ENABLED
+            )
             primary_mode = (
                 manual_override
                 if manual_override in ("KOR", "USA", "NONE")
@@ -25067,17 +25067,24 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None, allow_ne
     if not isinstance(direction_map, dict):
         direction_map = {}
         LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = direction_map
-    direction_map["USA"] = _orb_direction_decision
-    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"
-    LIVE_CONFIG["USA_SOXX_ORB_DIRECTION"] = _orb_direction
-    log_event_keepalive(
-        f"USA_DIRECTION_AUTHORITY_{_orb_direction}_{_orb_direction_decision['status']}",
-        f"🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | "
-        f"주방향={_orb_direction} | 매매판정={_orb_direction_decision['status']} "
-        f"| 목표={('SOXL' if _orb_direction == 'BULLISH' else 'SOXS' if _orb_direction == 'BEARISH' else 'WAIT') if _orb_direction_decision['status'] == 'ALLOW' else 'WAIT'} "
-        f"| 사유={_orb_direction_decision['reason']}",
-        interval_sec=60,
-    )
+    if allow_new_entries:
+        direction_map["USA"] = _orb_direction_decision
+        LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "USA_SOXX_ORB"
+        LIVE_CONFIG["USA_SOXX_ORB_DIRECTION"] = _orb_direction
+        log_event_keepalive(
+            f"USA_DIRECTION_AUTHORITY_{_orb_direction}_{_orb_direction_decision['status']}",
+            f"🧭 [USA DIRECTION AUTHORITY] source=SOXX ORB | "
+            f"주방향={_orb_direction} | 매매판정={_orb_direction_decision['status']} "
+            f"| 목표={('SOXL' if _orb_direction == 'BULLISH' else 'SOXS' if _orb_direction == 'BEARISH' else 'WAIT') if _orb_direction_decision['status'] == 'ALLOW' else 'WAIT'} "
+            f"| 사유={_orb_direction_decision['reason']}",
+            interval_sec=60,
+        )
+    else:
+        log_event_keepalive(
+            "USA_SOXX_ORB_LEGACY_EXIT_ONLY",
+            "🛡️ [USA SOXX ORB] 기존 포지션 청산·주문조정 전용 — 시장 방향과 신규진입 권한은 BOS 주전략 유지",
+            interval_sec=300,
+        )
 
     # Publish technical signals before considering AUTO, unmanaged holdings,
     # account/orderability checks, or order submission. Execution is a separate event.
@@ -25698,11 +25705,7 @@ def data_thread():
 
             # 11.26.13: KOR has its own ORB/VWAP strategy. Bypass legacy KOR direction
             # and order routing while this independent strategy is enabled; USA is untouched.
-            if (
-                mode == "KOR"
-                and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True))
-                and not BOS_PRIMARY_ENTRY_ENABLED
-            ):
+            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
                 try:
                     run_kor_session_vwap_strategy_serialized(df_lev, now_kst=_as_kst_datetime())
                 except Exception as _kor_vwap_error:
@@ -25713,26 +25716,6 @@ def data_thread():
                     )
                 time.sleep(10.0)
                 continue
-
-            if BOS_PRIMARY_ENTRY_ENABLED and mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
-                _kor_legacy_state = _kor_vwap_state_load()
-                _kor_has_legacy_state = bool(
-                    isinstance(_kor_legacy_state.get("position"), dict)
-                    or isinstance(_kor_legacy_state.get("pending_entry"), dict)
-                    or isinstance(_kor_legacy_state.get("pending_exit"), dict)
-                    or _kor_legacy_state.get("overnight_position")
-                )
-                if _kor_has_legacy_state:
-                    try:
-                        run_kor_session_vwap_strategy_serialized(
-                            df_lev, now_kst=_as_kst_datetime(), allow_new_entries=False
-                        )
-                    except Exception as _kor_vwap_exit_error:
-                        log_event_keepalive(
-                            "KOR_VWAP_EXIT_ONLY_ERROR",
-                            f"⚠️ [KOR VWAP] 기존 포지션 청산관리 오류 | {type(_kor_vwap_exit_error).__name__}: {_kor_vwap_exit_error}",
-                            interval_sec=60,
-                        )
 
             # 11.26.16: NY regular-session trading uses SOXX as its sole direction/
             # structure source; SOXL/SOXS are execution instruments only.

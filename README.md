@@ -1,13 +1,14 @@
 # SnowBall
 
-## 5-minute BOS/CHoCH BUY — Stochastic monitor-only — 11.30.03
+## BOS live entries — Stochastic monitor-only — 11.30.04
 
-SnowBall uses one live-entry authority across KOR and USA: completed **5-minute BOS/CHoCH** determines market direction, then completed **1-minute EMA20 alignment and persistence** confirms entry timing. /auto on, regular-session, KIS balance, risk, and order-protection gates still apply. Startup remains observation-only.
+SnowBall keeps the market-specific BOS entry engines active while removing Stochastic from live order execution. Startup remains observation-only; actual automatic orders still require /auto on, supported session, KIS balance, risk, and existing order-protection checks.
 
-- **Live entry:** the common QUANT execution path uses confirmed 5-minute BOS/CHoCH direction plus completed 1-minute EMA20 alignment and persistence in KOR and USA, including USA REGULAR. EMA-only direction cannot open a new position before BOS/CHoCH confirmation.
-- **Stochastic:** completed 10-minute Fast %K/%D (defaults 14/3, oversold 20, overbought 80) and completed 3-minute bearish BOS remain visible as monitor alerts/logs only. They never submit BUY or SELL orders, even when /auto on. The monitor now watches KODEX 200 and SOXL only.
-- **Legacy engines:** KOR VWAP and USA SOXX ORB do not create new entries while BOS is the primary strategy. Existing strategy-managed positions and pending orders remain in exit/reconciliation-only management.
-- **Telegram inverse-ETF exclusion:** automatic Telegram alerts do not show SOXS or KODEX Inverse (114800), including inverse-only trade alerts. When a bullish SOXL/KODEX 200 message includes paired inverse reference prices, only the bullish ETF remains. Direct manual Telegram command replies are preserved.
+- **KOR:** the independent regular-session engine continues to buy from its existing completed 3-minute BOS / HH-HL structure with VWAP entry confirmation. It remains active during AUTO dual-market overlap so KOR orders are not lost while the USA main loop is running.
+- **USA:** the shared QUANT path is the live entry authority across DAY, PREMARKET, REGULAR, and AFTER analysis sessions. A completed 5-minute BOS/CHoCH determines direction; completed 1-minute EMA20 alignment and persistence confirm entry. Automatic order timing remains restricted by the existing regular-session gate.
+- **USA legacy SOXX ORB:** no new ENTRY_1/ADD_2 orders are opened. Any old ORB-owned position or pending order remains under exit/reconciliation-only management; that sidecar does not overwrite the BOS direction authority.
+- **Stochastic:** completed 10-minute Fast %K/%D (defaults 14/3, oversold 20, overbought 80) and completed 3-minute bearish BOS are monitor alerts/logs only. They never submit BUY or SELL orders, even with /auto on. Only KODEX 200 and SOXL are observed by this monitor.
+- **Telegram inverse-ETF exclusion:** automatic Telegram alerts omit SOXS and KODEX Inverse (114800). Inverse-only alerts are suppressed; paired reference lines retain only KODEX 200 or SOXL. Direct manual Telegram command replies are preserved.
 - **SETTING parameters:** add the following rows to the SETTING worksheet. Column A is the variable name and column B is the value:
   - FAST_STOCH_K_PERIOD = 14
   - FAST_STOCH_D_PERIOD = 3
