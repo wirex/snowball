@@ -65,6 +65,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "SOX": self.snapshot(day=1.8, intraday=0.5, age=20_000),
             "SOXX": self.snapshot(day=1.5, intraday=0.4, age=20_000),
             "NQ": self.snapshot(day=0.7, intraday=0.3, age=25),
+            "US10Y": self.snapshot(day=0.1, intraday=0.0, age=20_000),
+            "VIX": self.snapshot(day=-3.0, intraday=-0.5, age=20_000),
         }
         result = strategy.score_kor_market_regime(
             market={
@@ -94,7 +96,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             params={
                 "flow_context_weight": 40.0, "samsung_weight": 20.0,
                 "hynix_weight": 20.0, "us_market_weight": 20.0,
-                "us_market_weights": {"SOX": 8.0, "SOXX": 6.0, "NQ": 6.0},
+                "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
                 "us_market_max_age_sec": 259200.0,
                 "us_futures_max_age_sec": 180.0,
                 "min_us_market_weight_coverage": 6.0,
@@ -106,6 +108,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["us_market_coverage_points"], 20.0)
         self.assertIn("SOX", result["us_market_scores"])
         self.assertIn("NQ", result["us_market_scores"])
+        self.assertIn("US10Y", result["us_market_scores"])
+        self.assertIn("VIX", result["us_market_scores"])
 
     def test_kor_waits_when_us_semiconductor_context_is_missing(self):
         stock = self.snapshot()
