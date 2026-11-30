@@ -387,10 +387,37 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
             return None
         return _pct_change(latest, prior[1])
 
-    # Use actual elapsed time, not the last N observed records; this matters
-    # for VIX because its index feed can have gaps outside cash-market hours.
     change_5m = _elapsed_change(5, max_gap_sec=120.0)
     change_15m = _elapsed_change(15, max_gap_sec=180.0)
+    change_60m = _elapsed_change(60, max_gap_sec=300.0)
+    change_120m = _elapsed_change(120, max_gap_sec=420.0)
+
+    # Track the current NY regular-session high and whether VIX keeps its spike.
+    latest_ny_date = datetime.fromtimestamp(
+        latest_ts, timezone.utc
+    ).astimezone(ZoneInfo("America/New_York")).date()
+    regular_session_bars = [
+        row for row in bars
+        if datetime.fromtimestamp(row[0], timezone.utc)
+        .astimezone(ZoneInfo("America/New_York")).date() == latest_ny_date
+        and (
+            datetime.fromtimestamp(row[0], timezone.utc)
+            .astimezone(ZoneInfo("America/New_York")).hour,
+            datetime.fromtimestamp(row[0], timezone.utc)
+            .astimezone(ZoneInfo("America/New_York")).minute,
+        ) >= (9, 30)
+        and (
+            datetime.fromtimestamp(row[0], timezone.utc)
+            .astimezone(ZoneInfo("America/New_York")).hour,
+            datetime.fromtimestamp(row[0], timezone.utc)
+            .astimezone(ZoneInfo("America/New_York")).minute,
+        ) < (16, 0)
+    ]
+    session_high = max((row[3] for row in regular_session_bars), default=None)
+    distance_from_session_high = (
+        _pct_change(latest, session_high)
+        if session_high is not None and session_high > 0 else None
+    )
     day_change = _pct_change(latest, previous_close)
 
     prior_volumes = [
@@ -424,6 +451,10 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
         "day_change_pct": day_change,
         "change_5m_pct": change_5m,
         "change_15m_pct": change_15m,
+        "change_60m_pct": change_60m,
+        "change_120m_pct": change_120m,
+        "session_high": session_high,
+        "distance_from_session_high_pct": distance_from_session_high,
         "volume": latest_volume,
         "average_volume_20": average_volume_20,
         "volume_ratio_20": volume_ratio_20,
@@ -460,6 +491,67 @@ def fetch_yahoo_intraday_snapshot(
         response.json(), now_ts=now_ts, trend_analyzer=trend_analyzer
     )
 
+
+
+def fetch_yahoo_daily_closes(symbol, now_ts=None, range_period="3mo", timeout=(4, 9)):
+    """Fetch completed daily closes for VIX statistical reference bands."""
+    symbol = str(symbol or "").strip()
+    if not symbol:
+        raise ValueError("empty Yahoo daily symbol")
+    url = YAHOO_CHART_BASE + quote(symbol, safe="^=.-")
+    response = requests.get(
+        url,
+        params={
+            "range": str(range_period or "3mo"),
+            "interval": "1d",
+            "includePrePost": "true",
+            "events": "history",
+        },
+        headers={"User-Agent": "Mozilla/5.0 SnowBall VIXDaily/1"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    chart = (response.json() or {}).get("chart") or {}
+    results = chart.get("result") or []
+    if not results or not isinstance(results[0], dict):
+        raise ValueError("Yahoo daily history unavailable")
+    result = results[0]
+    timestamps = result.get("timestamp") or []
+    quote_rows = ((result.get("indicators") or {}).get("quote") or [{}])
+    quote_row = quote_rows[0] if quote_rows and isinstance(quote_rows[0], dict) else {}
+    closes = quote_row.get("close") or []
+    now_dt = datetime.fromtimestamp(
+        float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()),
+        tz=timezone.utc,
+    ).astimezone(ZoneInfo("America/New_York"))
+    values = []
+    for index, stamp in enumerate(timestamps):
+        if index >= len(closes):
+            continue
+        close = _number(closes[index])
+        if close is None or close <= 0:
+            continue
+        try:
+            candle_date = datetime.fromtimestamp(float(stamp), timezone.utc).astimezone(
+                ZoneInfo("America/New_York")
+            ).date()
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        # Exclude today's still-forming daily candle; all references are prior closes.
+        if candle_date >= now_dt.date():
+            continue
+        values.append((candle_date.isoformat(), float(close)))
+    values.sort(key=lambda item: item[0])
+    if len(values) < 20:
+        raise ValueError(f"VIX 일봉 자료 부족({len(values)}/20)")
+    return {
+        "dates": [item[0] for item in values[-60:]],
+        "closes": [item[1] for item in values[-60:]],
+        "last_close_date": values[-1][0],
+        "completed_bars": len(values),
+        "source": "Yahoo Finance",
+        "source_frequency": "1d",
+    }
 
 def _fetch_yahoo_backup_intraday_snapshot(
     symbol, now_ts=None, timeout=(4, 9), range_period="1d", trend_analyzer=None
@@ -880,6 +972,7 @@ def fetch_usa_market_snapshot(
         "WTI": "CL=F",
         "DXY": "DX-Y.NYB",
         "VIX": "^VIX",
+        "VIX3M": "^VIX3M",
         "NQ": "NQ=F",
     }
     snapshots = {
@@ -915,6 +1008,20 @@ def fetch_usa_market_snapshot(
                     snapshots["macro"][key] = snap
             except Exception as exc:
                 snapshots["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    # Daily statistical reference is fetched independently from intraday VIX.
+    # It never replaces the live VIX quote used for an emergency decision.
+    try:
+        daily_history = fetch_yahoo_daily_closes(
+            "^VIX", now_ts=now_ts, range_period="3mo"
+        )
+        snapshots["vix_daily_history"] = daily_history
+        vix_snapshot = snapshots["macro"].get("VIX")
+        if isinstance(vix_snapshot, dict):
+            vix_snapshot["daily_reference"] = _vix_daily_reference_metrics(
+                daily_history.get("closes") or []
+            )
+    except Exception as exc:
+        snapshots["errors"]["VIX_DAILY"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     snapshots["fetched_at"] = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     return snapshots
 
