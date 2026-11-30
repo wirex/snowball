@@ -777,5 +777,131 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
 
 
+    def test_native_kis_five_minute_bars_are_scored_without_one_minute_fabrication(self):
+        ny = ZoneInfo("America/New_York")
+        start = datetime(2026, 11, 30, 9, 30, tzinfo=ny)
+        bars = []
+        for index in range(60):
+            price = 100.0 + index * 0.12
+            bars.append({
+                "timestamp": (start + timedelta(minutes=index * 5)).timestamp(),
+                "open": price - 0.03,
+                "high": price + 0.05,
+                "low": price - 0.05,
+                "close": price,
+                "volume": 1000.0 + index,
+            })
+        result = strategy.analyze_usa_trend(
+            bars, input_interval_minutes=5
+        )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 60)
+        self.assertEqual(result["required_bars"], 49)
+        self.assertEqual(result["trend_direction"], "BULLISH")
+        self.assertEqual(result["basis"], "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE")
+
+    def test_kis_snapshot_uses_black_friday_early_close_not_after_hours_bar(self):
+        ny = ZoneInfo("America/New_York")
+        bars = []
+        # Friday Nov. 27, 2026 was an early-close session at 13:00 ET.
+        bars.append({
+            "timestamp": datetime(2026, 11, 27, 12, 55, tzinfo=ny).timestamp(),
+            "open": 104.0, "high": 105.2, "low": 103.8,
+            "close": 105.0, "volume": 100.0,
+        })
+        # This 15:55 ET print is after-hours and must not become the session close.
+        bars.append({
+            "timestamp": datetime(2026, 11, 27, 15, 55, tzinfo=ny).timestamp(),
+            "open": 130.0, "high": 131.0, "low": 129.0,
+            "close": 130.0, "volume": 50.0,
+        })
+        bars.append({
+            "timestamp": datetime(2026, 11, 30, 8, 25, tzinfo=ny).timestamp(),
+            "open": 110.0, "high": 110.2, "low": 109.8,
+            "close": 110.0, "volume": 20.0,
+        })
+        now_ts = datetime(2026, 11, 30, 8, 30, tzinfo=ny).timestamp()
+        snapshot = strategy.build_usa_intraday_snapshot_from_bars(
+            bars, now_ts=now_ts, bar_interval_minutes=5, source="KIS OpenAPI"
+        )
+        self.assertEqual(strategy._usa_regular_close_clock(datetime(2026, 11, 27).date()), (13, 0))
+        self.assertEqual(snapshot["previous_close"], 105.0)
+        self.assertEqual(snapshot["previous_close_source"], "previous_regular_session_close")
+        self.assertAlmostEqual(snapshot["day_change_pct"], (110.0 / 105.0 - 1.0) * 100.0, places=4)
+        self.assertEqual(snapshot["source"], "KIS OpenAPI")
+
+    def test_vix_stale_vix3m_is_partial_not_normal_or_confirmed(self):
+        vix = {
+            "last": 24.0,
+            "day_change_pct": 0.5,
+            "change_60m_pct": 0.2,
+            "change_120m_pct": 0.3,
+            "distance_from_session_high_pct": -0.5,
+            "age_sec": 20.0,
+            "daily_reference": {
+                "ready": True, "sma10": 23.0, "bollinger_upper20": 28.0,
+            },
+        }
+        stale_vix3m = {"last": 25.0, "age_sec": 4075.0 * 60.0}
+        risk = strategy.analyze_vix_risk(vix, stale_vix3m)
+        self.assertTrue(risk["available"])
+        self.assertFalse(risk["term_data_available"])
+        self.assertEqual(risk["level"], "PARTIAL")
+        self.assertFalse(risk["risk_off"])
+        self.assertIn("VIX NORMAL 판정 보류", risk["reason"])
+
+    def test_kis_snapshot_fetcher_is_preferred_and_yahoo_fills_only_missing_symbols(self):
+        kis_snapshot = {
+            "trend": {"ready": True, "trend_score": 55.0, "trend_direction": "BULLISH"},
+            "trend_score": 55.0,
+            "age_sec": 30.0,
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+        }
+        kis_payload = {
+            "components": {"AAA": dict(kis_snapshot)},
+            "reference": {"SOXX": dict(kis_snapshot), "SOX": dict(kis_snapshot)},
+            "macro": {"VIX": dict(kis_snapshot)},
+            "errors": {},
+        }
+        with patch.object(
+            strategy, "fetch_soxx_constituents",
+            return_value=({"AAA": 60.0, "BBB": 40.0}, "2026-11-30"),
+        ), patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            return_value={
+                **kis_snapshot,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+            },
+        ) as yahoo_intraday, patch.object(
+            strategy, "_fetch_critical_macro_snapshot",
+            return_value={
+                **kis_snapshot,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+            },
+        ) as critical_macro, patch.object(
+            strategy, "fetch_yahoo_daily_closes",
+            return_value={"closes": [20.0 + i * 0.1 for i in range(20)]},
+        ):
+            result = strategy.fetch_usa_market_snapshot(
+                now_ts=1_795_000_100.0,
+                range_period="5d",
+                kis_snapshot_fetcher=lambda **kwargs: kis_payload,
+            )
+        yahoo_keys = {call.args[0] for call in yahoo_intraday.call_args_list}
+        self.assertIn("BBB", yahoo_keys)
+        self.assertNotIn("AAA", yahoo_keys)
+        self.assertNotIn("SOXX", yahoo_keys)
+        self.assertNotIn("^SOX", yahoo_keys)
+        self.assertNotIn("^VIX", yahoo_keys)
+        self.assertEqual(critical_macro.call_count, 1)
+        self.assertEqual(result["source_health"]["kis_component_count"], 1)
+        self.assertTrue(result["source_health"]["kis_soxx"])
+        self.assertTrue(result["source_health"]["kis_sox"])
+        self.assertTrue(result["source_health"]["kis_vix"])
+
+
 if __name__ == "__main__":
     unittest.main()
