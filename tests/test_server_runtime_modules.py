@@ -13,6 +13,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ServerRuntimeModuleTests(unittest.TestCase):
+
+    def test_boot_and_session_notifications_reach_both_channels(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn('VERSION = "11.30.29"', source)
+        self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
+        self.assertIn('send_telegram_message(_system_start_msg', source)
+        self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
+        notice_start = source.index("def notify_market_session_boundaries():")
+        notice_end = source.index("\\ndef is_usa_open_warmup_active", notice_start)
+        notice = source[notice_start:notice_end]
+        self.assertIn('for channel in ("TELEGRAM", "SHEET")', notice)
+        self.assertIn("send_telegram_message(", notice)
+        self.assertIn("log_to_sheet_col(", notice)
+
+    def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        start = source.index("def log_to_sheet_col(")
+        end = source.index("def _get_trading_session_label", start)
+        sheet_logger = source[start:end]
+        self.assertNotIn("if not is_confirmed_fill_row:\\n        return False", sheet_logger)
+        self.assertIn("is_operational_state_row", sheet_logger)
+        self.assertIn(r"\\[(?:MODE|BOOT|SYSTEM|SESSION)\\]", sheet_logger)
+
     def test_rebound_function_uses_the_original_server_namespace(self):
         source_globals = {"SHARED_VALUE": "module"}
         exec("def read_value():\n    return SHARED_VALUE\n", source_globals)
