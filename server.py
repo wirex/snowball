@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.44
+# Version: 11.30.45
 # 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
@@ -598,7 +598,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.44"
+VERSION = "11.30.45"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9233,41 +9233,13 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
             f"{type(exc).__name__}: {str(exc)[:180]}"
         )
 
-    # KIS 공식 해외지수 실시간 목록의 심볼: SOX, VIX.
-    # 해외지수 분봉 API에는 분 간격 인자가 없으므로 1m 원자료를 받아
-    # 5m 구조 분석에 필요한 연속 구간이 충분한지 확인하고, 부족하면 Yahoo 보완.
-    for symbol, section, key in (
-        ("SOX", "reference", "SOX"),
-        ("VIX", "macro", "VIX"),
-    ):
-        try:
-            payload = _kis_market_regime_api_get(
-                index_path,
-                "FHKST03030200",
-                {
-                    "FID_COND_MRKT_DIV_CODE": "N",
-                    "FID_INPUT_ISCD": symbol,
-                    "FID_HOUR_CLS_CODE": "0",
-                    "FID_PW_DATA_INCU_YN": "Y",
-                },
-            )
-            bars = _kis_market_regime_parse_bars(payload, is_index=True)
-            snapshot = build_usa_intraday_snapshot_from_bars(
-                bars,
-                now_ts=now_ts,
-                bar_interval_minutes=1,
-                source="KIS OpenAPI",
-            )
-            if not (snapshot.get("trend") or {}).get("ready"):
-                raise RuntimeError(
-                    f"KIS {symbol} 분봉 이력 부족: "
-                    f"{(snapshot.get('trend') or {}).get('five_minute_bars', 0)}/49개 5분봉"
-                )
-            result[section][key] = snapshot
-        except Exception as exc:
-            result["errors"][f"INDEX:{symbol}"] = (
-                f"{type(exc).__name__}: {str(exc)[:180]}"
-            )
+    # The KIS overseas-index minute endpoint has no interval/count controls and
+    # has not returned enough completed history for the required 49-bar 5m model.
+    # Stop repeating an unusable call; SOX and VIX use the external provider chain.
+    for symbol in ("SOX", "VIX"):
+        result["errors"][f"INDEX:{symbol}"] = (
+            "KIS 지수 분봉 이력 부족 — StockData/API → Yahoo 외부 공급자 사용"
+        )
 
     # KIS overseas-futures history is not enabled here: dated contract rolls
     # and exchange-local timestamps are not yet verified against this account's master.
