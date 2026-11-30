@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.07
+# Version: 11.30.08
+# 11.30.08: One entry per market/date; KOR 10:30 KST, USA NY 10:00; held-ETF 3m BOS exit and EOD close.
 # 11.30.07: Use completed 5m Stochastic for KOR/USA BUY alerts; retain completed 3m Bearish BOS exit alerts.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
@@ -578,7 +579,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.07"
+VERSION = "11.30.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -626,8 +627,9 @@ MAIN_SIGNAL_SOURCE = "SESSION_EMA"
 # 11.30.03: One shared live-entry authority for KOR and USA.
 BOS_PRIMARY_ENTRY_ENABLED = True
 STOCHASTIC_MONITOR_ONLY = True
-# 11.30.07: Route user-facing entry alerts to completed 5m Stochastic; retain 3m BOS exit alerts.
+# 11.30.08: One fixed-time daily direction decision is the only automatic entry authority.
 FAST_STOCHASTIC_PRIMARY_TRADE_ALERT_ENABLED = True
+DAILY_SINGLE_TRADE_ENABLED = True
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
@@ -10546,7 +10548,7 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
 
 
 
-def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None):
+def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None, is_daily_strategy=False, single_attempt=False):
     """매수 실행.
 
     자동/수동 모두 전체 목표수량을 먼저 계산한 후 실제 체결수량과
@@ -10580,7 +10582,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     # 최대 6회까지 반복 주문하여 가능한 한 100% 목표수량을 채운다.
     # /buy, /sw 수동주문도 동일한 보충 매수 경로를 사용한다.
 
-    max_attempts = 6
+    max_attempts = 1 if single_attempt else 6
     qty_retries = 3 if fast else 4
     qty_gap = 0.35 if fast else 0.5
     pause = 0.8 if fast else 1.5
@@ -10708,7 +10710,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             f"(누적 {accumulated_bought_qty}주)",
         )
 
-        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct):
+        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct, is_daily_strategy=is_daily_strategy):
             order_result=get_current_order_result()
             filled_now=float(order_result.get("filled_qty",0) or 0)
             if filled_now<=0:
@@ -14428,6 +14430,14 @@ def execute_decision(
             and quant_result.get("EMA_PRIMARY_BOS_EXIT_ONLY", False)
         )
     )
+    if not exit_only:
+        log_event_keepalive(
+            f"LEGACY_DIRECTION_SWITCH_DISABLED_{mode}",
+            f"🛡️ [DAILY TRADE ONLY] {mode} 일반 EMA/BOS 방향전환 주문 비활성 "
+            "| 고정시각 1회 진입과 보유 ETF 3분봉 BOS 청산만 사용",
+            interval_sec=300,
+        )
+        return False
     previous_final_direction = _ai_norm_direction(
         (
             quant_result.get("EMA_PRIMARY_BOS_EXIT_DIRECTION")
@@ -15846,7 +15856,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_range_guard=False):
+def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False, is_range_guard=False, is_daily_strategy=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -15858,6 +15868,22 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
 
     mode = str(mode or "").upper().strip()
+
+    if side == "BUY" and not is_manual and not bool(is_daily_strategy):
+        blocked_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+        blocked_result.update({
+            "ticker": ticker, "side": side, "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": "DAILY_SINGLE_TRADE_ONLY: legacy automatic BUY path disabled",
+        })
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = blocked_result
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_LEGACY_BUY_BLOCK_{mode}_{ticker}",
+            f"🛡️ [DAILY TRADE GATE] {mode} {ticker} 자동 BUY 차단 "
+            "| KOR 10:30 / USA NY 10:00 고정 판단 경로만 허용",
+            interval_sec=300,
+        )
+        return False
 
     # 중간호가 주문의 취소 상태가 불확실하면 중복 BUY 주문을 방지한다.
     if mode == "USA" and side == "BUY":
@@ -16788,6 +16814,7 @@ def execute_order(
     passive_spread_pct=None,
     single_attempt=False,
     is_range_guard=False,
+    is_daily_strategy=False,
 ):
     """Serialize broker execution and retain its result per calling market thread."""
     with ORDER_TRANSACTION_LOCK:
@@ -16822,6 +16849,7 @@ def execute_order(
                 passive_spread_pct=passive_spread_pct,
                 single_attempt=single_attempt,
                 is_range_guard=is_range_guard,
+                is_daily_strategy=is_daily_strategy,
             )
         finally:
             result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
@@ -22135,15 +22163,15 @@ def _kor_vwap_10_30_report(now, market):
         f"• 환율 해석: {result.get('fx_actor_note')}\n"
         f"• 근거:\n{reasons_text}\n"
         f"• 상승 점수 {result.get('bull_score', 0)} / 하락 점수 {result.get('bear_score', 0)}\n"
-        "• 이 판단은 추천 알림 전용이며 주문을 직접 발생시키지 않습니다."
+        "• 10:30 국장 당일 유일 방향 판단입니다. /auto ON 및 주문 안전조건 통과 시 선택 ETF 1회 진입합니다."
     )
     sent = _kor_vwap_send(message)
-    if sent:
-        state["report_1030_date"] = session_date
-        state["report_1030_direction"] = direction
-        state["report_1030_message"] = message
-        _kor_vwap_state_save(force=True)
-    return sent
+    state["report_1030_date"] = session_date
+    state["report_1030_direction"] = direction
+    state["report_1030_message"] = message
+    state["report_1030_sent"] = bool(sent)
+    _kor_vwap_state_save(force=True)
+    return result
 
 
 def _kor_vwap_holdings(force=False):
@@ -22781,9 +22809,24 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 "• 사유: 서버가 10:35 이후 시작/복구되어 10:30 이전 비교 수급 표본이 없습니다.\n"
                 "• 과거 수급을 실시간으로 간주하지 않습니다."
             )
-            if sent:
-                state["report_1030_date"] = session_date
-                _kor_vwap_state_save(force=True)
+            state["report_1030_date"] = session_date
+            state["report_1030_direction"] = "WAIT"
+            state["report_1030_message"] = "10:35 이후 서버 복구 — 10:30 판단창을 놓쳐 당일 진입 없음"
+            state["report_1030_sent"] = bool(sent)
+            _kor_vwap_state_save(force=True)
+
+    # KOR has only one entry decision: the saved 10:30 flow/futures/FX report.
+    if str(state.get("report_1030_date") or "") == session_date:
+        _kor_1030_direction = str(state.get("report_1030_direction") or "WAIT").upper().strip()
+        _kor_daily_direction = (
+            "BULLISH" if _kor_1030_direction == "KODEX200"
+            else "BEARISH" if _kor_1030_direction == "KODEX_INVERSE"
+            else "NEUTRAL"
+        )
+        _daily_single_trade_consider_entry(
+            "KOR", _kor_daily_direction, now_kst=now,
+            reason=str(state.get("report_1030_message") or "KOR 10:30 수급·환율 판단"),
+        )
 
     morning_review_position_snapshot = None
     morning_review_live_price = None
@@ -22799,26 +22842,11 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
         if live_price > 0:
             if morning_review_position_snapshot is not None:
                 morning_review_live_price = live_price
-            exit_plan = kor_vwap_evaluate_exit(
-                position,
-                market,
-                live_price,
-                now,
-                stop_loss_pct=_safe_float(
-                    LIVE_CONFIG.get("KOR_VWAP_STOP_LOSS_PCT"), 0.40
-                ),
-                take_profit_pct=_safe_float(
-                    LIVE_CONFIG.get("KOR_VWAP_TAKE_PROFIT_PCT"), 0.65
-                ),
+            log_event_keepalive(
+                "KOR_LEGACY_POSITION_BOS_EOD_ONLY",
+                f"🛡️ [KOR DAILY STRATEGY] 기존 {ticker_label} 보유분 — 통합 BOS/EOD 관리기로 이전 대기",
+                interval_sec=300,
             )
-            if exit_plan:
-                if morning_review_position_snapshot is not None:
-                    morning_review_exit_reason = str(
-                        exit_plan.get("reason") or ""
-                    )
-                _kor_vwap_submit_exit(
-                    state, position, exit_plan, holdings=holdings
-                )
         else:
             log_event_keepalive(
                 "KOR_VWAP_POSITION_QUOTE_MISSING",
@@ -22827,61 +22855,12 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 interval_sec=60,
             )
     elif allow_new_entries and not pending_active and not state.get("overnight_position"):
-        if state.get("state_load_error"):
-            log_event_keepalive(
-                "KOR_VWAP_STATE_ERROR_ENTRY_BLOCK",
-                "🔐 [KOR VWAP] 상태 파일 오류 — 당일 신규 신호/자동진입 차단",
-                interval_sec=300,
-            )
-        elif average_range is None:
-            log_event_keepalive(
-                "KOR_VWAP_ATR_WAIT",
-                "⏳ [KOR VWAP] 최근 5일 평균 일중범위 미확인 "
-                "— 신규 신호 평가 대기",
-                interval_sec=180,
-            )
-        else:
-            if not STOCHASTIC_MONITOR_ONLY and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
-                # The Stochastic/BOS executor owns new entries; keep this VWAP engine exit-only
-                # for positions it already owns so two engines cannot buy the same KOR session.
-                entry = None
-                log_event_keepalive(
-                    "KOR_VWAP_ENTRY_ROUTED_TO_FAST_STOCH",
-                    "🧭 [KOR ENTRY ROUTING] 신규 진입은 10분 Stochastic로 전달 — 기존 VWAP 포지션 관리는 유지",
-                    interval_sec=300,
-                )
-            else:
-                # AUTO OFF is observation-only, not strategy-off:
-                # evaluate and notify entry candidates even when the account already
-                # holds a manual/untracked KODEX position. Real order safeguards
-                # remain inside _kor_vwap_submit_entry() after its observation-mode
-                # early return, so AUTO ON still cannot stack onto an existing holding.
-                entry = kor_vwap_evaluate_morning_entry(
-                    state,
-                    market,
-                    flow,
-                    now,
-                    average_range,
-                    min_daily_range_pct=_safe_float(
-                        LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
-                    ),
-                    flow_max_age_sec=_safe_float(
-                        LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
-                    ),
-                )
-                if entry is None:
-                    entry = kor_vwap_evaluate_afternoon_entry(
-                        state,
-                        market,
-                        now,
-                        average_range,
-                        min_daily_range_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
-                        ),
-                        retest_tolerance_pct=_safe_float(
-                            LIVE_CONFIG.get("KOR_VWAP_RETEST_TOLERANCE_PCT"), 0.08
-                        ),
-                    )
+        entry = None
+        log_event_keepalive(
+            "KOR_LEGACY_VWAP_ENTRIES_RETIRED",
+            "🛡️ [KOR DAILY STRATEGY] 기존 오전/오후 반복 VWAP 진입 비활성 — 10:30 단일 판단만 허용",
+            interval_sec=600,
+        )
     _kor_diag = kor_vwap_build_entry_diagnostic(
         state, market, flow, now, average_range,
         allow_new_entries=allow_new_entries,
@@ -23673,7 +23652,7 @@ def _fast_stochastic_observe_ticker(
         log_to_sheet_col(COL_DECI, message, dedup_sec=60)
         send_telegram_message(message, apply_direction_light=False)
 
-    if run_bos and not STOCHASTIC_MONITOR_ONLY:
+    if run_bos:
         _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst)
 
     if stochastic_result is None:
@@ -23731,102 +23710,235 @@ def _fast_stochastic_observe_ticker(
         _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
 
 
+def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+    if isinstance((state.get("positions") or {}).get(mode), dict):
+        return True
+    if isinstance((state.get("pending_orders") or {}).get(mode), dict):
+        return False
+
+    if mode == "KOR":
+        legacy = _kor_vwap_state_load()
+        old_position = legacy.get("position")
+        if not isinstance(old_position, dict) or legacy.get("pending_entry") or legacy.get("pending_exit"):
+            return False
+        ticker = str(old_position.get("ticker") or "").upper().strip()
+        if ticker not in (KOR_LEV, KOR_INV):
+            return False
+        holdings = _fast_stochastic_market_holdings(mode)
+        if holdings is None:
+            return False
+        qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
+        if qty <= 0:
+            legacy["position"] = None
+            legacy["overnight_position"] = False
+            _kor_vwap_state_save(force=True)
+            return False
+        entry_at = str(old_position.get("entry_time") or "")
+        try:
+            entry_dt = datetime.fromisoformat(entry_at)
+            if entry_dt.tzinfo is None:
+                entry_dt = entry_dt.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+            entry_date = entry_dt.strftime("%Y%m%d")
+        except Exception:
+            entry_date = str(legacy.get("session_date") or now_kst.strftime("%Y%m%d")).replace("-", "")
+        direction = "BULLISH" if ticker == KOR_LEV else "BEARISH"
+        position = {
+            "mode": mode, "ticker": ticker, "direction": direction,
+            "qty": qty, "entry_price": _safe_float(old_position.get("entry_price"), 0.0),
+            "entry_at": entry_at or now_kst.isoformat(timespec="seconds"),
+            "session_date": entry_date, "paper": False,
+            "exit_requested": False, "last_order_attempt_ts": 0.0,
+            "migrated_from": "KOR_VWAP",
+        }
+        legacy["position"] = None
+        legacy["pending_entry"] = None
+        legacy["pending_exit"] = None
+        legacy["overnight_position"] = False
+        _kor_vwap_state_save(force=True)
+    else:
+        legacy = _usa_soxx_orb_load_state()
+        old_trade = legacy.get("active_trade")
+        if not isinstance(old_trade, dict) or bool(old_trade.get("paper", False)) or legacy.get("pending_order"):
+            return False
+        ticker = str(old_trade.get("ticker") or "").upper().strip()
+        if ticker not in (USA_LEV, USA_INV):
+            return False
+        holdings = _fast_stochastic_market_holdings(mode)
+        if holdings is None:
+            return False
+        qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
+        if qty <= 0:
+            legacy["active_trade"] = None
+            legacy["pending_action"] = ""
+            _usa_soxx_orb_save_state(legacy)
+            return False
+        entry_date = str(old_trade.get("session_date") or now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d"))
+        direction = "BULLISH" if ticker == USA_LEV else "BEARISH"
+        position = {
+            "mode": mode, "ticker": ticker, "direction": direction,
+            "qty": qty, "entry_price": _safe_float(old_trade.get("entry_price"), 0.0),
+            "entry_at": str(old_trade.get("started_at") or now_kst.isoformat(timespec="seconds")),
+            "session_date": entry_date.replace("-", ""), "paper": False,
+            "exit_requested": False, "last_order_attempt_ts": 0.0,
+            "migrated_from": "USA_SOXX_ORB",
+        }
+        legacy["active_trade"] = None
+        legacy["pending_action"] = ""
+        legacy["pending_order"] = None
+        _usa_soxx_orb_save_state(legacy)
+
+    state.setdefault("positions", {})[mode] = position
+    current_date = (
+        now_kst.strftime("%Y%m%d") if mode == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    )
+    state.setdefault("daily_decision_dates", {"KOR": "", "USA": ""})[mode] = current_date
+    state.setdefault("daily_decisions", {"KOR": None, "USA": None})[mode] = {
+        "session_date": current_date,
+        "direction": direction,
+        "ticker": ticker,
+        "status": "LEGACY_POSITION_ADOPTED",
+        "reason": f"이전 전략({position.get('migrated_from')}) 보유분을 BOS/EOD 관리기로 이전",
+        "decided_at": now_kst.isoformat(timespec="seconds"),
+    }
+    _fast_stochastic_trade_state_save()
+    log_event_keepalive(
+        f"DAILY_SINGLE_TRADE_LEGACY_ADOPTED_{mode}_{ticker}",
+        f"🔄 [DAILY SINGLE TRADE] 기존 {mode} {ticker} {qty}주 보유분을 BOS/EOD 관리기로 이전",
+        interval_sec=300,
+    )
+    return True
+
+
 def _fast_stochastic_poll_market(mode, now_kst):
     mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+    now_kst = _as_kst_datetime(now_kst)
+    state = _fast_stochastic_trade_state_load()
+    if bool(state.get("state_load_error")):
+        return
+
+    # Keep KOR pre-open futures/NXT context for the 10:30 decision, throttled to once/minute.
+    if mode == "KOR":
+        if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+            return
+        local_clock = now_kst.time().replace(second=0, microsecond=0, tzinfo=None)
+        if dtime(8, 0) <= local_clock < dtime(9, 0):
+            poll_key = now_kst.strftime("%Y%m%d%H%M")
+            with FAST_STOCHASTIC_RUNTIME_LOCK:
+                if FAST_STOCHASTIC_LAST_POLL.get("KOR_PREOPEN") == poll_key:
+                    return
+                FAST_STOCHASTIC_LAST_POLL["KOR_PREOPEN"] = poll_key
+            collect_kor_nxt_premarket_snapshot(now_kst)
+            collect_kor_premarket_futures_snapshot(now_kst)
+            if now_kst.strftime("%H%M") == "0859":
+                _capture_kor_preopen_gap_snapshot(now_kst)
+            return
+
+    if _fast_stochastic_reconcile_pending(mode, state) == "WAIT":
+        return
+    _daily_single_trade_adopt_legacy_position(mode, state, now_kst)
+    position = (state.get("positions") or {}).get(mode)
+    if not isinstance(position, dict):
+        return
+    ticker = str(position.get("ticker") or "").upper().strip()
+    if not ticker:
+        return
+
+    current_date = (
+        now_kst.strftime("%Y%m%d") if mode == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    )
+    entry_date = str(position.get("session_date") or "")
+    overnight_exit_due = bool(entry_date and entry_date != current_date)
+    retry_due = bool(position.get("exit_requested", False))
+
     if mode == "KOR":
         local_now = now_kst
-        local_time = local_now.time().replace(second=0, microsecond=0, tzinfo=None)
-        if (
-            local_now.weekday() >= 5
-            or local_now.strftime("%Y-%m-%d") in KOR_HOLIDAYS
-        ):
+        local_clock = local_now.time().replace(second=0, microsecond=0, tzinfo=None)
+        if not (dtime(9, 0) <= local_clock <= dtime(15, 30)):
             return
-        # NXT premarket and the existing futures/auction context are collected
-        # independently from KODEX ETF candle calculations.
-        if dtime(8, 0) <= local_time < dtime(9, 0):
-            collect_kor_nxt_premarket_snapshot(local_now)
-            collect_kor_premarket_futures_snapshot(local_now)
-            if local_now.strftime("%H%M") == "0859":
-                _capture_kor_preopen_gap_snapshot(local_now)
+        market_open, _market_reason = is_trading_day(mode="KOR")
+        if not market_open:
             return
-        if not (dtime(9, 3) <= local_time <= dtime(15, 30)):
-            return
-        run_bos = int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10
-        run_stochastic = (
-            dtime(9, 5) <= local_time <= dtime(15, 30)
-            and int(local_now.minute) % 5 == 0
-            and int(local_now.second) >= 10
+        due = (
+            (int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10)
+            or local_clock >= dtime(15, 15)
+            or overnight_exit_due
+            or retry_due
         )
-        if not (run_bos or run_stochastic):
-            return
-        market_open, market_reason = is_trading_day(mode="KOR")
-    elif mode == "USA":
-        session = get_usa_session(now_kst)
-        if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
-            return
-        LIVE_CONFIG["USA_SESSION"] = session
-        local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
-        run_bos = int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10
-        run_stochastic = int(local_now.minute) % 5 == 0 and int(local_now.second) >= 10
-        if not (run_bos or run_stochastic):
-            return
-        market_open, market_reason = is_trading_day(mode="USA")
     else:
-        return
+        local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
+        local_clock = local_now.timetz().replace(tzinfo=None)
+        if get_usa_session(now_kst) != "REGULAR":
+            return
+        market_open, _market_reason = is_trading_day(mode="USA")
+        if not market_open:
+            return
+        due = (
+            (int(local_now.minute) % 3 == 0 and int(local_now.second) >= 10)
+            or local_clock >= dtime(15, 50)
+            or overnight_exit_due
+            or retry_due
+        )
 
-    if not market_open:
+    if not due:
+        return
+    poll_key = local_now.strftime("%Y%m%d%H%M")
+    poll_name = f"{mode}_BOS"
+    with FAST_STOCHASTIC_RUNTIME_LOCK:
+        if FAST_STOCHASTIC_LAST_POLL.get(poll_name) == poll_key:
+            return
+        FAST_STOCHASTIC_LAST_POLL[poll_name] = poll_key
+
+    holdings = _fast_stochastic_market_holdings(mode)
+    if holdings is None:
         log_event_keepalive(
-            f"STOCH_BOS_CLOSED_{mode}",
-            f"⏸️ [STOCH/BOS] {mode} 휴장 — {market_reason}",
-            interval_sec=1800,
+            f"DAILY_SINGLE_TRADE_EXIT_BALANCE_WAIT_{mode}",
+            f"⏳ [DAILY SINGLE TRADE] {mode} 계좌 잔고 확인 실패 — BOS/EOD 청산 판단 대기",
+            interval_sec=60,
         )
         return
-
-    poll_specs = []
-    if run_bos:
-        poll_specs.append((f"{mode}_BOS", local_now.strftime("%Y%m%d%H%M")))
-    if run_stochastic:
-        poll_specs.append((f"{mode}_STOCH", local_now.strftime("%Y%m%d%H%M")))
-    run_bos = False
-    run_stochastic = False
-    with FAST_STOCHASTIC_RUNTIME_LOCK:
-        for key_name, poll_key in poll_specs:
-            if FAST_STOCHASTIC_LAST_POLL.get(key_name) == poll_key:
-                continue
-            FAST_STOCHASTIC_LAST_POLL[key_name] = poll_key
-            if key_name.endswith("_BOS"):
-                run_bos = True
-            else:
-                run_stochastic = True
-    if not (run_bos or run_stochastic):
+    actual_qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
+    if actual_qty <= 0:
+        state["positions"][mode] = None
+        state["pending_orders"][mode] = None
+        _fast_stochastic_trade_state_save()
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_EXTERNAL_FLAT_{mode}_{ticker}",
+            f"ℹ️ [DAILY SINGLE TRADE] {mode} {ticker} 잔고 0주 — 포지션 종료 확인",
+            interval_sec=120,
+        )
         return
+    position["qty"] = actual_qty
+    state["positions"][mode] = position
+    _fast_stochastic_trade_state_save()
 
-    tickers = (KOR_LEV,) if mode == "KOR" else (USA_LEV,)
-    for ticker in tickers:
-        try:
-            _fast_stochastic_observe_ticker(
-                mode, ticker, now_kst,
-                run_stochastic=run_stochastic, run_bos=run_bos,
-            )
-        except Exception as exc:
-            log_event_keepalive(
-                f"FAST_STOCH_BOS_ERROR_{mode}_{ticker}",
-                f"⚠️ [STOCH/BOS] {mode} {ticker} 계산 오류 "
-                f"| {type(exc).__name__}: {exc}",
-                interval_sec=300,
-            )
+    try:
+        _fast_stochastic_observe_ticker(
+            mode, ticker, now_kst, run_stochastic=False, run_bos=True
+        )
+    except Exception as exc:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_BOS_ERROR_{mode}_{ticker}",
+            f"⚠️ [DAILY SINGLE TRADE] {mode} {ticker} 완료 3분봉 BOS 감시 오류 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
 
 
 def fast_stochastic_monitor_thread():
-    """Observe 5m Stochastic BUY and retain 3m bearish BOS exit alerts without placing orders."""
+    """Run the fixed-time daily entry's held-position BOS/EOD exit manager."""
     log_to_file(
-        "📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 "
-        "| KOR NXT 08:00~08:50 장전 방향 수집 "
-        f"| BUY=완료 5분봉 Fast %K({ _fast_stochastic_runtime_parameters()[0] }) "
-        f"K/D 상향 교차 + K≤{ _fast_stochastic_runtime_parameters()[2]:g} "
-        "| EXIT=완료 3분봉 Bearish BOS "
-        "| KOR ETF 10분봉은 KRX J 데이터만 사용 "
-        "| 스토캐스틱은 모니터링 전용 — 실제 주문 없음"
+        "📊 [DAILY SINGLE TRADE] 통합 BOS/EOD 청산 감시 시작 "
+        "| KOR KST 10:30 / USA NY 10:00 일일 1회 진입 "
+        "| 보유 ETF 완료 3분봉 Bearish BOS 청산 "
+        "| KOR 15:15 / USA NY 15:50 강제청산 "
+        "| Stochastic BUY 및 반복 진입 비활성"
     )
     while True:
         try:
@@ -23860,6 +23972,8 @@ def _fast_stochastic_trade_state_default():
         "pending_orders": {"KOR": None, "USA": None},
         "last_entry_keys": {"KOR": "", "USA": ""},
         "last_exit_keys": {"KOR": "", "USA": ""},
+        "daily_decision_dates": {"KOR": "", "USA": ""},
+        "daily_decisions": {"KOR": None, "USA": None},
     }
 
 
@@ -23888,6 +24002,8 @@ def _fast_stochastic_trade_state_load():
             ("pending_orders", {"KOR": None, "USA": None}),
             ("last_entry_keys", {"KOR": "", "USA": ""}),
             ("last_exit_keys", {"KOR": "", "USA": ""}),
+            ("daily_decision_dates", {"KOR": "", "USA": ""}),
+            ("daily_decisions", {"KOR": None, "USA": None}),
         ):
             value = state.get(key)
             if not isinstance(value, dict):
@@ -24003,63 +24119,160 @@ def _fast_stochastic_reconcile_pending(mode, state, holdings=None):
     return "RECONCILED"
 
 
-def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now_kst):
+def _daily_single_trade_consider_entry(mode, direction, now_kst=None, reason=""):
+    """Persist one direction decision per market/date and optionally submit its sole BUY."""
     mode = str(mode or "").upper().strip()
-    ticker = str(ticker or "").upper().strip()
-    if STOCHASTIC_MONITOR_ONLY or not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
+    if mode not in ("KOR", "USA") or not DAILY_SINGLE_TRADE_ENABLED:
+        return False
+    now = _as_kst_datetime(now_kst)
+    if mode == "KOR":
+        local_now = now
+        local_clock = local_now.time().replace(tzinfo=None)
+        session_date = local_now.strftime("%Y%m%d")
+        entry_start, entry_end = dtime(10, 30), dtime(10, 35)
+        window_label = "KST 10:30~10:34"
+    else:
+        local_now = now.astimezone(ZoneInfo("America/New_York"))
+        local_clock = local_now.timetz().replace(tzinfo=None)
+        session_date = local_now.strftime("%Y%m%d")
+        entry_start, entry_end = dtime(10, 0), dtime(10, 5)
+        window_label = "New York 10:00~10:04"
+
+    if local_clock < entry_start:
+        return False
+
+    state = _fast_stochastic_trade_state_load()
+    if bool(state.get("state_load_error")):
         log_event_keepalive(
-            f"FAST_STOCH_MONITOR_ONLY_BUY_{mode}_{ticker}",
-            f"👁️ [STOCH MONITOR ONLY] [{mode}] {ticker} — 매수조건 관찰, 실제 주문 차단",
+            f"DAILY_SINGLE_TRADE_STATE_ERROR_{mode}",
+            f"🔐 [DAILY SINGLE TRADE] {mode} 상태 파일 오류 — 중복진입 방지를 위해 신규 주문 차단",
             interval_sec=300,
         )
         return False
-    if mode not in ("KOR", "USA") or not signal_key:
+    decision_dates = state.setdefault("daily_decision_dates", {"KOR": "", "USA": ""})
+    decisions = state.setdefault("daily_decisions", {"KOR": None, "USA": None})
+    if str(decision_dates.get(mode) or "") == session_date:
+        return False
+
+    raw_direction = str(direction or "NEUTRAL").upper().strip()
+    if mode == "KOR":
+        raw_direction = {
+            "KODEX200": "BULLISH",
+            "KODEX_INVERSE": "BEARISH",
+            "WAIT": "NEUTRAL",
+        }.get(raw_direction, raw_direction)
+    selected_direction = raw_direction if raw_direction in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    missed_window = local_clock >= entry_end
+    if missed_window:
+        selected_direction = "NEUTRAL"
+        status = "MISSED_ENTRY_WINDOW"
+        reason_text = f"{window_label} 판단창을 놓쳐 오늘은 진입하지 않습니다."
+    elif selected_direction == "NEUTRAL":
+        status = "WAIT"
+        reason_text = str(reason or "고정 판단시각의 시장 방향 중립 또는 필수 데이터 부족")
+    else:
+        status = "DECIDED"
+        reason_text = str(reason or "정규장 시작 후 지정된 판단시각의 확정 방향")
+
+    # Persist/consume the date before broker interaction. Failure, exit, or restart cannot re-arm it.
+    decision_dates[mode] = session_date
+    target_ticker = (
+        (KOR_LEV if selected_direction == "BULLISH" else KOR_INV)
+        if mode == "KOR"
+        else (USA_LEV if selected_direction == "BULLISH" else USA_INV)
+    ) if selected_direction in ("BULLISH", "BEARISH") else ""
+    target_name = {
+        KOR_LEV: "KODEX 200", KOR_INV: "KODEX 인버스",
+        USA_LEV: "SOXL", USA_INV: "SOXS",
+    }.get(target_ticker, "관망")
+    decisions[mode] = {
+        "session_date": session_date,
+        "direction": selected_direction,
+        "ticker": target_ticker,
+        "status": status,
+        "reason": reason_text[:500],
+        "decided_at": now.isoformat(timespec="seconds"),
+        "entry_window": window_label,
+    }
+    state["daily_decision_dates"] = decision_dates
+    state["daily_decisions"] = decisions
+    _fast_stochastic_trade_state_save()
+
+    decision_message = (
+        f"🧭 [{mode} 당일 1회 방향 결정]\n"
+        f"• 판단 시각: {local_now:%Y-%m-%d %H:%M:%S} {'KST' if mode == 'KOR' else 'ET'}\n"
+        f"• 방향: {selected_direction}\n"
+        f"• 선택 종목: {target_name}{f' ({target_ticker})' if target_ticker else ''}\n"
+        f"• 상태: {status}\n"
+        f"• 근거: {reason_text[:260]}\n"
+        "• 당일 추가진입·반대 ETF 전환·재진입: 금지"
+    )
+    log_to_file(decision_message.replace("\n", " | "))
+    try:
+        send_telegram_message(decision_message, apply_direction_light=False)
+    except Exception as exc:
+        log_to_file(f"⚠️ [DAILY SINGLE TRADE NOTICE] {mode} {type(exc).__name__}: {exc}")
+
+    if selected_direction not in ("BULLISH", "BEARISH"):
+        return False
+    return _daily_single_trade_submit_buy(
+        mode, target_ticker,
+        f"{mode}:{session_date}:OPEN_PLUS_10M:{selected_direction}",
+        selected_direction, reason_text, now,
+    )
+
+
+def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, now_kst):
+    """Submit the only authorized automatic BUY for a market/date."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH") or not signal_key:
         return False
     if is_observation_mode():
         log_event_keepalive(
-            f"FAST_STOCH_BUY_AUTO_OFF_{mode}",
-            f"👁️ [STOCH 실매수 보류] [{mode}] /auto OFF — 매수 신호만 기록",
+            f"DAILY_SINGLE_TRADE_AUTO_OFF_{mode}",
+            f"👁️ [DAILY SINGLE TRADE] {mode} {ticker} 신호만 기록 — /auto OFF, 실제 주문 없음",
             interval_sec=300,
         )
         return False
     if BUY_DISABLED or TRADING_SHUTDOWN_TODAY or STOP_LOSS_IN_PROGRESS:
         log_event_keepalive(
-            f"FAST_STOCH_BUY_RISK_BLOCK_{mode}",
-            f"🛡️ [STOCH 실매수 차단] [{mode}] BUY_DISABLED/당일중단/손절진행 보호 상태",
+            f"DAILY_SINGLE_TRADE_RISK_BLOCK_{mode}",
+            f"🛡️ [DAILY SINGLE TRADE] {mode} BUY_DISABLED/당일중단/손절진행 보호 상태",
             interval_sec=60,
         )
         return False
     if not is_regular_auto_trade_session(mode, "BUY", now_kst):
         log_event_keepalive(
-            f"FAST_STOCH_BUY_SESSION_BLOCK_{mode}",
-            f"⏱️ [STOCH 실매수 보류] [{mode}] 정규장 자동매수 허용시간이 아님",
+            f"DAILY_SINGLE_TRADE_SESSION_BLOCK_{mode}",
+            f"⏱️ [DAILY SINGLE TRADE] {mode} 정규장 자동매수 시간이 아님",
             interval_sec=300,
         )
         return False
 
+    state = _fast_stochastic_trade_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+    if _fast_stochastic_reconcile_pending(mode, state) == "WAIT":
+        return False
+    if isinstance(state["positions"].get(mode), dict) or isinstance(state["pending_orders"].get(mode), dict):
+        return False
+
     if mode == "KOR":
-        clock = now_kst.time().replace(tzinfo=None)
-        if not (dtime(9, 10) <= clock < dtime(14, 40)):
-            return False
         if ticker not in (KOR_LEV, KOR_INV):
             return False
-        allowed, context = _kor_fast_stochastic_premarket_gate(ticker, now_kst)
-        if not allowed:
-            log_event_keepalive(
-                f"FAST_STOCH_LIVE_NXT_BLOCK_{ticker}",
-                f"⛔ [STOCH 실매수 차단] {ticker} 장전/NXT 확인 실패 — {context}",
-                interval_sec=60,
-            )
-            return False
-        legacy_state = _kor_vwap_state_load()
+        legacy = _kor_vwap_state_load()
         if (
-            isinstance(legacy_state.get("position"), dict)
-            or isinstance(legacy_state.get("pending_entry"), dict)
-            or isinstance(legacy_state.get("pending_exit"), dict)
+            isinstance(legacy.get("position"), dict)
+            or isinstance(legacy.get("pending_entry"), dict)
+            or isinstance(legacy.get("pending_exit"), dict)
+            or bool(legacy.get("overnight_position"))
         ):
             log_event_keepalive(
-                "FAST_STOCH_KOR_LEGACY_POSITION_BLOCK",
-                "🛡️ [STOCH 실매수 차단] 기존 KOR VWAP 포지션/주문을 먼저 정리해야 합니다.",
+                "DAILY_SINGLE_TRADE_KOR_LEGACY_POSITION_BLOCK",
+                "🛡️ [DAILY SINGLE TRADE] 기존 KOR VWAP 보유/미체결 상태 존재 — 중복진입 차단",
                 interval_sec=120,
             )
             return False
@@ -24072,61 +24285,35 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
                 95.0,
             )),
         )
+        reserve_cash = 0.0
     else:
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        ny_clock = now_ny.timetz().replace(tzinfo=None)
-        if not (dtime(9, 30) <= ny_clock < dtime(15, 15)):
-            return False
         if ticker not in (USA_LEV, USA_INV):
             return False
-        legacy_state = _usa_soxx_orb_load_state()
-        if (
-            isinstance(legacy_state.get("active_trade"), dict)
-            or isinstance(legacy_state.get("pending_order"), dict)
-        ):
+        ny_clock = now_kst.astimezone(ZoneInfo("America/New_York")).timetz().replace(tzinfo=None)
+        if not (dtime(10, 0) <= ny_clock < dtime(10, 5)):
+            return False
+        legacy = _usa_soxx_orb_load_state()
+        if isinstance(legacy.get("active_trade"), dict) or isinstance(legacy.get("pending_order"), dict):
             log_event_keepalive(
-                "FAST_STOCH_USA_LEGACY_POSITION_BLOCK",
-                "🛡️ [STOCH 실매수 차단] 기존 USA SOXX ORB 포지션/주문을 먼저 정리해야 합니다.",
+                "DAILY_SINGLE_TRADE_USA_LEGACY_POSITION_BLOCK",
+                "🛡️ [DAILY SINGLE TRADE] 기존 USA SOXX ORB 상태/주문 존재 — 중복진입 차단",
                 interval_sec=120,
             )
             return False
         pair = (USA_LEV, USA_INV)
         allocation_pct = min(
             100.0,
-            max(1.0, _safe_float(
-                LIVE_CONFIG.get("FAST_STOCH_USA_ALLOC_PCT", 50.0), 50.0
-            )),
+            max(1.0, _safe_float(LIVE_CONFIG.get("FAST_STOCH_USA_ALLOC_PCT", 50.0), 50.0)),
         )
+        reserve_cash = max(0.0, _safe_float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0.0), 0.0))
 
-    state = _fast_stochastic_trade_state_load()
-    if bool(state.get("state_load_error")):
+    manual_state = _manual_position_get_state() or {}
+    manual_tickers = {str(key).upper().strip() for key in ((manual_state.get("positions") or {}))}
+    protected_tickers = {str(item).upper().strip() for item in (MANUAL_PROTECTED_TICKERS or [])}
+    if any(item in manual_tickers or item in protected_tickers for item in pair):
         log_event_keepalive(
-            "FAST_STOCH_TRADE_STATE_ERROR_ENTRY_BLOCK",
-            "🔐 [STOCH 실매수 차단] 주문 상태 파일 오류 — 수동 확인 필요",
-            interval_sec=300,
-        )
-        return False
-    reconcile = _fast_stochastic_reconcile_pending(mode, state)
-    if reconcile == "WAIT":
-        return False
-    if isinstance(state["positions"].get(mode), dict):
-        return False
-    if str(state["last_entry_keys"].get(mode) or "") == str(signal_key):
-        return False
-
-    manual_state = _manual_position_get_state()
-    manual_tickers = {
-        str(key).upper().strip()
-        for key in ((manual_state or {}).get("positions") or {})
-    }
-    protected_tickers = {
-        str(item).upper().strip()
-        for item in (MANUAL_PROTECTED_TICKERS or [])
-    }
-    if ticker in manual_tickers or ticker in protected_tickers:
-        log_event_keepalive(
-            f"FAST_STOCH_MANUAL_BUY_BLOCK_{mode}_{ticker}",
-            f"🔐 [STOCH 실매수 차단] {ticker} 수동 보호 대상",
+            f"DAILY_SINGLE_TRADE_MANUAL_BLOCK_{mode}",
+            f"🔐 [DAILY SINGLE TRADE] {mode} 종목이 수동 보호 대상 — 자동매수 차단",
             interval_sec=300,
         )
         return False
@@ -24134,20 +24321,17 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
     holdings = _fast_stochastic_market_holdings(mode)
     if holdings is None:
         log_event_keepalive(
-            f"FAST_STOCH_BUY_BALANCE_BLOCK_{mode}",
-            f"🛡️ [STOCH 실매수 차단] [{mode}] KIS 잔고 조회 실패",
+            f"DAILY_SINGLE_TRADE_BALANCE_BLOCK_{mode}",
+            f"🛡️ [DAILY SINGLE TRADE] {mode} KIS 잔고 조회 실패 — 신규매수 차단",
             interval_sec=60,
         )
         return False
-    held = {
-        item: _fast_stochastic_holding_qty(mode, holdings, item)
-        for item in pair
-    }
+    held = {item: _fast_stochastic_holding_qty(mode, holdings, item) for item in pair}
     if any(quantity > 0 for quantity in held.values()):
         log_event_keepalive(
-            f"FAST_STOCH_EXISTING_HOLDING_BLOCK_{mode}",
-            f"🛡️ [STOCH 실매수 차단] 기존/미등록 보유종목 존재 "
-            f"| " + ", ".join(f"{item}={qty}" for item, qty in held.items()),
+            f"DAILY_SINGLE_TRADE_EXISTING_HOLDING_BLOCK_{mode}",
+            f"🛡️ [DAILY SINGLE TRADE] {mode} 기존/미등록 보유종목 존재 — 자동 인수·추가매수 금지 "
+            + " | ".join(f"{item}={qty}" for item, qty in held.items()),
             interval_sec=120,
         )
         return False
@@ -24155,43 +24339,30 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
     price = float(fetch_current_price(ticker, mode=mode) or 0.0)
     if price <= 0:
         return False
-
     if mode == "KOR":
-        max_qty = int(get_buy_possible_qty(
-            ticker, price, mode="KOR", reserve_cash=0
-        ) or 0)
+        max_qty = int(get_buy_possible_qty(ticker, price, mode="KOR", reserve_cash=0) or 0)
         qty = int(max_qty * allocation_pct / 100.0)
     else:
         total_equity_usd, _, _ = account_balance(mode="USA", force=True)
         total_equity_usd = max(0.0, float(total_equity_usd or 0.0))
         if total_equity_usd <= 0:
             return False
-        budget = total_equity_usd * allocation_pct / 100.0
-        target_qty = int(budget / price)
-        reserve_cash = max(0.0, _safe_float(
-            LIVE_CONFIG.get("RESERVE_CASH_USD", 0.0), 0.0
-        ))
+        target_qty = int(total_equity_usd * allocation_pct / 100.0 / price)
         max_qty = int(get_buy_qty_with_retry(
-            ticker, price, mode="USA", reserve_cash=reserve_cash,
-            retries=1, gap=0.0,
+            ticker, price, mode="USA", reserve_cash=reserve_cash, retries=1, gap=0.0
         ) or 0)
         qty = min(target_qty, max_qty)
-
     if qty <= 0:
         log_event_keepalive(
-            f"FAST_STOCH_BUY_QTY_ZERO_{mode}_{ticker}",
-            f"⚠️ [STOCH 실매수 보류] {ticker} 주문가능수량 0주 "
-            f"| 배정={allocation_pct:.1f}%",
+            f"DAILY_SINGLE_TRADE_QTY_ZERO_{mode}_{ticker}",
+            f"⚠️ [DAILY SINGLE TRADE] {ticker} 주문가능수량 0주 — 당일 재진입 없음",
             interval_sec=120,
         )
         return False
 
-    direction = (
-        "BULLISH" if ticker in (KOR_LEV, USA_LEV) else "BEARISH"
-    )
-    position_template = {
-        "mode": mode, "ticker": ticker, "direction": direction,
-        "qty": 0, "entry_price": price, "signal_key": str(signal_key),
+    position = {
+        "mode": mode, "ticker": ticker, "direction": direction, "qty": 0,
+        "entry_price": price, "signal_key": str(signal_key),
         "entry_at": now_kst.isoformat(timespec="seconds"),
         "session_date": (
             now_kst.strftime("%Y%m%d") if mode == "KOR"
@@ -24202,75 +24373,70 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
     }
     state["pending_orders"][mode] = {
         "side": "BUY", "ticker": ticker, "before_qty": 0,
-        "position": position_template, "created_at": time.time(),
+        "position": position, "created_at": time.time(),
     }
     state["last_entry_keys"][mode] = str(signal_key)
     _fast_stochastic_trade_state_save()
-
     send_telegram_message(
-        f"🟢 [STOCH 실제 매수 주문] [{mode}] {ticker}\n"
-        f"• 10분봉 K({int(stoch_result.get('k_period') or 14)})/"
-        f"D({int(stoch_result.get('d_period') or 3)}) 상향 교차 "
-        f"+ K≤{float(stoch_result.get('oversold') if stoch_result.get('oversold') is not None else 20.0):g}\n"
-        f"• 주문수량: {qty:,}주 | 배정: {allocation_pct:.1f}%\n"
+        f"🟢 [{mode} 실제 매수 주문] {ticker}\n"
+        f"• 일일 1회 진입: {'KST 10:30' if mode == 'KOR' else 'NY 10:00'} / {direction}\n"
+        f"• 목표수량: {qty:,}주 | 배정: {allocation_pct:.1f}%\n"
         f"• 기준가: {price:,.4f}\n"
-        "• KIS 주문 전송 — 실제 체결은 계좌 잔고로 확인합니다."
+        f"• 근거: {str(reason or '')[:240]}"
     )
     try:
-        if mode == "KOR":
-            execute_order(ticker, "BUY", qty, mode="KOR", is_manual=False)
-        else:
-            execute_buy(
-                ticker, mode="USA", reserve_cash=reserve_cash,
-                is_manual=False, fast=True, max_total_qty=qty,
-            )
+        execute_buy(
+            ticker, mode=mode, reserve_cash=reserve_cash,
+            is_manual=False, fast=True, max_total_qty=qty,
+            is_daily_strategy=True, single_attempt=True,
+        )
         order = get_current_order_result() or {}
     except Exception as exc:
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
 
-    after_holdings = _fast_stochastic_market_holdings(mode)
-    if after_holdings is not None:
-        after_qty = _fast_stochastic_holding_qty(mode, after_holdings, ticker)
+    refreshed = _fast_stochastic_market_holdings(mode)
+    if refreshed is not None:
+        after_qty = _fast_stochastic_holding_qty(mode, refreshed, ticker)
         if after_qty > 0:
-            position_template["qty"] = after_qty
-            info = after_holdings.get(ticker) if isinstance(after_holdings.get(ticker), dict) else {}
-            average_price = _safe_float(
+            position["qty"] = after_qty
+            info = refreshed.get(ticker) if isinstance(refreshed.get(ticker), dict) else {}
+            average = _safe_float(
                 info.get("avg_price") or info.get("pchs_avg_pric") or info.get("avg_buy_price"),
                 price,
             )
-            position_template["entry_price"] = average_price if average_price > 0 else price
-            state["positions"][mode] = position_template
+            position["entry_price"] = average if average > 0 else price
+            state["positions"][mode] = position
             state["pending_orders"][mode] = None
             _fast_stochastic_trade_state_save()
             send_telegram_message(
-                f"✅ [STOCH 실제 매수 체결 확인] [{mode}] {ticker}\n"
+                f"✅ [{mode} 실제 매수 체결 확인] {ticker}\n"
                 f"• 잔고 확인 수량: {after_qty:,}주\n"
-                f"• 평균단가: {position_template['entry_price']:,.4f}\n"
-                f"• 다음 청산 기준: 해당 종목 완료 3분봉 Bearish BOS"
+                f"• 평균단가: {position['entry_price']:,.4f}\n"
+                "• 매도: 보유 ETF 완료 3분봉 Bearish BOS 또는 장마감 강제청산"
             )
             return True
 
     status = str(order.get("status") or "").upper()
     if (
-        after_holdings is None
+        refreshed is None
         or status in ("PENDING", "PARTIAL", "FILLED", "SUBMISSION_UNKNOWN", "PENDING_CANCEL_UNCERTAIN")
         or str(order.get("order_no") or "").strip()
     ):
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
         _fast_stochastic_trade_state_save()
         send_telegram_message(
-            f"🟡 [STOCH 매수 주문 확인 대기] [{mode}] {ticker}\n"
-            f"• 주문상태: {status or 'UNKNOWN'}\n"
-            f"• KIS 잔고 확인 전 중복 주문을 보내지 않습니다."
+            f"🟡 [{mode} 매수 체결 확인 대기] {ticker}\n"
+            f"• 주문상태: {status or 'UNKNOWN'} | 잔고 확인 전 중복주문 금지"
         )
         return False
 
     state["pending_orders"][mode] = None
     _fast_stochastic_trade_state_save()
     send_telegram_message(
-        f"⚠️ [STOCH 실제 매수 실패] [{mode}] {ticker}\n"
+        f"⚠️ [{mode} 실제 매수 미체결] {ticker}\n"
         f"• 주문상태: {status or 'FAILED'}\n"
-        f"• 사유: {str(order.get('reason') or order.get('msg1') or order.get('message') or '-')[:180]}"
+        f"• 사유: {str(order.get('reason') or order.get('msg1') or order.get('message') or '-')[:180]}\n"
+        "• 당일 1회 결정은 소진되어 재진입하지 않습니다."
     )
     return False
 
@@ -24278,8 +24444,6 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
 def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
-    if STOCHASTIC_MONITOR_ONLY or not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
-        return False
     if mode not in ("KOR", "USA"):
         return False
     state = _fast_stochastic_trade_state_load()
@@ -24310,7 +24474,10 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         if now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50):
             position["exit_requested"] = True
             position["exit_reason"] = "EOD_15_50"
-    if bos_alert and bool(bos_alert.get("event")):
+    if (
+        bos_alert and bool(bos_alert.get("event"))
+        and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_"))
+    ):
         bar_key = str(bos_alert.get("bar_key") or "")
         if bar_key and bar_key != str(state["last_exit_keys"].get(mode) or ""):
             state["last_exit_keys"][mode] = bar_key
@@ -24398,10 +24565,12 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
             execute_order(
                 ticker, "SELL", qty, order_price=float(bid),
                 mode="USA", is_manual=False, single_attempt=True,
+                is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
         else:
             execute_order(
                 ticker, "SELL", qty, mode="KOR", is_manual=False,
+                is_market_close=str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")),
             )
         order = get_current_order_result() or {}
     except Exception as exc:
@@ -27918,10 +28087,7 @@ def data_thread():
                             quant_result.get("EMA_1M_COUNTERTREND_EXIT_TRIGGERED", False)
                             and _risk_candidate_matches_primary
                         )
-                        quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = bool(
-                            (_ema_primary_bos_exit_only and _bos_fresh_for_action)
-                            or _ema_1m_countertrend_exit_triggered
-                        )
+                        quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = False
                         quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"] = str(
                             _risk_exit_primary_direction
                             if _ema_1m_countertrend_exit_triggered
@@ -30434,6 +30600,12 @@ def data_thread():
             # 내부 상태 호환을 위해 AI_FINAL_DIRECTION은 유지하지만,
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
+
+            if mode == "USA":
+                _daily_single_trade_consider_entry(
+                    "USA", new_signal, now_kst=_as_kst_datetime(),
+                    reason=str(quant_result.get("REASON") or "USA 정규장 시작 30분 후 QUANT 방향"),
+                )
 
             # 11.04.14: /auto on은 USA DAY/PREMARKET/REGULAR/AFTER 모든 거래 가능 세션에서 BUY/SELL 허용.
             # 예외는 KST 07:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
