@@ -1521,7 +1521,8 @@ def score_usa_market_regime(snapshot, params=None):
         score = _component_score(snap)
         age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
         source_frequency = str((snap or {}).get("source_frequency") or "1m").lower()
-        item_max_age_sec = intraday_max_age_sec
+        # KIS native 5m bars can naturally be up to five minutes old after close.
+        item_max_age_sec = intraday_max_age_sec + (120.0 if source_frequency == "5m" else 0.0)
         issue = None
         if not isinstance(snap, dict):
             issue = "시세 응답 없음"
@@ -1734,7 +1735,7 @@ def score_usa_market_regime(snapshot, params=None):
     soxx_score = _component_score(soxx_snapshot)
     soxx_age = _number(soxx_snapshot.get("age_sec"), 1e9)
     soxx_frequency = str(soxx_snapshot.get("source_frequency") or "1m").lower()
-    soxx_max_age = intraday_max_age_sec
+    soxx_max_age = intraday_max_age_sec + (120.0 if soxx_frequency == "5m" else 0.0)
     soxx_ready = bool(
         soxx_snapshot
         and soxx_score is not None
