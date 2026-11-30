@@ -65,6 +65,27 @@ def make_kd_cross_bars(values=(10.0, 5.0, 5.0, 12.0)):
     ]
 
 
+def make_usa_minute_rows(start="202611271000", count=90, missing=()):
+    base = datetime.strptime(start, "%Y%m%d%H%M")
+    rows = []
+    missing = set(missing)
+    for offset in range(count):
+        if offset in missing:
+            continue
+        stamp = base + timedelta(minutes=offset)
+        price = 50.0 + offset * 0.05
+        minute_key = stamp.strftime("%Y%m%d%H%M")
+        rows.append({
+            "minute_key": minute_key, "session": "DAY",
+            "session_date": "20261127", "open": price,
+            "high": price + 0.10, "low": price - 0.10,
+            "close": price + 0.02, "volume": 100,
+        })
+    frame = pd.DataFrame(rows)
+    frame.attrs["bar_timezone"] = "America/New_York"
+    return frame
+
+
 class TestFastStochastic10m(unittest.TestCase):
     def test_aggregates_only_four_complete_contiguous_kor_five_minute_bars(self):
         frame = make_kor_minute_rows(count=20)
@@ -203,6 +224,20 @@ class TestFastStochastic10m(unittest.TestCase):
         ])
         self.assertFalse(result["ready"])
         self.assertEqual(result["direction"], "UNKNOWN")
+
+
+    def test_usa_completed_five_minute_bars_and_fast_stochastic_are_ready(self):
+        frame = make_usa_minute_rows(count=90)
+        now = datetime(2026, 11, 27, 11, 30, tzinfo=ZoneInfo("America/New_York"))
+        bars = build_completed_10m_bars(
+            frame, now=now, market="USA", width_minutes=5
+        )
+        self.assertEqual(len(bars), 18)
+        self.assertEqual(bars.iloc[0]["bar_key"], "202611271004")
+        result = calculate_fast_stochastic_10m(bars)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["required_bars"], 17)
+        self.assertEqual(result["signal"], "WAIT")
 
     def test_minute_frame_evaluator_reports_timeframe_and_source(self):
         frame = make_kor_minute_rows(count=170)
