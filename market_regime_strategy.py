@@ -2133,6 +2133,7 @@ def score_usa_market_regime(snapshot, params=None):
     total_component_weight = sum(weights.values())
     weighted_component_total = 0.0
     available_component_weight = 0.0
+    available_source_component_weight = 0.0
     advancing_weight = 0.0
     declining_weight = 0.0
     component_rows = []
@@ -2171,6 +2172,7 @@ def score_usa_market_regime(snapshot, params=None):
 
         available_component_tickers.add(ticker)
         available_component_weight += weight
+        available_source_component_weight += source_weights.get(ticker, weight)
         weighted_component_total += weight * score
         if score > 0.10:
             advancing_weight += weight
@@ -2187,7 +2189,13 @@ def score_usa_market_regime(snapshot, params=None):
             "imputed": False,
         })
 
+    # Readiness coverage stays on the official holdings weights; V18 tilts
+    # affect score contribution only, not how much real data must be present.
     component_coverage = (
+        available_source_component_weight / source_weight_total
+        if source_weight_total > 0 else 0.0
+    )
+    effective_component_coverage = (
         available_component_weight / total_component_weight
         if total_component_weight > 0 else 0.0
     )
@@ -2591,6 +2599,7 @@ def score_usa_market_regime(snapshot, params=None):
                 "expected_count": len(weights),
                 "min_required_count": min_component_count,
                 "coverage_pct": round(component_coverage * 100.0, 1),
+                "effective_weight_coverage_pct": round(effective_component_coverage * 100.0, 1),
                 "imputed_count": len(imputed_component_tickers) if component_mean_score is not None else 0,
                 "imputed_tickers": imputed_component_tickers if component_mean_score is not None else [],
                 "imputed_mean_score": (
@@ -2799,6 +2808,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     us_market_rows = {}
     us_market_weighted_total = 0.0
     available_us_market_weight = 0.0
+    available_base_us_market_weight = 0.0
     for key, weight in us_market_weights.items():
         snap = us_market.get(key)
         max_age = us_futures_max_age_sec if key == "NQ" else us_market_max_age_sec
@@ -2818,6 +2828,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         us_market_scores[key] = round(value * 100.0, 2)
         us_market_weighted_total += weight * value
         available_us_market_weight += weight
+        available_base_us_market_weight += base_us_market_weights.get(key, weight)
         us_market_rows[key] = {
             "last_value": _number(snap.get("last")),
             "day_change_pct": _number(snap.get("day_change_pct")),
@@ -2837,7 +2848,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     )
     if (
         not has_us_semiconductor_source
-        or available_us_market_weight < min_us_market_weight_coverage
+        or available_base_us_market_weight < min_us_market_weight_coverage
     ):
         return {
             "direction": "WAIT",
@@ -2862,7 +2873,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
                 "SK_HYNIX": round(hynix_score, 4),
                 "US_MARKET": None,
             },
-            "us_market_coverage_points": round(available_us_market_weight, 1),
+            "us_market_coverage_points": round(available_base_us_market_weight, 1),
+            "effective_us_market_coverage_points": round(available_us_market_weight, 1),
             "us_market_scores": us_market_scores,
         }
 
@@ -3000,7 +3012,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "SK_HYNIX": round(hynix_component_score, 2),
             "US_MARKET": round(us_market_score, 2),
         },
-        "us_market_coverage_points": round(available_us_market_weight, 1),
+        "us_market_coverage_points": round(available_base_us_market_weight, 1),
+        "effective_us_market_coverage_points": round(available_us_market_weight, 1),
         "us_market_scores": us_market_scores,
         "us_market_rows": us_market_rows,
         "effective_factor_weights": {
@@ -3047,7 +3060,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "us_market_errors": (
                 us_market.get("errors") if isinstance(us_market.get("errors"), dict) else {}
             ),
-            "us_market_coverage_points": round(available_us_market_weight, 1),
+            "us_market_coverage_points": round(available_base_us_market_weight, 1),
+            "effective_us_market_coverage_points": round(available_us_market_weight, 1),
         },
     }
 
