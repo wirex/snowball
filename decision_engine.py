@@ -23,7 +23,7 @@ KOR_PARAMETERS: dict[str, Any] = {
     "samsung_weight": 20.0,
     "hynix_weight": 20.0,
     "us_market_weight": 20.0,
-    "us_market_weights": {"SOX": 8.0, "SOXX": 6.0, "NQ": 6.0},
+    "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
     "us_market_max_age_sec": 259200.0,
     "us_futures_max_age_sec": 180.0,
     "min_us_market_weight_coverage": 6.0,
