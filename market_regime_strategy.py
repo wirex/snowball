@@ -803,7 +803,7 @@ def _fetch_stockdata_intraday_snapshot(
     symbol, api_key, key, now_ts=None, timeout=(4, 9), range_period="1d",
     trend_analyzer=None,
 ):
-    """Fetch index intraday bars from StockData/API when a user key is configured."""
+    """Fetch USA equity/index intraday bars from StockData/API when a user key is configured."""
     api_key = str(api_key or "").strip()
     if not api_key:
         raise ValueError("STOCKDATA_API_KEY 미설정")
@@ -1329,7 +1329,7 @@ def fetch_usa_market_snapshot(
     now_ts=None, max_workers=10, range_period="5d", provider_api_key=None,
     kis_snapshot_fetcher=None,
 ):
-    """Fetch KIS-first SOXX/constituent/index data; use Yahoo for missing coverage."""
+    """Fetch KIS-first equity data; retry each missing/stale symbol with quality-checked external providers."""
     now_value = float(
         now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
     )
@@ -1433,8 +1433,13 @@ def fetch_usa_market_snapshot(
             key, symbol = future_map[future]
             try:
                 snap = future.result()
-                issue = _intraday_snapshot_quality_issue(
-                    snap, now_ts=now_value, max_age_sec=180.0, key=key
+                frequency = str(snap.get("source_frequency") or "1m").lower()
+                issue = (
+                    ""
+                    if frequency in {"1d", "daily"}
+                    else _intraday_snapshot_quality_issue(
+                        snap, now_ts=now_value, max_age_sec=180.0, key=key
+                    )
                 )
                 if issue:
                     snapshots["errors"][key] = str(
