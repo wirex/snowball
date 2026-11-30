@@ -12,7 +12,9 @@ SnowBall uses one shared **Decision Engine** with independent KOR and USA parame
 - **Entries and reversals:** only the Decision Engine may authorize automatic entry/reversal. `/auto on`, orderability, pending-order, balance verification, session, and risk gates remain mandatory. The server starts in observation mode.
 - **Exits:** the held ETF's completed 3-minute Bearish BOS remains exit-only. KOR forced liquidation remains 15:15 KST; USA forced liquidation remains 15:50 New York time.
 - **Legacy migration:** a verified pre-existing ORB position may be reconciled and migrated into the held-position BOS/EOD manager. The retired SOXX ORB entry/exit strategy itself is no longer loaded or run.
-- **Runtime structure:** `server.py` coordinates the application; the data loop, Telegram command handler, market-regime runtime, position-exit manager, and Decision Engine are separate modules.
+- **Runtime structure:** `server.py` coordinates the application; the data loop, Telegram command handler, market-regime runtime, order-execution bridge, position-exit manager, and Decision Engine are separate modules.
+
+The older sections below are retained as historical configuration and migration notes. The active direction and order-authority policy is defined in this section and in `server.py`.
 
 ## Automatic order safety gates — 11.26.24
 
