@@ -331,7 +331,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.30.15 — verified in server.py as VERSION = "11.30.15".
+11.30.16 — verified in server.py as VERSION = "11.30.16".
 
 
 ## Legacy market-tag compatibility — 11.30.01
@@ -358,3 +358,24 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
 - Existing market-session windows, order verification, whipsaw protection, daily risk limits, manual-position protections, and Hard Stop rules remain active in the applicable QUANT sessions.
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
+
+
+## Decision Engine scoring profiles — 11.30.16
+
+### USA
+
+- SOXX live constituents: **80 points**. Each constituent is evaluated from completed one-minute data using its daily move and latest 15-minute move (5-minute fallback), then aggregated by current issuer holding weight and market breadth.
+- Macro risk context: **20 points** — US 10-year yield 10, VIX 5, DXY 3, WTI 2.
+- Nasdaq futures (NQ) remains fetched and shown as a reference, but is not added again to the score because the constituent basket already reflects much of the broad technology-market move.
+- Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX.
+- Dynamic holding tickers are classified using the freshly fetched holdings dictionary, not the fallback hard-coded holdings list.
+
+### KOR
+
+- Domestic futures/spot flow, VWAP, opening-range and USD/KRW context: **40 points**.
+- Samsung Electronics: **20 points**.
+- SK hynix: **20 points**.
+- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 6, Nasdaq futures (NQ) 6.
+- SOX/SOXX use a five-day one-minute window so the last completed US cash session remains available during Korean daytime. Their snapshots may be up to 72 hours old (covering ordinary weekends and US-market holidays). NQ futures use a one-day one-minute window and a 180-second freshness limit.
+- KOR requires at least one valid US semiconductor source (SOX or SOXX) and at least 6 points of US-context coverage. If neither sector source is available or fresh, the result is DATA_WAIT rather than a domestic-only directional decision.
+- Every new US-context source timestamp is included in the completed-bar key so a changed US input can trigger one new evaluation without rescoring a duplicate source sample.
