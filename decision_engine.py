@@ -204,7 +204,7 @@ class DecisionEngine:
 
     def evaluate_minute(
         self,
-        market: str,
+        market_code: str,
         completed_bar_key: str,
         **inputs: Any,
     ) -> dict[str, Any]:
@@ -214,7 +214,7 @@ class DecisionEngine:
         calls for the same key return the previous result without rescoring or
         refetching. KOR and USA keep independent result caches.
         """
-        market_code = str(market or "").strip().upper()
+        market_code = str(market_code or "").strip().upper()
         if market_code not in {"KOR", "USA"}:
             raise ValueError("market must be 'KOR' or 'USA'")
         bar_key = str(completed_bar_key or "").strip()
@@ -263,9 +263,9 @@ def evaluate_usa_decision(**inputs: Any) -> dict[str, Any]:
 
 
 def evaluate_decision_minute(
-    market: str,
+    market_code: str,
     completed_bar_key: str,
     **inputs: Any,
 ) -> dict[str, Any]:
     """Entry point for a server's completed-one-minute-bar loop."""
-    return DECISION_ENGINE.evaluate_minute(market, completed_bar_key, **inputs)
+    return DECISION_ENGINE.evaluate_minute(market_code, completed_bar_key, **inputs)
