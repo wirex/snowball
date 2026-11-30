@@ -836,8 +836,10 @@ def _fetch_stockdata_intraday_snapshot(
     return snapshot
 
 
-def _intraday_snapshot_quality_issue(snapshot, now_ts=None, max_age_sec=900.0):
-    """Return why a provider snapshot cannot support the completed 5m trend model."""
+def _intraday_snapshot_quality_issue(
+    snapshot, now_ts=None, max_age_sec=180.0, key=None
+):
+    """Match provider freshness checks to the scoring gate before accepting a source."""
     if not isinstance(snapshot, dict):
         return "시세 응답 없음"
     trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
@@ -851,7 +853,14 @@ def _intraday_snapshot_quality_issue(snapshot, now_ts=None, max_age_sec=900.0):
         return reason or f"5분 추세 분석 데이터 부족({int(used)}/{int(required)})"
     age_sec = _number(snapshot.get("age_sec"), 1e9)
     source_delay = max(0.0, _number(snapshot.get("source_delay_minutes"), 0.0))
-    allowed_age = max(1.0, _number(max_age_sec, 900.0)) + source_delay * 60.0 + 120.0
+    frequency = str(snapshot.get("source_frequency") or "1m").lower()
+    macro_keys = {"SOX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    completion_grace = 120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
+    allowed_age = (
+        max(1.0, _number(max_age_sec, 180.0))
+        + source_delay * 60.0
+        + completion_grace
+    )
     if age_sec > allowed_age:
         return f"데이터 노후({age_sec:.0f}s, 허용 {allowed_age:.0f}s)"
     return ""
@@ -869,7 +878,7 @@ def _intraday_snapshot_progress(snapshot):
 
 def _fetch_intraday_snapshot_with_fallbacks(
     symbol, key, now_ts=None, range_period="5d", provider_api_key=None,
-    trend_analyzer=None, max_age_sec=900.0,
+    trend_analyzer=None, max_age_sec=180.0,
 ):
     """Try StockData first, then independent Yahoo hosts; reject stale/short responses."""
     errors = []
@@ -912,7 +921,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
             snapshot.setdefault("source", source_name)
             snapshot.setdefault("source_frequency", "1m")
             issue = _intraday_snapshot_quality_issue(
-                snapshot, now_ts=now_ts, max_age_sec=max_age_sec
+                snapshot, now_ts=now_ts, max_age_sec=max_age_sec, key=key
             )
             if issue:
                 errors.append(f"{source_name}: {issue}")
@@ -1017,10 +1026,10 @@ def _fetch_critical_macro_snapshot(
             range_period=range_period,
             provider_api_key=provider_api_key,
             trend_analyzer=trend_analyzer or analyze_usa_trend,
-            max_age_sec=900.0,
+            max_age_sec=180.0,
         )
         issue = _intraday_snapshot_quality_issue(
-            snapshot, now_ts=now_ts, max_age_sec=900.0
+            snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
         )
         if not issue:
             return snapshot
@@ -1353,9 +1362,9 @@ def fetch_usa_market_snapshot(
                 f"{type(exc).__name__}: {str(exc)[:180]}"
             )
 
-    def _trend_ready(item):
+    def _trend_ready(item, key=None):
         return not _intraday_snapshot_quality_issue(
-            item, now_ts=now_value, max_age_sec=900.0
+            item, now_ts=now_value, max_age_sec=180.0, key=key
         )
 
     def _record_kis_fallback(section, key):
@@ -1377,16 +1386,16 @@ def fetch_usa_market_snapshot(
     # Missing, stale or too-short KIS history falls back to the established Yahoo path.
     symbols = {}
     for ticker in constituents:
-        if not _trend_ready(snapshots["components"].get(ticker)):
+        if not _trend_ready(snapshots["components"].get(ticker), ticker):
             _record_kis_fallback("components", ticker)
             symbols[ticker] = ticker
-    if not _trend_ready(snapshots["reference"].get("SOXX")):
+    if not _trend_ready(snapshots["reference"].get("SOXX"), "SOXX"):
         _record_kis_fallback("reference", "SOXX")
         symbols["SOXX"] = "SOXX"
-    if not _trend_ready(snapshots["macro"].get("VIX")):
+    if not _trend_ready(snapshots["macro"].get("VIX"), "VIX"):
         _record_kis_fallback("macro", "VIX")
         symbols["VIX"] = "^VIX"
-    if not _trend_ready(snapshots["reference"].get("SOX")):
+    if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
     external_symbols = {
@@ -1397,7 +1406,7 @@ def fetch_usa_market_snapshot(
         "NQ": "NQ=F",
     }
     for key, symbol in external_symbols.items():
-        if not _trend_ready(snapshots["macro"].get(key)):
+        if not _trend_ready(snapshots["macro"].get(key), key):
             symbols[key] = symbol
 
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
@@ -1417,7 +1426,7 @@ def fetch_usa_market_snapshot(
                     range_period=range_period,
                     provider_api_key=provider_api_key,
                     trend_analyzer=analyze_usa_trend,
-                    max_age_sec=900.0,
+                    max_age_sec=180.0,
                 )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
@@ -1425,7 +1434,7 @@ def fetch_usa_market_snapshot(
             try:
                 snap = future.result()
                 issue = _intraday_snapshot_quality_issue(
-                    snap, now_ts=now_value, max_age_sec=900.0
+                    snap, now_ts=now_value, max_age_sec=180.0, key=key
                 )
                 if issue:
                     snapshots["errors"][key] = str(
