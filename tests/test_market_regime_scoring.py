@@ -24,8 +24,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
         macro = {
             "US10Y": {**snap, "last": 4.1, "previous_close": 4.0},
             "VIX": {**snap, "day_change_pct": -6.0, "change_15m_pct": -1.0},
-            "DXY": snap,
-            "WTI": snap,
             "NQ": snap,
         }
         result = strategy.score_usa_market_regime({
@@ -44,7 +42,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertIn("NQ", result["reference_macro_scores"])
         self.assertNotIn("NQ", result["macro_scores"])
-        self.assertEqual(result["macro_coverage_points"], 20.0)
+        self.assertEqual(result["macro_coverage_points"], 15.0)
+        expected_macro = (
+            10.0 * strategy._macro_score("US10Y", macro["US10Y"])
+            + 5.0 * strategy._macro_score("VIX", macro["VIX"])
+        ) / 20.0 * 100.0
+        self.assertAlmostEqual(result["macro_score"], expected_macro, places=2)
 
     def test_new_dynamic_soxx_holding_is_classified_as_a_constituent(self):
         snap = self.snapshot()
