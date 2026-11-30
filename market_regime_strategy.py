@@ -897,7 +897,7 @@ def score_usa_market_regime(snapshot, params=None):
         direction = "WAIT"
         status = "DATA_WAIT"
         missing_text = (
-            "필수 거시지표 실제 데이터 누락: " + ", ".join(required_macro_missing)
+            "필수 거시지표 실시간 기준 미충족: " + ", ".join(required_macro_missing)
             if required_macro_missing else
             f"거시 데이터 유효 가중치 {macro_coverage:.1f}/{configured_macro_weight:.1f} "
             f"(최소 {min_macro_weight_coverage:.1f})"
