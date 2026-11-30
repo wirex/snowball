@@ -1423,8 +1423,6 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         allowed_age = max_source_age + delay_minutes * 60.0 + 120.0
         timestamp = _safe_float(item.get("timestamp"), 0.0)
         age_sec = _safe_float(item.get("age_sec"), 1e9)
-        if frequency == "5m":
-            allowed_age += 300.0
         if timestamp > 0 and age_sec <= allowed_age:
             source_minutes.append(int(timestamp) // 60)
     source_minutes.sort()
