@@ -1515,11 +1515,13 @@ def score_usa_market_regime(snapshot, params=None):
         snap = components.get(ticker)
         score = _component_score(snap)
         age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
+        source_frequency = str((snap or {}).get("source_frequency") or "1m").lower()
+        item_max_age_sec = intraday_max_age_sec + (300.0 if source_frequency == "5m" else 0.0)
         issue = None
         if not isinstance(snap, dict):
             issue = "시세 응답 없음"
-        elif age_sec > intraday_max_age_sec:
-            issue = f"데이터 노후({age_sec:.0f}s, 허용 {intraday_max_age_sec:.0f}s)"
+        elif age_sec > item_max_age_sec:
+            issue = f"데이터 노후({age_sec:.0f}s, 허용 {item_max_age_sec:.0f}s)"
         elif score is None:
             trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
             used_bars = _number(trend_details.get("five_minute_bars"), None)
@@ -1611,7 +1613,9 @@ def score_usa_market_regime(snapshot, params=None):
         allowed_age_sec = (
             off_session_daily_max_age_sec
             if source_frequency in {"1d", "daily"}
-            else intraday_max_age_sec + source_delay_minutes * 60.0 + 120.0
+            else intraday_max_age_sec
+            + (300.0 if source_frequency == "5m" else 0.0)
+            + source_delay_minutes * 60.0 + 120.0
         )
         issue = None
         if not isinstance(snap, dict):
@@ -1725,10 +1729,12 @@ def score_usa_market_regime(snapshot, params=None):
     soxx_snapshot = reference.get("SOXX") if isinstance(reference.get("SOXX"), dict) else {}
     soxx_score = _component_score(soxx_snapshot)
     soxx_age = _number(soxx_snapshot.get("age_sec"), 1e9)
+    soxx_frequency = str(soxx_snapshot.get("source_frequency") or "1m").lower()
+    soxx_max_age = intraday_max_age_sec + (300.0 if soxx_frequency == "5m" else 0.0)
     soxx_ready = bool(
         soxx_snapshot
         and soxx_score is not None
-        and soxx_age <= intraday_max_age_sec
+        and soxx_age <= soxx_max_age
     )
     soxx_trend = soxx_snapshot.get("trend") if isinstance(soxx_snapshot.get("trend"), dict) else {}
     vix_spike_params = params.get("vix_spike_parameters")
