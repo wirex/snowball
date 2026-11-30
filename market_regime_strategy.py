@@ -56,14 +56,15 @@ USA_SOXX_WEIGHT = 50.0
 USA_CONSTITUENT_WEIGHT = 30.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
-USA_MIN_COMPONENT_COVERAGE_PCT = 80.0
+USA_MIN_COMPONENT_COUNT = 24
+USA_MIN_COMPONENT_COVERAGE_PCT = 90.0
 VIX_SPIKE_WARNING_DAILY_PCT = 15.0
 VIX_SPIKE_CONFIRMED_DAILY_PCT = 25.0
 VIX_SPIKE_INTRADAY_PCT = 15.0
 VIX_SPIKE_MA10_DEVIATION_PCT = 15.0
 VIX_SPIKE_HIGH_RETENTION_PCT = -5.0
 VIX_SPIKE_TERM_RATIO = 1.0
-USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
+USA_MIN_MACRO_WEIGHT_COVERAGE = 16.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
 # KOR also uses the previous US semiconductor session and live Nasdaq futures.
@@ -2509,7 +2510,7 @@ def score_usa_market_regime(snapshot, params=None):
     )
 
     min_component_count = max(
-        1, int(_number(params.get("min_component_count"), 1) or 1)
+        1, int(_number(params.get("min_component_count"), USA_MIN_COMPONENT_COUNT) or USA_MIN_COMPONENT_COUNT)
     )
     component_ready = (
         component_mean_score is not None
@@ -2609,6 +2610,31 @@ def score_usa_market_regime(snapshot, params=None):
     source_minutes.sort()
     source_minute = source_minutes[-1] if source_minutes else 0
 
+    expected_component_count = len(weights)
+    expected_macro_count = len(macro_weights)
+    data_quality_status = (
+        "COMPLETE"
+        if len(available_component_tickers) == expected_component_count
+        and len(available_macro_keys) == expected_macro_count
+        else "PARTIAL"
+    )
+    data_quality = {
+        "status": data_quality_status,
+        "direction_ready": bool(ready),
+        "component_available_count": len(available_component_tickers),
+        "component_expected_count": expected_component_count,
+        "component_coverage_pct": round(component_coverage * 100.0, 1),
+        "component_min_required_count": min_component_count,
+        "component_min_coverage_pct": round(min_component_coverage_pct, 1),
+        "component_imputed_count": len(imputed_component_tickers),
+        "macro_available_count": len(available_macro_keys),
+        "macro_expected_count": expected_macro_count,
+        "macro_coverage_points": round(macro_coverage, 2),
+        "macro_configured_points": round(configured_macro_weight, 2),
+        "macro_min_required_points": round(min_macro_weight_coverage, 2),
+        "macro_imputed_count": len(imputed_macro_keys),
+    }
+
     return {
         "direction": direction,
         "status": status,
@@ -2647,6 +2673,7 @@ def score_usa_market_regime(snapshot, params=None):
         "macro_coverage_points": round(macro_coverage, 1),
         "required_macro_ready": required_macro,
         "reason": reason,
+        "data_quality": data_quality,
         "macro_scores": macro_scores,
         "macro": macro_rows,
         "macro_effective_weights": {
@@ -2671,6 +2698,7 @@ def score_usa_market_regime(snapshot, params=None):
             for row in component_rows
         ],
         "data_diagnostics": {
+            "quality": dict(data_quality),
             "component": {
                 "available_count": len(available_component_tickers),
                 "expected_count": len(weights),
