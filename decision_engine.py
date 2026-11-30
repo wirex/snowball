@@ -41,7 +41,6 @@ USA_PARAMETERS: dict[str, Any] = {
         "DXY": 3.0,
         "WTI": 2.0,
     },
-    "min_component_coverage": 0.80,
     "min_macro_weight_coverage": 15.0,
     "max_data_age_sec": 180.0,
     "required_macro_keys": ("US10Y", "VIX"),
