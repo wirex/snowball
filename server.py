@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.08
+# Version: 11.30.09
+# 11.30.09: Remove residual 1m EMA/5m BOS exit queue; only held-ETF 3m Bearish BOS and forced EOD exits remain.
 # 11.30.08: One entry per market/date; KOR 10:30 KST, USA NY 10:00; held-ETF 3m BOS exit and EOD close.
 # 11.30.07: Use completed 5m Stochastic for KOR/USA BUY alerts; retain completed 3m Bearish BOS exit alerts.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
@@ -579,7 +580,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.08"
+VERSION = "11.30.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -23706,8 +23707,11 @@ def _fast_stochastic_observe_ticker(
     )
     log_to_sheet_col(COL_DECI, message, dedup_sec=60)
     send_telegram_message(message, apply_direction_light=False)
-    if not STOCHASTIC_MONITOR_ONLY:
-        _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
+    log_event_keepalive(
+        f"LEGACY_STOCHASTIC_BUY_RETIRED_{mode}",
+        f"ℹ️ [DAILY SINGLE TRADE] {mode} Stochastic BUY 실행 경로 비활성 — 고정시각 방향판단만 사용",
+        interval_sec=1800,
+    )
 
 
 def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
@@ -24218,7 +24222,7 @@ def _daily_single_trade_consider_entry(mode, direction, now_kst=None, reason="")
         return False
     return _daily_single_trade_submit_buy(
         mode, target_ticker,
-        f"{mode}:{session_date}:OPEN_PLUS_10M:{selected_direction}",
+        f"{mode}:{session_date}:FIXED_OPEN_DELAY:{selected_direction}",
         selected_direction, reason_text, now,
     )
 
@@ -28125,10 +28129,7 @@ def data_thread():
                             and _ema_1m_risk_event_key
                             and _ema_1m_risk_event_handled.get(mode) != _ema_1m_risk_event_key
                         )
-                        _ema_risk_exit_new_event = bool(
-                            (_ema_primary_bos_exit_only and _bos_fresh_for_action)
-                            or _ema_1m_risk_new_event
-                        )
+                        _ema_risk_exit_new_event = False
                         if _ema_risk_exit_new_event:
                             if _ema_1m_risk_new_event:
                                 _ema_1m_risk_event_handled[mode] = _ema_1m_risk_event_key
