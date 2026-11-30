@@ -147,6 +147,37 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "timeout",
         )
 
+
+    def test_v18_constituent_tilts_do_not_change_original_data_coverage_gate(self):
+        snap = self.snapshot()
+        base = {
+            "weights": {"AAA": 50.0, "NVDA": 25.0, "MU": 25.0},
+            "components": {"NVDA": snap, "MU": snap},
+            "reference": {"SOXX": snap},
+            "macro": {
+                "US10Y": {**snap, "proxy_symbol": "IEF"},
+                "VIX": {**snap, "proxy_symbol": "VIXY"},
+            },
+            "errors": {},
+        }
+        result = strategy.score_usa_market_regime(base, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "min_component_count": 2,
+            "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["component_coverage_pct"], 50.0)
+        self.assertEqual(result["data_diagnostics"]["component"]["coverage_pct"], 50.0)
+        self.assertGreater(
+            result["data_diagnostics"]["component"]["effective_weight_coverage_pct"],
+            50.0,
+        )
+
     def test_component_imputation_requires_at_least_configured_real_sample_count(self):
         snap = self.snapshot()
         macro = {
@@ -750,6 +781,33 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertGreater(result["effective_us_market_weights"]["SOXX"],
                            result["effective_us_market_weights"]["SOX"])
         self.assertEqual(result["v18_weighting"]["usdkrw_multiplier"], 1.5)
+
+
+    def test_kor_us_market_coverage_gate_uses_original_configured_points_after_v18_tilts(self):
+        stock = self.snapshot()
+        common = {
+            "market": {"ready": True},
+            "current_flow": {
+                "timestamp": 1_795_000_100, "futures_ok": True, "spot_ok": True,
+                "futures_foreign_net_qty": 20, "futures_institution_net_qty": 4,
+                "spot_foreign_net_qty": 8, "spot_institution_net_qty": 3,
+                "program_net_buy_amt": 10,
+            },
+            "previous_flow": {"timestamp": 1_795_000_040},
+            "fx": {"status": "READY"},
+            "bluechips": {
+                "components": {"SAMSUNG": stock, "SK_HYNIX": stock},
+                "us_market": {"SOXX": stock},
+            },
+            "params": {
+                "min_us_market_weight_coverage": 6.0,
+                "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
+            },
+        }
+        result = strategy.score_kor_market_regime(**common)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["us_market_coverage_points"], 4.0)
+        self.assertGreater(result["effective_us_market_coverage_points"], 6.0)
 
     def test_kor_waits_when_us_semiconductor_context_is_missing(self):
         stock = self.snapshot()
