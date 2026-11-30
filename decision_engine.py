@@ -2,7 +2,8 @@
 
 The engine is limited to market direction scoring. It does not import a broker,
 place/cancel orders, manage positions, or execute exits. The caller supplies
-completed-bar keys and invokes evaluate_minute once per new completed 1m bar.
+completed source-bar keys and invokes evaluate_minute when a new active source bar arrives
+(typically 1m; native KIS equity inputs are 5m).
 """
 from __future__ import annotations
 
@@ -224,11 +225,12 @@ class DecisionEngine:
         completed_bar_key: str,
         **inputs: Any,
     ) -> dict[str, Any]:
-        """Evaluate once per new completed 1m bar, independently per market.
+        """Evaluate once per new completed source-bar key, independently per market.
 
         completed_bar_key must identify a fully completed source bar. Repeated
         calls for the same key return the previous result without rescoring or
-        refetching. KOR and USA keep independent result caches.
+        refetching. Source cadence may be 1m or native 5m, depending on feed.
+        KOR and USA keep independent result caches.
         """
         market_code = str(market_code or "").strip().upper()
         if market_code not in {"KOR", "USA"}:
