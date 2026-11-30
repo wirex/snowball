@@ -12,9 +12,9 @@ EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 class DecisionEngine24HourAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "11.30.26"', SERVER)
-        self.assertIn('# Version: 11.30.26', SERVER.splitlines()[:10])
-        self.assertIn('VERSION = "11.30.26"', DECISION)
+        self.assertIn('VERSION = "11.30.27"', SERVER)
+        self.assertIn('# Version: 11.30.27', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "11.30.27"', DECISION)
 
     def test_kor_worker_runs_minute_evaluation_without_session_window_exit(self):
         worker_start = SERVER.index("def kor_session_vwap_thread():")
