@@ -223,6 +223,25 @@ def _market_regime_status_message(mode, result, now_kst=None):
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
     ]
 
+    if mode == "USA":
+        source_health = details.get("source_health") if isinstance(details.get("source_health"), dict) else {}
+        if source_health:
+            lines.append(
+                "• KIS 수집 현황: 구성종목 "
+                f"{int(_safe_float(source_health.get('kis_component_count'), 0.0))}/"
+                f"{int(_safe_float(source_health.get('expected_component_count'), 0.0))}개"
+                f" | SOXX={'KIS' if source_health.get('kis_soxx') else '외부 보완'}"
+                f" | SOX={'KIS' if source_health.get('kis_sox') else '외부 보완'}"
+                f" | VIX={'KIS' if source_health.get('kis_vix') else '외부 보완'}"
+            )
+        kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
+        if kis_errors:
+            examples = list(kis_errors.items())[:3]
+            lines.append(
+                "• KIS 미수집 항목: "
+                + " | ".join(f"{key}: {str(value)[:90]}" for key, value in examples)
+            )
+
     if mode == "KOR":
         component_scores = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
         factor_weights = {
@@ -1358,6 +1377,7 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
             max_workers=12,
             range_period=range_period,
             provider_api_key=provider_api_key,
+            kis_snapshot_fetcher=_fetch_kis_usa_market_regime_snapshot,
         )
         runtime["snapshot"] = snapshot
         runtime["fetched_at"] = now_ts
