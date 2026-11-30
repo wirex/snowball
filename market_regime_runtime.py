@@ -38,6 +38,7 @@ def _market_regime_state_load():
         state.setdefault("markets", {"KOR": {}, "USA": {}})
         state["markets"].setdefault("KOR", {})
         state["markets"].setdefault("USA", {})
+        state.setdefault("notifications", {"KOR": None, "USA": None})
         MARKET_REGIME_STATE = state
         return state
 
@@ -144,6 +145,238 @@ def _market_regime_signal_message(mode, direction, result, action_text):
         f"• 근거: {detail[:420]}\\n"
         f"• 평가 주기: 새 데이터 기준 매 1분 | 시각 기준: {local_label}"
     )
+
+
+
+
+def _market_regime_status_message(mode, result, now_kst=None):
+    """Format the score first, then every weighted factor and its data freshness."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    nested = details.get("details") if isinstance(details.get("details"), dict) else {}
+    direction = str(result.get("direction") or "NEUTRAL").upper()
+    status = str(result.get("status") or "DATA_WAIT").upper()
+    score = _safe_float(result.get("score"), None)
+    now_kst = _as_kst_datetime(now_kst)
+    if mode == "KOR":
+        local_clock = now_kst.time().replace(tzinfo=None)
+        trading_day = now_kst.weekday() < 5 and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+        regular = bool(trading_day and dtime(9, 0) <= local_clock < dtime(15, 30))
+        session = "REGULAR" if regular else "CLOSED"
+        timezone_label = "KST"
+        parameters = getattr(DECISION_ENGINE, "kor_parameters", {}) or {}
+    else:
+        session = get_usa_session(now_kst)
+        regular = session == "REGULAR"
+        timezone_label = "New York"
+        parameters = getattr(DECISION_ENGINE, "usa_parameters", {}) or {}
+
+    direction_label = {
+        "BULLISH": "BULLISH 🟢",
+        "BEARISH": "BEARISH 🔴",
+        "NEUTRAL": "NEUTRAL 🟡",
+    }.get(direction, direction)
+    if score is None or status != "READY":
+        score_text = "산출 불가"
+    else:
+        score_text = f"{score:+.2f}/100"
+
+    lines = [
+        f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {direction_label}",
+        f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+    ]
+
+    if mode == "KOR":
+        component_scores = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
+        factor_weights = {
+            "FLOW_FX_PRICE": _safe_float(parameters.get("flow_context_weight"), 40.0),
+            "SAMSUNG": _safe_float(parameters.get("samsung_weight"), 20.0),
+            "SK_HYNIX": _safe_float(parameters.get("hynix_weight"), 20.0),
+            "US_MARKET": _safe_float(parameters.get("us_market_weight"), 20.0),
+        }
+        factor_names = {
+            "FLOW_FX_PRICE": "국내 수급·환율",
+            "SAMSUNG": "삼성전자",
+            "SK_HYNIX": "SK하이닉스",
+            "US_MARKET": "미국 반도체·매크로",
+        }
+        lines.append("• 항목별 평가 점수 (요인점수 / 전체 가중치)")
+        for key in ("FLOW_FX_PRICE", "SAMSUNG", "SK_HYNIX", "US_MARKET"):
+            value = _safe_float(component_scores.get(key), None)
+            value_text = f"{value:+.1f}" if value is not None else "N/A"
+            lines.append(
+                f"  - {factor_names[key]}: {value_text}점 "
+                f"({factor_weights[key]:.0f}%)"
+            )
+
+        us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
+        us_weights = parameters.get("us_market_weights") if isinstance(parameters.get("us_market_weights"), dict) else {}
+        if us_scores:
+            us_parts = []
+            for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
+                if key in us_scores:
+                    value = _safe_float(us_scores.get(key), None)
+                    weight = _safe_float(us_weights.get(key), 0.0)
+                    us_parts.append(
+                        f"{key} {value:+.1f}({weight:.0f}%)"
+                        if value is not None else f"{key} N/A({weight:.0f}%)"
+                    )
+            lines.append("• 미국 세부 항목: " + " | ".join(us_parts))
+
+        flow_fx = nested
+        raw_flow = flow_fx.get("flow_inputs") if isinstance(flow_fx.get("flow_inputs"), dict) else {}
+        if raw_flow:
+            lines.append(
+                "• 수급 원자료: 선물 외국인 {:+.0f} / 기관 {:+.0f} | "
+                "현물 외국인 {:+.0f} / 기관 {:+.0f} | 프로그램 {:+.0f}".format(
+                    _safe_float(raw_flow.get("futures_foreign_net_qty"), 0.0),
+                    _safe_float(raw_flow.get("futures_institution_net_qty"), 0.0),
+                    _safe_float(raw_flow.get("spot_foreign_net_qty"), 0.0),
+                    _safe_float(raw_flow.get("spot_institution_net_qty"), 0.0),
+                    _safe_float(raw_flow.get("program_net_buy_amt"), 0.0),
+                )
+            )
+        fx_score = _safe_float(flow_fx.get("fx_trend_score"), None)
+        if fx_score is not None:
+            lines.append(f"• USD/KRW EMA 추세 점수: {fx_score:+.1f}")
+    else:
+        component_score = _safe_float(details.get("component_score"), None)
+        macro_score = _safe_float(details.get("macro_score"), None)
+        constituent_weight = _safe_float(parameters.get("constituent_weight"), 80.0)
+        lines.append("• 항목별 평가 점수 (요인점수 / 전체 가중치)")
+        lines.append(
+            f"  - SOXX 구성종목 종합: {component_score:+.1f}점 ({constituent_weight:.0f}%)"
+            if component_score is not None else
+            f"  - SOXX 구성종목 종합: N/A ({constituent_weight:.0f}%)"
+        )
+        lines.append(
+            f"  - 거시경제 종합: {macro_score:+.1f}점 ({100.0-constituent_weight:.0f}%)"
+            if macro_score is not None else
+            f"  - 거시경제 종합: N/A ({100.0-constituent_weight:.0f}%)"
+        )
+        rows = details.get("component_scores_by_ticker")
+        if isinstance(rows, list) and rows:
+            lines.append("• SOXX 구성종목별 EMA 추세점수 (점수/편입비중)")
+            row_chunks = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                value = _safe_float(row.get("score"), None)
+                weight = _safe_float(row.get("weight_pct"), 0.0)
+                ticker = str(row.get("ticker") or "?")
+                row_chunks.append(
+                    f"{ticker} {value:+.0f}({weight:.1f}%)"
+                    if value is not None else f"{ticker} N/A({weight:.1f}%)"
+                )
+            for start in range(0, len(row_chunks), 5):
+                lines.append("  - " + " | ".join(row_chunks[start:start+5]))
+        macro_scores = details.get("macro_scores") if isinstance(details.get("macro_scores"), dict) else {}
+        macro_weights = parameters.get("macro_weights") if isinstance(parameters.get("macro_weights"), dict) else {}
+        if macro_scores:
+            lines.append("• 거시 항목별 역방향 반영 점수")
+            for key in ("US10Y", "VIX", "DXY", "WTI"):
+                if key in macro_scores:
+                    value = _safe_float(macro_scores.get(key), None)
+                    weight = _safe_float(macro_weights.get(key), 0.0)
+                    lines.append(
+                        f"  - {key}: {value:+.1f}점 ({weight:.0f}%)"
+                        if value is not None else f"  - {key}: N/A ({weight:.0f}%)"
+                    )
+        reference = details.get("reference_macro") if isinstance(details.get("reference_macro"), dict) else {}
+        nq = reference.get("NQ") if isinstance(reference.get("NQ"), dict) else {}
+        if nq:
+            lines.append(
+                f"• 나스닥 선물 참고: 당일 { _safe_float(nq.get('day_change_pct'), 0.0):+.2f}% "
+                f"/ 15분 { _safe_float(nq.get('change_15m_pct'), 0.0):+.2f}% "
+                "(점수 가중치 중복 반영 없음)"
+            )
+
+    if status == "READY":
+        age_text = "최근 완료 데이터 기준"
+    else:
+        age_text = "필수 데이터 부족 — 방향 판정 유보"
+    lines.append(f"• 데이터 기준: {age_text} | 근거: {str(result.get('reason') or '-')[:300]}")
+    lines.append(
+        "• 실제 주문: 정규장 외 감시 전용·주문 없음"
+        if not regular else
+        "• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용"
+    )
+    return "\n".join(lines)
+
+
+def _market_regime_notify_direction_change(mode, result, now_kst=None):
+    """Telegram only when a READY regime state changes, independent of session."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() != "READY":
+        return False
+    direction = str(result.get("direction") or "NEUTRAL").upper().strip()
+    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        return False
+
+    state = _market_regime_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+    notifications = state.setdefault("notifications", {"KOR": None, "USA": None})
+    previous = notifications.get(mode)
+    previous_direction = (
+        str(previous.get("direction") or "").upper()
+        if isinstance(previous, dict) else str(previous or "").upper()
+    )
+    if previous_direction == direction:
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    try:
+        sent = bool(send_telegram_message(message, apply_direction_light=False))
+    except Exception as exc:
+        sent = False
+        log_event_keepalive(
+            f"DECISION_ENGINE_TELEGRAM_ERROR_{mode}",
+            f"⚠️ [DECISION ENGINE] {mode} 상태 변경 Telegram 오류 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+    if not sent:
+        return False
+
+    notifications[mode] = {
+        "direction": direction,
+        "score": result.get("score"),
+        "status": result.get("status"),
+        "data_key": result.get("data_key") or result.get("bar_key") or "",
+        "sent_at": now_kst.isoformat(timespec="seconds"),
+    }
+    _market_regime_state_save()
+    log_to_file(
+        f"✅ [DECISION ENGINE] {mode} 상태 변경 Telegram 전송 "
+        f"| {previous_direction or '초기'} → {direction}"
+    )
+    return True
+
+
+def _market_regime_publish_status(mode, result, now_kst=None):
+    """Write a detailed score-first status to the log and worksheet."""
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
+
+    last_logs = LIVE_CONFIG.get("_DECISION_ENGINE_STATUS_SHEET_TS")
+    if not isinstance(last_logs, dict):
+        last_logs = {"KOR": 0.0, "USA": 0.0}
+    last_ts = _safe_float(last_logs.get(mode), 0.0)
+    evaluated = bool(result.get("evaluated", True))
+    if not evaluated and time.time() - last_ts < 300.0:
+        return False
+
+    message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    log_to_all(COL_SUMM, message, trend_direction=str(result.get("direction") or "NEUTRAL"))
+    last_logs[mode] = time.time()
+    LIVE_CONFIG["_DECISION_ENGINE_STATUS_SHEET_TS"] = last_logs
+    return True
 
 
 def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signal_key):
@@ -367,21 +600,34 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
 
 
-def _market_regime_fetch_kor_bluechips(force=False):
+def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
     runtime = KOR_MARKET_REGIME_RUNTIME
     now_ts = time.time()
     cached = runtime.get("snapshot")
     cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-    if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+    cached_period = str(runtime.get("snapshot_range_period") or "")
+    if (
+        not force and isinstance(cached, dict)
+        and cached_period == range_period
+        and now_ts - cached_at < 300.0
+    ):
         return cached
     with KOR_MARKET_REGIME_FETCH_LOCK:
         cached = runtime.get("snapshot")
         cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-        if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+        cached_period = str(runtime.get("snapshot_range_period") or "")
+        if (
+            not force and isinstance(cached, dict)
+            and cached_period == range_period
+            and now_ts - cached_at < 300.0
+        ):
             return cached
-        snapshot = fetch_kor_bluechip_snapshots(now_ts=now_ts, max_workers=2)
+        snapshot = fetch_kor_bluechip_snapshots(
+            now_ts=now_ts, max_workers=2, range_period=range_period
+        )
         runtime["snapshot"] = snapshot
         runtime["fetched_at"] = now_ts
+        runtime["snapshot_range_period"] = range_period
         return snapshot
 
 
@@ -406,34 +652,69 @@ def _market_regime_fetch_kor_us_context(force=False):
 
 
 def _market_regime_kor_result(now_kst, market):
-    """Return the common regime contract using KOSPI flows plus both chip leaders."""
+    """Score KOR with live session inputs or latest completed data outside session."""
     state = _kor_vwap_state_load()
     history = state.get("flow_history") or []
     current_flow = history[-1] if len(history) >= 1 else None
     previous_flow = history[-2] if len(history) >= 2 else None
+
+    local_clock = now_kst.time().replace(tzinfo=None)
+    is_kor_regular = bool(
+        now_kst.weekday() < 5
+        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+        and dtime(9, 0) <= local_clock < dtime(15, 30)
+    )
+    off_session = not is_kor_regular
+    market = dict(market) if isinstance(market, dict) else {}
+    market["off_session"] = off_session
+
     fx = _kor_vwap_fetch_usdkrw_state(force=False)
     fx = dict(fx) if isinstance(fx, dict) else {}
     fx.setdefault("points", list(state.get("fx_points") or []))
-    bluechips = _market_regime_fetch_kor_bluechips(force=False)
+    if off_session:
+        try:
+            fx_points = fx.get("points") or state.get("fx_points") or []
+            if fx_points:
+                extended_fx = kor_vwap_analyze_usdkrw_series(
+                    fx_points,
+                    now_ts=time.time(),
+                    max_age_sec=604800.0,
+                )
+                if extended_fx.get("status") == "READY":
+                    fx = extended_fx
+        except Exception as exc:
+            log_event_keepalive(
+                "KOR_DECISION_OFF_SESSION_FX_ERROR",
+                f"⚠️ [DECISION ENGINE] KOR 장외 환율 재평가 오류 "
+                f"| {type(exc).__name__}: {exc}",
+                interval_sec=300,
+            )
+
+    range_period = "1d" if not off_session else "5d"
+    bluechips = _market_regime_fetch_kor_bluechips(
+        force=False, range_period=range_period
+    )
     us_market = _market_regime_fetch_kor_us_context(force=False)
     bluechips = dict(bluechips) if isinstance(bluechips, dict) else {}
     bluechips["us_market"] = us_market if isinstance(us_market, dict) else {}
+
     now_ts = time.time()
     current_ts = _safe_float((current_flow or {}).get("timestamp"), 0.0)
     previous_ts = _safe_float((previous_flow or {}).get("timestamp"), 0.0)
+    max_flow_age = 604800.0 if off_session else 180.0
     current_fresh = bool(
         isinstance(current_flow, dict)
         and current_flow.get("futures_ok")
         and current_flow.get("spot_ok")
         and current_ts > 0
-        and now_ts - current_ts <= 180.0
+        and 0.0 <= now_ts - current_ts <= max_flow_age
     )
     previous_ready = bool(
         isinstance(previous_flow, dict)
         and previous_ts > 0
         and previous_ts < current_ts
-        and current_ts - previous_ts <= 180.0
-        and now_ts - previous_ts <= 240.0
+        and current_ts - previous_ts <= max_flow_age
+        and now_ts - previous_ts <= max_flow_age
     )
     bluechip_components = (
         bluechips.get("components")
@@ -441,8 +722,6 @@ def _market_regime_kor_result(now_kst, market):
         else {}
     )
     if not current_fresh or not previous_ready:
-        # Still pass a minute-keyed DATA_WAIT through the shared Decision Engine.
-        # This keeps the KOR scorer active 24/7 without fabricating stale signals.
         wait_key = "DATA_WAIT:" + now_kst.strftime("%Y%m%d%H%M")
         return DECISION_ENGINE.evaluate_minute(
             "KOR",
@@ -453,8 +732,9 @@ def _market_regime_kor_result(now_kst, market):
             fx=fx,
             bluechips=bluechips,
         )
+
     # Use the same source key as score_kor_market_regime so each distinct
-    # completed source sample is scored once, even if the KOR worker loops faster.
+    # completed source sample is scored once, including the last completed close.
     flow_ts = int(_safe_float(current_flow.get("timestamp"), 0.0) or 0)
     fx_points = fx.get("points") or []
     fx_ts = (
@@ -463,11 +743,12 @@ def _market_regime_kor_result(now_kst, market):
     )
     samsung_ts = int(_safe_float((bluechip_components.get("SAMSUNG") or {}).get("timestamp"), 0.0) or 0)
     hynix_ts = int(_safe_float((bluechip_components.get("SK_HYNIX") or {}).get("timestamp"), 0.0) or 0)
-    bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
+    us_market = bluechips.get("us_market") if isinstance(bluechips.get("us_market"), dict) else {}
     us_keys = ":".join(
         f"{key}={int(_safe_float((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
         for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX")
     )
+    bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
     completed_bar_key = (
         f"{flow_ts // 60}:{fx_ts // 60}:"
         f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}:US:{us_keys}"
@@ -484,59 +765,69 @@ def _market_regime_kor_result(now_kst, market):
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score KOR once per minute at all hours; order routing stays session-gated."""
+    """Score and publish KOR state 24/7; the order router remains session-gated."""
     now_kst = _as_kst_datetime(now_kst)
     result = _market_regime_kor_result(now_kst, market)
+    _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
-    log_event_keepalive(
-        f"KOR_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
-        f"🇰🇷 [KOR DECISION ENGINE] {result.get('direction')} "
-        f"| score={result.get('score')} | status={result.get('status')} "
-        f"| {result.get('reason') or '-'}",
-        interval_sec=60,
-    )
     return result
 
 
-def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True):
+def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="1d"):
     runtime = USA_MARKET_REGIME_RUNTIME
     now_ts = time.time()
     cached = runtime.get("snapshot")
     cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-    if not allow_fetch:
-        return cached if isinstance(cached, dict) else {
-            "components": {}, "macro": {}, "errors": {},
-            "weights": MARKET_REGIME_SOXX_CONSTITUENTS,
-            "weights_as_of": MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
-        }
-    if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+    cached_period = str(runtime.get("snapshot_range_period") or "")
+    ttl = 55.0 if range_period == "1d" else 300.0
+    if not allow_fetch and isinstance(cached, dict):
+        return cached
+    if (
+        not force and isinstance(cached, dict)
+        and cached_period == range_period
+        and now_ts - cached_at < ttl
+    ):
         return cached
     with USA_MARKET_REGIME_FETCH_LOCK:
         cached = runtime.get("snapshot")
         cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-        if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+        cached_period = str(runtime.get("snapshot_range_period") or "")
+        if (
+            not force and isinstance(cached, dict)
+            and cached_period == range_period
+            and now_ts - cached_at < ttl
+        ):
             return cached
         snapshot = fetch_usa_market_regime_snapshot(
-            now_ts=now_ts, max_workers=12
+            now_ts=now_ts, max_workers=12, range_period=range_period
         )
         runtime["snapshot"] = snapshot
         runtime["fetched_at"] = now_ts
+        runtime["snapshot_range_period"] = range_period
         return snapshot
 
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
+    session = get_usa_session(now_kst)
+    market_data_session = session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+    range_period = "1d" if market_data_session else "5d"
     snapshot = _market_regime_fetch_usa_snapshot(
-        force=force_fetch, allow_fetch=allow_fetch
+        force=force_fetch,
+        allow_fetch=True,
+        range_period=range_period,
     )
+    snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
+    snapshot["off_session"] = session != "REGULAR"
     components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
+    max_source_age = 180.0 if session == "REGULAR" else 604800.0
     source_minutes = sorted(
         int(_safe_float(item.get("timestamp"), 0.0) or 0) // 60
         for item in list(components.values()) + list(macro.values())
         if isinstance(item, dict)
         and _safe_float(item.get("timestamp"), 0.0) > 0
-        and _safe_float(item.get("age_sec"), 1e9) <= 180.0
+        and _safe_float(item.get("age_sec"), 1e9) <= max_source_age
     )
     if source_minutes:
         completed_bar_key = str(source_minutes[len(source_minutes) // 2])
@@ -547,34 +838,22 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    session = get_usa_session(now_kst)
-    if (
-        now_ny.timetz().replace(tzinfo=None) < dtime(10, 0)
-        and session in ("DAY", "PREMARKET")
-    ):
-        # DAY/PREMARKET and Nasdaq-futures context are scored, but orders wait.
-        _, _, session_date = _market_regime_local_clock("USA", now_kst)
-        market_state = _market_regime_market_state("USA", session_date)
-        if market_state is not None:
-            market_state["premarket_direction"] = str(result.get("direction") or "WAIT")
-            market_state["premarket_score"] = result.get("score")
-            market_state["premarket_data_key"] = result.get("data_key") or ""
-            _market_regime_state_save()
-        return result
-    if session != "REGULAR":
-        return result
-    _market_regime_apply_direction("USA", result, now_kst=now_kst)
+
+    # State reporting and Telegram changes operate 24/7; only order routing
+    # remains restricted to the USA regular session.
+    _market_regime_publish_status("USA", result, now_kst=now_kst)
+    if session == "REGULAR":
+        _market_regime_apply_direction("USA", result, now_kst=now_kst)
     return result
 
 
 def usa_market_regime_thread():
-    """Run USA Decision Engine scoring 24/7; fetch only while market data can update."""
+    """Evaluate USA continuously, including latest completed regular-session data."""
     log_to_file(
         "🇺🇸 [USA DECISION ENGINE] 24시간 감시 시작 "
         f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
-        "| 1분마다 점수 평가 | 장외에는 캐시만 사용해 DATA_WAIT 처리 "
+        "| 장외 5거래일 최근 완료 데이터 재평가 "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
@@ -582,37 +861,14 @@ def usa_market_regime_thread():
         try:
             now_kst = _as_kst_datetime()
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-            session = get_usa_session(now_kst)
-            market_data_session = session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
             minute_key = now_ny.strftime("%Y%m%d%H%M")
-
             if minute_key != last_minute_key:
-                result = _market_regime_usa_tick(
+                _market_regime_usa_tick(
                     now_kst=now_kst,
-                    force_fetch=market_data_session,
-                    allow_fetch=market_data_session,
+                    force_fetch=False,
+                    allow_fetch=True,
                 )
                 last_minute_key = minute_key
-
-                if market_data_session:
-                    log_event_keepalive(
-                        f"USA_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
-                        f"🇺🇸 [USA DECISION ENGINE] {result.get('direction')} "
-                        f"| score={result.get('score')} "
-                        f"| SOXX coverage={result.get('component_coverage_pct')}% "
-                        f"| macro={result.get('macro_coverage_points')}/20 "
-                        f"| {result.get('reason') or '-'}",
-                        interval_sec=60,
-                    )
-                else:
-                    log_event_keepalive(
-                        "USA_DECISION_ENGINE_OFF_SESSION",
-                        f"🇺🇸 [USA DECISION ENGINE] 24시간 평가 유지 "
-                        f"| session={session} | 신규 데이터 없음/캐시 기준 WAIT "
-                        f"| 실제 주문 없음",
-                        interval_sec=300,
-                    )
-
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
