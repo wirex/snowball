@@ -588,7 +588,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.20"
+VERSION = "11.30.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -16681,10 +16681,17 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
-globals().update(_install_market_regime_runtime(globals()))from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
-globals().update(_install_position_exit_runtime(globals()))def _usa_soxx_orb_default_state():
+globals().update(_install_market_regime_runtime(globals()))
+from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
+globals().update(_install_position_exit_runtime(globals()))
+
+
+def _usa_soxx_orb_default_state():
     """Minimal legacy state shape used only for verified position migration."""
-    return {"active_trade": None, "pending_action": "", "pending_order": None}def _usa_soxx_orb_load_state():
+    return {"active_trade": None, "pending_action": "", "pending_order": None}
+
+
+def _usa_soxx_orb_load_state():
     with USA_SOXX_ORB_STATE_LOCK:
         try:
             if not os.path.exists(USA_SOXX_ORB_STATE_PATH):
