@@ -588,7 +588,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.18"
+VERSION = "11.30.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8801,7 +8801,6 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0
 
         LIVE_CONFIG["_STATE_RESTORED"] = saved_trend in ("BULLISH", "BEARISH")
-            LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
 
         restore_msg = (
             f"✅ [STATE] {age}초 전 상태 복원 | "
