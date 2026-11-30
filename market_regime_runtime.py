@@ -1142,21 +1142,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                 return False
 
             market_state["pending_flip_direction"] = target
-            if target == "CASH":
-                market_state["pending_flip_reason"] = (
-                    f"USA 방향 약화/중립 — {position.get('ticker')} 전량 현금화 "
-                    f"(score={_safe_float(result.get('score'), 0.0):+.2f})"
-                )
-            else:
-                market_state["pending_flip_reason"] = (
-                    str(result.get("reason") or "반대 방향 강한 추세 2회 확인")
-                )
+            market_state["pending_flip_reason"] = str(
+                result.get("reason") or "반대 방향 신호 2회 확인"
+            )
             _market_regime_state_save()
             ticker = str(position.get("ticker") or "").upper().strip()
             _decision_engine_process_exit(
-                mode, ticker,
-                "USA_WEAK_REGIME_TO_CASH" if target == "CASH" else f"MARKET_REGIME_REVERSAL_TO_{target}",
-                now_kst,
+                mode, ticker, f"MARKET_REGIME_REVERSAL_TO_{target}", now_kst
             )
             _market_regime_state_save()
             return False
