@@ -9,6 +9,7 @@ SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
 HELPER = ROOT / "ema_primary_bos_manager.py"
 RUNTIME = ROOT / "runtime_loop.py"
+ORDER_RUNTIME = ROOT / "order_execution_runtime.py"
 
 
 def _function(tree, name):
@@ -33,6 +34,12 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
         cls.functions.update({
             node.name: ast.get_source_segment(cls.runtime_source, node)
             for node in ast.parse(cls.runtime_source).body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        })
+        cls.order_source = ORDER_RUNTIME.read_text(encoding="utf-8")
+        cls.functions.update({
+            node.name: ast.get_source_segment(cls.order_source, node)
+            for node in ast.parse(cls.order_source).body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         })
         cls.helper_source = HELPER.read_text(encoding="utf-8")
