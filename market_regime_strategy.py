@@ -836,6 +836,103 @@ def _fetch_stockdata_intraday_snapshot(
     return snapshot
 
 
+def _intraday_snapshot_quality_issue(snapshot, now_ts=None, max_age_sec=900.0):
+    """Return why a provider snapshot cannot support the completed 5m trend model."""
+    if not isinstance(snapshot, dict):
+        return "시세 응답 없음"
+    trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+    trend_score = _number(snapshot.get("trend_score"), None)
+    if trend_score is None:
+        trend_score = _number(trend.get("trend_score"), None)
+    if not bool(trend.get("ready")) or trend_score is None:
+        used = _number(trend.get("five_minute_bars"), 0.0)
+        required = _number(trend.get("required_bars"), 49.0)
+        reason = str(trend.get("reason") or "").strip()
+        return reason or f"5분 추세 분석 데이터 부족({int(used)}/{int(required)})"
+    age_sec = _number(snapshot.get("age_sec"), 1e9)
+    source_delay = max(0.0, _number(snapshot.get("source_delay_minutes"), 0.0))
+    allowed_age = max(1.0, _number(max_age_sec, 900.0)) + source_delay * 60.0 + 120.0
+    if age_sec > allowed_age:
+        return f"데이터 노후({age_sec:.0f}s, 허용 {allowed_age:.0f}s)"
+    return ""
+
+
+def _intraday_snapshot_progress(snapshot):
+    """Rank incomplete provider responses by completed 5m history, then freshness."""
+    if not isinstance(snapshot, dict):
+        return (-1, -1e12)
+    trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+    bars = int(_number(trend.get("five_minute_bars"), 0.0) or 0)
+    age_sec = _number(snapshot.get("age_sec"), 1e9)
+    return (bars, -age_sec)
+
+
+def _fetch_intraday_snapshot_with_fallbacks(
+    symbol, key, now_ts=None, range_period="5d", provider_api_key=None,
+    trend_analyzer=None, max_age_sec=900.0,
+):
+    """Try StockData first, then independent Yahoo hosts; reject stale/short responses."""
+    errors = []
+    candidates = []
+    attempts = []
+    if str(provider_api_key or "").strip():
+        attempts.append((
+            "StockData/API",
+            lambda: _fetch_stockdata_intraday_snapshot(
+                symbol, provider_api_key, key, now_ts=now_ts,
+                timeout=(4, 9), range_period=range_period,
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ))
+    attempts.extend([
+        (
+            "Yahoo Finance",
+            lambda: fetch_yahoo_intraday_snapshot(
+                symbol, now_ts=now_ts, timeout=(4, 9),
+                range_period=range_period,
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ),
+        (
+            "Yahoo Finance backup",
+            lambda: _fetch_yahoo_backup_intraday_snapshot(
+                symbol, now_ts=now_ts, timeout=(4, 9),
+                range_period=range_period,
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ),
+    ])
+
+    for source_name, fetcher in attempts:
+        try:
+            snapshot = fetcher()
+            if not isinstance(snapshot, dict):
+                raise ValueError("공급자 응답 형식 오류")
+            snapshot = dict(snapshot)
+            snapshot.setdefault("source", source_name)
+            snapshot.setdefault("source_frequency", "1m")
+            issue = _intraday_snapshot_quality_issue(
+                snapshot, now_ts=now_ts, max_age_sec=max_age_sec
+            )
+            if issue:
+                errors.append(f"{source_name}: {issue}")
+                candidates.append(snapshot)
+                continue
+            if errors:
+                snapshot["fallback_reason"] = " | ".join(errors)[:1200]
+            return snapshot
+        except Exception as exc:
+            errors.append(f"{source_name}: {type(exc).__name__}: {str(exc)[:160]}")
+
+    if candidates:
+        best = max(candidates, key=_intraday_snapshot_progress)
+        best["fallback_reason"] = " | ".join(errors)[:1200]
+        return best
+    raise RuntimeError(
+        f"{key or symbol} 모든 실시간 공급자 실패: " + " || ".join(errors)
+    )
+
+
 def _fetch_fred_daily_snapshot(
     series_id, now_ts=None, lookback_days=220, timeout=(4, 12), trend_analyzer=None
 ):
@@ -910,61 +1007,43 @@ def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
     trend_analyzer=None,
 ):
-    """Try Yahoo primary/backup, StockData/API intraday, then FRED daily backup."""
+    """Use fresh StockData/Yahoo intraday data; FRED daily is off-session reference only."""
     errors = []
     try:
-        snapshot = fetch_yahoo_intraday_snapshot(
-            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period,
-            trend_analyzer=trend_analyzer,
-        )
-        snapshot["source"] = "Yahoo Finance"
-        snapshot["source_frequency"] = "1m"
-        return snapshot
-    except Exception as exc:
-        errors.append(f"Yahoo primary: {type(exc).__name__}: {str(exc)[:140]}")
-
-    try:
-        snapshot = _fetch_yahoo_backup_intraday_snapshot(
-            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period,
-            trend_analyzer=trend_analyzer,
-        )
-        snapshot["source"] = "Yahoo Finance backup"
-        snapshot["source_frequency"] = "1m"
-        snapshot["fallback_reason"] = " | ".join(errors)
-        return snapshot
-    except Exception as exc:
-        errors.append(f"Yahoo backup: {type(exc).__name__}: {str(exc)[:140]}")
-
-    try:
-        snapshot = _fetch_stockdata_intraday_snapshot(
+        snapshot = _fetch_intraday_snapshot_with_fallbacks(
             symbol,
-            provider_api_key,
             key,
             now_ts=now_ts,
-            timeout=(4, 9),
             range_period=range_period,
-            trend_analyzer=trend_analyzer,
+            provider_api_key=provider_api_key,
+            trend_analyzer=trend_analyzer or analyze_usa_trend,
+            max_age_sec=900.0,
         )
-        snapshot["fallback_reason"] = " | ".join(errors)
-        return snapshot
+        issue = _intraday_snapshot_quality_issue(
+            snapshot, now_ts=now_ts, max_age_sec=900.0
+        )
+        if not issue:
+            return snapshot
+        errors.append(
+            str(snapshot.get("fallback_reason") or f"실시간 공급자 데이터 부적합: {issue}")
+        )
     except Exception as exc:
-        errors.append(f"StockData/API: {type(exc).__name__}: {str(exc)[:140]}")
+        errors.append(f"실시간 공급자: {type(exc).__name__}: {str(exc)[:500]}")
 
     series_id = CRITICAL_MACRO_FRED_SERIES.get(str(key).upper())
     if not series_id:
         raise ValueError(f"critical macro FRED series not configured: {key}")
     try:
         snapshot = _fetch_fred_daily_snapshot(
-            series_id, now_ts=now_ts, trend_analyzer=trend_analyzer
+            series_id, now_ts=now_ts, trend_analyzer=trend_analyzer or analyze_usa_trend
         )
-        snapshot["fallback_reason"] = " | ".join(errors)
+        snapshot["fallback_reason"] = " | ".join(errors)[:1200]
         return snapshot
     except Exception as exc:
         errors.append(f"FRED/{series_id}: {type(exc).__name__}: {str(exc)[:180]}")
         raise RuntimeError(
             f"{key} 모든 데이터 공급자 실패: " + " || ".join(errors)
         ) from exc
-
 
 
 def _vix_daily_reference_metrics(daily_closes):
@@ -1275,12 +1354,8 @@ def fetch_usa_market_snapshot(
             )
 
     def _trend_ready(item):
-        if not isinstance(item, dict):
-            return False
-        trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
-        return bool(
-            trend.get("ready")
-            and _number(item.get("age_sec"), 1e9) <= 900.0
+        return not _intraday_snapshot_quality_issue(
+            item, now_ts=now_value, max_age_sec=900.0
         )
 
     def _record_kis_fallback(section, key):
@@ -1335,14 +1410,27 @@ def fetch_usa_market_snapshot(
                 )
             else:
                 future = pool.submit(
-                    fetch_yahoo_intraday_snapshot,
-                    symbol, now_value, (4, 9), range_period, analyze_usa_trend,
+                    _fetch_intraday_snapshot_with_fallbacks,
+                    symbol,
+                    key,
+                    now_ts=now_value,
+                    range_period=range_period,
+                    provider_api_key=provider_api_key,
+                    trend_analyzer=analyze_usa_trend,
+                    max_age_sec=900.0,
                 )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
             key, symbol = future_map[future]
             try:
                 snap = future.result()
+                issue = _intraday_snapshot_quality_issue(
+                    snap, now_ts=now_value, max_age_sec=900.0
+                )
+                if issue:
+                    snapshots["errors"][key] = str(
+                        snap.get("fallback_reason") or issue
+                    )[:1200]
                 if key in constituents:
                     snapshots["components"][key] = snap
                 elif key == "SOXX":
@@ -1369,7 +1457,19 @@ def fetch_usa_market_snapshot(
     except Exception as exc:
         snapshots["errors"]["VIX_DAILY"] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
+    provider_counts = {}
+    for section_name in ("components", "reference", "macro"):
+        section_values = snapshots.get(section_name)
+        if not isinstance(section_values, dict):
+            continue
+        for item in section_values.values():
+            if not isinstance(item, dict):
+                continue
+            source_name = str(item.get("source") or "출처 미확인")
+            provider_counts[source_name] = provider_counts.get(source_name, 0) + 1
+
     source_health = {
+        "provider_counts": provider_counts,
         "kis_component_count": sum(
             1 for item in snapshots["components"].values()
             if str((item or {}).get("source") or "").upper().startswith("KIS")
