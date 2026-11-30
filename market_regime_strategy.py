@@ -1291,13 +1291,16 @@ def fetch_usa_market_snapshot(
         symbols["VIX"] = "^VIX"
     if not _trend_ready(snapshots["reference"].get("SOX")):
         symbols["SOX"] = "^SOX"
-    symbols.update({
+    external_symbols = {
         "US10Y": "^TNX",
-        "WTI": "CL=F",
         "DXY": "DX-Y.NYB",
         "VIX3M": "^VIX3M",
+        "WTI": "CL=F",
         "NQ": "NQ=F",
-    })
+    }
+    for key, symbol in external_symbols.items():
+        if not _trend_ready(snapshots["macro"].get(key)):
+            symbols[key] = symbol
 
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
@@ -1352,6 +1355,8 @@ def fetch_usa_market_snapshot(
         "kis_soxx": str((snapshots["reference"].get("SOXX") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_sox": str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_error_count": len(snapshots["kis_errors"]),
     }
     snapshots["source_health"] = source_health
