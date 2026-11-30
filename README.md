@@ -1,43 +1,17 @@
 # SnowBall
 
-## 5m Stochastic BUY alerts — 3m BOS exit alerts — 11.30.07
+## One trade per market day — 11.30.08
 
-SnowBall uses completed 5-minute Fast Stochastic (14,3) as the primary BUY notification for KODEX 200 and SOXL. The existing completed 3-minute Bearish BOS remains the SELL/exit notification. Startup remains observation-only; existing order execution, /auto, session, balance, risk, and fill-verification gates are unchanged.
+SnowBall uses one automatic entry decision per market trading date. Repeated KOR VWAP entries, Fast Stochastic BUY entries, USA SOXX ORB entries, and generic EMA/BOS direction-switch entries are disabled for automatic execution.
 
-- **USA trend-reversal monitor:** the confirmed completed-bar trend leads each alert. An opposing 60-second move is labeled as a short-term pullback (during a bullish trend) or rebound (during a bearish trend); an unconfirmed trend is explicitly marked as pending. The alert is observation-only and never changes direction or submits orders.
+- **KOR:** Analyze the regular session from 09:00 KST. At **10:30 KST** (90 minutes after the open), use the completed market context plus KOSPI200 futures/spot flow and USD/KRW assessment to decide once. BULLISH → KODEX 200 (069500); BEARISH → KODEX Inverse (114800); otherwise WAIT.
+- **USA:** Analyze the regular session from NY 09:30. At **10:00 New York time** (30 minutes after the open), use the current completed-bar QUANT direction to decide once. BULLISH → SOXL; BEARISH → SOXS; otherwise WAIT.
+- **Daily lock:** The chosen direction/date is saved before any broker order. Neutral, missed window, failed order, completed BOS exit, or server restart never permits another entry or opposite-ETF switch that day.
+- **Exit:** Monitor the ETF actually held, including inverse ETFs, for its completed 3-minute Bearish BOS. Stochastic is not an entry or exit trigger.
+- **Forced close:** KOR at **15:15 KST**; USA at **15:50 New York time**. Existing /auto, regular-session, balance-verification, pending-order, manual-protection, and risk safeguards remain active.
+- **Execution:** Only the daily strategy can submit automatic BUY orders. Manual Telegram orders remain separately authorized.
 
-- **KOR:** the independent regular-session engine continues to buy from its existing completed 3-minute BOS / HH-HL structure with VWAP entry confirmation. It remains active during AUTO dual-market overlap so KOR orders are not lost while the USA main loop is running.
-- **USA:** the shared QUANT path is the live entry authority across DAY, PREMARKET, REGULAR, and AFTER analysis sessions. A completed 5-minute BOS/CHoCH determines direction; completed 1-minute EMA20 alignment and persistence confirm entry. Automatic order timing remains restricted by the existing regular-session gate.
-- **USA legacy SOXX ORB:** no new ENTRY_1/ADD_2 orders are opened. Any old ORB-owned position or pending order remains under exit/reconciliation-only management; that sidecar does not overwrite the BOS direction authority.
-- **BUY notification:** completed 5-minute Fast %K/%D (defaults 14/3, oversold 20) K/D bullish crossover at or below 20 is the BUY alert for KODEX 200 (KOR) and SOXL (USA). The former generic main BOS/EMA [매매] timing alert is suppressed to prevent competing entry notifications.
-- **SELL/exit notification:** completed 3-minute Bearish BOS remains the exit alert for both markets. Stochastic is never used for exits.
-- **Warm-up/restart:** KOR restores earlier KIS 1-minute candles; USA combines current KIS 1-minute candles with archived prior-session completed 1-minute candles. Both aggregate only complete 5-minute bars. Last processed Stochastic/BOS bar keys persist across restarts.
-- **Execution scope:** this is an alert-routing/timeframe change only. STOCHASTIC_MONITOR_ONLY remains TRUE; the Stochastic alert does not submit orders. Existing order execution and risk/session gates are unchanged.
-- **Telegram inverse-ETF exclusion:** automatic Telegram alerts omit SOXS and KODEX Inverse (114800). Inverse-only alerts are suppressed; paired reference lines retain only KODEX 200 or SOXL. Direct manual Telegram command replies are preserved.
-- **SETTING parameters:** add the following rows to the SETTING worksheet. Column A is the variable name and column B is the value:
-  - FAST_STOCH_K_PERIOD = 14
-  - FAST_STOCH_D_PERIOD = 3
-  - FAST_STOCH_OVERSOLD = 20
-  - FAST_STOCH_OVERBOUGHT = 80
-- **Synchronization:** /sync reads the four Stochastic observation parameters immediately and reports the active values. Server startup also reads SETTING before starting the trading/monitoring threads.
-- **Validation:** K period must be an integer from 2–50; D period an integer from 1–20; thresholds must satisfy 0 ≤ OVERSOLD < OVERBOUGHT ≤ 100. Invalid entries are ignored and the previous valid values remain active.
-
-## Dual-market AUTO monitor — 11.28.06
-
-When `CURRENT_MODE = AUTO` and `DUAL_MARKET_MONITOR_ENABLED = TRUE` (default), SnowBall runs two independent market workers:
-
-- **KOR worker:** starts context-only monitoring from **KST 08:00** (previous KOSPI200 night-session close, 08:45 F-session futures quote, and 08:59 KODEX 200 indicative auction gap), then runs the dedicated KODEX 200 / KODEX Inverse completed-1m/3m opening-range + VWAP strategy from **KST 09:00–15:30**. Pre-open data is confirmation context only; no pre-open synthetic candles, VWAP/BOS calculations, or orders are created.
-- **USA main worker:** the existing USA QUANT engine runs whenever the USA session is `DAY`, `PREMARKET`, `REGULAR`, or `AFTER`.
-- **Overlap:** during KIS USA DAY trading, KST **10:00–15:30** (DST) or **10:00–15:30** (standard time; DAY ends at 18:00), both workers can run at the same time. KOR VWAP uses its own market-data request, persisted strategy state, and explicit KOR order routing; USA QUANT retains its USA direction/order context.
-- **KOR-only window:** KST 08:00–10:00, while USA is in GAP, the KOR worker collects pre-open futures context and then continues regular-session trading; the USA main loop waits.
-- **Manual override:** `/mode kor` hands KOR VWAP ownership back to the main KOR loop. `/mode usa` or `/mode none` stops new KOR entries but keeps the independent KOR worker in exit-only mode while a KOR VWAP-owned position or pending order exists; it will not leave a managed KOR position unmonitored.
-- **Orders:** this does not turn on live trading. The server still starts in observation mode; `/auto on` is required for live automatic orders, and the existing order, balance, risk, and pending-fill protections remain active.
-- **Safety:** a dedicated KOR VWAP execution lock prevents its worker and the main-KOR path from advancing the same persisted KOR state concurrently. Complete `execute_order` transactions are serialized, each worker reads its own thread-local order result, and order-status messages use the actual market/ticker rather than inheriting the other market's global direction.
-
-Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the default. `FALSE` restores the previous one-market-at-a-time AUTO routing. While dual monitoring is `TRUE`, a sheet `CURRENT_MODE` value of `KOR` or `USA` is normalized to runtime `AUTO` so `/sync` cannot stop the other market's worker; Telegram `/mode kor|usa|none` remains the explicit single-market override.
-
-
-## Temporary regular-session-only AUTO orders — 11.26.24
+## Automatic order safety gates — 11.26.24
 
 `/auto on` is still the master automatic-trading switch, but it no longer enables orders throughout every supported USA session. The temporary policy is controlled by `AUTO_TRADE_REGULAR_SESSION_ONLY = True` in `server.py`.
 
@@ -47,36 +21,6 @@ Add `DUAL_MARKET_MONITOR_ENABLED` to the `SETTING` worksheet to override the def
 - The KOR VWAP and USA SOXX opening-range strategies remain unchanged and can place automatic orders only during their own regular sessions.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
-
-## Dedicated KOR 3-minute BOS / structure strategy
-
-When KOR_SESSION_VWAP_ENABLED = True (default), the independent KOR VWAP worker uses this strategy instead of the previous KOR EMA/BOS direction-and-order path. In AUTO dual-market mode, this worker runs alongside the USA QUANT main loop. Only these two ETFs are owned by this strategy:
-
-- KODEX 200 (069500) for the morning long setup.
-- KODEX Inverse (114800) for the afternoon bearish setup.
-
-### Signal timeframe and candle construction
-
-- KIS minute bars remain the raw broker feed, but all KOR structure, BOS and afternoon retest triggers use completed 3-minute candles.
-- A 3-minute candle is accepted only when all three constituent completed 1-minute candles are present. A partial bucket or a bucket containing a missing source minute is discarded.
-- The 3-minute candle timestamp records its closing minute (for example, the 09:57–09:59 candle is stamped 09:59). The forming 3-minute candle is never used.
-- Structure classification checks the latest 30 completed 3-minute candles. Swing highs/lows require two completed candles on the left and two on the right; HH+HL is BULLISH, LH+LL is BEARISH, otherwise NEUTRAL.
-- BOS is confirmed only when a completed 3-minute close crosses the latest confirmed swing high/low. That pivot also requires two completed 3-minute candles on either side. No 1-minute BOS or 5-minute structure filter remains in KOR entry decisions.
-- Session VWAP continues to use the underlying 1-minute source data for accuracy. Morning VWAP comparison is aligned to the close time of the latest completed 3-minute signal candle.
-
-### Session plan (KST)
-
-- **09:00–10:00 — First-hour observation:** Collect completed 1-minute source data and aggregate completed 3-minute candles. No entry is allowed during this first hour.
-- **09:00–09:10 — Opening-range reference:** Keep recording the 09:00–09:09 OR high/low for diagnostics and the investor/FX report. It is not the morning entry trigger.
-- **10:00–11:00 — Morning long:** Repeatedly evaluate new 3-minute setups. Buy KODEX 200 whenever the 3-minute structure is BULLISH (HH+HL), a fresh completed 3-minute Bullish BOS closes above the latest confirmed swing high, the signal-candle close is above its corresponding session VWAP, fresh investor flow confirms foreign KOSPI200 futures net buying plus KOSPI spot foreign or an explicitly identified total program-net-buy row, and the five-session average daily range is at least 0.60%. A filled trade blocks stacking while it is open; after it is closed, another distinct 3-minute BOS may start a new trade in the same morning window. NEUTRAL or BEARISH structure blocks the long entry.
-- **10:30 — Investor / FX report:** Send one Telegram recommendation: KODEX 200, KODEX Inverse, or WAIT. It compares the current KOSPI200 futures investor snapshot with the last pre-10:30 sample, shows foreign / institution / individual futures and KOSPI spot net flow, optional explicit total program flow, USD/KRW 15-minute direction and five-minute stability, and the KODEX 200 VWAP / opening-range state. This report is advisory only; it never places an order. Missing, stale, or incomplete comparison data forces WAIT.
-- **11:15 — Morning position review:** Check the morning KODEX 200 position. Sell only when an existing stop-loss, take-profit, or VWAP-loss condition is met; otherwise keep holding. All remaining strategy-owned positions are still liquidated at 15:15.
-- **11:30–14:40 — Afternoon inverse:** Repeat the 3-minute VWAP breakdown → retest from below → renewed downside-close sequence whenever a new setup forms. Each sequence can emit only one entry signal; it is consumed after signalling, and the next trade requires a new VWAP breakdown. The cumulative session VWAP is sampled from the underlying 1-minute bars at each 3-minute close. A VWAP reclaim invalidates the current setup. A filled position blocks stacking until it has been closed.
-- **15:15 — Flat by close:** Strategy-owned positions receive a full exit instruction. If an order is still unfilled, the existing position reconciliation and safety handling remain responsible for its status.
-
-### Existing protections retained
-
-The first-hour observation, 10:00 morning start, 11:15 conditional position review, 11:30 afternoon start, investor-flow freshness checks, 0.60% five-session average-range filter, VWAP safeguards, single-active-position protection, same-signal de-duplication, and 15:15 close-out are retained; a fresh setup may re-enter after the previous position has closed. Existing order routing, /auto authorization, execution locking, and persisted-position safety are not bypassed by the timeframe change.
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
