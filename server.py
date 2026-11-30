@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.01
-# 12.01.01: Replace live US10Y/VIX data with IEF/VIXY ETF proxies; add Databento, Alpaca, and Twelve Data failover.
+# Version: 12.01.02
+# 12.01.02: Read market-data API credentials from config.json via server CONFIG; bind the runtime credential helper.
 # 11.30.45: Retry inadequate or stale USA sources through StockData/API and Yahoo; bypass KIS index-minute history.
 # 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
@@ -600,7 +600,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.01"
+VERSION = "12.01.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1024,13 +1024,6 @@ MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
 LIVE_CONFIG = {
-    # Market-data providers used for USA ETF and constituent fallbacks.
-    "DATABENTO_API_KEY": "",
-    "DATABENTO_DATASET": "EQUS.MINI",
-    "ALPACA_API_KEY": "",
-    "ALPACA_API_SECRET": "",
-    "ALPACA_DATA_FEED": "iex",
-    "TWELVE_DATA_API_KEY": "",
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
     "EXIT_RANGE_HISTORY": False,
@@ -9244,7 +9237,7 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
     # Stop repeating an unusable call; SOX and VIX use the external provider chain.
     for symbol in ("SOX", "VIX"):
         result["errors"][f"INDEX:{symbol}"] = (
-            "KIS 지수 분봉 이력 부족 — StockData/API → Yahoo 외부 공급자 사용"
+            "KIS 지수 분봉 이력 부족 — ETF 대체지표는 Databento → Alpaca → Twelve Data → Yahoo 사용"
         )
 
     # KIS overseas-futures history is not enabled here: dated contract rolls
