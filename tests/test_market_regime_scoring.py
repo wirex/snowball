@@ -557,6 +557,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         snap = self.snapshot()
         vix = {
             **snap, "last": 30.0, "day_change_pct": 28.0,
+            "distance_from_session_high_pct": -1.0,
             "trend_score": 30.0,
             "daily_reference": {"ready": True, "sma10": 22.0, "bollinger_upper20": 29.0},
         }
