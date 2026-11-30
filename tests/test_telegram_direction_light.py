@@ -52,8 +52,33 @@ class TelegramDirectionLightTests(unittest.TestCase):
         )
         self.assertEqual(
             result,
-            "<b>[USA] [MONITOR] [추세·급변동 경고] 🟢 🔴 [RAPID MOVE GUARD] 하방 급변동</b>",
+            "<b>[USA] [MONITOR] [추세·급반전 경고] 🟢 🔴 [RAPID MOVE GUARD] 하방 급변동</b>",
         )
+
+    def test_early_reversal_variants_use_trend_first_monitor_category(self):
+        messages = (
+            "<b>[USA] 🟢 🔴 [상승 추세 유지 — 단기 하락 발생 — 추세 전환 여부 관찰]</b>",
+            "<b>[USA] 🔴 🟢 [하락 추세 유지 — 단기 반등 발생 — 추세 전환 여부 관찰]</b>",
+            "<b>[USA] 🟡 🔴 [확정 추세 미정 — 단기 하락 발생 — 방향 확정 대기]</b>",
+        )
+        for message in messages:
+            with self.subTest(message=message):
+                result = normalize_telegram_category_title(message)
+                self.assertIn("[USA] [MONITOR] [추세·급반전 경고]", result)
+
+    def test_legacy_trend_warning_category_is_migrated(self):
+        message = (
+            "<b>[USA] [MONITOR] [추세·급변동 경고] "
+            "🟢 🔴 [RAPID MOVE GUARD] 하방 급변동</b>"
+        )
+        result = normalize_telegram_category_title(message)
+        self.assertIn("[USA] [MONITOR] [추세·급반전 경고]", result)
+        self.assertNotIn("추세·급변동 경고", result)
+
+    def test_sharp_rebound_language_uses_trend_reversal_category(self):
+        message = "<b>[USA] 🟢 [추세 급반등 관찰] 단기 급반등 확인</b>"
+        result = normalize_telegram_category_title(message)
+        self.assertIn("[USA] [MONITOR] [추세·급반전 경고]", result)
 
     def test_account_guard_uses_monitor_protection_category(self):
         result = normalize_telegram_category_title(
