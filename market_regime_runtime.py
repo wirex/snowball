@@ -240,8 +240,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
             provider_counts = source_health.get("provider_counts")
             if isinstance(provider_counts, dict) and provider_counts:
                 priority = (
-                    "KIS OpenAPI", "StockData/API", "Yahoo Finance",
-                    "Yahoo Finance backup", "FRED/DGS10", "FRED/VIXCLS",
+                    "KIS OpenAPI", "KIS OpenAPI (partial)", "StockData/API",
+                    "Yahoo Finance", "Yahoo Finance backup", "FRED/DGS10", "FRED/VIXCLS",
                 )
                 provider_parts = [
                     f"{name} {int(_safe_float(provider_counts.get(name), 0.0))}개"
@@ -254,6 +254,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 provider_parts.extend(other_parts)
                 if provider_parts:
                     lines.append("• 실제 선택 공급자: " + " | ".join(provider_parts))
+            if not bool(source_health.get("stockdata_api_key_configured")):
+                lines.append("• StockData/API: API 키 미설정 — Yahoo 공급자만 시도")
         kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
         if kis_errors:
             examples = list(kis_errors.items())[:3]
