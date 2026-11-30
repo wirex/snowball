@@ -735,29 +735,96 @@ from dual_market_routing import (
     should_run_kor_vwap_worker,
     normalize_sheet_current_mode,
 )
-from kor_session_vwap_strategy import (
-    KOR_200 as KOR_VWAP_LEV,
-    KOR_INVERSE as KOR_VWAP_INV,
-    default_state as kor_vwap_default_state,
-    reset_for_session as kor_vwap_reset_for_session,
-    update_minute_bars as kor_vwap_update_minute_bars,
-    market_snapshot as kor_vwap_market_snapshot,
-    classify_preopen_context as kor_vwap_classify_preopen_context,
-    build_entry_diagnostic as kor_vwap_build_entry_diagnostic,
-    evaluate_morning_entry as kor_vwap_evaluate_morning_entry,
-    evaluate_afternoon_entry as kor_vwap_evaluate_afternoon_entry,
-    evaluate_exit as kor_vwap_evaluate_exit,
-    analyze_usdkrw_series as kor_vwap_analyze_usdkrw_series,
-    score_1030_recommendation as kor_vwap_score_1030_recommendation,
-    should_send_1130_position_review as kor_vwap_should_send_1130_review,
-    build_1130_position_review_message as kor_vwap_build_1130_review_message,
-)
 from market_regime_strategy import (
     SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
     SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
     fetch_kor_bluechip_snapshots,
     fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
 )
+from market_regime_strategy import analyze_trend as analyze_market_trend
+
+
+def kor_vwap_default_state(session_date=""):
+    """Minimal KOR flow/FX history state retained for the Decision Engine input collector."""
+    return {
+        "version": 1,
+        "session_date": str(session_date or ""),
+        "minute_bars": [],
+        "history_gap": False,
+        "preopen_context": None,
+        "position": None,
+        "overnight_position": False,
+        "flow_history": [],
+        "flow_last_poll_ts": 0.0,
+        "flow_status": "NOT_COLLECTED",
+        "fx_points": [],
+        "fx_last_poll_ts": 0.0,
+        "state_load_error": False,
+    }
+
+
+def kor_vwap_reset_for_session(state, session_date):
+    """Reset KOR market-input history for a new session while preserving old holdings."""
+    current = dict(state or kor_vwap_default_state())
+    new_date = str(session_date or "")
+    if current.get("session_date") == new_date:
+        current.setdefault("minute_bars", [])
+        current.setdefault("flow_history", [])
+        current.setdefault("fx_points", [])
+        return current
+    next_state = kor_vwap_default_state(new_date)
+    old_position = current.get("position")
+    if isinstance(old_position, dict) and _safe_float(old_position.get("qty"), 0.0) > 0:
+        next_state["position"] = dict(old_position)
+        next_state["overnight_position"] = True
+    next_state["state_load_error"] = bool(current.get("state_load_error", False))
+    return next_state
+
+
+def kor_vwap_analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
+    """Return a fresh USD/KRW completed-minute trend snapshot for KOR scoring."""
+    clean = []
+    for item in points or []:
+        if not isinstance(item, dict):
+            continue
+        timestamp = _safe_float(item.get("timestamp"), None)
+        close = _safe_float(item.get("close"), None)
+        if timestamp is not None and close is not None and close > 0:
+            clean.append((float(timestamp), float(close)))
+    clean.sort(key=lambda item: item[0])
+    if not clean:
+        return {"status": "DATA_WAIT", "down_stable": False, "up_stable": False,
+                "last": None, "points": []}
+    latest_ts, latest = clean[-1]
+    age = max(0.0, float(now_ts) - latest_ts)
+    recent_15 = [item for item in clean if latest_ts - item[0] <= 15 * 60]
+    recent_5 = [item for item in clean if latest_ts - item[0] <= 5 * 60]
+    trend = analyze_market_trend([value for _, value in clean[-240:]])
+    if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
+        return {
+            "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
+            "last": latest, "age_sec": age, "sample_count_15m": len(recent_15),
+            "trend": trend, "trend_score": trend.get("trend_score"), "points": [
+                {"timestamp": ts, "close": value} for ts, value in clean[-180:]
+            ],
+        }
+    first_15 = recent_15[0][1]
+    change_15 = (latest / first_15 - 1.0) * 100.0
+    five_min_values = [value for _, value in recent_5]
+    five_min_range = (max(five_min_values) / min(five_min_values) - 1.0) * 100.0
+    stable = five_min_range <= 0.08
+    return {
+        "status": "READY",
+        "down_stable": bool(change_15 <= -0.02 and stable),
+        "up_stable": bool(change_15 >= 0.02 and stable),
+        "last": latest, "age_sec": age,
+        "change_15m_pct": change_15, "range_5m_pct": five_min_range,
+        "stable_5m": stable, "sample_count_15m": len(recent_15),
+        "trend": trend, "trend_score": trend.get("trend_score"),
+        "points": [{"timestamp": ts, "close": value} for ts, value in clean[-180:]],
+    }
+
+
 from decision_engine import DECISION_ENGINE
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from fast_stochastic import (
