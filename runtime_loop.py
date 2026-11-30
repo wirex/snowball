@@ -2341,12 +2341,10 @@ def data_thread():
                         # A fresh opposite confirmed BOS is queued once. The pending
                         # record survives later polling cycles so failed/partial exits
                         # can be retried without replaying the structural event.
-                        _bos_exit_pending_map = LIVE_CONFIG.setdefault(
-                            "_EMA_PRIMARY_BOS_EXIT_PENDING", {}
-                        )
-                        if not isinstance(_bos_exit_pending_map, dict):
-                            _bos_exit_pending_map = {}
-                            LIVE_CONFIG["_EMA_PRIMARY_BOS_EXIT_PENDING"] = _bos_exit_pending_map
+                        # 11.30.17: All EMA/BOS exits are retired. Clear legacy pending work
+                        # so a persisted pre-migration BOS request can never submit an order.
+                        _bos_exit_pending_map = {}
+                        LIVE_CONFIG["_EMA_PRIMARY_BOS_EXIT_PENDING"] = {}
 
                         _ema_1m_risk_event_key = str(
                             quant_result.get("EMA_1M_COUNTERTREND_EXIT_EVENT_KEY") or ""
@@ -2446,128 +2444,9 @@ def data_thread():
                                         f"{type(_bos_exit_notice_error).__name__}: {_bos_exit_notice_error}"
                                     )
 
-                        _bos_exit_pending = _bos_exit_pending_map.get(mode)
-                        if isinstance(_bos_exit_pending, dict):
-                            quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = True
-                            quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"] = str(
-                                _bos_exit_pending.get("direction") or _ema_primary_direction
-                            ).upper().strip()
-                            _bos_exit_retry_after = float(
-                                _bos_exit_pending.get("retry_after") or 0.0
-                            )
-                            _last_order_result_for_bos_exit = get_current_order_result()
-                            if not isinstance(_last_order_result_for_bos_exit, dict):
-                                _last_order_result_for_bos_exit = {}
-                            _last_order_status_for_bos_exit = str(
-                                _last_order_result_for_bos_exit.get("status") or ""
-                            ).upper().strip()
-                            _last_order_side_for_bos_exit = str(
-                                _last_order_result_for_bos_exit.get("side") or ""
-                            ).upper().strip()
-                            _last_order_no_for_bos_exit = str(
-                                _last_order_result_for_bos_exit.get("order_no") or ""
-                            ).strip()
-                            _last_order_ticker_for_bos_exit = str(
-                                _last_order_result_for_bos_exit.get("ticker") or ""
-                            ).upper().strip()
-                            _managed_bos_exit_tickers = (
-                                {str(USA_LEV).upper(), str(USA_INV).upper()}
-                                if mode == "USA"
-                                else {str(KOR_LEV).upper(), str(KOR_INV).upper()}
-                            )
-                            _bos_exit_pending_order = bool(
-                                _last_order_side_for_bos_exit == "SELL"
-                                and _last_order_status_for_bos_exit in (
-                                    "PENDING", "PARTIAL", "PENDING_CANCEL_UNCERTAIN",
-                                    "SUBMISSION_UNKNOWN"
-                                )
-                                and _last_order_no_for_bos_exit
-                                and _last_order_ticker_for_bos_exit in _managed_bos_exit_tickers
-                            )
-                            if is_observation_mode():
-                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
-                                log_event_keepalive(
-                                    f"BOS_EXIT_AUTO_OFF_{mode}",
-                                    f"🟡 [RISK EXIT SIGNAL ONLY] {mode} AUTO OFF — "
-                                    "실제 매도 주문 없음, /auto on 후 재평가",
-                                    interval_sec=120,
-                                )
-                            elif not is_regular_auto_trade_session(
-                                mode, "SELL", now_kst=_as_kst_datetime()
-                            ):
-                                _bos_exit_pending["retry_after"] = max(
-                                    _bos_exit_retry_after, time.time() + 60.0
-                                )
-                                _bos_exit_pending["last_status"] = "SESSION_ORDER_TIME"
-                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
-                                log_event_keepalive(
-                                    f"BOS_EXIT_SESSION_WAIT_{mode}",
-                                    f"⏳ [RISK EXIT SESSION WAIT] {mode} "
-                                    "현재 매도 가능 시간이 아님 — 허용 세션에서 재시도",
-                                    interval_sec=60,
-                                )
-                            elif _bos_exit_pending_order:
-                                _bos_exit_pending["retry_after"] = max(
-                                    _bos_exit_retry_after, time.time() + 15.0
-                                )
-                                _bos_exit_pending["last_status"] = _last_order_status_for_bos_exit
-                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
-                                log_event_keepalive(
-                                    f"BOS_EXIT_ORDER_PENDING_{mode}",
-                                    f"⏳ [RISK EXIT ORDER PENDING] {mode} "
-                                    f"ODNO={_last_order_no_for_bos_exit} — 기존 매도 주문 체결확인 중, 중복 주문 금지",
-                                    interval_sec=30,
-                                )
-                            elif time.time() >= _bos_exit_retry_after:
-                                _bos_exit_pending["attempts"] = int(
-                                    _bos_exit_pending.get("attempts") or 0
-                                ) + 1
-                                _bos_exit_pending["last_status"] = "SUBMITTING"
-                                try:
-                                    _bos_exit_submit_ok = execute_decision(
-                                        quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"],
-                                        df=df_lev,
-                                        quant_result=quant_result,
-                                        initial_entry_signal="NEUTRAL",
-                                        initial_entry_allowed=False,
-                                        entry_filter_allowed=False,
-                                        exit_only=True,
-                                    )
-                                except Exception as _bos_exit_submit_error:
-                                    _bos_exit_submit_ok = False
-                                    log_to_file(
-                                        f"❌ [RISK EXIT EXECUTION ERROR] {mode} "
-                                        f"{type(_bos_exit_submit_error).__name__}: {_bos_exit_submit_error}"
-                                    )
-                                if _bos_exit_submit_ok:
-                                    _bos_exit_pending_map.pop(mode, None)
-                                    quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = False
-                                    quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = False
-                                    log_to_file(
-                                        f"✅ [RISK EXIT PENDING CLEARED] {mode} "
-                                        f"| attempts={_bos_exit_pending['attempts']} "
-                                        "| exit-only execution completed"
-                                    )
-                                else:
-                                    _bos_exit_pending["last_status"] = str(
-                                        (get_current_order_result()).get("status")
-                                        or "RETRY_REQUIRED"
-                                    ).upper().strip()
-                                    _bos_exit_pending["retry_after"] = (
-                                        time.time() + 30.0
-                                        if _bos_exit_pending["last_status"] == "PENDING"
-                                        else time.time() + 5.0
-                                    )
-                                    quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
-                                    log_event_keepalive(
-                                        f"BOS_EXIT_RETRY_{mode}",
-                                        f"🟠 [RISK EXIT RETRY] {mode} "
-                                        f"상태={_bos_exit_pending['last_status']} "
-                                        f"| {int(_bos_exit_pending['retry_after'] - time.time())}초 후 재확인",
-                                        interval_sec=15,
-                                    )
-                            else:
-                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
+                        # Legacy BOS/EMA pending-exit retry and execute_decision() calls deleted.
+                        quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = False
+                        quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = False
 
                         if _bos_fresh_for_action:
                             log_to_file(
@@ -4843,7 +4722,8 @@ def data_thread():
             # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
-                not MARKET_REGIME_TRADING_ENABLED
+                False
+                and not MARKET_REGIME_TRADING_ENABLED
                 and new_signal in ("BULLISH", "BEARISH")
                 and (
                     _gainz_new_signal_event
