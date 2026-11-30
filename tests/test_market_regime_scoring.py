@@ -210,11 +210,9 @@ class MarketRegimeScoringTests(unittest.TestCase):
         }
         with patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
-            side_effect=ConnectionError("primary unavailable"),
-        ), patch.object(
+        ) as yahoo, patch.object(
             strategy, "_fetch_yahoo_backup_intraday_snapshot",
-            side_effect=TimeoutError("backup unavailable"),
-        ), patch.object(
+        ) as yahoo_backup, patch.object(
             strategy, "_fetch_stockdata_intraday_snapshot",
             return_value=dict(stockdata_snapshot),
         ) as stockdata, patch.object(
@@ -226,10 +224,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
             )
 
         stockdata.assert_called_once()
+        yahoo.assert_not_called()
+        yahoo_backup.assert_not_called()
         fred.assert_not_called()
         self.assertEqual(result["source"], "StockData/API")
         self.assertEqual(result["source_delay_minutes"], 15)
-        self.assertIn("primary unavailable", result["fallback_reason"])
+        self.assertFalse(result.get("fallback_reason"))
 
     def test_critical_vix_reports_all_provider_failures(self):
         with patch.object(
