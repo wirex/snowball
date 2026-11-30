@@ -14,7 +14,7 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 
     def test_version_and_single_strategy_authority(self):
-        self.assertIn('VERSION = "11.30.17"', self.server)
+        self.assertIn('VERSION = "11.30.41"', self.server)
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
         self.assertNotIn("from runtime_loop import", self.server)
