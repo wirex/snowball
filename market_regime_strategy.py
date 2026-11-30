@@ -41,6 +41,15 @@ USA_MACRO_WEIGHTS = {
     "DXY": 3.0,
     "WTI": 2.0,
 }
+# V18 relative importance multipliers. Direction/sign remains SnowBall-specific.
+USA_V18_CONSTITUENT_MULTIPLIERS = {"NVDA": 2.0, "MU": 1.5, "WDC": 1.0, "STX": 1.0}
+USA_V18_MACRO_MULTIPLIERS = {"US10Y": 1.0, "VIX": 2.0, "DXY": 1.0, "WTI": 0.3}
+KOR_V18_BLUECHIP_MULTIPLIERS = {"SAMSUNG": 1.5, "SK_HYNIX": 2.0}
+# QQQ's 1.2 factor is represented by the available Nasdaq futures (NQ) feed.
+KOR_V18_US_MARKET_MULTIPLIERS = {
+    "SOXX": 2.5, "NQ": 1.2, "US10Y": 1.0, "VIX": 2.0,
+}
+KOR_V18_USDKRW_MULTIPLIER = 1.5
 USA_SOXX_WEIGHT = 50.0
 USA_CONSTITUENT_WEIGHT = 30.0
 USA_BULLISH_THRESHOLD = 18.0
@@ -2022,9 +2031,30 @@ def score_usa_market_regime(snapshot, params=None):
     macro_weights = params.get("macro_weights")
     if not isinstance(macro_weights, dict):
         macro_weights = USA_MACRO_WEIGHTS
-    macro_weights = {
+    base_macro_weights = {
         str(key).upper(): max(0.0, _number(value, 0.0) or 0.0)
         for key, value in macro_weights.items()
+    }
+    macro_weight_multipliers = params.get("macro_weight_multipliers")
+    if not isinstance(macro_weight_multipliers, dict):
+        macro_weight_multipliers = USA_V18_MACRO_MULTIPLIERS
+    macro_weight_multipliers = {
+        key: max(0.0, _number(macro_weight_multipliers.get(key), 1.0) or 0.0)
+        for key in base_macro_weights
+    }
+    tilted_macro_weights = {
+        key: weight * macro_weight_multipliers.get(key, 1.0)
+        for key, weight in base_macro_weights.items()
+    }
+    base_macro_total = sum(base_macro_weights.values())
+    tilted_macro_total = sum(tilted_macro_weights.values())
+    macro_scale = (
+        base_macro_total / tilted_macro_total
+        if base_macro_total > 0 and tilted_macro_total > 0 else 1.0
+    )
+    # Keep the existing macro group budget while changing only its internal ratio.
+    macro_weights = {
+        key: value * macro_scale for key, value in tilted_macro_weights.items()
     }
     soxx_weight = max(0.0, min(100.0, _number(params.get("soxx_weight"), USA_SOXX_WEIGHT)))
     constituent_weight = max(
@@ -2075,9 +2105,31 @@ def score_usa_market_regime(snapshot, params=None):
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
     errors = snapshot.get("errors") if isinstance(snapshot.get("errors"), dict) else {}
 
-    weights = snapshot.get("weights") if isinstance(snapshot.get("weights"), dict) else SOXX_CONSTITUENTS
-    weights = {str(k).upper(): _number(v, 0.0) or 0.0 for k, v in weights.items()}
-    weights = {k: v for k, v in weights.items() if v > 0}
+    source_weights = snapshot.get("weights") if isinstance(snapshot.get("weights"), dict) else SOXX_CONSTITUENTS
+    source_weights = {str(k).upper(): _number(v, 0.0) or 0.0 for k, v in source_weights.items()}
+    source_weights = {k: v for k, v in source_weights.items() if v > 0}
+    constituent_weight_multipliers = params.get("constituent_weight_multipliers")
+    if not isinstance(constituent_weight_multipliers, dict):
+        constituent_weight_multipliers = USA_V18_CONSTITUENT_MULTIPLIERS
+    constituent_weight_multipliers = {
+        ticker: max(0.0, _number(constituent_weight_multipliers.get(ticker), 1.0) or 0.0)
+        for ticker in source_weights
+    }
+    tilted_source_weights = {
+        ticker: weight * constituent_weight_multipliers.get(ticker, 1.0)
+        for ticker, weight in source_weights.items()
+    }
+    source_weight_total = sum(source_weights.values())
+    tilted_weight_total = sum(tilted_source_weights.values())
+    constituent_scale = (
+        source_weight_total / tilted_weight_total
+        if source_weight_total > 0 and tilted_weight_total > 0 else 1.0
+    )
+    # Preserve the original constituent basket budget after applying V18 tilts.
+    weights = {
+        ticker: value * constituent_scale
+        for ticker, value in tilted_source_weights.items()
+    }
     total_component_weight = sum(weights.values())
     weighted_component_total = 0.0
     available_component_weight = 0.0
@@ -2127,6 +2179,8 @@ def score_usa_market_regime(snapshot, params=None):
         component_rows.append({
             "ticker": ticker,
             "weight_pct": weight,
+            "base_weight_pct": source_weights.get(ticker, 0.0),
+            "v18_multiplier": constituent_weight_multipliers.get(ticker, 1.0),
             "score": round(score, 4),
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
@@ -2156,6 +2210,8 @@ def score_usa_market_regime(snapshot, params=None):
             component_rows.append({
                 "ticker": ticker,
                 "weight_pct": weight,
+                "base_weight_pct": source_weights.get(ticker, 0.0),
+                "v18_multiplier": constituent_weight_multipliers.get(ticker, 1.0),
                 "score": round(component_mean_score, 4),
                 "day_change_pct": _number(snap.get("day_change_pct")),
                 "change_15m_pct": _number(snap.get("change_15m_pct")),
@@ -2508,6 +2564,11 @@ def score_usa_market_regime(snapshot, params=None):
         "reason": reason,
         "macro_scores": macro_scores,
         "macro": macro_rows,
+        "macro_effective_weights": {
+            key: round(value, 4) for key, value in macro_weights.items()
+        },
+        "macro_weight_multipliers": dict(macro_weight_multipliers),
+        "constituent_weight_multipliers": dict(constituent_weight_multipliers),
         "reference_macro_scores": reference_macro_scores,
         "reference_macro": reference_macro,
         "top_component_contributors": component_rows[:8],
@@ -2516,6 +2577,8 @@ def score_usa_market_regime(snapshot, params=None):
                 "ticker": row["ticker"],
                 "score": round(row["score"] * 100.0, 2),
                 "weight_pct": round(row["weight_pct"], 2),
+                "issuer_weight_pct": round(row.get("base_weight_pct", 0.0), 2),
+                "v18_multiplier": round(row.get("v18_multiplier", 1.0), 2),
                 "day_change_pct": row.get("day_change_pct"),
                 "change_15m_pct": row.get("change_15m_pct"),
                 "imputed": bool(row.get("imputed")),
@@ -2615,6 +2678,43 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         str(key).upper(): max(0.0, _number(value, 0.0) or 0.0)
         for key, value in us_market_weights.items()
     }
+    base_bluechip_weight = samsung_weight + hynix_weight
+    bluechip_weight_multipliers = params.get("bluechip_weight_multipliers")
+    if not isinstance(bluechip_weight_multipliers, dict):
+        bluechip_weight_multipliers = KOR_V18_BLUECHIP_MULTIPLIERS
+    samsung_multiplier = max(0.0, _number(bluechip_weight_multipliers.get("SAMSUNG"), 1.0) or 0.0)
+    hynix_multiplier = max(0.0, _number(bluechip_weight_multipliers.get("SK_HYNIX"), 1.0) or 0.0)
+    tilted_samsung = samsung_weight * samsung_multiplier
+    tilted_hynix = hynix_weight * hynix_multiplier
+    tilted_bluechip_total = tilted_samsung + tilted_hynix
+    if base_bluechip_weight > 0 and tilted_bluechip_total > 0:
+        samsung_weight = base_bluechip_weight * tilted_samsung / tilted_bluechip_total
+        hynix_weight = base_bluechip_weight * tilted_hynix / tilted_bluechip_total
+
+    base_us_market_weights = dict(us_market_weights)
+    us_market_weight_multipliers = params.get("us_market_weight_multipliers")
+    if not isinstance(us_market_weight_multipliers, dict):
+        us_market_weight_multipliers = KOR_V18_US_MARKET_MULTIPLIERS
+    us_market_weight_multipliers = {
+        key: max(0.0, _number(us_market_weight_multipliers.get(key), 1.0) or 0.0)
+        for key in base_us_market_weights
+    }
+    tilted_us_weights = {
+        key: value * us_market_weight_multipliers.get(key, 1.0)
+        for key, value in base_us_market_weights.items()
+    }
+    base_us_total = sum(base_us_market_weights.values())
+    tilted_us_total = sum(tilted_us_weights.values())
+    us_scale = (
+        base_us_total / tilted_us_total
+        if base_us_total > 0 and tilted_us_total > 0 else 1.0
+    )
+    us_market_weights = {
+        key: value * us_scale for key, value in tilted_us_weights.items()
+    }
+    fx_trend_weight_multiplier = max(
+        0.0, _number(params.get("fx_trend_weight_multiplier"), KOR_V18_USDKRW_MULTIPLIER) or 0.0
+    )
     total_weight = flow_weight + samsung_weight + hynix_weight + us_market_weight
     if total_weight <= 0:
         flow_weight, samsung_weight, hynix_weight, us_market_weight = 40.0, 20.0, 20.0, 20.0
@@ -2724,6 +2824,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "change_15m_pct": _number(snap.get("change_15m_pct")),
             "age_sec": _number(snap.get("age_sec")),
             "weight": weight,
+            "base_weight": base_us_market_weights.get(key, weight),
+            "v18_multiplier": us_market_weight_multipliers.get(key, 1.0),
             "source": str(snap.get("source") or "Yahoo Finance"),
             "source_frequency": str(snap.get("source_frequency") or "1m"),
             "data_date": str(snap.get("data_date") or ""),
@@ -2803,8 +2905,15 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         fx_trend_score = _number(fx_trend.get("trend_score"))
     if fx_trend_score is not None and abs(fx_trend_score) >= 15.0:
         # USD/KRW rising is a headwind for Korean risk assets.
-        add_signed(-fx_trend_score / 100.0, 1.0, 1.0)
-        reasons.append(f"USD/KRW EMA 추세점수 {fx_trend_score:+.1f} (역방향 반영)")
+        add_signed(
+            -fx_trend_score / 100.0,
+            fx_trend_weight_multiplier,
+            fx_trend_weight_multiplier,
+        )
+        reasons.append(
+            f"USD/KRW EMA 추세점수 {fx_trend_score:+.1f} "
+            f"(역방향·V18 가중 {fx_trend_weight_multiplier:.1f}배)"
+        )
 
     flow_context_score = _clamp(
         (bull - bear) / max(1.0, bull + bear)
@@ -2894,6 +3003,23 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         "us_market_coverage_points": round(available_us_market_weight, 1),
         "us_market_scores": us_market_scores,
         "us_market_rows": us_market_rows,
+        "effective_factor_weights": {
+            "FLOW_FX_PRICE": round(flow_weight, 2),
+            "SAMSUNG": round(samsung_weight, 2),
+            "SK_HYNIX": round(hynix_weight, 2),
+            "US_MARKET": round(us_market_weight, 2),
+        },
+        "effective_us_market_weights": {
+            key: round(value, 4) for key, value in us_market_weights.items()
+        },
+        "v18_weighting": {
+            "bluechip_multipliers": {
+                "SAMSUNG": samsung_multiplier,
+                "SK_HYNIX": hynix_multiplier,
+            },
+            "us_market_multipliers": dict(us_market_weight_multipliers),
+            "usdkrw_multiplier": fx_trend_weight_multiplier,
+        },
         "us_market_errors": (
             us_market.get("errors") if isinstance(us_market.get("errors"), dict) else {}
         ),
