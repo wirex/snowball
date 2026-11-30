@@ -370,8 +370,20 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     if previous_close is None or previous_close <= 0:
         raise ValueError("Yahoo chart previous close unavailable")
 
-    change_5m = _pct_change(latest, bars[-6][1]) if len(bars) >= 6 else None
-    change_15m = _pct_change(latest, bars[-16][1]) if len(bars) >= 16 else None
+    def _elapsed_change(minutes, max_gap_sec=120.0):
+        target_ts = latest_ts - float(minutes) * 60.0
+        prior_rows = [row for row in bars[:-1] if row[0] <= target_ts]
+        if not prior_rows:
+            return None
+        prior = prior_rows[-1]
+        if target_ts - prior[0] > max_gap_sec:
+            return None
+        return _pct_change(latest, prior[1])
+
+    # Use actual elapsed time, not the last N observed records; this matters
+    # for VIX because its index feed can have gaps outside cash-market hours.
+    change_5m = _elapsed_change(5, max_gap_sec=120.0)
+    change_15m = _elapsed_change(15, max_gap_sec=180.0)
     day_change = _pct_change(latest, previous_close)
 
     prior_volumes = [
@@ -705,6 +717,7 @@ def fetch_usa_market_snapshot(
     constituents, holdings_as_of = fetch_soxx_constituents()
     symbols = {
         **{ticker: ticker for ticker in constituents},
+        "SOXX": "SOXX",
         "US10Y": "^TNX",
         "WTI": "CL=F",
         "DXY": "DX-Y.NYB",
@@ -712,7 +725,7 @@ def fetch_usa_market_snapshot(
         "NQ": "NQ=F",
     }
     snapshots = {
-        "components": {}, "macro": {}, "errors": {},
+        "components": {}, "reference": {}, "macro": {}, "errors": {},
         "weights": constituents, "weights_as_of": holdings_as_of,
     }
     if _SOXX_HOLDINGS_LAST_ERROR:
@@ -738,6 +751,8 @@ def fetch_usa_market_snapshot(
                 snap = future.result()
                 if key in constituents:
                     snapshots["components"][key] = snap
+                elif key == "SOXX":
+                    snapshots["reference"]["SOXX"] = snap
                 else:
                     snapshots["macro"][key] = snap
             except Exception as exc:
