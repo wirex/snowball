@@ -8,9 +8,11 @@ import unittest
 class TestUSAEntryReadyTelegramAlert(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
         cls.source = (
-            Path(__file__).resolve().parents[1] / "server.py"
-        ).read_text(encoding="utf-8")
+            (root / "server.py").read_text(encoding="utf-8")
+            + (root / "runtime_loop.py").read_text(encoding="utf-8")
+        )
 
     def test_same_direction_entry_ready_release_is_tracked_per_session(self):
         start = self.source.index(
@@ -64,7 +66,7 @@ class TestUSAEntryReadyTelegramAlert(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line.split('"')[1], "11.27.21")
+        self.assertEqual(version_line.split('"')[1], "11.30.15")
 
 
 
