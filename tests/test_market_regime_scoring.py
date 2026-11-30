@@ -1,6 +1,7 @@
 """Regression tests for USA constituent scoring and KOR US-market context."""
 import unittest
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from unittest.mock import Mock, patch
 
 import market_regime_strategy as strategy
@@ -295,6 +296,27 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(off_session_result["status"], "READY")
         self.assertTrue(off_session_result["required_macro_ready"])
 
+    def test_off_session_intraday_quotes_older_than_fifteen_minutes_are_rejected(self):
+        stale = self.snapshot(age=3600.0)
+        result = strategy.score_usa_market_regime({
+            "off_session": True,
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": stale},
+            "reference": {"SOXX": stale},
+            "macro": {
+                "US10Y": stale, "VIX": stale, "DXY": stale, "WTI": stale,
+            },
+            "errors": {},
+        })
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["direction"], "WAIT")
+        self.assertFalse(result["soxx_data"]["ready"])
+        self.assertEqual(result["data_diagnostics"]["component"]["available_count"], 0)
+        self.assertEqual(
+            result["data_diagnostics"]["freshness"]["intraday_max_age_sec"], 900.0
+        )
+        self.assertFalse(result["vix_risk"]["available"])
+
     def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
         snap = self.snapshot()
         macro = {
@@ -442,6 +464,76 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(strategy.analyze_trend(falling)["trend_direction"], "BEARISH")
         self.assertLess(strategy.analyze_trend(reversal)["trend_score"], 0.0)
 
+
+    def test_five_minute_aggregator_discards_any_bucket_missing_a_one_minute_candle(self):
+        base_ts = (1_795_000_000 // 300) * 300
+        bars = [
+            {
+                "timestamp": base_ts + index * 60,
+                "close": 100.0 + index * 0.01,
+                "high": 100.1 + index * 0.01,
+                "low": 99.9 + index * 0.01,
+            }
+            for index in range(9)
+        ]
+        candles = strategy._aggregate_usa_five_minute_bars(bars)
+        self.assertEqual(len(candles), 1)
+        self.assertEqual(candles[0]["minute_count"], 5)
+        self.assertEqual(candles[0]["bucket"], base_ts // 300)
+
+    def test_usa_trend_does_not_join_bars_across_a_no_trade_gap(self):
+        base_ts = (1_795_000_000 // 300) * 300
+        bars = []
+        for index in range(60 * 5):
+            price = 100.0 + index * 0.01
+            bars.append({
+                "timestamp": base_ts + index * 60,
+                "close": price, "high": price + 0.02, "low": price - 0.02,
+            })
+        # Only two complete 5m bars exist after a one-hour source gap.
+        after_gap = base_ts + 60 * 5 * 60 + 3600
+        for index in range(10):
+            price = 110.0 + index * 0.01
+            bars.append({
+                "timestamp": after_gap + index * 60,
+                "close": price, "high": price + 0.02, "low": price - 0.02,
+            })
+        result = strategy.analyze_usa_trend(bars)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 2)
+        self.assertEqual(result["required_bars"], 49)
+
+    def test_multiday_day_change_uses_previous_regular_session_close_not_chart_range_open(self):
+        ny = ZoneInfo("America/New_York")
+        stamps = [
+            datetime(2026, 11, 25, 15, 59, tzinfo=ny).timestamp(),
+            datetime(2026, 11, 27, 15, 59, tzinfo=ny).timestamp(),
+            datetime(2026, 11, 30, 8, 30, tzinfo=ny).timestamp(),
+        ]
+        payload = {
+            "chart": {
+                "result": [{
+                    "meta": {"chartPreviousClose": 90.0},
+                    "timestamp": stamps,
+                    "indicators": {"quote": [{
+                        "close": [96.0, 105.0, 110.0],
+                        "volume": [1000.0, 1200.0, 300.0],
+                        "high": [96.2, 105.2, 110.2],
+                        "low": [95.8, 104.8, 109.8],
+                    }]},
+                }],
+            },
+        }
+        snapshot = strategy._extract_chart_snapshot(
+            payload,
+            now_ts=stamps[-1] + 60.0,
+            trend_analyzer=lambda closes: {
+                "ready": True, "trend_score": 0.0, "trend_direction": "WAIT",
+            },
+        )
+        self.assertEqual(snapshot["previous_close"], 105.0)
+        self.assertEqual(snapshot["previous_close_source"], "previous_regular_session_close")
+        self.assertAlmostEqual(snapshot["day_change_pct"], (110.0 / 105.0 - 1.0) * 100.0, places=4)
 
     def test_usa_trend_uses_multi_horizon_structure_not_ema_alignment(self):
         rising_bars = []
