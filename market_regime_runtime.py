@@ -235,6 +235,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f" | VIX={'KIS' if source_health.get('kis_vix') else '외부 보완'}"
                 f" | NQ={'KIS' if source_health.get('kis_nq') else '외부 보완'}"
                 f" | WTI={'KIS' if source_health.get('kis_wti') else '외부 보완'}"
+                f" | KIS 부족/노후 {int(_safe_float(source_health.get('kis_fallback_count'), 0.0))}개"
             )
         kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
         if kis_errors:
