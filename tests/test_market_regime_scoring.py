@@ -205,6 +205,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
         stockdata_snapshot = {
             "last": 21.7, "trend_score": -32.0, "source": "StockData/API",
             "source_frequency": "1m", "source_delay_minutes": 15,
+            "age_sec": 60.0,
+            "trend": {"ready": True, "trend_score": -32.0, "five_minute_bars": 60, "required_bars": 49},
         }
         with patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
@@ -316,6 +318,51 @@ class MarketRegimeScoringTests(unittest.TestCase):
             result["data_diagnostics"]["freshness"]["intraday_max_age_sec"], 900.0
         )
         self.assertFalse(result["vix_risk"]["available"])
+
+
+    def test_stockdata_inadequate_history_switches_to_yahoo_until_usable(self):
+        insufficient = {
+            "source": "StockData/API",
+            "source_frequency": "1m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 34, "required_bars": 49,
+                "reason": "5m 추세 분석 데이터 부족(34/49)",
+            },
+        }
+        usable = {
+            "source": "Yahoo Finance",
+            "source_frequency": "1m",
+            "age_sec": 20.0,
+            "trend_score": 48.0,
+            "trend": {
+                "ready": True, "trend_score": 48.0,
+                "five_minute_bars": 55, "required_bars": 49,
+            },
+        }
+        with patch.object(
+            strategy, "_fetch_stockdata_intraday_snapshot",
+            return_value=dict(insufficient),
+        ) as stockdata, patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            return_value=dict(usable),
+        ) as yahoo, patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+        ) as yahoo_backup:
+            result = strategy._fetch_intraday_snapshot_with_fallbacks(
+                "TXN", "TXN", now_ts=1_795_000_100.0,
+                range_period="5d", provider_api_key="test-api-key",
+                trend_analyzer=strategy.analyze_usa_trend,
+            )
+
+        stockdata.assert_called_once()
+        yahoo.assert_called_once()
+        yahoo_backup.assert_not_called()
+        self.assertEqual(result["source"], "Yahoo Finance")
+        self.assertIn("StockData/API", result["fallback_reason"])
+        self.assertIn("34/49", result["fallback_reason"])
 
     def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
         snap = self.snapshot()
