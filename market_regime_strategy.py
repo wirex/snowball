@@ -889,7 +889,7 @@ def score_usa_market_regime(snapshot, params=None):
         elif score is None:
             trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
             used_bars = _number(trend_details.get("five_minute_bars"), None)
-            required_bars = _number(trend_details.get("required_bars"), 50)
+            required_bars = _number(trend_details.get("required_bars"), 72)
             issue = (
                 f"5분 추세 분석봉 부족({int(used_bars)}/{int(required_bars)})"
                 if used_bars is not None and required_bars is not None
@@ -990,7 +990,7 @@ def score_usa_market_regime(snapshot, params=None):
         elif value is None:
             trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
             used_bars = _number(trend_details.get("five_minute_bars"), None)
-            required_bars = _number(trend_details.get("required_bars"), 50)
+            required_bars = _number(trend_details.get("required_bars"), 72)
             issue = (
                 f"5분 거시 추세 분석봉 부족({int(used_bars)}/{int(required_bars)})"
                 if used_bars is not None and required_bars is not None
@@ -1165,7 +1165,7 @@ def score_usa_market_regime(snapshot, params=None):
         and _number(item.get("timestamp"), 0.0) is not None
         and _number(item.get("age_sec"), 1e9) <= max_data_age_sec
     )
-    source_minute = source_minutes[len(source_minutes) // 2] if source_minutes else 0
+    source_minute = source_minutes[-1] if source_minutes else 0
 
     return {
         "direction": direction,
