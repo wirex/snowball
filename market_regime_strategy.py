@@ -30,6 +30,7 @@ SOXX_CONSTITUENTS = {
 _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
 _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
 _SOXX_HOLDINGS_CACHE_FETCH_DAY = ""
+_SOXX_HOLDINGS_LAST_ERROR = ""
 
 # USA: SOXX constituents 80 points; non-duplicative macro risk context 20 points.
 USA_MACRO_WEIGHTS = {
@@ -262,8 +263,8 @@ def _apply_sndk_substitution(weights):
 
 
 def fetch_soxx_constituents(timeout=(4, 12)):
-    """Refresh issuer holdings once per NY day; fall back to the last verified weights."""
-    global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE, _SOXX_HOLDINGS_CACHE_FETCH_DAY
+    """Refresh issuer holdings once per NY day; surface failures while using cached weights."""
+    global _SOXX_HOLDINGS_CACHE, _SOXX_HOLDINGS_CACHE_DATE, _SOXX_HOLDINGS_CACHE_FETCH_DAY, _SOXX_HOLDINGS_LAST_ERROR
     ny_date = datetime.now(timezone.utc).astimezone(
         __import__("zoneinfo").ZoneInfo("America/New_York")
     ).date().isoformat()
@@ -299,9 +300,10 @@ def fetch_soxx_constituents(timeout=(4, 12)):
         _SOXX_HOLDINGS_CACHE = refreshed
         _SOXX_HOLDINGS_CACHE_DATE = as_of
         _SOXX_HOLDINGS_CACHE_FETCH_DAY = ny_date
-    except Exception:
-        # Keep a known-good, date-labelled snapshot rather than replacing it with
-        # an empty/partial universe. Coverage checks still decide DATA_WAIT.
+        _SOXX_HOLDINGS_LAST_ERROR = ""
+    except Exception as exc:
+        _SOXX_HOLDINGS_LAST_ERROR = f"{type(exc).__name__}: {str(exc)[:220]}"
+        # Keep the known-good cached basket, but expose this refresh failure in diagnostics.
         if not _SOXX_HOLDINGS_CACHE:
             _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
             _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
@@ -324,6 +326,8 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
         "components": {}, "macro": {}, "errors": {},
         "weights": constituents, "weights_as_of": holdings_as_of,
     }
+    if _SOXX_HOLDINGS_LAST_ERROR:
+        snapshots["errors"]["SOXX_HOLDINGS"] = _SOXX_HOLDINGS_LAST_ERROR
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
             pool.submit(
