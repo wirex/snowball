@@ -333,13 +333,37 @@ def _macro_score(key, snapshot):
     return None
 
 
-def score_usa_market_regime(snapshot):
-    """Return BULLISH/BEARISH/NEUTRAL from weighted SOXX constituents + macro.
+def score_usa_market_regime(snapshot, params=None):
+    """Return the USA directional score using the supplied USA-only parameters.
 
     The score is a directional composite, not a probability. Missing or stale
     sources are excluded; insufficient portfolio or macro coverage returns WAIT.
     """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
+    params = params if isinstance(params, dict) else {}
+    macro_weights = params.get("macro_weights")
+    if not isinstance(macro_weights, dict):
+        macro_weights = USA_MACRO_WEIGHTS
+    macro_weights = {
+        str(key).upper(): max(0.0, _number(value, 0.0) or 0.0)
+        for key, value in macro_weights.items()
+    }
+    constituent_weight = max(
+        0.0, min(100.0, _number(params.get("constituent_weight"), USA_CONSTITUENT_WEIGHT))
+    )
+    bullish_threshold = _number(params.get("bullish_threshold"), USA_BULLISH_THRESHOLD)
+    bearish_threshold = _number(params.get("bearish_threshold"), USA_BEARISH_THRESHOLD)
+    min_component_coverage = max(
+        0.0, min(1.0, _number(params.get("min_component_coverage"), USA_MIN_COMPONENT_COVERAGE))
+    )
+    min_macro_weight_coverage = max(
+        0.0, _number(params.get("min_macro_weight_coverage"), USA_MIN_MACRO_WEIGHT_COVERAGE)
+    )
+    max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
+    required_macro_keys = tuple(
+        str(key).upper()
+        for key in (params.get("required_macro_keys") or ("US10Y", "WTI", "NQ"))
+    )
     components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
     errors = snapshot.get("errors") if isinstance(snapshot.get("errors"), dict) else {}
@@ -359,7 +383,7 @@ def score_usa_market_regime(snapshot):
         score = _component_score(snap)
         if score is None:
             continue
-        if _number((snap or {}).get("age_sec"), 1e9) > 180.0:
+        if _number((snap or {}).get("age_sec"), 1e9) > max_data_age_sec:
             continue
         available_component_weight += weight
         weighted_component_total += weight * score
@@ -390,7 +414,7 @@ def score_usa_market_regime(snapshot):
     available_macro_weight = 0.0
     macro_scores = {}
     macro_rows = {}
-    for key, weight in USA_MACRO_WEIGHTS.items():
+    for key, weight in macro_weights.items():
         snap = macro.get(key)
         score = _macro_score(key, snap)
         if score is None:
@@ -409,10 +433,10 @@ def score_usa_market_regime(snapshot):
     macro_coverage = available_macro_weight
     # Require the actual 10-year yield, WTI, and Nasdaq futures inputs. DXY/VIX
     # improve confidence but a single provider outage need not halt the engine.
-    required_macro = all(key in macro_scores for key in ("US10Y", "WTI", "NQ"))
+    required_macro = all(key in macro_scores for key in required_macro_keys)
     ready = (
-        component_coverage >= USA_MIN_COMPONENT_COVERAGE
-        and macro_coverage >= USA_MIN_MACRO_WEIGHT_COVERAGE
+        component_coverage >= min_component_coverage
+        and macro_coverage >= min_macro_weight_coverage
         and required_macro
     )
 
@@ -423,8 +447,8 @@ def score_usa_market_regime(snapshot):
 
     # Scale each independently-normalized group by its agreed portfolio weight.
     composite_score = (
-        component_score * USA_CONSTITUENT_WEIGHT
-        + macro_score * (100.0 - USA_CONSTITUENT_WEIGHT)
+        component_score * constituent_weight
+        + macro_score * (100.0 - constituent_weight)
     )
 
     if not ready:
@@ -432,15 +456,15 @@ def score_usa_market_regime(snapshot):
         status = "DATA_WAIT"
         reason = (
             f"자료 부족: SOXX 비중 커버리지 {component_coverage * 100:.1f}% "
-            f"(필요 {USA_MIN_COMPONENT_COVERAGE * 100:.0f}%), "
-            f"거시지표 가중치 {macro_coverage:.1f}/35, "
+            f"(필요 {min_component_coverage * 100:.0f}%), "
+            f"거시지표 가중치 {macro_coverage:.1f}/{sum(macro_weights.values()):.1f}, "
             f"필수 금리·WTI·나스닥 입력={'OK' if required_macro else 'MISSING'}"
         )
-    elif composite_score >= USA_BULLISH_THRESHOLD:
+    elif composite_score >= bullish_threshold:
         direction = "BULLISH"
         status = "READY"
         reason = "SOXX 구성종목 가중 상승과 거시 위험선호가 같은 방향"
-    elif composite_score <= USA_BEARISH_THRESHOLD:
+    elif composite_score <= bearish_threshold:
         direction = "BEARISH"
         status = "READY"
         reason = "SOXX 구성종목 가중 하락과 거시 위험회피가 같은 방향"
@@ -500,11 +524,11 @@ def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2):
     return result
 
 
-def _kor_bluechip_score(snapshot):
+def _kor_bluechip_score(snapshot, max_data_age_sec=180.0):
     """Bounded company direction score with turnover used as a confirmation factor."""
     if not isinstance(snapshot, dict):
         return None
-    if _number(snapshot.get("age_sec"), 1e9) > 180.0:
+    if _number(snapshot.get("age_sec"), 1e9) > max_data_age_sec:
         return None
     daily_pct = _number(snapshot.get("day_change_pct"))
     intraday_pct = _number(snapshot.get("change_15m_pct"))
@@ -523,12 +547,23 @@ def _kor_bluechip_score(snapshot):
     return _clamp(base * volume_factor)
 
 
-def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips):
-    """Return the shared direction/score/status contract for the KOR market.
+def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, params=None):
+    """Return the KOR directional score using the supplied KOR-only parameters.
 
-    KOSPI200 flow/price/FX context is 50% of the score. Samsung Electronics
-    and SK hynix each contribute 25% and are both mandatory data sources.
+    KOSPI200 flow/price/FX and the two semiconductor leaders have independent
+    weights and thresholds, supplied by the KOR parameter profile.
     """
+    params = params if isinstance(params, dict) else {}
+    flow_weight = max(0.0, _number(params.get("flow_context_weight"), 50.0))
+    samsung_weight = max(0.0, _number(params.get("samsung_weight"), 25.0))
+    hynix_weight = max(0.0, _number(params.get("hynix_weight"), 25.0))
+    total_weight = flow_weight + samsung_weight + hynix_weight
+    if total_weight <= 0:
+        flow_weight, samsung_weight, hynix_weight = 50.0, 25.0, 25.0
+        total_weight = 100.0
+    bullish_threshold = _number(params.get("bullish_threshold"), 18.0)
+    bearish_threshold = _number(params.get("bearish_threshold"), -18.0)
+    max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     market = market if isinstance(market, dict) else {}
     current_flow = current_flow if isinstance(current_flow, dict) else {}
     previous_flow = previous_flow if isinstance(previous_flow, dict) else {}
@@ -537,8 +572,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips):
     components = bluechips.get("components") if isinstance(bluechips.get("components"), dict) else {}
     samsung = components.get("SAMSUNG")
     hynix = components.get("SK_HYNIX")
-    samsung_score = _kor_bluechip_score(samsung)
-    hynix_score = _kor_bluechip_score(hynix)
+    samsung_score = _kor_bluechip_score(samsung, max_data_age_sec=max_data_age_sec)
+    hynix_score = _kor_bluechip_score(hynix, max_data_age_sec=max_data_age_sec)
 
     required_flow_ok = (
         bool(market.get("ready"))
@@ -631,15 +666,15 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips):
     hynix_component_score = hynix_score * 100.0
     # Explicit and equal 25-point contribution for the two Korean chip leaders.
     score = (
-        flow_context_score * 0.50
-        + samsung_component_score * 0.25
-        + hynix_component_score * 0.25
+        flow_context_score * (flow_weight / total_weight)
+        + samsung_component_score * (samsung_weight / total_weight)
+        + hynix_component_score * (hynix_weight / total_weight)
     )
     score = max(-100.0, min(100.0, score))
 
-    if score >= 18.0:
+    if score >= bullish_threshold:
         direction = "BULLISH"
-    elif score <= -18.0:
+    elif score <= bearish_threshold:
         direction = "BEARISH"
     else:
         direction = "WAIT"
