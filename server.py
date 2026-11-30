@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.09
+# Version: 12.01.10
+# 12.01.10: Tighten USA data-quality gates; log direction transitions, held ETF, and order eligibility.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
 # 12.01.08: Warm USA Decision Engine with persisted DAYMARKET→PREMARKET→REGULAR completed 5m history.
@@ -610,7 +611,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.09"
+VERSION = "12.01.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
