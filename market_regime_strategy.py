@@ -2509,8 +2509,16 @@ def score_usa_market_regime(snapshot, params=None):
         + macro_score * macro_portfolio_weight
     )
 
+    default_min_component_count = min(
+        USA_MIN_COMPONENT_COUNT, max(1, len(weights))
+    )
     min_component_count = max(
-        1, int(_number(params.get("min_component_count"), USA_MIN_COMPONENT_COUNT) or USA_MIN_COMPONENT_COUNT)
+        1, int(
+            _number(
+                params.get("min_component_count"),
+                default_min_component_count,
+            ) or default_min_component_count
+        )
     )
     component_ready = (
         component_mean_score is not None
