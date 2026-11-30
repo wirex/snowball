@@ -588,7 +588,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.17"
+VERSION = "11.30.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -16437,11 +16437,6 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
     elif side == "SELL":
         if after_qty <= 0:
             state["positions"][mode] = None
-            log_to_all(
-                COL_SUMM,
-                f"✅ [BOS 실제 매도 체결 확인] [{mode}] {ticker} "
-                f"| 전량 청산 확인",
-            )
         elif isinstance(position, dict):
             position["qty"] = after_qty
             position["exit_requested"] = True
