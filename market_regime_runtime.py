@@ -1075,7 +1075,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         and _safe_float(item.get("age_sec"), 1e9) <= max_source_age
     )
     if source_minutes:
-        completed_bar_key = str(source_minutes[len(source_minutes) // 2])
+        # In premarket, many holdings have no fresh trade. Use the newest
+        # completed source minute, not the median stale constituent timestamp.
+        completed_bar_key = str(source_minutes[-1])
     else:
         completed_bar_key = "NO_DATA:" + now_kst.astimezone(
             ZoneInfo("America/New_York")
