@@ -1024,13 +1024,6 @@ MAX_BUFFER_LEN = 180
 LIVE_CONFIG = {
     # Optional StockData/API key for VIX/US10Y intraday failover.
     "STOCKDATA_API_KEY": "",
-    # KIS overseas futures use dated contracts; set current symbols from the KIS futures master.
-    "KIS_USA_NQ_FUTURE_CODE": "",
-    "KIS_USA_NQ_FUTURE_EXCHANGE": "CME",
-    "KIS_USA_NQ_FUTURE_TIMEZONE": "America/Chicago",
-    "KIS_USA_WTI_FUTURE_CODE": "",
-    "KIS_USA_WTI_FUTURE_EXCHANGE": "",
-    "KIS_USA_WTI_FUTURE_TIMEZONE": "",
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
     "EXIT_RANGE_HISTORY": False,
@@ -9276,65 +9269,9 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
                 f"{type(exc).__name__}: {str(exc)[:180]}"
             )
 
-    future_path = "/uapi/overseas-futureoption/v1/quotations/inquire-time-futurechartprice"
-    ny_trade_date = datetime.fromtimestamp(
-        now_ts, timezone.utc
-    ).astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
-    future_specs = (
-        (
-            "NQ",
-            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_CODE") or "").strip().upper(),
-            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_EXCHANGE") or "CME").strip().upper(),
-            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_TIMEZONE") or "America/Chicago").strip(),
-        ),
-        (
-            "WTI",
-            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_CODE") or "").strip().upper(),
-            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_EXCHANGE") or "").strip().upper(),
-            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_TIMEZONE") or "").strip(),
-        ),
-    )
-    for key, contract_code, exchange_code, source_timezone in future_specs:
-        if not contract_code or not exchange_code or not source_timezone:
-            result["errors"][f"FUTURE:{key}"] = (
-                f"KIS {key} 계약코드/거래소/시간대 설정 필요 — 외부 데이터로 보완"
-            )
-            continue
-        try:
-            payload = _kis_market_regime_api_get(
-                future_path,
-                "HHDFC55020400",
-                {
-                    "SRS_CD": contract_code,
-                    "EXCH_CD": exchange_code,
-                    "START_DATE_TIME": "",
-                    "CLOSE_DATE_TIME": ny_trade_date,
-                    "QRY_TP": "Q",
-                    "QRY_CNT": "120",
-                    "QRY_GAP": "5",
-                    "INDEX_KEY": "",
-                },
-                timeout=8,
-            )
-            bars = _kis_market_regime_parse_bars(
-                payload, is_index=False, source_timezone=source_timezone
-            )
-            snapshot = build_usa_intraday_snapshot_from_bars(
-                bars,
-                now_ts=now_ts,
-                bar_interval_minutes=5,
-                source=f"KIS OpenAPI {key}",
-            )
-            if not (snapshot.get("trend") or {}).get("ready"):
-                raise RuntimeError(
-                    f"KIS {key} 분봉 이력 부족: "
-                    f"{(snapshot.get('trend') or {}).get('five_minute_bars', 0)}/49개 5분봉"
-                )
-            result["macro"][key] = snapshot
-        except Exception as exc:
-            result["errors"][f"FUTURE:{key}"] = (
-                f"{type(exc).__name__}: {str(exc)[:180]}"
-            )
+    # KIS overseas-futures history is not enabled here: dated contract rolls
+    # and exchange-local timestamps are not yet verified against this account's master.
+    # NQ/WTI therefore remain on their existing external-data provider path.
 
     result["fetched_at"] = now_ts
     return result
