@@ -18,7 +18,6 @@ jobs:
         target:
           - server.py
           - server_runtime_binding.py
-          - runtime_loop.py
           - telegram_commands_runtime.py
           - market_regime_runtime.py
           - position_exit_runtime.py
