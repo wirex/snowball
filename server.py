@@ -2668,6 +2668,8 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         and not _manual_command_output
         and not _telegram_gap_execution
         and not _telegram_gap_critical
+        and not _telegram_session_boundary
+        and not _telegram_startup_notice
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
