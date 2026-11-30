@@ -32,10 +32,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 100.0},
             "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
             "macro": macro,
             "errors": {},
         }, params={
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_component_coverage": 0.80,
             "min_macro_weight_coverage": 15.0,
@@ -67,10 +69,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 40.0, "BBB": 30.0, "CCC": 30.0},
             "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
             "macro": macro,
             "errors": {"BBB": "timeout", "CCC": "chart empty"},
         }, params={
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_component_coverage": 0.80,
             "min_macro_weight_coverage": 15.0,
@@ -108,11 +112,13 @@ class MarketRegimeScoringTests(unittest.TestCase):
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 20.0, "BBB": 20.0, "CCC": 20.0, "DDD": 20.0, "EEE": 20.0},
             "components": {"AAA": snap, "BBB": snap},
+            "reference": {"SOXX": snap},
             "macro": macro,
             "errors": {"CCC": "timeout", "DDD": "timeout", "EEE": "timeout"},
             "off_session": True,
         }, params={
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "min_component_count": 5,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_macro_weight_coverage": 15.0,
@@ -129,10 +135,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 100.0},
             "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
             "macro": {"VIX": snap},
             "errors": {"US10Y": "Yahoo HTTP 503"},
         }, params={
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_macro_weight_coverage": 15.0,
             "required_macro_keys": ("US10Y", "VIX"),
@@ -261,11 +269,13 @@ class MarketRegimeScoringTests(unittest.TestCase):
         base = {
             "weights": {"AAA": 100.0},
             "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
             "macro": daily_macro,
             "errors": {},
         }
         params = {
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_macro_weight_coverage": 15.0,
             "required_macro_keys": ("US10Y", "VIX"),
@@ -303,10 +313,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "off_session": False,
             "weights": {"AAA": 100.0},
             "components": {"AAA": snap},
+            "reference": {"SOXX": snap},
             "macro": macro,
             "errors": {},
         }, params={
-            "constituent_weight": 80.0,
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
             "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
             "min_macro_weight_coverage": 15.0,
             "required_macro_keys": ("US10Y", "VIX"),
@@ -465,6 +477,113 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertIsNone(result["trend_score"])
         self.assertEqual(result["trend_direction"], "WAIT")
+
+    def test_vix_daily_reference_uses_10_day_average_and_20_day_two_sigma_band(self):
+        values = [20.0 + index * 0.2 for index in range(20)]
+        metrics = strategy._vix_daily_reference_metrics(values)
+        self.assertTrue(metrics["ready"])
+        self.assertEqual(metrics["daily_bars"], 20)
+        self.assertAlmostEqual(metrics["sma10"], sum(values[-10:]) / 10.0, places=4)
+        self.assertGreater(metrics["bollinger_upper20"], metrics["bollinger_middle20"])
+        self.assertFalse(strategy._vix_daily_reference_metrics(values[:19])["ready"])
+
+    def test_vix_daily_spike_and_backwardation_force_risk_off(self):
+        vix = {
+            "last": 30.0, "day_change_pct": 28.0,
+            "change_60m_pct": 8.0, "change_120m_pct": 12.0,
+            "distance_from_session_high_pct": -1.0, "age_sec": 20.0,
+            "daily_reference": {
+                "ready": True, "sma10": 22.0, "bollinger_upper20": 29.0,
+            },
+        }
+        vix3m = {"last": 25.0, "age_sec": 25.0}
+        risk = strategy.analyze_vix_risk(vix, vix3m)
+        self.assertEqual(risk["level"], "SPIKE_CONFIRMED")
+        self.assertTrue(risk["warning"])
+        self.assertTrue(risk["confirmed"])
+        self.assertTrue(risk["risk_off"])
+        self.assertGreater(risk["vix_vix3m_ratio"], 1.0)
+        self.assertTrue(risk["bollinger_break"])
+
+    def test_vix_intraday_spike_requires_high_retention_and_backwardation(self):
+        vix = {
+            "last": 26.0, "day_change_pct": 12.0,
+            "change_60m_pct": 16.0, "change_120m_pct": 18.0,
+            "distance_from_session_high_pct": -2.0, "age_sec": 20.0,
+            "daily_reference": {"ready": True, "sma10": 25.0, "bollinger_upper20": 40.0},
+        }
+        contango = strategy.analyze_vix_risk(vix, {"last": 27.0, "age_sec": 20.0})
+        backwardation = strategy.analyze_vix_risk(vix, {"last": 24.0, "age_sec": 20.0})
+        self.assertEqual(contango["level"], "WARNING")
+        self.assertFalse(contango["risk_off"])
+        self.assertEqual(backwardation["level"], "SPIKE_CONFIRMED")
+        self.assertTrue(backwardation["risk_off"])
+
+    def test_vix_intraday_spike_fades_to_warning_when_far_below_session_high(self):
+        vix = {
+            "last": 24.0, "day_change_pct": 12.0,
+            "change_60m_pct": 16.0, "change_120m_pct": 18.0,
+            "distance_from_session_high_pct": -9.0, "age_sec": 20.0,
+            "daily_reference": {"ready": True, "sma10": 22.0, "bollinger_upper20": 40.0},
+        }
+        risk = strategy.analyze_vix_risk(vix, {"last": 20.0, "age_sec": 20.0})
+        self.assertEqual(risk["level"], "WARNING")
+        self.assertFalse(risk["risk_off"])
+        self.assertFalse(risk["intraday_spike_hit"])
+
+    def test_vix_risk_off_override_is_independent_of_normal_component_score_readiness(self):
+        snap = self.snapshot()
+        vix = {
+            **snap, "last": 30.0, "day_change_pct": 28.0,
+            "trend_score": 30.0,
+            "daily_reference": {"ready": True, "sma10": 22.0, "bollinger_upper20": 29.0},
+        }
+        vix3m = {"last": 24.0, "age_sec": 20.0}
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {},
+            "reference": {},
+            "macro": {"VIX": vix, "VIX3M": vix3m},
+            "errors": {"AAA": "no quote", "US10Y": "missing"},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "min_component_count": 1,
+            "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertTrue(result["vix_spike_override"])
+        self.assertTrue(result["vix_risk"]["risk_off"])
+        self.assertLessEqual(result["score"], -35.0)
+
+    def test_usa_score_requires_direct_soxx_snapshot(self):
+        snap = self.snapshot()
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": snap},
+            "macro": {
+                "US10Y": snap,
+                "VIX": snap,
+                "DXY": snap,
+                "WTI": snap,
+            },
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIn("SOXX 직접 추세 데이터 부족", result["reason"])
 
 
 if __name__ == "__main__":
