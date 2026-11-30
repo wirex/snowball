@@ -232,10 +232,12 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{int(_safe_float(source_health.get('expected_component_count'), 0.0))}개"
                 f" | SOXX={'KIS' if source_health.get('kis_soxx') else '외부 보완'}"
                 f" | SOX={'KIS 미사용/외부' if not source_health.get('kis_sox') else 'KIS'}"
-                f" | IEF={'KIS' if source_health.get('kis_ief') else '미수집'}"
-                f"({int(_safe_float(source_health.get('kis_ief_bars'), 0.0))}/49)"
-                f" | VIXY={'KIS' if source_health.get('kis_vix') else '미수집'}"
-                f"({int(_safe_float(source_health.get('kis_vix_bars'), 0.0))}/49)"
+                f" | IEF={'KIS 완료' if source_health.get('kis_ief') and source_health.get('kis_ief_trend_ready') else 'KIS 부분' if source_health.get('kis_ief') else '미수집'}"
+                f"({int(_safe_float(source_health.get('kis_ief_bars'), 0.0))}/"
+                f"{int(_safe_float(source_health.get('kis_ief_required_bars'), 49.0))})"
+                f" | VIXY={'KIS 완료' if source_health.get('kis_vix') and source_health.get('kis_vix_trend_ready') else 'KIS 부분' if source_health.get('kis_vix') else '미수집'}"
+                f"({int(_safe_float(source_health.get('kis_vix_bars'), 0.0))}/"
+                f"{int(_safe_float(source_health.get('kis_vix_required_bars'), 49.0))})"
                 f" | NQ={'KIS' if source_health.get('kis_nq') else '외부 보완'}"
                 f" | WTI={'KIS' if source_health.get('kis_wti') else '외부 보완'}"
                 f" | KIS 부족/노후 {int(_safe_float(source_health.get('kis_fallback_count'), 0.0))}개"
@@ -485,20 +487,53 @@ def _market_regime_status_message(mode, result, now_kst=None):
                         f"  - {marker}{key}: {value:+.1f}점 ({weight:.0f}%)"
                         if value is not None else f"  - {marker}{key}: N/A ({weight:.0f}%)"
                     )
-        critical_macro_rows = details.get("macro") if isinstance(details.get("macro"), dict) else {}
+        macro_diagnostics = (
+            details.get("data_diagnostics", {}).get("macro", {})
+            if isinstance(details.get("data_diagnostics"), dict) else {}
+        )
+        raw_macro_rows = (
+            macro_diagnostics.get("raw_rows")
+            if isinstance(macro_diagnostics.get("raw_rows"), dict) else {}
+        )
+        scored_macro_rows = details.get("macro") if isinstance(details.get("macro"), dict) else {}
+        source_health = details.get("source_health") if isinstance(details.get("source_health"), dict) else {}
         critical_macro_parts = []
         for key in ("US10Y", "VIX"):
-            item = critical_macro_rows.get(key) if isinstance(critical_macro_rows.get(key), dict) else {}
+            # Merge diagnostics first, then let the primary scoring row override it.
+            item = dict(raw_macro_rows.get(key) or {})
+            scored_item = scored_macro_rows.get(key)
+            if isinstance(scored_item, dict):
+                item.update({name: value for name, value in scored_item.items() if value is not None and value != ""})
+
+            health_prefix = "kis_ief" if key == "US10Y" else "kis_vix"
             raw_value = _safe_float(item.get("last_value"), None)
-            source = str(item.get("source") or "출처 미확인")
-            frequency = str(item.get("source_frequency") or "1m")
+            if raw_value is None:
+                raw_value = _safe_float(source_health.get(f"{health_prefix}_last"), None)
+            source = str(
+                item.get("source")
+                or source_health.get(f"{health_prefix}_source")
+                or "출처 미확인"
+            )
+            frequency = str(
+                item.get("source_frequency")
+                or source_health.get(f"{health_prefix}_frequency")
+                or "주기 미확인"
+            )
             data_date = str(item.get("data_date") or "")
             age_sec = _safe_float(item.get("age_sec"), None)
+            exchange = str(
+                item.get("source_exchange")
+                or source_health.get(f"{health_prefix}_exchange")
+                or ""
+            )
             if key == "US10Y":
                 value_text = f"IEF ${raw_value:.2f}" if raw_value is not None else "IEF 값 없음"
             else:
                 value_text = f"VIXY ${raw_value:.2f}" if raw_value is not None else "VIXY 값 없음"
+
             source_text = f"{source}/{frequency}"
+            if exchange:
+                source_text += f"/{exchange}"
             source_delay = _safe_float(item.get("source_delay_minutes"), 0.0)
             if source_delay > 0:
                 source_text += f"/지연 {source_delay:.0f}분"
@@ -506,12 +541,32 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 source_text += f"/{data_date}"
             if age_sec is not None:
                 source_text += f"/경과 {age_sec / 3600.0:.1f}h"
+
+            bars = _safe_float(
+                item.get("five_minute_bars"),
+                _safe_float(source_health.get(f"{health_prefix}_bars"), None),
+            )
+            required_bars = _safe_float(
+                item.get("required_bars"),
+                _safe_float(source_health.get(f"{health_prefix}_required_bars"), 49.0),
+            )
+            if bars is not None:
+                source_text += f"/5분봉 {int(bars)}/{int(required_bars or 49)}"
+            if item.get("scoring_ready") is True:
+                source_text += "/점수 반영"
+            elif item.get("imputed"):
+                source_text += "/참고 평균 보정"
+            elif bars is not None and required_bars is not None and bars < required_bars:
+                source_text += "/추세 미완성·점수 제외"
+            elif item:
+                source_text += "/점수 미반영"
+
             critical_macro_parts.append(f"{key} {value_text} [{source_text}]")
             fallback_reason = str(item.get("fallback_reason") or "")
             if fallback_reason:
-                lines.append(f"  - {key} 대체 공급자 전환 사유: {fallback_reason[:240]}")
+                lines.append(f"  - {key} 공급자/품질 진단: {fallback_reason[:240]}")
         if critical_macro_parts:
-            lines.append("• 필수 거시 실제 원값·출처: " + " | ".join(critical_macro_parts))
+            lines.append("• 필수 거시 실제 원값·출처·봉 수: " + " | ".join(critical_macro_parts))
 
         reference = details.get("reference_macro") if isinstance(details.get("reference_macro"), dict) else {}
         nq = reference.get("NQ") if isinstance(reference.get("NQ"), dict) else {}
