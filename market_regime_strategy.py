@@ -872,9 +872,25 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
             f"장중 급등 후 고점 대비 {retained:.1f}% 되돌림 — 구조적 급등 미확정"
         )
 
-    # Strong daily shock or a sustained 1-2 hour shock must coincide with
-    # VIX spot > VIX3M (backwardation) before it becomes a hard Risk-Off override.
-    daily_confirmed_hit = daily_spike_hit and term_inverted
+    daily_faded_hit = bool(
+        daily_spike_hit
+        and retained is not None
+        and retained < retained_floor
+    )
+    if daily_faded_hit:
+        warning_reasons.append(
+            f"일간 +{daily_change:.1f}% 급등 후 고점 대비 {retained:.1f}% 되돌림 — 종가형 급등 미확정"
+        )
+
+    # Daily +25% counts as a structural spike only while VIX stays within
+    # 5% of the session high and spot is above VIX3M. A sustained 1-2h +15%
+    # move uses the same high-retention and backwardation confirmation.
+    daily_confirmed_hit = (
+        daily_spike_hit
+        and term_inverted
+        and retained is not None
+        and retained >= retained_floor
+    )
     intraday_confirmed_hit = intraday_spike_hit and term_inverted
     confirmed = daily_confirmed_hit or intraday_confirmed_hit
     warning = bool(warning_reasons)
@@ -908,6 +924,7 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         "vix_vix3m_ratio": round(ratio, 4) if ratio is not None else None,
         "term_inverted": term_inverted,
         "daily_spike_hit": daily_spike_hit,
+        "daily_faded_hit": daily_faded_hit,
         "intraday_spike_hit": intraday_spike_hit,
         "intraday_faded_hit": intraday_faded_hit,
         "warning_reasons": warning_reasons,
