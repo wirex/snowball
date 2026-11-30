@@ -10,6 +10,7 @@ class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
+        cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 
     def test_source_version_is_11_18_10(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
