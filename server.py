@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.05
-# 11.30.05: Clarify USA early-warning copy using confirmed trend and opposing 60s move; no trade-rule changes.
+# Version: 11.30.06
+# 11.30.06: Standardize trend-reversal monitor category and wording across related Telegram alerts; no trade-rule changes.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
@@ -578,7 +578,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.05"
+VERSION = "11.30.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
