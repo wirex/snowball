@@ -16,7 +16,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "11.30.36"', source)
+        self.assertIn('VERSION = "11.30.37"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
