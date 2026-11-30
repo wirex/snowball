@@ -149,7 +149,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             observation_date = (first_date + timedelta(days=index)).strftime("%Y-%m-%d")
             rows.append(f"{observation_date},{18.0 + index * 0.12:.2f}")
         response = Mock()
-        response.text = "\\n".join(rows)
+        response.text = "\n".join(rows)
         response.raise_for_status.return_value = None
         now_ts = datetime(2026, 3, 25, 22, 0, tzinfo=timezone.utc).timestamp()
 
