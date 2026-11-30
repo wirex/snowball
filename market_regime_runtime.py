@@ -290,6 +290,31 @@ def _market_regime_status_message(mode, result, now_kst=None):
                         f"  - {marker}{key}: {value:+.1f}점 ({weight:.0f}%)"
                         if value is not None else f"  - {marker}{key}: N/A ({weight:.0f}%)"
                     )
+        critical_macro_rows = details.get("macro") if isinstance(details.get("macro"), dict) else {}
+        critical_macro_parts = []
+        for key in ("US10Y", "VIX"):
+            item = critical_macro_rows.get(key) if isinstance(critical_macro_rows.get(key), dict) else {}
+            raw_value = _safe_float(item.get("last_value"), None)
+            source = str(item.get("source") or "출처 미확인")
+            frequency = str(item.get("source_frequency") or "1m")
+            data_date = str(item.get("data_date") or "")
+            age_sec = _safe_float(item.get("age_sec"), None)
+            if key == "US10Y":
+                value_text = f"{raw_value:.3f}%" if raw_value is not None else "값 없음"
+            else:
+                value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
+            source_text = f"{source}/{frequency}"
+            if data_date:
+                source_text += f"/{data_date}"
+            if age_sec is not None:
+                source_text += f"/경과 {age_sec / 3600.0:.1f}h"
+            critical_macro_parts.append(f"{key} {value_text} [{source_text}]")
+            fallback_reason = str(item.get("fallback_reason") or "")
+            if fallback_reason:
+                lines.append(f"  - {key} 대체 공급자 전환 사유: {fallback_reason[:240]}")
+        if critical_macro_parts:
+            lines.append("• 필수 거시 실제 원값·출처: " + " | ".join(critical_macro_parts))
+
         reference = details.get("reference_macro") if isinstance(details.get("reference_macro"), dict) else {}
         nq = reference.get("NQ") if isinstance(reference.get("NQ"), dict) else {}
         if nq:
