@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.43
-# 11.30.43: Require complete contiguous 5m bars; separate off-session intraday freshness from daily context; correct previous-session close.
+# Version: 11.30.44
+# 11.30.44: Prefer KIS 5m OHLC for SOXX constituents/SOXX and KIS index bars for SOX/VIX; retain Yahoo only for missing coverage.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
@@ -598,7 +598,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.43"
+VERSION = "11.30.44"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -719,6 +719,7 @@ from market_regime_strategy import (
     SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
     fetch_kor_bluechip_snapshots,
     fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
+    build_usa_intraday_snapshot_from_bars,
 )
 from market_regime_strategy import analyze_trend as analyze_market_trend
 
@@ -9040,6 +9041,205 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
 #     log_to_file("⚠️ [DATAFRAME] 지원하지 않는 mode")
 #     return pd.DataFrame()
+
+
+def _kis_market_regime_pick(row, keys, default=None):
+    if not isinstance(row, dict):
+        return default
+    lowered = {str(key).lower(): value for key, value in row.items()}
+    for key in keys:
+        value = lowered.get(str(key).lower())
+        if value not in (None, ""):
+            return value
+    return default
+
+
+def _kis_market_regime_float(row, keys, default=None):
+    value = _kis_market_regime_pick(row, keys, None)
+    if value in (None, ""):
+        return default
+    try:
+        return float(str(value).replace(",", "").replace("%", "").strip())
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _kis_market_regime_parse_bars(payload, is_index=False):
+    """Normalize KIS output2 OHLC rows into New York-timestamped candles."""
+    if not isinstance(payload, dict):
+        return []
+    raw_rows = payload.get("output2") or payload.get("output") or []
+    if isinstance(raw_rows, dict):
+        raw_rows = [raw_rows]
+    if not isinstance(raw_rows, list):
+        return []
+    timezone_ny = ZoneInfo("America/New_York")
+    rows = []
+    for raw in raw_rows:
+        if not isinstance(raw, dict):
+            continue
+        date_key = "".join(
+            ch for ch in str(_kis_market_regime_pick(
+                raw, ("xymd", "stck_bsop_date", "date", "trade_date"), ""
+            )) if ch.isdigit()
+        )[:8]
+        time_key = "".join(
+            ch for ch in str(_kis_market_regime_pick(
+                raw, ("xhms", "stck_cntg_hour", "time", "trade_time"), ""
+            )) if ch.isdigit()
+        )
+        if len(date_key) != 8 or len(time_key) < 4:
+            continue
+        time_key = (time_key[:6] if len(time_key) >= 6 else time_key[:4] + "00")
+        try:
+            local_bar_time = datetime.strptime(
+                date_key + time_key, "%Y%m%d%H%M%S"
+            ).replace(tzinfo=timezone_ny)
+            timestamp = local_bar_time.timestamp()
+        except (TypeError, ValueError, OverflowError):
+            continue
+
+        if is_index:
+            close_keys = ("ovrs_nmix_prpr", "last", "close", "stck_prpr")
+            open_keys = ("ovrs_prod_oprc", "optn_oprc", "open", "stck_oprc")
+            high_keys = ("ovrs_prod_hgpr", "optn_hgpr", "high", "stck_hgpr")
+            low_keys = ("ovrs_prod_lwpr", "optn_lwpr", "low", "stck_lwpr")
+            volume_keys = ("cntg_vol", "acml_vol", "volume")
+        else:
+            close_keys = ("last", "close", "stck_prpr", "clos")
+            open_keys = ("open", "stck_oprc", "oprc")
+            high_keys = ("high", "stck_hgpr", "hgpr")
+            low_keys = ("low", "stck_lwpr", "lwpr")
+            volume_keys = ("evol", "cntg_vol", "volume", "tvol", "acml_vol")
+
+        close = _kis_market_regime_float(raw, close_keys)
+        if close is None or close <= 0:
+            continue
+        open_price = _kis_market_regime_float(raw, open_keys, close)
+        high = _kis_market_regime_float(raw, high_keys, max(close, open_price or close))
+        low = _kis_market_regime_float(raw, low_keys, min(close, open_price or close))
+        volume = _kis_market_regime_float(raw, volume_keys, 0.0) or 0.0
+        rows.append({
+            "timestamp": timestamp,
+            "open": open_price if open_price is not None else close,
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "volume": max(0.0, volume),
+        })
+    rows.sort(key=lambda row: row["timestamp"])
+    deduplicated = {row["timestamp"]: row for row in rows}
+    return [deduplicated[key] for key in sorted(deduplicated)]
+
+
+def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
+    headers = build_headers(tr_id)
+    if not headers:
+        raise RuntimeError("KIS 인증 헤더를 만들 수 없습니다(토큰/APP KEY 확인)")
+    url = f"{CONFIG['URL_BASE']}{path}"
+    response = kis_request(
+        "GET", url, headers=headers, params=params, timeout=timeout
+    )
+    payload = response.json() if response is not None else {}
+    if str(payload.get("rt_cd") or "") != "0":
+        raise RuntimeError(
+            f"KIS {tr_id} {payload.get('msg_cd') or '-'}: "
+            f"{str(payload.get('msg1') or '응답 오류')[:160]}"
+        )
+    return payload
+
+
+def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
+    """Fetch KIS 5m stock candles and best-effort SOX/VIX index-minute candles."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    constituents = (
+        dict(constituents) if isinstance(constituents, dict)
+        else dict(MARKET_REGIME_SOXX_CONSTITUENTS)
+    )
+    result = {
+        "components": {}, "reference": {}, "macro": {}, "errors": {},
+        "source": "KIS OpenAPI",
+    }
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    index_path = "/uapi/overseas-price/v1/quotations/inquire-time-indexchartprice"
+
+    # Exchange metadata for ADRs that are NYSE-listed; most SOXX holdings are NASDAQ.
+    nyse_tickers = {"ASX", "STM", "TSM", "UMC"}
+    for ticker in constituents:
+        ticker = str(ticker).upper().strip()
+        exchange = (
+            "NYS" if ticker in nyse_tickers
+            else "AMS" if _usa_exchange_for_ticker(ticker) == "AMEX"
+            else "NAS"
+        )
+        try:
+            payload = _kis_market_regime_api_get(
+                stock_path,
+                "HHDFS76950200",
+                {
+                    "AUTH": "",
+                    "EXCD": exchange,
+                    "SYMB": ticker,
+                    "NMIN": "5",
+                    "PINC": "1",
+                    "NEXT": "",
+                    "NREC": "120",
+                    "FILL": "",
+                    "KEYB": "",
+                },
+            )
+            bars = _kis_market_regime_parse_bars(payload, is_index=False)
+            snapshot = build_usa_intraday_snapshot_from_bars(
+                bars,
+                now_ts=now_ts,
+                bar_interval_minutes=5,
+                source="KIS OpenAPI",
+            )
+            result["components"][ticker] = snapshot
+        except Exception as exc:
+            result["errors"][f"STOCK:{ticker}"] = (
+                f"{type(exc).__name__}: {str(exc)[:180]}"
+            )
+
+    # KIS 공식 해외지수 실시간 목록의 심볼: SOX, VIX.
+    # 해외지수 분봉 API에는 분 간격 인자가 없으므로 1m 원자료를 받아
+    # 5m 구조 분석에 필요한 연속 구간이 충분한지 확인하고, 부족하면 Yahoo 보완.
+    for symbol, section, key in (
+        ("SOX", "reference", "SOX"),
+        ("VIX", "macro", "VIX"),
+    ):
+        try:
+            payload = _kis_market_regime_api_get(
+                index_path,
+                "FHKST03030200",
+                {
+                    "FID_COND_MRKT_DIV_CODE": "N",
+                    "FID_INPUT_ISCD": symbol,
+                    "FID_HOUR_CLS_CODE": "0",
+                    "FID_PW_DATA_INCU_YN": "Y",
+                },
+            )
+            bars = _kis_market_regime_parse_bars(payload, is_index=True)
+            snapshot = build_usa_intraday_snapshot_from_bars(
+                bars,
+                now_ts=now_ts,
+                bar_interval_minutes=1,
+                source="KIS OpenAPI",
+            )
+            if not (snapshot.get("trend") or {}).get("ready"):
+                raise RuntimeError(
+                    f"KIS {symbol} 분봉 이력 부족: "
+                    f"{(snapshot.get('trend') or {}).get('five_minute_bars', 0)}/49개 5분봉"
+                )
+            result[section][key] = snapshot
+        except Exception as exc:
+            result["errors"][f"INDEX:{symbol}"] = (
+                f"{type(exc).__name__}: {str(exc)[:180]}"
+            )
+
+    result["fetched_at"] = now_ts
+    return result
+
 
 
 def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
