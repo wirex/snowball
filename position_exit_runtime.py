@@ -1,9 +1,9 @@
-"""Held-position BOS exit manager extracted from server.py; installed with server globals."""
+"""Decision Engine trend-reversal and end-of-day exit manager."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
-def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
+def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
     if mode not in ("KOR", "USA"):
@@ -36,16 +36,10 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         if now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50):
             position["exit_requested"] = True
             position["exit_reason"] = "EOD_15_50"
-    if (
-        bos_alert and bool(bos_alert.get("event"))
-        and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_"))
-    ):
-        bar_key = str(bos_alert.get("bar_key") or "")
-        if bar_key and bar_key != str(state["last_exit_keys"].get(mode) or ""):
-            state["last_exit_keys"][mode] = bar_key
-            position["exit_requested"] = True
-            position["exit_reason"] = str(bos_alert.get("reason") or "3M_BEARISH_BOS")
-            position["exit_bar_key"] = bar_key
+    if reason and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")):
+        position["exit_requested"] = True
+        position["exit_reason"] = str(reason)
+        position["exit_source"] = "DECISION_ENGINE"
 
     if (
         bool(position.get("exit_requested", False))
@@ -61,15 +55,15 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         return False
     if is_observation_mode():
         log_event_keepalive(
-            f"FAST_STOCH_EXIT_AUTO_OFF_{mode}_{ticker}",
-            f"👁️ [BOS 실매도 보류] [{mode}] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.",
+            f"DECISION_EXIT_AUTO_OFF_{mode}_{ticker}",
+            f"👁️ [추세 청산 보류] [{mode}] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.",
             interval_sec=180,
         )
         return False
     if not is_regular_auto_trade_session(mode, "SELL", now_kst):
         log_event_keepalive(
-            f"FAST_STOCH_EXIT_SESSION_BLOCK_{mode}_{ticker}",
-            f"⏱️ [BOS 실매도 보류] [{mode}] 정규장 자동매도 허용시간까지 대기",
+            f"DECISION_EXIT_SESSION_BLOCK_{mode}_{ticker}",
+            f"⏱️ [추세 청산 보류] [{mode}] 정규장 자동매도 허용시간까지 대기",
             interval_sec=180,
         )
         return False
@@ -80,8 +74,8 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
     holdings = _fast_stochastic_market_holdings(mode)
     if holdings is None:
         log_event_keepalive(
-            f"FAST_STOCH_EXIT_BALANCE_BLOCK_{mode}_{ticker}",
-            f"🛡️ [BOS 실매도 보류] [{mode}] KIS 잔고 확인 실패",
+            f"DECISION_EXIT_BALANCE_BLOCK_{mode}_{ticker}",
+            f"🛡️ [추세 청산 보류] [{mode}] KIS 잔고 확인 실패",
             interval_sec=60,
         )
         return False
@@ -103,8 +97,8 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
     }
     if ticker in manual_tickers or ticker in protected_tickers:
         log_event_keepalive(
-            f"FAST_STOCH_MANUAL_EXIT_BLOCK_{mode}_{ticker}",
-            f"🔐 [BOS 실매도 차단] {ticker}는 수동 보호 대상",
+            f"DECISION_MANUAL_EXIT_BLOCK_{mode}_{ticker}",
+            f"🔐 [추세 청산 차단] {ticker}는 수동 보호 대상",
             interval_sec=300,
         )
         return False
@@ -143,7 +137,7 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
         _fast_stochastic_trade_state_save()
         send_telegram_message(
-            f"🟡 [BOS 매도 주문 확인 대기] [{mode}] {ticker}\n"
+            f"🟡 [추세 반전 매도 주문 확인 대기] [{mode}] {ticker}\n"
             "• 주문 응답 후 잔고 확인 실패 — 중복 매도 금지"
         )
         return False
@@ -155,9 +149,9 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
             state["positions"][mode] = None
             _fast_stochastic_trade_state_save()
             send_telegram_message(
-                f"✅ [BOS 실제 매도 체결 확인] [{mode}] {ticker}\n"
+                f"✅ [추세 반전 실제 매도 체결 확인] [{mode}] {ticker}\n"
                 f"• 매도 확인 수량: {qty:,}주\n"
-                f"• 사유: {position.get('exit_reason') or '완료 3분봉 Bearish BOS'}"
+                f"• 사유: {position.get('exit_reason') or 'Decision Engine 추세 반전'}"
             )
             return True
         position["qty"] = remaining
@@ -165,7 +159,7 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
         state["positions"][mode] = position
         _fast_stochastic_trade_state_save()
         send_telegram_message(
-            f"🟠 [BOS 부분 매도 확인] [{mode}] {ticker}\n"
+            f"🟠 [추세 반전 부분 매도 확인] [{mode}] {ticker}\n"
             f"• 잔여 수량: {remaining:,}주 — 잔여분 청산 재확인"
         )
         return False
@@ -186,7 +180,7 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
     state["pending_orders"][mode] = None
     _fast_stochastic_trade_state_save()
     log_event_keepalive(
-        f"FAST_STOCH_EXIT_RETRY_{mode}_{ticker}",
+        f"DECISION_EXIT_RETRY_{mode}_{ticker}",
         f"⚠️ [BOS 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 — "
         "다음 3분봉 주기에서 재시도",
         interval_sec=20,
@@ -195,4 +189,4 @@ def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
 
 
 def install_position_exit_runtime(namespace):
-    return {"_fast_stochastic_process_live_exit": bind_server_function(_fast_stochastic_process_live_exit, namespace)}
+    return {"_decision_engine_process_exit": bind_server_function(_decision_engine_process_exit, namespace)}
