@@ -158,6 +158,92 @@ def _market_regime_direction_ticker(mode, direction):
     return ""
 
 
+def _market_regime_usa_execution_context(result, now_kst, previous_direction=""):
+    """Describe the live USA transition, holdings, and order gate without claiming a fill."""
+    result = result if isinstance(result, dict) else {}
+    now_kst = _as_kst_datetime(now_kst)
+    session = get_usa_session(now_kst)
+    _, local_clock, session_date = _market_regime_local_clock("USA", now_kst)
+    market_state = _market_regime_market_state("USA", session_date) or {}
+    fast_state = _decision_engine_trade_state_load()
+    fast_state = fast_state if isinstance(fast_state, dict) else {}
+    positions = fast_state.get("positions") if isinstance(fast_state.get("positions"), dict) else {}
+    pending_orders = fast_state.get("pending_orders") if isinstance(fast_state.get("pending_orders"), dict) else {}
+    position = positions.get("USA") if isinstance(positions.get("USA"), dict) else None
+    pending_order = pending_orders.get("USA") if isinstance(pending_orders.get("USA"), dict) else None
+    held_direction = _market_regime_position_direction(position)
+    held_ticker = str((position or {}).get("ticker") or "").upper().strip()
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    target_ticker = _market_regime_direction_ticker("USA", direction)
+    pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
+    candidate_count = int(_safe_float(market_state.get("candidate_count"), 0) or 0)
+    required_confirmations = int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES)
+    last_trade_direction = str(market_state.get("last_trade_direction") or "").upper().strip()
+
+    try:
+        observation_mode = bool(is_observation_mode())
+    except Exception:
+        observation_mode = True
+
+    if status != "READY":
+        action = "DATA_WAIT"
+    elif direction not in ("BULLISH", "BEARISH"):
+        action = "NEUTRAL_HOLD" if held_direction else "NEUTRAL_WAIT"
+    elif held_direction == direction:
+        action = "HOLD_EXISTING"
+    elif held_direction in ("BULLISH", "BEARISH"):
+        if bool((position or {}).get("exit_requested")) or pending_flip == direction:
+            action = "FLIP_SELL_REQUESTED"
+        else:
+            action = f"FLIP_CONFIRM_{min(candidate_count, required_confirmations)}_{required_confirmations}"
+    elif pending_order:
+        action = "ORDER_PENDING_VERIFY"
+    elif pending_flip == direction:
+        action = "FLIP_BUY_AFTER_FLAT"
+    elif last_trade_direction == direction:
+        action = "SAME_DIRECTION_DAILY_REENTRY_BLOCK"
+    elif local_clock < dtime(10, 0):
+        action = "ENTRY_WAIT_UNTIL_10_00_NY"
+    elif observation_mode:
+        action = "SIGNAL_ONLY_AUTO_OFF"
+    else:
+        action = "OPEN_CANDIDATE"
+
+    if session != "REGULAR":
+        order_gate = "정규장 외 — 실제 주문 없음"
+    elif observation_mode:
+        order_gate = "AUTO OFF — 신호만 기록"
+    elif BUY_DISABLED:
+        order_gate = "BUY_DISABLED — 신규 매수 차단"
+    elif TRADING_SHUTDOWN_TODAY:
+        order_gate = "당일 거래 중지 — 신규 매수 차단"
+    elif STOP_LOSS_IN_PROGRESS:
+        order_gate = "손절 처리 중 — 신규 매수 차단"
+    elif pending_order:
+        order_gate = "기존 미체결/확인 중 주문 존재"
+    else:
+        order_gate = "AUTO ON — 리스크·중복주문·잔고 최종 확인 후 허용"
+
+    previous = str(previous_direction or "").upper().strip() or "UNKNOWN"
+    return {
+        "previous_direction": previous,
+        "current_direction": direction,
+        "status": status,
+        "session": session,
+        "held_direction": held_direction or "NONE",
+        "held_ticker": held_ticker or "NONE",
+        "target_ticker": target_ticker or "NONE",
+        "action": action,
+        "candidate_count": candidate_count,
+        "required_confirmations": required_confirmations,
+        "pending_flip_direction": pending_flip,
+        "pending_order": bool(pending_order),
+        "order_gate": order_gate,
+        "auto_mode": "OFF" if observation_mode else "ON",
+        "state_error": bool(fast_state.get("state_load_error")),
+    }
+
 def _market_regime_signal_message(mode, direction, result, action_text):
     local_label = "KST" if mode == "KOR" else "New York"
     score_text = (
@@ -222,8 +308,44 @@ def _market_regime_status_message(mode, result, now_kst=None):
         f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {direction_label}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
     ]
+    execution = result.get("execution_context") if isinstance(result.get("execution_context"), dict) else {}
+    if mode == "USA" and execution:
+        previous = str(execution.get("previous_direction") or "UNKNOWN")
+        current = str(execution.get("current_direction") or direction)
+        held = str(execution.get("held_ticker") or "NONE")
+        target = str(execution.get("target_ticker") or "NONE")
+        action = str(execution.get("action") or "WAIT")
+        confirmations = int(_safe_float(execution.get("candidate_count"), 0) or 0)
+        required = int(_safe_float(execution.get("required_confirmations"), 2) or 2)
+        transition = f"{previous} → {current}"
+        if action.startswith("FLIP_CONFIRM"):
+            transition += f" ({confirmations}/{required}회 확인)"
+        lines.append(
+            f"• 매매 전환/보유: {transition} | 현재 보유: {held} | 목표 ETF: {target} | 실행 판단: {action}"
+        )
+        lines.append(
+            f"• 신규 주문 게이트: AUTO {execution.get('auto_mode', 'OFF')} | {execution.get('order_gate') or '상태 확인 필요'}"
+        )
+        if execution.get("pending_order"):
+            lines.append("• 주문 확인: 기존 미체결/체결 확인 대기 주문이 있어 추가 주문을 보류합니다.")
 
     if mode == "USA":
+        quality = details.get("data_quality") if isinstance(details.get("data_quality"), dict) else {}
+        if quality:
+            quality_status = str(quality.get("status") or "UNKNOWN")
+            component_count = int(_safe_float(quality.get("component_available_count"), 0) or 0)
+            expected_components = int(_safe_float(quality.get("component_expected_count"), 0) or 0)
+            component_coverage = _safe_float(quality.get("component_coverage_pct"), 0.0)
+            macro_count = int(_safe_float(quality.get("macro_available_count"), 0) or 0)
+            expected_macro = int(_safe_float(quality.get("macro_expected_count"), 0) or 0)
+            macro_points = _safe_float(quality.get("macro_coverage_points"), 0.0)
+            macro_total = _safe_float(quality.get("macro_configured_points"), 0.0)
+            lines.append(
+                f"• 데이터 품질: {quality_status} | 구성종목 {component_count}/{expected_components} "
+                f"({component_coverage:.1f}%; 기준 {int(_safe_float(quality.get('component_min_required_count'), 24) or 24)}개/"
+                f"{_safe_float(quality.get('component_min_coverage_pct'), 90.0):.0f}%)"
+                f" | 거시 {macro_count}/{expected_macro} ({macro_points:.1f}/{macro_total:.1f}점)"
+            )
         source_health = details.get("source_health") if isinstance(details.get("source_health"), dict) else {}
         if source_health:
             lines.append(
@@ -1554,11 +1676,34 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "USA", completed_bar_key, snapshot=snapshot
     )
 
-    # State reporting and Telegram changes operate 24/7; only order routing
+    # Capture the preceding completed-sample direction before the execution
+    # router stores the current result. This is diagnostic only; it does not
+    # change the two-sample reversal rule or the regular-session order gate.
+    _, _, session_date = _market_regime_local_clock("USA", now_kst)
+    prior_market_state = _market_regime_market_state("USA", session_date) or {}
+    previous_direction = str(
+        prior_market_state.get("last_result_direction")
+        or prior_market_state.get("last_direction")
+        or "UNKNOWN"
+    ).upper().strip()
+
+    # Route first so the report can distinguish a hold, flip confirmation,
+    # sell request, pending verification, and an AUTO-off observation signal.
+    if session == "REGULAR":
+        try:
+            _market_regime_apply_direction("USA", result, now_kst=now_kst)
+        except Exception as apply_exc:
+            log_event_keepalive(
+                "USA_MARKET_REGIME_APPLY_ERROR",
+                f"⚠️ [USA DECISION ENGINE] 매매 방향 적용 오류 | {type(apply_exc).__name__}: {apply_exc}",
+                interval_sec=60,
+            )
+    result["execution_context"] = _market_regime_usa_execution_context(
+        result, now_kst, previous_direction=previous_direction
+    )
+    # State reporting and Telegram changes operate 24/7; order routing above
     # remains restricted to the USA regular session.
     _market_regime_publish_status("USA", result, now_kst=now_kst)
-    if session == "REGULAR":
-        _market_regime_apply_direction("USA", result, now_kst=now_kst)
     return result
 
 
