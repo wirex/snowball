@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 12.01.09
+# 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
 # 12.01.08: Warm USA Decision Engine with persisted DAYMARKET→PREMARKET→REGULAR completed 5m history.
 # Version: 12.01.07
