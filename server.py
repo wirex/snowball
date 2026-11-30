@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.27
+# Version: 11.30.28
+# 11.30.28: Preserve 7-day KOR flow/FX samples across calendar resets so 24h off-session scoring has completed data.
 # 11.30.27: Explicitly flag verified auto/manual trade fills for Telegram and throttle detailed Decision Engine sheet status rows.
 # 11.30.26: Publish score-first Decision Engine factor logs and send 24h Telegram alerts on confirmed direction changes.
 # 11.30.25: Run both market Decision Engine scorers 24/7; keep orders regular-session-only and restore boot/session notices to Sheets and Telegram.
@@ -593,7 +594,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.27"
+VERSION = "11.30.28"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -751,6 +752,34 @@ def kor_vwap_reset_for_session(state, session_date):
     if isinstance(old_position, dict) and _safe_float(old_position.get("qty"), 0.0) > 0:
         next_state["position"] = dict(old_position)
         next_state["overnight_position"] = True
+
+    # Session counters/positions reset at the calendar boundary, but the
+    # Decision Engine still needs the last completed KOR flow and FX samples
+    # during nights, weekends and holidays. Preserve a bounded 7-day window.
+    cutoff_ts = time.time() - 7.0 * 86400.0
+    old_flow = current.get("flow_history")
+    if isinstance(old_flow, list):
+        next_state["flow_history"] = [
+            dict(item) for item in old_flow
+            if isinstance(item, dict)
+            and _safe_float(item.get("timestamp"), 0.0) >= cutoff_ts
+        ][-120:]
+    old_fx = current.get("fx_points")
+    if isinstance(old_fx, list):
+        next_state["fx_points"] = [
+            dict(item) for item in old_fx
+            if isinstance(item, dict)
+            and _safe_float(item.get("timestamp"), 0.0) >= cutoff_ts
+        ][-180:]
+    next_state["flow_last_poll_ts"] = _safe_float(
+        current.get("flow_last_poll_ts"), 0.0
+    )
+    next_state["fx_last_poll_ts"] = _safe_float(
+        current.get("fx_last_poll_ts"), 0.0
+    )
+    next_state["flow_status"] = str(
+        current.get("flow_status") or "NOT_COLLECTED"
+    )
     next_state["state_load_error"] = bool(current.get("state_load_error", False))
     return next_state
 
