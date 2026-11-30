@@ -116,7 +116,7 @@ class TradingStatusLogThrottleTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.30.16"')
+        self.assertEqual(version_line, 'VERSION = "11.30.17"')
 
 
 if __name__ == "__main__":
