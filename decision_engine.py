@@ -13,7 +13,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "12.01.09"
+VERSION = "12.01.10"
 
 # Separate profiles: changing one market cannot silently modify the other.
 KOR_PARAMETERS: dict[str, Any] = {
@@ -40,8 +40,8 @@ USA_PARAMETERS: dict[str, Any] = {
     "bearish_threshold": -18.0,
     "soxx_weight": 50.0,
     "constituent_weight": 30.0,
-    "min_component_count": 15,
-    "min_component_coverage": 0.80,
+    "min_component_count": 24,
+    "min_component_coverage": 0.90,
     "constituent_weight_multipliers": {"NVDA": 2.0, "MU": 1.5, "WDC": 1.0, "STX": 1.0},
     "vix_spike_parameters": {
         "daily_warning_pct": 15.0,
@@ -60,7 +60,7 @@ USA_PARAMETERS: dict[str, Any] = {
         "WTI": 2.0,
     },
     "macro_weight_multipliers": {"US10Y": 1.0, "VIX": 2.0, "DXY": 1.0, "WTI": 0.3},
-    "min_macro_weight_coverage": 15.0,
+    "min_macro_weight_coverage": 16.0,
     "max_data_age_sec": 180.0,
     "off_session_intraday_max_age_sec": 900.0,
     "off_session_daily_max_age_sec": 604800.0,
