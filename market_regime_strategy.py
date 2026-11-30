@@ -130,6 +130,19 @@ def _extract_chart_snapshot(payload, now_ts=None):
     change_15m = _pct_change(latest, bars[-16][1]) if len(bars) >= 16 else None
     day_change = _pct_change(latest, previous_close)
 
+    prior_volumes = [
+        volume for _, _, volume in bars[-21:-1]
+        if volume is not None and volume > 0
+    ]
+    average_volume_20 = (
+        sum(prior_volumes) / len(prior_volumes)
+        if prior_volumes else 0.0
+    )
+    volume_ratio_20 = (
+        latest_volume / average_volume_20
+        if average_volume_20 > 0 else None
+    )
+
     return {
         "last": latest,
         "previous_close": previous_close,
@@ -137,6 +150,8 @@ def _extract_chart_snapshot(payload, now_ts=None):
         "change_5m_pct": change_5m,
         "change_15m_pct": change_15m,
         "volume": latest_volume,
+        "average_volume_20": average_volume_20,
+        "volume_ratio_20": volume_ratio_20,
         "timestamp": latest_ts,
         "age_sec": max(0.0, now_ts - (latest_ts + 60.0)),
         "completed_bars": len(bars),
@@ -462,14 +477,69 @@ def score_usa_market_regime(snapshot):
     }
 
 
-def score_kor_market_regime(market, current_flow, previous_flow, fx):
-    """Return the same direction/score/status contract as the USA scorer."""
+def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2):
+    """Fetch completed one-minute Samsung Electronics and SK hynix quotes."""
+    symbols = {
+        "SAMSUNG": "005930.KS",
+        "SK_HYNIX": "000660.KS",
+    }
+    result = {"components": {}, "errors": {}, "fetched_at": float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )}
+    with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
+        futures = {
+            pool.submit(fetch_yahoo_intraday_snapshot, symbol, now_ts): key
+            for key, symbol in symbols.items()
+        }
+        for future in as_completed(futures):
+            key = futures[future]
+            try:
+                result["components"][key] = future.result()
+            except Exception as exc:
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return result
+
+
+def _kor_bluechip_score(snapshot):
+    """Bounded company direction score with turnover used as a confirmation factor."""
+    if not isinstance(snapshot, dict):
+        return None
+    if _number(snapshot.get("age_sec"), 1e9) > 180.0:
+        return None
+    daily_pct = _number(snapshot.get("day_change_pct"))
+    intraday_pct = _number(snapshot.get("change_15m_pct"))
+    if intraday_pct is None:
+        intraday_pct = _number(snapshot.get("change_5m_pct"))
+    if daily_pct is None or intraday_pct is None:
+        return None
+    base = (
+        0.55 * _scaled(daily_pct, 1.8)
+        + 0.45 * _scaled(intraday_pct, 0.35)
+    )
+    volume_ratio = _number(snapshot.get("volume_ratio_20"), 1.0)
+    # Higher turnover strengthens an aligned move, but never flips its sign.
+    volume_factor = 1.0 + min(0.20, max(0.0, volume_ratio - 1.0) * 0.10)
+    return _clamp(base * volume_factor)
+
+
+def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips):
+    """Return the shared direction/score/status contract for the KOR market.
+
+    KOSPI200 flow/price/FX context is 50% of the score. Samsung Electronics
+    and SK hynix each contribute 25% and are both mandatory data sources.
+    """
     market = market if isinstance(market, dict) else {}
     current_flow = current_flow if isinstance(current_flow, dict) else {}
     previous_flow = previous_flow if isinstance(previous_flow, dict) else {}
     fx = fx if isinstance(fx, dict) else {}
+    bluechips = bluechips if isinstance(bluechips, dict) else {}
+    components = bluechips.get("components") if isinstance(bluechips.get("components"), dict) else {}
+    samsung = components.get("SAMSUNG")
+    hynix = components.get("SK_HYNIX")
+    samsung_score = _kor_bluechip_score(samsung)
+    hynix_score = _kor_bluechip_score(hynix)
 
-    required_ok = (
+    required_flow_ok = (
         bool(market.get("ready"))
         and bool(current_flow.get("futures_ok"))
         and bool(current_flow.get("spot_ok"))
@@ -477,34 +547,42 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx):
         and _number(previous_flow.get("timestamp"), 0.0) > 0
         and fx.get("status") == "READY"
     )
-    if not required_ok:
+    if not required_flow_ok or samsung_score is None or hynix_score is None:
+        missing = []
+        if not required_flow_ok:
+            missing.append("선물·현물 수급/VWAP/환율")
+        if samsung_score is None:
+            missing.append("삼성전자")
+        if hynix_score is None:
+            missing.append("SK하이닉스")
         return {
-            "direction": "WAIT", "score": 0.0, "status": "DATA_WAIT",
-            "reason": "KOSPI200 선물·현물 수급, VWAP/시초 구간 또는 USD/KRW 데이터 부족",
-            "bull_score": 0, "bear_score": 0, "data_key": "",
+            "direction": "WAIT",
+            "score": 0.0,
+            "status": "DATA_WAIT",
+            "reason": "필수 평가 데이터 부족: " + ", ".join(missing),
+            "bull_score": 0.0,
+            "bear_score": 0.0,
+            "data_key": "",
+            "components": {
+                "SAMSUNG": samsung_score,
+                "SK_HYNIX": hynix_score,
+            },
         }
 
     bull = 0.0
     bear = 0.0
     reasons = []
 
-    def add_signed(value, bull_points=1.0, bear_points=1.0, positive=None):
+    def add_signed(value, bull_points=1.0, bear_points=1.0):
         nonlocal bull, bear
-        if value is None:
+        if value is None or value == 0:
             return
-        if positive is None:
-            positive = value > 0
-        if value == 0:
-            return
-        if positive:
+        if value > 0:
             bull += bull_points
-            reasons.append("상승 우호 수급")
         else:
             bear += bear_points
-            reasons.append("하락 우호 수급")
 
-    # Daily cumulative positioning is the broad context. One-minute changes in
-    # cumulative snapshots identify whether buying/selling pressure is accelerating.
+    # Cumulative positioning and its one-minute change both matter.
     for key, weight in (
         ("futures_foreign_net_qty", 2.0),
         ("futures_institution_net_qty", 1.0),
@@ -517,9 +595,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx):
         if current is not None:
             add_signed(current, weight, weight)
         if current is not None and previous is not None:
-            delta = current - previous
-            if abs(delta) > 0:
-                add_signed(delta, 0.75, 0.75)
+            add_signed(current - previous, 0.75, 0.75)
 
     if fx.get("down_stable"):
         bull += 1.0
@@ -547,34 +623,74 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx):
             bear += 1.0
             reasons.append("시초 범위 하단")
 
-    difference = bull - bear
-    total = bull + bear
-    score = max(-100.0, min(100.0, difference / max(1.0, total) * 100.0))
-    if bull >= 4.0 and difference >= 2.0:
+    flow_context_score = _clamp(
+        (bull - bear) / max(1.0, bull + bear)
+    ) * 100.0
+    samsung_component_score = samsung_score * 100.0
+    hynix_component_score = hynix_score * 100.0
+    # Explicit and equal 25-point contribution for the two Korean chip leaders.
+    score = (
+        flow_context_score * 0.50
+        + samsung_component_score * 0.25
+        + hynix_component_score * 0.25
+    )
+    score = max(-100.0, min(100.0, score))
+
+    if score >= 18.0:
         direction = "BULLISH"
-    elif bear >= 4.0 and difference <= -2.0:
+    elif score <= -18.0:
         direction = "BEARISH"
     else:
         direction = "WAIT"
 
+    samsung_day = _number((samsung or {}).get("day_change_pct"))
+    samsung_15m = _number((samsung or {}).get("change_15m_pct"))
+    hynix_day = _number((hynix or {}).get("day_change_pct"))
+    hynix_15m = _number((hynix or {}).get("change_15m_pct"))
+    samsung_vol = _number((samsung or {}).get("volume_ratio_20"))
+    hynix_vol = _number((hynix or {}).get("volume_ratio_20"))
+    reasons.extend([
+        f"삼성전자 {samsung_day:+.2f}%/15분 {samsung_15m:+.2f}% (점수 {samsung_component_score:+.1f})",
+        f"SK하이닉스 {hynix_day:+.2f}%/15분 {hynix_15m:+.2f}% (점수 {hynix_component_score:+.1f})",
+    ])
+    if samsung_vol is not None:
+        reasons.append(f"삼성전자 거래량/최근20분 {samsung_vol:.2f}배")
+    if hynix_vol is not None:
+        reasons.append(f"SK하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
+
     flow_ts = int(_number(current_flow.get("timestamp"), 0.0) or 0)
     fx_points = fx.get("points") or []
-    fx_ts = int(_number(fx_points[-1].get("timestamp"), 0.0) or 0) if fx_points and isinstance(fx_points[-1], dict) else 0
+    fx_ts = (
+        int(_number(fx_points[-1].get("timestamp"), 0.0) or 0)
+        if fx_points and isinstance(fx_points[-1], dict) else 0
+    )
+    samsung_ts = int(_number((samsung or {}).get("timestamp"), 0.0) or 0)
+    hynix_ts = int(_number((hynix or {}).get("timestamp"), 0.0) or 0)
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
+    data_key = (
+        f"{flow_ts // 60}:{fx_ts // 60}:"
+        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}"
+    )
     return {
         "direction": direction,
         "score": round(score, 2),
         "status": "READY",
-        "reason": " / ".join(reasons) if reasons else "수급 및 가격 우위 불충분",
+        "reason": " / ".join(reasons) if reasons else "수급·반도체 대표주 방향 우위 불충분",
         "bull_score": round(bull, 2),
         "bear_score": round(bear, 2),
-        "data_key": f"{flow_ts // 60}:{fx_ts // 60}:{bar_key}",
+        "data_key": data_key,
+        "component_scores": {
+            "FLOW_FX_PRICE": round(flow_context_score, 2),
+            "SAMSUNG": round(samsung_component_score, 2),
+            "SK_HYNIX": round(hynix_component_score, 2),
+        },
         "details": {
-            "bull_score": round(bull, 2),
-            "bear_score": round(bear, 2),
-            "fx_change_15m_pct": _number(fx.get("change_15m_pct")),
-            "vwap": vwap,
-            "close": close,
+            "flow_context_score": round(flow_context_score, 2),
+            "samsung_day_change_pct": samsung_day,
+            "samsung_15m_change_pct": samsung_15m,
+            "samsung_volume_ratio_20": samsung_vol,
+            "hynix_day_change_pct": hynix_day,
+            "hynix_15m_change_pct": hynix_15m,
+            "hynix_volume_ratio_20": hynix_vol,
         },
     }
-
