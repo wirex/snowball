@@ -64,8 +64,11 @@ YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 YAHOO_CHART_BACKUP_BASE = "https://query2.finance.yahoo.com/v8/finance/chart/"
 FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 STOCKDATA_CHART_BASE = "https://api.stockdataapi.com/v8/finance/chart/"
-CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}
+CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}  # Legacy helper only; live scoring uses IEF/VIXY ETFs.
 CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
+DATABENTO_TIMESERIES_URL = "https://hist.databento.com/v0/timeseries.get_range"
+ALPACA_STOCK_BARS_URL = "https://data.alpaca.markets/v2/stocks"
+TWELVE_DATA_TIMESERIES_URL = "https://api.twelvedata.com/time_series"
 
 
 def _number(value, default=None):
@@ -836,6 +839,269 @@ def _fetch_stockdata_intraday_snapshot(
     return snapshot
 
 
+
+def _market_data_timestamp_epoch(value):
+    """Normalize provider timestamps (ISO-8601 or Unix s/ms/us/ns) to UTC seconds."""
+    numeric = _number(value, None)
+    if numeric is not None:
+        magnitude = abs(numeric)
+        if magnitude >= 1e18:
+            return numeric / 1e9
+        if magnitude >= 1e15:
+            return numeric / 1e6
+        if magnitude >= 1e12:
+            return numeric / 1e3
+        return numeric
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _provider_rows_to_snapshot(
+    rows, symbol, source, now_ts=None, trend_analyzer=None, proxy_key=None
+):
+    """Convert provider OHLCV rows into the shared completed-minute snapshot model."""
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    bars = []
+    for row in list(rows or []):
+        if not isinstance(row, dict):
+            continue
+        lower = {str(key).lower(): value for key, value in row.items()}
+        stamp = _market_data_timestamp_epoch(
+            lower.get("timestamp") or lower.get("t") or lower.get("ts_event")
+            or lower.get("datetime") or lower.get("time")
+        )
+        close = _number(lower.get("close") or lower.get("c"))
+        if stamp is None or close is None or close <= 0 or stamp + 60.0 > now_value:
+            continue
+        high = _number(lower.get("high") or lower.get("h"), close)
+        low = _number(lower.get("low") or lower.get("l"), close)
+        volume = _number(lower.get("volume") or lower.get("v"), 0.0) or 0.0
+        bars.append({
+            "timestamp": float(stamp),
+            "open": _number(lower.get("open") or lower.get("o"), close),
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "volume": max(0.0, volume),
+        })
+    bars.sort(key=lambda item: item["timestamp"])
+    if not bars:
+        raise ValueError(f"{source} {symbol}: 완료된 1분봉 없음")
+
+    latest_ts = bars[-1]["timestamp"]
+    latest_ny = datetime.fromtimestamp(
+        latest_ts, timezone.utc
+    ).astimezone(ZoneInfo("America/New_York"))
+    close_by_date = {}
+    for bar in bars:
+        local = datetime.fromtimestamp(
+            bar["timestamp"], timezone.utc
+        ).astimezone(ZoneInfo("America/New_York"))
+        clock = (local.hour, local.minute)
+        if (9, 30) <= clock < _usa_regular_close_clock(local.date()):
+            close_by_date[local.date()] = bar["close"]
+    if (latest_ny.hour, latest_ny.minute) >= _usa_regular_close_clock(latest_ny.date()):
+        previous_close = close_by_date.get(latest_ny.date())
+        if previous_close is None:
+            previous_dates = [day for day in close_by_date if day < latest_ny.date()]
+            previous_close = close_by_date[max(previous_dates)] if previous_dates else None
+    else:
+        previous_dates = [day for day in close_by_date if day < latest_ny.date()]
+        previous_close = close_by_date[max(previous_dates)] if previous_dates else None
+
+    payload = {
+        "chart": {
+            "result": [{
+                "meta": {"chartPreviousClose": previous_close},
+                "timestamp": [int(item["timestamp"]) for item in bars],
+                "indicators": {
+                    "quote": [{
+                        "open": [item["open"] for item in bars],
+                        "high": [item["high"] for item in bars],
+                        "low": [item["low"] for item in bars],
+                        "close": [item["close"] for item in bars],
+                        "volume": [item["volume"] for item in bars],
+                    }]
+                },
+            }],
+            "error": None,
+        }
+    }
+    snapshot = _extract_chart_snapshot(
+        payload, now_ts=now_value,
+        trend_analyzer=trend_analyzer or analyze_usa_trend,
+    )
+    snapshot["source"] = str(source)
+    snapshot["source_frequency"] = "1m"
+    snapshot["symbol"] = str(symbol).upper()
+    snapshot["source_symbol"] = str(symbol).upper()
+    if proxy_key:
+        snapshot["proxy_symbol"] = str(symbol).upper()
+        snapshot["proxy_for"] = str(proxy_key).upper()
+    return snapshot
+
+
+def _fetch_databento_intraday_snapshot(
+    symbol, api_key, key, now_ts=None, range_period="5d",
+    dataset="EQUS.MINI", timeout=(5, 18), trend_analyzer=None,
+):
+    """Fetch consolidated US-equity ETF minute bars from Databento Historical."""
+    api_key = str(api_key or "").strip()
+    if not api_key:
+        raise ValueError("DATABENTO_API_KEY 미설정")
+    symbol = str(symbol or "").strip().upper()
+    if not symbol:
+        raise ValueError("empty Databento symbol")
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    period_text = str(range_period or "5d").lower().strip()
+    try:
+        days = int(period_text[:-1]) if period_text.endswith("d") else 5
+    except (TypeError, ValueError):
+        days = 5
+    start_dt = datetime.fromtimestamp(now_value, timezone.utc) - timedelta(days=max(5, min(days + 2, 14)))
+    end_dt = datetime.fromtimestamp(now_value, timezone.utc)
+    params = {
+        "dataset": str(dataset or "EQUS.MINI").strip(),
+        "symbols": symbol,
+        "schema": "ohlcv-1m",
+        "start": start_dt.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "end": end_dt.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "stype_in": "raw_symbol",
+        "stype_out": "raw_symbol",
+        "encoding": "csv",
+        "compression": "none",
+        "pretty_px": "true",
+        "pretty_ts": "true",
+        "map_symbols": "true",
+    }
+    response = requests.get(
+        DATABENTO_TIMESERIES_URL,
+        params=params,
+        auth=(api_key, ""),
+        headers={"User-Agent": "Mozilla/5.0 SnowBall Databento/1"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    content = str(response.text or "").strip()
+    if not content:
+        raise ValueError("Databento CSV 응답이 비어 있습니다")
+    rows = list(csv.DictReader(content.splitlines()))
+    if not rows:
+        raise ValueError("Databento OHLCV-1m 레코드가 없습니다")
+    return _provider_rows_to_snapshot(
+        rows, symbol, "Databento", now_ts=now_value,
+        trend_analyzer=trend_analyzer, proxy_key=key,
+    )
+
+
+def _fetch_alpaca_intraday_snapshot(
+    symbol, api_key, api_secret, key, now_ts=None, range_period="5d",
+    feed="iex", timeout=(5, 12), trend_analyzer=None,
+):
+    """Fetch Alpaca stock minute bars; default to IEX unless SIP is explicitly configured."""
+    api_key = str(api_key or "").strip()
+    api_secret = str(api_secret or "").strip()
+    if not api_key or not api_secret:
+        raise ValueError("ALPACA_API_KEY 또는 ALPACA_API_SECRET 미설정")
+    symbol = str(symbol or "").strip().upper()
+    if not symbol:
+        raise ValueError("empty Alpaca symbol")
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    period_text = str(range_period or "5d").lower().strip()
+    try:
+        days = int(period_text[:-1]) if period_text.endswith("d") else 5
+    except (TypeError, ValueError):
+        days = 5
+    start_dt = datetime.fromtimestamp(now_value, timezone.utc) - timedelta(days=max(5, min(days + 2, 14)))
+    end_dt = datetime.fromtimestamp(now_value, timezone.utc) - timedelta(seconds=60)
+    url = f"{ALPACA_STOCK_BARS_URL}/{quote(symbol, safe='')}/bars"
+    params = {
+        "timeframe": "1Min",
+        "start": start_dt.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "end": end_dt.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "limit": 10000,
+        "feed": str(feed or "iex").lower().strip(),
+        "adjustment": "raw",
+        "sort": "asc",
+    }
+    response = requests.get(
+        url, params=params,
+        headers={
+            "APCA-API-KEY-ID": api_key,
+            "APCA-API-SECRET-KEY": api_secret,
+            "User-Agent": "SnowBall/1",
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    payload = response.json() if response is not None else {}
+    rows = payload.get("bars") if isinstance(payload, dict) else None
+    if not isinstance(rows, list) or not rows:
+        message = payload.get("message") if isinstance(payload, dict) else ""
+        raise ValueError(f"Alpaca bars 없음: {message or 'empty bars'}")
+    return _provider_rows_to_snapshot(
+        rows, symbol, f"Alpaca/{str(feed or 'iex').upper()}",
+        now_ts=now_value, trend_analyzer=trend_analyzer, proxy_key=key,
+    )
+
+
+def _fetch_twelvedata_intraday_snapshot(
+    symbol, api_key, key, now_ts=None, timeout=(5, 12),
+    trend_analyzer=None,
+):
+    """Fetch Twelve Data 1-minute bars including pre/post-market where the plan allows it."""
+    api_key = str(api_key or "").strip()
+    if not api_key:
+        raise ValueError("TWELVE_DATA_API_KEY 미설정")
+    symbol = str(symbol or "").strip().upper()
+    if not symbol:
+        raise ValueError("empty Twelve Data symbol")
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    response = requests.get(
+        TWELVE_DATA_TIMESERIES_URL,
+        params={
+            "symbol": symbol,
+            "interval": "1min",
+            "outputsize": 5000,
+            "order": "asc",
+            "timezone": "UTC",
+            "prepost": "true",
+            "format": "JSON",
+            "apikey": api_key,
+        },
+        headers={"User-Agent": "Mozilla/5.0 SnowBall TwelveData/1"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    payload = response.json() if response is not None else {}
+    if not isinstance(payload, dict) or str(payload.get("status") or "").lower() == "error":
+        message = payload.get("message") if isinstance(payload, dict) else "invalid response"
+        code = payload.get("code") if isinstance(payload, dict) else ""
+        raise ValueError(f"Twelve Data {code}: {message or 'invalid response'}")
+    rows = payload.get("values")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Twelve Data time_series 값 없음")
+    return _provider_rows_to_snapshot(
+        rows, symbol, "Twelve Data", now_ts=now_value,
+        trend_analyzer=trend_analyzer, proxy_key=key,
+    )
+
 def _intraday_snapshot_quality_issue(
     snapshot, now_ts=None, max_age_sec=180.0, key=None
 ):
@@ -878,9 +1144,9 @@ def _intraday_snapshot_progress(snapshot):
 
 def _fetch_intraday_snapshot_with_fallbacks(
     symbol, key, now_ts=None, range_period="5d", provider_api_key=None,
-    trend_analyzer=None, max_age_sec=180.0, prior_snapshot=None,
+    trend_analyzer=None, max_age_sec=180.0, prior_snapshot=None, provider_keys=None,
 ):
-    """Try StockData first, then independent Yahoo hosts; retain the best partial source."""
+    """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
     if isinstance(prior_snapshot, dict):
@@ -896,10 +1162,49 @@ def _fetch_intraday_snapshot_with_fallbacks(
             prior["original_source"] = prior_source
             prior["source"] = "KIS OpenAPI (partial)"
         candidates.append(prior)
+    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     attempts = []
+    databento_key = str(provider_keys.get("databento_api_key") or "").strip()
+    # Databento's consolidated equities feed is reserved for the two ETF proxies
+    # so a per-constituent retry loop cannot create unnecessary historical-data usage.
+    if databento_key and str(key).upper() in {"US10Y", "VIX"}:
+        attempts.append((
+            "Databento",
+            lambda: _fetch_databento_intraday_snapshot(
+                symbol, databento_key, key, now_ts=now_ts,
+                range_period=range_period,
+                dataset=provider_keys.get("databento_dataset") or "EQUS.MINI",
+                timeout=(5, 18),
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ))
+    alpaca_key = str(provider_keys.get("alpaca_api_key") or "").strip()
+    alpaca_secret = str(provider_keys.get("alpaca_api_secret") or "").strip()
+    if alpaca_key and alpaca_secret:
+        attempts.append((
+            "Alpaca",
+            lambda: _fetch_alpaca_intraday_snapshot(
+                symbol, alpaca_key, alpaca_secret, key,
+                now_ts=now_ts, range_period=range_period,
+                feed=provider_keys.get("alpaca_data_feed") or "iex",
+                timeout=(5, 12),
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ))
+    twelve_key = str(provider_keys.get("twelve_data_api_key") or "").strip()
+    if twelve_key:
+        attempts.append((
+            "Twelve Data",
+            lambda: _fetch_twelvedata_intraday_snapshot(
+                symbol, twelve_key, key, now_ts=now_ts,
+                timeout=(5, 12),
+                trend_analyzer=trend_analyzer or analyze_usa_trend,
+            ),
+        ))
+    # Backward compatibility only. Live runtime no longer reads StockData keys.
     if str(provider_api_key or "").strip():
         attempts.append((
-            "StockData/API",
+            "StockData/API (legacy)",
             lambda: _fetch_stockdata_intraday_snapshot(
                 symbol, provider_api_key, key, now_ts=now_ts,
                 timeout=(4, 9), range_period=range_period,
@@ -933,6 +1238,12 @@ def _fetch_intraday_snapshot_with_fallbacks(
             snapshot = dict(snapshot)
             snapshot.setdefault("source", source_name)
             snapshot.setdefault("source_frequency", "1m")
+            if str(key).upper() in {"US10Y", "VIX"}:
+                proxy_symbol = "IEF" if str(key).upper() == "US10Y" else "VIXY"
+                snapshot.setdefault("symbol", str(symbol).upper())
+                snapshot.setdefault("source_symbol", str(symbol).upper())
+                snapshot.setdefault("proxy_symbol", proxy_symbol)
+                snapshot.setdefault("proxy_for", str(key).upper())
             issue = _intraday_snapshot_quality_issue(
                 snapshot, now_ts=now_ts, max_age_sec=max_age_sec, key=key
             )
@@ -1099,10 +1410,43 @@ def _vix_daily_reference_metrics(daily_closes):
 
 
 def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
-    """Classify VIX warning/spike from daily speed, intraday speed and term structure."""
+    """Classify spot VIX risk; VIXY proxy data is trend-only, not spot term structure."""
     params = params if isinstance(params, dict) else {}
     vix = vix_snapshot if isinstance(vix_snapshot, dict) else {}
     vix3m = vix3m_snapshot if isinstance(vix3m_snapshot, dict) else {}
+    proxy_symbol = str(
+        vix.get("proxy_symbol") or vix.get("source_symbol") or vix.get("symbol") or ""
+    ).upper()
+    if proxy_symbol == "VIXY":
+        max_age_sec = max(30.0, _number(params.get("max_age_sec"), 180.0))
+        if bool(params.get("off_session")):
+            max_age_sec = max(
+                max_age_sec,
+                _number(params.get("off_session_max_age_sec"), 900.0),
+            )
+        age_sec = _number(vix.get("age_sec"), 1e9)
+        last_value = _number(vix.get("last"))
+        available = bool(last_value is not None and last_value > 0 and age_sec <= max_age_sec + 120.0)
+        return {
+            "available": available,
+            "level": "PROXY_ONLY" if available else "UNAVAILABLE",
+            "warning": False,
+            "confirmed": False,
+            "risk_off": False,
+            "reason": (
+                "VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 "
+                "현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음"
+                if available else "VIXY ETF 자료가 없거나 오래되어 변동성 방향 판단 불가"
+            ),
+            "vix_last": last_value,
+            "vix_age_sec": round(age_sec, 1),
+            "vix3m_last": None,
+            "vix3m_age_sec": None,
+            "term_data_available": False,
+            "term_inverted": False,
+            "vix_vix3m_ratio": None,
+            "proxy_symbol": "VIXY",
+        }
     max_age_sec = max(30.0, _number(params.get("max_age_sec"), 180.0))
     max_term_age_sec = max(
         max_age_sec,
@@ -1341,16 +1685,18 @@ def fetch_soxx_constituents(timeout=(4, 12)):
 
 def fetch_usa_market_snapshot(
     now_ts=None, max_workers=10, range_period="5d", provider_api_key=None,
-    kis_snapshot_fetcher=None,
+    kis_snapshot_fetcher=None, provider_keys=None,
 ):
     """Fetch KIS-first equity data; retry each missing/stale symbol with quality-checked external providers."""
     now_value = float(
         now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
     )
     constituents, holdings_as_of = fetch_soxx_constituents()
+    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     snapshots = {
         "components": {}, "reference": {}, "macro": {}, "errors": {},
         "kis_errors": {}, "weights": constituents, "weights_as_of": holdings_as_of,
+        "proxy_symbols": {"US10Y": "IEF", "VIX": "VIXY"},
     }
     if _SOXX_HOLDINGS_LAST_ERROR:
         snapshots["errors"]["SOXX_HOLDINGS"] = _SOXX_HOLDINGS_LAST_ERROR
@@ -1406,16 +1752,21 @@ def fetch_usa_market_snapshot(
     if not _trend_ready(snapshots["reference"].get("SOXX"), "SOXX"):
         _record_kis_fallback("reference", "SOXX")
         symbols["SOXX"] = "SOXX"
+    # Never treat a KIS spot-index VIX record as the VIXY ETF proxy.
+    prior_vix = snapshots["macro"].get("VIX")
+    if isinstance(prior_vix, dict) and str(
+        prior_vix.get("proxy_symbol") or prior_vix.get("symbol") or ""
+    ).upper() != "VIXY":
+        snapshots["macro"].pop("VIX", None)
     if not _trend_ready(snapshots["macro"].get("VIX"), "VIX"):
         _record_kis_fallback("macro", "VIX")
-        symbols["VIX"] = "^VIX"
+        symbols["VIX"] = "VIXY"
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
     external_symbols = {
-        "US10Y": "^TNX",
+        "US10Y": "IEF",
         "DXY": "DX-Y.NYB",
-        "VIX3M": "^VIX3M",
         "WTI": "CL=F",
         "NQ": "NQ=F",
     }
@@ -1426,38 +1777,25 @@ def fetch_usa_market_snapshot(
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
         for key, symbol in symbols.items():
-            if key in CRITICAL_MACRO_FRED_SERIES:
-                prior_snapshot = (
-                    snapshots["components"].get(key)
-                    if key in constituents
-                    else snapshots["reference"].get(key)
-                    if key in ("SOXX", "SOX")
-                    else snapshots["macro"].get(key)
-                )
-                future = pool.submit(
-                    _fetch_critical_macro_snapshot, key, symbol, now_value, range_period,
-                    provider_api_key, analyze_usa_trend,
-                    prior_snapshot=prior_snapshot,
-                )
-            else:
-                prior_snapshot = (
-                    snapshots["components"].get(key)
-                    if key in constituents
-                    else snapshots["reference"].get(key)
-                    if key in ("SOXX", "SOX")
-                    else snapshots["macro"].get(key)
-                )
-                future = pool.submit(
-                    _fetch_intraday_snapshot_with_fallbacks,
-                    symbol,
-                    key,
-                    now_ts=now_value,
-                    range_period=range_period,
-                    provider_api_key=provider_api_key,
-                    trend_analyzer=analyze_usa_trend,
-                    max_age_sec=180.0,
-                    prior_snapshot=prior_snapshot,
-                )
+            prior_snapshot = (
+                snapshots["components"].get(key)
+                if key in constituents
+                else snapshots["reference"].get(key)
+                if key in ("SOXX", "SOX")
+                else snapshots["macro"].get(key)
+            )
+            future = pool.submit(
+                _fetch_intraday_snapshot_with_fallbacks,
+                symbol,
+                key,
+                now_ts=now_value,
+                range_period=range_period,
+                provider_api_key=provider_api_key,
+                provider_keys=provider_keys,
+                trend_analyzer=analyze_usa_trend,
+                max_age_sec=180.0,
+                prior_snapshot=prior_snapshot,
+            )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
             key, symbol = future_map[future]
@@ -1486,21 +1824,7 @@ def fetch_usa_market_snapshot(
             except Exception as exc:
                 snapshots["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
-    # Daily statistical VIX reference is external; it is not substituted with
-    # a stale quote and does not authorize term-structure confirmation.
-    try:
-        daily_history = fetch_yahoo_daily_closes(
-            "^VIX", now_ts=now_value, range_period="3mo"
-        )
-        snapshots["vix_daily_history"] = daily_history
-        vix_snapshot = snapshots["macro"].get("VIX")
-        if isinstance(vix_snapshot, dict):
-            vix_snapshot["daily_reference"] = _vix_daily_reference_metrics(
-                daily_history.get("closes") or []
-            )
-    except Exception as exc:
-        snapshots["errors"]["VIX_DAILY"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-
+    # Do not mix spot-VIX or FRED daily observations with the VIXY/IEF ETF proxies.
     provider_counts = {}
     for section_name in ("components", "reference", "macro"):
         section_values = snapshots.get(section_name)
@@ -1514,7 +1838,13 @@ def fetch_usa_market_snapshot(
 
     source_health = {
         "provider_counts": provider_counts,
-        "stockdata_api_key_configured": bool(str(provider_api_key or "").strip()),
+        "databento_api_key_configured": bool(str(provider_keys.get("databento_api_key") or "").strip()),
+        "alpaca_api_configured": bool(
+            str(provider_keys.get("alpaca_api_key") or "").strip()
+            and str(provider_keys.get("alpaca_api_secret") or "").strip()
+        ),
+        "alpaca_data_feed": str(provider_keys.get("alpaca_data_feed") or "iex").lower(),
+        "twelve_data_api_key_configured": bool(str(provider_keys.get("twelve_data_api_key") or "").strip()),
         "kis_component_count": sum(
             1 for ticker, item in snapshots["components"].items()
             if str((item or {}).get("source") or "").upper() == "KIS OPENAPI"
@@ -1545,19 +1875,22 @@ def fetch_usa_market_snapshot(
     return snapshots
 
 
-def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3, provider_api_key=None):
+def fetch_kor_us_market_snapshot(
+    now_ts=None, max_workers=3, provider_api_key=None, provider_keys=None
+):
     """Fetch US semiconductor, Nasdaq futures, Treasury-yield and VIX context.
 
     SOX, SOXX, US10Y and VIX use a five-day 1-minute window so the previous
     completed US cash session remains available during Korean daytime/weekends.
     Nasdaq futures use a one-day window and must be fresh at scoring time.
     """
+    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     symbols = {
         "SOX": ("^SOX", "5d"),
         "SOXX": ("SOXX", "5d"),
         "NQ": ("NQ=F", "1d"),
-        "US10Y": ("^TNX", "5d"),
-        "VIX": ("^VIX", "5d"),
+        "US10Y": ("IEF", "5d"),
+        "VIX": ("VIXY", "5d"),
     }
     result = {"errors": {}, "fetched_at": float(
         now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
@@ -1565,23 +1898,17 @@ def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3, provider_api_key=No
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
         for key, (symbol, range_period) in symbols.items():
-            if key in CRITICAL_MACRO_FRED_SERIES:
-                future = pool.submit(
-                    _fetch_critical_macro_snapshot,
-                    key,
-                    symbol,
-                    now_ts,
-                    range_period,
-                    provider_api_key,
-                )
-            else:
-                future = pool.submit(
-                    fetch_yahoo_intraday_snapshot,
-                    symbol,
-                    now_ts,
-                    (4, 9),
-                    range_period,
-                )
+            future = pool.submit(
+                _fetch_intraday_snapshot_with_fallbacks,
+                symbol,
+                key,
+                now_ts=now_ts,
+                range_period=range_period,
+                provider_api_key=provider_api_key,
+                provider_keys=provider_keys,
+                trend_analyzer=analyze_usa_trend,
+                max_age_sec=180.0,
+            )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
             key, symbol = future_map[future]
@@ -1611,7 +1938,16 @@ def _macro_score(key, snapshot):
     if trend is None:
         return None
     normalized = _clamp(trend / 100.0)
-    if key in ("US10Y", "DXY", "VIX"):
+    proxy_symbol = str(
+        snapshot.get("proxy_symbol") or snapshot.get("source_symbol")
+        or snapshot.get("symbol") or ""
+    ).upper()
+    if key == "US10Y":
+        # IEF price rises when intermediate Treasury yields fall; that is
+        # the risk-supportive direction, opposite to the raw 10Y yield series.
+        return normalized if proxy_symbol == "IEF" else -normalized
+    if key in ("DXY", "VIX"):
+        # VIXY price rises when short-term volatility futures rise (risk-off).
         return -normalized
     if key == "WTI":
         return _clamp(-0.55 * normalized)
@@ -1832,6 +2168,8 @@ def score_usa_market_regime(snapshot, params=None):
         macro_scores[key] = round(value, 4)
         macro_rows[key] = {
             "last_value": _number(snap.get("last")),
+            "symbol": str(snap.get("symbol") or snap.get("source_symbol") or ""),
+            "proxy_symbol": str(snap.get("proxy_symbol") or ""),
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
             "age_sec": age_sec,
@@ -1856,6 +2194,8 @@ def score_usa_market_regime(snapshot, params=None):
             macro_scores[key] = round(macro_mean_score, 4)
             macro_rows[key] = {
                 "last_value": _number(snap.get("last")),
+                "symbol": str(snap.get("symbol") or snap.get("source_symbol") or ""),
+                "proxy_symbol": str(snap.get("proxy_symbol") or ""),
                 "day_change_pct": _number(snap.get("day_change_pct")),
                 "change_15m_pct": _number(snap.get("change_15m_pct")),
                 "age_sec": _number(snap.get("age_sec")),
