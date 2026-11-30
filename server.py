@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.45
+# Version: 11.30.46
+# 11.30.46: Preserve the best partial source when fallbacks have fewer completed bars; expose StockData key status.
 # 11.30.45: Retry inadequate or stale USA sources through StockData/API and Yahoo; bypass KIS index-minute history.
 # 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
@@ -599,7 +600,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.45"
+VERSION = "11.30.46"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
