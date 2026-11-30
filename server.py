@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.10
+# Version: 11.30.11
+# 11.30.11: Always run KOR 10:30 flow/futures/FX direction report; decouple it from legacy VWAP enable setting.
 # 11.30.10: Disable the residual USA SOXX ORB execution/exit loop; migrate verified legacy holdings to the daily 3m BOS manager.
 # 11.30.09: Remove residual 1m EMA/5m BOS exit queue; only held-ETF 3m Bearish BOS and forced EOD exits remain.
 # 11.30.08: One entry per market/date; KOR 10:30 KST, USA NY 10:00; held-ETF 3m BOS exit and EOD close.
@@ -581,7 +582,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.10"
+VERSION = "11.30.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -956,7 +957,7 @@ LIVE_CONFIG = {
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
     # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
-    "KOR_SESSION_VWAP_ENABLED": True,
+    "KOR_SESSION_VWAP_ENABLED": False,
     # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
     "DUAL_MARKET_MONITOR_ENABLED": True,
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
@@ -22678,12 +22679,8 @@ def _kor_vwap_log_3m_entry_diagnostic(diagnostic):
 def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
     """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
     global KOR_VWAP_STATE
-    if (
-        not bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True))
-        and bool(allow_new_entries)
-    ):
-        return False
-
+    # The KOR 10:30 flow/futures/FX report remains active independently of the
+    # retired VWAP entry setting. allow_new_entries is not used for auto entry.
     now = _as_kst_datetime(now_kst)
     if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
         return False
@@ -26028,11 +26025,13 @@ def data_thread():
             _usa_soxx_orb_regular_active = False
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
 
-            # 11.26.13: KOR has its own ORB/VWAP strategy. Bypass legacy KOR direction
-            # and order routing while this independent strategy is enabled; USA is untouched.
-            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+            # KOR 10:30 futures/spot-flow/FX assessment is the sole daily direction source.
+            # Legacy VWAP entries are retired; run the data/report path regardless of its old setting.
+            if mode == "KOR":
                 try:
-                    run_kor_session_vwap_strategy_serialized(df_lev, now_kst=_as_kst_datetime())
+                    run_kor_session_vwap_strategy_serialized(
+                        df_lev, now_kst=_as_kst_datetime(), allow_new_entries=False
+                    )
                 except Exception as _kor_vwap_error:
                     log_event_keepalive(
                         "KOR_SESSION_VWAP_ERROR",
