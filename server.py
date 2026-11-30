@@ -629,11 +629,11 @@ from accumulation_engine import AccumulationEngine
 # 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
 # 11.30.03: One shared live-entry authority for KOR and USA.
-BOS_PRIMARY_ENTRY_ENABLED = True
+BOS_PRIMARY_ENTRY_ENABLED = False
 STOCHASTIC_MONITOR_ONLY = True
 # 11.30.08: One fixed-time daily direction decision is the only automatic entry authority.
 FAST_STOCHASTIC_PRIMARY_TRADE_ALERT_ENABLED = True
-DAILY_SINGLE_TRADE_ENABLED = True
+DAILY_SINGLE_TRADE_ENABLED = False
 # 11.30.12: All automatic direction and entry decisions are owned by the
 # independent one-minute market-regime scorer. EMA/Stochastic/BOS do not open
 # or reverse positions; completed 3-minute Bearish BOS remains exit-only.
@@ -22743,11 +22743,22 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
 
     # Collect cumulative investor snapshots independently of AUTO and position state.
     flow = None
-    if dtime(9, 10) <= now.time() <= dtime(14, 40):
+    if dtime(9, 10) <= now.time() <= dtime(15, 14):
         flow = _kor_vwap_collect_flow(force=False)
     else:
         history = state.get("flow_history") or []
         flow = history[-1] if history else None
+
+    # The one-minute regime scorer owns all KOR automatic entries and reversals.
+    if now.weekday() < 5 and dtime(10, 30) <= now.time() < dtime(15, 15):
+        try:
+            _market_regime_kor_tick(now_kst=now, market=market)
+        except Exception as _kor_regime_error:
+            log_event_keepalive(
+                "KOR_MARKET_REGIME_TICK_ERROR",
+                f"⚠️ [KOR MARKET REGIME] 평가 오류: {type(_kor_regime_error).__name__}: {_kor_regime_error}",
+                interval_sec=60,
+            )
 
     # An accepted-but-unverified entry is reconciled before considering another order.
     pending_active = isinstance(state.get("pending_entry"), dict)
@@ -22833,18 +22844,8 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             state["report_1030_sent"] = bool(sent)
             _kor_vwap_state_save(force=True)
 
-    # KOR has only one entry decision: the saved 10:30 flow/futures/FX report.
-    if str(state.get("report_1030_date") or "") == session_date:
-        _kor_1030_direction = str(state.get("report_1030_direction") or "WAIT").upper().strip()
-        _kor_daily_direction = (
-            "BULLISH" if _kor_1030_direction == "KODEX200"
-            else "BEARISH" if _kor_1030_direction == "KODEX_INVERSE"
-            else "NEUTRAL"
-        )
-        _daily_single_trade_consider_entry(
-            "KOR", _kor_daily_direction, now_kst=now,
-            reason=str(state.get("report_1030_message") or "KOR 10:30 수급·환율 판단"),
-        )
+    # The 10:30 report remains a diagnostic snapshot; all entries and reversals
+    # are owned by the independent one-minute KOR market-regime score.
 
     morning_review_position_snapshot = None
     morning_review_live_price = None
@@ -24253,7 +24254,7 @@ def _daily_single_trade_consider_entry(mode, direction, now_kst=None, reason="")
     )
 
 
-def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, now_kst):
+def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, now_kst, regime_entry=False):
     """Submit the only authorized automatic BUY for a market/date."""
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
@@ -24320,7 +24321,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         if ticker not in (USA_LEV, USA_INV):
             return False
         ny_clock = now_kst.astimezone(ZoneInfo("America/New_York")).timetz().replace(tzinfo=None)
-        if not (dtime(10, 0) <= ny_clock < dtime(10, 5)):
+        if not regime_entry and not (dtime(10, 0) <= ny_clock < dtime(10, 5)):
             return False
         legacy = _usa_soxx_orb_load_state()
         if isinstance(legacy.get("active_trade"), dict) or isinstance(legacy.get("pending_order"), dict):
@@ -24409,7 +24410,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     _fast_stochastic_trade_state_save()
     send_telegram_message(
         f"🟢 [{mode} 실제 매수 주문] {ticker}\n"
-        f"• 일일 1회 진입: {'KST 10:30' if mode == 'KOR' else 'NY 10:00'} / {direction}\n"
+        f"• 진입 기준: {'매분 시장 종합점수' if regime_entry else ('KST 10:30' if mode == 'KOR' else 'NY 10:00')} / {direction}\n"
         f"• 목표수량: {qty:,}주 | 배정: {allocation_pct:.1f}%\n"
         f"• 기준가: {price:,.4f}\n"
         f"• 근거: {str(reason or '')[:240]}"
@@ -24552,16 +24553,18 @@ def _market_regime_market_state(mode, session_date):
         market = {
             "session_date": str(session_date),
             "last_eval_key": "",
-            "last_direction": "NEUTRAL",
+            "last_source_key": "",
+            "last_direction": "WAIT",
             "last_trade_direction": "",
             "candidate_direction": "",
             "candidate_count": 0,
             "pending_initial_direction": "",
             "pending_flip_direction": "",
+            "pending_flip_reason": "",
             "last_buy_attempt_ts": 0.0,
             "last_notified_direction": "",
             "last_notified_status": "",
-            "premarket_direction": "",
+            "premarket_direction": "WAIT",
             "premarket_score": None,
         }
         markets[mode] = market
@@ -24650,6 +24653,7 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
         direction,
         reason,
         now_kst,
+        regime_entry=True,
     )
     fast_state = _fast_stochastic_trade_state_load()
     position = (fast_state.get("positions") or {}).get(mode)
@@ -31073,18 +31077,16 @@ def data_thread():
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
 
-            if mode == "USA":
-                _daily_single_trade_consider_entry(
-                    "USA", new_signal, now_kst=_as_kst_datetime(),
-                    reason=str(quant_result.get("REASON") or "USA 정규장 시작 30분 후 QUANT 방향"),
-                )
+            # USA EMA/QUANT direction is diagnostic only; the market-regime
+            # module is the sole automatic direction and entry authority.
 
             # 11.04.14: /auto on은 USA DAY/PREMARKET/REGULAR/AFTER 모든 거래 가능 세션에서 BUY/SELL 허용.
             # 예외는 KST 07:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
             # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
-                new_signal in ("BULLISH", "BEARISH")
+                not MARKET_REGIME_TRADING_ENABLED
+                and new_signal in ("BULLISH", "BEARISH")
                 and (
                     _gainz_new_signal_event
                     or kor_entry_ready_release_signal
