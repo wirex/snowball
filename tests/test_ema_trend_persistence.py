@@ -136,12 +136,19 @@ class EMATrendPersistenceTests(unittest.TestCase):
 
     def test_server_keeps_direction_separate_and_applies_entry_only_gate(self):
         source = SERVER.read_text(encoding="utf-8")
+        order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
+        order_tree = ast.parse(order_source)
         functions = {
             node.name: ast.get_source_segment(source, node)
             for node in tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
+        functions.update({
+            node.name: ast.get_source_segment(order_source, node)
+            for node in order_tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        })
         calculate = functions["_calculate_session_ema_direction"]
         execute = functions["execute_decision"]
         self.assertIn('"TREND_DIRECTION": published_direction', calculate)
