@@ -359,6 +359,26 @@ def _market_regime_status_message(mode, result, now_kst=None):
             "• 필수 거시 데이터 실제 수집 실패: " + ", ".join(str(x) for x in required_missing)
         )
 
+    fetch_errors = diagnostics.get("fetch_errors") if isinstance(diagnostics.get("fetch_errors"), dict) else {}
+    reported_error_keys = {
+        str(item.get("ticker") or "")
+        for item in (component_missing if isinstance(component_missing, list) else [])
+        if isinstance(item, dict)
+    }
+    reported_error_keys.update(
+        str(item.get("key") or "")
+        for item in (macro_missing if isinstance(macro_missing, list) else [])
+        if isinstance(item, dict)
+    )
+    extra_errors = [
+        (str(key), str(value))
+        for key, value in fetch_errors.items()
+        if str(key) not in reported_error_keys
+    ]
+    for key, error_text in extra_errors:
+        label = "공식 SOXX 비중자료" if key == "SOXX_HOLDINGS" else key
+        lines.append(f"• 추가 데이터 수집 오류: {label} — {error_text[:220]}")
+
     if status == "READY":
         age_text = (
             "최근 완료 데이터 기준"
