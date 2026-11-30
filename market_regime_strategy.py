@@ -1117,9 +1117,15 @@ def score_usa_market_regime(snapshot, params=None):
         str(key).upper(): max(0.0, _number(value, 0.0) or 0.0)
         for key, value in macro_weights.items()
     }
+    soxx_weight = max(0.0, min(100.0, _number(params.get("soxx_weight"), USA_SOXX_WEIGHT)))
     constituent_weight = max(
-        0.0, min(100.0, _number(params.get("constituent_weight"), USA_CONSTITUENT_WEIGHT))
+        0.0,
+        min(
+            100.0 - soxx_weight,
+            _number(params.get("constituent_weight"), USA_CONSTITUENT_WEIGHT),
+        ),
     )
+    macro_portfolio_weight = max(0.0, 100.0 - soxx_weight - constituent_weight)
     bullish_threshold = _number(params.get("bullish_threshold"), USA_BULLISH_THRESHOLD)
     bearish_threshold = _number(params.get("bearish_threshold"), USA_BEARISH_THRESHOLD)
     min_macro_weight_coverage = max(
@@ -1366,9 +1372,27 @@ def score_usa_market_regime(snapshot, params=None):
                 "age_sec": _number(snap.get("age_sec")),
             }
 
+    reference = snapshot.get("reference") if isinstance(snapshot.get("reference"), dict) else {}
+    soxx_snapshot = reference.get("SOXX") if isinstance(reference.get("SOXX"), dict) else {}
+    soxx_score = _component_score(soxx_snapshot)
+    soxx_age = _number(soxx_snapshot.get("age_sec"), 1e9)
+    soxx_ready = bool(
+        soxx_snapshot
+        and soxx_score is not None
+        and soxx_age <= max_data_age_sec
+    )
+    soxx_trend = soxx_snapshot.get("trend") if isinstance(soxx_snapshot.get("trend"), dict) else {}
+    vix_spike_params = params.get("vix_spike_parameters")
+    if not isinstance(vix_spike_params, dict):
+        vix_spike_params = {}
+    vix_risk = analyze_vix_risk(
+        macro.get("VIX"), macro.get("VIX3M"), params=vix_spike_params
+    )
+
     composite_score = (
-        component_score * constituent_weight
-        + macro_score * (100.0 - constituent_weight)
+        (soxx_score or 0.0) * soxx_weight
+        + component_score * constituent_weight
+        + macro_score * macro_portfolio_weight
     )
 
     min_component_count = max(
@@ -1384,9 +1408,21 @@ def score_usa_market_regime(snapshot, params=None):
         macro_coverage >= min_macro_weight_coverage
         and required_macro
     )
-    ready = component_ready and macro_ready
+    vix_spike_override = bool(vix_risk.get("risk_off"))
+    ready = (soxx_ready and component_ready and macro_ready) or vix_spike_override
 
-    if not component_ready:
+    if vix_spike_override:
+        direction = "BEARISH"
+        status = "READY"
+        composite_score = min(composite_score, -35.0)
+        reason = "VIX 급등·기간구조 역전 Risk-Off 강제 전환: " + str(vix_risk.get("reason") or "")
+    elif not soxx_ready:
+        direction = "WAIT"
+        status = "DATA_WAIT"
+        reason = (
+            "SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류"
+        )
+    elif not component_ready:
         direction = "WAIT"
         status = "DATA_WAIT"
         reason = (
@@ -1408,12 +1444,12 @@ def score_usa_market_regime(snapshot, params=None):
     elif composite_score >= bullish_threshold:
         direction = "BULLISH"
         status = "READY"
-        direction_text = "SOXX 구성종목 추세와 거시 위험선호가 상승 우위"
+        direction_text = "SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위"
         reason = direction_text
     elif composite_score <= bearish_threshold:
         direction = "BEARISH"
         status = "READY"
-        reason = "SOXX 구성종목 추세와 거시 위험회피가 하락 우위"
+        reason = "SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위"
     else:
         direction = "WAIT"
         status = "READY"
@@ -1440,7 +1476,7 @@ def score_usa_market_regime(snapshot, params=None):
     )
     source_minutes = sorted(
         int(_number((item or {}).get("timestamp"), 0.0) or 0) // 60
-        for item in list(components.values()) + list(macro.values())
+        for item in list(components.values()) + list(macro.values()) + list(reference.values())
         if isinstance(item, dict)
         and _number(item.get("timestamp"), 0.0) is not None
         and _number(item.get("age_sec"), 1e9) <= max_data_age_sec
@@ -1452,7 +1488,23 @@ def score_usa_market_regime(snapshot, params=None):
         "status": status,
         "score": round(composite_score, 2) if ready else None,
         "provisional_score": round(composite_score, 2),
-        "trend_basis": "USA 5m OHLC structure + 15m/1h/2h/4h multi-horizon trend",
+        "trend_basis": "Direct SOXX trend 50% + weighted SOXX constituents 30% + macro 20%",
+        "soxx_score": round(soxx_score * 100.0, 2) if soxx_score is not None else None,
+        "soxx_data": {
+            "last": _number(soxx_snapshot.get("last")),
+            "day_change_pct": _number(soxx_snapshot.get("day_change_pct")),
+            "change_15m_pct": _number(soxx_snapshot.get("change_15m_pct")),
+            "change_60m_pct": _number(soxx_snapshot.get("change_60m_pct")),
+            "trend_score": _number(soxx_snapshot.get("trend_score")),
+            "age_sec": soxx_age,
+            "trend": soxx_trend,
+            "ready": soxx_ready,
+        },
+        "soxx_weight": soxx_weight,
+        "constituent_weight": constituent_weight,
+        "macro_portfolio_weight": macro_portfolio_weight,
+        "vix_risk": vix_risk,
+        "vix_spike_override": vix_spike_override,
         "component_score": round(component_score * 100.0, 2),
         "macro_score": round(macro_score * 100.0, 2),
         "component_coverage_pct": round(component_coverage * 100.0, 1),
