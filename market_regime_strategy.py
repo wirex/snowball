@@ -205,13 +205,37 @@ def _aggregate_usa_five_minute_bars(values):
     return complete[-120:]
 
 
-def analyze_usa_trend(values, daily=False):
+def _normalize_native_usa_five_minute_bars(values):
+    """Normalize KIS-native 5m OHLC candles without pretending they are 1m bars."""
+    by_bucket = {}
+    for item in list(values or [])[-1200:]:
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        high = _number(item.get("high"), close)
+        low = _number(item.get("low"), close)
+        bucket = int(stamp // 300.0)
+        by_bucket[bucket] = {
+            "bucket": bucket,
+            "timestamp": stamp,
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "minute_count": 5,
+        }
+    return [by_bucket[key] for key in sorted(by_bucket)][-120:]
+
+
+def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     """Score USA trend from multi-horizon returns and HH/HL vs LH/LL structure.
 
-    Intraday inputs are completed one-minute OHLC bars aggregated into 5-minute
-    candles. The score intentionally does not use EMA, moving-average alignment,
-    or a single daily percentage change. Daily FRED fallback uses 5/10/20/40-day
-    returns and the same range-progression concept.
+    Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
+    into complete 5-minute candles) or native KIS 5-minute OHLC bars. The score
+    intentionally does not use EMA or a single daily percentage change.
+    Daily FRED fallback uses 5/10/20/40-day returns and range progression.
     """
     if daily:
         closes = [
@@ -232,7 +256,11 @@ def analyze_usa_trend(values, daily=False):
         segment_width = 20
         bar_label = "daily"
     else:
-        candles = _aggregate_usa_five_minute_bars(values)
+        interval = max(1, int(_number(input_interval_minutes, 1)))
+        candles = (
+            _normalize_native_usa_five_minute_bars(values)
+            if interval == 5 else _aggregate_usa_five_minute_bars(values)
+        )
         # Never compare bars across an overnight, no-trade, or missing-data gap.
         # Horizon indices below therefore represent actual contiguous 5-minute bars.
         contiguous = []
@@ -350,6 +378,156 @@ def analyze_usa_trend(values, daily=False):
     }
 
 
+def _usa_regular_close_clock(session_date):
+    """Known U.S. equity early closes; regular close otherwise defaults to 16:00 ET."""
+    day = session_date
+    first_november = datetime(day.year, 11, 1)
+    thanksgiving = first_november + timedelta(
+        days=(3 - first_november.weekday()) % 7 + 21
+    )
+    black_friday = thanksgiving + timedelta(days=1)
+    if day == black_friday:
+        return (13, 0)
+    # NYSE/Nasdaq Christmas Eve early close when Dec. 24 is a business weekday.
+    if day.month == 12 and day.day == 24 and day.weekday() < 4:
+        return (13, 0)
+    return (16, 0)
+
+
+def build_usa_intraday_snapshot_from_bars(
+    bars, now_ts=None, bar_interval_minutes=1, source="KIS",
+):
+    """Build the Decision Engine snapshot contract from normalized KIS OHLC bars.
+
+    Timestamp is the New York-local candle opening instant expressed as Unix time.
+    Only fully elapsed candles are retained. KIS 5-minute bars bypass the 1m
+    aggregation path but still require contiguous 5-minute buckets.
+    """
+    now_ts = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    interval_minutes = max(1, int(_number(bar_interval_minutes, 1)))
+    interval_seconds = interval_minutes * 60.0
+    normalized = []
+    for item in list(bars or []):
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        if stamp + interval_seconds > now_ts:
+            continue
+        high = _number(item.get("high"), close)
+        low = _number(item.get("low"), close)
+        open_price = _number(item.get("open"), close)
+        volume = _number(item.get("volume"), 0.0) or 0.0
+        normalized.append({
+            "timestamp": stamp,
+            "open": open_price if open_price is not None else close,
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "volume": max(0.0, volume),
+        })
+    normalized.sort(key=lambda row: row["timestamp"])
+    by_timestamp = {row["timestamp"]: row for row in normalized}
+    normalized = [by_timestamp[key] for key in sorted(by_timestamp)][-1200:]
+    if not normalized:
+        raise ValueError(f"{source} completed {interval_minutes}m candles unavailable")
+
+    latest_row = normalized[-1]
+    latest_ts = latest_row["timestamp"]
+    latest = latest_row["close"]
+    latest_ny = datetime.fromtimestamp(
+        latest_ts, timezone.utc
+    ).astimezone(ZoneInfo("America/New_York"))
+    latest_date = latest_ny.date()
+    regular_close_by_date = {}
+    regular_today = []
+    for row in normalized:
+        row_ny = datetime.fromtimestamp(
+            row["timestamp"], timezone.utc
+        ).astimezone(ZoneInfo("America/New_York"))
+        row_clock = (row_ny.hour, row_ny.minute)
+        if (9, 30) <= row_clock < _usa_regular_close_clock(row_ny.date()):
+            regular_close_by_date[row_ny.date()] = row
+            if row_ny.date() == latest_date:
+                regular_today.append(row)
+
+    if (latest_ny.hour, latest_ny.minute) >= _usa_regular_close_clock(latest_date):
+        reference_row = regular_close_by_date.get(latest_date)
+        previous_close_source = "same_session_regular_close"
+    else:
+        prior_dates = [day for day in regular_close_by_date if day < latest_date]
+        reference_row = (
+            regular_close_by_date[max(prior_dates)] if prior_dates else None
+        )
+        previous_close_source = "previous_regular_session_close"
+    if reference_row is None:
+        raise ValueError(f"{source} previous regular-session close unavailable")
+    previous_close = reference_row["close"]
+    day_change = _pct_change(latest, previous_close)
+
+    def _elapsed_change(minutes):
+        target = latest_ts - float(minutes) * 60.0
+        prior_rows = [row for row in normalized[:-1] if row["timestamp"] <= target]
+        if not prior_rows:
+            return None
+        prior = prior_rows[-1]
+        max_gap = max(interval_seconds * 1.5, 120.0)
+        if target - prior["timestamp"] > max_gap:
+            return None
+        return _pct_change(latest, prior["close"])
+
+    change_5m = _elapsed_change(5)
+    change_15m = _elapsed_change(15)
+    change_60m = _elapsed_change(60)
+    change_120m = _elapsed_change(120)
+    session_high = max((row["high"] for row in regular_today), default=None)
+    distance_from_session_high = (
+        _pct_change(latest, session_high)
+        if session_high is not None and session_high > 0 else None
+    )
+    prior_volumes = [
+        row["volume"] for row in normalized[-21:-1] if row["volume"] > 0
+    ]
+    average_volume_20 = (
+        sum(prior_volumes) / len(prior_volumes) if prior_volumes else 0.0
+    )
+    latest_volume = latest_row["volume"]
+    volume_ratio_20 = (
+        latest_volume / average_volume_20 if average_volume_20 > 0 else None
+    )
+
+    trend = analyze_usa_trend(
+        normalized,
+        input_interval_minutes=interval_minutes,
+    )
+    return {
+        "last": latest,
+        "previous_close": previous_close,
+        "previous_close_source": previous_close_source,
+        "day_change_pct": day_change,
+        "change_5m_pct": change_5m,
+        "change_15m_pct": change_15m,
+        "change_60m_pct": change_60m,
+        "change_120m_pct": change_120m,
+        "distance_from_session_high_pct": distance_from_session_high,
+        "volume": latest_volume,
+        "average_volume_20": average_volume_20,
+        "volume_ratio_20": volume_ratio_20,
+        "timestamp": latest_ts,
+        "age_sec": max(0.0, now_ts - (latest_ts + interval_seconds)),
+        "completed_bars": len(normalized),
+        "trend": trend,
+        "trend_score": trend.get("trend_score"),
+        "trend_direction": trend.get("trend_direction"),
+        "source": str(source or "KIS"),
+        "source_frequency": f"{interval_minutes}m",
+    }
+
+
 def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     chart = (payload or {}).get("chart") or {}
     results = chart.get("result") or []
@@ -428,14 +606,14 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
             row[0], timezone.utc
         ).astimezone(ZoneInfo("America/New_York"))
         row_clock = (row_ny.hour, row_ny.minute)
-        if (9, 30) <= row_clock < (16, 0):
+        if (9, 30) <= row_clock < _usa_regular_close_clock(row_ny.date()):
             regular_close_by_date[row_ny.date()] = row
             if row_ny.date() == latest_ny_date:
                 regular_session_bars.append(row)
 
     # During premarket/regular hours compare against the prior completed
     # regular-session close. During after-hours compare against today's close.
-    if (latest_ny_datetime.hour, latest_ny_datetime.minute) >= (16, 0):
+    if (latest_ny_datetime.hour, latest_ny_datetime.minute) >= _usa_regular_close_clock(latest_ny_date):
         reference_row = regular_close_by_date.get(latest_ny_date)
         previous_close_source = "same_session_regular_close"
     else:
@@ -881,11 +1059,10 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
     bb_upper = _number(daily_metrics.get("bollinger_upper20"))
     sma_deviation = _pct_change(vix_last, sma10) if sma10 is not None and sma10 > 0 else None
     bb_break = bool(bb_upper is not None and vix_last > bb_upper)
-    ratio = (
-        vix_last / vix3m_last
-        if vix3m_last is not None and vix3m_last > 0 and vix3m_age <= max_term_age_sec
-        else None
+    term_data_available = bool(
+        vix3m_last is not None and vix3m_last > 0 and vix3m_age <= max_term_age_sec
     )
+    ratio = vix_last / vix3m_last if term_data_available else None
     term_inverted = bool(ratio is not None and ratio > ratio_threshold)
 
     daily_warning_hit = bool(daily_change is not None and daily_change >= daily_warning)
@@ -947,12 +1124,19 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
     intraday_confirmed_hit = intraday_spike_hit and term_inverted
     confirmed = daily_confirmed_hit or intraday_confirmed_hit
     warning = bool(warning_reasons)
-    level = "SPIKE_CONFIRMED" if confirmed else "WARNING" if warning else "NORMAL"
+    level = (
+        "SPIKE_CONFIRMED" if confirmed
+        else "WARNING" if warning and term_data_available
+        else "PARTIAL" if not term_data_available
+        else "NORMAL"
+    )
     reason = (
         "VIX 급등 + 기간구조 역전 확인: " + ", ".join(warning_reasons)
         if confirmed else
         "VIX 급등 경계: " + ", ".join(warning_reasons)
-        if warning else
+        if warning and term_data_available else
+        "VIX3M 기간구조 자료가 없거나 노후 — VIX NORMAL 판정 보류"
+        if not term_data_available else
         "VIX 급등 조건 미충족"
     )
     return {
@@ -975,6 +1159,7 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         "bollinger_upper20": bb_upper,
         "bollinger_break": bb_break,
         "vix_vix3m_ratio": round(ratio, 4) if ratio is not None else None,
+        "term_data_available": term_data_available,
         "term_inverted": term_inverted,
         "daily_spike_hit": daily_spike_hit,
         "daily_faded_hit": daily_faded_hit,
@@ -1049,39 +1234,83 @@ def fetch_soxx_constituents(timeout=(4, 12)):
 
 
 def fetch_usa_market_snapshot(
-    now_ts=None, max_workers=10, range_period="5d", provider_api_key=None
+    now_ts=None, max_workers=10, range_period="5d", provider_api_key=None,
+    kis_snapshot_fetcher=None,
 ):
-    """Fetch SOXX equity holdings and macro indicators from the selected intraday window."""
+    """Fetch KIS-first SOXX/constituent/index data; use Yahoo for missing coverage."""
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
     constituents, holdings_as_of = fetch_soxx_constituents()
-    symbols = {
-        **{ticker: ticker for ticker in constituents},
-        "SOXX": "SOXX",
-        "US10Y": "^TNX",
-        "WTI": "CL=F",
-        "DXY": "DX-Y.NYB",
-        "VIX": "^VIX",
-        "VIX3M": "^VIX3M",
-        "NQ": "NQ=F",
-    }
     snapshots = {
         "components": {}, "reference": {}, "macro": {}, "errors": {},
-        "weights": constituents, "weights_as_of": holdings_as_of,
+        "kis_errors": {}, "weights": constituents, "weights_as_of": holdings_as_of,
     }
     if _SOXX_HOLDINGS_LAST_ERROR:
         snapshots["errors"]["SOXX_HOLDINGS"] = _SOXX_HOLDINGS_LAST_ERROR
+
+    if callable(kis_snapshot_fetcher):
+        try:
+            kis_data = kis_snapshot_fetcher(
+                now_ts=now_value, constituents=dict(constituents)
+            )
+            if isinstance(kis_data, dict):
+                for section in ("components", "reference", "macro"):
+                    values = kis_data.get(section)
+                    if isinstance(values, dict):
+                        snapshots[section].update({
+                            str(key).upper(): value
+                            for key, value in values.items()
+                            if isinstance(value, dict)
+                        })
+                if isinstance(kis_data.get("errors"), dict):
+                    snapshots["kis_errors"].update(kis_data["errors"])
+        except Exception as exc:
+            snapshots["kis_errors"]["KIS_COLLECTOR"] = (
+                f"{type(exc).__name__}: {str(exc)[:180]}"
+            )
+
+    def _trend_ready(item):
+        if not isinstance(item, dict):
+            return False
+        trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
+        return bool(
+            trend.get("ready")
+            and _number(item.get("age_sec"), 1e9) <= 900.0
+        )
+
+    # KIS feeds are preferred only when they provide a usable completed-bar trend.
+    # Missing, stale or too-short KIS history falls back to the established Yahoo path.
+    symbols = {
+        ticker: ticker for ticker in constituents
+        if not _trend_ready(snapshots["components"].get(ticker))
+    }
+    if not _trend_ready(snapshots["reference"].get("SOXX")):
+        symbols["SOXX"] = "SOXX"
+    if not _trend_ready(snapshots["macro"].get("VIX")):
+        symbols["VIX"] = "^VIX"
+    if not _trend_ready(snapshots["reference"].get("SOX")):
+        symbols["SOX"] = "^SOX"
+    symbols.update({
+        "US10Y": "^TNX",
+        "WTI": "CL=F",
+        "DXY": "DX-Y.NYB",
+        "VIX3M": "^VIX3M",
+        "NQ": "NQ=F",
+    })
+
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
         for key, symbol in symbols.items():
             if key in CRITICAL_MACRO_FRED_SERIES:
                 future = pool.submit(
-                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period,
-                    provider_api_key,
-                    analyze_usa_trend,
+                    _fetch_critical_macro_snapshot, key, symbol, now_value, range_period,
+                    provider_api_key, analyze_usa_trend,
                 )
             else:
                 future = pool.submit(
                     fetch_yahoo_intraday_snapshot,
-                    symbol, now_ts, (4, 9), range_period, analyze_usa_trend,
+                    symbol, now_value, (4, 9), range_period, analyze_usa_trend,
                 )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
@@ -1092,15 +1321,18 @@ def fetch_usa_market_snapshot(
                     snapshots["components"][key] = snap
                 elif key == "SOXX":
                     snapshots["reference"]["SOXX"] = snap
+                elif key == "SOX":
+                    snapshots["reference"]["SOX"] = snap
                 else:
                     snapshots["macro"][key] = snap
             except Exception as exc:
                 snapshots["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
-    # Daily statistical reference is fetched independently from intraday VIX.
-    # It never replaces the live VIX quote used for an emergency decision.
+
+    # Daily statistical VIX reference is external; it is not substituted with
+    # a stale quote and does not authorize term-structure confirmation.
     try:
         daily_history = fetch_yahoo_daily_closes(
-            "^VIX", now_ts=now_ts, range_period="3mo"
+            "^VIX", now_ts=now_value, range_period="3mo"
         )
         snapshots["vix_daily_history"] = daily_history
         vix_snapshot = snapshots["macro"].get("VIX")
@@ -1110,7 +1342,20 @@ def fetch_usa_market_snapshot(
             )
     except Exception as exc:
         snapshots["errors"]["VIX_DAILY"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-    snapshots["fetched_at"] = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+
+    source_health = {
+        "kis_component_count": sum(
+            1 for item in snapshots["components"].values()
+            if str((item or {}).get("source") or "").upper().startswith("KIS")
+        ),
+        "expected_component_count": len(constituents),
+        "kis_soxx": str((snapshots["reference"].get("SOXX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_sox": str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_error_count": len(snapshots["kis_errors"]),
+    }
+    snapshots["source_health"] = source_health
+    snapshots["fetched_at"] = now_value
     return snapshots
 
 
@@ -1692,6 +1937,8 @@ def score_usa_market_regime(snapshot, params=None):
             "fetch_errors": errors,
         },
         "errors": errors,
+        "source_health": snapshot.get("source_health") if isinstance(snapshot.get("source_health"), dict) else {},
+        "kis_errors": snapshot.get("kis_errors") if isinstance(snapshot.get("kis_errors"), dict) else {},
         "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
         "data_key": str(source_minute),
     }
