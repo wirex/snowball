@@ -11,7 +11,7 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
     def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
-        self.assertIn('VERSION = "11.28.04"', self.server)
+        self.assertIn('VERSION = "11.30.15"', self.server)
         self.assertIn("OBSERVATION_MODE = True", self.server)
         self.assertIn("def execute_decision(", self.server)
         self.assertIn("def execute_order(", self.server)
@@ -35,27 +35,13 @@ class TestUSAStrategyIntegration(unittest.TestCase):
         self.assertIn('legacy.get("watch_states")', self.server)
         self.assertNotIn('legacy.get("active_cycle")', self.server)
 
-    def test_usa_regular_session_uses_soxx_orb_only(self):
-        self.assertIn('USA_SOXX_ORB_ENABLED": True', self.server)
-        self.assertIn('USA_SOXX_ORB_MAX_ALLOC_PCT": 50.0', self.server)
-        self.assertIn('1.0 <= _usa_orb_alloc <= 50.0', self.server)
-        self.assertIn('account_equity_usd', self.server)
-        self.assertIn('phase2_budget_usd', self.server)
-        self.assertIn('trailing_active', self.server)
-        self.assertIn('NY 11:30', self.server)
-        self.assertIn("def _run_usa_soxx_opening_range_strategy(", self.server)
-        self.assertIn('fetch_market_dataframe("SOXX", mode="USA")', self.server)
-        self.assertIn('get_usa_session(_as_kst_datetime()) == "REGULAR"', self.server)
+    def test_retired_usa_orb_route_is_not_loaded(self):
+        self.assertNotIn("USA_SOXX_ORB_ENABLED", self.server)
+        self.assertNotIn("def _run_usa_soxx_opening_range_strategy(", self.server)
+        self.assertNotIn("from usa_soxx_opening_range_strategy import", self.server)
         self.assertIn('USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")', self.server)
+        self.assertIn("def _daily_single_trade_adopt_legacy_position(", self.server)
         self.assertIn("def _usa_soxx_orb_reconcile_pending(state):", self.server)
-        self.assertIn("tp1_target_sold_qty", self.server)
-        self.assertIn("tp1_sold_qty", self.server)
-        self.assertIn('"SUBMISSION_UNKNOWN"', self.server)
-        self.assertIn('"PENDING_CANCEL_UNCERTAIN"', self.server)
-        self.assertIn("Keep exit signals visible while AUTO is OFF", self.server)
-        self.assertIn('datetime.strptime("15:15", "%H:%M").time()', self.server)
-        self.assertIn("USA_SOXX_ORB_ADD_CUTOFF", self.server)
-        self.assertIn("def evaluate(", (ROOT / "usa_soxx_opening_range_strategy.py").read_text(encoding="utf-8"))
 
     def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
         self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
