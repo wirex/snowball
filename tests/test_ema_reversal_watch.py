@@ -116,7 +116,10 @@ class EMAReversalWatchTests(unittest.TestCase):
         self.assertFalse(next_session["triggered_now"])
 
     def test_reversal_watch_telegram_uses_real_newlines(self):
-        source = SERVER.read_text(encoding="utf-8")
+        source = (
+            SERVER.read_text(encoding="utf-8")
+            + (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        )
         tree = ast.parse(source)
 
         message_nodes = []
@@ -143,9 +146,12 @@ class EMAReversalWatchTests(unittest.TestCase):
 
     def test_server_keeps_watch_separate_and_blocks_entries_but_not_exit_only(self):
         source = SERVER.read_text(encoding="utf-8")
+        runtime_source = (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        combined_source = source + runtime_source
         ast.parse(source)
-        self.assertIn('"EMA_REVERSAL_WATCH_ACTIVE": _reversal_watch_active', source)
-        self.assertIn('not _reversal_watch_active', source)
+        ast.parse(runtime_source)
+        self.assertIn('"EMA_REVERSAL_WATCH_ACTIVE": _reversal_watch_active', combined_source)
+        self.assertIn('not _reversal_watch_active', combined_source)
         order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
         execute_tree = ast.parse(order_source)
         execute = next(
@@ -156,12 +162,12 @@ class EMAReversalWatchTests(unittest.TestCase):
         self.assertIn("not exit_only", execute_source)
         self.assertIn("EMA_REVERSAL_WATCH_ACTIVE", execute_source)
         self.assertIn("REVERSAL_WATCH", execute_source)
-        self.assertIn("EMA_REVERSAL_WATCH_TRIGGERED_NOW", source)
+        self.assertIn("EMA_REVERSAL_WATCH_TRIGGERED_NOW", combined_source)
 
 
     def test_cached_quant_results_clear_one_shot_watch_and_risk_exit_pulses(self):
-        source = SERVER.read_text(encoding="utf-8")
-        tree = ast.parse(source)
+        runtime_source = (ROOT / "runtime_loop.py").read_text(encoding="utf-8")
+        tree = ast.parse(runtime_source)
         data_thread = next(
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "data_thread"
