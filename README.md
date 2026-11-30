@@ -375,7 +375,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - Domestic futures/spot flow, VWAP, opening-range and USD/KRW context: **40 points**.
 - Samsung Electronics: **20 points**.
 - SK hynix: **20 points**.
-- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 6, Nasdaq futures (NQ) 6.
+- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 4, Nasdaq futures (NQ) 4, US 10-year yield 2, VIX 2.
 - SOX/SOXX use a five-day one-minute window so the last completed US cash session remains available during Korean daytime. Their snapshots may be up to 72 hours old (covering ordinary weekends and US-market holidays). NQ futures use a one-day one-minute window and a 180-second freshness limit.
 - KOR requires at least one valid US semiconductor source (SOX or SOXX) and at least 6 points of US-context coverage. If neither sector source is available or fresh, the result is DATA_WAIT rather than a domestic-only directional decision.
 - Every new US-context source timestamp is included in the completed-bar key so a changed US input can trigger one new evaluation without rescoring a duplicate source sample.
