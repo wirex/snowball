@@ -1,17 +1,18 @@
 # SnowBall
 
-## One trade per market day — 11.30.11
+## Current production architecture — 11.30.15
 
-SnowBall uses one automatic entry decision per market trading date. Repeated KOR VWAP entries, Fast Stochastic BUY entries, USA SOXX ORB entries, and generic EMA/BOS direction-switch entries are disabled for automatic execution.
+SnowBall uses one shared **Decision Engine** with independent KOR and USA parameter profiles. The engine evaluates fresh completed market data on a one-minute cadence and is the only automatic market-direction authority.
 
-**This section is the active policy. The older notes below are archival design history and do not enable retired order routes.**
-
-- **KOR:** Analyze the regular session from 09:00 KST. At **10:30 KST** (90 minutes after the open), use the completed market context plus KOSPI200 futures/spot flow and USD/KRW assessment to decide once. BULLISH → KODEX 200 (069500); BEARISH → KODEX Inverse (114800); otherwise WAIT.
-- **USA:** Analyze the regular session from NY 09:30. At **10:00 New York time** (30 minutes after the open), use the current completed-bar QUANT direction to decide once. BULLISH → SOXL; BEARISH → SOXS; otherwise WAIT.
-- **Daily lock:** The chosen direction/date is saved before any broker order. Neutral, missed window, failed order, completed BOS exit, or server restart never permits another entry or opposite-ETF switch that day.
-- **Exit:** Monitor the ETF actually held, including inverse ETFs, for its completed 3-minute Bearish BOS. Stochastic is not an entry or exit trigger.
-- **Forced close:** KOR at **15:15 KST**; USA at **15:50 New York time**. Existing /auto, regular-session, balance-verification, pending-order, manual-protection, and risk safeguards remain active.
-- **Execution:** Only the daily strategy can submit automatic BUY orders. Manual Telegram orders remain separately authorized.
+- **KOR profile:** KOSPI200 futures/spot flow and VWAP/price context plus USD/KRW, Samsung Electronics, and SK hynix. Default score weights are 50% flow/context, 25% Samsung, and 25% SK hynix.
+- **USA profile:** weighted SOXX constituents (65%) plus US10Y, WTI, DXY, VIX, and Nasdaq futures context (35%). SOXX constituent weights are refreshed from the issuer holdings file.
+- Both profiles return the same contract: `direction`, `weight`, `score`, `decision`, `status`, and `reason`. `weight` is directional score strength, not a probability or order size.
+- Missing/stale required data or a score inside the neutral band returns `NEUTRAL / WAIT`; it never fabricates a directional vote.
+- A direction reversal requires two distinct one-minute source samples in the opposite direction. The same completed minute is not counted twice.
+- **Entries and reversals:** only the Decision Engine may authorize automatic entry/reversal. `/auto on`, orderability, pending-order, balance verification, session, and risk gates remain mandatory. The server starts in observation mode.
+- **Exits:** the held ETF's completed 3-minute Bearish BOS remains exit-only. KOR forced liquidation remains 15:15 KST; USA forced liquidation remains 15:50 New York time.
+- **Legacy migration:** a verified pre-existing ORB position may be reconciled and migrated into the held-position BOS/EOD manager. The retired SOXX ORB entry/exit strategy itself is no longer loaded or run.
+- **Runtime structure:** `server.py` coordinates the application; the data loop, Telegram command handler, market-regime runtime, position-exit manager, and Decision Engine are separate modules.
 
 ## Automatic order safety gates — 11.26.24
 
@@ -328,7 +329,8 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.30.11 — verified in server.py as VERSION = "11.30.11".
+11.30.15 — verified in server.py as VERSION = "11.30.15".
+
 
 ## Legacy market-tag compatibility — 11.30.01
 
