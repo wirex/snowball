@@ -7,6 +7,7 @@ SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
+EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
 class DecisionEngine24HourAndStartupTests(unittest.TestCase):
