@@ -646,8 +646,12 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips):
 
     samsung_day = _number((samsung or {}).get("day_change_pct"))
     samsung_15m = _number((samsung or {}).get("change_15m_pct"))
+    if samsung_15m is None:
+        samsung_15m = _number((samsung or {}).get("change_5m_pct"))
     hynix_day = _number((hynix or {}).get("day_change_pct"))
     hynix_15m = _number((hynix or {}).get("change_15m_pct"))
+    if hynix_15m is None:
+        hynix_15m = _number((hynix or {}).get("change_5m_pct"))
     samsung_vol = _number((samsung or {}).get("volume_ratio_20"))
     hynix_vol = _number((hynix or {}).get("volume_ratio_20"))
     reasons.extend([
