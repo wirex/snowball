@@ -419,7 +419,7 @@ def score_usa_market_regime(snapshot, params=None):
         score = _macro_score(key, snap)
         if score is None:
             continue
-        if _number((snap or {}).get("age_sec"), 1e9) > 180.0:
+        if _number((snap or {}).get("age_sec"), 1e9) > max_data_age_sec:
             continue
         macro_weighted_total += weight * score
         available_macro_weight += weight
@@ -479,7 +479,7 @@ def score_usa_market_regime(snapshot, params=None):
         for item in list(components.values()) + list(macro.values())
         if isinstance(item, dict)
         and _number(item.get("timestamp"), 0.0) is not None
-        and _number(item.get("age_sec"), 1e9) <= 180.0
+        and _number(item.get("age_sec"), 1e9) <= max_data_age_sec
     )
     source_minute = source_minutes[len(source_minutes) // 2] if source_minutes else 0
     return {
