@@ -1,18 +1,18 @@
 # SnowBall
 
-## Current production architecture — 11.30.46
+## Current production architecture — 12.01.01
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
 - **Engine schedule (KST):** KOR Decision Engine runs from 08:00 to 16:00. USA Decision Engine runs from 16:00 to 08:00 the following day. The windows are exclusive, with no overlap or gap; only the assigned market scorer is active at a time.
-- **USA market data providers:** SOXX and SOXX constituents use KIS native 5-minute OHLC first. If KIS fails, is stale, or lacks the required 49 contiguous completed 5-minute bars, each symbol is retried through StockData/API (when STOCKDATA_API_KEY is configured), Yahoo Finance, then the Yahoo backup host. A provider response is accepted only when its completed 5-minute trend is ready and fresh; a short or stale response triggers the next provider. SOX and VIX index history bypass the KIS index-minute endpoint because it has not supplied enough history for this model, and use the same external provider chain. The actual selected provider counts, StockData API-key availability, and fallback reasons are reported in Decision Engine diagnostics. If every provider is insufficient, the source with the greatest number of completed 5-minute bars is retained for diagnosis, but it remains excluded from scoring until it meets the full threshold.
+- **USA market data providers:** SOXX and SOXX constituents use KIS native 5-minute OHLC first. If KIS fails, is stale, or lacks the required 49 contiguous completed 5-minute bars, the fallback chain uses Alpaca, Twelve Data, Yahoo Finance, then the Yahoo backup host. The two macro inputs are ETF proxies: **IEF replaces US10Y** and **VIXY replaces spot VIX**. Databento's consolidated US-equity dataset (default `EQUS.MINI`) is tried first for IEF/VIXY only, avoiding repeated historical-data usage across every constituent. Alpaca defaults to its IEX feed; set `ALPACA_DATA_FEED=sip` only when the account has SIP access. Twelve Data requests `prepost=true`, subject to the account plan. A response is accepted only when completed 5-minute trend structure is ready and fresh; otherwise the next provider is tried. If every provider is insufficient, the most complete partial source is retained for diagnostics but is not eligible for scoring.
 - **NQ / WTI:** remain on the existing external-data path. Although KIS exposes an overseas-futures chart API, the live KIS dated-contract identifiers, roll schedule, exchange code, and source timestamp basis have not been verified for this account, so those feeds are not enabled in the Decision Engine.
 - **USA candle integrity:** KIS native 5-minute bars and Yahoo completed one-minute bars are both normalized to contiguous 5-minute OHLC structure. Incomplete buckets and missing-data/overnight gaps are never joined; at least 49 contiguous 5-minute candles are required for the 4-hour structure.
 - **Decision cadence:** KIS equity inputs are native 5-minute bars; their price structure changes only when a new 5-minute candle completes. The one-minute Decision Engine can still re-evaluate when other one-minute context sources update, but it never fabricates one-minute price candles from KIS 5-minute data.
-- **USA off-session freshness:** premarket/after-hours intraday observations older than 15 minutes after their candle completion are excluded; daily FRED observations remain labelled daily context (maximum age 7 days), not live VIX risk triggers.
+- **USA off-session freshness:** premarket/after-hours intraday ETF and equity observations older than 15 minutes after candle completion are excluded. IEF/VIXY must be completed intraday ETF bars; FRED daily yield/VIX observations are not substituted for these ETF proxies.
 - **Constituent breadth:** 70% of the constituent factor measures the weight-adjusted trend strength and 30% measures advancing/declining breadth using only actually observed constituents; missing names are not assumed to be advancing or declining.
 - **Early closes:** U.S. regular-session close detection accounts for Black Friday and weekday Christmas Eve early closes, so post-market bars are not selected as the cash-session close.
-- **VIX term structure:** a fresh VIX quote without a fresh VIX3M quote is marked PARTIAL, never NORMAL; no term-structure Risk-Off confirmation is allowed from stale VIX3M.
+- **Volatility proxy:** VIXY trend is used as a directional volatility-risk factor only. Spot-VIX thresholds, VIX/VIX3M backwardation, and the automatic Risk-Off override are disabled for VIXY because an ETF price is not the spot index or its term structure.
 - **Daily return reference:** intraday day-change is derived from the latest completed regular-session close in the multi-day bars, rather than Yahoo's range-level chartPreviousClose field.
 - **Position protection:** stop-loss monitoring, registered-position protection, and the independent position-exit manager continue separately from the scoring windows. The schedule pauses scoring for the inactive market, not protective position management.
 
@@ -374,7 +374,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 ### USA
 
 - SOXX live constituents: **80 points**. Each constituent is evaluated from completed one-minute data using its daily move and latest 15-minute move (5-minute fallback), then aggregated by current issuer holding weight and market breadth.
-- Macro risk context: **20 points** — US 10-year yield 10, VIX 5, DXY 3, WTI 2.
+- Macro risk context: **20 points** — IEF Treasury ETF trend as the US10Y proxy 10, VIXY short-term volatility-futures ETF trend as the VIX proxy 5, DXY 3, WTI 2.
 - Nasdaq futures (NQ) remains fetched and shown as a reference, but is not added again to the score because the constituent basket already reflects much of the broad technology-market move.
 - Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX. Missing macro inputs remain neutral; the remaining sources do not inherit their points.
 - Dynamic holding tickers are classified using the freshly fetched holdings dictionary, not the fallback hard-coded holdings list.
@@ -384,7 +384,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - Domestic futures/spot flow, VWAP, opening-range and USD/KRW context: **40 points**.
 - Samsung Electronics: **20 points**.
 - SK hynix: **20 points**.
-- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 4, Nasdaq futures (NQ) 4, US 10-year yield 2, VIX 2.
+- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 4, Nasdaq futures (NQ) 4, IEF Treasury ETF proxy 2, VIXY volatility ETF proxy 2.
 - SOX/SOXX/US10Y/VIX use a five-day one-minute window so the last completed US cash session remains available during Korean daytime. Their snapshots may be up to 72 hours old (covering ordinary weekends and US-market holidays). NQ futures use a one-day one-minute window and a 180-second freshness limit.
 - KOR requires at least one valid US semiconductor source (SOX or SOXX) and at least 6 points of US-context coverage. If neither sector source is available or fresh, the result is DATA_WAIT rather than a domestic-only directional decision.
 - Every new US-context source timestamp is included in the completed-bar key so a changed US input can trigger one new evaluation without rescoring a duplicate source sample.
