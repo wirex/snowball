@@ -336,7 +336,15 @@ class MarketRegimeScoringTests(unittest.TestCase):
             return_value=({"NEW_TICKER": 100.0}, "2026-11-30")
         ), patch.object(
             strategy, "fetch_yahoo_intraday_snapshot", return_value=snap
-        ) as yahoo_fetch:
+        ) as yahoo_fetch, patch.object(
+            strategy, "fetch_yahoo_daily_closes",
+            return_value={
+                "closes": [20.0 + index * 0.1 for index in range(25)],
+                "dates": [], "last_close_date": "2026-11-27",
+                "completed_bars": 25, "source": "Yahoo Finance",
+                "source_frequency": "1d",
+            },
+        ) as daily_fetch:
             result = strategy.fetch_usa_market_snapshot(now_ts=1_795_000_100)
         self.assertIn("NEW_TICKER", result["components"])
         self.assertTrue(yahoo_fetch.call_args_list)
@@ -350,6 +358,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
             self.assertEqual(range_value, "5d")
             self.assertIs(analyzer, strategy.analyze_usa_trend)
         self.assertNotIn("NEW_TICKER", result["macro"])
+        daily_fetch.assert_called_once()
+        self.assertTrue(result["macro"]["VIX"]["daily_reference"]["ready"])
+        self.assertIn("VIX3M", result["macro"])
+        self.assertIn("SOXX", result["reference"])
 
     def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
         stock = self.snapshot()
@@ -584,6 +596,45 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
         self.assertIn("SOXX 직접 추세 데이터 부족", result["reason"])
+
+    def test_usa_score_weights_direct_soxx_ahead_of_constituent_basket(self):
+        snap = self.snapshot()
+        soxx = {**snap, "trend_score": 80.0}
+        component = {**snap, "trend_score": 40.0}
+        macro = {
+            "US10Y": {**snap, "trend_score": 20.0},
+            "VIX": {**snap, "trend_score": -20.0},
+            "DXY": {**snap, "trend_score": 10.0},
+            "WTI": {**snap, "trend_score": 0.0},
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": component},
+            "reference": {"SOXX": soxx},
+            "macro": macro,
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "min_component_count": 1,
+            "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["soxx_score"], 80.0)
+        self.assertEqual(result["soxx_weight"], 50.0)
+        self.assertEqual(result["constituent_weight"], 30.0)
+        self.assertEqual(result["macro_portfolio_weight"], 20.0)
+        self.assertAlmostEqual(
+            result["score"],
+            80.0 * 0.50
+            + result["component_score"] * 0.30
+            + result["macro_score"] * 0.20,
+            places=2,
+        )
 
 
 if __name__ == "__main__":
