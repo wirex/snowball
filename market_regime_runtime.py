@@ -552,7 +552,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA MARKET REGIME] 감시 시작 "
         f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
-        "| 10Y/WTI/DXY/VIX/NQ | 새 1분 데이터마다 평가 "
+        "| 10Y/VIX/DXY/WTI (NQ 참고) | 새 1분 데이터마다 평가 "
         "| 최초 NY 10:00 | NY 15:50 이후 신규매수 금지"
     )
     last_minute_key = ""
