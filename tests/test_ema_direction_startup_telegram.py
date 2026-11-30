@@ -7,9 +7,11 @@ import unittest
 class TestStartupDirectionTelegram(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
         cls.source = (
-            Path(__file__).resolve().parents[1] / "server.py"
-        ).read_text(encoding="utf-8")
+            (root / "server.py").read_text(encoding="utf-8")
+            + (root / "runtime_loop.py").read_text(encoding="utf-8")
+        )
 
     def test_startup_direction_notice_is_sent_to_telegram(self):
         start = self.source.index(
