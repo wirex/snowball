@@ -21,7 +21,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
         notice_start = source.index("def notify_market_session_boundaries():")
-        notice_end = source.index("\\ndef is_usa_open_warmup_active", notice_start)
+        notice_end = source.index("def is_usa_open_warmup_active", notice_start)
         notice = source[notice_start:notice_end]
         self.assertIn('for channel in ("TELEGRAM", "SHEET")', notice)
         self.assertIn("send_telegram_message(", notice)
@@ -32,9 +32,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         start = source.index("def log_to_sheet_col(")
         end = source.index("def _get_trading_session_label", start)
         sheet_logger = source[start:end]
-        self.assertNotIn("if not is_confirmed_fill_row:\\n        return False", sheet_logger)
+        self.assertNotIn("if not is_confirmed_fill_row:", sheet_logger)
         self.assertIn("is_operational_state_row", sheet_logger)
-        self.assertIn(r"\\[(?:MODE|BOOT|SYSTEM|SESSION)\\]", sheet_logger)
+        self.assertIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
 
     def test_rebound_function_uses_the_original_server_namespace(self):
         source_globals = {"SHARED_VALUE": "module"}
