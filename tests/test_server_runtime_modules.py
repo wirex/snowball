@@ -6,6 +6,7 @@ from runtime_loop import install_runtime_loop
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
 from position_exit_runtime import install_position_exit_runtime
+from order_execution_runtime import install_order_execution_runtime
 
 
 class ServerRuntimeModuleTests(unittest.TestCase):
@@ -38,6 +39,13 @@ class ServerRuntimeModuleTests(unittest.TestCase):
     def test_position_exit_module_installs_bos_exit_handler(self):
         installed = install_position_exit_runtime({})
         self.assertEqual(set(installed), {"_fast_stochastic_process_live_exit"})
+
+    def test_order_module_installs_broker_execution_functions(self):
+        installed = install_order_execution_runtime({})
+        self.assertEqual(
+            set(installed),
+            {"execute_buy", "execute_decision", "_execute_order_impl", "execute_order"},
+        )
 
 
 if __name__ == "__main__":
