@@ -472,8 +472,8 @@ def score_usa_market_regime(snapshot, params=None):
         }
 
     macro_coverage = available_macro_weight
-    # Require the actual 10-year yield, WTI, and Nasdaq futures inputs. DXY/VIX
-    # improve confidence but a single provider outage need not halt the engine.
+    # Require the 10-year yield and VIX. DXY/WTI are optional risk context;
+    # Nasdaq futures are reported separately and are not scored a second time.
     required_macro = all(key in macro_scores for key in required_macro_keys)
     ready = (
         component_coverage >= min_component_coverage
@@ -517,7 +517,7 @@ def score_usa_market_regime(snapshot, params=None):
             f"자료 부족: SOXX 비중 커버리지 {component_coverage * 100:.1f}% "
             f"(필요 {min_component_coverage * 100:.0f}%), "
             f"거시지표 가중치 {macro_coverage:.1f}/{sum(macro_weights.values()):.1f}, "
-            f"필수 금리·WTI·나스닥 입력={'OK' if required_macro else 'MISSING'}"
+            f"필수 US10Y·VIX 입력={'OK' if required_macro else 'MISSING'}"
         )
     elif composite_score >= bullish_threshold:
         direction = "BULLISH"
