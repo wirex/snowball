@@ -555,7 +555,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
             if item.get("scoring_ready") is True:
                 source_text += "/점수 반영"
             elif item.get("imputed"):
-                source_text += "/참고 평균 보정"
+                source_text += "/실제점수 제외·참고 평균 보정"
             elif bars is not None and required_bars is not None and bars < required_bars:
                 source_text += "/추세 미완성·점수 제외"
             elif item:
