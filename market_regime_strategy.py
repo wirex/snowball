@@ -11,6 +11,8 @@ import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+from usa_market_time import usa_session_from_kst
 from urllib.parse import quote
 
 import requests
@@ -241,6 +243,72 @@ def _normalize_native_usa_five_minute_bars(values):
     return [by_bucket[key] for key in sorted(by_bucket)][-120:]
 
 
+def usa_market_cycle_key(timestamp):
+    """Return the KST trading-cycle key shared by DAY, PREMARKET, and REGULAR.
+
+    Regular-session bars after KST midnight belong to the preceding KST
+    DAYMARKET/PREMARKET cycle. AFTER, GAP, and CLOSED bars are excluded.
+    """
+    stamp = _number(timestamp)
+    if stamp is None:
+        return ""
+    local_kst = datetime.fromtimestamp(
+        stamp, timezone.utc
+    ).astimezone(ZoneInfo("Asia/Seoul"))
+    session = usa_session_from_kst(local_kst)
+    if session not in {"DAY", "PREMARKET", "REGULAR"}:
+        return ""
+    trade_date = local_kst.date()
+    if session == "REGULAR" and local_kst.hour < 10:
+        trade_date -= timedelta(days=1)
+    return trade_date.isoformat()
+
+
+def merge_usa_market_session_bars(
+    existing_bars, incoming_bars, now_ts=None, max_bars=240,
+):
+    """Merge completed 5m bars from one DAY→PREMARKET→REGULAR trading cycle.
+
+    Exchange handoffs are joined by absolute timestamps. Real missing 5m
+    buckets are deliberately preserved as gaps and are not synthesized.
+    """
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    target_key = usa_market_cycle_key(now_value)
+    if not target_key:
+        return []
+    by_bucket = {}
+    for source_rows in (existing_bars or [], incoming_bars or []):
+        for item in list(source_rows or []):
+            if not isinstance(item, dict):
+                continue
+            stamp = _number(item.get("timestamp"))
+            close = _number(item.get("close"))
+            if stamp is None or close is None or close <= 0:
+                continue
+            # Persist completed native 5m candles only.
+            if stamp + 300.0 > now_value:
+                continue
+            if usa_market_cycle_key(stamp) != target_key:
+                continue
+            high = _number(item.get("high"), close)
+            low = _number(item.get("low"), close)
+            open_price = _number(item.get("open"), close)
+            volume = _number(item.get("volume"), 0.0) or 0.0
+            bucket = int(stamp // 300.0)
+            by_bucket[bucket] = {
+                "timestamp": stamp,
+                "open": open_price if open_price is not None else close,
+                "high": max(close, high if high is not None else close),
+                "low": min(close, low if low is not None else close),
+                "close": close,
+                "volume": max(0.0, volume),
+            }
+    limit = max(49, int(_number(max_bars, 240) or 240))
+    return [by_bucket[key] for key in sorted(by_bucket)][-limit:]
+
+
 def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     """Score USA trend from multi-horizon returns and HH/HL vs LH/LL structure.
 
@@ -273,8 +341,9 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
             _normalize_native_usa_five_minute_bars(values)
             if interval == 5 else _aggregate_usa_five_minute_bars(values)
         )
-        # Never compare bars across an overnight, no-trade, or missing-data gap.
-        # Horizon indices below therefore represent actual contiguous 5-minute bars.
+        # DAYMARKET -> PREMARKET -> REGULAR bars from the same trade cycle are
+        # intentionally joined. Real missing buckets and excluded AFTER/GAP
+        # periods still break continuity; no synthetic bars are created.
         contiguous = []
         for candle in candles:
             if contiguous and candle["bucket"] != contiguous[-1]["bucket"] + 1:
@@ -408,6 +477,7 @@ def _usa_regular_close_clock(session_date):
 
 def build_usa_intraday_snapshot_from_bars(
     bars, now_ts=None, bar_interval_minutes=1, source="KIS",
+    trend_history_bars=None,
 ):
     """Build the Decision Engine snapshot contract from normalized KIS OHLC bars.
 
@@ -476,9 +546,10 @@ def build_usa_intraday_snapshot_from_bars(
             regular_close_by_date[max(prior_dates)] if prior_dates else None
         )
         previous_close_source = "previous_regular_session_close"
-    if reference_row is None:
-        raise ValueError(f"{source} previous regular-session close unavailable")
-    previous_close = reference_row["close"]
+    previous_close = reference_row["close"] if reference_row is not None else None
+    previous_close_source = (
+        previous_close_source if reference_row is not None else "unavailable"
+    )
     day_change = _pct_change(latest, previous_close)
 
     def _elapsed_change(minutes):
@@ -512,8 +583,13 @@ def build_usa_intraday_snapshot_from_bars(
         latest_volume / average_volume_20 if average_volume_20 > 0 else None
     )
 
+    trend_inputs = (
+        list(trend_history_bars)
+        if isinstance(trend_history_bars, (list, tuple))
+        else normalized
+    )
     trend = analyze_usa_trend(
-        normalized,
+        trend_inputs,
         input_interval_minutes=interval_minutes,
     )
     return {
@@ -532,6 +608,7 @@ def build_usa_intraday_snapshot_from_bars(
         "timestamp": latest_ts,
         "age_sec": max(0.0, now_ts - (latest_ts + interval_seconds)),
         "completed_bars": len(normalized),
+        "trend_history_bars": trend.get("five_minute_bars"),
         "trend": trend,
         "trend_score": trend.get("trend_score"),
         "trend_direction": trend.get("trend_direction"),
