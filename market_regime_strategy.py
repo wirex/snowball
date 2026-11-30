@@ -781,6 +781,10 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
     vix = vix_snapshot if isinstance(vix_snapshot, dict) else {}
     vix3m = vix3m_snapshot if isinstance(vix3m_snapshot, dict) else {}
     max_age_sec = max(30.0, _number(params.get("max_age_sec"), 180.0))
+    max_term_age_sec = max(
+        max_age_sec,
+        _number(params.get("max_term_age_sec"), 1200.0),
+    )
     daily_warning = _number(
         params.get("daily_warning_pct"), VIX_SPIKE_WARNING_DAILY_PCT
     )
@@ -826,7 +830,7 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
     bb_break = bool(bb_upper is not None and vix_last > bb_upper)
     ratio = (
         vix_last / vix3m_last
-        if vix3m_last is not None and vix3m_last > 0 and vix3m_age <= max_age_sec
+        if vix3m_last is not None and vix3m_last > 0 and vix3m_age <= max_term_age_sec
         else None
     )
     term_inverted = bool(ratio is not None and ratio > ratio_threshold)
