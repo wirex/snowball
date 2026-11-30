@@ -3,6 +3,40 @@ from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
 
+
+def _market_regime_engine_window_active(mode, now_kst=None):
+    """Return whether a market's Decision Engine is allowed to evaluate now.
+
+    KOR owns [08:00, 16:00) KST. USA owns [16:00, 08:00) KST,
+    so the two windows are exclusive and cover the full day without a gap.
+    """
+    mode = str(mode or "").upper().strip()
+    now_kst = _as_kst_datetime(now_kst)
+    local_clock = now_kst.time().replace(tzinfo=None)
+    if mode == "KOR":
+        return dtime(8, 0) <= local_clock < dtime(16, 0)
+    if mode == "USA":
+        return local_clock >= dtime(16, 0) or local_clock < dtime(8, 0)
+    return False
+
+
+def _market_regime_engine_window_wait_result(mode, now_kst=None):
+    """Return a non-evaluated WAIT result without changing any engine state."""
+    mode = str(mode or "").upper().strip()
+    now_kst = _as_kst_datetime(now_kst)
+    window = "08:00~16:00 KST" if mode == "KOR" else "16:00~익일 08:00 KST"
+    return {
+        "market": mode,
+        "direction": "WAIT",
+        "weight": 0.0,
+        "score": None,
+        "decision": "WAIT",
+        "status": "OUTSIDE_ENGINE_WINDOW",
+        "reason": f"{mode} Decision Engine 비가동 시간 ({window}); 현재 {now_kst:%H:%M:%S} KST",
+        "evaluated": False,
+    }
+
+
 def _market_regime_state_default():
     return {
         "version": 1,
@@ -689,6 +723,8 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
     """Submit a regime-selected BUY using the existing daily-strategy KIS bridge."""
     if direction not in ("BULLISH", "BEARISH"):
         return False
+    if not _market_regime_engine_window_active(mode, now_kst):
+        return False
     if is_observation_mode():
         market_state["pending_initial_direction"] = direction
         market_state["last_signal_only_direction"] = direction
@@ -748,6 +784,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
         return False
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_engine_window_active(mode, now_kst):
+        return False
     local_now, local_clock, session_date = _market_regime_local_clock(mode, now_kst)
     minute_key = local_now.strftime("%Y%m%d%H%M")
     result = result if isinstance(result, dict) else {}
@@ -1269,8 +1307,10 @@ def _market_regime_kor_result(now_kst, market):
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score and publish KOR state 24/7; the order router remains session-gated."""
+    """Score and publish KOR only during 08:00-16:00 KST."""
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_engine_window_active("KOR", now_kst):
+        return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
@@ -1319,6 +1359,8 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_engine_window_active("USA", now_kst):
+        return _market_regime_engine_window_wait_result("USA", now_kst)
     session = get_usa_session(now_kst)
     # Always keep the previous regular-session bars available during premarket
     # and early trading; 1d contains too few bars for many USA constituents.
@@ -1361,18 +1403,31 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
 
 
 def usa_market_regime_thread():
-    """Evaluate USA continuously, including latest completed regular-session data."""
+    """Run the USA Decision Engine only from 16:00 through 08:00 KST."""
     log_to_file(
-        "🇺🇸 [USA DECISION ENGINE] 24시간 감시 시작 "
+        "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
+        f"| 실행시간=16:00~익일 08:00 KST "
         f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
-        "| 장외 5거래일 최근 완료 데이터 재평가 "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
+    last_window_active = None
     while True:
         try:
             now_kst = _as_kst_datetime()
+            window_active = _market_regime_engine_window_active("USA", now_kst)
+            if window_active != last_window_active:
+                status = "ACTIVE" if window_active else "SUSPENDED"
+                log_to_file(
+                    f"🇺🇸 [USA DECISION ENGINE] {status} "
+                    f"| 허용시간=16:00~익일 08:00 KST | 현재={now_kst:%H:%M:%S}"
+                )
+                last_window_active = window_active
+            if not window_active:
+                time.sleep(1.0)
+                continue
+
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             minute_key = now_ny.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
@@ -1386,7 +1441,7 @@ def usa_market_regime_thread():
         except Exception as exc:
             log_event_keepalive(
                 "USA_MARKET_REGIME_THREAD_ERROR",
-                f"⚠️ [USA DECISION ENGINE] 24시간 평가 오류 — 다음 주기에 재시도: "
+                f"⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: "
                 f"{type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
@@ -1395,6 +1450,7 @@ def usa_market_regime_thread():
 
 def install_market_regime_runtime(namespace):
     names = (
+        "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
