@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.12
+# Version: 11.30.13
+# 11.30.13: Add Samsung Electronics and SK hynix as mandatory 50% of the KOR market-regime score; evaluate both with completed 1m prices and volume.
 # 11.30.12: Replace fixed daily entries with 1m KOR flow/FX and USA SOXX-constituent/macro regime scoring; confirmed reversals switch positions.
 # 11.30.11: Always run KOR 10:30 flow/futures/FX direction report; decouple it from legacy VWAP enable setting.
 # 11.30.10: Disable the residual USA SOXX ORB execution/exit loop; migrate verified legacy holdings to the daily 3m BOS manager.
@@ -583,7 +584,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.12"
+VERSION = "11.30.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -753,6 +754,7 @@ from kor_session_vwap_strategy import (
 from market_regime_strategy import (
     SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
     SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
+    fetch_kor_bluechip_snapshots,
     fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
     score_kor_market_regime,
     score_usa_market_regime,
@@ -821,6 +823,8 @@ MARKET_REGIME_STATE = None
 MARKET_REGIME_STATE_LOCK = threading.RLock()
 USA_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
 USA_MARKET_REGIME_FETCH_LOCK = threading.Lock()
+KOR_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
+KOR_MARKET_REGIME_FETCH_LOCK = threading.Lock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
 SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
 KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
@@ -24844,13 +24848,32 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
 
 
+def _market_regime_fetch_kor_bluechips(force=False):
+    runtime = KOR_MARKET_REGIME_RUNTIME
+    now_ts = time.time()
+    cached = runtime.get("snapshot")
+    cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
+    if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+        return cached
+    with KOR_MARKET_REGIME_FETCH_LOCK:
+        cached = runtime.get("snapshot")
+        cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
+        if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
+            return cached
+        snapshot = fetch_kor_bluechip_snapshots(now_ts=now_ts, max_workers=2)
+        runtime["snapshot"] = snapshot
+        runtime["fetched_at"] = now_ts
+        return snapshot
+
+
 def _market_regime_kor_result(now_kst, market):
-    """Return the shared direction/score/status contract for the KOR scorer."""
+    """Return the common regime contract using KOSPI flows plus both chip leaders."""
     state = _kor_vwap_state_load()
     history = state.get("flow_history") or []
     current_flow = history[-1] if len(history) >= 1 else None
     previous_flow = history[-2] if len(history) >= 2 else None
     fx = _kor_vwap_fetch_usdkrw_state(force=False)
+    bluechips = _market_regime_fetch_kor_bluechips(force=False)
     now_ts = time.time()
     current_ts = _safe_float((current_flow or {}).get("timestamp"), 0.0)
     previous_ts = _safe_float((previous_flow or {}).get("timestamp"), 0.0)
@@ -24868,6 +24891,11 @@ def _market_regime_kor_result(now_kst, market):
         and current_ts - previous_ts <= 180.0
         and now_ts - previous_ts <= 240.0
     )
+    bluechip_components = (
+        bluechips.get("components")
+        if isinstance(bluechips, dict) and isinstance(bluechips.get("components"), dict)
+        else {}
+    )
     if not current_fresh or not previous_ready:
         return {
             "direction": "WAIT",
@@ -24876,7 +24904,9 @@ def _market_regime_kor_result(now_kst, market):
             "reason": "최근 외국인 선물·현물 수급의 연속 표본 부족",
             "data_key": "",
         }
-    return score_kor_market_regime(market, current_flow, previous_flow, fx)
+    return score_kor_market_regime(
+        market, current_flow, previous_flow, fx, bluechips
+    )
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
