@@ -10,6 +10,7 @@ from usa_market_time import usa_session_from_kst
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER_SOURCE = (ROOT / "server.py").read_text(encoding="utf-8")
+ORDER_SOURCE = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 KST = ZoneInfo("Asia/Seoul")
 NEW_YORK = ZoneInfo("America/New_York")
 
@@ -87,9 +88,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(self.gate("USA", "BUY", self.ny(2026, 11, 25, 4, 30)))
 
     def test_final_order_gate_does_not_allow_market_close_bypass(self):
-        start = SERVER_SOURCE.index("def _execute_order_impl(")
-        end = SERVER_SOURCE.index("def execute_order(", start)
-        implementation = SERVER_SOURCE[start:end]
+        start = ORDER_SOURCE.index("def _execute_order_impl(")
+        end = ORDER_SOURCE.index("def execute_order(", start)
+        implementation = ORDER_SOURCE[start:end]
         gate_start = implementation.index("# 10.21.14: 자동주문은 세션별")
         gate_end = implementation.index("# 관망 모드 최우선 차단", gate_start)
         gate_source = implementation[gate_start:gate_end]
