@@ -4,7 +4,7 @@
 
 - USA score now allocates 80 points to dynamically weighted SOXX constituent performance and 20 points to macro risk context: US10Y 10, VIX 5, DXY 3, WTI 2.
 - Nasdaq futures remain visible as a reference input but no longer receive a separate USA composite weight, reducing double-counting with technology/semiconductor constituents.
-- USA macro readiness now requires US10Y and VIX with at least 15 of 20 macro points available.
+- USA macro readiness now requires US10Y and VIX with at least 15 of 20 macro points available. Missing inputs remain neutral and do not redistribute their allocated points.
 - Fixed the SOXX holdings classifier so dynamically fetched tickers are placed in the constituent collection even when they are not in the fallback holdings dictionary.
 
 ## Korean market US context
