@@ -85,6 +85,64 @@ def _pct_change(current, reference):
     return (current / reference - 1.0) * 100.0
 
 
+
+def _ema_values(values, period):
+    values = list(values or [])
+    if not values:
+        return []
+    alpha = 2.0 / (float(period) + 1.0)
+    output = [float(values[0])]
+    for value in values[1:]:
+        output.append(alpha * float(value) + (1.0 - alpha) * output[-1])
+    return output
+
+
+def analyze_trend(values):
+    """Score completed-bar trend structure, not a raw price rise/fall."""
+    closes = []
+    for value in list(values or [])[-240:]:
+        number = _number(value)
+        if number is not None and number > 0:
+            closes.append(float(number))
+    if len(closes) < 55:
+        return {"ready": False, "trend_score": None, "trend_direction": "WAIT"}
+    ema20 = _ema_values(closes, 20)
+    ema50 = _ema_values(closes, 50)
+    spread = _pct_change(ema20[-1], ema50[-1])
+    fast_slope = _pct_change(ema20[-1], ema20[-6])
+    slow_slope = _pct_change(ema50[-1], ema50[-16])
+    fast_turn = _pct_change(ema20[-1], ema20[-4])
+    price_vs_ema20 = _pct_change(closes[-1], ema20[-1])
+    alignment = 1.0 if spread > 0.04 else -1.0 if spread < -0.04 else 0.0
+    score = (
+        alignment * 30.0
+        + 25.0 * math.tanh(fast_slope / 0.18)
+        + 25.0 * math.tanh(slow_slope / 0.45)
+        + 10.0 * math.tanh((fast_slope - slow_slope) / 0.25)
+        + 10.0 * math.tanh(price_vs_ema20 / 0.45)
+    )
+    # A sharp EMA bend can reverse the trend score before EMA20/EMA50 cross.
+    if alignment > 0 and fast_turn <= -0.28 and fast_slope < -0.12:
+        score = min(score, -24.0)
+    elif alignment < 0 and fast_turn >= 0.28 and fast_slope > 0.12:
+        score = max(score, 24.0)
+    score = max(-100.0, min(100.0, score))
+    direction = "BULLISH" if score >= 22.0 else "BEARISH" if score <= -22.0 else "WAIT"
+    return {
+        "ready": True,
+        "trend_score": round(score, 2),
+        "trend_direction": direction,
+        "ema20": round(ema20[-1], 6),
+        "ema50": round(ema50[-1], 6),
+        "ema20_ema50_spread_pct": round(spread, 4),
+        "ema20_slope_5_pct": round(fast_slope, 4),
+        "ema50_slope_15_pct": round(slow_slope, 4),
+        "fast_turn_pct": round(fast_turn, 4),
+        "price_vs_ema20_pct": round(price_vs_ema20, 4),
+        "bars_used": len(closes),
+    }
+
+
 def _extract_chart_snapshot(payload, now_ts=None):
     chart = (payload or {}).get("chart") or {}
     results = chart.get("result") or []
@@ -161,6 +219,9 @@ def _extract_chart_snapshot(payload, now_ts=None):
         "timestamp": latest_ts,
         "age_sec": max(0.0, now_ts - (latest_ts + 60.0)),
         "completed_bars": len(bars),
+        "trend": analyze_trend([row[1] for row in bars]),
+        "trend_score": analyze_trend([row[1] for row in bars]).get("trend_score"),
+        "trend_direction": analyze_trend([row[1] for row in bars]).get("trend_direction"),
     }
 
 
@@ -305,74 +366,28 @@ def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
 def _component_score(snapshot):
     if not isinstance(snapshot, dict):
         return None
-    day_pct = _number(snapshot.get("day_change_pct"))
-    intraday_pct = _number(snapshot.get("change_15m_pct"))
-    if intraday_pct is None:
-        intraday_pct = _number(snapshot.get("change_5m_pct"))
-    if day_pct is None or intraday_pct is None:
-        return None
-    # The daily move captures the session bias; the latest 5–15 minute move
-    # captures whether that bias is strengthening or fading.
-    day_score = _scaled(day_pct, 2.0)
-    intraday_score = _scaled(intraday_pct, 0.45)
-    return _clamp(0.60 * day_score + 0.40 * intraday_score)
+    trend = _number(snapshot.get("trend_score"))
+    if trend is None:
+        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    return _clamp(trend / 100.0) if trend is not None else None
 
 
 def _macro_score(key, snapshot):
+    """Use the completed-bar EMA trend of the macro instrument."""
     if not isinstance(snapshot, dict):
         return None
-    day_pct = _number(snapshot.get("day_change_pct"))
-    intraday_pct = _number(snapshot.get("change_15m_pct"))
-    if intraday_pct is None:
-        intraday_pct = _number(snapshot.get("change_5m_pct"))
-
-    if key == "US10Y":
-        # Yahoo ^TNX is quoted in tenths of a yield percentage point:
-        # one index-point change corresponds to roughly 10 basis points.
-        last = _number(snapshot.get("last"))
-        prior = _number(snapshot.get("previous_close"))
-        if last is None or prior is None:
-            return None
-        day_bps = (last - prior) * 10.0
-        # Higher Treasury yields are a headwind for long-duration growth stocks.
-        return _clamp(-0.65 * _scaled(day_bps, 8.0) - 0.35 * _scaled(
-            _number(intraday_pct, 0.0), 0.12
-        ))
-
-    if day_pct is None:
+    trend = _number(snapshot.get("trend_score"))
+    if trend is None:
+        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    if trend is None:
         return None
-
+    normalized = _clamp(trend / 100.0)
+    if key in ("US10Y", "DXY", "VIX"):
+        return -normalized
     if key == "WTI":
-        # Moderate easing in oil can relieve inflation pressure; a sharp collapse
-        # is treated as demand-risk rather than automatically bullish.
-        if day_pct >= 2.0:
-            daily_score = -0.85
-        elif day_pct >= 0.8:
-            daily_score = -0.45
-        elif day_pct <= -2.0:
-            daily_score = -0.30
-        elif day_pct <= -0.8:
-            daily_score = 0.35
-        else:
-            daily_score = 0.0
-        short_score = -0.25 * _scaled(_number(intraday_pct, 0.0), 0.75)
-        return _clamp(0.75 * daily_score + short_score)
-
-    if key == "DXY":
-        return _clamp(-0.65 * _scaled(day_pct, 0.45) - 0.35 * _scaled(
-            _number(intraday_pct, 0.0), 0.15
-        ))
-
-    if key == "VIX":
-        return _clamp(-0.55 * _scaled(day_pct, 8.0) - 0.45 * _scaled(
-            _number(intraday_pct, 0.0), 3.0
-        ))
-
+        return _clamp(-0.55 * normalized)
     if key == "NQ":
-        return _clamp(0.55 * _scaled(day_pct, 1.25) + 0.45 * _scaled(
-            _number(intraday_pct, 0.0), 0.40
-        ))
-
+        return normalized
     return None
 
 
@@ -558,6 +573,7 @@ def score_usa_market_regime(snapshot, params=None):
         "direction": direction,
         "status": status,
         "score": round(composite_score, 2),
+        "trend_basis": "EMA20/EMA50 alignment + EMA slope + fast-turn reversal",
         "component_score": round(component_score * 100.0, 2),
         "macro_score": round(macro_score * 100.0, 2),
         "component_coverage_pct": round(component_coverage * 100.0, 1),
@@ -599,26 +615,15 @@ def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2):
 
 
 def _kor_bluechip_score(snapshot, max_data_age_sec=180.0):
-    """Bounded company direction score with turnover used as a confirmation factor."""
+    """Use EMA trend structure, not a raw daily or intraday percentage change."""
     if not isinstance(snapshot, dict):
         return None
     if _number(snapshot.get("age_sec"), 1e9) > max_data_age_sec:
         return None
-    daily_pct = _number(snapshot.get("day_change_pct"))
-    intraday_pct = _number(snapshot.get("change_15m_pct"))
-    if intraday_pct is None:
-        intraday_pct = _number(snapshot.get("change_5m_pct"))
-    volume_ratio = _number(snapshot.get("volume_ratio_20"))
-    if daily_pct is None or intraday_pct is None or volume_ratio is None:
-        return None
-    base = (
-        0.55 * _scaled(daily_pct, 1.8)
-        + 0.45 * _scaled(intraday_pct, 0.35)
-    )
-    # Thin turnover dampens the move; heavier turnover confirms it.
-    # This factor never reverses the sign of the price-direction score.
-    volume_factor = max(0.80, min(1.20, 0.80 + 0.20 * volume_ratio))
-    return _clamp(base * volume_factor)
+    trend = _number(snapshot.get("trend_score"))
+    if trend is None:
+        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    return _clamp(trend / 100.0) if trend is not None else None
 
 
 def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, params=None):
@@ -786,31 +791,19 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         if current is not None and previous is not None:
             add_signed(current - previous, 0.75, 0.75)
 
-    if fx.get("down_stable"):
-        bull += 1.0
-        reasons.append("원·달러 하락 및 단기 안정")
-    elif fx.get("up_stable"):
-        bear += 1.0
-        reasons.append("원·달러 상승 및 단기 안정")
-
-    close = _number(market.get("last_close"))
-    vwap = _number(market.get("vwap"))
-    opening_high = _number(market.get("opening_range_high"))
-    opening_low = _number(market.get("opening_range_low"))
-    if close is not None and vwap is not None:
-        if close > vwap:
-            bull += 1.0
-            reasons.append("KODEX200 VWAP 상단")
-        elif close < vwap:
-            bear += 1.0
-            reasons.append("KODEX200 VWAP 하단")
-    if close is not None and opening_high is not None and opening_low is not None:
-        if close > opening_high:
-            bull += 1.0
-            reasons.append("시초 범위 상단")
-        elif close < opening_low:
-            bear += 1.0
-            reasons.append("시초 범위 하단")
+    fx_values = [
+        _number(item.get("close"))
+        for item in (fx.get("points") or [])
+        if isinstance(item, dict) and _number(item.get("close")) is not None
+    ]
+    fx_trend = analyze_trend(fx_values) if len(fx_values) >= 55 else {}
+    fx_trend_score = _number(fx.get("trend_score"))
+    if fx_trend_score is None:
+        fx_trend_score = _number(fx_trend.get("trend_score"))
+    if fx_trend_score is not None and abs(fx_trend_score) >= 15.0:
+        # USD/KRW rising is a headwind for Korean risk assets.
+        add_signed(-fx_trend_score / 100.0, 1.0, 1.0)
+        reasons.append(f"USD/KRW EMA 추세점수 {fx_trend_score:+.1f} (역방향 반영)")
 
     flow_context_score = _clamp(
         (bull - bear) / max(1.0, bull + bear)
@@ -851,8 +844,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     samsung_vol = _number((samsung or {}).get("volume_ratio_20"))
     hynix_vol = _number((hynix or {}).get("volume_ratio_20"))
     reasons.extend([
-        f"삼성전자 {samsung_day:+.2f}%/15분 {samsung_15m:+.2f}% (점수 {samsung_component_score:+.1f})",
-        f"SK하이닉스 {hynix_day:+.2f}%/15분 {hynix_15m:+.2f}% (점수 {hynix_component_score:+.1f})",
+        f"삼성전자 EMA 추세점수 {samsung_component_score:+.1f}",
+        f"SK하이닉스 EMA 추세점수 {hynix_component_score:+.1f}",
     ])
     if samsung_vol is not None:
         reasons.append(f"삼성전자 거래량/최근20분 {samsung_vol:.2f}배")
@@ -862,12 +855,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
         snap = us_market.get(key)
         if key in us_market_scores and isinstance(snap, dict):
-            daily = _number(snap.get("day_change_pct"), 0.0)
-            short = _number(snap.get("change_15m_pct"), 0.0)
-            us_parts.append(
-                f"{key} {daily:+.2f}%/15분 {short:+.2f}% "
-                f"(점수 {us_market_scores[key]:+.1f})"
-            )
+            us_parts.append(f"{key} EMA 추세점수 {us_market_scores[key]:+.1f}")
     if us_parts:
         reasons.insert(0, "미국시장 " + " | ".join(us_parts))
 
