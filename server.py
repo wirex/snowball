@@ -754,6 +754,7 @@ from market_regime_strategy import (
     SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
     SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
     fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
+    score_kor_market_regime,
     score_usa_market_regime,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
