@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from unittest.mock import Mock, patch
 
 import market_regime_strategy as strategy
+from decision_engine import USA_PARAMETERS
 
 
 class MarketRegimeScoringTests(unittest.TestCase):
@@ -1424,6 +1425,57 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertTrue(result["source_health"]["kis_sox"])
         self.assertFalse(result["source_health"]["kis_vix"])
 
+
+    def test_stricter_usa_coverage_gate_and_partial_data_quality(self):
+        weights = {f"STK{index:02d}": 100.0 / 30.0 for index in range(30)}
+        snap = self.snapshot()
+        components = {ticker: dict(snap) for ticker in list(weights)[:27]}
+        stale = {**snap, "age_sec": 600.0, "source": "Yahoo Finance", "source_frequency": "1m"}
+        macro = {
+            "US10Y": {**snap, "source": "KIS OpenAPI", "source_frequency": "5m", "proxy_symbol": "IEF"},
+            "VIX": {**snap, "source": "KIS OpenAPI", "source_frequency": "5m", "proxy_symbol": "VIXY"},
+            "DXY": dict(stale),
+            "WTI": dict(stale),
+        }
+        params = dict(USA_PARAMETERS)
+        result = strategy.score_usa_market_regime({
+            "weights": weights,
+            "components": components,
+            "reference": {"SOXX": dict(snap)},
+            "macro": macro,
+            "errors": {},
+        }, params=params)
+
+        self.assertEqual(USA_PARAMETERS["min_component_count"], 24)
+        self.assertEqual(USA_PARAMETERS["min_component_coverage"], 0.90)
+        self.assertEqual(USA_PARAMETERS["min_macro_weight_coverage"], 16.0)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["component_coverage_pct"], 90.0)
+        self.assertEqual(result["data_quality"]["status"], "PARTIAL")
+        self.assertTrue(result["data_quality"]["direction_ready"])
+        self.assertEqual(result["data_quality"]["component_available_count"], 27)
+        self.assertEqual(result["data_quality"]["macro_available_count"], 2)
+        self.assertEqual(set(result["data_diagnostics"]["macro"]["imputed_keys"]), {"DXY", "WTI"})
+        self.assertEqual(
+            {item["key"] for item in result["data_diagnostics"]["macro"]["missing_details"]},
+            {"DXY", "WTI"},
+        )
+
+        low_coverage = dict(components)
+        for ticker in list(low_coverage)[23:]:
+            low_coverage.pop(ticker)
+        rejected = strategy.score_usa_market_regime({
+            "weights": weights,
+            "components": low_coverage,
+            "reference": {"SOXX": dict(snap)},
+            "macro": macro,
+            "errors": {},
+        }, params=params)
+        self.assertEqual(rejected["status"], "DATA_WAIT")
+        self.assertIsNone(rejected["score"])
+        self.assertEqual(rejected["data_quality"]["component_available_count"], 23)
+        self.assertFalse(rejected["data_quality"]["direction_ready"])
+        self.assertIn("최소 24개", rejected["reason"])
 
 if __name__ == "__main__":
     unittest.main()
