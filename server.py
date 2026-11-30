@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 12.01.06
+# 12.01.06: Preserve partial IEF/VIXY quote provenance and 5m-bar counts in USA runtime diagnostics.
 # Version: 12.01.05
 # 12.01.05: Preserve partial KIS ETF diagnostics and use KIS-only IEF/VIXY in KOR context.
 # 12.01.04: Fetch IEF/VIXY macro ETF candles directly from KIS; disable external fallback for these two inputs.
