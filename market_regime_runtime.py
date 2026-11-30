@@ -229,6 +229,10 @@ def _market_regime_usa_execution_context(result, now_kst, previous_direction="")
         order_gate = "손절 처리 중 — 신규 매수 차단"
     elif pending_order:
         order_gate = "기존 미체결/확인 중 주문 존재"
+    elif local_clock < dtime(10, 0):
+        order_gate = "뉴욕 10:00 전 — 신규 진입 관찰 구간, 실제 주문 없음"
+    elif local_clock >= dtime(15, 50):
+        order_gate = "뉴욕 15:50 이후 — Decision Engine 신규 진입/전환 주문 차단"
     else:
         order_gate = "AUTO ON — 리스크·중복주문·잔고 최종 확인 후 허용"
 
