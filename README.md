@@ -367,7 +367,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOXX live constituents: **80 points**. Each constituent is evaluated from completed one-minute data using its daily move and latest 15-minute move (5-minute fallback), then aggregated by current issuer holding weight and market breadth.
 - Macro risk context: **20 points** — US 10-year yield 10, VIX 5, DXY 3, WTI 2.
 - Nasdaq futures (NQ) remains fetched and shown as a reference, but is not added again to the score because the constituent basket already reflects much of the broad technology-market move.
-- Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX.
+- Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX. Missing macro inputs remain neutral; the remaining sources do not inherit their points.
 - Dynamic holding tickers are classified using the freshly fetched holdings dictionary, not the fallback hard-coded holdings list.
 
 ### KOR
