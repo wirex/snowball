@@ -1374,14 +1374,17 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 def _market_regime_provider_keys():
-    """Read supported data-provider credentials from SETTING/LIVE_CONFIG or environment."""
-    config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
+    """Read provider credentials from server CONFIG (config.json), then environment."""
+    file_config = CONFIG if isinstance(CONFIG, dict) else {}
+    live_config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
 
     def _credential(name, *aliases):
         for candidate in (name, *aliases):
-            value = config.get(candidate)
+            value = os.environ.get(candidate)
             if value is None or not str(value).strip():
-                value = os.environ.get(candidate)
+                value = file_config.get(candidate)
+            if value is None or not str(value).strip():
+                value = live_config.get(candidate)
             if value is not None and str(value).strip():
                 return str(value).strip()
         return ""
@@ -1553,7 +1556,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_try_buy", "_market_regime_usa_strong_direction", "_market_regime_apply_direction",
         "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context",
         "_market_regime_kor_result",
-        "_market_regime_kor_tick", "_market_regime_fetch_usa_snapshot",
+        "_market_regime_kor_tick", "_market_regime_provider_keys",
+        "_market_regime_fetch_usa_snapshot",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
