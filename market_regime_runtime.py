@@ -277,12 +277,14 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
     if mode == "KOR":
         component_scores = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
-        factor_weights = {
-            "FLOW_FX_PRICE": _safe_float(parameters.get("flow_context_weight"), 40.0),
-            "SAMSUNG": _safe_float(parameters.get("samsung_weight"), 20.0),
-            "SK_HYNIX": _safe_float(parameters.get("hynix_weight"), 20.0),
-            "US_MARKET": _safe_float(parameters.get("us_market_weight"), 20.0),
-        }
+        factor_weights = details.get("effective_factor_weights")
+        if not isinstance(factor_weights, dict):
+            factor_weights = {
+                "FLOW_FX_PRICE": _safe_float(parameters.get("flow_context_weight"), 40.0),
+                "SAMSUNG": _safe_float(parameters.get("samsung_weight"), 20.0),
+                "SK_HYNIX": _safe_float(parameters.get("hynix_weight"), 20.0),
+                "US_MARKET": _safe_float(parameters.get("us_market_weight"), 20.0),
+            }
         factor_names = {
             "FLOW_FX_PRICE": "국내 수급·환율",
             "SAMSUNG": "삼성전자",
@@ -299,19 +301,26 @@ def _market_regime_status_message(mode, result, now_kst=None):
             )
 
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
-        us_weights = parameters.get("us_market_weights") if isinstance(parameters.get("us_market_weights"), dict) else {}
+        us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
+        us_weights = details.get("effective_us_market_weights")
+        if not isinstance(us_weights, dict):
+            us_weights = parameters.get("us_market_weights") if isinstance(parameters.get("us_market_weights"), dict) else {}
         if us_scores:
             us_parts = []
             for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
                 if key in us_scores:
                     value = _safe_float(us_scores.get(key), None)
-                    weight = _safe_float(us_weights.get(key), 0.0)
+                    row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
+                    weight = _safe_float(row.get("weight"), _safe_float(us_weights.get(key), 0.0))
+                    multiplier = _safe_float(row.get("v18_multiplier"), 1.0)
+                    weight_label = f"{weight:.1f}%"
+                    if abs(multiplier - 1.0) > 1e-9:
+                        weight_label += f"/V18×{multiplier:g}"
                     us_parts.append(
-                        f"{key} {value:+.1f}({weight:.0f}%)"
-                        if value is not None else f"{key} N/A({weight:.0f}%)"
+                        f"{key} {value:+.1f}({weight_label})"
+                        if value is not None else f"{key} N/A({weight_label})"
                     )
             lines.append("• 미국 세부 항목: " + " | ".join(us_parts))
-        us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
         us_source_parts = []
         for key in ("US10Y", "VIX"):
             item = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
@@ -357,7 +366,12 @@ def _market_regime_status_message(mode, result, now_kst=None):
             )
         fx_score = _safe_float(flow_fx.get("fx_trend_score"), None)
         if fx_score is not None:
-            lines.append(f"• USD/KRW EMA 추세 점수: {fx_score:+.1f}")
+            weighting = details.get("v18_weighting") if isinstance(details.get("v18_weighting"), dict) else {}
+            fx_multiplier = _safe_float(weighting.get("usdkrw_multiplier"), 1.0)
+            lines.append(
+                f"• USD/KRW EMA 추세 점수: {fx_score:+.1f}"
+                + (f" (V18 역방향 가중 {fx_multiplier:.1f}배)" if fx_multiplier != 1.0 else "")
+            )
     else:
         soxx_score = _safe_float(details.get("soxx_score"), None)
         component_score = _safe_float(details.get("component_score"), None)
@@ -456,25 +470,35 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 lines.append("  - " + str(vix_risk.get("reason"))[:260])
         rows = details.get("component_scores_by_ticker")
         if isinstance(rows, list) and rows:
-            lines.append("• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/점수·편입비중)")
+            lines.append("• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)")
             row_chunks = []
             for row in rows:
                 if not isinstance(row, dict):
                     continue
                 value = _safe_float(row.get("score"), None)
                 weight = _safe_float(row.get("weight_pct"), 0.0)
+                issuer_weight = _safe_float(row.get("issuer_weight_pct"), weight)
+                multiplier = _safe_float(row.get("v18_multiplier"), 1.0)
                 ticker = str(row.get("ticker") or "?")
                 ticker_label = "SNDK(샌디스크)" if ticker == "SNDK" else ticker
                 imputed_mark = "~" if bool(row.get("imputed")) else ""
+                weight_label = f"{weight:.1f}%"
+                if abs(multiplier - 1.0) > 1e-9:
+                    weight_label += f"({issuer_weight:.1f}%×{multiplier:g})"
                 row_chunks.append(
-                    f"{imputed_mark}{ticker_label} {value:+.0f}({weight:.1f}%)"
-                    if value is not None else f"{imputed_mark}{ticker_label} N/A({weight:.1f}%)"
+                    f"{imputed_mark}{ticker_label} {value:+.0f}({weight_label})"
+                    if value is not None else f"{imputed_mark}{ticker_label} N/A({weight_label})"
                 )
             for start in range(0, len(row_chunks), 5):
                 lines.append("  - " + " | ".join(row_chunks[start:start+5]))
         macro_scores = details.get("macro_scores") if isinstance(details.get("macro_scores"), dict) else {}
         macro_rows = details.get("macro") if isinstance(details.get("macro"), dict) else {}
-        macro_weights = parameters.get("macro_weights") if isinstance(parameters.get("macro_weights"), dict) else {}
+        macro_weights = details.get("macro_effective_weights")
+        if not isinstance(macro_weights, dict):
+            macro_weights = parameters.get("macro_weights") if isinstance(parameters.get("macro_weights"), dict) else {}
+        macro_weight_multipliers = details.get("macro_weight_multipliers")
+        if not isinstance(macro_weight_multipliers, dict):
+            macro_weight_multipliers = {}
         if macro_scores:
             lines.append("• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)")
             for key in ("US10Y", "VIX", "DXY", "WTI"):
@@ -482,10 +506,15 @@ def _market_regime_status_message(mode, result, now_kst=None):
                     normalized_value = _safe_float(macro_scores.get(key), None)
                     value = normalized_value * 100.0 if normalized_value is not None else None
                     weight = _safe_float(macro_weights.get(key), 0.0)
-                    marker = "~" if bool((macro_rows.get(key) or {}).get("imputed")) else ""
+                    macro_row = macro_rows.get(key) if isinstance(macro_rows.get(key), dict) else {}
+                    multiplier = _safe_float(macro_weight_multipliers.get(key), 1.0)
+                    weight_label = f"{weight:.1f}%"
+                    if abs(multiplier - 1.0) > 1e-9:
+                        weight_label += f"/V18×{multiplier:g}"
+                    marker = "~" if bool(macro_row.get("imputed")) else ""
                     lines.append(
-                        f"  - {marker}{key}: {value:+.1f}점 ({weight:.0f}%)"
-                        if value is not None else f"  - {marker}{key}: N/A ({weight:.0f}%)"
+                        f"  - {marker}{key}: {value:+.1f}점 ({weight_label})"
+                        if value is not None else f"  - {marker}{key}: N/A ({weight_label})"
                     )
         macro_diagnostics = (
             details.get("data_diagnostics", {}).get("macro", {})
