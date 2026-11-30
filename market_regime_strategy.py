@@ -244,10 +244,10 @@ def _normalize_native_usa_five_minute_bars(values):
 
 
 def usa_market_cycle_key(timestamp):
-    """Return the KST trading-cycle key shared by DAY, PREMARKET, and REGULAR.
+    """Return the KST trade-cycle key shared by DAY, PREMARKET, REGULAR, and AFTER.
 
-    Regular-session bars after KST midnight belong to the preceding KST
-    DAYMARKET/PREMARKET cycle. AFTER, GAP, and CLOSED bars are excluded.
+    Regular/AFTER bars after KST midnight belong to the preceding KST
+    DAYMARKET/PREMARKET cycle. GAP and CLOSED bars are excluded.
     """
     stamp = _number(timestamp)
     if stamp is None:
@@ -342,7 +342,7 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
             if interval == 5 else _aggregate_usa_five_minute_bars(values)
         )
         # DAYMARKET -> PREMARKET -> REGULAR bars from the same trade cycle are
-        # intentionally joined. Real missing buckets and excluded AFTER/GAP
+        # intentionally joined. Real missing buckets and excluded GAP/CLOSED
         # periods still break continuity; no synthetic bars are created.
         contiguous = []
         for candle in candles:
