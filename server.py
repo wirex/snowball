@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 12.01.07
+# 12.01.07: Apply V18 relative factor weights to completed trend scores without changing SnowBall group budgets.
 # Version: 12.01.06
 # 12.01.06: Preserve partial IEF/VIXY quote provenance and 5m-bar counts in USA runtime diagnostics.
 # Version: 12.01.05
