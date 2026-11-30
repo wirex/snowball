@@ -328,11 +328,15 @@ class MarketRegimeScoringTests(unittest.TestCase):
             result = strategy.fetch_usa_market_snapshot(now_ts=1_795_000_100)
         self.assertIn("NEW_TICKER", result["components"])
         self.assertTrue(yahoo_fetch.call_args_list)
-        self.assertTrue(all(call.args[3] == "5d" for call in yahoo_fetch.call_args_list))
-        self.assertTrue(all(
-            call.args[4] is strategy.analyze_usa_trend
-            for call in yahoo_fetch.call_args_list
-        ))
+        for call in yahoo_fetch.call_args_list:
+            range_value = call.kwargs.get(
+                "range_period", call.args[3] if len(call.args) > 3 else None
+            )
+            analyzer = call.kwargs.get(
+                "trend_analyzer", call.args[4] if len(call.args) > 4 else None
+            )
+            self.assertEqual(range_value, "5d")
+            self.assertIs(analyzer, strategy.analyze_usa_trend)
         self.assertNotIn("NEW_TICKER", result["macro"])
 
     def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
