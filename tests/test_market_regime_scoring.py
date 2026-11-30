@@ -181,18 +181,18 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 )
 
     def test_sndk_substitution_replaces_skhy_and_keeps_official_sndk_weight(self):
-        replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.74})
+        replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.80})
         self.assertNotIn("SKHY", replaced)
-        self.assertEqual(replaced["SNDK"], 2.74)
+        self.assertEqual(replaced["SNDK"], 2.80)
 
         existing_sndk = strategy._apply_sndk_substitution({
-            "AMD": 9.1, "SKHY": 2.74, "SNDK": 3.10,
+            "AMD": 9.1, "SKHY": 2.80, "SNDK": 3.10,
         })
         self.assertNotIn("SKHY", existing_sndk)
         self.assertEqual(existing_sndk["SNDK"], 3.10)
 
         fallback = strategy._apply_sndk_substitution({"AMD": 9.1})
-        self.assertEqual(fallback["SNDK"], 2.74)
+        self.assertEqual(fallback["SNDK"], 2.80)
 
     def test_new_dynamic_soxx_holding_is_classified_as_a_constituent(self):
         snap = self.snapshot()
