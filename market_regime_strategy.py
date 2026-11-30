@@ -423,7 +423,7 @@ def score_usa_market_regime(snapshot, params=None):
     if bool(snapshot.get("off_session")):
         max_data_age_sec = max(
             max_data_age_sec,
-            _number(params.get("off_session_max_data_age_sec"), 259200.0),
+            _number(params.get("off_session_max_data_age_sec"), 604800.0),
         )
     required_macro_keys = tuple(
         str(key).upper()
@@ -592,13 +592,23 @@ def score_usa_market_regime(snapshot, params=None):
         "reference_macro_scores": reference_macro_scores,
         "reference_macro": reference_macro,
         "top_component_contributors": component_rows[:8],
+        "component_scores_by_ticker": [
+            {
+                "ticker": row["ticker"],
+                "score": round(row["score"] * 100.0, 2),
+                "weight_pct": round(row["weight_pct"], 2),
+                "day_change_pct": row.get("day_change_pct"),
+                "change_15m_pct": row.get("change_15m_pct"),
+            }
+            for row in component_rows
+        ],
         "errors": errors,
         "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
         "data_key": str(source_minute),
     }
 
 
-def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2):
+def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2, range_period="1d"):
     """Fetch completed one-minute Samsung Electronics and SK hynix quotes."""
     symbols = {
         "SAMSUNG": "005930.KS",
@@ -609,7 +619,9 @@ def fetch_kor_bluechip_snapshots(now_ts=None, max_workers=2):
     )}
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         futures = {
-            pool.submit(fetch_yahoo_intraday_snapshot, symbol, now_ts): key
+            pool.submit(
+                fetch_yahoo_intraday_snapshot, symbol, now_ts, (4, 9), range_period
+            ): key
             for key, symbol in symbols.items()
         }
         for future in as_completed(futures):
@@ -658,11 +670,13 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     if bool(market.get("off_session")):
         max_data_age_sec = max(
             max_data_age_sec,
-            _number(params.get("off_session_max_data_age_sec"), 259200.0),
+            _number(params.get("off_session_max_data_age_sec"), 604800.0),
         )
     us_market_max_age_sec = max(
         60.0, _number(params.get("us_market_max_age_sec"), KOR_US_MARKET_MAX_AGE_SEC)
     )
+    if bool(market.get("off_session")):
+        us_market_max_age_sec = max(us_market_max_age_sec, 604800.0)
     us_futures_max_age_sec = max(
         60.0, _number(params.get("us_futures_max_age_sec"), KOR_US_FUTURES_MAX_AGE_SEC)
     )
