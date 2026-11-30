@@ -46,6 +46,7 @@ USA_PARAMETERS: dict[str, Any] = {
         "high_retention_pct": -5.0,
         "term_ratio": 1.0,
         "max_age_sec": 180.0,
+        "max_term_age_sec": 1200.0,
     },
     "macro_weights": {
         "US10Y": 10.0,
