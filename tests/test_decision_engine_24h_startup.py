@@ -16,9 +16,9 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "11.30.42"', SERVER)
-        self.assertIn('# Version: 11.30.42', SERVER.splitlines()[:10])
-        self.assertIn('VERSION = "11.30.42"', DECISION)
+        self.assertIn('VERSION = "11.30.43"', SERVER)
+        self.assertIn('# Version: 11.30.43', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "11.30.43"', DECISION)
 
     def test_market_engine_windows_are_exclusive_and_cover_all_24_hours(self):
         namespace = {
@@ -75,8 +75,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn('range_period = "5d"', tick)
-        self.assertIn("off_session_max_data_age_sec", SCORES)
+        self.assertIn("off_session_intraday_max_age_sec", SCORES)
+        self.assertIn("off_session_daily_max_age_sec", SCORES)
+        self.assertIn("900.0", SCORES)
         self.assertIn("604800.0", SCORES)
+        self.assertIn("minute_offsets", SCORES)
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
