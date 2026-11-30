@@ -145,6 +145,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("국내 수급·환율", REGIME)
         self.assertIn("필수 거시 실제 원값·출처·봉 수", REGIME)
         self.assertIn("5분봉 {int(bars)}/{int(required_bars or 49)}", REGIME)
+        self.assertIn("/실제점수 제외·참고 평균 보정", REGIME)
         self.assertIn('"raw_rows": {key: dict(value) for key, value in macro_rows.items()}', SCORES)
         self.assertIn('.upper().startswith("KIS")', SCORES)
         self.assertIn("component_scores_by_ticker", SCORES)
