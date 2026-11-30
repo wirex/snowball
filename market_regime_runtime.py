@@ -309,6 +309,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
     else:
         soxx_score = _safe_float(details.get("soxx_score"), None)
         component_score = _safe_float(details.get("component_score"), None)
+        component_strength_score = _safe_float(details.get("component_strength_score"), None)
+        component_breadth_score = _safe_float(details.get("component_breadth_score"), None)
         macro_score = _safe_float(details.get("macro_score"), None)
         soxx_weight = _safe_float(parameters.get("soxx_weight"), 50.0)
         constituent_weight = _safe_float(parameters.get("constituent_weight"), 30.0)
@@ -334,6 +336,12 @@ def _market_regime_status_message(mode, result, now_kst=None):
             if macro_score is not None else
             f"  - 거시경제 종합: N/A ({macro_portfolio_weight:.0f}%)"
         )
+        if component_strength_score is not None and component_breadth_score is not None:
+            lines.append(
+                f"  - 구성종목 강도/상승·하락 확산: "
+                f"{component_strength_score:+.1f}/{component_breadth_score:+.1f}점 "
+                "(강도 70% / 확산 30%, 실제 수집 종목만 계산)"
+            )
         if soxx_data:
             trend_detail = soxx_data.get("trend") if isinstance(soxx_data.get("trend"), dict) else {}
             soxx_trend_direction = str(trend_detail.get("trend_direction") or "WAIT").upper()
@@ -1374,14 +1382,27 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     snapshot["off_session"] = session != "REGULAR"
     components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
-    max_source_age = 180.0 if session == "REGULAR" else 604800.0
-    source_minutes = sorted(
-        int(_safe_float(item.get("timestamp"), 0.0) or 0) // 60
-        for item in list(components.values()) + list(macro.values())
-        if isinstance(item, dict)
-        and _safe_float(item.get("timestamp"), 0.0) > 0
-        and _safe_float(item.get("age_sec"), 1e9) <= max_source_age
+    usa_parameters = getattr(DECISION_ENGINE, "usa_parameters", {}) or {}
+    max_source_age = (
+        180.0 if session == "REGULAR"
+        else max(180.0, _safe_float(
+            usa_parameters.get("off_session_intraday_max_age_sec"), 900.0
+        ))
     )
+    source_minutes = []
+    for item in list(components.values()) + list(macro.values()):
+        if not isinstance(item, dict):
+            continue
+        frequency = str(item.get("source_frequency") or "1m").lower()
+        if frequency in {"1d", "daily"}:
+            continue
+        delay_minutes = max(0.0, _safe_float(item.get("source_delay_minutes"), 0.0))
+        allowed_age = max_source_age + delay_minutes * 60.0 + 120.0
+        timestamp = _safe_float(item.get("timestamp"), 0.0)
+        age_sec = _safe_float(item.get("age_sec"), 1e9)
+        if timestamp > 0 and age_sec <= allowed_age:
+            source_minutes.append(int(timestamp) // 60)
+    source_minutes.sort()
     if source_minutes:
         # In premarket, many holdings have no fresh trade. Use the newest
         # completed source minute, not the median stale constituent timestamp.
