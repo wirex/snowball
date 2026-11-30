@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.26
+# Version: 11.30.27
+# 11.30.27: Explicitly flag verified auto/manual trade fills for Telegram and throttle detailed Decision Engine sheet status rows.
 # 11.30.26: Publish score-first Decision Engine factor logs and send 24h Telegram alerts on confirmed direction changes.
 # 11.30.25: Run both market Decision Engine scorers 24/7; keep orders regular-session-only and restore boot/session notices to Sheets and Telegram.
 # 11.30.24: Restore verified migration of legacy KOR/USA holdings into the Decision Engine exit ledger.
@@ -592,7 +593,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.26"
+VERSION = "11.30.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2542,7 +2543,12 @@ def _filter_inverse_etf_telegram_message(message):
     return (filtered or None), True
 
 
-def send_telegram_message(msg, manual_command=False, apply_direction_light=True):
+def send_telegram_message(
+    msg,
+    manual_command=False,
+    apply_direction_light=True,
+    execution_fill=False,
+):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
     # Other non-trading/background message policy remains unchanged.
@@ -2565,7 +2571,9 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     _manual_command_output = bool(manual_command) or bool(
         getattr(_TELEGRAM_THREAD_CONTEXT, "manual_command", False)
     )
-    _verified_trade_fill = bool(
+    # The broker execution layer sets execution_fill=True only after KIS fill
+    # confirmation. Text parsing remains as backward compatibility for older callers.
+    _verified_trade_fill = bool(execution_fill) or bool(
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", str(msg))
         and ("체결시각" in str(msg) or "이번 체결" in str(msg) or "• 체결:" in str(msg))
     )
