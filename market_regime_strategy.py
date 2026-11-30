@@ -159,7 +159,7 @@ def analyze_trend(values):
 
 
 def _aggregate_usa_five_minute_bars(values):
-    """Aggregate completed one-minute OHLC samples into timestamp-aligned 5m bars."""
+    """Aggregate only five-minute buckets containing all five completed 1m candles."""
     grouped = []
     for index, item in enumerate(list(values or [])[-3000:]):
         if isinstance(item, dict):
@@ -176,11 +176,15 @@ def _aggregate_usa_five_minute_bars(values):
         high = max(close, high if high is not None else close)
         low = min(close, low if low is not None else close)
         bucket = int(stamp // 300.0) if stamp is not None else index // 5
+        minute_offset = (
+            int((int(stamp) % 300) // 60) if stamp is not None else index % 5
+        )
         if grouped and grouped[-1]["bucket"] == bucket:
             grouped[-1]["high"] = max(grouped[-1]["high"], high)
             grouped[-1]["low"] = min(grouped[-1]["low"], low)
             grouped[-1]["close"] = close
             grouped[-1]["minute_count"] += 1
+            grouped[-1]["minute_offsets"].add(minute_offset)
         else:
             grouped.append({
                 "bucket": bucket,
@@ -189,8 +193,16 @@ def _aggregate_usa_five_minute_bars(values):
                 "low": low,
                 "close": close,
                 "minute_count": 1,
+                "minute_offsets": {minute_offset},
             })
-    return grouped[-120:]
+
+    # A missing 1m source candle makes the whole 5m bucket incomplete.
+    complete = []
+    for candle in grouped:
+        if candle["minute_offsets"] == {0, 1, 2, 3, 4}:
+            candle.pop("minute_offsets", None)
+            complete.append(candle)
+    return complete[-120:]
 
 
 def analyze_usa_trend(values, daily=False):
@@ -221,15 +233,23 @@ def analyze_usa_trend(values, daily=False):
         bar_label = "daily"
     else:
         candles = _aggregate_usa_five_minute_bars(values)
-        candles = candles[-96:]
+        # Never compare bars across an overnight, no-trade, or missing-data gap.
+        # Horizon indices below therefore represent actual contiguous 5-minute bars.
+        contiguous = []
+        for candle in candles:
+            if contiguous and candle["bucket"] != contiguous[-1]["bucket"] + 1:
+                contiguous = []
+            contiguous.append(candle)
+        candles = contiguous[-96:]
         horizons = (
             ("15m", 3, 0.30, 10.0),
             ("1h", 12, 0.60, 20.0),
             ("2h", 24, 1.00, 25.0),
             ("4h", 48, 1.80, 25.0),
         )
-        minimum_bars = 72
-        segment_width = 24
+        # 49 complete contiguous bars provide 48 five-minute intervals (4 hours).
+        minimum_bars = 49
+        segment_width = 16
         bar_label = "5m"
 
     count = len(candles)
@@ -322,6 +342,10 @@ def analyze_usa_trend(values, daily=False):
         "five_minute_bars": count if not daily else None,
         "daily_bars": count if daily else None,
         "bars_used": count,
+        "required_bars": minimum_bars,
+        "last_bar_timestamp": (
+            candles[-1].get("timestamp") if not daily and candles else None
+        ),
         "segment_ranges": segment_ranges,
     }
 
@@ -369,13 +393,11 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
         raise ValueError("Yahoo chart contains no completed one-minute candles")
 
     latest_ts, latest, latest_volume = bars[-1][:3]
-    previous_close = _number(
+    chart_meta_previous_close = _number(
         meta.get("chartPreviousClose")
         or meta.get("previousClose")
         or meta.get("regularMarketPreviousClose")
     )
-    if previous_close is None or previous_close <= 0:
-        raise ValueError("Yahoo chart previous close unavailable")
 
     def _elapsed_change(minutes, max_gap_sec=120.0):
         target_ts = latest_ts - float(minutes) * 60.0
@@ -392,27 +414,46 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     change_60m = _elapsed_change(60, max_gap_sec=300.0)
     change_120m = _elapsed_change(120, max_gap_sec=420.0)
 
-    # Track the current NY regular-session high and whether VIX keeps its spike.
-    latest_ny_date = datetime.fromtimestamp(
+    # Derive the daily reference from actual NY regular-session bars. Yahoo's
+    # chartPreviousClose can point to the beginning of a multi-day request
+    # (for example range=5d), which is not yesterday's close.
+    latest_ny_datetime = datetime.fromtimestamp(
         latest_ts, timezone.utc
-    ).astimezone(ZoneInfo("America/New_York")).date()
-    regular_session_bars = [
-        row for row in bars
-        if datetime.fromtimestamp(row[0], timezone.utc)
-        .astimezone(ZoneInfo("America/New_York")).date() == latest_ny_date
-        and (
-            datetime.fromtimestamp(row[0], timezone.utc)
-            .astimezone(ZoneInfo("America/New_York")).hour,
-            datetime.fromtimestamp(row[0], timezone.utc)
-            .astimezone(ZoneInfo("America/New_York")).minute,
-        ) >= (9, 30)
-        and (
-            datetime.fromtimestamp(row[0], timezone.utc)
-            .astimezone(ZoneInfo("America/New_York")).hour,
-            datetime.fromtimestamp(row[0], timezone.utc)
-            .astimezone(ZoneInfo("America/New_York")).minute,
-        ) < (16, 0)
-    ]
+    ).astimezone(ZoneInfo("America/New_York"))
+    latest_ny_date = latest_ny_datetime.date()
+    regular_close_by_date = {}
+    regular_session_bars = []
+    for row in bars:
+        row_ny = datetime.fromtimestamp(
+            row[0], timezone.utc
+        ).astimezone(ZoneInfo("America/New_York"))
+        row_clock = (row_ny.hour, row_ny.minute)
+        if (9, 30) <= row_clock < (16, 0):
+            regular_close_by_date[row_ny.date()] = row
+            if row_ny.date() == latest_ny_date:
+                regular_session_bars.append(row)
+
+    # During premarket/regular hours compare against the prior completed
+    # regular-session close. During after-hours compare against today's close.
+    if (latest_ny_datetime.hour, latest_ny_datetime.minute) >= (16, 0):
+        reference_row = regular_close_by_date.get(latest_ny_date)
+        previous_close_source = "same_session_regular_close"
+    else:
+        prior_regular_dates = [
+            day for day in regular_close_by_date if day < latest_ny_date
+        ]
+        reference_row = (
+            regular_close_by_date[max(prior_regular_dates)]
+            if prior_regular_dates else None
+        )
+        previous_close_source = "previous_regular_session_close"
+
+    previous_close = reference_row[1] if reference_row else chart_meta_previous_close
+    if previous_close is None or previous_close <= 0:
+        raise ValueError("Yahoo chart previous regular-session close unavailable")
+    if reference_row is None:
+        previous_close_source = "yahoo_chart_meta_fallback"
+
     session_high = max((row[3] for row in regular_session_bars), default=None)
     distance_from_session_high = (
         _pct_change(latest, session_high)
@@ -448,7 +489,9 @@ def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     return {
         "last": latest,
         "previous_close": previous_close,
+        "previous_close_source": previous_close_source,
         "day_change_pct": day_change,
+        "source_frequency": "1m",
         "change_5m_pct": change_5m,
         "change_15m_pct": change_15m,
         "change_60m_pct": change_60m,
@@ -804,6 +847,16 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         params.get("term_ratio"), VIX_SPIKE_TERM_RATIO
     )
 
+    vix_source_delay = max(
+        0.0, _number(vix.get("source_delay_minutes"), 0.0)
+    )
+    if bool(params.get("off_session")):
+        max_age_sec = max(
+            max_age_sec,
+            _number(params.get("off_session_max_age_sec"), 900.0),
+        )
+    if vix_source_delay > 0:
+        max_age_sec += vix_source_delay * 60.0 + 120.0
     vix_age = _number(vix.get("age_sec"), 1e9)
     vix3m_age = _number(vix3m.get("age_sec"), 1e9)
     vix_last = _number(vix.get("last"))
@@ -1173,11 +1226,26 @@ def score_usa_market_regime(snapshot, params=None):
         min_component_coverage_pct *= 100.0
     min_component_coverage_pct = max(0.0, min(100.0, min_component_coverage_pct))
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
-    if bool(snapshot.get("off_session")):
-        max_data_age_sec = max(
-            max_data_age_sec,
-            _number(params.get("off_session_max_data_age_sec"), 604800.0),
-        )
+    off_session = bool(snapshot.get("off_session"))
+    # One-minute quotes used for live/pre-market direction must be recent.
+    # Daily FRED observations remain a separate, explicitly-labelled context.
+    off_session_intraday_max_age_sec = max(
+        max_data_age_sec,
+        _number(params.get("off_session_intraday_max_age_sec"), 900.0),
+    )
+    off_session_daily_max_age_sec = max(
+        max_data_age_sec,
+        _number(
+            params.get(
+                "off_session_daily_max_age_sec",
+                params.get("fallback_daily_max_age_sec", CRITICAL_MACRO_DAILY_MAX_AGE_SEC),
+            ),
+            CRITICAL_MACRO_DAILY_MAX_AGE_SEC,
+        ),
+    )
+    intraday_max_age_sec = (
+        off_session_intraday_max_age_sec if off_session else max_data_age_sec
+    )
     required_macro_keys = tuple(
         str(key).upper()
         for key in (params.get("required_macro_keys") or USA_REQUIRED_MACRO_KEYS)
@@ -1205,8 +1273,8 @@ def score_usa_market_regime(snapshot, params=None):
         issue = None
         if not isinstance(snap, dict):
             issue = "시세 응답 없음"
-        elif age_sec > max_data_age_sec:
-            issue = f"데이터 노후({age_sec:.0f}s, 허용 {max_data_age_sec:.0f}s)"
+        elif age_sec > intraday_max_age_sec:
+            issue = f"데이터 노후({age_sec:.0f}s, 허용 {intraday_max_age_sec:.0f}s)"
         elif score is None:
             trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
             used_bars = _number(trend_details.get("five_minute_bars"), None)
@@ -1253,8 +1321,11 @@ def score_usa_market_regime(snapshot, params=None):
         ticker for ticker in weights if ticker not in available_component_tickers
     ]
 
-    if component_mean_score is not None and total_component_weight > 0:
-        imputed_component_weight = max(0.0, total_component_weight - available_component_weight)
+    component_strength_score = None
+    component_breadth_score = None
+    if component_mean_score is not None and available_component_weight > 0:
+        # Strength is constituent-weighted; breadth uses only genuinely observed
+        # names. Missing/stale quotes are never guessed as advancing or declining.
         for ticker in imputed_component_tickers:
             weight = weights[ticker]
             snap = components.get(ticker) if isinstance(components.get(ticker), dict) else {}
@@ -1266,16 +1337,16 @@ def score_usa_market_regime(snapshot, params=None):
                 "change_15m_pct": _number(snap.get("change_15m_pct")),
                 "imputed": True,
             })
-            if component_mean_score > 0.10:
-                advancing_weight += weight
-            elif component_mean_score < -0.10:
-                declining_weight += weight
 
-        weighted_score = (
-            weighted_component_total + imputed_component_weight * component_mean_score
-        ) / total_component_weight
-        breadth_score = (advancing_weight - declining_weight) / total_component_weight
-        component_score = _clamp(0.70 * weighted_score + 0.30 * breadth_score)
+        weighted_score = component_mean_score
+        breadth_score = (
+            (advancing_weight - declining_weight) / available_component_weight
+        )
+        component_strength_score = _clamp(weighted_score)
+        component_breadth_score = _clamp(breadth_score)
+        component_score = _clamp(
+            0.70 * component_strength_score + 0.30 * component_breadth_score
+        )
     else:
         component_score = 0.0
 
@@ -1293,15 +1364,9 @@ def score_usa_market_regime(snapshot, params=None):
         source_frequency = str((snap or {}).get("source_frequency") or "1m").lower()
         source_delay_minutes = max(0.0, _number((snap or {}).get("source_delay_minutes"), 0.0))
         allowed_age_sec = (
-            max_data_age_sec + source_delay_minutes * 60.0 + 120.0
-            if source_frequency not in {"1d", "daily"}
-            else max(
-                max_data_age_sec,
-                _number(
-                    params.get("fallback_daily_max_age_sec"),
-                    CRITICAL_MACRO_DAILY_MAX_AGE_SEC,
-                ),
-            )
+            off_session_daily_max_age_sec
+            if source_frequency in {"1d", "daily"}
+            else intraday_max_age_sec + source_delay_minutes * 60.0 + 120.0
         )
         issue = None
         if not isinstance(snap, dict):
@@ -1395,10 +1460,14 @@ def score_usa_market_regime(snapshot, params=None):
     for key in ("NQ",):
         snap = macro.get(key)
         reference_score = _macro_score(key, snap)
+        reference_delay = max(
+            0.0, _number((snap or {}).get("source_delay_minutes"), 0.0)
+        )
         if (
             reference_score is not None
             and isinstance(snap, dict)
-            and _number(snap.get("age_sec"), 1e9) <= max_data_age_sec
+            and _number(snap.get("age_sec"), 1e9)
+            <= intraday_max_age_sec + reference_delay * 60.0 + 120.0
         ):
             reference_macro_scores[key] = round(reference_score, 4)
             reference_macro[key] = {
@@ -1414,12 +1483,17 @@ def score_usa_market_regime(snapshot, params=None):
     soxx_ready = bool(
         soxx_snapshot
         and soxx_score is not None
-        and soxx_age <= max_data_age_sec
+        and soxx_age <= intraday_max_age_sec
     )
     soxx_trend = soxx_snapshot.get("trend") if isinstance(soxx_snapshot.get("trend"), dict) else {}
     vix_spike_params = params.get("vix_spike_parameters")
     if not isinstance(vix_spike_params, dict):
         vix_spike_params = {}
+    vix_spike_params = dict(vix_spike_params)
+    vix_spike_params.setdefault("off_session", off_session)
+    vix_spike_params.setdefault(
+        "off_session_max_age_sec", off_session_intraday_max_age_sec
+    )
     vix_risk = analyze_vix_risk(
         macro.get("VIX"), macro.get("VIX3M"), params=vix_spike_params
     )
@@ -1513,13 +1587,22 @@ def score_usa_market_regime(snapshot, params=None):
     component_rows.sort(
         key=lambda row: abs(row["score"] * row["weight_pct"]), reverse=True
     )
-    source_minutes = sorted(
-        int(_number((item or {}).get("timestamp"), 0.0) or 0) // 60
-        for item in list(components.values()) + list(macro.values()) + list(reference.values())
-        if isinstance(item, dict)
-        and _number(item.get("timestamp"), 0.0) is not None
-        and _number(item.get("age_sec"), 1e9) <= max_data_age_sec
-    )
+    source_minutes = []
+    for item in list(components.values()) + list(macro.values()) + list(reference.values()):
+        if not isinstance(item, dict):
+            continue
+        frequency = str(item.get("source_frequency") or "1m").lower()
+        age_sec = _number(item.get("age_sec"), 1e9)
+        delay_minutes = max(0.0, _number(item.get("source_delay_minutes"), 0.0))
+        allowed_age = (
+            off_session_daily_max_age_sec
+            if frequency in {"1d", "daily"}
+            else intraday_max_age_sec + delay_minutes * 60.0 + 120.0
+        )
+        timestamp = _number(item.get("timestamp"), 0.0)
+        if timestamp > 0 and age_sec <= allowed_age:
+            source_minutes.append(int(timestamp) // 60)
+    source_minutes.sort()
     source_minute = source_minutes[-1] if source_minutes else 0
 
     return {
@@ -1531,6 +1614,8 @@ def score_usa_market_regime(snapshot, params=None):
         "soxx_score": round(soxx_score * 100.0, 2) if soxx_score is not None else None,
         "soxx_data": {
             "last": _number(soxx_snapshot.get("last")),
+            "previous_close": _number(soxx_snapshot.get("previous_close")),
+            "previous_close_source": str(soxx_snapshot.get("previous_close_source") or ""),
             "day_change_pct": _number(soxx_snapshot.get("day_change_pct")),
             "change_15m_pct": _number(soxx_snapshot.get("change_15m_pct")),
             "change_60m_pct": _number(soxx_snapshot.get("change_60m_pct")),
@@ -1545,6 +1630,14 @@ def score_usa_market_regime(snapshot, params=None):
         "vix_risk": vix_risk,
         "vix_spike_override": vix_spike_override,
         "component_score": round(component_score * 100.0, 2),
+        "component_strength_score": (
+            round(component_strength_score * 100.0, 2)
+            if component_strength_score is not None else None
+        ),
+        "component_breadth_score": (
+            round(component_breadth_score * 100.0, 2)
+            if component_breadth_score is not None else None
+        ),
         "macro_score": round(macro_score * 100.0, 2),
         "component_coverage_pct": round(component_coverage * 100.0, 1),
         "macro_coverage_points": round(macro_coverage, 1),
@@ -1590,6 +1683,11 @@ def score_usa_market_regime(snapshot, params=None):
                 ),
                 "missing_details": macro_missing_details,
                 "required_missing": required_macro_missing,
+            },
+            "freshness": {
+                "off_session": off_session,
+                "intraday_max_age_sec": intraday_max_age_sec,
+                "daily_reference_max_age_sec": off_session_daily_max_age_sec,
             },
             "fetch_errors": errors,
         },
