@@ -105,7 +105,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
 
     state["pending_orders"][mode] = {
         "side": "SELL", "ticker": ticker, "before_qty": qty,
-        "action": str(position.get("exit_reason") or "BOS_EXIT"), "created_at": time.time(),
+        "action": str(position.get("exit_reason") or "DECISION_ENGINE_EXIT"), "created_at": time.time(),
     }
     position["last_order_attempt_ts"] = time.time()
     state["positions"][mode] = position
@@ -172,7 +172,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
         _fast_stochastic_trade_state_save()
         send_telegram_message(
-            f"🟡 [BOS 매도 주문 체결 대기] [{mode}] {ticker}\n"
+            f"🟡 [추세 매도 체결 대기] [{mode}] {ticker}\n"
             f"• 주문상태: {status or 'UNKNOWN'} | 잔고 확인 전 재주문 금지"
         )
         return False
@@ -181,8 +181,8 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     _fast_stochastic_trade_state_save()
     log_event_keepalive(
         f"DECISION_EXIT_RETRY_{mode}_{ticker}",
-        f"⚠️ [BOS 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 — "
-        "다음 3분봉 주기에서 재시도",
+        f"⚠️ [추세 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 — "
+        "다음 Decision Engine 주기에서 재확인",
         interval_sec=20,
     )
     return False
