@@ -875,6 +875,65 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["five_minute_bars"], 2)
         self.assertEqual(result["required_bars"], 49)
 
+
+    def test_usa_daymarket_premarket_regular_history_is_one_trade_cycle(self):
+        kst = ZoneInfo("Asia/Seoul")
+        current = datetime(2026, 11, 30, 10, 0, tzinfo=kst)
+        end = datetime(2026, 12, 1, 0, 35, tzinfo=kst)
+        full_history = []
+        index = 0
+        while current <= end:
+            price = 100.0 + index * 0.01
+            full_history.append({
+                "timestamp": current.timestamp(),
+                "open": price - 0.005,
+                "high": price + 0.02,
+                "low": price - 0.02,
+                "close": price,
+                "volume": 1000.0 + index,
+            })
+            current += timedelta(minutes=5)
+            index += 1
+
+        # Simulate BAA DAYMARKET history collected before the exchange handoff.
+        daymarket = [
+            row for row in full_history
+            if datetime.fromtimestamp(row["timestamp"], timezone.utc)
+            .astimezone(kst).strftime("%H%M") < "1800"
+        ]
+        # Simulate NAS/AMS PREMARKET + REGULAR candles collected afterwards.
+        premarket_regular = [
+            row for row in full_history
+            if datetime.fromtimestamp(row["timestamp"], timezone.utc)
+            .astimezone(kst).strftime("%H%M") >= "1800"
+        ]
+        now_ts = datetime(2026, 12, 1, 0, 40, tzinfo=kst).timestamp()
+
+        merged = strategy.merge_usa_market_session_bars(
+            daymarket, premarket_regular, now_ts=now_ts
+        )
+
+        self.assertEqual(strategy.usa_market_cycle_key(now_ts), "2026-11-30")
+        self.assertEqual(len(merged), len(full_history))
+        trend = strategy.analyze_usa_trend(
+            merged, input_interval_minutes=5
+        )
+        self.assertTrue(trend["ready"])
+        self.assertEqual(trend["required_bars"], 49)
+
+        # Snapshot quote metadata may contain only the live exchange response;
+        # the trend still uses the merged same-cycle candles.
+        snapshot = strategy.build_usa_intraday_snapshot_from_bars(
+            [full_history[-1]],
+            now_ts=now_ts,
+            bar_interval_minutes=5,
+            source="KIS OpenAPI",
+            trend_history_bars=merged,
+        )
+        self.assertTrue(snapshot["trend"]["ready"])
+        self.assertEqual(snapshot["trend_history_bars"], 96)
+        self.assertIsNone(snapshot["previous_close"])
+
     def test_multiday_day_change_uses_previous_regular_session_close_not_chart_range_open(self):
         ny = ZoneInfo("America/New_York")
         stamps = [
