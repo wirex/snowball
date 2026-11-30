@@ -30,7 +30,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
         start = source.index("def log_to_sheet_col(")
-        end = source.find("\\ndef ", start + 1)
+        end = source.find("\ndef ", start + 1)
         if end < 0:
             end = len(source)
         sheet_logger = source[start:end]
