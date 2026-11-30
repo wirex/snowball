@@ -252,7 +252,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
-            _fast_stochastic_process_live_exit(mode, ticker, None, now_kst)
+            _decision_engine_process_exit(mode, ticker, str(market_state.get("pending_flip_reason") or "Decision Engine 추세 반전"), now_kst)
             _market_regime_state_save()
             return False
 
@@ -310,20 +310,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_reason"] = str(result.get("reason") or "서로 다른 데이터 표본에서 반대 방향 2회 확인")
         _market_regime_state_save()
         ticker = str(position.get("ticker") or "").upper().strip()
-        _fast_stochastic_process_live_exit(
+        _decision_engine_process_exit(
             mode,
             ticker,
-            {
-                "event": True,
-                "bar_key": f"REGIME_{mode}_{source_key}",
-                "reason": f"MARKET_REGIME_REVERSAL_TO_{direction}",
-            },
+            f"MARKET_REGIME_REVERSAL_TO_{direction}",
             now_kst,
         )
         _market_regime_state_save()
         return False
 
-    # A 3-minute BOS exit may leave the account flat. Do not re-enter the same
+    # A Decision Engine trend exit may leave the account flat. Do not re-enter the same
     # side; a confirmed opposite regime may establish the next position.
     last_trade_direction = str(market_state.get("last_trade_direction") or "").upper().strip()
     if last_trade_direction in ("BULLISH", "BEARISH") and direction == last_trade_direction:
