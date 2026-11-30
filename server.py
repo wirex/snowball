@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.04
-# 11.30.04: Keep KOR 3m BOS/VWAP entries; route USA entries through 5m BOS/CHoCH + 1m EMA; Stochastic monitor-only.
+# Version: 11.30.05
+# 11.30.05: Clarify USA early-warning copy using confirmed trend and opposing 60s move; no trade-rule changes.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
@@ -578,7 +578,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.04"
+VERSION = "11.30.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14146,25 +14146,15 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         if day_change_pct is None:
             day_direction = "UNAVAILABLE"
             day_display = "🟡 확인 불가"
-            interpretation = "당일 변화율 자료 확인 불가"
         elif day_change_pct > 0.05:
             day_direction = "BULLISH"
             day_display = f"🟢 BULLISH (당일 상승) {day_change_text}"
-            if change_pct < 0:
-                interpretation = "🟢 당일 상승 중 🔴 BEARISH 단기 조정"
-            else:
-                interpretation = "🟢 당일·단기 동반 상승"
         elif day_change_pct < -0.05:
             day_direction = "BEARISH"
             day_display = f"🔴 BEARISH (당일 하락) {day_change_text}"
-            if change_pct > 0:
-                interpretation = "🔴 당일 하락 중 🟢 BULLISH 단기 반등"
-            else:
-                interpretation = "🔴 당일·단기 동반 하락"
         else:
             day_direction = "NEUTRAL"
             day_display = f"🟡 NEUTRAL (당일 보합) {day_change_text}"
-            interpretation = "당일 보합권 또는 단기 방향 혼재"
 
         current_icon = direction_icons.get(current_confirmed, "🟡")
         current_korean = {
@@ -14174,6 +14164,32 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         }.get(current_confirmed, "중립/미확정")
         current_display = f"{current_icon} {current_confirmed} ({current_korean})"
         short_display = f"{short_icon} {warning_direction} ({short_korean})"
+
+        # The completed-bar trend is the primary context; the 60-second move is
+        # only an opposing short-term warning and must never imply a confirmed flip.
+        if current_confirmed == "BULLISH" and warning_direction == "BEARISH":
+            alert_title = "상승 추세 유지 — 단기 하락 발생 — 추세 전환 여부 관찰"
+            interpretation = (
+                f"{current_icon} 상승 추세 유지 — {short_icon} 단기 하락 발생 — "
+                "추세 전환 여부 관찰"
+            )
+        elif current_confirmed == "BEARISH" and warning_direction == "BULLISH":
+            alert_title = "하락 추세 유지 — 단기 반등 발생 — 추세 전환 여부 관찰"
+            interpretation = (
+                f"{current_icon} 하락 추세 유지 — {short_icon} 단기 반등 발생 — "
+                "추세 전환 여부 관찰"
+            )
+        elif warning_direction == "BEARISH":
+            alert_title = "확정 추세 미정 — 단기 하락 발생 — 방향 확정 대기"
+            interpretation = (
+                f"🟡 확정 추세 미정 — {short_icon} 단기 하락 발생 — 방향 확정 대기"
+            )
+        else:
+            alert_title = "확정 추세 미정 — 단기 상승 발생 — 방향 확정 대기"
+            interpretation = (
+                f"🟡 확정 추세 미정 — {short_icon} 단기 상승 발생 — 방향 확정 대기"
+            )
+
         detected_at = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
 
         LIVE_CONFIG["USA_EARLY_WARNING_LAST"] = {
@@ -14188,13 +14204,14 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             "observation_only": True,
         }
         message = (
-            f"{icon} [USA 조기 반전 관찰] {label}\n"
+            f"{icon} [USA {alert_title}]\n"
             f"• {ticker} 현재가: {price:,.4f}\n"
             f"• 60초 방향: {short_display} / 변화율: {change_pct:+.3f}%\n"
             f"• 당일 방향: {day_display}\n"
             f"• 전일 종가: {prior_close_text}\n"
             f"• 완료봉 확정 추세: {current_display}\n"
-            f"• 해석: {interpretation} (완료봉 추세 전환은 아직 별도 확인 필요)\n"
+            f"• 해석: {interpretation}\n"
+            "• 추세 전환 판단: 60초 움직임만으로 방향을 바꾸지 않으며, 완료봉 확정 추세의 반대 방향 확인 필요\n"
             f"• 감지 시각: {detected_at} KST\n"
             "• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음"
         )
