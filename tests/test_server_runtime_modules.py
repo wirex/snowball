@@ -47,9 +47,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertNotIn("DECISION_ENGINE.evaluate_kor(", source)
         self.assertNotIn("DECISION_ENGINE.evaluate_usa(", source)
 
-    def test_position_exit_module_installs_bos_exit_handler(self):
+    def test_position_exit_module_installs_decision_engine_exit_handler(self):
         installed = install_position_exit_runtime({})
-        self.assertEqual(set(installed), {"_fast_stochastic_process_live_exit"})
+        self.assertEqual(set(installed), {"_decision_engine_process_exit"})
 
     def test_order_module_installs_broker_execution_functions(self):
         installed = install_order_execution_runtime({})
