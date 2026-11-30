@@ -177,8 +177,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
         "BEARISH": "BEARISH 🔴",
         "NEUTRAL": "NEUTRAL 🟡",
     }.get(direction, direction)
-    if score is None or status != "READY":
+    if score is None:
         score_text = "산출 불가"
+    elif status != "READY":
+        score_text = f"{score:+.2f}/100 (참고점수·판정 보류)"
     else:
         score_text = f"{score:+.2f}/100"
 
@@ -265,24 +267,28 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 value = _safe_float(row.get("score"), None)
                 weight = _safe_float(row.get("weight_pct"), 0.0)
                 ticker = str(row.get("ticker") or "?")
+                ticker_label = "SNDK(샌디스크)" if ticker == "SNDK" else ticker
+                imputed_mark = "~" if bool(row.get("imputed")) else ""
                 row_chunks.append(
-                    f"{ticker} {value:+.0f}({weight:.1f}%)"
-                    if value is not None else f"{ticker} N/A({weight:.1f}%)"
+                    f"{imputed_mark}{ticker_label} {value:+.0f}({weight:.1f}%)"
+                    if value is not None else f"{imputed_mark}{ticker_label} N/A({weight:.1f}%)"
                 )
             for start in range(0, len(row_chunks), 5):
                 lines.append("  - " + " | ".join(row_chunks[start:start+5]))
         macro_scores = details.get("macro_scores") if isinstance(details.get("macro_scores"), dict) else {}
+        macro_rows = details.get("macro") if isinstance(details.get("macro"), dict) else {}
         macro_weights = parameters.get("macro_weights") if isinstance(parameters.get("macro_weights"), dict) else {}
         if macro_scores:
-            lines.append("• 거시 항목별 역방향 반영 점수")
+            lines.append("• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)")
             for key in ("US10Y", "VIX", "DXY", "WTI"):
                 if key in macro_scores:
                     normalized_value = _safe_float(macro_scores.get(key), None)
                     value = normalized_value * 100.0 if normalized_value is not None else None
                     weight = _safe_float(macro_weights.get(key), 0.0)
+                    marker = "~" if bool((macro_rows.get(key) or {}).get("imputed")) else ""
                     lines.append(
-                        f"  - {key}: {value:+.1f}점 ({weight:.0f}%)"
-                        if value is not None else f"  - {key}: N/A ({weight:.0f}%)"
+                        f"  - {marker}{key}: {value:+.1f}점 ({weight:.0f}%)"
+                        if value is not None else f"  - {marker}{key}: N/A ({weight:.0f}%)"
                     )
         reference = details.get("reference_macro") if isinstance(details.get("reference_macro"), dict) else {}
         nq = reference.get("NQ") if isinstance(reference.get("NQ"), dict) else {}
@@ -293,11 +299,74 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 "(점수 가중치 중복 반영 없음)"
             )
 
+    diagnostics = details.get("data_diagnostics") if isinstance(details.get("data_diagnostics"), dict) else {}
+    component_diag = diagnostics.get("component") if isinstance(diagnostics.get("component"), dict) else {}
+    macro_diag = diagnostics.get("macro") if isinstance(diagnostics.get("macro"), dict) else {}
+
+    component_imputed_count = int(_safe_float(component_diag.get("imputed_count"), 0) or 0)
+    component_mean = _safe_float(component_diag.get("imputed_mean_score"), None)
+    if component_imputed_count:
+        lines.append(
+            f"• SOXX 누락값 평균 보정: {component_imputed_count}개 종목 "
+            f"| 대체 평균 {component_mean:+.1f}점"
+            f" | 실제 수집 비중 { _safe_float(component_diag.get('coverage_pct'), 0.0):.1f}%"
+        )
+
+    component_missing = component_diag.get("missing_details")
+    if isinstance(component_missing, list) and component_missing:
+        missing_parts = []
+        for item in component_missing:
+            if not isinstance(item, dict):
+                continue
+            ticker = str(item.get("ticker") or "?")
+            reason_text = str(item.get("reason") or "원인 미확인")
+            fetch_error = str(item.get("fetch_error") or "")
+            part = f"{ticker}:{reason_text}"
+            if fetch_error:
+                part += f" / 수집오류={fetch_error[:90]}"
+            missing_parts.append(part)
+        if missing_parts:
+            lines.append("• SOXX 데이터 진단: " + " | ".join(missing_parts))
+
+    macro_imputed = macro_diag.get("imputed_keys")
+    if isinstance(macro_imputed, list) and macro_imputed:
+        macro_mean = _safe_float(macro_diag.get("imputed_mean_score"), None)
+        macro_mean_text = f"{macro_mean:+.1f}점" if macro_mean is not None else "N/A"
+        lines.append(
+            f"• 거시 누락값 평균 보정: {', '.join(str(x) for x in macro_imputed)} "
+            f"| 대체 평균 {macro_mean_text}"
+        )
+
+    macro_missing = macro_diag.get("missing_details")
+    if isinstance(macro_missing, list) and macro_missing:
+        macro_parts = []
+        for item in macro_missing:
+            if not isinstance(item, dict):
+                continue
+            key = str(item.get("key") or "?")
+            reason_text = str(item.get("reason") or "원인 미확인")
+            fetch_error = str(item.get("fetch_error") or "")
+            part = f"{key}:{reason_text}"
+            if fetch_error:
+                part += f" / 수집오류={fetch_error[:120]}"
+            macro_parts.append(part)
+        if macro_parts:
+            lines.append("• 거시 데이터 진단: " + " | ".join(macro_parts))
+
+    required_missing = macro_diag.get("required_missing")
+    if isinstance(required_missing, list) and required_missing:
+        lines.append(
+            "• 필수 거시 데이터 실제 수집 실패: " + ", ".join(str(x) for x in required_missing)
+        )
+
     if status == "READY":
-        age_text = "최근 완료 데이터 기준"
+        age_text = (
+            "최근 완료 데이터 기준"
+            + (" / 개별 누락값은 평균 보정" if component_imputed_count or macro_imputed else "")
+        )
     else:
-        age_text = "필수 데이터 부족 — 방향 판정 유보"
-    lines.append(f"• 데이터 기준: {age_text} | 근거: {str(result.get('reason') or '-')[:300]}")
+        age_text = "필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보"
+    lines.append(f"• 데이터 기준: {age_text} | 근거: {str(result.get('reason') or '-')[:500]}")
     lines.append(
         "• 실제 주문: 정규장 외 감시 전용·주문 없음"
         if not regular else
