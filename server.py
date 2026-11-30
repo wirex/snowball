@@ -24907,18 +24907,19 @@ def _market_regime_fetch_usa_snapshot(force=False):
         return snapshot
 
 
-def _market_regime_usa_tick(now_kst=None):
+def _market_regime_usa_tick(now_kst=None, force_fetch=False):
     now_kst = _as_kst_datetime(now_kst)
-    snapshot = _market_regime_fetch_usa_snapshot(force=False)
+    snapshot = _market_regime_fetch_usa_snapshot(force=force_fetch)
     result = score_usa_market_regime(snapshot)
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     if now_ny.timetz().replace(tzinfo=None) < dtime(10, 0):
-        # Premarket/early-session data is retained as context, but cannot place orders.
+        # Premarket and Nasdaq-futures context are collected, but orders wait for NY 10:00.
         _, _, session_date = _market_regime_local_clock("USA", now_kst)
         market_state = _market_regime_market_state("USA", session_date)
         if market_state is not None:
-            market_state["premarket_direction"] = str(result.get("direction") or "NEUTRAL")
+            market_state["premarket_direction"] = str(result.get("direction") or "WAIT")
             market_state["premarket_score"] = result.get("score")
+            market_state["premarket_data_key"] = result.get("data_key") or ""
             _market_regime_state_save()
         return result
     if get_usa_session(now_kst) != "REGULAR":
@@ -24928,40 +24929,48 @@ def _market_regime_usa_tick(now_kst=None):
 
 
 def usa_market_regime_thread():
-    """One-minute USA regime scoring from SOXX constituents and macro indicators."""
+    """Evaluate the SOXX constituent and macro score once for each new New York minute."""
     log_to_file(
         "🇺🇸 [USA MARKET REGIME] 감시 시작 "
-        f"| SOXX 상위 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 구성종목 "
+        f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
-        "| 10Y/WTI/DXY/VIX/NQ | 1분 평가 | 정규장만 주문"
+        "| 10Y/WTI/DXY/VIX/NQ | 새 1분 데이터마다 평가 "
+        "| 최초 NY 10:00 | NY 15:50 이후 신규매수 금지"
     )
+    last_minute_key = ""
     while True:
         try:
             now_kst = _as_kst_datetime()
+            now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             session = get_usa_session(now_kst)
             if session in ("DAY", "PREMARKET", "REGULAR"):
-                result = _market_regime_usa_tick(now_kst)
-                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-                if now_ny.timetz().replace(tzinfo=None) >= dtime(10, 0):
-                    log_event_keepalive(
-                        f"USA_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
-                        f"🇺🇸 [USA MARKET REGIME] {result.get('direction')} "
-                        f"| score={result.get('score')} "
-                        f"| SOXX coverage={result.get('component_coverage_pct')}% "
-                        f"| macro={result.get('macro_coverage_points')}/35 "
-                        f"| {result.get('reason') or '-'}",
-                        interval_sec=60,
+                minute_key = now_ny.strftime("%Y%m%d%H%M")
+                if minute_key != last_minute_key:
+                    result = _market_regime_usa_tick(
+                        now_kst=now_kst,
+                        force_fetch=True,
                     )
-                time.sleep(5.0)
+                    last_minute_key = minute_key
+                    if now_ny.timetz().replace(tzinfo=None) >= dtime(10, 0):
+                        log_event_keepalive(
+                            f"USA_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
+                            f"🇺🇸 [USA MARKET REGIME] {result.get('direction')} "
+                            f"| score={result.get('score')} "
+                            f"| SOXX coverage={result.get('component_coverage_pct')}% "
+                            f"| macro={result.get('macro_coverage_points')}/35 "
+                            f"| {result.get('reason') or '-'}",
+                            interval_sec=60,
+                        )
+                time.sleep(1.0)
             else:
-                time.sleep(15.0)
+                time.sleep(10.0)
         except Exception as exc:
             log_event_keepalive(
                 "USA_MARKET_REGIME_THREAD_ERROR",
                 f"⚠️ [USA MARKET REGIME] 평가 오류 — 다음 주기에 재시도: {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
-            time.sleep(10.0)
+            time.sleep(5.0)
 
 
 def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
