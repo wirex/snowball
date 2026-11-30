@@ -878,11 +878,24 @@ def _intraday_snapshot_progress(snapshot):
 
 def _fetch_intraday_snapshot_with_fallbacks(
     symbol, key, now_ts=None, range_period="5d", provider_api_key=None,
-    trend_analyzer=None, max_age_sec=180.0,
+    trend_analyzer=None, max_age_sec=180.0, prior_snapshot=None,
 ):
-    """Try StockData first, then independent Yahoo hosts; reject stale/short responses."""
+    """Try StockData first, then independent Yahoo hosts; retain the best partial source."""
     errors = []
     candidates = []
+    if isinstance(prior_snapshot, dict):
+        prior = dict(prior_snapshot)
+        prior_source = str(prior.get("source") or "기존 공급자")
+        prior_issue = _intraday_snapshot_quality_issue(
+            prior, now_ts=now_ts, max_age_sec=max_age_sec, key=key
+        )
+        if not prior_issue:
+            return prior
+        errors.append(f"{prior_source}: {prior_issue}")
+        if prior_source.upper().startswith("KIS"):
+            prior["original_source"] = prior_source
+            prior["source"] = "KIS OpenAPI (partial)"
+        candidates.append(prior)
     attempts = []
     if str(provider_api_key or "").strip():
         attempts.append((
@@ -1014,7 +1027,7 @@ def _fetch_fred_daily_snapshot(
 
 def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
-    trend_analyzer=None,
+    trend_analyzer=None, prior_snapshot=None,
 ):
     """Use fresh StockData/Yahoo intraday data; FRED daily is off-session reference only."""
     errors = []
@@ -1027,6 +1040,7 @@ def _fetch_critical_macro_snapshot(
             provider_api_key=provider_api_key,
             trend_analyzer=trend_analyzer or analyze_usa_trend,
             max_age_sec=180.0,
+            prior_snapshot=prior_snapshot,
         )
         issue = _intraday_snapshot_quality_issue(
             snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
@@ -1413,11 +1427,26 @@ def fetch_usa_market_snapshot(
         future_map = {}
         for key, symbol in symbols.items():
             if key in CRITICAL_MACRO_FRED_SERIES:
+                prior_snapshot = (
+                    snapshots["components"].get(key)
+                    if key in constituents
+                    else snapshots["reference"].get(key)
+                    if key in ("SOXX", "SOX")
+                    else snapshots["macro"].get(key)
+                )
                 future = pool.submit(
                     _fetch_critical_macro_snapshot, key, symbol, now_value, range_period,
                     provider_api_key, analyze_usa_trend,
+                    prior_snapshot=prior_snapshot,
                 )
             else:
+                prior_snapshot = (
+                    snapshots["components"].get(key)
+                    if key in constituents
+                    else snapshots["reference"].get(key)
+                    if key in ("SOXX", "SOX")
+                    else snapshots["macro"].get(key)
+                )
                 future = pool.submit(
                     _fetch_intraday_snapshot_with_fallbacks,
                     symbol,
@@ -1427,6 +1456,7 @@ def fetch_usa_market_snapshot(
                     provider_api_key=provider_api_key,
                     trend_analyzer=analyze_usa_trend,
                     max_age_sec=180.0,
+                    prior_snapshot=prior_snapshot,
                 )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
@@ -1484,14 +1514,25 @@ def fetch_usa_market_snapshot(
 
     source_health = {
         "provider_counts": provider_counts,
+        "stockdata_api_key_configured": bool(str(provider_api_key or "").strip()),
         "kis_component_count": sum(
-            1 for item in snapshots["components"].values()
-            if str((item or {}).get("source") or "").upper().startswith("KIS")
+            1 for ticker, item in snapshots["components"].items()
+            if str((item or {}).get("source") or "").upper() == "KIS OPENAPI"
+            and _trend_ready(item, ticker)
         ),
         "expected_component_count": len(constituents),
-        "kis_soxx": str((snapshots["reference"].get("SOXX") or {}).get("source") or "").upper().startswith("KIS"),
-        "kis_sox": str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper().startswith("KIS"),
-        "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_soxx": (
+            str((snapshots["reference"].get("SOXX") or {}).get("source") or "").upper() == "KIS OPENAPI"
+            and _trend_ready(snapshots["reference"].get("SOXX"), "SOXX")
+        ),
+        "kis_sox": (
+            str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper() == "KIS OPENAPI"
+            and _trend_ready(snapshots["reference"].get("SOX"), "SOX")
+        ),
+        "kis_vix": (
+            str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper() == "KIS OPENAPI"
+            and _trend_ready(snapshots["macro"].get("VIX"), "VIX")
+        ),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_fallback_count": sum(
