@@ -500,16 +500,21 @@ def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
         now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
     )}
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
-        future_map = {
-            pool.submit(
-                fetch_yahoo_intraday_snapshot,
-                symbol,
-                now_ts,
-                (4, 9),
-                range_period,
-            ): (key, symbol)
-            for key, (symbol, range_period) in symbols.items()
-        }
+        future_map = {}
+        for key, (symbol, range_period) in symbols.items():
+            if key in CRITICAL_MACRO_FRED_SERIES:
+                future = pool.submit(
+                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period
+                )
+            else:
+                future = pool.submit(
+                    fetch_yahoo_intraday_snapshot,
+                    symbol,
+                    now_ts,
+                    (4, 9),
+                    range_period,
+                )
+            future_map[future] = (key, symbol)
         for future in as_completed(future_map):
             key, symbol = future_map[future]
             try:
@@ -1059,6 +1064,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         max_age = us_futures_max_age_sec if key == "NQ" else us_market_max_age_sec
         if not isinstance(snap, dict):
             continue
+        if str(snap.get("source_frequency") or "").lower() in {"1d", "daily"}:
+            max_age = max(max_age, CRITICAL_MACRO_DAILY_MAX_AGE_SEC)
         if _number(snap.get("age_sec"), 1e9) > max_age:
             continue
         value = (
