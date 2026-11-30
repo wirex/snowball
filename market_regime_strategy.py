@@ -1149,6 +1149,15 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
+    # An already-cached third-party value must not bypass the KIS-only rule
+    # for the two critical ETF macro proxies.
+    if (
+        str(key).upper() in {"US10Y", "VIX"}
+        and isinstance(prior_snapshot, dict)
+        and not str(prior_snapshot.get("source") or "").upper().startswith("KIS")
+    ):
+        errors.append("외부 캐시 무시: IEF/VIXY는 KIS ETF 데이터만 허용")
+        prior_snapshot = None
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
