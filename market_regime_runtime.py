@@ -743,7 +743,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         entry_start, close_start = dtime(10, 30), dtime(15, 15)
     else:
         entry_start, close_start = dtime(10, 0), dtime(15, 50)
-    if local_clock < entry_start or local_clock >= close_start:
+    # Entries wait until the observation window ends, but risk exits must
+    # remain active from the first minute of the regular session.
+    if local_clock >= close_start:
         _market_regime_state_save()
         return False
 
@@ -820,6 +822,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
+        if local_clock < entry_start:
+            _market_regime_state_save()
+            return False
         signal_key = f"{mode}:{session_date}:REGIME_FLIP:{source_key}:{pending_flip}"
         reason = str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
         return _market_regime_try_buy(
@@ -893,6 +898,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
+        if local_clock < entry_start:
+            _market_regime_state_save()
+            return False
         return _market_regime_try_buy(
             mode, direction, market_state["pending_flip_reason"], now_kst,
             market_state, f"{mode}:{session_date}:REGIME_REENTRY:{source_key}:{direction}"
@@ -912,6 +920,9 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
+    if local_clock < entry_start:
+        _market_regime_state_save()
+        return False
     signal_key = f"{mode}:{session_date}:REGIME_INITIAL:{source_key}:{direction}"
     return _market_regime_try_buy(
         mode, direction, str(result.get("reason") or "시장 종합점수 최초 판단"),
