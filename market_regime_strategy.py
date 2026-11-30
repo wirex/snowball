@@ -1878,9 +1878,15 @@ def fetch_usa_market_snapshot(
             str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper() == "KIS OPENAPI"
             and _trend_ready(snapshots["reference"].get("SOX"), "SOX")
         ),
-        "kis_vix": (
-            str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper() == "KIS OPENAPI"
-            and _trend_ready(snapshots["macro"].get("VIX"), "VIX")
+        "kis_ief": str((snapshots["macro"].get("US10Y") or {}).get("source") or "").upper() == "KIS OPENAPI",
+        "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper() == "KIS OPENAPI",
+        "kis_ief_trend_ready": _trend_ready(snapshots["macro"].get("US10Y"), "US10Y"),
+        "kis_vix_trend_ready": _trend_ready(snapshots["macro"].get("VIX"), "VIX"),
+        "kis_ief_bars": _number(
+            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
+        ),
+        "kis_vix_bars": _number(
+            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
         ),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
@@ -1895,7 +1901,8 @@ def fetch_usa_market_snapshot(
 
 
 def fetch_kor_us_market_snapshot(
-    now_ts=None, max_workers=3, provider_api_key=None, provider_keys=None
+    now_ts=None, max_workers=3, provider_api_key=None, provider_keys=None,
+    kis_macro_snapshot_fetcher=None,
 ):
     """Fetch US semiconductor, Nasdaq futures, Treasury-yield and VIX context.
 
@@ -1908,12 +1915,17 @@ def fetch_kor_us_market_snapshot(
         "SOX": ("^SOX", "5d"),
         "SOXX": ("SOXX", "5d"),
         "NQ": ("NQ=F", "1d"),
-        "US10Y": ("IEF", "5d"),
-        "VIX": ("VIXY", "5d"),
     }
-    result = {"errors": {}, "fetched_at": float(
-        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
-    )}
+    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    result = {"errors": {}, "fetched_at": now_value}
+    if callable(kis_macro_snapshot_fetcher):
+        try:
+            kis_macro = kis_macro_snapshot_fetcher(now_ts=now_value)
+            if isinstance(kis_macro, dict):
+                result.update(kis_macro.get("macro") or {})
+                result["errors"].update(kis_macro.get("errors") or {})
+        except Exception as exc:
+            result["errors"]["KIS_ETF"] = f"{type(exc).__name__}: {str(exc)[:180]}"
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
         for key, (symbol, range_period) in symbols.items():
@@ -2179,6 +2191,30 @@ def score_usa_market_regime(snapshot, params=None):
                 "reason": issue,
                 "fetch_error": str(errors.get(key) or "")[:180],
             })
+            # Keep the actual KIS ETF quote visible even when 49-bar readiness
+            # blocks scoring; this metadata does not authorize a score.
+            macro_rows[key] = {
+                "last_value": _number((snap or {}).get("last")),
+                "symbol": str((snap or {}).get("symbol") or (snap or {}).get("source_symbol") or ""),
+                "proxy_symbol": str((snap or {}).get("proxy_symbol") or ""),
+                "day_change_pct": _number((snap or {}).get("day_change_pct")),
+                "change_15m_pct": _number((snap or {}).get("change_15m_pct")),
+                "age_sec": age_sec if isinstance(snap, dict) else None,
+                "imputed": False,
+                "scoring_ready": False,
+                "source": str((snap or {}).get("source") or ""),
+                "source_frequency": source_frequency if isinstance(snap, dict) else "",
+                "source_exchange": str((snap or {}).get("source_exchange") or ""),
+                "five_minute_bars": _number(
+                    (((snap or {}).get("trend") or {}).get("five_minute_bars"))
+                ) if isinstance(snap, dict) else None,
+                "required_bars": _number(
+                    (((snap or {}).get("trend") or {}).get("required_bars"))
+                ) if isinstance(snap, dict) else None,
+                "source_delay_minutes": source_delay_minutes,
+                "data_date": str((snap or {}).get("data_date") or ""),
+                "fallback_reason": str((snap or {}).get("fallback_reason") or ""),
+            }
             continue
 
         available_macro_keys.add(key)
@@ -2198,6 +2234,10 @@ def score_usa_market_regime(snapshot, params=None):
             "source_delay_minutes": source_delay_minutes,
             "data_date": str(snap.get("data_date") or ""),
             "fallback_reason": str(snap.get("fallback_reason") or ""),
+            "source_exchange": str(snap.get("source_exchange") or ""),
+            "five_minute_bars": _number(((snap.get("trend") or {}).get("five_minute_bars"))),
+            "required_bars": _number(((snap.get("trend") or {}).get("required_bars"))),
+            "scoring_ready": True,
         }
 
     macro_mean_score = (
@@ -2224,6 +2264,10 @@ def score_usa_market_regime(snapshot, params=None):
                 "source_delay_minutes": _number(snap.get("source_delay_minutes"), 0.0),
                 "data_date": str(snap.get("data_date") or ""),
                 "fallback_reason": str(snap.get("fallback_reason") or ""),
+                "source_exchange": str(snap.get("source_exchange") or ""),
+                "five_minute_bars": _number(((snap.get("trend") or {}).get("five_minute_bars"))),
+                "required_bars": _number(((snap.get("trend") or {}).get("required_bars"))),
+                "scoring_ready": False,
             }
             imputed_macro_keys.append(key)
 
