@@ -30,7 +30,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
         start = source.index("def log_to_sheet_col(")
-        end = source.index("def _get_trading_session_label", start)
+        end = source.find("\\ndef ", start + 1)
+        if end < 0:
+            end = len(source)
         sheet_logger = source[start:end]
         self.assertNotIn("if not is_confirmed_fill_row:", sheet_logger)
         self.assertIn("is_operational_state_row", sheet_logger)
