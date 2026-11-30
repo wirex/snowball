@@ -1,8 +1,10 @@
 # SnowBall
 
-## BOS live entries — Stochastic monitor-only — 11.30.04
+## BOS live entries — Stochastic monitor-only — 11.30.05
 
 SnowBall keeps the market-specific BOS entry engines active while removing Stochastic from live order execution. Startup remains observation-only; actual automatic orders still require /auto on, supported session, KIS balance, risk, and existing order-protection checks.
+
+- **USA early-reversal monitor:** alert headings now state the completed-bar trend first and the opposing 60-second movement second (for example, bullish trend maintained + short-term decline observed). This is message-only and does not change entries, exits, or order execution.
 
 - **KOR:** the independent regular-session engine continues to buy from its existing completed 3-minute BOS / HH-HL structure with VWAP entry confirmation. It remains active during AUTO dual-market overlap so KOR orders are not lost while the USA main loop is running.
 - **USA:** the shared QUANT path is the live entry authority across DAY, PREMARKET, REGULAR, and AFTER analysis sessions. A completed 5-minute BOS/CHoCH determines direction; completed 1-minute EMA20 alignment and persistence confirm entry. Automatic order timing remains restricted by the existing regular-session gate.
