@@ -481,10 +481,13 @@ def score_usa_market_regime(snapshot, params=None):
         and required_macro
     )
 
-    if available_macro_weight > 0:
-        macro_score = macro_weighted_total / available_macro_weight
-    else:
-        macro_score = 0.0
+    # Missing macro inputs keep their configured share neutral; they are not
+    # re-scaled into the weight of the sources that happened to be available.
+    configured_macro_weight = sum(macro_weights.values())
+    macro_score = (
+        macro_weighted_total / configured_macro_weight
+        if configured_macro_weight > 0 else 0.0
+    )
 
     # Nasdaq futures remain visible as a market reference, but are not scored
     # again because the SOXX constituent basket already captures much of NQ.
@@ -800,9 +803,12 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     ) * 100.0
     samsung_component_score = samsung_score * 100.0
     hynix_component_score = hynix_score * 100.0
+    configured_us_market_weight = sum(us_market_weights.values())
+    # A missing SOX/SOXX/NQ source leaves only its own share neutral; it does
+    # not inflate the weight of the remaining US-market inputs.
     us_market_score = (
-        us_market_weighted_total / available_us_market_weight
-        if available_us_market_weight > 0 else 0.0
+        us_market_weighted_total / configured_us_market_weight
+        if configured_us_market_weight > 0 else 0.0
     ) * 100.0
 
     score = (
