@@ -9303,7 +9303,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 best_bar_count = bar_count
             # BAA is the DAYMARKET source. Once it supplies candles, do not
             # replace that live feed with a closed NAS/AMS route.
-            if bool(trend.get("ready")) or (session == "DAY" and bars):
+            if bool(trend.get("ready")) or (session == "DAY" and trend_history):
                 break
         except Exception as exc:
             exchange_errors.append(
