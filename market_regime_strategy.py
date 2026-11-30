@@ -41,10 +41,17 @@ USA_MACRO_WEIGHTS = {
     "DXY": 3.0,
     "WTI": 2.0,
 }
-USA_CONSTITUENT_WEIGHT = 80.0
+USA_SOXX_WEIGHT = 50.0
+USA_CONSTITUENT_WEIGHT = 30.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
 USA_MIN_COMPONENT_COVERAGE_PCT = 80.0
+VIX_SPIKE_WARNING_DAILY_PCT = 15.0
+VIX_SPIKE_CONFIRMED_DAILY_PCT = 25.0
+VIX_SPIKE_INTRADAY_PCT = 15.0
+VIX_SPIKE_MA10_DEVIATION_PCT = 15.0
+VIX_SPIKE_HIGH_RETENTION_PCT = -5.0
+VIX_SPIKE_TERM_RATIO = 1.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
@@ -645,6 +652,157 @@ def _fetch_critical_macro_snapshot(
             f"{key} 모든 데이터 공급자 실패: " + " || ".join(errors)
         ) from exc
 
+
+
+def _vix_daily_reference_metrics(daily_closes):
+    """Calculate VIX's 10-day SMA and 20-day two-sigma upper Bollinger band."""
+    values = [
+        float(value) for value in list(daily_closes or [])
+        if _number(value) is not None and float(value) > 0
+    ]
+    if len(values) < 20:
+        return {
+            "ready": False,
+            "daily_bars": len(values),
+            "required_bars": 20,
+            "sma10": None,
+            "bollinger_upper20": None,
+        }
+    recent10 = values[-10:]
+    recent20 = values[-20:]
+    mean20 = sum(recent20) / 20.0
+    variance20 = sum((value - mean20) ** 2 for value in recent20) / 20.0
+    std20 = math.sqrt(max(0.0, variance20))
+    return {
+        "ready": True,
+        "daily_bars": len(values),
+        "sma10": round(sum(recent10) / 10.0, 4),
+        "bollinger_middle20": round(mean20, 4),
+        "bollinger_std20": round(std20, 4),
+        "bollinger_upper20": round(mean20 + 2.0 * std20, 4),
+    }
+
+
+def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
+    """Classify VIX warning/spike from daily speed, intraday speed and term structure."""
+    params = params if isinstance(params, dict) else {}
+    vix = vix_snapshot if isinstance(vix_snapshot, dict) else {}
+    vix3m = vix3m_snapshot if isinstance(vix3m_snapshot, dict) else {}
+    max_age_sec = max(30.0, _number(params.get("max_age_sec"), 180.0))
+    daily_warning = _number(
+        params.get("daily_warning_pct"), VIX_SPIKE_WARNING_DAILY_PCT
+    )
+    daily_confirmed = _number(
+        params.get("daily_confirmed_pct"), VIX_SPIKE_CONFIRMED_DAILY_PCT
+    )
+    intraday_threshold = _number(
+        params.get("intraday_pct"), VIX_SPIKE_INTRADAY_PCT
+    )
+    ma10_threshold = _number(
+        params.get("ma10_deviation_pct"), VIX_SPIKE_MA10_DEVIATION_PCT
+    )
+    retained_floor = _number(
+        params.get("high_retention_pct"), VIX_SPIKE_HIGH_RETENTION_PCT
+    )
+    ratio_threshold = _number(
+        params.get("term_ratio"), VIX_SPIKE_TERM_RATIO
+    )
+
+    vix_age = _number(vix.get("age_sec"), 1e9)
+    vix3m_age = _number(vix3m.get("age_sec"), 1e9)
+    vix_last = _number(vix.get("last"))
+    vix3m_last = _number(vix3m.get("last"))
+    if vix_last is None or vix_last <= 0 or vix_age > max_age_sec:
+        return {
+            "available": False,
+            "level": "UNAVAILABLE",
+            "warning": False,
+            "confirmed": False,
+            "risk_off": False,
+            "reason": "VIX 실시간 데이터가 없거나 오래되어 위험 전환 판단 불가",
+            "vix_age_sec": vix_age,
+        }
+
+    daily_change = _number(vix.get("day_change_pct"))
+    change_60m = _number(vix.get("change_60m_pct"))
+    change_120m = _number(vix.get("change_120m_pct"))
+    retained = _number(vix.get("distance_from_session_high_pct"))
+    daily_metrics = vix.get("daily_reference") if isinstance(vix.get("daily_reference"), dict) else {}
+    sma10 = _number(daily_metrics.get("sma10"))
+    bb_upper = _number(daily_metrics.get("bollinger_upper20"))
+    sma_deviation = _pct_change(vix_last, sma10) if sma10 is not None and sma10 > 0 else None
+    bb_break = bool(bb_upper is not None and vix_last > bb_upper)
+    ratio = (
+        vix_last / vix3m_last
+        if vix3m_last is not None and vix3m_last > 0 and vix3m_age <= max_age_sec
+        else None
+    )
+    term_inverted = bool(ratio is not None and ratio > ratio_threshold)
+
+    daily_warning_hit = bool(daily_change is not None and daily_change >= daily_warning)
+    daily_spike_hit = bool(daily_change is not None and daily_change >= daily_confirmed)
+    ma_warning_hit = bool(sma_deviation is not None and sma_deviation >= ma10_threshold)
+    intraday_60m_hit = bool(
+        change_60m is not None and change_60m >= intraday_threshold
+        and retained is not None and retained >= retained_floor
+    )
+    intraday_120m_hit = bool(
+        change_120m is not None and change_120m >= intraday_threshold
+        and retained is not None and retained >= retained_floor
+    )
+    intraday_spike_hit = intraday_60m_hit or intraday_120m_hit
+    warning_reasons = []
+    if daily_warning_hit:
+        warning_reasons.append(f"전일 종가 대비 +{daily_change:.1f}%")
+    if ma_warning_hit:
+        warning_reasons.append(f"10일 평균 대비 +{sma_deviation:.1f}%")
+    if bb_break:
+        warning_reasons.append("20일 볼린저 상단 돌파")
+    if intraday_60m_hit:
+        warning_reasons.append(f"1시간 +{change_60m:.1f}% / 고점 유지 {retained:.1f}%")
+    if intraday_120m_hit:
+        warning_reasons.append(f"2시간 +{change_120m:.1f}% / 고점 유지 {retained:.1f}%")
+
+    # Strong daily shock or a sustained 1-2 hour shock must coincide with
+    # VIX spot > VIX3M (backwardation) before it becomes a hard Risk-Off override.
+    daily_confirmed_hit = daily_spike_hit and term_inverted
+    intraday_confirmed_hit = intraday_spike_hit and term_inverted
+    confirmed = daily_confirmed_hit or intraday_confirmed_hit
+    warning = bool(warning_reasons)
+    level = "SPIKE_CONFIRMED" if confirmed else "WARNING" if warning else "NORMAL"
+    reason = (
+        "VIX 급등 + 기간구조 역전 확인: " + ", ".join(warning_reasons)
+        if confirmed else
+        "VIX 급등 경계: " + ", ".join(warning_reasons)
+        if warning else
+        "VIX 급등 조건 미충족"
+    )
+    return {
+        "available": True,
+        "level": level,
+        "warning": warning,
+        "confirmed": confirmed,
+        "risk_off": confirmed,
+        "reason": reason,
+        "vix_last": round(vix_last, 4),
+        "vix3m_last": round(vix3m_last, 4) if vix3m_last is not None else None,
+        "vix_age_sec": round(vix_age, 1),
+        "vix3m_age_sec": round(vix3m_age, 1),
+        "daily_change_pct": round(daily_change, 3) if daily_change is not None else None,
+        "change_60m_pct": round(change_60m, 3) if change_60m is not None else None,
+        "change_120m_pct": round(change_120m, 3) if change_120m is not None else None,
+        "distance_from_session_high_pct": round(retained, 3) if retained is not None else None,
+        "sma10": sma10,
+        "sma10_deviation_pct": round(sma_deviation, 3) if sma_deviation is not None else None,
+        "bollinger_upper20": bb_upper,
+        "bollinger_break": bb_break,
+        "vix_vix3m_ratio": round(ratio, 4) if ratio is not None else None,
+        "term_inverted": term_inverted,
+        "daily_spike_hit": daily_spike_hit,
+        "intraday_spike_hit": intraday_spike_hit,
+        "warning_reasons": warning_reasons,
+        "daily_reference_ready": bool(daily_metrics.get("ready")),
+    }
 
 def _apply_sndk_substitution(weights):
     """Replace SK hynix ADR (SKHY) with Sandisk (SNDK) in the USA model basket."""
