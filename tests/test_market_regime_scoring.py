@@ -96,6 +96,31 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "timeout",
         )
 
+    def test_component_imputation_requires_at_least_configured_real_sample_count(self):
+        snap = self.snapshot()
+        macro = {
+            "US10Y": {**snap, "trend_score": 25.0},
+            "VIX": {**snap, "trend_score": -30.0},
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 20.0, "BBB": 20.0, "CCC": 20.0, "DDD": 20.0, "EEE": 20.0},
+            "components": {"AAA": snap, "BBB": snap},
+            "macro": macro,
+            "errors": {"CCC": "timeout", "DDD": "timeout", "EEE": "timeout"},
+            "off_session": True,
+        }, params={
+            "constituent_weight": 80.0,
+            "min_component_count": 5,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["data_diagnostics"]["component"]["available_count"], 2)
+        self.assertEqual(result["data_diagnostics"]["component"]["min_required_count"], 5)
+        self.assertIn("실제 수집 2/5개", result["reason"])
+
     def test_required_macro_absence_stays_wait_and_exposes_diagnostics(self):
         snap = self.snapshot()
         result = strategy.score_usa_market_regime({
