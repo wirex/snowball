@@ -16,9 +16,31 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.01.01"', SERVER)
-        self.assertIn('# Version: 12.01.01', SERVER.splitlines()[:10])
-        self.assertIn('VERSION = "12.01.01"', DECISION)
+        self.assertIn('VERSION = "12.01.02"', SERVER)
+        self.assertIn('# Version: 12.01.02', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.01.02"', DECISION)
+
+
+    def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
+        namespace = {
+            "CONFIG": {
+                "DATABENTO_API_KEY": "db-config",
+                "DATABENTO_DATASET": "EQUS.MINI",
+                "ALPACA_API_KEY": "alpaca-config",
+                "ALPACA_API_SECRET": "alpaca-secret",
+                "TWELVE_DATA_API_KEY": "twelve-config",
+            },
+            "LIVE_CONFIG": {},
+            "os": __import__("os"),
+        }
+        installed = install_market_regime_runtime(namespace)
+        self.assertIn("_market_regime_provider_keys", installed)
+        keys = installed["_market_regime_provider_keys"]()
+        self.assertEqual(keys["databento_api_key"], "db-config")
+        self.assertEqual(keys["alpaca_api_key"], "alpaca-config")
+        self.assertEqual(keys["alpaca_api_secret"], "alpaca-secret")
+        self.assertEqual(keys["twelve_data_api_key"], "twelve-config")
+        self.assertEqual(keys["databento_dataset"], "EQUS.MINI")
 
     def test_market_engine_windows_are_exclusive_and_cover_all_24_hours(self):
         namespace = {
