@@ -843,6 +843,15 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         and retained is not None and retained >= retained_floor
     )
     intraday_spike_hit = intraday_60m_hit or intraday_120m_hit
+    intraday_acceleration_hit = bool(
+        (change_60m is not None and change_60m >= intraday_threshold)
+        or (change_120m is not None and change_120m >= intraday_threshold)
+    )
+    intraday_faded_hit = bool(
+        intraday_acceleration_hit
+        and retained is not None
+        and retained < retained_floor
+    )
     warning_reasons = []
     if daily_warning_hit:
         warning_reasons.append(f"전일 종가 대비 +{daily_change:.1f}%")
@@ -854,6 +863,10 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         warning_reasons.append(f"1시간 +{change_60m:.1f}% / 고점 유지 {retained:.1f}%")
     if intraday_120m_hit:
         warning_reasons.append(f"2시간 +{change_120m:.1f}% / 고점 유지 {retained:.1f}%")
+    if intraday_faded_hit:
+        warning_reasons.append(
+            f"장중 급등 후 고점 대비 {retained:.1f}% 되돌림 — 구조적 급등 미확정"
+        )
 
     # Strong daily shock or a sustained 1-2 hour shock must coincide with
     # VIX spot > VIX3M (backwardation) before it becomes a hard Risk-Off override.
@@ -892,6 +905,7 @@ def analyze_vix_risk(vix_snapshot, vix3m_snapshot, params=None):
         "term_inverted": term_inverted,
         "daily_spike_hit": daily_spike_hit,
         "intraday_spike_hit": intraday_spike_hit,
+        "intraday_faded_hit": intraday_faded_hit,
         "warning_reasons": warning_reasons,
         "daily_reference_ready": bool(daily_metrics.get("ready")),
     }
