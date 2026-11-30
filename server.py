@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.03
+# Version: 12.01.04
+# 12.01.04: Fetch IEF/VIXY macro ETF candles directly from KIS; disable external fallback for these two inputs.
 # 12.01.03: Restrict Alpaca/Twelve Data stock endpoints to equity and ETF symbols.
 # 11.30.45: Retry inadequate or stale USA sources through StockData/API and Yahoo; bypass KIS index-minute history.
 # 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
@@ -600,7 +601,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.03"
+VERSION = "12.01.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9153,7 +9154,7 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
 
 
 def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
-    """Fetch KIS 5m stock candles; route SOX/VIX index history to external providers."""
+    """Fetch KIS 5m stock candles plus IEF/VIXY ETF macro proxies; keep SOX index external."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     constituents = (
         dict(constituents) if isinstance(constituents, dict)
@@ -9232,13 +9233,81 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
             f"{type(exc).__name__}: {str(exc)[:180]}"
         )
 
-    # The KIS overseas-index minute endpoint has no interval/count controls and
-    # has not returned enough completed history for the required 49-bar 5m model.
-    # Stop repeating an unusable call; SOX and VIX use the external provider chain.
-    for symbol in ("SOX", "VIX"):
-        result["errors"][f"INDEX:{symbol}"] = (
-            "KIS 지수 분봉 이력 부족 — ETF 대체지표는 Databento → Alpaca → Twelve Data → Yahoo 사용"
-        )
+    # IEF and VIXY are tradable US-listed ETFs, not yield/volatility indices.
+    # Read both directly through KIS's overseas-stock 5-minute candle endpoint.
+    # KIS exposes NAS/NYS/AMS exchange codes (not a separate Cboe BZX code), so
+    # VIXY tries the supported AMS route first, then NAS if the first route is empty.
+    etf_proxy_specs = (
+        ("US10Y", "IEF", ("NAS",)),
+        ("VIX", "VIXY", ("AMS", "NAS")),
+    )
+    for macro_key, symbol, exchanges in etf_proxy_specs:
+        best_snapshot = None
+        best_bar_count = -1
+        exchange_errors = []
+        for exchange in exchanges:
+            try:
+                payload = _kis_market_regime_api_get(
+                    stock_path,
+                    "HHDFS76950200",
+                    {
+                        "AUTH": "",
+                        "EXCD": exchange,
+                        "SYMB": symbol,
+                        "NMIN": "5",
+                        "PINC": "1",
+                        "NEXT": "",
+                        "NREC": "120",
+                        "FILL": "",
+                        "KEYB": "",
+                    },
+                )
+                bars = _kis_market_regime_parse_bars(payload, is_index=False)
+                snapshot = build_usa_intraday_snapshot_from_bars(
+                    bars,
+                    now_ts=now_ts,
+                    bar_interval_minutes=5,
+                    source="KIS OpenAPI",
+                )
+                snapshot.update({
+                    "symbol": symbol,
+                    "source_symbol": symbol,
+                    "proxy_symbol": symbol,
+                    "proxy_for": macro_key,
+                    "source_exchange": exchange,
+                })
+                trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+                bar_count = int(trend.get("five_minute_bars") or 0)
+                if bar_count > best_bar_count:
+                    best_snapshot = snapshot
+                    best_bar_count = bar_count
+                if bool(trend.get("ready")):
+                    best_snapshot = snapshot
+                    break
+            except Exception as exc:
+                exchange_errors.append(
+                    f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
+                )
+        if best_snapshot is not None:
+            result["macro"][macro_key] = best_snapshot
+            trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
+            if not bool(trend.get("ready")):
+                result["errors"][f"ETF:{symbol}"] = (
+                    f"KIS {symbol} 5분 추세봉 부족"
+                    f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 49)})"
+                    + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
+                )
+        else:
+            result["errors"][f"ETF:{symbol}"] = (
+                "KIS ETF 분봉 조회 실패"
+                + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
+            )
+
+    # KIS's overseas-index minute endpoint has not returned enough completed
+    # history for the required 49-bar model. Only the SOX index stays external.
+    result["errors"]["INDEX:SOX"] = (
+        "KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용"
+    )
 
     # KIS overseas-futures history is not enabled here: dated contract rolls
     # and exchange-local timestamps are not yet verified against this account's master.
