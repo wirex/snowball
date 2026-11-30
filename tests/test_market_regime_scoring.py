@@ -15,6 +15,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "change_5m_pct": intraday,
             "change_15m_pct": intraday,
             "volume_ratio_20": 1.0,
+            "trend_score": 65.0 if day >= 0 else -65.0,
+            "trend_direction": "BULLISH" if day >= 0 else "BEARISH",
             "timestamp": timestamp,
             "age_sec": age,
         }
@@ -123,6 +125,21 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIn("미국 시장자료 부족", result["reason"])
+
+
+    def test_component_score_ignores_raw_day_and_intraday_price_changes(self):
+        self.assertIsNone(strategy._component_score({
+            "day_change_pct": 5.0, "change_15m_pct": 2.0, "age_sec": 10.0,
+        }))
+
+    def test_analyze_trend_detects_uptrend_downtrend_and_fast_turn(self):
+        rising = [100.0 + index * 0.15 for index in range(100)]
+        falling = [120.0 - index * 0.15 for index in range(100)]
+        reversal = rising + [rising[-1] - index * 0.55 for index in range(14)]
+        self.assertEqual(strategy.analyze_trend(rising)["trend_direction"], "BULLISH")
+        self.assertEqual(strategy.analyze_trend(falling)["trend_direction"], "BEARISH")
+        self.assertLess(strategy.analyze_trend(reversal)["trend_score"], 0.0)
+
 
 
 if __name__ == "__main__":
