@@ -1,6 +1,6 @@
 # SnowBall
 
-## Current production architecture — 12.01.05
+## Current production architecture — 12.01.06
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
@@ -340,7 +340,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.30.17 — verified in server.py as VERSION = "11.30.17".
+12.01.06 — verified in decision_engine.py as VERSION = "12.01.06".
 
 
 ## Legacy market-tag compatibility — 11.30.01
