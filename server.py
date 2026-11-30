@@ -18696,14 +18696,13 @@ def _kor_vwap_log_3m_entry_diagnostic(diagnostic):
     )
 
 
-def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
-    """Dedicated KOR-only engine. USA execution and signal paths are untouched."""
+def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=False):
+    """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_VWAP_STATE
-    # The KOR 10:30 flow/futures/FX report remains active independently of the
-    # retired VWAP entry setting. allow_new_entries is not used for auto entry.
     now = _as_kst_datetime(now_kst)
     if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
         return False
+
     session_date = now.strftime("%Y-%m-%d")
     state = _kor_vwap_state_load()
     if state.get("session_date") != session_date:
@@ -18712,320 +18711,30 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
             KOR_VWAP_STATE = state
         _kor_vwap_state_save(force=True)
 
-    # Reuse same-date cash-auction and K200F futures context from either route.
-    # Neither source becomes a synthetic regular-session minute candle.
-    preopen_context = _build_kor_preopen_context(session_date)
-    if (
-        isinstance(preopen_context, dict)
-        and str(preopen_context.get("session_date") or "") == session_date
-        and state.get("preopen_context") != preopen_context
-    ):
-        state["preopen_context"] = dict(preopen_context)
-        _kor_vwap_state_save(force=True)
+    # Investor futures/spot flow and USD/KRW trend are Decision Engine inputs only.
+    if dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14):
+        _kor_vwap_collect_flow(force=False)
+    _kor_vwap_fetch_usdkrw_state(force=False)
 
-    state = kor_vwap_update_minute_bars(state, df_lev, now)
-    market = kor_vwap_market_snapshot(state, now)
-
-    # Five completed daily candles are required; missing history blocks new entries.
-    retry_after = float(state.get("daily_range_retry_after_ts", 0.0) or 0.0)
-    if (
-        state.get("daily_range_date") != session_date
-        and time.time() >= retry_after
-        and now.time() >= dtime(9, 5)
-    ):
-        average_range = _kor_vwap_fetch_daily_range_avg(session_date)
-        if average_range is not None:
-            state["daily_range_avg_pct"] = average_range
-            state["daily_range_date"] = session_date
-            state["daily_range_retry_after_ts"] = 0.0
-        else:
-            state["daily_range_retry_after_ts"] = time.time() + 300.0
-    average_range = _safe_float(state.get("daily_range_avg_pct"), None)
-
-    # Collect cumulative investor snapshots independently of AUTO and position state.
-    flow = None
-    if dtime(9, 10) <= now.time() <= dtime(15, 14):
-        flow = _kor_vwap_collect_flow(force=False)
-    else:
-        history = state.get("flow_history") or []
-        flow = history[-1] if history else None
-
-    # The one-minute regime scorer owns all KOR automatic entries and reversals.
-    if now.weekday() < 5 and dtime(10, 30) <= now.time() < dtime(15, 15):
-        try:
-            _market_regime_kor_tick(now_kst=now, market=market)
-        except Exception as _kor_regime_error:
-            log_event_keepalive(
-                "KOR_MARKET_REGIME_TICK_ERROR",
-                f"⚠️ [KOR MARKET REGIME] 평가 오류: {type(_kor_regime_error).__name__}: {_kor_regime_error}",
-                interval_sec=60,
-            )
-
-    # 11.30.17: Stop here. KOR flow/futures/FX above is collected only for the Decision Engine.
-    # Legacy VWAP, BOS, and independent position-entry/exit logic are retired.
-    return True
-
-    # An accepted-but-unverified entry is reconciled before considering another order.
-    pending_active = isinstance(state.get("pending_entry"), dict)
-    if pending_active:
-        _kor_vwap_try_pending_entry(state)
-        pending_active = isinstance(state.get("pending_entry"), dict)
-
-    position = state.get("position") if isinstance(state.get("position"), dict) else None
-    holdings = None
-    if position:
-        balance_cache = BALANCE_CACHE.get("KOR", {}) or {}
-        balance_age = time.time() - float(balance_cache.get("timestamp", 0.0) or 0.0)
-        holdings = _kor_vwap_holdings(force=balance_age > 20.0)
-        if holdings is not None:
-            actual_qty = _kor_vwap_holding_qty(holdings, position.get("ticker"))
-            if actual_qty <= 0:
-                # The common emergency-stop thread or an explicit manual action may have closed it.
-                state["position"] = None
-                state["last_exit_signal_key"] = ""
-                state["exit_notice_key"] = ""
-                state["overnight_position"] = False
-                position = None
-                _kor_vwap_state_save(force=True)
-            else:
-                position["qty"] = actual_qty
-                actual_info = (holdings or {}).get(str(position.get("ticker"))) or {}
-                actual_avg = _safe_float(actual_info.get("avg_price"), 0.0)
-                if actual_avg > 0:
-                    position["entry_price"] = actual_avg
-
-    # A tracked holding that survived overnight is closed at the first regular-session opportunity.
-    if position and state.get("overnight_position") and now.time() >= dtime(9, 10):
-        ticker = str(position.get("ticker") or "")
-        live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
-        if live_price > 0:
-            _kor_vwap_submit_exit(
-                state,
-                position,
-                {
-                    "reason": "OVERNIGHT_SAFETY_EXIT",
-                    "return_pct": (
-                        (live_price / max(0.0001, float(position.get("entry_price") or live_price)) - 1.0)
-                        * 100.0
-                    ),
-                },
-                holdings=holdings,
-            )
-        _kor_vwap_state_save(force=True)
-        # The overnight safety-exit path normally returns early. Still deliver
-        # the scheduled 11:30 report if an overnight holding keeps this path active.
-        if kor_vwap_should_send_1130_review(
-            now, state.get("morning_review_report_date"), session_date
-        ):
-            review_holdings = _kor_vwap_holdings(force=True)
-            review_message = kor_vwap_build_1130_review_message(
-                position,
-                market,
-                live_price=live_price,
-                holdings=review_holdings,
-                auto_enabled=not is_observation_mode(),
-                exit_reason="OVERNIGHT_SAFETY_EXIT",
-            )
-            if _kor_vwap_send(review_message):
-                state["morning_review_date"] = session_date
-                state["morning_review_report_date"] = session_date
-                _kor_vwap_state_save(force=True)
-        return True
-
-    # One daily report only. A late restart does not invent the missing 10:30 comparison snapshot.
-    if now.time() >= dtime(10, 30) and state.get("report_1030_date") != session_date:
-        if now.time() <= dtime(10, 35):
-            _kor_vwap_10_30_report(now, market)
-        else:
-            sent = _kor_vwap_send(
-                "🟡 [KOR 10:30 수급 판단]\n"
-                "• 추천: 관망\n"
-                "• 사유: 서버가 10:35 이후 시작/복구되어 10:30 이전 비교 수급 표본이 없습니다.\n"
-                "• 과거 수급을 실시간으로 간주하지 않습니다."
-            )
-            state["report_1030_date"] = session_date
-            state["report_1030_direction"] = "WAIT"
-            state["report_1030_message"] = "10:35 이후 서버 복구 — 10:30 판단창을 놓쳐 당일 진입 없음"
-            state["report_1030_sent"] = bool(sent)
-            _kor_vwap_state_save(force=True)
-
-    # The 10:30 report remains a diagnostic snapshot; all entries and reversals
-    # are owned by the independent one-minute KOR market-regime score.
-
-    morning_review_position_snapshot = None
-    morning_review_live_price = None
-    morning_review_exit_reason = ""
-    position = state.get("position") if isinstance(state.get("position"), dict) else None
-    entry = None
-    if position:
-        ticker = str(position.get("ticker") or "")
-        ticker_label = _kor_vwap_ticker_label(ticker)
-        if str(position.get("phase") or "") == "MORNING_LONG":
-            morning_review_position_snapshot = dict(position)
-        live_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
-        if live_price > 0:
-            if morning_review_position_snapshot is not None:
-                morning_review_live_price = live_price
-            log_event_keepalive(
-                "KOR_LEGACY_POSITION_BOS_EOD_ONLY",
-                f"🛡️ [KOR DAILY STRATEGY] 기존 {ticker_label} 보유분 — 통합 BOS/EOD 관리기로 이전 대기",
-                interval_sec=300,
-            )
-        else:
-            log_event_keepalive(
-                "KOR_VWAP_POSITION_QUOTE_MISSING",
-                f"⚠️ [KOR VWAP] 보유종목 {ticker} 현재가 조회 실패 — "
-                "가격 확인 없이 청산/유지 판단을 하지 않음",
-                interval_sec=60,
-            )
-    elif allow_new_entries and not pending_active and not state.get("overnight_position"):
-        entry = None
-        log_event_keepalive(
-            "KOR_LEGACY_VWAP_ENTRIES_RETIRED",
-            "🛡️ [KOR DAILY STRATEGY] 기존 오전/오후 반복 VWAP 진입 비활성 — 10:30 단일 판단만 허용",
-            interval_sec=600,
-        )
-    _kor_diag = kor_vwap_build_entry_diagnostic(
-        state, market, flow, now, average_range,
-        allow_new_entries=allow_new_entries,
-        pending_active=pending_active,
-        min_daily_range_pct=_safe_float(
-            LIVE_CONFIG.get("KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT"), 0.60
+    state = _kor_vwap_state_load()
+    history = state.get("flow_history") or []
+    current_flow = history[-1] if history else None
+    market = {
+        "ready": bool(
+            isinstance(current_flow, dict)
+            and current_flow.get("futures_ok")
+            and current_flow.get("spot_ok")
         ),
-        flow_max_age_sec=_safe_float(
-            LIVE_CONFIG.get("KOR_VWAP_FLOW_MAX_AGE_SEC"), 420.0
+        "last_bar_key": (
+            str(int(float(current_flow.get("timestamp") or 0)))
+            if isinstance(current_flow, dict) else ""
         ),
-        entry=entry,
-    )
-
-    # Publish the independent KOR VWAP engine's structure and current trade
-    # decision into the common status map. No USA/global direction is reused.
-    _kor_structure_direction = str(
-        market.get("three_minute_trend_direction") or "NEUTRAL"
-    ).upper().strip()
-    _kor_bos_direction = str(
-        market.get("three_minute_bos_latched_direction") or "NEUTRAL"
-    ).upper().strip()
-    _kor_structure_aligned = bool(
-        market.get("three_minute_direction_aligned", False)
-    )
-    _kor_active_structure = (
-        _kor_structure_direction
-        if _kor_structure_direction in ("BULLISH", "BEARISH")
-        else "NEUTRAL"
-    )
-    _kor_entry_direction = str(
-        (entry or {}).get("direction") or "NEUTRAL"
-    ).upper().strip()
-    _kor_entry_ready = bool(
-        entry
-        and _kor_structure_aligned
-        and _kor_entry_direction == _kor_bos_direction
-        and _kor_entry_direction == _kor_structure_direction
-    )
-    _kor_market_direction = str(market.get("market_direction") or "NEUTRAL").upper()
-    _kor_market_direction_source = str(market.get("market_direction_source") or "NONE")
-    _kor_market_direction_status = str(market.get("market_direction_status") or "WAIT_DIRECTION_DATA")
-    _kor_preopen_bias_direction = str(market.get("preopen_bias_direction") or "UNKNOWN").upper()
-    _kor_preopen_bias_strength = str(market.get("preopen_bias_strength") or "UNKNOWN").upper()
-    _kor_decision_status = (
-        "ALLOW" if _kor_entry_ready and not is_observation_mode() and allow_new_entries
-        else "WAIT"
-    )
-    _kor_direction_map = LIVE_CONFIG.setdefault("_DIRECTION_DECISION_BY_MODE", {})
-    if not isinstance(_kor_direction_map, dict):
-        _kor_direction_map = {}
-        LIVE_CONFIG["_DIRECTION_DECISION_BY_MODE"] = _kor_direction_map
-    _kor_direction_map["KOR"] = {
-        "structure_direction": _kor_active_structure,
-        "bos_direction": _kor_bos_direction,
-        "entry_direction": _kor_entry_direction,
-        "trade_direction": (
-            _kor_entry_direction if _kor_decision_status == "ALLOW" else "NEUTRAL"
-        ),
-        "market_direction": _kor_market_direction,
-        "market_direction_source": _kor_market_direction_source,
-        "market_direction_status": _kor_market_direction_status,
-        "market_direction_actionable": bool(market.get("market_direction_actionable", False)),
-        "preopen_bias_direction": _kor_preopen_bias_direction,
-        "preopen_bias_strength": _kor_preopen_bias_strength,
-        "preopen_bias_status": str(market.get("preopen_bias_status") or "UNAVAILABLE"),
-        "preopen_futures_direction": str(market.get("preopen_futures_direction") or "UNKNOWN"),
-        "preopen_futures_vote_score": _safe_float(market.get("preopen_futures_vote_score"), 0.0),
-        "status": _kor_decision_status,
-        "source": "KOR_3M_BOS_HH_HL_LH_LL",
-        "reason": (
-            str((entry or {}).get("reason") or "새 3분봉 BOS/VWAP 진입조건 대기")
-            if _kor_entry_ready
-            else (
-                f"장전방향={_kor_preopen_bias_direction}({_kor_preopen_bias_strength}) "
-                f"| {_kor_market_direction_status} | "
-                + str(
-                    market.get("three_minute_direction_wait_reason")
-                    or f"3분 구조={_kor_active_structure}, 최근 확정 BOS={_kor_bos_direction} — "
-                       "구조 일치 및 신규 진입조건 대기"
-                )
-            )
-        ),
-        "session_date": session_date,
-        "updated_at": now.isoformat(),
     }
-    log_event_keepalive(
-        f"KOR_DIRECTION_DECISION_{_kor_active_structure}_{_kor_bos_direction}_{_kor_decision_status}",
-        f"🧭 [KOR DIRECTION DECISION] source=PREOPEN CONTEXT → REGULAR 3M BOS + HH/HL/LH/LL "
-        f"| 시장방향={_kor_market_direction}({_kor_market_direction_source}) "
-        f"| 방향상태={_kor_market_direction_status} "
-        f"| 장전={_kor_preopen_bias_direction}({_kor_preopen_bias_strength}) "
-        f"| 주구조={_kor_active_structure} | 확정 BOS={_kor_bos_direction} "
-        f"| 진입신호={_kor_entry_direction} | 매매판정={_kor_decision_status} "
-        f"| {_kor_direction_map['KOR']['reason']}",
-        interval_sec=60,
-    )
-    _kor_vwap_log_3m_entry_diagnostic(_kor_diag)
-    if entry:
-        _kor_vwap_submit_entry(state, entry)
 
-    # Daily 11:30 review is independent of AUTO ON/OFF and does not require
-    # an AUTO-managed MORNING_LONG position to exist.
-    if kor_vwap_should_send_1130_review(
-        now, state.get("morning_review_report_date"), session_date
-    ):
-        review_position = (
-            morning_review_position_snapshot
-            if morning_review_position_snapshot is not None
-            else (
-                state.get("position")
-                if isinstance(state.get("position"), dict)
-                else None
-            )
-        )
-        review_live_price = morning_review_live_price
-        if (
-            review_position
-            and str(review_position.get("phase") or "") == "MORNING_LONG"
-            and review_live_price is None
-        ):
-            review_ticker = str(review_position.get("ticker") or "")
-            review_live_price = float(
-                fetch_current_price(review_ticker, mode="KOR") or 0.0
-            )
-        review_holdings = _kor_vwap_holdings(force=True)
-        review_message = kor_vwap_build_1130_review_message(
-            review_position,
-            market,
-            live_price=review_live_price,
-            holdings=review_holdings,
-            auto_enabled=not is_observation_mode(),
-            exit_reason=morning_review_exit_reason,
-        )
-        if _kor_vwap_send(review_message):
-            state["morning_review_date"] = session_date
-            state["morning_review_report_date"] = session_date
-            _kor_vwap_state_save(force=True)
-
-    _kor_vwap_state_save(force=False)
+    clock = now.time().replace(tzinfo=None)
+    if dtime(10, 30) <= clock < dtime(15, 15):
+        return _market_regime_kor_tick(now_kst=now, market=market)
     return True
-
 
 
 def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
@@ -19171,53 +18880,17 @@ def kor_session_vwap_thread():
                 was_entry_enabled = allow_new_entries
 
             if not in_kor_regular:
-                # KRX pre-open: continuously build/publish a directional prior,
-                # but never synthesize regular bars or evaluate/submit orders.
+                # Keep pre-open KOSPI200 futures context; no VWAP/auction strategy runs.
                 collect_kor_premarket_futures_snapshot(now_kst)
-                if now_kst.strftime("%H%M") == "0859":
-                    _capture_kor_preopen_gap_snapshot(now_kst)
-                preopen_context = _build_kor_preopen_context(
-                    now_kst.strftime("%Y-%m-%d")
-                )
-                if preopen_context:
-                    preopen_date = now_kst.strftime("%Y-%m-%d")
-                    preopen_state = _kor_vwap_state_load()
-                    if preopen_state.get("session_date") != preopen_date:
-                        preopen_state = kor_vwap_reset_for_session(preopen_state, preopen_date)
-                    if preopen_state.get("preopen_context") != preopen_context:
-                        preopen_state["preopen_context"] = dict(preopen_context)
-                        with KOR_VWAP_STATE_LOCK:
-                            KOR_VWAP_STATE = preopen_state
-                        _kor_vwap_state_save(force=True)
-                    _publish_kor_preopen_direction_context(preopen_context, now_kst)
-                log_event_keepalive(
-                    "KOR_VWAP_PREOPEN_MONITOR",
-                    f"🕘 [KOR PREOPEN] 장전 방향 분석 "
-                    f"| KST={now_kst:%H:%M:%S} "
-                    "| 08:00 야간선물, 08:45 주간선물, 08:59 KODEX200 예상체결가 "
-                    "| 정규장 전 방향 후보만 산출 — 주문/VWAP/BOS 계산 없음",
-                    interval_sec=60,
-                )
                 time.sleep(5.0)
                 continue
 
-            df_lev = fetch_market_dataframe(KOR_LEV, mode="KOR")
             run_kor_session_vwap_strategy_serialized(
-                df_lev,
+                None,
                 now_kst=now_kst,
-                allow_new_entries=allow_new_entries,
+                allow_new_entries=False,
             )
             time.sleep(10.0)
-
-        except Exception as exc:
-            log_event_keepalive(
-                "DUAL_KOR_ENGINE_ERROR",
-                f"⚠️ [DUAL KOR ENGINE] 전략 스레드 오류 "
-                f"| {type(exc).__name__}: {exc}",
-                interval_sec=60,
-            )
-            time.sleep(10.0)
-
 
 
 # ==============================================================================
