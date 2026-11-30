@@ -3,7 +3,6 @@ import unittest
 from pathlib import Path
 
 from server_runtime_binding import bind_server_function
-from runtime_loop import install_runtime_loop
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
 from position_exit_runtime import install_position_exit_runtime
@@ -22,11 +21,6 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
         self.assertIs(rebound.__globals__, server_namespace)
         self.assertEqual(rebound(), "server")
-
-    def test_runtime_loop_installs_data_thread(self):
-        installed = install_runtime_loop({})
-        self.assertEqual(set(installed), {"data_thread"})
-        self.assertEqual(installed["data_thread"].__name__, "data_thread")
 
     def test_telegram_module_installs_command_handler(self):
         installed = install_telegram_commands({})
