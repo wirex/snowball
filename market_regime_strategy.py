@@ -375,7 +375,7 @@ def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeou
 def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None
 ):
-    """Get US10Y/VIX from Yahoo primary, Yahoo backup, then FRED daily data."""
+    """Try Yahoo primary/backup, StockData/API intraday, then FRED daily backup."""
     errors = []
     try:
         snapshot = fetch_yahoo_intraday_snapshot(
@@ -823,9 +823,18 @@ def score_usa_market_regime(snapshot, params=None):
             imputed_macro_keys.append(key)
 
     macro_coverage = available_macro_weight
-    required_macro_missing = [
-        key for key in required_macro_keys if key not in available_macro_keys
-    ]
+    required_macro_missing = []
+    for key in required_macro_keys:
+        if key not in available_macro_keys:
+            required_macro_missing.append(key)
+            continue
+        source_frequency = str(
+            (macro.get(key) or {}).get("source_frequency") or "1m"
+        ).lower()
+        # FRED daily close is an acceptable off-session reference, but it must
+        # never authorize regular-session direction/order decisions as if live.
+        if not bool(snapshot.get("off_session")) and source_frequency in {"1d", "daily"}:
+            required_macro_missing.append(f"{key}(정규장 실시간 자료 필요)")
     required_macro = not required_macro_missing
     configured_macro_weight = sum(macro_weights.values())
     macro_score = (
