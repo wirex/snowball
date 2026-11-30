@@ -2308,7 +2308,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                         )
 
                     log_to_all(COL_DECI,fill_msg)
-                    send_telegram_message(fill_msg)
+                    send_telegram_message(fill_msg, execution_fill=True)
                     if side=="SELL":
                         try: BALANCE_CACHE["USA" if is_usa else "KOR"]["timestamp"]=0
                         except Exception: pass
