@@ -1878,8 +1878,25 @@ def fetch_usa_market_snapshot(
             str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper() == "KIS OPENAPI"
             and _trend_ready(snapshots["reference"].get("SOX"), "SOX")
         ),
-        "kis_ief": str((snapshots["macro"].get("US10Y") or {}).get("source") or "").upper() == "KIS OPENAPI",
-        "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper() == "KIS OPENAPI",
+        "kis_ief_source": str((snapshots["macro"].get("US10Y") or {}).get("source") or ""),
+        "kis_vix_source": str((snapshots["macro"].get("VIX") or {}).get("source") or ""),
+        # The selected partial provider is still KIS data; completeness is a separate flag.
+        "kis_ief": str((snapshots["macro"].get("US10Y") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_ief_last": _number((snapshots["macro"].get("US10Y") or {}).get("last")),
+        "kis_vix_last": _number((snapshots["macro"].get("VIX") or {}).get("last")),
+        "kis_ief_symbol": str(
+            (snapshots["macro"].get("US10Y") or {}).get("symbol")
+            or (snapshots["macro"].get("US10Y") or {}).get("proxy_symbol") or "IEF"
+        ),
+        "kis_vix_symbol": str(
+            (snapshots["macro"].get("VIX") or {}).get("symbol")
+            or (snapshots["macro"].get("VIX") or {}).get("proxy_symbol") or "VIXY"
+        ),
+        "kis_ief_exchange": str((snapshots["macro"].get("US10Y") or {}).get("source_exchange") or ""),
+        "kis_vix_exchange": str((snapshots["macro"].get("VIX") or {}).get("source_exchange") or ""),
+        "kis_ief_frequency": str((snapshots["macro"].get("US10Y") or {}).get("source_frequency") or ""),
+        "kis_vix_frequency": str((snapshots["macro"].get("VIX") or {}).get("source_frequency") or ""),
         "kis_ief_trend_ready": _trend_ready(snapshots["macro"].get("US10Y"), "US10Y"),
         "kis_vix_trend_ready": _trend_ready(snapshots["macro"].get("VIX"), "VIX"),
         "kis_ief_bars": _number(
@@ -1887,6 +1904,12 @@ def fetch_usa_market_snapshot(
         ),
         "kis_vix_bars": _number(
             (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
+        ),
+        "kis_ief_required_bars": _number(
+            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 49.0
+        ),
+        "kis_vix_required_bars": _number(
+            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 49.0
         ),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
@@ -2522,6 +2545,9 @@ def score_usa_market_regime(snapshot, params=None):
                     if macro_mean_score is not None else None
                 ),
                 "missing_details": macro_missing_details,
+                # Keep the raw quote/provider payload independently of scoring rows.
+                # A short KIS history is visible for diagnosis but never score-eligible.
+                "raw_rows": {key: dict(value) for key, value in macro_rows.items()},
                 "required_missing": required_macro_missing,
             },
             "freshness": {
