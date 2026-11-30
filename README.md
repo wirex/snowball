@@ -1,20 +1,17 @@
 # SnowBall
 
-## Current production architecture — 11.30.15
+## Current production architecture — 11.30.17
 
-SnowBall uses one shared **Decision Engine** with independent KOR and USA parameter profiles. The engine evaluates fresh completed market data on a one-minute cadence and is the only automatic market-direction authority.
+SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed one-minute source samples and scores **trend structure**, not a simple rise/fall in the latest price.
 
-- **KOR profile:** KOSPI200 futures/spot flow and VWAP/price context plus USD/KRW, Samsung Electronics, and SK hynix. Default score weights are 50% flow/context, 25% Samsung, and 25% SK hynix.
-- **USA profile:** weighted SOXX constituents (65%) plus US10Y, WTI, DXY, VIX, and Nasdaq futures context (35%). SOXX constituent weights are refreshed from the issuer holdings file.
-- Both profiles return the same contract: `direction`, `weight`, `score`, `decision`, `status`, and `reason`. `weight` is directional score strength, not a probability or order size.
-- Missing/stale required data or a score inside the neutral band returns `NEUTRAL / WAIT`; it never fabricates a directional vote.
-- A direction reversal requires two distinct one-minute source samples in the opposite direction. The same completed minute is not counted twice.
-- **Entries and reversals:** only the Decision Engine may authorize automatic entry/reversal. `/auto on`, orderability, pending-order, balance verification, session, and risk gates remain mandatory. The server starts in observation mode.
-- **Exits:** the held ETF's completed 3-minute Bearish BOS remains exit-only. KOR forced liquidation remains 15:15 KST; USA forced liquidation remains 15:50 New York time.
-- **Legacy migration:** a verified pre-existing ORB position may be reconciled and migrated into the held-position BOS/EOD manager. The retired SOXX ORB entry/exit strategy itself is no longer loaded or run.
-- **Runtime structure:** `server.py` coordinates the application; the data loop, Telegram command handler, market-regime runtime, order-execution bridge, position-exit manager, and Decision Engine are separate modules.
-
-The older sections below are retained as historical configuration and migration notes. The active direction and order-authority policy is defined in this section and in `server.py`.
+- **Trend model:** EMA20/EMA50 alignment, completed-bar EMA slopes, and a fast-EMA bend that can flag a sharp trend reversal before the slower EMA relationship crosses.
+- **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. semiconductor / Nasdaq / rates / volatility trend context.
+- **USA profile:** dynamically weighted SOXX constituents' trend scores plus Treasury-yield, VIX, DXY and WTI trend context.
+- **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
+- **Orders:** BULLISH selects the leveraged ETF; BEARISH selects the inverse ETF. A direction reversal must be present in two distinct completed one-minute samples, then the held ETF is sold and the opposite ETF is bought after balance/order verification.
+- **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, and the independent SOXL accumulation/INVEST watcher do not create orders or user alerts.
+- **Exit:** Decision Engine trend reversal is the strategy exit. KOR 15:15 KST and USA 15:50 New York end-of-day liquidation remain as safeguards.
+- **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
 ## Automatic order safety gates — 11.26.24
 
@@ -331,7 +328,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.30.16 — verified in server.py as VERSION = "11.30.16".
+11.30.17 — verified in server.py as VERSION = "11.30.17".
 
 
 ## Legacy market-tag compatibility — 11.30.01
