@@ -18544,7 +18544,7 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 24시간 KOR/USA 매분 평가 "
+        "| Decision Engine 실행시간: KOR 08:00~16:00 KST / USA 16:00~익일 08:00 KST "
         "| 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용"
     )
     log_to_file(_system_start_msg)
