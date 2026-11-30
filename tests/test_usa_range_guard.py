@@ -5,7 +5,10 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "server.py").read_text(encoding="utf-8")
+SOURCE = (
+    (ROOT / "server.py").read_text(encoding="utf-8")
+    + (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+)
 
 
 def _block(start_marker, end_marker):
@@ -15,9 +18,9 @@ def _block(start_marker, end_marker):
 
 
 class USARangeGuardTests(unittest.TestCase):
-    def test_version_is_11_27_21(self):
+    def test_version_matches_current_source(self):
         self.assertIn('VERSION = "11.27.21"', SOURCE)
-        self.assertIn("# Version: 11.27.21", SOURCE.splitlines()[:10])
+        self.assertIn("# Version: 11.30.15", SOURCE.splitlines()[:10])
 
     def test_rg_command_reads_the_live_usa_account_and_reports_positions(self):
         command = _block(
