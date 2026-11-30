@@ -1283,17 +1283,36 @@ def fetch_usa_market_snapshot(
             and _number(item.get("age_sec"), 1e9) <= 900.0
         )
 
+    def _record_kis_fallback(section, key):
+        item = snapshots[section].get(key)
+        if not isinstance(item, dict) or _trend_ready(item):
+            return
+        age_sec = _number(item.get("age_sec"), 1e9)
+        trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
+        if age_sec > 900.0:
+            reason = f"KIS 자료 노후({age_sec:.0f}s, 허용 900s)"
+        else:
+            reason = str(
+                trend.get("reason")
+                or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
+            )
+        snapshots["kis_errors"][f"FALLBACK:{key}"] = reason
+
     # KIS feeds are preferred only when they provide a usable completed-bar trend.
     # Missing, stale or too-short KIS history falls back to the established Yahoo path.
-    symbols = {
-        ticker: ticker for ticker in constituents
-        if not _trend_ready(snapshots["components"].get(ticker))
-    }
+    symbols = {}
+    for ticker in constituents:
+        if not _trend_ready(snapshots["components"].get(ticker)):
+            _record_kis_fallback("components", ticker)
+            symbols[ticker] = ticker
     if not _trend_ready(snapshots["reference"].get("SOXX")):
+        _record_kis_fallback("reference", "SOXX")
         symbols["SOXX"] = "SOXX"
     if not _trend_ready(snapshots["macro"].get("VIX")):
+        _record_kis_fallback("macro", "VIX")
         symbols["VIX"] = "^VIX"
     if not _trend_ready(snapshots["reference"].get("SOX")):
+        _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
     external_symbols = {
         "US10Y": "^TNX",
