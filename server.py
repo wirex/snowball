@@ -34656,6 +34656,7 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_soxl_dca = threading.Thread(target=soxl_accumulation_watcher_thread, name="SOXLAccumulationWatcher", daemon=True)
     t_fast_stoch = threading.Thread(target=fast_stochastic_monitor_thread, name="FastStochasticMonitor", daemon=True)
+    t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_vwap.start()
@@ -34664,6 +34665,7 @@ if __name__ == "__main__":
     t_tele.start()
     t_soxl_dca.start()
     t_fast_stoch.start()
+    t_usa_regime.start()
     t_manual_guard.start()
     t_range_guard.start()
 
