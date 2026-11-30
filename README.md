@@ -1,6 +1,6 @@
 # SnowBall
 
-## 5-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.29.08
+## 5-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.30.01
 
 SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now connected to the live order path when `/auto on` is active; startup remains observation-only.
 
@@ -404,7 +404,14 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-11.29.08 — verified in server.py as VERSION = "11.29.08".
+11.30.01 — verified in server.py as VERSION = "11.30.01".
+
+## Telegram market tag fix — 11.30.01
+
+- Korean-market Fast Stochastic/BOS alerts now use the canonical `[KOR]` tag instead of `[국장]`.
+- U.S.-market alerts use `[USA]` instead of the legacy `[미장]` label in the same alert family.
+- Applies to completed 3-minute Bearish BOS sell alerts and completed 10-minute Stochastic buy alerts, including the monitor label.
+- Signal calculations, trigger conditions, order sizing, AUTO/session gates, and execution behavior are unchanged.
 
 
 ## SOXL daily accumulation score alerts — 11.25.07
