@@ -273,20 +273,74 @@ def _market_regime_status_message(mode, result, now_kst=None):
         if fx_score is not None:
             lines.append(f"• USD/KRW EMA 추세 점수: {fx_score:+.1f}")
     else:
+        soxx_score = _safe_float(details.get("soxx_score"), None)
         component_score = _safe_float(details.get("component_score"), None)
         macro_score = _safe_float(details.get("macro_score"), None)
-        constituent_weight = _safe_float(parameters.get("constituent_weight"), 80.0)
+        soxx_weight = _safe_float(parameters.get("soxx_weight"), 50.0)
+        constituent_weight = _safe_float(parameters.get("constituent_weight"), 30.0)
+        macro_portfolio_weight = _safe_float(
+            details.get("macro_portfolio_weight"),
+            100.0 - soxx_weight - constituent_weight,
+        )
+        soxx_data = details.get("soxx_data") if isinstance(details.get("soxx_data"), dict) else {}
+        vix_risk = details.get("vix_risk") if isinstance(details.get("vix_risk"), dict) else {}
         lines.append("• 항목별 평가 점수 (요인점수 / 전체 가중치)")
+        lines.append(
+            f"  - SOXX 자체 추세: {soxx_score:+.1f}점 ({soxx_weight:.0f}%)"
+            if soxx_score is not None else
+            f"  - SOXX 자체 추세: N/A ({soxx_weight:.0f}%)"
+        )
         lines.append(
             f"  - SOXX 구성종목 종합: {component_score:+.1f}점 ({constituent_weight:.0f}%)"
             if component_score is not None else
             f"  - SOXX 구성종목 종합: N/A ({constituent_weight:.0f}%)"
         )
         lines.append(
-            f"  - 거시경제 종합: {macro_score:+.1f}점 ({100.0-constituent_weight:.0f}%)"
+            f"  - 거시경제 종합: {macro_score:+.1f}점 ({macro_portfolio_weight:.0f}%)"
             if macro_score is not None else
-            f"  - 거시경제 종합: N/A ({100.0-constituent_weight:.0f}%)"
+            f"  - 거시경제 종합: N/A ({macro_portfolio_weight:.0f}%)"
         )
+        if soxx_data:
+            last_soxx = _safe_float(soxx_data.get("last"), None)
+            soxx_day = _safe_float(soxx_data.get("day_change_pct"), None)
+            soxx_15m = _safe_float(soxx_data.get("change_15m_pct"), None)
+            soxx_1h = _safe_float(soxx_data.get("change_60m_pct"), None)
+            lines.append(
+                "• SOXX 직접 시세: "
+                f"{last_soxx:.2f}" if last_soxx is not None else "• SOXX 직접 시세: N/A"
+            )
+            lines.append(
+                "• SOXX 변화율: "
+                f"당일 {soxx_day:+.2f}% / 15분 {soxx_15m:+.2f}% / 1시간 {soxx_1h:+.2f}%"
+                if soxx_day is not None and soxx_15m is not None and soxx_1h is not None
+                else "• SOXX 변화율: 일부 구간 데이터 부족"
+            )
+        if vix_risk:
+            level = str(vix_risk.get("level") or "UNAVAILABLE")
+            daily = _safe_float(vix_risk.get("daily_change_pct"), None)
+            one_hour = _safe_float(vix_risk.get("change_60m_pct"), None)
+            two_hour = _safe_float(vix_risk.get("change_120m_pct"), None)
+            ratio = _safe_float(vix_risk.get("vix_vix3m_ratio"), None)
+            sma_dev = _safe_float(vix_risk.get("sma10_deviation_pct"), None)
+            lines.append(
+                f"• VIX 위험 판정: {level}"
+                + (" | Risk-Off 강제전환" if vix_risk.get("risk_off") else "")
+            )
+            vix_parts = []
+            if daily is not None:
+                vix_parts.append(f"전일 대비 {daily:+.1f}%")
+            if one_hour is not None:
+                vix_parts.append(f"1시간 {one_hour:+.1f}%")
+            if two_hour is not None:
+                vix_parts.append(f"2시간 {two_hour:+.1f}%")
+            if sma_dev is not None:
+                vix_parts.append(f"10일 평균 이격 {sma_dev:+.1f}%")
+            if ratio is not None:
+                vix_parts.append(f"VIX/VIX3M {ratio:.3f}")
+            if vix_parts:
+                lines.append("  - " + " | ".join(vix_parts))
+            if vix_risk.get("reason"):
+                lines.append("  - " + str(vix_risk.get("reason"))[:260])
         rows = details.get("component_scores_by_ticker")
         if isinstance(rows, list) and rows:
             lines.append("• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/점수·편입비중)")
