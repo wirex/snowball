@@ -588,7 +588,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.19"
+VERSION = "11.30.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14435,7 +14435,10 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
     }
 
 from telegram_commands_runtime import install_telegram_commands as _install_telegram_commands
-globals().update(_install_telegram_commands(globals()))def telegram_command_thread():
+globals().update(_install_telegram_commands(globals()))
+
+
+def telegram_command_thread():
     log_to_file("📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작\n")
     offset = None
     while True:
