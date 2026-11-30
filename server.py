@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.17
+# Version: 11.30.23
+# 11.30.23: Restore independent /b manual-position and /rg USA range guards; prevent duplicate SELLs during pending range exits.
 # 11.30.17: Decision Engine trend-only strategy; retire BOS/Stochastic/VWAP strategy routes and non-trade alerts.
 # 11.30.16: Score USA with 80% SOXX constituents and 20% macro context; add US SOX/SOXX/NQ context to KOR and fix dynamic holdings classification.
 # 11.30.15: Split runtime loop, Telegram commands, market-regime runtime and held-position exit manager; retire SOXX ORB execution code.
@@ -11982,7 +11983,7 @@ def range_guard_thread():
                 pending_orders = dict(state.get("pending_orders") or {})
                 retry_after = dict(state.get("retry_after") or {})
 
-            if not active:
+            if not active and not pending_orders:
                 time.sleep(3.0)
                 continue
             if not (low > 0 and high > low and low != float("inf") and high != float("inf")):
@@ -12098,6 +12099,9 @@ def range_guard_thread():
                                 f"| 체결={float(fill.get('filled_qty', 0) or 0):g}주 — 중복주문 방지 대기",
                                 interval_sec=60,
                             )
+                    continue
+
+                if not active:
                     continue
 
                 if now_ts < float(retry_after.get(ticker, 0) or 0):
