@@ -1489,10 +1489,14 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     if mode is None:
         mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
     if _range_guard_blocks_non_guard_sell(side, ticker, is_range_guard):
+        try:
+            _blocked_requested_qty = float(qty or 0)
+        except (TypeError, ValueError, OverflowError):
+            _blocked_requested_qty = 0.0
         LIVE_CONFIG["LAST_ORDER_RESULT"] = {
             "ticker": ticker,
             "side": side,
-            "requested_qty": float(qty or 0),
+            "requested_qty": _blocked_requested_qty,
             "filled_qty": 0.0,
             "avg_fill_price": 0.0,
             "order_no": "",
