@@ -146,12 +146,13 @@ class EMAReversalWatchTests(unittest.TestCase):
         ast.parse(source)
         self.assertIn('"EMA_REVERSAL_WATCH_ACTIVE": _reversal_watch_active', source)
         self.assertIn('not _reversal_watch_active', source)
-        execute_tree = ast.parse(source)
+        order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
+        execute_tree = ast.parse(order_source)
         execute = next(
             node for node in execute_tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "execute_decision"
         )
-        execute_source = ast.get_source_segment(source, execute)
+        execute_source = ast.get_source_segment(order_source, execute)
         self.assertIn("not exit_only", execute_source)
         self.assertIn("EMA_REVERSAL_WATCH_ACTIVE", execute_source)
         self.assertIn("REVERSAL_WATCH", execute_source)
