@@ -9164,7 +9164,6 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
         "source": "KIS OpenAPI",
     }
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
-    index_path = "/uapi/overseas-price/v1/quotations/inquire-time-indexchartprice"
 
     # Exchange metadata for ADRs that are NYSE-listed; most SOXX holdings are NASDAQ.
     nyse_tickers = {"ASX", "STM", "TSM", "UMC"}
