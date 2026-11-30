@@ -510,15 +510,16 @@ def _kor_bluechip_score(snapshot):
     intraday_pct = _number(snapshot.get("change_15m_pct"))
     if intraday_pct is None:
         intraday_pct = _number(snapshot.get("change_5m_pct"))
-    if daily_pct is None or intraday_pct is None:
+    volume_ratio = _number(snapshot.get("volume_ratio_20"))
+    if daily_pct is None or intraday_pct is None or volume_ratio is None:
         return None
     base = (
         0.55 * _scaled(daily_pct, 1.8)
         + 0.45 * _scaled(intraday_pct, 0.35)
     )
-    volume_ratio = _number(snapshot.get("volume_ratio_20"), 1.0)
-    # Higher turnover strengthens an aligned move, but never flips its sign.
-    volume_factor = 1.0 + min(0.20, max(0.0, volume_ratio - 1.0) * 0.10)
+    # Thin turnover dampens the move; heavier turnover confirms it.
+    # This factor never reverses the sign of the price-direction score.
+    volume_factor = max(0.80, min(1.20, 0.80 + 0.20 * volume_ratio))
     return _clamp(base * volume_factor)
 
 
