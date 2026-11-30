@@ -231,12 +231,29 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{int(_safe_float(source_health.get('kis_component_count'), 0.0))}/"
                 f"{int(_safe_float(source_health.get('expected_component_count'), 0.0))}개"
                 f" | SOXX={'KIS' if source_health.get('kis_soxx') else '외부 보완'}"
-                f" | SOX={'KIS' if source_health.get('kis_sox') else '외부 보완'}"
-                f" | VIX={'KIS' if source_health.get('kis_vix') else '외부 보완'}"
+                f" | SOX={'KIS 미사용/외부' if not source_health.get('kis_sox') else 'KIS'}"
+                f" | VIX={'KIS 미사용/외부' if not source_health.get('kis_vix') else 'KIS'}"
                 f" | NQ={'KIS' if source_health.get('kis_nq') else '외부 보완'}"
                 f" | WTI={'KIS' if source_health.get('kis_wti') else '외부 보완'}"
                 f" | KIS 부족/노후 {int(_safe_float(source_health.get('kis_fallback_count'), 0.0))}개"
             )
+            provider_counts = source_health.get("provider_counts")
+            if isinstance(provider_counts, dict) and provider_counts:
+                priority = (
+                    "KIS OpenAPI", "StockData/API", "Yahoo Finance",
+                    "Yahoo Finance backup", "FRED/DGS10", "FRED/VIXCLS",
+                )
+                provider_parts = [
+                    f"{name} {int(_safe_float(provider_counts.get(name), 0.0))}개"
+                    for name in priority if _safe_float(provider_counts.get(name), 0.0) > 0
+                ]
+                other_parts = [
+                    f"{name} {int(_safe_float(count, 0.0))}개"
+                    for name, count in provider_counts.items() if name not in priority
+                ]
+                provider_parts.extend(other_parts)
+                if provider_parts:
+                    lines.append("• 실제 선택 공급자: " + " | ".join(provider_parts))
         kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
         if kis_errors:
             examples = list(kis_errors.items())[:3]
