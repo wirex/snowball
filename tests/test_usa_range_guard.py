@@ -82,7 +82,7 @@ class USARangeGuardTests(unittest.TestCase):
         )
         off = command[command.index('if len(parts) == 2 and parts[1].lower() == "off":'):]
         self.assertIn('state["active"] = False', off)
-        self.assertIn('state["tickers"] = list((state.get("pending_orders") or {}).keys())', off)
+        self.assertIn('_rg_state["tickers"] = list((_rg_state.get("pending_orders") or {}).keys())', off)
         self.assertIn("이미 접수된 매도 주문은 잔고/체결 확인까지", off)
 
 
