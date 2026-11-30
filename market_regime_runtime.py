@@ -348,8 +348,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
             expected_macro = int(_safe_float(quality.get("macro_expected_count"), 0) or 0)
             macro_points = _safe_float(quality.get("macro_coverage_points"), 0.0)
             macro_total = _safe_float(quality.get("macro_configured_points"), 0.0)
+            soxx_quality = "READY" if quality.get("soxx_ready") else "WAIT"
             lines.append(
-                f"• 데이터 품질: {quality_status} ({quality_gate}) | 구성종목 {component_count}/{expected_components} "
+                f"• 데이터 품질: {quality_status} ({quality_gate}) | SOXX 직접추세 {soxx_quality}"
+                f" | 구성종목 {component_count}/{expected_components} "
                 f"({component_coverage:.1f}%; 기준 {int(_safe_float(quality.get('component_min_required_count'), 24) or 24)}개/"
                 f"{_safe_float(quality.get('component_min_coverage_pct'), 90.0):.0f}%)"
                 f" | 거시 {macro_count}/{expected_macro} ({macro_points:.1f}/{macro_total:.1f}점)"
