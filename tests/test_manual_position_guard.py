@@ -66,7 +66,7 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertNotIn("SOXL_LOOP_ONLY_MODE", SOURCE)
         self.assertNotIn("soxl_loop_trading_thread", SOURCE)
         self.assertIn("def execute_decision(", SOURCE)
-        self.assertIn("def soxl_accumulation_watcher_thread():", SOURCE)
+        self.assertNotIn("def soxl_accumulation_watcher_thread():", SOURCE)
 
     def test_manual_buy_and_guard_exits_are_allowed_when_auto_is_off(self):
         self.assertIn("if is_observation_mode() and not is_manual:", SOURCE)
