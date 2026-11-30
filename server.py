@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.24
+# Version: 11.30.25
+# 11.30.25: Run both market Decision Engine scorers 24/7; keep orders regular-session-only and restore boot/session notices to Sheets and Telegram.
 # 11.30.24: Restore verified migration of legacy KOR/USA holdings into the Decision Engine exit ledger.
 # 11.30.23: Restore independent /b manual-position and /rg USA range guards; prevent duplicate SELLs during pending range exits.
 # 11.30.17: Decision Engine trend-only strategy; retire BOS/Stochastic/VWAP strategy routes and non-trade alerts.
@@ -590,7 +591,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.24"
+VERSION = "11.30.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1678,19 +1679,10 @@ def notify_market_session_boundaries():
 
         snapshots = {"KOR": kor_snapshot, "USA": usa_snapshot}
 
-        # Explicit single-market modes suppress notices from the other market.
-        manual_mode = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").upper().strip()
-        configured_mode = str(
-            LIVE_CONFIG.get("RAW_CURRENT_MODE")
-            or LIVE_CONFIG.get("MarketType")
-            or ""
-        ).upper().strip()
-        selected_mode = (
-            manual_mode if manual_mode in ("KOR", "USA", "NONE")
-            else configured_mode
-        )
-        suppress_kor_session_notice = selected_mode == "USA"
-        suppress_usa_session_notice = selected_mode == "KOR"
+        # Session status is operational information, not an order route.
+        # Always publish both exchanges so AUTO DUAL restarts are unambiguous.
+        suppress_kor_session_notice = False
+        suppress_usa_session_notice = False
 
         notice_state = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_STATE")
         if not isinstance(notice_state, dict):
@@ -1793,68 +1785,99 @@ def notify_market_session_boundaries():
                     continue
 
             expected_parts = {part_id for part_id, _message in message_parts}
-            sent_parts = set(partial_transitions.get(transition_key) or [])
+            expected_deliveries = {
+                f"{part_id}:{channel}"
+                for part_id in expected_parts
+                for channel in ("TELEGRAM", "SHEET")
+            }
+            raw_sent_state = partial_transitions.get(transition_key)
+            if isinstance(raw_sent_state, dict):
+                sent_by_part = {
+                    str(part_id): set(channels or [])
+                    for part_id, channels in raw_sent_state.items()
+                }
+            elif isinstance(raw_sent_state, list):
+                # Backward compatibility: older state marked a part sent after
+                # Telegram, but did not track worksheet delivery independently.
+                sent_by_part = {str(part_id): {"TELEGRAM"} for part_id in raw_sent_state}
+            else:
+                sent_by_part = {}
+            for part_id in expected_parts:
+                sent_by_part.setdefault(part_id, set())
 
-            # Track delivery per message. When one side succeeds and the other
-            # fails, retry only the failed side after 30 seconds.
+            # Retry each channel independently. A Telegram success must not hide
+            # a failed worksheet write, or vice versa.
             for part_id, message in message_parts:
-                if part_id in sent_parts:
-                    continue
+                for channel in ("TELEGRAM", "SHEET"):
+                    if channel in sent_by_part[part_id]:
+                        continue
 
-                part_attempt_key = f"{transition_key}:{part_id}"
-                last_attempt = float(attempts.get(part_attempt_key, 0) or 0)
-                now_ts = time.time()
-                if now_ts - last_attempt < 30.0:
-                    continue
-                attempts[part_attempt_key] = now_ts
+                    part_attempt_key = f"{transition_key}:{part_id}:{channel}"
+                    last_attempt = float(attempts.get(part_attempt_key, 0) or 0)
+                    now_ts = time.time()
+                    if now_ts - last_attempt < 30.0:
+                        continue
+                    attempts[part_attempt_key] = now_ts
 
-                try:
-                    sent = bool(send_telegram_message(message))
-                except Exception as _telegram_session_error:
-                    sent = False
-                    log_to_file(
-                        f"⚠️ [SESSION NOTICE] {market} {part_id} Telegram 예외: "
-                        f"{type(_telegram_session_error).__name__}: {_telegram_session_error}"
-                    )
-
-                if sent:
-                    sent_parts.add(part_id)
-                    partial_transitions[transition_key] = sorted(sent_parts)
-                    LIVE_CONFIG["_MARKET_SESSION_NOTICE_PARTIALS"] = partial_transitions
-                    attempts.pop(part_attempt_key, None)
                     try:
-                        # Log each lifecycle message independently as well.
-                        log_to_all(COL_SUMM, message)
-                    except Exception as _session_sheet_error:
+                        if channel == "TELEGRAM":
+                            sent = bool(send_telegram_message(
+                                message, apply_direction_light=False
+                            ))
+                        else:
+                            sent = bool(log_to_sheet_col(
+                                COL_SUMM, message, dedup_sec=5
+                            ))
+                    except Exception as _session_delivery_error:
+                        sent = False
                         log_to_file(
-                            f"⚠️ [SESSION NOTICE] {market} {part_id} 시트 기록 실패: "
-                            f"{type(_session_sheet_error).__name__}: {_session_sheet_error}"
+                            f"⚠️ [SESSION NOTICE] {market} {part_id} {channel} 예외: "
+                            f"{type(_session_delivery_error).__name__}: {_session_delivery_error}"
                         )
-                    log_to_file(
-                        f"✅ [SESSION NOTICE] {market} {part_id} Telegram 전송 성공 "
-                        f"| session={current_session} key={current_key}"
-                    )
-                else:
-                    log_event_keepalive(
-                        f"SESSION_NOTICE_RETRY_{market}_{part_id}",
-                        f"⚠️ [SESSION NOTICE] {market} {part_id} 전송 실패 — 30초 후 해당 메시지만 재시도",
-                        interval_sec=30,
-                    )
 
-            if expected_parts.issubset(sent_parts):
+                    if sent:
+                        sent_by_part[part_id].add(channel)
+                        partial_transitions[transition_key] = {
+                            key: sorted(value)
+                            for key, value in sent_by_part.items()
+                        }
+                        LIVE_CONFIG["_MARKET_SESSION_NOTICE_PARTIALS"] = partial_transitions
+                        attempts.pop(part_attempt_key, None)
+                        log_to_file(
+                            f"✅ [SESSION NOTICE] {market} {part_id} {channel} 전송 성공 "
+                            f"| session={current_session} key={current_key}"
+                        )
+                    else:
+                        log_event_keepalive(
+                            f"SESSION_NOTICE_RETRY_{market}_{part_id}_{channel}",
+                            f"⚠️ [SESSION NOTICE] {market} {part_id} {channel} 실패 — 30초 후 재시도",
+                            interval_sec=30,
+                        )
+
+            sent_deliveries = {
+                f"{part_id}:{channel}"
+                for part_id, channels in sent_by_part.items()
+                for channel in channels
+            }
+            if expected_deliveries.issubset(sent_deliveries):
                 notice_state[market] = current
                 partial_transitions.pop(transition_key, None)
                 for part_id in expected_parts:
-                    attempts.pop(f"{transition_key}:{part_id}", None)
+                    for channel in ("TELEGRAM", "SHEET"):
+                        attempts.pop(f"{transition_key}:{part_id}:{channel}", None)
                 if market == "KOR" and current_session == "REGULAR":
                     LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
                 log_to_file(
-                    f"✅ [SESSION NOTICE] {market} 세션 경계 알림 완료 "
+                    f"✅ [SESSION NOTICE] {market} 세션 알림 완료 "
+                    f"| channels=TELEGRAM+SHEET "
                     f"| parts={','.join(sorted(expected_parts))} "
                     f"| session={current_session} key={current_key}"
                 )
             else:
-                partial_transitions[transition_key] = sorted(sent_parts)
+                partial_transitions[transition_key] = {
+                    key: sorted(value)
+                    for key, value in sent_by_part.items()
+                }
 
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_STATE"] = notice_state
         LIVE_CONFIG["_MARKET_SESSION_NOTICE_ATTEMPTS"] = attempts
@@ -2545,9 +2568,22 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", str(msg))
         and ("체결시각" in str(msg) or "이번 체결" in str(msg) or "• 체결:" in str(msg))
     )
-    # Automatic Telegram notifications mirror verified transaction rows in TRADING.
-    # Direct command replies remain available to the command sender.
-    if not _manual_command_output and not _verified_trade_fill:
+    _telegram_session_boundary = bool(
+        "[SESSION]" in str(msg)
+        and any(_session_word in str(msg) for _session_word in ("→", " 시작", " 종료", " 진행 중"))
+    )
+    _telegram_startup_notice = (
+        "[BOOT]" in str(msg)
+        or ("[SYSTEM]" in str(msg) and "SnowBall Engine 시작" in str(msg))
+    )
+    # Transaction fills remain the normal automatic alert policy. Explicit
+    # startup/session lifecycle notices are the only operational exceptions.
+    if not (
+        _manual_command_output
+        or _verified_trade_fill
+        or _telegram_session_boundary
+        or _telegram_startup_notice
+    ):
         return False
 
     # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
@@ -2667,6 +2703,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         and not _telegram_trade_or_execution
         and not _manual_command_output
         and not _telegram_session_boundary
+        and not _telegram_startup_notice
     ):
         log_to_file(
             f"⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 "
@@ -16828,8 +16865,9 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_VWAP_STATE
     now = _as_kst_datetime(now_kst)
-    if now.weekday() >= 5 or now.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
-        return False
+    is_kor_trading_calendar_day = (
+        now.weekday() < 5 and now.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+    )
 
     session_date = now.strftime("%Y-%m-%d")
     state = _kor_vwap_state_load()
@@ -16840,7 +16878,10 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
         _kor_vwap_state_save(force=True)
 
     # Investor futures/spot flow and USD/KRW trend are Decision Engine inputs only.
-    if dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14):
+    if (
+        is_kor_trading_calendar_day
+        and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
+    ):
         _kor_vwap_collect_flow(force=False)
     _kor_vwap_fetch_usdkrw_state(force=False)
 
@@ -16859,10 +16900,9 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
         ),
     }
 
-    clock = now.time().replace(tzinfo=None)
-    if dtime(10, 30) <= clock < dtime(15, 15):
-        return _market_regime_kor_tick(now_kst=now, market=market)
-    return True
+    # Score every minute, including nights, weekends and holidays. The
+    # market-regime router independently blocks orders outside KOR regular hours.
+    return _market_regime_kor_tick(now_kst=now, market=market)
 
 
 def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
@@ -16874,159 +16914,56 @@ def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_ent
 
 
 def kor_session_vwap_thread():
-    """Collect KOR pre-open context, then run the regular-session VWAP strategy."""
-    global KOR_VWAP_STATE
+    """Run KOR Decision Engine scoring 24/7; the order router owns session gates."""
     log_to_file(
-        "🇰🇷 [DUAL KOR ENGINE] KOR VWAP 독립 감시 시작 "
-        "| 08:00 야간선물/장전선물 + 08:59 예상체결가 + 09:00~15:30 정규장 전략"
+        "🇰🇷 [KOR DECISION ENGINE] 24시간 감시 시작 "
+        "| 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 "
+        "| 실제 주문은 KOR 정규장 + /auto on에서만 허용"
     )
-    was_active = False
-    was_entry_enabled = None
-
+    last_minute_key = ""
     while True:
         try:
+            if not IS_ENGINE_RUNNING:
+                time.sleep(5.0)
+                continue
+
             now_kst = _as_kst_datetime()
-            now_time = now_kst.time().replace(tzinfo=None)
-            in_kor_monitor_window = (
-                now_kst.weekday() < 5
-                and dtime(8, 0) <= now_time < dtime(15, 30)
-            )
-            in_kor_regular = (
-                now_kst.weekday() < 5
-                and dtime(9, 0) <= now_time < dtime(15, 30)
-            )
-            if not in_kor_monitor_window or not IS_ENGINE_RUNNING:
-                LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
-                if was_active:
-                    log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
-                    was_active = False
-                    was_entry_enabled = None
-                time.sleep(5.0)
-                continue
+            minute_key = now_kst.strftime("%Y%m%d%H%M")
+            if minute_key != last_minute_key:
+                # Keep the pre-open KOSPI200 futures sample as an extra input;
+                # it is not an order route and does not limit the 24h scorer.
+                if (
+                    now_kst.weekday() < 5
+                    and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+                    and dtime(8, 0) <= now_kst.time().replace(tzinfo=None) < dtime(9, 0)
+                ):
+                    collect_kor_premarket_futures_snapshot(now_kst)
 
-            raw_mode = str(
-                LIVE_CONFIG.get("RAW_CURRENT_MODE")
-                or LIVE_CONFIG.get("MarketType")
-                or "AUTO"
-            ).upper().strip()
-            manual_override = str(
-                LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or ""
-            ).upper().strip()
-            dual_enabled = bool(
-                LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)
-            )
-            strategy_enabled = bool(
-                LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)
-            )
-            primary_mode = (
-                manual_override
-                if manual_override in ("KOR", "USA", "NONE")
-                else (
-                    raw_mode
-                    if raw_mode in ("KOR", "USA", "NONE")
-                    else str(
-                        LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
-                    ).upper().strip()
+                result = run_kor_session_vwap_strategy_serialized(
+                    None,
+                    now_kst=now_kst,
+                    allow_new_entries=False,
                 )
-            )
-
-            # Existing strategy-owned KOR state stays protected even if the operator
-            # changes /mode to USA/NONE or disables new entries in SETTING.
-            kor_state = _kor_vwap_state_load()
-            tracked_position = kor_state.get("position")
-            has_managed_position = bool(
-                isinstance(tracked_position, dict)
-                and _safe_float(tracked_position.get("qty"), 0.0) > 0
-            )
-            has_managed_order = bool(
-                isinstance(kor_state.get("pending_entry"), dict)
-                or isinstance(kor_state.get("pending_exit"), dict)
-                or kor_state.get("overnight_position")
-            )
-            has_managed_kor_state = has_managed_position or has_managed_order
-
-            kor_open, kor_reason = is_trading_day(mode="KOR")
-            allow_new_entries = bool(
-                in_kor_regular
-                and should_run_kor_vwap_worker(
-                    now_kst,
-                    is_kor_trading_day=kor_open,
-                    strategy_enabled=strategy_enabled,
-                    dual_monitor_enabled=dual_enabled,
-                    raw_mode=raw_mode,
-                    manual_override=manual_override,
-                    has_managed_position=False,
-                    primary_market_mode=primary_mode,
-                )
-            )
-            should_run = should_run_kor_vwap_worker(
-                now_kst,
-                is_kor_trading_day=kor_open,
-                strategy_enabled=(strategy_enabled or MARKET_REGIME_TRADING_ENABLED),
-                dual_monitor_enabled=dual_enabled,
-                raw_mode=raw_mode,
-                manual_override=manual_override,
-                has_managed_position=has_managed_kor_state,
-                primary_market_mode=primary_mode,
-            )
-            if not kor_open:
-                should_run = False
-                if allow_new_entries or has_managed_kor_state:
+                if isinstance(result, dict):
                     log_event_keepalive(
-                        "DUAL_KOR_CALENDAR_CLOSED",
-                        f"🇰🇷 [DUAL KOR ENGINE] 국장 휴장 — {kor_reason}",
-                        interval_sec=1800,
+                        f"KOR_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
+                        f"🇰🇷 [KOR DECISION ENGINE] {result.get('direction')} "
+                        f"| score={result.get('score')} "
+                        f"| status={result.get('status')} "
+                        f"| {result.get('reason') or '-'}",
+                        interval_sec=60,
                     )
+                last_minute_key = minute_key
 
-            if not should_run:
-                LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = False
-                if was_active:
-                    log_to_file("🇰🇷 [DUAL KOR ENGINE] KOR VWAP 감시 종료")
-                    was_active = False
-                    was_entry_enabled = None
-                time.sleep(5.0)
-                continue
-
-            LIVE_CONFIG["_DUAL_MARKET_ACTIVE_KOR"] = True
-            if not was_active or was_entry_enabled != allow_new_entries:
-                mode_label = (
-                    "장전 컨텍스트 분석 전용 — 실제 주문 불가"
-                    if not in_kor_regular
-                    else ("신규진입 + 보유관리" if allow_new_entries else "기존 KOR 보유분 청산감시 전용")
-                )
-                msg = (
-                    "🟢 🇰🇷 [DUAL MARKET] KOR VWAP 독립 감시 시작/전환\n"
-                    f"• 감시 모드: {mode_label}\n"
-                    f"• KST 분석 구간: {now_kst:%Y-%m-%d 08:00~15:30}\n"
-                    "• 실제 신규 주문: 09:00~15:30 정규장에만 허용\n"
-                    "• USA QUANT는 별도 메인 엔진에서 감시합니다.\n"
-                    "• 정규장 주문은 /auto on 및 기존 위험관리 조건을 통과해야 합니다."
-                )
-                log_to_file(msg.replace("\n", " | "))
-                send_telegram_message(msg)
-                was_active = True
-                was_entry_enabled = allow_new_entries
-
-            if not in_kor_regular:
-                # Keep pre-open KOSPI200 futures context; no VWAP/auction strategy runs.
-                collect_kor_premarket_futures_snapshot(now_kst)
-                time.sleep(5.0)
-                continue
-
-            run_kor_session_vwap_strategy_serialized(
-                None,
-                now_kst=now_kst,
-                allow_new_entries=False,
-            )
-            time.sleep(10.0)
+            time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
                 "KOR_DECISION_DATA_THREAD_ERROR",
-                f"⚠️ [KOR DECISION DATA] 입력 수집 오류 | {type(exc).__name__}: {exc}",
+                f"⚠️ [KOR DECISION ENGINE] 24시간 평가 오류 "
+                f"| {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
-            time.sleep(10.0)
-
+            time.sleep(5.0)
 
 DECISION_EXIT_POLL_LOCK = threading.RLock()
 DECISION_EXIT_LAST_POLL = {"KOR": "", "USA": ""}
@@ -18391,9 +18328,16 @@ if __name__ == "__main__":
     t_manual_guard.start()
     t_range_guard.start()
 
-    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine 시작 | KOR/USA 매분 시장 종합점수 | 국장 삼성전자·SK하이닉스 필수 | 반대방향 2회 확인 | 장마감 전 전량청산"
+    _system_start_msg = (
+        f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
+        "| Decision Engine 24시간 KOR/USA 매분 평가 "
+        "| 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용"
+    )
     log_to_file(_system_start_msg)
-    log_to_sheet_col(COL_SUMM, _system_start_msg)
+    log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
+    send_telegram_message(_system_start_msg, apply_direction_light=False)
+    # Send one ACTIVE notice per currently open exchange immediately at boot.
+    notify_market_session_boundaries()
 
     ny_tz = ZoneInfo("America/New_York")
     kr_reset_done_today = False
@@ -18407,6 +18351,10 @@ if __name__ == "__main__":
         try:
             now_kr = _as_kst_datetime()
             now_ny = now_kr.astimezone(ny_tz)
+
+            # Keep the observer alive so session START/END messages are emitted
+            # even when the server has been running across an exchange boundary.
+            notify_market_session_boundaries()
 
             if now_kr.day != last_check_day_kr:
                 kr_reset_done_today = False
