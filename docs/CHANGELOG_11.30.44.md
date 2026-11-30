@@ -5,12 +5,14 @@
 - The USA Decision Engine now requests KIS native 5-minute OHLC candles first for SOXX and the dynamic SOXX equity basket. Each overseas-stock request asks for up to 120 five-minute bars.
 - The collector attempts KIS overseas-index minute candles for SOX and VIX. Those observations are accepted only when the returned history can form at least 49 consecutive completed five-minute bars. A shorter history is rejected rather than weakening the four-hour structure test.
 - Per-symbol fallback remains enabled. A KIS request that fails, returns an unsupported symbol, lacks enough history, or is stale is replaced by the existing Yahoo/StockData/FRED path where configured. KIS errors and source selection are included in Decision Engine diagnostics.
-- Optional KIS overseas-futures minute-chart requests are wired for NQ and WTI. The futures endpoint requires a dated contract code, so the server reads:
+- Optional KIS overseas-futures minute-chart requests are wired for NQ and WTI. The futures endpoint requires a dated contract code and an exchange-local timestamp basis:
   - `KIS_USA_NQ_FUTURE_CODE`
   - `KIS_USA_NQ_FUTURE_EXCHANGE` (default `CME`)
+  - `KIS_USA_NQ_FUTURE_TIMEZONE` (default `America/Chicago`)
   - `KIS_USA_WTI_FUTURE_CODE`
-  - `KIS_USA_WTI_FUTURE_EXCHANGE` (default `ICE`)
-  Leave contract-code fields blank until the active contract is confirmed from the KIS overseas-futures master. The code does not guess or automatically roll a futures month.
+  - `KIS_USA_WTI_FUTURE_EXCHANGE` (required)
+  - `KIS_USA_WTI_FUTURE_TIMEZONE` (required)
+  Leave contract-code fields blank until the active contract is confirmed from the KIS overseas-futures master. The code does not guess or automatically roll a futures month, and it does not use a futures chart until the configured source timezone is explicit.
 - KIS five-minute bars are scored as native five-minute OHLC; they are not expanded into synthetic one-minute bars. The source freshness gate includes the natural five-minute completion interval.
 - U.S. early-close handling now treats Black Friday and weekday Christmas Eve as 13:00 ET sessions when deriving the regular-session close. This prevents after-hours bars from becoming the previous regular close.
 - If VIX is fresh but VIX3M is missing or stale, the VIX state is `PARTIAL`, not `NORMAL`; stale term data cannot confirm a term-structure Risk-Off event.
