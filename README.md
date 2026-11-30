@@ -1,8 +1,10 @@
 # SnowBall
 
-## 5-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.30.01
+## 5-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.30.02
 
 SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now connected to the live order path when `/auto on` is active; startup remains observation-only.
+
+- **Telegram inverse-ETF exclusion:** automatic Telegram alerts do not show SOXS or KODEX Inverse (114800), including inverse-only trade alerts. When a bullish SOXL/KODEX 200 message includes paired inverse reference prices, only the bullish ETF remains. Direct manual Telegram command replies are preserved. This is notification-only; market analysis, order routing, and trade execution logic are unchanged.
 
 - **SETTING parameters (default 14 / 3 / 20 / 80):** add the following rows to the `SETTING` worksheet. Column A is the variable name and column B is the value:
   - `FAST_STOCH_K_PERIOD` = `14`

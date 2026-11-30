@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.01
+# Version: 11.30.02
+# 11.30.02: Exclude SOXS/KODEX Inverse from automatic Telegram alerts; preserve manual command replies and trading logic.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
@@ -2454,6 +2455,79 @@ def _telegram_post_with_retry(url, payload, label="HTML", attempts=3, timeout=4)
     return None
 
 
+def _filter_inverse_etf_telegram_message(message):
+    """Hide inverse-ETF alerts from Telegram while retaining bullish ETF messages."""
+    raw = str(message or "")
+    inverse_pattern = re.compile(
+        r"(?<![A-Z0-9])SOXS(?![A-Z0-9])|KODEX\s*인버스|(?<!\d)114800(?!\d)|(?<![가-힣A-Za-z])인버스(?![가-힣A-Za-z])",
+        flags=re.IGNORECASE,
+    )
+    if not inverse_pattern.search(raw):
+        return raw, False
+
+    action_pattern = re.compile(
+        r"매수|매도|청산|체결|주문|타이밍|신호|진입|DCA|WATCH|BUY|SELL|ENTRY|EXIT",
+        flags=re.IGNORECASE,
+    )
+    selector_pattern = re.compile(
+        r"선택\s*대상|주문\s*종목|대상\s*종목|매매\s*대상|실행\s*종목|"
+        r"selected\s*ticker|target\s*ticker|ticker|symbol",
+        flags=re.IGNORECASE,
+    )
+
+    lines = raw.splitlines()
+    inverse_trade_alert = False
+    for index, line in enumerate(lines):
+        if not inverse_pattern.search(line):
+            continue
+        has_bullish_instrument = bool(
+            re.search(r"SOXL|KODEX\s*200|069500", line, flags=re.IGNORECASE)
+        )
+        if (
+            (selector_pattern.search(line) or action_pattern.search(line))
+            and not has_bullish_instrument
+        ):
+            inverse_trade_alert = True
+            break
+        if index == 0 and action_pattern.search(raw) and not has_bullish_instrument:
+            inverse_trade_alert = True
+            break
+    if inverse_trade_alert:
+        return None, True
+
+    # Keep the bullish instrument while removing inverse symbols from paired labels.
+    cleaned = re.sub(
+        r"\bSOXL\s*[/·,]\s*SOXS\b", "SOXL", raw, flags=re.IGNORECASE
+    )
+    cleaned = re.sub(
+        r"\bSOXL\s+(?:및|과|와)\s+SOXS\b", "SOXL", cleaned, flags=re.IGNORECASE
+    )
+    cleaned = re.sub(
+        r"\bKODEX\s*200\s*[/·,]\s*KODEX\s*인버스\b",
+        "KODEX 200", cleaned, flags=re.IGNORECASE
+    )
+
+    filtered_lines = []
+    for line in cleaned.splitlines():
+        if inverse_pattern.search(line):
+            # Common paired-price formats: keep SOXL/KODEX 200, drop only the inverse quote.
+            line = re.sub(
+                r"\s*[|/,·]\s*SOXS\b\s*(?:[:=]\s*)?(?:\$\s*)?[\d,.]*",
+                "", line, flags=re.IGNORECASE
+            )
+            line = re.sub(
+                r"\s*[|/,·]\s*(?:KODEX\s*)?인버스\b"
+                r"(?:\s*\([^)]*\))?\s*(?:[:=]\s*)?[\d,.]*\s*원?",
+                "", line, flags=re.IGNORECASE
+            )
+            if inverse_pattern.search(line):
+                continue
+        filtered_lines.append(line)
+
+    filtered = re.sub(r"\n{3,}", "\n\n", "\n".join(filtered_lines)).strip()
+    return (filtered or None), True
+
+
 def send_telegram_message(msg, manual_command=False, apply_direction_light=True):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
@@ -2477,6 +2551,22 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     _manual_command_output = bool(manual_command) or bool(
         getattr(_TELEGRAM_THREAD_CONTEXT, "manual_command", False)
     )
+
+    # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
+    # Manual command responses remain untouched; trade execution and data logic are unchanged.
+    if not _manual_command_output:
+        _filtered_telegram_msg, _inverse_telegram_message = (
+            _filter_inverse_etf_telegram_message(msg)
+        )
+        if _inverse_telegram_message and _filtered_telegram_msg is None:
+            log_to_file(
+                f"⏭️ [TELEGRAM INVERSE ETF EXCLUDED] 자동 역방향 ETF 알림 억제 "
+                f"| prefix={str(msg).splitlines()[0][:120]}"
+            )
+            return True
+        if _filtered_telegram_msg is not None:
+            msg = _filtered_telegram_msg
+            _msg_lower = str(msg or "").lower()
 
     # 11.12.03: USA KST 07:00~10:00 GAP은 계산 공백이 아니라 사용자 알림 공백이다.
     # KIS 분봉/EMA/BOS/CHoCH 상태 계산은 data_thread에서 계속 진행하며,
