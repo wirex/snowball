@@ -391,6 +391,30 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 yahoo.assert_not_called()
                 yahoo_backup.assert_not_called()
 
+    def test_kor_us_market_context_uses_kis_for_ief_vixy_only(self):
+        kis_macro = {
+            "macro": {
+                "US10Y": {**self.snapshot(), "symbol": "IEF",
+                           "proxy_symbol": "IEF", "source": "KIS OpenAPI"},
+                "VIX": {**self.snapshot(), "symbol": "VIXY",
+                        "proxy_symbol": "VIXY", "source": "KIS OpenAPI"},
+            },
+            "errors": {},
+        }
+        with patch.object(
+            strategy, "_fetch_intraday_snapshot_with_fallbacks",
+            return_value={**self.snapshot(), "source": "Yahoo Finance"},
+        ) as fallback:
+            result = strategy.fetch_kor_us_market_snapshot(
+                now_ts=1_795_000_100.0,
+                kis_macro_snapshot_fetcher=lambda **kwargs: kis_macro,
+            )
+        called_symbols = {call.args[0] for call in fallback.call_args_list}
+        self.assertNotIn("IEF", called_symbols)
+        self.assertNotIn("VIXY", called_symbols)
+        self.assertEqual(result["US10Y"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["VIX"]["source"], "KIS OpenAPI")
+
     def test_sndk_substitution_replaces_skhy_and_keeps_official_sndk_weight(self):
         replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.80})
         self.assertNotIn("SKHY", replaced)
@@ -975,6 +999,48 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
         self.assertIn("SOXX 직접 추세 데이터 부족", result["reason"])
+
+    def test_partial_kis_ief_vixy_quotes_remain_visible_while_macro_trend_waits(self):
+        good = self.snapshot()
+        good["source"] = "KIS OpenAPI"
+        good["source_frequency"] = "5m"
+        good["trend"] = {"ready": True, "trend_score": 70.0,
+                         "five_minute_bars": 60, "required_bars": 49}
+        ief = {
+            **good, "last": 94.12, "symbol": "IEF", "proxy_symbol": "IEF",
+            "source_exchange": "NAS",
+            "trend": {"ready": False, "trend_score": None,
+                      "five_minute_bars": 24, "required_bars": 49},
+        }
+        vixy = {
+            **good, "last": 20.75, "symbol": "VIXY", "proxy_symbol": "VIXY",
+            "source_exchange": "AMS",
+            "trend": {"ready": False, "trend_score": None,
+                      "five_minute_bars": 27, "required_bars": 49},
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 100.0},
+            "components": {"AAA": good},
+            "reference": {"SOXX": good},
+            "macro": {"US10Y": ief, "VIX": vixy},
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0, "constituent_weight": 30.0,
+            "min_component_count": 1, "min_component_coverage": 0.80,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0},
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["macro"]["US10Y"]["last_value"], 94.12)
+        self.assertEqual(result["macro"]["US10Y"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["macro"]["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(result["macro"]["VIX"]["last_value"], 20.75)
+        self.assertEqual(result["macro"]["VIX"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 27)
+        self.assertFalse(result["macro"]["US10Y"]["scoring_ready"])
+        self.assertFalse(result["macro"]["VIX"]["scoring_ready"])
 
     def test_usa_score_weights_direct_soxx_ahead_of_constituent_basket(self):
         snap = self.snapshot()
