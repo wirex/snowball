@@ -932,6 +932,17 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         "us_market_scores": us_market_scores,
         "details": {
             "flow_context_score": round(flow_context_score, 2),
+            "fx_trend_score": round(fx_trend_score, 2) if fx_trend_score is not None else None,
+            "flow_inputs": {
+                key: _number(current_flow.get(key))
+                for key in (
+                    "futures_foreign_net_qty",
+                    "futures_institution_net_qty",
+                    "spot_foreign_net_qty",
+                    "spot_institution_net_qty",
+                    "program_net_buy_amt",
+                )
+            },
             "samsung_day_change_pct": samsung_day,
             "samsung_15m_change_pct": samsung_15m,
             "samsung_volume_ratio_20": samsung_vol,
