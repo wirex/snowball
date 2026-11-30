@@ -10,6 +10,7 @@
 - Move the main data loop to runtime_loop.py.
 - Move Telegram command handling to telegram_commands_runtime.py.
 - Move KOR/USA market-regime state, sampling, and reversal routing to market_regime_runtime.py.
+- Move KIS BUY/SELL submission, order decision, and order verification functions to order_execution_runtime.py without changing their safety gates.
 - Move held-position completed 3-minute Bearish BOS exit management to position_exit_runtime.py.
 - Add server_runtime_binding.py to bind extracted functions to the same server global state namespace so existing runtime state and safety gates stay shared.
 
@@ -20,6 +21,6 @@
 - Remove the unused fixed-time daily-entry helper; the Decision Engine is the only automatic direction/entry authority.
 
 ## Size and validation
-- server.py decreased from 1,644,018 to 1,160,914 source characters (483,104 fewer, about 29.4%).
+- server.py decreased from 1,644,018 to 1,050,158 source characters (593,860 fewer, about 36.1%).
 - Added regression coverage for the runtime function-global binding and module installers.
 - No live KIS order was placed as part of this refactor. Runtime deployment and live-account validation remain separate.
