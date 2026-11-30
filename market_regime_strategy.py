@@ -256,10 +256,10 @@ def usa_market_cycle_key(timestamp):
         stamp, timezone.utc
     ).astimezone(ZoneInfo("Asia/Seoul"))
     session = usa_session_from_kst(local_kst)
-    if session not in {"DAY", "PREMARKET", "REGULAR"}:
+    if session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
         return ""
     trade_date = local_kst.date()
-    if session == "REGULAR" and local_kst.hour < 10:
+    if session in {"REGULAR", "AFTER"} and local_kst.hour < 10:
         trade_date -= timedelta(days=1)
     return trade_date.isoformat()
 
