@@ -319,6 +319,36 @@ class MarketRegimeScoringTests(unittest.TestCase):
         daily.assert_not_called()
         self.assertEqual(result["proxy_symbols"], {"US10Y": "IEF", "VIX": "VIXY"})
 
+
+
+    def test_stock_and_etf_fallback_apis_skip_index_future_and_fx_symbols(self):
+        yahoo_snapshot = {
+            **self.snapshot(),
+            "source": "Yahoo Finance",
+            "trend": {"ready": True, "trend_score": 20.0,
+                      "five_minute_bars": 60, "required_bars": 49},
+        }
+        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "WTI"), ("DX-Y.NYB", "DXY")):
+            with self.subTest(symbol=symbol), patch.object(
+                strategy, "_fetch_alpaca_intraday_snapshot",
+            ) as alpaca, patch.object(
+                strategy, "_fetch_twelvedata_intraday_snapshot",
+            ) as twelve, patch.object(
+                strategy, "fetch_yahoo_intraday_snapshot",
+                return_value=dict(yahoo_snapshot),
+            ):
+                strategy._fetch_intraday_snapshot_with_fallbacks(
+                    symbol, key, now_ts=1_795_000_100.0,
+                    range_period="5d",
+                    provider_keys={
+                        "alpaca_api_key": "alpaca-test",
+                        "alpaca_api_secret": "secret-test",
+                        "twelve_data_api_key": "twelve-test",
+                    },
+                )
+                alpaca.assert_not_called()
+                twelve.assert_not_called()
+
     def test_fallback_prefers_databento_for_ief_before_alpaca_and_yahoo(self):
         snapshot = self.snapshot()
         snapshot.update({
