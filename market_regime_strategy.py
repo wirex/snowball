@@ -46,7 +46,7 @@ USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
 # KOR also uses the previous US semiconductor session and live Nasdaq futures.
-KOR_US_MARKET_WEIGHTS = {"SOX": 8.0, "SOXX": 6.0, "NQ": 6.0}
+KOR_US_MARKET_WEIGHTS = {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0}
 KOR_US_MARKET_MAX_AGE_SEC = 259200.0
 KOR_US_FUTURES_MAX_AGE_SEC = 180.0
 KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
@@ -276,6 +276,8 @@ def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
         "SOX": ("^SOX", "5d"),
         "SOXX": ("SOXX", "5d"),
         "NQ": ("NQ=F", "1d"),
+        "US10Y": ("^TNX", "5d"),
+        "VIX": ("^VIX", "5d"),
     }
     result = {"errors": {}, "fetched_at": float(
         now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
@@ -703,7 +705,11 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             continue
         if _number(snap.get("age_sec"), 1e9) > max_age:
             continue
-        value = _macro_score("NQ", snap) if key == "NQ" else _component_score(snap)
+        value = (
+            _macro_score(key, snap)
+            if key in ("NQ", "US10Y", "VIX")
+            else _component_score(snap)
+        )
         if value is None:
             continue
         us_market_scores[key] = round(value * 100.0, 2)
@@ -844,7 +850,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         reasons.append(f"삼성전자 거래량/최근20분 {samsung_vol:.2f}배")
     if hynix_vol is not None:
         reasons.append(f"하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
-    for key in ("SOX", "SOXX", "NQ"):
+    for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
         snap = us_market.get(key)
         if key in us_market_scores and isinstance(snap, dict):
             daily = _number(snap.get("day_change_pct"), 0.0)
@@ -864,7 +870,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     hynix_ts = int(_number((hynix or {}).get("timestamp"), 0.0) or 0)
     us_keys = ":".join(
         f"{key}={int(_number((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
-        for key in ("SOX", "SOXX", "NQ")
+        for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX")
     )
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
     data_key = (
