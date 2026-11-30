@@ -3,7 +3,7 @@
 ## Changes
 
 - USA SOXX and constituent fallback now tries StockData/API before Yahoo Finance when STOCKDATA_API_KEY is configured.
-- A provider is accepted only when its completed 5-minute trend is ready and its latest observation is within the permitted age, including explicitly declared source delay. A successful HTTP response with fewer than 49 contiguous completed 5-minute bars or stale data is rejected and the next provider is tried.
+- A provider is accepted only when its completed 5-minute trend is ready and its latest observation is within the same freshness gate used by scoring: 180 seconds for 1-minute equity data, 300 seconds for native 5-minute data and macro inputs, plus explicitly declared source delay. A successful HTTP response with fewer than 49 contiguous completed 5-minute bars or stale data is rejected and the next provider is tried.
 - If StockData/API is not configured or does not provide usable data, Yahoo Finance and the Yahoo backup host are tried in order.
 - The same quality-aware provider chain now applies to SOX, VIX, VIX3M, US10Y, DXY, WTI, and NQ external fallbacks. US10Y/VIX FRED daily snapshots remain off-session references and cannot satisfy regular-session live-data requirements.
 - KIS's overseas-index minute endpoint is no longer called for SOX/VIX because it has not returned the history required by the four-hour/49-bar structure model. Those indices use external providers directly.
