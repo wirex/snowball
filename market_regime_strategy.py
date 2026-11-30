@@ -558,7 +558,12 @@ def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3, provider_api_key=No
         for key, (symbol, range_period) in symbols.items():
             if key in CRITICAL_MACRO_FRED_SERIES:
                 future = pool.submit(
-                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period
+                    _fetch_critical_macro_snapshot,
+                    key,
+                    symbol,
+                    now_ts,
+                    range_period,
+                    provider_api_key,
                 )
             else:
                 future = pool.submit(
