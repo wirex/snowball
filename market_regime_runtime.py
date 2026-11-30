@@ -177,7 +177,7 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
         now_kst,
         regime_entry=True,
     )
-    fast_state = _fast_stochastic_trade_state_load()
+    fast_state = _decision_engine_trade_state_load()
     position = (fast_state.get("positions") or {}).get(mode)
     pending = (fast_state.get("pending_orders") or {}).get(mode)
     accepted_or_pending = bool(submitted or isinstance(position, dict) or isinstance(pending, dict))
@@ -226,11 +226,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    fast_state = _fast_stochastic_trade_state_load()
+    fast_state = _decision_engine_trade_state_load()
     if bool(fast_state.get("state_load_error")):
         _market_regime_state_save()
         return False
-    if _fast_stochastic_reconcile_pending(mode, fast_state) == "WAIT":
+    if _decision_engine_reconcile_pending(mode, fast_state) == "WAIT":
         _market_regime_state_save()
         return False
 
