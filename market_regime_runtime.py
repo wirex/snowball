@@ -199,7 +199,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     local_now, local_clock, session_date = _market_regime_local_clock(mode, now_kst)
     minute_key = local_now.strftime("%Y%m%d%H%M")
     result = result if isinstance(result, dict) else {}
-    source_key = str(result.get("data_key") or "").strip()
+    source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
     market_state = _market_regime_market_state(mode, session_date)
     if market_state is None:
         return False
@@ -441,13 +441,18 @@ def _market_regime_kor_result(now_kst, market):
         else {}
     )
     if not current_fresh or not previous_ready:
-        return {
-            "direction": "WAIT",
-            "score": 0.0,
-            "status": "DATA_WAIT",
-            "reason": "최근 외국인 선물·현물 수급의 연속 표본 부족",
-            "data_key": "",
-        }
+        # Still pass a minute-keyed DATA_WAIT through the shared Decision Engine.
+        # This keeps the KOR scorer active 24/7 without fabricating stale signals.
+        wait_key = "DATA_WAIT:" + now_kst.strftime("%Y%m%d%H%M")
+        return DECISION_ENGINE.evaluate_minute(
+            "KOR",
+            wait_key,
+            market=market,
+            current_flow=current_flow or {},
+            previous_flow=previous_flow or {},
+            fx=fx,
+            bluechips=bluechips,
+        )
     # Use the same source key as score_kor_market_regime so each distinct
     # completed source sample is scored once, even if the KOR worker loops faster.
     flow_ts = int(_safe_float(current_flow.get("timestamp"), 0.0) or 0)
@@ -479,18 +484,31 @@ def _market_regime_kor_result(now_kst, market):
 
 
 def _market_regime_kor_tick(now_kst=None, market=None):
+    """Score KOR once per minute at all hours; order routing stays session-gated."""
     now_kst = _as_kst_datetime(now_kst)
-    if now_kst.weekday() >= 5 or now_kst.time().replace(tzinfo=None) < dtime(10, 30):
-        return False
     result = _market_regime_kor_result(now_kst, market)
-    return _market_regime_apply_direction("KOR", result, now_kst=now_kst)
+    _market_regime_apply_direction("KOR", result, now_kst=now_kst)
+    log_event_keepalive(
+        f"KOR_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
+        f"🇰🇷 [KOR DECISION ENGINE] {result.get('direction')} "
+        f"| score={result.get('score')} | status={result.get('status')} "
+        f"| {result.get('reason') or '-'}",
+        interval_sec=60,
+    )
+    return result
 
 
-def _market_regime_fetch_usa_snapshot(force=False):
+def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True):
     runtime = USA_MARKET_REGIME_RUNTIME
     now_ts = time.time()
     cached = runtime.get("snapshot")
     cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
+    if not allow_fetch:
+        return cached if isinstance(cached, dict) else {
+            "components": {}, "macro": {}, "errors": {},
+            "weights": MARKET_REGIME_SOXX_CONSTITUENTS,
+            "weights_as_of": MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
+        }
     if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
         return cached
     with USA_MARKET_REGIME_FETCH_LOCK:
@@ -506,9 +524,11 @@ def _market_regime_fetch_usa_snapshot(force=False):
         return snapshot
 
 
-def _market_regime_usa_tick(now_kst=None, force_fetch=False):
+def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
-    snapshot = _market_regime_fetch_usa_snapshot(force=force_fetch)
+    snapshot = _market_regime_fetch_usa_snapshot(
+        force=force_fetch, allow_fetch=allow_fetch
+    )
     components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
     source_minutes = sorted(
@@ -528,8 +548,12 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False):
         "USA", completed_bar_key, snapshot=snapshot
     )
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    if now_ny.timetz().replace(tzinfo=None) < dtime(10, 0):
-        # Premarket and Nasdaq-futures context are collected, but orders wait for NY 10:00.
+    session = get_usa_session(now_kst)
+    if (
+        now_ny.timetz().replace(tzinfo=None) < dtime(10, 0)
+        and session in ("DAY", "PREMARKET")
+    ):
+        # DAY/PREMARKET and Nasdaq-futures context are scored, but orders wait.
         _, _, session_date = _market_regime_local_clock("USA", now_kst)
         market_state = _market_regime_market_state("USA", session_date)
         if market_state is not None:
@@ -538,20 +562,20 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False):
             market_state["premarket_data_key"] = result.get("data_key") or ""
             _market_regime_state_save()
         return result
-    if get_usa_session(now_kst) != "REGULAR":
+    if session != "REGULAR":
         return result
     _market_regime_apply_direction("USA", result, now_kst=now_kst)
     return result
 
 
 def usa_market_regime_thread():
-    """Evaluate the SOXX constituent and macro score once for each new New York minute."""
+    """Run USA Decision Engine scoring 24/7; fetch only while market data can update."""
     log_to_file(
-        "🇺🇸 [USA MARKET REGIME] 감시 시작 "
+        "🇺🇸 [USA DECISION ENGINE] 24시간 감시 시작 "
         f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
         f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
-        "| 10Y/VIX/DXY/WTI (NQ 참고) | 새 1분 데이터마다 평가 "
-        "| 최초 NY 10:00 | NY 15:50 이후 신규매수 금지"
+        "| 1분마다 점수 평가 | 장외에는 캐시만 사용해 DATA_WAIT 처리 "
+        "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
     while True:
@@ -559,31 +583,42 @@ def usa_market_regime_thread():
             now_kst = _as_kst_datetime()
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             session = get_usa_session(now_kst)
-            if session in ("DAY", "PREMARKET", "REGULAR"):
-                minute_key = now_ny.strftime("%Y%m%d%H%M")
-                if minute_key != last_minute_key:
-                    result = _market_regime_usa_tick(
-                        now_kst=now_kst,
-                        force_fetch=True,
+            market_data_session = session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+            minute_key = now_ny.strftime("%Y%m%d%H%M")
+
+            if minute_key != last_minute_key:
+                result = _market_regime_usa_tick(
+                    now_kst=now_kst,
+                    force_fetch=market_data_session,
+                    allow_fetch=market_data_session,
+                )
+                last_minute_key = minute_key
+
+                if market_data_session:
+                    log_event_keepalive(
+                        f"USA_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
+                        f"🇺🇸 [USA DECISION ENGINE] {result.get('direction')} "
+                        f"| score={result.get('score')} "
+                        f"| SOXX coverage={result.get('component_coverage_pct')}% "
+                        f"| macro={result.get('macro_coverage_points')}/20 "
+                        f"| {result.get('reason') or '-'}",
+                        interval_sec=60,
                     )
-                    last_minute_key = minute_key
-                    if now_ny.timetz().replace(tzinfo=None) >= dtime(10, 0):
-                        log_event_keepalive(
-                            f"USA_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
-                            f"🇺🇸 [USA MARKET REGIME] {result.get('direction')} "
-                            f"| score={result.get('score')} "
-                            f"| SOXX coverage={result.get('component_coverage_pct')}% "
-                            f"| macro={result.get('macro_coverage_points')}/20 "
-                            f"| {result.get('reason') or '-'}",
-                            interval_sec=60,
-                        )
-                time.sleep(1.0)
-            else:
-                time.sleep(10.0)
+                else:
+                    log_event_keepalive(
+                        "USA_DECISION_ENGINE_OFF_SESSION",
+                        f"🇺🇸 [USA DECISION ENGINE] 24시간 평가 유지 "
+                        f"| session={session} | 신규 데이터 없음/캐시 기준 WAIT "
+                        f"| 실제 주문 없음",
+                        interval_sec=300,
+                    )
+
+            time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
                 "USA_MARKET_REGIME_THREAD_ERROR",
-                f"⚠️ [USA MARKET REGIME] 평가 오류 — 다음 주기에 재시도: {type(exc).__name__}: {exc}",
+                f"⚠️ [USA DECISION ENGINE] 24시간 평가 오류 — 다음 주기에 재시도: "
+                f"{type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
             time.sleep(5.0)
