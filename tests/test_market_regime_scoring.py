@@ -48,18 +48,61 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertIn("NQ", result["reference_macro_scores"])
         self.assertNotIn("NQ", result["macro_scores"])
-        self.assertEqual(result["macro_coverage_points"], 15.0)
-        expected_macro = (
-            10.0 * strategy._macro_score("US10Y", macro["US10Y"])
-            + 5.0 * strategy._macro_score("VIX", macro["VIX"])
-        ) / 15.0 * 100.0
+        effective_macro_weights = result["macro_effective_weights"]
+        expected_coverage = effective_macro_weights["US10Y"] + effective_macro_weights["VIX"]
+        self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=2)
+        expected_macro = sum(
+            effective_macro_weights[key] * result["macro_scores"][key]
+            for key in effective_macro_weights
+        ) / sum(effective_macro_weights.values()) * 100.0
         self.assertAlmostEqual(result["macro_score"], expected_macro, places=2)
+        self.assertAlmostEqual(effective_macro_weights["VIX"],
+                               effective_macro_weights["US10Y"], places=2)
         self.assertIn("DXY", result["macro_scores"])
         self.assertIn("WTI", result["macro_scores"])
         self.assertEqual(
             set(result["data_diagnostics"]["macro"]["imputed_keys"]),
             {"DXY", "WTI"},
         )
+
+
+    def test_v18_relative_weights_tilt_usa_constituents_and_macro_without_changing_group_budgets(self):
+        base = self.snapshot()
+        components = {
+            "AAA": {**base, "trend_score": 10.0},
+            "NVDA": {**base, "trend_score": 80.0},
+            "MU": {**base, "trend_score": -40.0},
+        }
+        macro = {
+            "US10Y": {**base, "trend_score": 20.0, "proxy_symbol": "IEF"},
+            "VIX": {**base, "trend_score": -30.0, "proxy_symbol": "VIXY"},
+        }
+        result = strategy.score_usa_market_regime({
+            "weights": {"AAA": 50.0, "NVDA": 25.0, "MU": 25.0},
+            "components": components,
+            "reference": {"SOXX": base},
+            "macro": macro,
+            "errors": {},
+        }, params={
+            "soxx_weight": 50.0,
+            "constituent_weight": 30.0,
+            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
+            "min_component_coverage": 0.80,
+            "min_macro_weight_coverage": 15.0,
+            "required_macro_keys": ("US10Y", "VIX"),
+            "max_data_age_sec": 180.0,
+        })
+
+        self.assertAlmostEqual(result["soxx_weight"], 50.0, places=2)
+        self.assertAlmostEqual(result["constituent_weight"], 30.0, places=2)
+        rows = {row["ticker"]: row for row in result["component_scores_by_ticker"]}
+        self.assertAlmostEqual(sum(row["weight_pct"] for row in rows.values()), 100.0, places=2)
+        self.assertGreater(rows["NVDA"]["weight_pct"], rows["NVDA"]["issuer_weight_pct"])
+        self.assertEqual(rows["NVDA"]["v18_multiplier"], 2.0)
+        self.assertEqual(rows["MU"]["v18_multiplier"], 1.5)
+        self.assertAlmostEqual(result["macro_effective_weights"]["VIX"],
+                               result["macro_effective_weights"]["US10Y"], places=2)
+        self.assertAlmostEqual(sum(result["macro_effective_weights"].values()), 20.0, places=2)
 
     def test_partial_component_coverage_is_filled_with_available_weighted_mean(self):
         snap = self.snapshot()
@@ -699,6 +742,14 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("NQ", result["us_market_scores"])
         self.assertIn("US10Y", result["us_market_scores"])
         self.assertIn("VIX", result["us_market_scores"])
+
+        effective_factors = result["effective_factor_weights"]
+        self.assertAlmostEqual(effective_factors["SAMSUNG"], 40.0 * 1.5 / 3.5, places=2)
+        self.assertAlmostEqual(effective_factors["SK_HYNIX"], 40.0 * 2.0 / 3.5, places=2)
+        self.assertAlmostEqual(sum(result["effective_us_market_weights"].values()), 20.0, places=2)
+        self.assertGreater(result["effective_us_market_weights"]["SOXX"],
+                           result["effective_us_market_weights"]["SOX"])
+        self.assertEqual(result["v18_weighting"]["usdkrw_multiplier"], 1.5)
 
     def test_kor_waits_when_us_semiconductor_context_is_missing(self):
         stock = self.snapshot()
