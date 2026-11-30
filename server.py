@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.40
+# Version: 11.30.41
+# 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
 # 11.30.28: Preserve 7-day KOR flow/FX samples across calendar resets so 24h off-session scoring has completed data.
@@ -596,7 +597,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.40"
+VERSION = "11.30.41"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -17029,6 +17030,114 @@ DECISION_EXIT_POLL_LOCK = threading.RLock()
 DECISION_EXIT_LAST_POLL = {"KOR": "", "USA": ""}
 
 
+def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, now_kst):
+    """Adopt only the USA ETF already held in the same direction as the live regime.
+
+    An opposite-direction ETF is intentionally left untouched and is not imported
+    into the Decision Engine position ledger. The adopted quantity and average
+    purchase price come from a fresh KIS balance response.
+    """
+    mode = str(mode or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
+        return False
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return False
+
+    positions = state.setdefault("positions", {"KOR": None, "USA": None})
+    pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
+    if isinstance(positions.get("USA"), dict) or isinstance(pending_orders.get("USA"), dict):
+        return False
+
+    ticker = USA_LEV if direction == "BULLISH" else USA_INV
+    manual_state = _manual_position_get_state() or {}
+    manual_tickers = {
+        str(item).upper().strip()
+        for item in ((manual_state.get("positions") or {}).keys())
+    }
+    protected_tickers = {
+        str(item).upper().strip()
+        for item in (MANUAL_PROTECTED_TICKERS or [])
+    }
+    if ticker in manual_tickers or ticker in protected_tickers:
+        return False
+
+    holdings = _decision_engine_market_holdings("USA")
+    if holdings is None:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_MATCHING_BALANCE_WAIT_{ticker}",
+            f"⏳ [DECISION ENGINE] {ticker} 같은 방향 보유분 확인 실패 — 자동 인수 보류",
+            interval_sec=60,
+        )
+        return False
+    actual_qty = _decision_engine_holding_qty("USA", holdings, ticker)
+    if actual_qty <= 0:
+        return False
+
+    info = holdings.get(ticker) if isinstance(holdings.get(ticker), dict) else {}
+    entry_price = _safe_float(
+        info.get("avg_price")
+        or info.get("pchs_avg_pric")
+        or info.get("avg_buy_price"),
+        0.0,
+    )
+    if entry_price <= 0:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_MATCHING_AVG_WAIT_{ticker}",
+            f"⏳ [DECISION ENGINE] {ticker} 평균매입단가 미확인 — 실제 관리 포지션 인수 보류",
+            interval_sec=120,
+        )
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    ny_now = now_kst.astimezone(ZoneInfo("America/New_York"))
+    session_date = ny_now.strftime("%Y%m%d")
+    position = {
+        "mode": "USA",
+        "ticker": ticker,
+        "direction": direction,
+        "qty": int(actual_qty),
+        "entry_price": float(entry_price),
+        "signal_key": f"ACCOUNT_MATCHED:{ticker}:{session_date}",
+        "entry_at": now_kst.isoformat(timespec="seconds"),
+        # Start the management session on adoption day; do not misclassify
+        # an existing account lot as an unknown overnight strategy trade.
+        "session_date": session_date,
+        "allocation_pct": 100.0,
+        "paper": False,
+        "exit_requested": False,
+        "exit_reason": "",
+        "exit_source": "ACCOUNT_DIRECTION_MATCH",
+        "account_adopted": True,
+        "last_order_attempt_ts": 0.0,
+    }
+
+    if isinstance((state.get("positions") or {}).get("USA"), dict):
+        return False
+    if isinstance((state.get("pending_orders") or {}).get("USA"), dict):
+        return False
+    state["positions"]["USA"] = position
+    if not _decision_engine_trade_state_save():
+        state["positions"]["USA"] = None
+        return False
+
+    message = (
+        f"🔄 [DECISION ENGINE] 같은 방향 기존 보유분 인수 [USA] {ticker}\n"
+        f"• 실제 보유: {actual_qty:,}주 | 계좌 평균매입가: ${entry_price:,.4f}\n"
+        f"• 알고리즘 방향: {direction}\n"
+        "• 동일 종목 추가매수 없이 추세 청산 및 장마감 청산으로 관리합니다.\n"
+        "• 반대 방향 ETF 보유분은 자동 관리 대상에서 제외합니다."
+    )
+    log_event_keepalive(
+        f"DAILY_SINGLE_TRADE_MATCHING_ADOPTED_{ticker}",
+        f"✅ [DECISION ENGINE] USA 같은 방향 계좌 보유분 인수 | "
+        f"{ticker} {actual_qty:,}주 | 평단=${entry_price:,.4f}",
+        interval_sec=86400,
+    )
+    send_telegram_message(message)
+    return True
+
+
 def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     """Adopt only a previously strategy-tracked position after live KIS verification.
 
@@ -17107,6 +17216,19 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
             interval_sec=300,
         )
         return False
+    if mode == "USA":
+        regime_state = _market_regime_state_load() or {}
+        usa_market_state = ((regime_state.get("markets") or {}).get("USA") or {})
+        live_direction = str(usa_market_state.get("last_result_direction") or "").upper().strip()
+        expected_ticker = USA_LEV if live_direction == "BULLISH" else USA_INV if live_direction == "BEARISH" else ""
+        if not expected_ticker or ticker != expected_ticker:
+            log_event_keepalive(
+                f"DAILY_SINGLE_TRADE_LEGACY_DIRECTION_IGNORE_{ticker}",
+                f"ℹ️ [DECISION ENGINE] 기존 {ticker} 보유분은 현재 알고리즘 방향({live_direction or '미확정'})과 달라 "
+                "자동 인수·청산 대상에서 제외합니다.",
+                interval_sec=300,
+            )
+            return False
     if ticker in manual_tickers or ticker in protected_tickers:
         return False
 
@@ -17547,10 +17669,12 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         if not regime_entry and not (dtime(10, 0) <= ny_clock < dtime(10, 5)):
             return False
         legacy = _usa_soxx_orb_load_state()
-        if isinstance(legacy.get("active_trade"), dict) or isinstance(legacy.get("pending_order"), dict):
+        legacy_trade = legacy.get("active_trade")
+        legacy_ticker = str(legacy_trade.get("ticker") or "").upper().strip() if isinstance(legacy_trade, dict) else ""
+        if isinstance(legacy.get("pending_order"), dict) or legacy_ticker == ticker:
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_USA_LEGACY_POSITION_BLOCK",
-                "🛡️ [DAILY SINGLE TRADE] 기존 USA SOXX ORB 상태/주문 존재 — 중복진입 차단",
+                "🛡️ [DAILY SINGLE TRADE] 동일 종목의 기존 USA SOXX ORB 상태/미체결 주문 존재 — 중복진입 차단",
                 interval_sec=120,
             )
             return False
@@ -17564,10 +17688,11 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     manual_state = _manual_position_get_state() or {}
     manual_tickers = {str(key).upper().strip() for key in ((manual_state.get("positions") or {}))}
     protected_tickers = {str(item).upper().strip() for item in (MANUAL_PROTECTED_TICKERS or [])}
-    if any(item in manual_tickers or item in protected_tickers for item in pair):
+    protected_check_tickers = (ticker,) if mode == "USA" else pair
+    if any(item in manual_tickers or item in protected_tickers for item in protected_check_tickers):
         log_event_keepalive(
             f"DAILY_SINGLE_TRADE_MANUAL_BLOCK_{mode}",
-            f"🔐 [DAILY SINGLE TRADE] {mode} 종목이 수동 보호 대상 — 자동매수 차단",
+            f"🔐 [DAILY SINGLE TRADE] {mode} 매수 대상({ticker})이 수동 보호 대상 — 자동매수 차단",
             interval_sec=300,
         )
         return False
@@ -17581,14 +17706,27 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         )
         return False
     held = {item: _decision_engine_holding_qty(mode, holdings, item) for item in pair}
-    if any(quantity > 0 for quantity in held.values()):
+    blocking_holdings = (
+        {ticker: held.get(ticker, 0)}
+        if mode == "USA" else held
+    )
+    if any(quantity > 0 for quantity in blocking_holdings.values()):
         log_event_keepalive(
             f"DAILY_SINGLE_TRADE_EXISTING_HOLDING_BLOCK_{mode}",
-            f"🛡️ [DAILY SINGLE TRADE] {mode} 기존/미등록 보유종목 존재 — 자동 인수·추가매수 금지 "
-            + " | ".join(f"{item}={qty}" for item, qty in held.items()),
+            f"🛡️ [DAILY SINGLE TRADE] {mode} 매수 대상({ticker}) 보유분 존재 — 중복매수 차단 "
+            + " | ".join(f"{item}={qty}" for item, qty in blocking_holdings.items()),
             interval_sec=120,
         )
         return False
+    if mode == "USA":
+        opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV
+        if held.get(opposite_ticker, 0) > 0:
+            log_event_keepalive(
+                f"DAILY_SINGLE_TRADE_OPPOSITE_HOLDING_IGNORED_{opposite_ticker}",
+                f"ℹ️ [DAILY SINGLE TRADE] 반대 방향 ETF {opposite_ticker} "
+                f"{held[opposite_ticker]:,}주 보유 확인 — 자동 인수·청산하지 않고 무시합니다.",
+                interval_sec=300,
+            )
 
     price = float(fetch_current_price(ticker, mode=mode) or 0.0)
     if price <= 0:
