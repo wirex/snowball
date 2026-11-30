@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.29.09
+# Version: 11.30.01
+# 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
 # 11.29.07: Label legacy USA SOXX ORB entry events as observation-only while Fast Stochastic owns live entries.
@@ -576,7 +577,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.29.10"
+VERSION = "11.30.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -23410,7 +23411,7 @@ def _fast_stochastic_observe_ticker(
                         state["bars"] = history
                     FAST_STOCHASTIC_RUNTIME[key] = state
 
-    market_label = "국장" if mode == "KOR" else "미장"
+    market_label = "KOR" if mode == "KOR" else "USA"
     ticker_label = {
         "069500": "KODEX 200", "114800": "KODEX 인버스",
         "SOXL": "SOXL", "SOXS": "SOXS",
