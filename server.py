@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 11.30.44
-# 11.30.44: Prefer KIS 5m OHLC for SOXX constituents/SOXX and KIS index bars for SOX/VIX; retain Yahoo only for missing coverage.
+# 11.30.44: KIS-first SOXX/constituent/index data, per-symbol fallback diagnostics, early-close references, and VIX3M PARTIAL state.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
