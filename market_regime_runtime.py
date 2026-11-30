@@ -232,7 +232,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{int(_safe_float(source_health.get('expected_component_count'), 0.0))}개"
                 f" | SOXX={'KIS' if source_health.get('kis_soxx') else '외부 보완'}"
                 f" | SOX={'KIS 미사용/외부' if not source_health.get('kis_sox') else 'KIS'}"
-                f" | VIX={'KIS 미사용/외부' if not source_health.get('kis_vix') else 'KIS'}"
+                f" | IEF={'KIS' if source_health.get('kis_ief') else '미수집'}"
+                f"({int(_safe_float(source_health.get('kis_ief_bars'), 0.0))}/49)"
+                f" | VIXY={'KIS' if source_health.get('kis_vix') else '미수집'}"
+                f"({int(_safe_float(source_health.get('kis_vix_bars'), 0.0))}/49)"
                 f" | NQ={'KIS' if source_health.get('kis_nq') else '외부 보완'}"
                 f" | WTI={'KIS' if source_health.get('kis_wti') else '외부 보완'}"
                 f" | KIS 부족/노후 {int(_safe_float(source_health.get('kis_fallback_count'), 0.0))}개"
@@ -1241,7 +1244,8 @@ def _market_regime_fetch_kor_us_context(force=False):
         from market_regime_strategy import fetch_kor_us_market_snapshot
         provider_keys = _market_regime_provider_keys()
         snapshot = fetch_kor_us_market_snapshot(
-            now_ts=now_ts, max_workers=3, provider_keys=provider_keys
+            now_ts=now_ts, max_workers=3, provider_keys=provider_keys,
+            kis_macro_snapshot_fetcher=_fetch_kis_usa_macro_etf_snapshots,
         )
         runtime["us_market_snapshot"] = snapshot
         runtime["us_market_fetched_at"] = now_ts
