@@ -225,6 +225,33 @@ def _market_regime_status_message(mode, result, now_kst=None):
                         if value is not None else f"{key} N/A({weight:.0f}%)"
                     )
             lines.append("• 미국 세부 항목: " + " | ".join(us_parts))
+        us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
+        us_source_parts = []
+        for key in ("US10Y", "VIX"):
+            item = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
+            if not item:
+                continue
+            raw_value = _safe_float(item.get("last_value"), None)
+            source = str(item.get("source") or "출처 미확인")
+            frequency = str(item.get("source_frequency") or "1m")
+            data_date = str(item.get("data_date") or "")
+            if key == "US10Y":
+                value_text = f"{raw_value:.3f}%" if raw_value is not None else "값 없음"
+            else:
+                value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
+            suffix = f"/{data_date}" if data_date else ""
+            age_sec = _safe_float(item.get("age_sec"), None)
+            if age_sec is not None:
+                suffix += f"/경과 {age_sec / 3600.0:.1f}h"
+            us_source_parts.append(f"{key} {value_text} [{source}/{frequency}{suffix}]")
+            fallback_reason = str(item.get("fallback_reason") or "")
+            if fallback_reason:
+                lines.append(f"  - {key} 대체 공급자 전환 사유: {fallback_reason[:220]}")
+        if us_source_parts:
+            lines.append("• 미국 필수 거시 원값·출처: " + " | ".join(us_source_parts))
+        us_errors = details.get("us_market_errors") if isinstance(details.get("us_market_errors"), dict) else {}
+        for key, error_text in us_errors.items():
+            lines.append(f"• 미국 시장 데이터 수집 오류: {key} — {str(error_text)[:220]}")
 
         flow_fx = nested
         raw_flow = flow_fx.get("flow_inputs") if isinstance(flow_fx.get("flow_inputs"), dict) else {}
