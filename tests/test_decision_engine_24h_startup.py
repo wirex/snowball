@@ -16,9 +16,9 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "11.30.46"', SERVER)
-        self.assertIn('# Version: 11.30.46', SERVER.splitlines()[:10])
-        self.assertIn('VERSION = "11.30.46"', DECISION)
+        self.assertIn('VERSION = "12.01.01"', SERVER)
+        self.assertIn('# Version: 12.01.01', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.01.01"', DECISION)
 
     def test_market_engine_windows_are_exclusive_and_cover_all_24_hours(self):
         namespace = {
