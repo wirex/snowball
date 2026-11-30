@@ -364,6 +364,54 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("StockData/API", result["fallback_reason"])
         self.assertIn("34/49", result["fallback_reason"])
 
+
+    def test_fallback_keeps_kis_partial_when_yahoo_has_fewer_completed_bars(self):
+        kis_partial = {
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "age_sec": 240.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 38, "required_bars": 49,
+                "reason": "5m 추세 분석 데이터 부족(38/49)",
+            },
+        }
+        yahoo_partial = {
+            "source": "Yahoo Finance",
+            "source_frequency": "1m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 7, "required_bars": 49,
+                "reason": "5m 추세 분석 데이터 부족(7/49)",
+            },
+        }
+        backup_partial = {**yahoo_partial, "source": "Yahoo Finance backup"}
+        with patch.object(
+            strategy, "_fetch_stockdata_intraday_snapshot",
+            side_effect=ConnectionError("StockData/API unavailable"),
+        ), patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            return_value=dict(yahoo_partial),
+        ), patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            return_value=dict(backup_partial),
+        ):
+            result = strategy._fetch_intraday_snapshot_with_fallbacks(
+                "TXN", "TXN", now_ts=1_795_000_100.0,
+                range_period="5d", provider_api_key="test-api-key",
+                trend_analyzer=strategy.analyze_usa_trend,
+                prior_snapshot=kis_partial,
+            )
+
+        self.assertEqual(result["source"], "KIS OpenAPI (partial)")
+        self.assertEqual(result["trend"]["five_minute_bars"], 38)
+        self.assertFalse(result["trend"]["ready"])
+        self.assertIn("Yahoo Finance", result["fallback_reason"])
+        self.assertIn("7/49", result["fallback_reason"])
+
     def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
         snap = self.snapshot()
         macro = {
