@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
 HELPER = ROOT / "ema_primary_bos_manager.py"
+RUNTIME = ROOT / "runtime_loop.py"
 
 
 def _function(tree, name):
@@ -28,6 +29,12 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             for node in cls.tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
+        cls.runtime_source = RUNTIME.read_text(encoding="utf-8")
+        cls.functions.update({
+            node.name: ast.get_source_segment(cls.runtime_source, node)
+            for node in ast.parse(cls.runtime_source).body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        })
         cls.helper_source = HELPER.read_text(encoding="utf-8")
         cls.helper_functions = {
             node.name: ast.get_source_segment(cls.helper_source, node)
@@ -41,10 +48,10 @@ class EMA20PrimaryDirectionIntegrationTests(unittest.TestCase):
             if line.startswith('VERSION = "')
         )
         version = line.split('"')[1]
-        self.assertEqual(version, "11.28.04")
+        self.assertEqual(version, "11.30.15")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("Current production direction engine — 11.26.08", readme)
+        self.assertIn("Current production architecture — 11.30.15", readme)
         self.assertIn(version, readme)
         self.assertIn("EMA20_5M", readme)
         self.assertNotIn("EMA20_3M", readme)
