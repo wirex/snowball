@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 
 
 class DecisionEngine24HourAndStartupTests(unittest.TestCase):
@@ -48,7 +49,7 @@ class DecisionEngine24HourAndStartupTests(unittest.TestCase):
     def test_real_orders_remain_gated_to_regular_session_and_auto_on(self):
         self.assertIn("if local_clock < entry_start or local_clock >= close_start:", REGIME)
         self.assertIn("if not is_regular_auto_trade_session(mode, \"BUY\", now_kst):", REGIME + SERVER)
-        self.assertIn("if not is_regular_auto_trade_session(mode, \"SELL\", now_kst):", SERVER)
+        self.assertIn("if not is_regular_auto_trade_session(mode, \"SELL\", now_kst):", EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
 
     def test_startup_and_session_notices_are_called_and_dual_delivered(self):
