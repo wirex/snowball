@@ -1027,8 +1027,10 @@ LIVE_CONFIG = {
     # KIS overseas futures use dated contracts; set current symbols from the KIS futures master.
     "KIS_USA_NQ_FUTURE_CODE": "",
     "KIS_USA_NQ_FUTURE_EXCHANGE": "CME",
+    "KIS_USA_NQ_FUTURE_TIMEZONE": "America/Chicago",
     "KIS_USA_WTI_FUTURE_CODE": "",
-    "KIS_USA_WTI_FUTURE_EXCHANGE": "ICE",
+    "KIS_USA_WTI_FUTURE_EXCHANGE": "",
+    "KIS_USA_WTI_FUTURE_TIMEZONE": "",
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
     "EXIT_RANGE_HISTORY": False,
@@ -9069,7 +9071,9 @@ def _kis_market_regime_float(row, keys, default=None):
         return default
 
 
-def _kis_market_regime_parse_bars(payload, is_index=False):
+def _kis_market_regime_parse_bars(
+    payload, is_index=False, source_timezone="America/New_York"
+):
     """Normalize KIS output2 OHLC rows into New York-timestamped candles."""
     if not isinstance(payload, dict):
         return []
@@ -9078,6 +9082,7 @@ def _kis_market_regime_parse_bars(payload, is_index=False):
         raw_rows = [raw_rows]
     if not isinstance(raw_rows, list):
         return []
+    source_zone = ZoneInfo(str(source_timezone or "America/New_York"))
     timezone_ny = ZoneInfo("America/New_York")
     rows = []
     for raw in raw_rows:
@@ -9099,7 +9104,7 @@ def _kis_market_regime_parse_bars(payload, is_index=False):
         try:
             local_bar_time = datetime.strptime(
                 date_key + time_key, "%Y%m%d%H%M%S"
-            ).replace(tzinfo=timezone_ny)
+            ).replace(tzinfo=source_zone).astimezone(timezone_ny)
             timestamp = local_bar_time.timestamp()
         except (TypeError, ValueError, OverflowError):
             continue
@@ -9280,17 +9285,19 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
             "NQ",
             str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_CODE") or "").strip().upper(),
             str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_EXCHANGE") or "CME").strip().upper(),
+            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_TIMEZONE") or "America/Chicago").strip(),
         ),
         (
             "WTI",
             str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_CODE") or "").strip().upper(),
-            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_EXCHANGE") or "ICE").strip().upper(),
+            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_EXCHANGE") or "").strip().upper(),
+            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_TIMEZONE") or "").strip(),
         ),
     )
-    for key, contract_code, exchange_code in future_specs:
-        if not contract_code:
+    for key, contract_code, exchange_code, source_timezone in future_specs:
+        if not contract_code or not exchange_code or not source_timezone:
             result["errors"][f"FUTURE:{key}"] = (
-                f"KIS_USA_{key}_FUTURE_CODE 미설정 — 현재 만기월물 종목코드 필요"
+                f"KIS {key} 계약코드/거래소/시간대 설정 필요 — 외부 데이터로 보완"
             )
             continue
         try:
@@ -9309,12 +9316,14 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
                 },
                 timeout=8,
             )
-            bars = _kis_market_regime_parse_bars(payload, is_index=False)
+            bars = _kis_market_regime_parse_bars(
+                payload, is_index=False, source_timezone=source_timezone
+            )
             snapshot = build_usa_intraday_snapshot_from_bars(
                 bars,
                 now_ts=now_ts,
                 bar_interval_minutes=5,
-                source="KIS OpenAPI",
+                source=f"KIS OpenAPI {key}",
             )
             if not (snapshot.get("trend") or {}).get("ready"):
                 raise RuntimeError(
