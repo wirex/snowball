@@ -278,9 +278,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
 
 
 
-    def test_usa_macro_fetch_uses_only_ief_and_vixy_not_yield_or_spot_symbols(self):
+    def test_usa_ief_and_vixy_macro_proxies_are_accepted_from_kis_without_external_fetch(self):
         snap = self.snapshot()
-        snap["source"] = "Yahoo Finance"
+        snap["source"] = "KIS OpenAPI"
+        snap["source_frequency"] = "5m"
         snap["trend"] = {
             "ready": True, "trend_score": 20.0,
             "five_minute_bars": 60, "required_bars": 49,
@@ -289,8 +290,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "components": {},
             "reference": {"SOXX": dict(snap), "SOX": dict(snap)},
             "macro": {
-                "US10Y": {**snap, "symbol": "^TNX"},
-                "VIX": {**snap, "symbol": "^VIX"},
+                "US10Y": {**snap, "symbol": "IEF", "proxy_symbol": "IEF", "proxy_for": "US10Y"},
+                "VIX": {**snap, "symbol": "VIXY", "proxy_symbol": "VIXY", "proxy_for": "VIX"},
             },
             "errors": {},
         }
@@ -299,7 +300,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             return_value=({"AAA": 100.0}, "2026-12-01"),
         ), patch.object(
             strategy, "_fetch_intraday_snapshot_with_fallbacks",
-            return_value={**snap, "symbol": "IEF", "proxy_symbol": "IEF"},
+            return_value={**snap, "source": "Yahoo Finance"},
         ) as fallback, patch.object(
             strategy, "fetch_yahoo_daily_closes",
         ) as daily:
@@ -307,19 +308,21 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 now_ts=1_795_000_100.0,
                 range_period="5d",
                 kis_snapshot_fetcher=lambda **kwargs: kis_payload,
-                provider_keys={},
+                provider_keys={
+                    "databento_api_key": "db-test",
+                    "alpaca_api_key": "alpaca-test",
+                    "alpaca_api_secret": "secret-test",
+                    "twelve_data_api_key": "twelve-test",
+                },
             )
-        called_symbols = {
-            call.args[0] for call in fallback.call_args_list
-        }
-        self.assertIn("IEF", called_symbols)
-        self.assertIn("VIXY", called_symbols)
-        self.assertNotIn("^TNX", called_symbols)
-        self.assertNotIn("^VIX", called_symbols)
+        called_symbols = {call.args[0] for call in fallback.call_args_list}
+        self.assertNotIn("IEF", called_symbols)
+        self.assertNotIn("VIXY", called_symbols)
+        self.assertEqual(result["macro"]["US10Y"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["macro"]["US10Y"]["proxy_symbol"], "IEF")
+        self.assertEqual(result["macro"]["VIX"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["macro"]["VIX"]["proxy_symbol"], "VIXY")
         daily.assert_not_called()
-        self.assertEqual(result["proxy_symbols"], {"US10Y": "IEF", "VIX": "VIXY"})
-
-
 
     def test_stock_and_etf_fallback_apis_skip_index_future_and_fx_symbols(self):
         yahoo_snapshot = {
@@ -349,41 +352,35 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 alpaca.assert_not_called()
                 twelve.assert_not_called()
 
-    def test_fallback_prefers_databento_for_ief_before_alpaca_and_yahoo(self):
-        snapshot = self.snapshot()
-        snapshot.update({
-            "source": "Databento",
-            "symbol": "IEF",
-            "proxy_symbol": "IEF",
-            "trend": {"ready": True, "trend_score": 30.0,
-                      "five_minute_bars": 60, "required_bars": 49},
-        })
-        with patch.object(
-            strategy, "_fetch_databento_intraday_snapshot",
-            return_value=dict(snapshot),
-        ) as databento, patch.object(
-            strategy, "_fetch_alpaca_intraday_snapshot",
-        ) as alpaca, patch.object(
-            strategy, "_fetch_twelvedata_intraday_snapshot",
-        ) as twelve, patch.object(
-            strategy, "fetch_yahoo_intraday_snapshot",
-        ) as yahoo:
-            result = strategy._fetch_intraday_snapshot_with_fallbacks(
-                "IEF", "US10Y", now_ts=1_795_000_100.0,
-                range_period="5d", provider_keys={
-                    "databento_api_key": "db-test",
-                    "alpaca_api_key": "alpaca-test",
-                    "alpaca_api_secret": "secret-test",
-                    "twelve_data_api_key": "twelve-test",
-                    "databento_dataset": "EQUS.MINI",
-                },
-            )
-        databento.assert_called_once()
-        alpaca.assert_not_called()
-        twelve.assert_not_called()
-        yahoo.assert_not_called()
-        self.assertEqual(result["source"], "Databento")
-        self.assertEqual(result["proxy_symbol"], "IEF")
+    def test_ief_vixy_never_use_databento_alpaca_twelvedata_or_yahoo_fallbacks(self):
+        for symbol, key in (("IEF", "US10Y"), ("VIXY", "VIX")):
+            with self.subTest(symbol=symbol), patch.object(
+                strategy, "_fetch_databento_intraday_snapshot",
+            ) as databento, patch.object(
+                strategy, "_fetch_alpaca_intraday_snapshot",
+            ) as alpaca, patch.object(
+                strategy, "_fetch_twelvedata_intraday_snapshot",
+            ) as twelve, patch.object(
+                strategy, "fetch_yahoo_intraday_snapshot",
+            ) as yahoo, patch.object(
+                strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            ) as yahoo_backup:
+                with self.assertRaisesRegex(RuntimeError, "KIS ETF 직접조회 전용"):
+                    strategy._fetch_intraday_snapshot_with_fallbacks(
+                        symbol, key, now_ts=1_795_000_100.0,
+                        range_period="5d",
+                        provider_keys={
+                            "databento_api_key": "db-test",
+                            "alpaca_api_key": "alpaca-test",
+                            "alpaca_api_secret": "secret-test",
+                            "twelve_data_api_key": "twelve-test",
+                        },
+                    )
+                databento.assert_not_called()
+                alpaca.assert_not_called()
+                twelve.assert_not_called()
+                yahoo.assert_not_called()
+                yahoo_backup.assert_not_called()
 
     def test_sndk_substitution_replaces_skhy_and_keeps_official_sndk_weight(self):
         replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.80})
