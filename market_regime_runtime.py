@@ -781,7 +781,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         and direction == "BEARISH"
     )
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
-    if vix_emergency and isinstance(position, dict):
+    if vix_emergency:
         market_state["pending_flip_direction"] = "BEARISH"
         market_state["pending_flip_reason"] = (
             "VIX SPIKE + VIX/VIX3M 기간구조 역전 — " + str(vix_risk.get("reason") or "긴급 Risk-Off")
@@ -789,15 +789,39 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
-        ticker = str(position.get("ticker") or "").upper().strip()
-        _decision_engine_process_exit(
+
+        if isinstance(position, dict):
+            # Keep an already-held SOXS position. Only liquidate the opposite
+            # ETF (normally SOXL) or an unclassified legacy position.
+            if held_direction == "BEARISH":
+                market_state["pending_flip_direction"] = ""
+                market_state["pending_flip_reason"] = ""
+                _market_regime_state_save()
+                return False
+            ticker = str(position.get("ticker") or "").upper().strip()
+            _decision_engine_process_exit(
+                mode,
+                ticker,
+                "VIX_SPIKE_RISK_OFF_TO_BEARISH",
+                now_kst,
+            )
+            _market_regime_state_save()
+            return False
+
+        # A confirmed-flat account can buy SOXS without waiting for the normal
+        # two-sample reversal rule. The regular 30-minute entry delay still applies.
+        if local_clock < entry_start:
+            _market_regime_state_save()
+            return False
+        signal_key = f"{mode}:{session_date}:VIX_SPIKE:{source_key}:BEARISH"
+        return _market_regime_try_buy(
             mode,
-            ticker,
-            "VIX_SPIKE_RISK_OFF_TO_BEARISH",
+            "BEARISH",
+            market_state["pending_flip_reason"],
             now_kst,
+            market_state,
+            signal_key,
         )
-        _market_regime_state_save()
-        return False
 
     # Once a reversal is confirmed, finish the sell/verify/buy sequence even
     # if a later sample becomes temporarily unavailable. VIX emergency exits
