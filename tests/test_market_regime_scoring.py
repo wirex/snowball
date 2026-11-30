@@ -276,6 +276,49 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertFalse(risk["risk_off"])
         self.assertIn("VIXY", risk["reason"])
 
+
+
+    def test_usa_macro_fetch_uses_only_ief_and_vixy_not_yield_or_spot_symbols(self):
+        snap = self.snapshot()
+        snap["source"] = "Yahoo Finance"
+        snap["trend"] = {
+            "ready": True, "trend_score": 20.0,
+            "five_minute_bars": 60, "required_bars": 49,
+        }
+        kis_payload = {
+            "components": {},
+            "reference": {"SOXX": dict(snap), "SOX": dict(snap)},
+            "macro": {
+                "US10Y": {**snap, "symbol": "^TNX"},
+                "VIX": {**snap, "symbol": "^VIX"},
+            },
+            "errors": {},
+        }
+        with patch.object(
+            strategy, "fetch_soxx_constituents",
+            return_value=({"AAA": 100.0}, "2026-12-01"),
+        ), patch.object(
+            strategy, "_fetch_intraday_snapshot_with_fallbacks",
+            return_value={**snap, "symbol": "IEF", "proxy_symbol": "IEF"},
+        ) as fallback, patch.object(
+            strategy, "fetch_yahoo_daily_closes",
+        ) as daily:
+            result = strategy.fetch_usa_market_snapshot(
+                now_ts=1_795_000_100.0,
+                range_period="5d",
+                kis_snapshot_fetcher=lambda **kwargs: kis_payload,
+                provider_keys={},
+            )
+        called_symbols = {
+            call.args[0] for call in fallback.call_args_list
+        }
+        self.assertIn("IEF", called_symbols)
+        self.assertIn("VIXY", called_symbols)
+        self.assertNotIn("^TNX", called_symbols)
+        self.assertNotIn("^VIX", called_symbols)
+        daily.assert_not_called()
+        self.assertEqual(result["proxy_symbols"], {"US10Y": "IEF", "VIX": "VIXY"})
+
     def test_fallback_prefers_databento_for_ief_before_alpaca_and_yahoo(self):
         snapshot = self.snapshot()
         snapshot.update({
