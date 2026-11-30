@@ -1,15 +1,18 @@
 # SnowBall
 
-## BOS live entries — Stochastic monitor-only — 11.30.06
+## 5m Stochastic BUY alerts — 3m BOS exit alerts — 11.30.07
 
-SnowBall keeps the market-specific BOS entry engines active while removing Stochastic from live order execution. Startup remains observation-only; actual automatic orders still require /auto on, supported session, KIS balance, risk, and existing order-protection checks.
+SnowBall uses completed 5-minute Fast Stochastic (14,3) as the primary BUY notification for KODEX 200 and SOXL. The existing completed 3-minute Bearish BOS remains the SELL/exit notification. Startup remains observation-only; existing order execution, /auto, session, balance, risk, and fill-verification gates are unchanged.
 
 - **USA trend-reversal monitor:** the confirmed completed-bar trend leads each alert. An opposing 60-second move is labeled as a short-term pullback (during a bullish trend) or rebound (during a bearish trend); an unconfirmed trend is explicitly marked as pending. The alert is observation-only and never changes direction or submits orders.
 
 - **KOR:** the independent regular-session engine continues to buy from its existing completed 3-minute BOS / HH-HL structure with VWAP entry confirmation. It remains active during AUTO dual-market overlap so KOR orders are not lost while the USA main loop is running.
 - **USA:** the shared QUANT path is the live entry authority across DAY, PREMARKET, REGULAR, and AFTER analysis sessions. A completed 5-minute BOS/CHoCH determines direction; completed 1-minute EMA20 alignment and persistence confirm entry. Automatic order timing remains restricted by the existing regular-session gate.
 - **USA legacy SOXX ORB:** no new ENTRY_1/ADD_2 orders are opened. Any old ORB-owned position or pending order remains under exit/reconciliation-only management; that sidecar does not overwrite the BOS direction authority.
-- **Stochastic:** completed 10-minute Fast %K/%D (defaults 14/3, oversold 20, overbought 80) and completed 3-minute bearish BOS are monitor alerts/logs only. They never submit BUY or SELL orders, even with /auto on. Only KODEX 200 and SOXL are observed by this monitor.
+- **BUY notification:** completed 5-minute Fast %K/%D (defaults 14/3, oversold 20) K/D bullish crossover at or below 20 is the BUY alert for KODEX 200 (KOR) and SOXL (USA). The former generic main BOS/EMA [매매] timing alert is suppressed to prevent competing entry notifications.
+- **SELL/exit notification:** completed 3-minute Bearish BOS remains the exit alert for both markets. Stochastic is never used for exits.
+- **Warm-up/restart:** KOR restores earlier KIS 1-minute candles; USA combines current KIS 1-minute candles with archived prior-session completed 1-minute candles. Both aggregate only complete 5-minute bars. Last processed Stochastic/BOS bar keys persist across restarts.
+- **Execution scope:** this is an alert-routing/timeframe change only. STOCHASTIC_MONITOR_ONLY remains TRUE; the Stochastic alert does not submit orders. Existing order execution and risk/session gates are unchanged.
 - **Telegram inverse-ETF exclusion:** automatic Telegram alerts omit SOXS and KODEX Inverse (114800). Inverse-only alerts are suppressed; paired reference lines retain only KODEX 200 or SOXL. Direct manual Telegram command replies are preserved.
 - **SETTING parameters:** add the following rows to the SETTING worksheet. Column A is the variable name and column B is the value:
   - FAST_STOCH_K_PERIOD = 14
