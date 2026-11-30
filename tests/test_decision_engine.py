@@ -12,7 +12,9 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(KOR_PARAMETERS["samsung_weight"], 20.0)
         self.assertEqual(KOR_PARAMETERS["hynix_weight"], 20.0)
         self.assertEqual(KOR_PARAMETERS["us_market_weight"], 20.0)
-        self.assertEqual(USA_PARAMETERS["constituent_weight"], 80.0)
+        self.assertEqual(USA_PARAMETERS["constituent_weight"], 30.0)
+        self.assertEqual(USA_PARAMETERS["strong_bullish_threshold"], 35.0)
+        self.assertEqual(USA_PARAMETERS["strong_bearish_threshold"], -35.0)
         self.assertEqual(sum(USA_PARAMETERS["macro_weights"].values()), 20.0)
 
     def test_shared_output_contract_and_market_specific_parameters(self):
