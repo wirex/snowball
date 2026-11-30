@@ -1,33 +1,20 @@
 # SnowBall
 
-## 5-minute Fast Stochastic BUY / 3-minute Bearish BOS SELL — 11.30.02
+## 5-minute BOS/CHoCH BUY — Stochastic monitor-only — 11.30.03
 
-SnowBall monitors KOR and USA independently. The Stochastic/BOS layer is now connected to the live order path when `/auto on` is active; startup remains observation-only.
+SnowBall uses one live-entry authority across KOR and USA: completed **5-minute BOS/CHoCH** determines market direction, then completed **1-minute EMA20 alignment and persistence** confirms entry timing. /auto on, regular-session, KIS balance, risk, and order-protection gates still apply. Startup remains observation-only.
 
-- **Telegram inverse-ETF exclusion:** automatic Telegram alerts do not show SOXS or KODEX Inverse (114800), including inverse-only trade alerts. When a bullish SOXL/KODEX 200 message includes paired inverse reference prices, only the bullish ETF remains. Direct manual Telegram command replies are preserved. This is notification-only; market analysis, order routing, and trade execution logic are unchanged.
-
-- **SETTING parameters (default 14 / 3 / 20 / 80):** add the following rows to the `SETTING` worksheet. Column A is the variable name and column B is the value:
-  - `FAST_STOCH_K_PERIOD` = `14`
-  - `FAST_STOCH_D_PERIOD` = `3`
-  - `FAST_STOCH_OVERSOLD` = `20`
-  - `FAST_STOCH_OVERBOUGHT` = `80`
-- **Synchronization:** `/sync` reads these values immediately and reports the active four values. Server startup also reads the `SETTING` tab before starting the trading/monitoring threads. The existing periodic sheet sync continues to apply later changes.
-- **Validation:** K period must be an integer from 2–50; D period an integer from 1–20; thresholds must satisfy `0 ≤ OVERSOLD < OVERBOUGHT ≤ 100`. Invalid entries are ignored and the previous valid values remain active.
-
-- **BUY:** On a newly completed 5-minute candle, Fast %K must cross above Fast %D while %K is at or below the configured oversold threshold (defaults: K=14, D=3, oversold=20). The matching ETF is bought: KOR KODEX 200 (069500) / KODEX Inverse (114800), USA SOXL / SOXS.
-- **KOR premarket gate:** A KODEX 200 buy requires same-day NXT BULLISH context; a KODEX Inverse buy requires NXT BEARISH context. Conflicting KOSPI200 futures / indicative auction context or missing NXT evidence blocks the live entry.
-- **SELL:** A completed 3-minute bearish BOS on the same ETF currently owned by this Stochastic strategy requests a full-quantity exit. BOS never buys the opposite ETF.
-- **Entry windows:** KOR KST 09:10–14:40; USA New York 09:30–15:15. Actual automatic orders still require the selected market's regular session, `/auto on`, fresh KIS balances, available buying power, and all shared risk / order gates.
-- **Sizing:** default KOR allocation is 95% of available orderable quantity; default USA allocation is 50% of account equity. Adjust with `FAST_STOCH_KOR_ALLOC_PCT` and `FAST_STOCH_USA_ALLOC_PCT` in `SETTING`.
-- **Position ownership:** only positions opened and recorded by the Stochastic executor are auto-managed by its BOS exit. Existing manual or untracked holdings are never adopted. One Stochastic-managed position per market is allowed at a time; pending KIS orders are reconciled against updated balances before another order is sent.
-- **Legacy engines:** while `FAST_STOCHASTIC_LIVE_TRADING_ENABLED=TRUE` (default), the KOR VWAP and USA SOXX ORB engines do not open new automatic positions, but continue managing exits for positions they already own. Set the new switch to `FALSE` to restore their prior entry behavior.
-- **Exit safeguards:** the common hard-stop monitor remains active. Stochastic-owned positions also request a safety exit at KOR 15:15 KST / USA 15:50 ET and are checked for overnight recovery. Actual automatic exits remain restricted to regular sessions.
-
-- **5-minute data:** KOR uses actual KRX (J) ETF one-minute bars aggregated into contiguous completed 5-minute candles. The first valid K/D crossover needs K period + D period completed candles (17 by default); the observer attempts to restore prior KRX minute bars for warm-up.
-- **3-minute BOS data:** completed 3-minute candles only; the latest confirmed swing low uses two completed candles on each side within the recent 30-bar structure.
-- **USA context:** Stochastic signals are observed during active KIS DAY, PREMARKET, REGULAR, and AFTER sessions, but automatic orders are restricted to USA REGULAR. Stochastic %K at or above the configured overbought value (80 by default) is informational only and never generates a sell signal.
-
-SnowBall is a Python-based automated trading system for Korean and U.S. markets.
+- **Live entry:** the common QUANT execution path uses confirmed 5-minute BOS/CHoCH direction plus completed 1-minute EMA20 alignment and persistence in KOR and USA, including USA REGULAR. EMA-only direction cannot open a new position before BOS/CHoCH confirmation.
+- **Stochastic:** completed 10-minute Fast %K/%D (defaults 14/3, oversold 20, overbought 80) and completed 3-minute bearish BOS remain visible as monitor alerts/logs only. They never submit BUY or SELL orders, even when /auto on. The monitor now watches KODEX 200 and SOXL only.
+- **Legacy engines:** KOR VWAP and USA SOXX ORB do not create new entries while BOS is the primary strategy. Existing strategy-managed positions and pending orders remain in exit/reconciliation-only management.
+- **Telegram inverse-ETF exclusion:** automatic Telegram alerts do not show SOXS or KODEX Inverse (114800), including inverse-only trade alerts. When a bullish SOXL/KODEX 200 message includes paired inverse reference prices, only the bullish ETF remains. Direct manual Telegram command replies are preserved.
+- **SETTING parameters:** add the following rows to the SETTING worksheet. Column A is the variable name and column B is the value:
+  - FAST_STOCH_K_PERIOD = 14
+  - FAST_STOCH_D_PERIOD = 3
+  - FAST_STOCH_OVERSOLD = 20
+  - FAST_STOCH_OVERBOUGHT = 80
+- **Synchronization:** /sync reads the four Stochastic observation parameters immediately and reports the active values. Server startup also reads SETTING before starting the trading/monitoring threads.
+- **Validation:** K period must be an integer from 2–50; D period an integer from 1–20; thresholds must satisfy 0 ≤ OVERSOLD < OVERBOUGHT ≤ 100. Invalid entries are ignored and the previous valid values remain active.
 
 ## Dual-market AUTO monitor — 11.28.06
 
