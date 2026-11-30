@@ -31,19 +31,25 @@ _SOXX_HOLDINGS_CACHE = dict(SOXX_CONSTITUENTS)
 _SOXX_HOLDINGS_CACHE_DATE = SOXX_WEIGHTS_AS_OF
 _SOXX_HOLDINGS_CACHE_FETCH_DAY = ""
 
-# Macro weight allocations sum to 35 points; semiconductor constituents carry 65.
+# USA: SOXX constituents 80 points; non-duplicative macro risk context 20 points.
 USA_MACRO_WEIGHTS = {
-    "US10Y": 15.0,
-    "WTI": 5.0,
-    "DXY": 5.0,
+    "US10Y": 10.0,
     "VIX": 5.0,
-    "NQ": 5.0,
+    "DXY": 3.0,
+    "WTI": 2.0,
 }
-USA_CONSTITUENT_WEIGHT = 65.0
+USA_CONSTITUENT_WEIGHT = 80.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
 USA_MIN_COMPONENT_COVERAGE = 0.80
-USA_MIN_MACRO_WEIGHT_COVERAGE = 25.0
+USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
+USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
+
+# KOR also uses the previous US semiconductor session and live Nasdaq futures.
+KOR_US_MARKET_WEIGHTS = {"SOX": 8.0, "SOXX": 6.0, "NQ": 6.0}
+KOR_US_MARKET_MAX_AGE_SEC = 259200.0
+KOR_US_FUTURES_MAX_AGE_SEC = 180.0
+KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
 YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 
 
@@ -158,7 +164,7 @@ def _extract_chart_snapshot(payload, now_ts=None):
     }
 
 
-def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9)):
+def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_period="1d"):
     """Fetch a fresh completed 1-minute snapshot from Yahoo Finance chart."""
     symbol = str(symbol or "").strip()
     if not symbol:
@@ -167,7 +173,7 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9)):
     response = requests.get(
         url,
         params={
-            "range": "1d",
+            "range": str(range_period or "1d"),
             "interval": "1m",
             "includePrePost": "true",
             "events": "history",
@@ -249,7 +255,7 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
             key, symbol = future_map[future]
             try:
                 snap = future.result()
-                if key in SOXX_CONSTITUENTS:
+                if key in constituents:
                     snapshots["components"][key] = snap
                 else:
                     snapshots["macro"][key] = snap
@@ -257,6 +263,41 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
                 snapshots["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
     snapshots["fetched_at"] = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     return snapshots
+
+
+def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
+    """Fetch US semiconductor cash-session context plus live Nasdaq futures.
+
+    SOX and SOXX use a five-day 1-minute window so the previous completed US
+    cash session remains available during the Korean trading day and weekends.
+    Nasdaq futures use a one-day window and must be fresh at scoring time.
+    """
+    symbols = {
+        "SOX": ("^SOX", "5d"),
+        "SOXX": ("SOXX", "5d"),
+        "NQ": ("NQ=F", "1d"),
+    }
+    result = {"errors": {}, "fetched_at": float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )}
+    with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
+        future_map = {
+            pool.submit(
+                fetch_yahoo_intraday_snapshot,
+                symbol,
+                now_ts,
+                (4, 9),
+                range_period,
+            ): (key, symbol)
+            for key, (symbol, range_period) in symbols.items()
+        }
+        for future in as_completed(future_map):
+            key, symbol = future_map[future]
+            try:
+                result[key] = future.result()
+            except Exception as exc:
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return result
 
 
 def _component_score(snapshot):
@@ -362,7 +403,7 @@ def score_usa_market_regime(snapshot, params=None):
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     required_macro_keys = tuple(
         str(key).upper()
-        for key in (params.get("required_macro_keys") or ("US10Y", "WTI", "NQ"))
+        for key in (params.get("required_macro_keys") or USA_REQUIRED_MACRO_KEYS)
     )
     components = snapshot.get("components") if isinstance(snapshot.get("components"), dict) else {}
     macro = snapshot.get("macro") if isinstance(snapshot.get("macro"), dict) else {}
@@ -445,6 +486,24 @@ def score_usa_market_regime(snapshot, params=None):
     else:
         macro_score = 0.0
 
+    # Nasdaq futures remain visible as a market reference, but are not scored
+    # again because the SOXX constituent basket already captures much of NQ.
+    reference_macro_scores = {}
+    reference_macro = {}
+    for key in ("NQ",):
+        snap = macro.get(key)
+        reference_score = _macro_score(key, snap)
+        if (
+            reference_score is not None
+            and _number((snap or {}).get("age_sec"), 1e9) <= max_data_age_sec
+        ):
+            reference_macro_scores[key] = round(reference_score, 4)
+            reference_macro[key] = {
+                "day_change_pct": _number(snap.get("day_change_pct")),
+                "change_15m_pct": _number(snap.get("change_15m_pct")),
+                "age_sec": _number(snap.get("age_sec")),
+            }
+
     # Scale each independently-normalized group by its agreed portfolio weight.
     composite_score = (
         component_score * constituent_weight
@@ -494,6 +553,8 @@ def score_usa_market_regime(snapshot, params=None):
         "reason": reason,
         "macro_scores": macro_scores,
         "macro": macro_rows,
+        "reference_macro_scores": reference_macro_scores,
+        "reference_macro": reference_macro,
         "top_component_contributors": component_rows[:8],
         "errors": errors,
         "weights_as_of": snapshot.get("weights_as_of") or SOXX_WEIGHTS_AS_OF,
@@ -548,28 +609,49 @@ def _kor_bluechip_score(snapshot, max_data_age_sec=180.0):
 
 
 def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, params=None):
-    """Return the KOR directional score using the supplied KOR-only parameters.
-
-    KOSPI200 flow/price/FX and the two semiconductor leaders have independent
-    weights and thresholds, supplied by the KOR parameter profile.
-    """
+    """Score KOR domestic flow and leaders with prior US semiconductor / live NQ context."""
     params = params if isinstance(params, dict) else {}
-    flow_weight = max(0.0, _number(params.get("flow_context_weight"), 50.0))
-    samsung_weight = max(0.0, _number(params.get("samsung_weight"), 25.0))
-    hynix_weight = max(0.0, _number(params.get("hynix_weight"), 25.0))
-    total_weight = flow_weight + samsung_weight + hynix_weight
+    flow_weight = max(0.0, _number(params.get("flow_context_weight"), 40.0))
+    samsung_weight = max(0.0, _number(params.get("samsung_weight"), 20.0))
+    hynix_weight = max(0.0, _number(params.get("hynix_weight"), 20.0))
+    us_market_weight = max(0.0, _number(params.get("us_market_weight"), 20.0))
+    us_market_weights = params.get("us_market_weights")
+    if not isinstance(us_market_weights, dict):
+        us_market_weights = KOR_US_MARKET_WEIGHTS
+    us_market_weights = {
+        str(key).upper(): max(0.0, _number(value, 0.0) or 0.0)
+        for key, value in us_market_weights.items()
+    }
+    total_weight = flow_weight + samsung_weight + hynix_weight + us_market_weight
     if total_weight <= 0:
-        flow_weight, samsung_weight, hynix_weight = 50.0, 25.0, 25.0
+        flow_weight, samsung_weight, hynix_weight, us_market_weight = 40.0, 20.0, 20.0, 20.0
         total_weight = 100.0
+
     bullish_threshold = _number(params.get("bullish_threshold"), 18.0)
     bearish_threshold = _number(params.get("bearish_threshold"), -18.0)
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
+    us_market_max_age_sec = max(
+        60.0, _number(params.get("us_market_max_age_sec"), KOR_US_MARKET_MAX_AGE_SEC)
+    )
+    us_futures_max_age_sec = max(
+        60.0, _number(params.get("us_futures_max_age_sec"), KOR_US_FUTURES_MAX_AGE_SEC)
+    )
+    min_us_market_weight_coverage = max(
+        0.0,
+        _number(
+            params.get("min_us_market_weight_coverage"),
+            KOR_MIN_US_MARKET_WEIGHT_COVERAGE,
+        ),
+    )
+
     market = market if isinstance(market, dict) else {}
     current_flow = current_flow if isinstance(current_flow, dict) else {}
     previous_flow = previous_flow if isinstance(previous_flow, dict) else {}
     fx = fx if isinstance(fx, dict) else {}
     bluechips = bluechips if isinstance(bluechips, dict) else {}
     components = bluechips.get("components") if isinstance(bluechips.get("components"), dict) else {}
+    us_market = bluechips.get("us_market") if isinstance(bluechips.get("us_market"), dict) else {}
+
     samsung = components.get("SAMSUNG")
     hynix = components.get("SK_HYNIX")
     samsung_score = _kor_bluechip_score(samsung, max_data_age_sec=max_data_age_sec)
@@ -600,9 +682,63 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "bear_score": 0.0,
             "data_key": "",
             "components": {
+                "FLOW_FX_PRICE": None,
                 "SAMSUNG": samsung_score,
                 "SK_HYNIX": hynix_score,
+                "US_MARKET": None,
             },
+        }
+
+    us_market_scores = {}
+    us_market_rows = {}
+    us_market_weighted_total = 0.0
+    available_us_market_weight = 0.0
+    for key, weight in us_market_weights.items():
+        snap = us_market.get(key)
+        max_age = us_futures_max_age_sec if key == "NQ" else us_market_max_age_sec
+        if not isinstance(snap, dict):
+            continue
+        if _number(snap.get("age_sec"), 1e9) > max_age:
+            continue
+        value = _macro_score("NQ", snap) if key == "NQ" else _component_score(snap)
+        if value is None:
+            continue
+        us_market_scores[key] = round(value * 100.0, 2)
+        us_market_weighted_total += weight * value
+        available_us_market_weight += weight
+        us_market_rows[key] = {
+            "day_change_pct": _number(snap.get("day_change_pct")),
+            "change_15m_pct": _number(snap.get("change_15m_pct")),
+            "age_sec": _number(snap.get("age_sec")),
+            "weight": weight,
+        }
+
+    has_us_semiconductor_source = any(
+        key in us_market_scores for key in ("SOX", "SOXX")
+    )
+    if (
+        not has_us_semiconductor_source
+        or available_us_market_weight < min_us_market_weight_coverage
+    ):
+        return {
+            "direction": "WAIT",
+            "score": 0.0,
+            "status": "DATA_WAIT",
+            "reason": (
+                "미국 시장자료 부족: SOX 또는 SOXX의 직전 정규장 데이터와 "
+                "최소 미국시장 비중 커버리지가 필요"
+            ),
+            "bull_score": 0.0,
+            "bear_score": 0.0,
+            "data_key": "",
+            "components": {
+                "FLOW_FX_PRICE": None,
+                "SAMSUNG": round(samsung_score * 100.0, 2),
+                "SK_HYNIX": round(hynix_score * 100.0, 2),
+                "US_MARKET": None,
+            },
+            "us_market_coverage_points": round(available_us_market_weight, 1),
+            "us_market_scores": us_market_scores,
         }
 
     bull = 0.0
@@ -664,11 +800,16 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     ) * 100.0
     samsung_component_score = samsung_score * 100.0
     hynix_component_score = hynix_score * 100.0
-    # Explicit and equal 25-point contribution for the two Korean chip leaders.
+    us_market_score = (
+        us_market_weighted_total / available_us_market_weight
+        if available_us_market_weight > 0 else 0.0
+    ) * 100.0
+
     score = (
         flow_context_score * (flow_weight / total_weight)
         + samsung_component_score * (samsung_weight / total_weight)
         + hynix_component_score * (hynix_weight / total_weight)
+        + us_market_score * (us_market_weight / total_weight)
     )
     score = max(-100.0, min(100.0, score))
 
@@ -696,7 +837,16 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     if samsung_vol is not None:
         reasons.append(f"삼성전자 거래량/최근20분 {samsung_vol:.2f}배")
     if hynix_vol is not None:
-        reasons.append(f"SK하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
+        reasons.append(f"하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
+    for key in ("SOX", "SOXX", "NQ"):
+        snap = us_market.get(key)
+        if key in us_market_scores and isinstance(snap, dict):
+            daily = _number(snap.get("day_change_pct"), 0.0)
+            short = _number(snap.get("change_15m_pct"), 0.0)
+            reasons.append(
+                f"미국 {key} 당일 {daily:+.2f}%/15분 {short:+.2f}% "
+                f"(점수 {us_market_scores[key]:+.1f})"
+            )
 
     flow_ts = int(_number(current_flow.get("timestamp"), 0.0) or 0)
     fx_points = fx.get("points") or []
@@ -706,16 +856,20 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     )
     samsung_ts = int(_number((samsung or {}).get("timestamp"), 0.0) or 0)
     hynix_ts = int(_number((hynix or {}).get("timestamp"), 0.0) or 0)
+    us_keys = ":".join(
+        f"{key}={int(_number((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
+        for key in ("SOX", "SOXX", "NQ")
+    )
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
     data_key = (
         f"{flow_ts // 60}:{fx_ts // 60}:"
-        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}"
+        f"{samsung_ts // 60}:{hynix_ts // 60}:{bar_key}:US:{us_keys}"
     )
     return {
         "direction": direction,
         "score": round(score, 2),
         "status": "READY",
-        "reason": " / ".join(reasons) if reasons else "수급·반도체 대표주 방향 우위 불충분",
+        "reason": " / ".join(reasons) if reasons else "국내 수급·미국 시장 방향 우위 불충분",
         "bull_score": round(bull, 2),
         "bear_score": round(bear, 2),
         "data_key": data_key,
@@ -723,7 +877,10 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "FLOW_FX_PRICE": round(flow_context_score, 2),
             "SAMSUNG": round(samsung_component_score, 2),
             "SK_HYNIX": round(hynix_component_score, 2),
+            "US_MARKET": round(us_market_score, 2),
         },
+        "us_market_coverage_points": round(available_us_market_weight, 1),
+        "us_market_scores": us_market_scores,
         "details": {
             "flow_context_score": round(flow_context_score, 2),
             "samsung_day_change_pct": samsung_day,
@@ -732,5 +889,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "hynix_day_change_pct": hynix_day,
             "hynix_15m_change_pct": hynix_15m,
             "hynix_volume_ratio_20": hynix_vol,
+            "us_market_scores": us_market_scores,
+            "us_market_coverage_points": round(available_us_market_weight, 1),
         },
     }
+
