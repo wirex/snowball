@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Market-regime scoring for SnowBall.
 
-Direction is derived from the weighted SOXX-based basket (with SnowBall's SKHY-to-SNDK substitution) and macro-market inputs.
-No EMA, stochastic, BOS, or candle-pattern calculation is performed here.
+USA uses multi-horizon 5-minute OHLC structure and SOXX constituent breadth.
+KOR retains its existing flow, FX, and blue-chip scoring path.
 """
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ USA_MACRO_WEIGHTS = {
 USA_CONSTITUENT_WEIGHT = 80.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
+USA_MIN_COMPONENT_COVERAGE_PCT = 80.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
@@ -150,7 +151,175 @@ def analyze_trend(values):
     }
 
 
-def _extract_chart_snapshot(payload, now_ts=None):
+def _aggregate_usa_five_minute_bars(values):
+    """Aggregate completed one-minute OHLC samples into timestamp-aligned 5m bars."""
+    grouped = []
+    for index, item in enumerate(list(values or [])[-3000:]):
+        if isinstance(item, dict):
+            close = _number(item.get("close"))
+            high = _number(item.get("high"), close)
+            low = _number(item.get("low"), close)
+            stamp = _number(item.get("timestamp"))
+        else:
+            close = _number(item)
+            high = low = close
+            stamp = None
+        if close is None or close <= 0:
+            continue
+        high = max(close, high if high is not None else close)
+        low = min(close, low if low is not None else close)
+        bucket = int(stamp // 300.0) if stamp is not None else index // 5
+        if grouped and grouped[-1]["bucket"] == bucket:
+            grouped[-1]["high"] = max(grouped[-1]["high"], high)
+            grouped[-1]["low"] = min(grouped[-1]["low"], low)
+            grouped[-1]["close"] = close
+            grouped[-1]["minute_count"] += 1
+        else:
+            grouped.append({
+                "bucket": bucket,
+                "timestamp": stamp,
+                "high": high,
+                "low": low,
+                "close": close,
+                "minute_count": 1,
+            })
+    return grouped[-120:]
+
+
+def analyze_usa_trend(values, daily=False):
+    """Score USA trend from multi-horizon returns and HH/HL vs LH/LL structure.
+
+    Intraday inputs are completed one-minute OHLC bars aggregated into 5-minute
+    candles. The score intentionally does not use EMA, moving-average alignment,
+    or a single daily percentage change. Daily FRED fallback uses 5/10/20/40-day
+    returns and the same range-progression concept.
+    """
+    if daily:
+        closes = [
+            _number(value.get("close") if isinstance(value, dict) else value)
+            for value in list(values or [])[-220:]
+        ]
+        candles = [
+            {"high": value, "low": value, "close": value}
+            for value in closes if value is not None and value > 0
+        ]
+        horizons = (
+            ("5d", 5, 0.8, 10.0),
+            ("10d", 10, 1.5, 20.0),
+            ("20d", 20, 3.0, 25.0),
+            ("40d", 40, 6.0, 25.0),
+        )
+        minimum_bars = 55
+        segment_width = 20
+        bar_label = "daily"
+    else:
+        candles = _aggregate_usa_five_minute_bars(values)
+        candles = candles[-96:]
+        horizons = (
+            ("15m", 3, 0.30, 10.0),
+            ("1h", 12, 0.60, 20.0),
+            ("2h", 24, 1.00, 25.0),
+            ("4h", 48, 1.80, 25.0),
+        )
+        minimum_bars = 50
+        segment_width = 24
+        bar_label = "5m"
+
+    count = len(candles)
+    if count < minimum_bars:
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "USA_MULTI_HORIZON_STRUCTURE",
+            "five_minute_bars": count if not daily else None,
+            "daily_bars": count if daily else None,
+            "required_bars": minimum_bars,
+            "reason": f"{bar_label} 추세 분석 데이터 부족({count}/{minimum_bars})",
+        }
+
+    closes = [float(item["close"]) for item in candles]
+    horizon_returns = {}
+    horizon_score = 0.0
+    for label, periods, scale_pct, weight in horizons:
+        change = _pct_change(closes[-1], closes[-1 - periods])
+        if change is None:
+            return {
+                "ready": False,
+                "trend_score": None,
+                "trend_direction": "WAIT",
+                "basis": "USA_MULTI_HORIZON_STRUCTURE",
+                "reason": f"{label} 추세 변화율 계산 불가",
+            }
+        horizon_returns[label] = round(change, 4)
+        horizon_score += weight * math.tanh(change / scale_pct)
+
+    # Compare the high and low ranges of three consecutive blocks. Rising
+    # highs AND rising lows indicate HH/HL; falling highs AND lows indicate LH/LL.
+    required_structure_bars = segment_width * 3
+    structure_candles = candles[-required_structure_bars:]
+    segments = [
+        structure_candles[index:index + segment_width]
+        for index in range(0, required_structure_bars, segment_width)
+    ]
+    segment_ranges = [
+        {
+            "high": max(item["high"] for item in segment),
+            "low": min(item["low"] for item in segment),
+        }
+        for segment in segments
+    ]
+
+    def _step_direction(current, previous):
+        delta = _pct_change(current, previous)
+        if delta is None or abs(delta) < 0.05:
+            return 0.0
+        return 1.0 if delta > 0 else -1.0
+
+    high_progression = (
+        _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
+        + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
+    ) / 2.0
+    low_progression = (
+        _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
+        + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
+    ) / 2.0
+    structure_score = (high_progression + low_progression) / 2.0
+    score = horizon_score + structure_score * 20.0
+
+    # A rapid counter-move changes the decision only when the broader one-hour
+    # move and the high/low structure confirm it; a routine pullback is not a trend flip.
+    if not daily:
+        return_15m = horizon_returns.get("15m", 0.0)
+        return_1h = horizon_returns.get("1h", 0.0)
+        if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
+            score = min(score, -24.0)
+        elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
+            score = max(score, 24.0)
+
+    score = max(-100.0, min(100.0, score))
+    direction = (
+        "BULLISH" if score >= 18.0
+        else "BEARISH" if score <= -18.0
+        else "WAIT"
+    )
+    return {
+        "ready": True,
+        "trend_score": round(score, 2),
+        "trend_direction": direction,
+        "basis": "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE",
+        "horizon_returns_pct": horizon_returns,
+        "high_progression": round(high_progression, 3),
+        "low_progression": round(low_progression, 3),
+        "structure_score": round(structure_score * 100.0, 2),
+        "five_minute_bars": count if not daily else None,
+        "daily_bars": count if daily else None,
+        "bars_used": count,
+        "segment_ranges": segment_ranges,
+    }
+
+
+def _extract_chart_snapshot(payload, now_ts=None, trend_analyzer=None):
     chart = (payload or {}).get("chart") or {}
     results = chart.get("result") or []
     if not results or not isinstance(results[0], dict):
@@ -164,6 +333,8 @@ def _extract_chart_snapshot(payload, now_ts=None):
     quote_row = quote_rows[0] if quote_rows and isinstance(quote_rows[0], dict) else {}
     closes = quote_row.get("close") or []
     volumes = quote_row.get("volume") or []
+    highs = quote_row.get("high") or []
+    lows = quote_row.get("low") or []
 
     now_ts = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     # Yahoo timestamps identify the minute's opening instant. Keep only candles
@@ -182,7 +353,9 @@ def _extract_chart_snapshot(payload, now_ts=None):
         if stamp + 60.0 > now_ts:
             continue
         volume = _number(volumes[idx] if idx < len(volumes) else None, 0.0) or 0.0
-        bars.append((stamp, close, max(0.0, volume)))
+        high = _number(highs[idx] if idx < len(highs) else None, close)
+        low = _number(lows[idx] if idx < len(lows) else None, close)
+        bars.append((stamp, close, max(0.0, volume), max(close, high), min(close, low)))
 
     bars.sort(key=lambda item: item[0])
     if not bars:
@@ -202,8 +375,8 @@ def _extract_chart_snapshot(payload, now_ts=None):
     day_change = _pct_change(latest, previous_close)
 
     prior_volumes = [
-        volume for _, _, volume in bars[-21:-1]
-        if volume is not None and volume > 0
+        row[2] for row in bars[-21:-1]
+        if row[2] is not None and row[2] > 0
     ]
     average_volume_20 = (
         sum(prior_volumes) / len(prior_volumes)
@@ -213,6 +386,18 @@ def _extract_chart_snapshot(payload, now_ts=None):
         latest_volume / average_volume_20
         if average_volume_20 > 0 else None
     )
+
+    analyzer = trend_analyzer or analyze_trend
+    if analyzer is analyze_usa_trend:
+        trend = analyzer([
+            {
+                "timestamp": row[0], "close": row[1],
+                "volume": row[2], "high": row[3], "low": row[4],
+            }
+            for row in bars
+        ])
+    else:
+        trend = analyzer([row[1] for row in bars])
 
     return {
         "last": latest,
@@ -226,13 +411,15 @@ def _extract_chart_snapshot(payload, now_ts=None):
         "timestamp": latest_ts,
         "age_sec": max(0.0, now_ts - (latest_ts + 60.0)),
         "completed_bars": len(bars),
-        "trend": analyze_trend([row[1] for row in bars]),
-        "trend_score": analyze_trend([row[1] for row in bars]).get("trend_score"),
-        "trend_direction": analyze_trend([row[1] for row in bars]).get("trend_direction"),
+        "trend": trend,
+        "trend_score": trend.get("trend_score"),
+        "trend_direction": trend.get("trend_direction"),
     }
 
 
-def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_period="1d"):
+def fetch_yahoo_intraday_snapshot(
+    symbol, now_ts=None, timeout=(4, 9), range_period="1d", trend_analyzer=None
+):
     """Fetch a fresh completed 1-minute snapshot from Yahoo Finance chart."""
     symbol = str(symbol or "").strip()
     if not symbol:
@@ -250,10 +437,14 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_per
         timeout=timeout,
     )
     response.raise_for_status()
-    return _extract_chart_snapshot(response.json(), now_ts=now_ts)
+    return _extract_chart_snapshot(
+        response.json(), now_ts=now_ts, trend_analyzer=trend_analyzer
+    )
 
 
-def _fetch_yahoo_backup_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_period="1d"):
+def _fetch_yahoo_backup_intraday_snapshot(
+    symbol, now_ts=None, timeout=(4, 9), range_period="1d", trend_analyzer=None
+):
     """Retry Yahoo's chart feed through its secondary host."""
     symbol = str(symbol or "").strip()
     if not symbol:
@@ -271,11 +462,14 @@ def _fetch_yahoo_backup_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), r
         timeout=timeout,
     )
     response.raise_for_status()
-    return _extract_chart_snapshot(response.json(), now_ts=now_ts)
+    return _extract_chart_snapshot(
+        response.json(), now_ts=now_ts, trend_analyzer=trend_analyzer
+    )
 
 
 def _fetch_stockdata_intraday_snapshot(
-    symbol, api_key, key, now_ts=None, timeout=(4, 9), range_period="1d"
+    symbol, api_key, key, now_ts=None, timeout=(4, 9), range_period="1d",
+    trend_analyzer=None,
 ):
     """Fetch index intraday bars from StockData/API when a user key is configured."""
     api_key = str(api_key or "").strip()
@@ -300,7 +494,9 @@ def _fetch_stockdata_intraday_snapshot(
         timeout=timeout,
     )
     response.raise_for_status()
-    snapshot = _extract_chart_snapshot(response.json(), now_ts=now_ts)
+    snapshot = _extract_chart_snapshot(
+        response.json(), now_ts=now_ts, trend_analyzer=trend_analyzer
+    )
     snapshot["source"] = "StockData/API"
     snapshot["source_frequency"] = "1m"
     # StockData/API documents a 15-minute source delay for the VIX index.
@@ -308,7 +504,9 @@ def _fetch_stockdata_intraday_snapshot(
     return snapshot
 
 
-def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeout=(4, 12)):
+def _fetch_fred_daily_snapshot(
+    series_id, now_ts=None, lookback_days=220, timeout=(4, 12), trend_analyzer=None
+):
     """Build a clearly labelled daily-close trend snapshot from FRED CSV."""
     now_dt = datetime.fromtimestamp(
         float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()),
@@ -344,9 +542,13 @@ def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeou
         )
     values.sort(key=lambda item: item[0])
     last_date, last_value = values[-1]
-    trend = analyze_trend([value for _, value in values])
+    analyzer = trend_analyzer or analyze_trend
+    if analyzer is analyze_usa_trend:
+        trend = analyzer([value for _, value in values], daily=True)
+    else:
+        trend = analyzer([value for _, value in values])
     if not trend.get("ready") or trend.get("trend_score") is None:
-        raise ValueError(f"FRED {series_id} 일별 EMA 추세 계산 실패")
+        raise ValueError(f"FRED {series_id} 일별 추세 계산 실패")
 
     # FRED/CBOE observations are daily closes; make their frequency and age explicit.
     close_dt = datetime.combine(last_date, datetime.min.time()).replace(
@@ -373,13 +575,15 @@ def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeou
 
 
 def _fetch_critical_macro_snapshot(
-    key, symbol, now_ts=None, range_period="1d", provider_api_key=None
+    key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
+    trend_analyzer=None,
 ):
     """Try Yahoo primary/backup, StockData/API intraday, then FRED daily backup."""
     errors = []
     try:
         snapshot = fetch_yahoo_intraday_snapshot(
-            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period
+            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period,
+            trend_analyzer=trend_analyzer,
         )
         snapshot["source"] = "Yahoo Finance"
         snapshot["source_frequency"] = "1m"
@@ -389,7 +593,8 @@ def _fetch_critical_macro_snapshot(
 
     try:
         snapshot = _fetch_yahoo_backup_intraday_snapshot(
-            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period
+            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period,
+            trend_analyzer=trend_analyzer,
         )
         snapshot["source"] = "Yahoo Finance backup"
         snapshot["source_frequency"] = "1m"
@@ -406,6 +611,7 @@ def _fetch_critical_macro_snapshot(
             now_ts=now_ts,
             timeout=(4, 9),
             range_period=range_period,
+            trend_analyzer=trend_analyzer,
         )
         snapshot["fallback_reason"] = " | ".join(errors)
         return snapshot
@@ -416,7 +622,9 @@ def _fetch_critical_macro_snapshot(
     if not series_id:
         raise ValueError(f"critical macro FRED series not configured: {key}")
     try:
-        snapshot = _fetch_fred_daily_snapshot(series_id, now_ts=now_ts)
+        snapshot = _fetch_fred_daily_snapshot(
+            series_id, now_ts=now_ts, trend_analyzer=trend_analyzer
+        )
         snapshot["fallback_reason"] = " | ".join(errors)
         return snapshot
     except Exception as exc:
@@ -491,7 +699,7 @@ def fetch_soxx_constituents(timeout=(4, 12)):
 
 
 def fetch_usa_market_snapshot(
-    now_ts=None, max_workers=10, range_period="1d", provider_api_key=None
+    now_ts=None, max_workers=10, range_period="5d", provider_api_key=None
 ):
     """Fetch SOXX equity holdings and macro indicators from the selected intraday window."""
     constituents, holdings_as_of = fetch_soxx_constituents()
@@ -515,11 +723,13 @@ def fetch_usa_market_snapshot(
             if key in CRITICAL_MACRO_FRED_SERIES:
                 future = pool.submit(
                     _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period,
-                    provider_api_key
+                    provider_api_key,
+                    analyze_usa_trend,
                 )
             else:
                 future = pool.submit(
-                    fetch_yahoo_intraday_snapshot, symbol, now_ts, (4, 9), range_period
+                    fetch_yahoo_intraday_snapshot,
+                    symbol, now_ts, (4, 9), range_period, analyze_usa_trend,
                 )
             future_map[future] = (key, symbol)
         for future in as_completed(future_map):
@@ -593,7 +803,7 @@ def _component_score(snapshot):
 
 
 def _macro_score(key, snapshot):
-    """Use the completed-bar EMA trend of the macro instrument."""
+    """Use the completed USA multi-horizon trend score of the macro instrument."""
     if not isinstance(snapshot, dict):
         return None
     trend = _number(snapshot.get("trend_score"))
@@ -635,6 +845,12 @@ def score_usa_market_regime(snapshot, params=None):
     min_macro_weight_coverage = max(
         0.0, _number(params.get("min_macro_weight_coverage"), USA_MIN_MACRO_WEIGHT_COVERAGE)
     )
+    min_component_coverage_pct = _number(
+        params.get("min_component_coverage"), USA_MIN_COMPONENT_COVERAGE_PCT
+    )
+    if 0.0 < min_component_coverage_pct <= 1.0:
+        min_component_coverage_pct *= 100.0
+    min_component_coverage_pct = max(0.0, min(100.0, min_component_coverage_pct))
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     if bool(snapshot.get("off_session")):
         max_data_age_sec = max(
@@ -671,11 +887,13 @@ def score_usa_market_regime(snapshot, params=None):
         elif age_sec > max_data_age_sec:
             issue = f"데이터 노후({age_sec:.0f}s, 허용 {max_data_age_sec:.0f}s)"
         elif score is None:
-            completed_bars = _number(snap.get("completed_bars"), None)
+            trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
+            used_bars = _number(trend_details.get("five_minute_bars"), None)
+            required_bars = _number(trend_details.get("required_bars"), 50)
             issue = (
-                f"EMA 계산용 완료봉 부족({int(completed_bars)}/55)"
-                if completed_bars is not None and completed_bars < 55
-                else "EMA trend_score 없음"
+                f"5분 추세 분석봉 부족({int(used_bars)}/{int(required_bars)})"
+                if used_bars is not None and required_bars is not None
+                else str(trend_details.get("reason") or "USA 추세 구조 점수 없음")
             )
 
         if issue:
@@ -770,11 +988,13 @@ def score_usa_market_regime(snapshot, params=None):
         elif age_sec > allowed_age_sec:
             issue = f"데이터 노후({age_sec:.0f}s, 허용 {allowed_age_sec:.0f}s)"
         elif value is None:
-            completed_bars = _number(snap.get("completed_bars"), None)
+            trend_details = snap.get("trend") if isinstance(snap.get("trend"), dict) else {}
+            used_bars = _number(trend_details.get("five_minute_bars"), None)
+            required_bars = _number(trend_details.get("required_bars"), 50)
             issue = (
-                f"EMA 계산용 완료봉 부족({int(completed_bars)}/55)"
-                if completed_bars is not None and completed_bars < 55
-                else "거시 EMA trend_score 없음"
+                f"5분 거시 추세 분석봉 부족({int(used_bars)}/{int(required_bars)})"
+                if used_bars is not None and required_bars is not None
+                else str(trend_details.get("reason") or "거시 추세 구조 점수 없음")
             )
 
         if issue:
@@ -878,6 +1098,7 @@ def score_usa_market_regime(snapshot, params=None):
         component_mean_score is not None
         and total_component_weight > 0
         and len(available_component_tickers) >= min_component_count
+        and component_coverage * 100.0 >= min_component_coverage_pct
     )
     macro_ready = (
         macro_coverage >= min_macro_weight_coverage
@@ -889,9 +1110,10 @@ def score_usa_market_regime(snapshot, params=None):
         direction = "WAIT"
         status = "DATA_WAIT"
         reason = (
-            f"SOXX 구성종목 EMA 점수 실제 수집 {len(available_component_tickers)}/{len(weights)}개 "
-            f"(최소 {min_component_count}개) — 평균 보정 표본 부족. "
-            "누락 종목 시세·완료봉·EMA 계산을 확인해야 함"
+            f"SOXX 구성종목 실제 수집 {len(available_component_tickers)}/{len(weights)}개 "
+            f"({component_coverage * 100.0:.1f}% 가중 커버리지; "
+            f"최소 {min_component_count}개 및 {min_component_coverage_pct:.0f}% 필요) — "
+            "누락 종목은 참고용 평균 보정만 하고 방향 판정은 보류"
         )
     elif not macro_ready:
         direction = "WAIT"
@@ -948,8 +1170,9 @@ def score_usa_market_regime(snapshot, params=None):
     return {
         "direction": direction,
         "status": status,
-        "score": round(composite_score, 2),
-        "trend_basis": "EMA20/EMA50 alignment + EMA slope + fast-turn reversal",
+        "score": round(composite_score, 2) if ready else None,
+        "provisional_score": round(composite_score, 2),
+        "trend_basis": "USA 5m OHLC structure + 15m/1h/2h/4h multi-horizon trend",
         "component_score": round(component_score * 100.0, 2),
         "macro_score": round(macro_score * 100.0, 2),
         "component_coverage_pct": round(component_coverage * 100.0, 1),
