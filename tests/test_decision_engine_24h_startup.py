@@ -112,5 +112,16 @@ class DecisionEngine24HourAndStartupTests(unittest.TestCase):
         self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
 
 
+    def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
+        start = SERVER.index("def kor_vwap_reset_for_session(")
+        end = SERVER.index("def kor_vwap_analyze_usdkrw_series(", start)
+        rollover = SERVER[start:end]
+        self.assertIn("cutoff_ts = time.time() - 7.0 * 86400.0", rollover)
+        self.assertIn('next_state["flow_history"]', rollover)
+        self.assertIn('next_state["fx_points"]', rollover)
+        self.assertIn('next_state["flow_last_poll_ts"]', rollover)
+        self.assertIn('next_state["fx_last_poll_ts"]', rollover)
+
+
 if __name__ == "__main__":
     unittest.main()
