@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.02
-# 11.30.02: Exclude SOXS/KODEX Inverse from automatic Telegram alerts; preserve manual command replies and trading logic.
+# Version: 11.30.03
+# 11.30.03: Make completed-5m BOS/CHoCH + 1m EMA the live entry path; Stochastic becomes monitor-only.
 # 11.30.01: Standardize Fast Stochastic/BOS Telegram market tags to [KOR] and [USA]; no strategy or order-rule changes.
 # 11.29.09: Show first staged-accumulation target, remaining USD distance, and required rise percentage in SOXL/SOXS daily split radar.
 # 11.29.08: Make Fast Stochastic K/D and overbought/oversold periods configurable from SETTING; sync on startup and /sync.
@@ -578,7 +578,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.02"
+VERSION = "11.30.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -623,6 +623,9 @@ from accumulation_engine import AccumulationEngine
 
 # 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
+# 11.30.03: One shared live-entry authority for KOR and USA.
+BOS_PRIMARY_ENTRY_ENABLED = True
+STOCHASTIC_MONITOR_ONLY = True
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
@@ -960,7 +963,7 @@ LIVE_CONFIG = {
     "KOR_VWAP_FX_POLL_SEC": 60.0,
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "USA_SOXX_ORB_ENABLED": True,
-    "FAST_STOCHASTIC_LIVE_TRADING_ENABLED": True,
+    "FAST_STOCHASTIC_LIVE_TRADING_ENABLED": False,
     "FAST_STOCH_K_PERIOD": 14,
     "FAST_STOCH_D_PERIOD": 3,
     "FAST_STOCH_OVERSOLD": 20.0,
@@ -22819,7 +22822,7 @@ def run_kor_session_vwap_strategy(df_lev, now_kst=None, allow_new_entries=True):
                 interval_sec=180,
             )
         else:
-            if bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
+            if not STOCHASTIC_MONITOR_ONLY and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
                 # The Stochastic/BOS executor owns new entries; keep this VWAP engine exit-only
                 # for positions it already owns so two engines cannot buy the same KOR session.
                 entry = None
@@ -23055,7 +23058,7 @@ def kor_session_vwap_thread():
             )
             strategy_enabled = bool(
                 LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)
-            )
+            ) and not BOS_PRIMARY_ENTRY_ENABLED
             primary_mode = (
                 manual_override
                 if manual_override in ("KOR", "USA", "NONE")
@@ -23509,17 +23512,17 @@ def _fast_stochastic_observe_ticker(
 
     if bos_alert:
         message = (
-            f"🔴 [{market_label}] [BOS 3분봉 매도 타이밍] {ticker_label}\n"
+            f"🧭 [{market_label}] [BOS 3분봉 모니터] 약세 구조 관찰 {ticker_label}\n"
             f"• 완료 3분봉: {bos_alert.get('bar_key')}\n"
             f"• 확정 스윙저점: {float(bos_alert.get('level') or 0):,.4f}\n"
             f"• 종가: {float(bos_alert.get('close') or 0):,.4f}\n"
             f"• 판정: {bos_alert.get('reason') or ''}\n"
-            "• 해당 종목 보유 시 매도 검토 신호입니다. 실제 주문은 별도입니다."
+            "• 해석: 단기 약세 구조 관찰 전용입니다. 이 감시 경로에서는 실제 주문하지 않습니다."
         )
         log_to_sheet_col(COL_DECI, message, dedup_sec=60)
         send_telegram_message(message, apply_direction_light=False)
 
-    if run_bos:
+    if run_bos and not STOCHASTIC_MONITOR_ONLY:
         _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst)
 
     if stochastic_result is None:
@@ -23531,7 +23534,7 @@ def _fast_stochastic_observe_ticker(
     d_value = result.get("fast_d")
     d_text = f"{float(d_value):.2f}" if d_value is not None else "N/A"
 
-    if signal == "BUY" and mode == "KOR":
+    if signal == "BUY" and mode == "KOR" and not STOCHASTIC_MONITOR_ONLY:
         allowed, stochastic_context = _kor_fast_stochastic_premarket_gate(ticker, now_kst)
         if not allowed:
             log_event_keepalive(
@@ -23543,13 +23546,17 @@ def _fast_stochastic_observe_ticker(
             )
             return
     elif signal == "BUY":
-        stochastic_context = f"미장 활성 세션={get_usa_session(now_kst)}"
+        stochastic_context = (
+            "관찰 전용 — 주문용 NXT/세션 게이트 미적용"
+            if STOCHASTIC_MONITOR_ONLY
+            else f"미장 활성 세션={get_usa_session(now_kst)}"
+        )
 
     log_event_keepalive(
         f"FAST_STOCH_10M_{mode}_{ticker}_{latest_stoch_key}",
         f"📊 [FAST STOCHASTIC 10M] {market_label} {ticker_label} "
         f"| K({k_period})={k_value:.2f} | D({d_period})={d_text} "
-        f"| 판정={'매수' if signal == 'BUY' else '대기'} "
+        f"| 판정={'매수조건 감지(모니터링만)' if signal == 'BUY' else '대기'} "
         f"| 완료봉={latest_stoch_key} | {result.get('reason') or ''}",
         interval_sec=60,
     )
@@ -23557,18 +23564,19 @@ def _fast_stochastic_observe_ticker(
         return
 
     message = (
-        f"🟢 [{market_label}] [STOCHASTIC 10분봉 매수 타이밍] {ticker_label}\n"
+        f"🟡 [{market_label}] [STOCHASTIC 10분봉 모니터링] {ticker_label}\n"
         f"• Fast %K({k_period}): {k_value:.2f}\n"
         f"• Fast %D({d_period}): {d_text}\n"
-        f"• 조건: 완료봉에서 K가 D를 상향 돌파 + K≤{oversold:g}\n"
+        f"• 관찰 조건: 완료봉에서 K가 D를 상향 돌파 + K≤{oversold:g}\n"
         f"• 완료 10분봉: {latest_stoch_key}\n"
-        f"• 장전/세션 확인: {stochastic_context or '확인 완료'}\n"
+        f"• 데이터 맥락: {stochastic_context or '확인 완료'}\n"
         f"• 판정: {result.get('reason') or ''}\n"
-        f"• 주문 정책: {'/auto OFF — 신호만 기록' if is_observation_mode() else '/auto ON — 정규장/잔고/리스크 조건 통과 시 실제 주문 시도'}"
+        "• 역할: 모니터링 전용 — 실제 매수·매도 주문 없음"
     )
     log_to_sheet_col(COL_DECI, message, dedup_sec=60)
     send_telegram_message(message, apply_direction_light=False)
-    _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
+    if not STOCHASTIC_MONITOR_ONLY:
+        _fast_stochastic_submit_live_buy(mode, ticker, latest_stoch_key, result, now_kst)
 
 
 def _fast_stochastic_poll_market(mode, now_kst):
@@ -23641,7 +23649,7 @@ def _fast_stochastic_poll_market(mode, now_kst):
     if not (run_bos or run_stochastic):
         return
 
-    tickers = (KOR_LEV, KOR_INV) if mode == "KOR" else (USA_LEV, USA_INV)
+    tickers = (KOR_LEV,) if mode == "KOR" else (USA_LEV,)
     for ticker in tickers:
         try:
             _fast_stochastic_observe_ticker(
@@ -23658,15 +23666,15 @@ def _fast_stochastic_poll_market(mode, now_kst):
 
 
 def fast_stochastic_monitor_thread():
-    """Monitor 10m stochastic entries and 3m bearish BOS exits independently."""
+    """Observe 10m Stochastic and 3m bearish BOS without placing any orders."""
     log_to_file(
         "📊 [STOCH/BOS MONITOR] 양시장 독립 감시 시작 "
         "| KOR NXT 08:00~08:50 장전 방향 수집 "
-        f"| BUY=완료 10분봉 Fast %K({ _fast_stochastic_runtime_parameters()[0] }) "
+        f"| MONITOR=완료 10분봉 Fast %K({ _fast_stochastic_runtime_parameters()[0] }) "
         f"K/D 상향 교차 + K≤{ _fast_stochastic_runtime_parameters()[2]:g} "
-        "| SELL=완료 3분봉 Bearish BOS "
+        "| 3분봉 Bearish BOS 구조 관찰 "
         "| KOR ETF 10분봉은 KRX J 데이터만 사용 "
-        "| 실제 주문: /auto ON + 정규장/잔고/리스크 승인 시"
+        "| 스토캐스틱은 모니터링 전용 — 실제 주문 없음"
     )
     while True:
         try:
@@ -23846,7 +23854,12 @@ def _fast_stochastic_reconcile_pending(mode, state, holdings=None):
 def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now_kst):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
-    if not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
+    if STOCHASTIC_MONITOR_ONLY or not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
+        log_event_keepalive(
+            f"FAST_STOCH_MONITOR_ONLY_BUY_{mode}_{ticker}",
+            f"👁️ [STOCH MONITOR ONLY] [{mode}] {ticker} — 매수조건 관찰, 실제 주문 차단",
+            interval_sec=300,
+        )
         return False
     if mode not in ("KOR", "USA") or not signal_key:
         return False
@@ -24113,7 +24126,7 @@ def _fast_stochastic_submit_live_buy(mode, ticker, signal_key, stoch_result, now
 def _fast_stochastic_process_live_exit(mode, ticker, bos_alert, now_kst):
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
-    if not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
+    if STOCHASTIC_MONITOR_ONLY or not bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
         return False
     if mode not in ("KOR", "USA"):
         return False
@@ -24828,7 +24841,7 @@ def _usa_soxx_orb_submit_sell(state, result, action, active_trade):
     return False, f"매도 미체결/실패 | {status or 'FAILED'}"
 
 
-def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
+def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None, allow_new_entries=True):
     """SOXX is the sole regular-session direction source; SOXL/SOXS are execution ETFs."""
     if not bool(LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)):
         return False
@@ -24985,6 +24998,19 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
             else action if action in ("EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME")
             else ""
         )
+    if not allow_new_entries:
+        if action in ("ENTRY_1", "ADD_2") or _orb_signal_action in ("ENTRY_1", "ADD_2"):
+            log_event_keepalive(
+                "USA_SOXX_ORB_BOS_PRIMARY_ENTRY_ONLY",
+                "🧭 [USA ORB] 신규 매수는 BOS 주전략으로 일원화 — ORB 신규진입 차단, 기존 포지션 청산만 관리",
+                interval_sec=300,
+            )
+            if action in ("ENTRY_1", "ADD_2"):
+                action = "WAIT"
+            _orb_signal_action = ""
+        if str(state.get("pending_action") or "").upper() in ("ENTRY_1", "ADD_2"):
+            state["pending_action"] = ""
+            _usa_soxx_orb_save_state(state)
     _orb_signal_event_key = str(
         result.get("signal_event_key") or result.get("event_key") or ""
     )
@@ -25012,7 +25038,8 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         else "WAIT_STOCHASTIC"
         if (
             _orb_entry_action
-            and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True))
+            and not STOCHASTIC_MONITOR_ONLY
+            and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False))
         )
         else "ALLOW"
         if _orb_entry_action and _orb_direction in ("BULLISH", "BEARISH")
@@ -25080,7 +25107,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                 )
             elif is_observation_mode():
                 _signal_note = "/auto OFF — 신호만 통지하며 실제 주문은 하지 않습니다."
-            elif bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)):
+            elif not STOCHASTIC_MONITOR_ONLY and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)):
                 _signal_note = (
                     "SOXX ORB는 방향/구조 관찰 전용입니다. "
                     f"실제 신규매수는 10분 Stochastic K/D 상향 교차 + K≤{_fast_stochastic_runtime_parameters()[2]:g}에서만 시도합니다."
@@ -25089,7 +25116,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
                 _signal_note = "/auto ON — 실제 주문 여부와 체결 결과는 별도 통지합니다."
             _signal_notice_action = (
                 "ORB WATCH"
-                if bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True))
+                if not STOCHASTIC_MONITOR_ONLY and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False))
                 else ("ENTRY SIGNAL" if _orb_signal_action == "ENTRY_1" else "ADD SIGNAL")
             )
             _signal_notice_ticker = (
@@ -25211,7 +25238,7 @@ def _run_usa_soxx_opening_range_strategy(current_soxx_df, now_kst=None):
         else str((active_trade or {}).get("ticker") or "")
     )
 
-    if bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", True)) and action in ("ENTRY_1", "ADD_2"):
+    if not STOCHASTIC_MONITOR_ONLY and bool(LIVE_CONFIG.get("FAST_STOCHASTIC_LIVE_TRADING_ENABLED", False)) and action in ("ENTRY_1", "ADD_2"):
         log_event_keepalive(
             "USA_SOXX_ORB_ENTRY_ROUTED_TO_FAST_STOCH",
             "🧭 [USA ENTRY ROUTING] 신규 진입/추가매수는 10분 Stochastic로 전달 — 기존 ORB 포지션 청산 관리는 유지",
@@ -25661,6 +25688,7 @@ def data_thread():
                 and not force_test_active
                 and get_usa_session(_as_kst_datetime()) == "REGULAR"
                 and LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)
+                and not BOS_PRIMARY_ENTRY_ENABLED
             )
             df_lev = (
                 pd.DataFrame()
@@ -25670,7 +25698,11 @@ def data_thread():
 
             # 11.26.13: KOR has its own ORB/VWAP strategy. Bypass legacy KOR direction
             # and order routing while this independent strategy is enabled; USA is untouched.
-            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+            if (
+                mode == "KOR"
+                and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True))
+                and not BOS_PRIMARY_ENTRY_ENABLED
+            ):
                 try:
                     run_kor_session_vwap_strategy_serialized(df_lev, now_kst=_as_kst_datetime())
                 except Exception as _kor_vwap_error:
@@ -25681,6 +25713,26 @@ def data_thread():
                     )
                 time.sleep(10.0)
                 continue
+
+            if BOS_PRIMARY_ENTRY_ENABLED and mode == "KOR" and bool(LIVE_CONFIG.get("KOR_SESSION_VWAP_ENABLED", True)):
+                _kor_legacy_state = _kor_vwap_state_load()
+                _kor_has_legacy_state = bool(
+                    isinstance(_kor_legacy_state.get("position"), dict)
+                    or isinstance(_kor_legacy_state.get("pending_entry"), dict)
+                    or isinstance(_kor_legacy_state.get("pending_exit"), dict)
+                    or _kor_legacy_state.get("overnight_position")
+                )
+                if _kor_has_legacy_state:
+                    try:
+                        run_kor_session_vwap_strategy_serialized(
+                            df_lev, now_kst=_as_kst_datetime(), allow_new_entries=False
+                        )
+                    except Exception as _kor_vwap_exit_error:
+                        log_event_keepalive(
+                            "KOR_VWAP_EXIT_ONLY_ERROR",
+                            f"⚠️ [KOR VWAP] 기존 포지션 청산관리 오류 | {type(_kor_vwap_exit_error).__name__}: {_kor_vwap_exit_error}",
+                            interval_sec=60,
+                        )
 
             # 11.26.16: NY regular-session trading uses SOXX as its sole direction/
             # structure source; SOXL/SOXS are execution instruments only.
@@ -25698,6 +25750,30 @@ def data_thread():
                     )
                 time.sleep(5.0)
                 continue
+
+            # Preserve old SOXX ORB positions under exit/reconciliation-only management.
+            if BOS_PRIMARY_ENTRY_ENABLED and mode == "USA" and get_usa_session(_as_kst_datetime()) == "REGULAR" and bool(LIVE_CONFIG.get("USA_SOXX_ORB_ENABLED", True)):
+                _orb_legacy_state = LIVE_CONFIG.get("_USA_SOXX_ORB_STATE")
+                if not isinstance(_orb_legacy_state, dict):
+                    _orb_legacy_state = _usa_soxx_orb_load_state()
+                _orb_has_legacy_state = bool(
+                    isinstance(_orb_legacy_state.get("active_trade"), dict)
+                    or isinstance(_orb_legacy_state.get("pending_order"), dict)
+                    or str(_orb_legacy_state.get("pending_action") or "").upper()
+                    in ("ENTRY_1", "ADD_2", "EXIT_STOP", "EXIT_TRAIL", "EXIT_STRUCTURE", "EXIT_TIME")
+                )
+                if _orb_has_legacy_state:
+                    try:
+                        _soxx_exit_frame = fetch_market_dataframe("SOXX", mode="USA")
+                        _run_usa_soxx_opening_range_strategy(
+                            _soxx_exit_frame, now_kst=_as_kst_datetime(), allow_new_entries=False
+                        )
+                    except Exception as _usa_soxx_exit_error:
+                        log_event_keepalive(
+                            "USA_SOXX_ORB_EXIT_ONLY_ERROR",
+                            f"⚠️ [USA SOXX ORB] 기존 포지션 청산관리 오류 | {type(_usa_soxx_exit_error).__name__}: {_usa_soxx_exit_error}",
+                            interval_sec=60,
+                        )
 
             if df_lev is None or df_lev.empty or len(df_lev) < 2:
                 n = 0 if df_lev is None or df_lev.empty else len(df_lev)
@@ -25829,6 +25905,7 @@ def data_thread():
                     "EMA520_ACTIONABLE_DIRECTION_CHANGED",
                     "MAJOR_SWING_3M_FLIP_CONFIRMED",
                     "SWING_BOS_5M_NEW_EVENT",
+                    "BOS_ENTRY_TRIGGERED",
                     "SWING_BOS_5M_DIRECTION_EVENT",
                     "SWING_BOS_5M_PRICE_ACTION_OVERRIDE",
                     "EMA_REVERSAL_WATCH_TRIGGERED_NOW",
@@ -28904,6 +28981,12 @@ def data_thread():
             if new_signal not in ("BULLISH", "BEARISH"):
                 entry_filter_allowed = False
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+            if BOS_PRIMARY_ENTRY_ENABLED and not _bos_final_authority_enabled:
+                entry_filter_allowed = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                    "5분 BOS/CHoCH 확정 전 — EMA 단독 신규진입 금지"
+                )
             if (
                 not _bos_final_authority_enabled
                 and bool(quant_result.get("EMA_TREND_PERSISTENCE_ENABLED", False))
@@ -29969,6 +30052,7 @@ def data_thread():
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or usa_entry_ready_release_signal
+                    or (BOS_PRIMARY_ENTRY_ENABLED and bool(quant_result.get("BOS_ENTRY_TRIGGERED", False)))
                     # Same-direction GainzAlgo setups remain available to the execution
                     # path, but cannot bypass the duplicate-direction Telegram guard.
                 )
@@ -30213,6 +30297,7 @@ def data_thread():
                     _gainz_new_signal_event
                     or kor_entry_ready_release_signal
                     or usa_entry_ready_release_signal
+                    or (BOS_PRIMARY_ENTRY_ENABLED and bool(quant_result.get("BOS_ENTRY_TRIGGERED", False)))
                 )
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
