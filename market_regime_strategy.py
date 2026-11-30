@@ -1163,21 +1163,21 @@ def _fetch_intraday_snapshot_with_fallbacks(
             prior["source"] = "KIS OpenAPI (partial)"
         candidates.append(prior)
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
+    # IEF (US10Y proxy) and VIXY (VIX proxy) are fetched only by the KIS
+    # overseas-stock ETF collector. Never silently substitute another vendor.
+    if str(key).upper() in {"US10Y", "VIX"}:
+        if candidates:
+            best = max(candidates, key=_intraday_snapshot_progress)
+            best["fallback_reason"] = (
+                "KIS ETF 직접조회 전용(US10Y=IEF, VIX=VIXY); 외부 공급자 대체 비활성화"
+                + (" | " + " | ".join(errors)[:900] if errors else "")
+            )
+            return best
+        raise RuntimeError(
+            f"{key}: KIS ETF 직접조회 전용(US10Y=IEF, VIX=VIXY); 외부 공급자 대체 비활성화"
+        )
+
     attempts = []
-    databento_key = str(provider_keys.get("databento_api_key") or "").strip()
-    # Databento's consolidated equities feed is reserved for the two ETF proxies
-    # so a per-constituent retry loop cannot create unnecessary historical-data usage.
-    if databento_key and str(key).upper() in {"US10Y", "VIX"}:
-        attempts.append((
-            "Databento",
-            lambda: _fetch_databento_intraday_snapshot(
-                symbol, databento_key, key, now_ts=now_ts,
-                range_period=range_period,
-                dataset=provider_keys.get("databento_dataset") or "EQUS.MINI",
-                timeout=(5, 18),
-                trend_analyzer=trend_analyzer or analyze_usa_trend,
-            ),
-        ))
     # Alpaca and Twelve Data stock endpoints must not be called for index,
     # futures, or FX symbols (e.g. ^SOX, NQ=F, CL=F, DX-Y.NYB).
     stock_or_etf_symbol = bool(symbol) and all(
@@ -1769,13 +1769,13 @@ def fetch_usa_market_snapshot(
             if observed_proxy != expected_proxy:
                 snapshots["macro"].pop(macro_key, None)
         if not _trend_ready(snapshots["macro"].get(macro_key), macro_key):
+            # IEF/VIXY must come from KIS; keep them missing/partial for DATA_WAIT
+            # instead of substituting another vendor's price series.
             _record_kis_fallback("macro", macro_key)
-            symbols[macro_key] = expected_proxy
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
     external_symbols = {
-        "US10Y": "IEF",
         "DXY": "DX-Y.NYB",
         "WTI": "CL=F",
         "NQ": "NQ=F",
