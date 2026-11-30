@@ -277,7 +277,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
             lines.append("• 거시 항목별 역방향 반영 점수")
             for key in ("US10Y", "VIX", "DXY", "WTI"):
                 if key in macro_scores:
-                    value = _safe_float(macro_scores.get(key), None)
+                    normalized_value = _safe_float(macro_scores.get(key), None)
+                    value = normalized_value * 100.0 if normalized_value is not None else None
                     weight = _safe_float(macro_weights.get(key), 0.0)
                     lines.append(
                         f"  - {key}: {value:+.1f}점 ({weight:.0f}%)"
@@ -306,7 +307,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
 
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Telegram only when a READY regime state changes, independent of session."""
+    """Telegram state updates are 24/7; reversals require two fresh completed samples."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() != "READY":
@@ -314,20 +315,80 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
         return False
+    if result.get("evaluated") is False:
+        return False
+
+    source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
+    if not source_key:
+        return False
 
     state = _market_regime_state_load()
     if bool(state.get("state_load_error")):
         return False
-    notifications = state.setdefault("notifications", {"KOR": None, "USA": None})
+    notifications = state.get("notifications")
+    if not isinstance(notifications, dict):
+        notifications = {"KOR": None, "USA": None}
+        state["notifications"] = notifications
+
     previous = notifications.get(mode)
-    previous_direction = (
-        str(previous.get("direction") or "").upper()
-        if isinstance(previous, dict) else str(previous or "").upper()
-    )
-    if previous_direction == direction:
+    if isinstance(previous, dict):
+        previous_direction = str(previous.get("direction") or "").upper()
+        last_source_key = str(previous.get("last_source_key") or "")
+        candidate_direction = str(previous.get("candidate_direction") or "")
+        candidate_count = int(previous.get("candidate_count") or 0)
+    else:
+        previous_direction = str(previous or "").upper()
+        last_source_key = ""
+        candidate_direction = ""
+        candidate_count = 0
+
+    if source_key == last_source_key:
         return False
 
     now_kst = _as_kst_datetime(now_kst)
+    if not previous_direction:
+        # One initial READY result establishes the baseline after first install.
+        confirmed = True
+        candidate_count = 0
+        candidate_direction = ""
+    elif direction == previous_direction:
+        notifications[mode] = {
+            "direction": previous_direction,
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "last_source_key": source_key,
+            "score": result.get("score"),
+            "status": result.get("status"),
+            "sent_at": (
+                previous.get("sent_at", "")
+                if isinstance(previous, dict) else ""
+            ),
+        }
+        _market_regime_state_save()
+        return False
+    else:
+        if candidate_direction == direction:
+            candidate_count += 1
+        else:
+            candidate_direction = direction
+            candidate_count = 1
+        confirmed = candidate_count >= MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+        if not confirmed:
+            notifications[mode] = {
+                "direction": previous_direction,
+                "candidate_direction": candidate_direction,
+                "candidate_count": candidate_count,
+                "last_source_key": source_key,
+                "score": result.get("score"),
+                "status": result.get("status"),
+                "sent_at": (
+                    previous.get("sent_at", "")
+                    if isinstance(previous, dict) else ""
+                ),
+            }
+            _market_regime_state_save()
+            return False
+
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -340,13 +401,30 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             interval_sec=60,
         )
     if not sent:
+        # Preserve the candidate so the same confirmed source can be retried
+        # on the next fresh sample without announcing a false transition.
+        notifications[mode] = {
+            "direction": previous_direction,
+            "candidate_direction": direction if previous_direction else "",
+            "candidate_count": candidate_count,
+            "last_source_key": last_source_key,
+            "score": result.get("score"),
+            "status": result.get("status"),
+            "sent_at": (
+                previous.get("sent_at", "")
+                if isinstance(previous, dict) else ""
+            ),
+        }
+        _market_regime_state_save()
         return False
 
     notifications[mode] = {
         "direction": direction,
+        "candidate_direction": "",
+        "candidate_count": 0,
+        "last_source_key": source_key,
         "score": result.get("score"),
         "status": result.get("status"),
-        "data_key": result.get("data_key") or result.get("bar_key") or "",
         "sent_at": now_kst.isoformat(timespec="seconds"),
     }
     _market_regime_state_save()
@@ -355,7 +433,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         f"| {previous_direction or '초기'} → {direction}"
     )
     return True
-
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Write a detailed score-first status to the log and worksheet."""
