@@ -427,8 +427,12 @@ def _market_regime_kor_result(now_kst, market):
             "reason": "최근 외국인 선물·현물 수급의 연속 표본 부족",
             "data_key": "",
         }
-    return score_kor_market_regime(
-        market, current_flow, previous_flow, fx, bluechips
+    return DECISION_ENGINE.evaluate_kor(
+        market=market,
+        current_flow=current_flow,
+        previous_flow=previous_flow,
+        fx=fx,
+        bluechips=bluechips,
     )
 
 
@@ -463,7 +467,7 @@ def _market_regime_fetch_usa_snapshot(force=False):
 def _market_regime_usa_tick(now_kst=None, force_fetch=False):
     now_kst = _as_kst_datetime(now_kst)
     snapshot = _market_regime_fetch_usa_snapshot(force=force_fetch)
-    result = score_usa_market_regime(snapshot)
+    result = DECISION_ENGINE.evaluate_usa(snapshot=snapshot)
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     if now_ny.timetz().replace(tzinfo=None) < dtime(10, 0):
         # Premarket and Nasdaq-futures context are collected, but orders wait for NY 10:00.
