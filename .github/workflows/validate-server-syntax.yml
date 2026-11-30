@@ -22,6 +22,7 @@ jobs:
           - telegram_commands_runtime.py
           - market_regime_runtime.py
           - position_exit_runtime.py
+          - order_execution_runtime.py
           - decision_engine.py
           - market_regime_strategy.py
           - kor_session_vwap_strategy.py
