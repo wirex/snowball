@@ -266,10 +266,10 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10):
 
 
 def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
-    """Fetch US semiconductor cash-session context plus live Nasdaq futures.
+    """Fetch US semiconductor, Nasdaq futures, Treasury-yield and VIX context.
 
-    SOX and SOXX use a five-day 1-minute window so the previous completed US
-    cash session remains available during the Korean trading day and weekends.
+    SOX, SOXX, US10Y and VIX use a five-day 1-minute window so the previous
+    completed US cash session remains available during Korean daytime/weekends.
     Nasdaq futures use a one-day window and must be fresh at scoring time.
     """
     symbols = {
@@ -614,7 +614,7 @@ def _kor_bluechip_score(snapshot, max_data_age_sec=180.0):
 
 
 def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, params=None):
-    """Score KOR domestic flow and leaders with prior US semiconductor / live NQ context."""
+    """Score KOR domestic flow/leaders with US SOX, SOXX, NQ, US10Y and VIX context."""
     params = params if isinstance(params, dict) else {}
     flow_weight = max(0.0, _number(params.get("flow_context_weight"), 40.0))
     samsung_weight = max(0.0, _number(params.get("samsung_weight"), 20.0))
