@@ -2532,7 +2532,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
 
     # 11.30.02: Automatic Telegram alerts exclude SOXS and KODEX Inverse.
     # Manual command responses remain untouched; trade execution and data logic are unchanged.
-    if not _manual_command_output:
+    if not _manual_command_output and not _verified_trade_fill:
         _filtered_telegram_msg, _inverse_telegram_message = (
             _filter_inverse_etf_telegram_message(msg)
         )
@@ -2814,6 +2814,10 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
     telegram_msg = normalize_telegram_market_title(telegram_msg)
     # Purpose/category overlays removed; automatic trade output mirrors worksheet fill history.
+
+    # Fill history must remain byte-for-byte identical to the worksheet's SUMMARY text.
+    if _verified_trade_fill:
+        telegram_msg = str(msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <b>/<i>/<code> tags remain intact; EMA5 < EMA10 comparisons
