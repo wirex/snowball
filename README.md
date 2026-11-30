@@ -1,14 +1,14 @@
 # SnowBall
 
-## Current production architecture — 11.30.43
+## Current production architecture — 11.30.44
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed one-minute source samples and scores **trend structure**, not a simple rise/fall in the latest price.
 
 - **Engine schedule (KST):** KOR Decision Engine runs from 08:00 to 16:00. USA Decision Engine runs from 16:00 to 08:00 the following day. The windows are exclusive, with no overlap or gap; only the assigned market scorer is active at a time.
-- **USA candle integrity:** trend scoring uses only five-minute candles backed by all five completed one-minute candles, and never stitches horizons across missing-data or overnight gaps. At least 49 contiguous five-minute candles are required for the 4-hour structure.
+- **KIS market data:** USA uses KIS 5-minute OHLC candles first for SOXX and the SOXX constituent basket (up to 120 bars per security). It attempts KIS index-minute data for SOX and VIX; the index is accepted only when it yields at least 49 contiguous completed 5-minute bars. Missing or insufficient KIS coverage falls back to Yahoo and is disclosed in the Decision Engine diagnostics.\n- **USA candle integrity:** trend scoring uses only five-minute candles backed by all five completed one-minute candles, and never stitches horizons across missing-data or overnight gaps. At least 49 contiguous five-minute candles are required for the 4-hour structure.
 - **USA off-session freshness:** premarket/after-hours one-minute quotes older than 15 minutes are excluded; daily FRED observations are handled separately as labelled daily context (maximum age 7 days), not as live VIX risk triggers.
 - **Constituent breadth:** 70% of the constituent factor measures the weight-adjusted trend strength and 30% measures advancing/declining breadth using only actually observed constituents; missing names are not assumed to be advancing or declining.
-- **Daily return reference:** intraday day-change is derived from the latest completed regular-session close in the multi-day bars, rather than Yahoo's range-level chartPreviousClose field.
+- **Early closes:** U.S. regular-session close detection accounts for Black Friday and weekday Christmas Eve early closes, so post-market bars are not selected as the cash-session close.\n- **VIX term structure:** a fresh VIX quote without a fresh VIX3M quote is marked PARTIAL, never NORMAL; no term-structure Risk-Off confirmation is allowed from stale VIX3M.\n- **Daily return reference:** intraday day-change is derived from the latest completed regular-session close in the multi-day bars, rather than Yahoo's range-level chartPreviousClose field.
 - **Position protection:** stop-loss monitoring, registered-position protection, and the independent position-exit manager continue separately from the scoring windows. The schedule pauses scoring for the inactive market, not protective position management.
 
 - **Trend model:** EMA20/EMA50 alignment, completed-bar EMA slopes, and a fast-EMA bend that can flag a sharp trend reversal before the slower EMA relationship crosses.
