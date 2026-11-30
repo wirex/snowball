@@ -327,6 +327,14 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 + (" | Risk-Off 강제전환" if vix_risk.get("risk_off") else "")
             )
             vix_parts = []
+            vix_last = _safe_float(vix_risk.get("vix_last"), None)
+            vix3m_last = _safe_float(vix_risk.get("vix3m_last"), None)
+            vix3m_age = _safe_float(vix_risk.get("vix3m_age_sec"), None)
+            if vix_last is not None:
+                vix_parts.append(f"VIX {vix_last:.2f}")
+            if vix3m_last is not None:
+                term_age = f" / 자료 {vix3m_age / 60.0:.0f}분 전" if vix3m_age is not None else ""
+                vix_parts.append(f"VIX3M {vix3m_last:.2f}{term_age}")
             if daily is not None:
                 vix_parts.append(f"전일 대비 {daily:+.1f}%")
             if one_hour is not None:
