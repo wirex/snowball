@@ -1041,6 +1041,13 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 27)
         self.assertFalse(result["macro"]["US10Y"]["scoring_ready"])
         self.assertFalse(result["macro"]["VIX"]["scoring_ready"])
+        raw_rows = result["data_diagnostics"]["macro"]["raw_rows"]
+        self.assertEqual(raw_rows["US10Y"]["last_value"], 94.12)
+        self.assertEqual(raw_rows["US10Y"]["source"], "KIS OpenAPI")
+        self.assertEqual(raw_rows["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(raw_rows["VIX"]["last_value"], 20.75)
+        self.assertEqual(raw_rows["VIX"]["source_exchange"], "AMS")
+        self.assertEqual(raw_rows["VIX"]["five_minute_bars"], 27)
 
     def test_usa_score_weights_direct_soxx_ahead_of_constituent_basket(self):
         snap = self.snapshot()
