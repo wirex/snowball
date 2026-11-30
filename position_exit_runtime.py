@@ -8,8 +8,8 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     ticker = str(ticker or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
-    state = _fast_stochastic_trade_state_load()
-    reconcile = _fast_stochastic_reconcile_pending(mode, state)
+    state = _decision_engine_trade_state_load()
+    reconcile = _decision_engine_reconcile_pending(mode, state)
     if reconcile == "WAIT":
         return False
 
@@ -49,7 +49,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         )
     ):
         state["positions"][mode] = position
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
 
     if not bool(position.get("exit_requested", False)):
         return False
@@ -71,7 +71,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     last_attempt = _safe_float(position.get("last_order_attempt_ts"), 0.0)
     if time.time() - last_attempt < 20.0:
         return False
-    holdings = _fast_stochastic_market_holdings(mode)
+    holdings = _decision_engine_market_holdings(mode)
     if holdings is None:
         log_event_keepalive(
             f"DECISION_EXIT_BALANCE_BLOCK_{mode}_{ticker}",
@@ -79,11 +79,11 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
             interval_sec=60,
         )
         return False
-    qty = _fast_stochastic_holding_qty(mode, holdings, ticker)
+    qty = _decision_engine_holding_qty(mode, holdings, ticker)
     if qty <= 0:
         state["positions"][mode] = None
         state["pending_orders"][mode] = None
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
         return True
 
     manual_state = _manual_position_get_state()
@@ -109,14 +109,14 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     }
     position["last_order_attempt_ts"] = time.time()
     state["positions"][mode] = position
-    _fast_stochastic_trade_state_save()
+    _decision_engine_trade_state_save()
 
     try:
         if mode == "USA":
             bid, ask = fetch_usa_bid_ask(ticker)
             if not bid or float(bid) <= 0:
                 state["pending_orders"][mode] = None
-                _fast_stochastic_trade_state_save()
+                _decision_engine_trade_state_save()
                 return False
             execute_order(
                 ticker, "SELL", qty, order_price=float(bid),
@@ -132,22 +132,22 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
     except Exception as exc:
         order = {"status": "SUBMISSION_UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"}
 
-    after_holdings = _fast_stochastic_market_holdings(mode)
+    after_holdings = _decision_engine_market_holdings(mode)
     if after_holdings is None:
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
         send_telegram_message(
             f"🟡 [추세 반전 매도 주문 확인 대기] [{mode}] {ticker}\n"
             "• 주문 응답 후 잔고 확인 실패 — 중복 매도 금지"
         )
         return False
 
-    remaining = _fast_stochastic_holding_qty(mode, after_holdings, ticker)
+    remaining = _decision_engine_holding_qty(mode, after_holdings, ticker)
     if remaining < qty:
         state["pending_orders"][mode] = None
         if remaining <= 0:
             state["positions"][mode] = None
-            _fast_stochastic_trade_state_save()
+            _decision_engine_trade_state_save()
             send_telegram_message(
                 f"✅ [추세 반전 실제 매도 체결 확인] [{mode}] {ticker}\n"
                 f"• 매도 확인 수량: {qty:,}주\n"
@@ -157,7 +157,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         position["qty"] = remaining
         position["exit_requested"] = True
         state["positions"][mode] = position
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
         send_telegram_message(
             f"🟠 [추세 반전 부분 매도 확인] [{mode}] {ticker}\n"
             f"• 잔여 수량: {remaining:,}주 — 잔여분 청산 재확인"
@@ -170,7 +170,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         or str(order.get("order_no") or "").strip()
     ):
         state["pending_orders"][mode]["order_no"] = str(order.get("order_no") or "")
-        _fast_stochastic_trade_state_save()
+        _decision_engine_trade_state_save()
         send_telegram_message(
             f"🟡 [추세 매도 체결 대기] [{mode}] {ticker}\n"
             f"• 주문상태: {status or 'UNKNOWN'} | 잔고 확인 전 재주문 금지"
@@ -178,7 +178,7 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         return False
 
     state["pending_orders"][mode] = None
-    _fast_stochastic_trade_state_save()
+    _decision_engine_trade_state_save()
     log_event_keepalive(
         f"DECISION_EXIT_RETRY_{mode}_{ticker}",
         f"⚠️ [추세 매도 미확인] [{mode}] {ticker} 잔고 {remaining:,}주 — "
