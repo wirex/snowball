@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.13
+# Version: 11.30.14
+# 11.30.14: Clarify regime-only automated direction/order authority and update startup/exit monitor diagnostics.
 # 11.30.13: Add Samsung Electronics and SK hynix as mandatory 50% of the KOR market-regime score; evaluate both with completed 1m prices and volume.
 # 11.30.12: Replace fixed daily entries with 1m KOR flow/FX and USA SOXX-constituent/macro regime scoring; confirmed reversals switch positions.
 # 11.30.11: Always run KOR 10:30 flow/futures/FX direction report; decouple it from legacy VWAP enable setting.
@@ -584,7 +585,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.13"
+VERSION = "11.30.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -627,7 +628,9 @@ from telegram_html import escape_telegram_html
 from smart_money_flow import SmartMoneyFlowDetector, format_flow_watch_header
 from accumulation_engine import AccumulationEngine
 
-# 11.20.15: One session-specific completed-bar EMA is the sole direction authority.
+# 11.30.14: Legacy Quant/EMA stays read-only for diagnostics. The independent
+# KOR/USA market-regime score is the only automatic entry/reversal direction authority.
+# The 3-minute Bearish BOS observer is exit-only; end-of-day liquidation remains mandatory.
 MAIN_SIGNAL_SOURCE = "SESSION_EMA"
 # 11.30.03: One shared live-entry authority for KOR and USA.
 BOS_PRIMARY_ENTRY_ENABLED = False
@@ -23967,13 +23970,13 @@ def _fast_stochastic_poll_market(mode, now_kst):
 
 
 def fast_stochastic_monitor_thread():
-    """Run the fixed-time daily entry's held-position BOS/EOD exit manager."""
+    """Manage held regime positions: exit-only 3m Bearish BOS and forced EOD liquidation."""
     log_to_file(
-        "📊 [DAILY SINGLE TRADE] 통합 BOS/EOD 청산 감시 시작 "
-        "| KOR KST 10:30 / USA NY 10:00 일일 1회 진입 "
-        "| 보유 ETF 완료 3분봉 Bearish BOS 청산 "
-        "| KOR 15:15 / USA NY 15:50 강제청산 "
-        "| Stochastic BUY 및 반복 진입 비활성"
+        "📊 [MARKET REGIME] 보유 포지션 청산 감시 시작 "
+        "| 방향·진입은 독립 점수 엔진 전담 "
+        "| 완료 3분봉 Bearish BOS는 청산 전용 "
+        "| KOR 15:15 KST / USA 15:50 NY 전량청산 "
+        "| Stochastic/EMA/BOS 신규매수 및 반전판정 비활성"
     )
     while True:
         try:
@@ -34676,8 +34679,10 @@ if __name__ == "__main__":
             f"{type(_startup_setting_error).__name__}: {_startup_setting_error}"
         )
     log_to_file(
-        f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "KOR REGULAR: dedicated VWAP strategy. USA REGULAR: SOXX 30m opening range + SOXX regime/ATR engine routes SOXL/SOXS. USA DAY/PREMARKET/AFTER: existing QUANT/BOS/EMA path."
+        f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} (READ-ONLY DIAGNOSTIC) | "
+        "AUTO DIRECTION/ENTRY: KOR flow+FX+Samsung+SK hynix score / USA SOXX constituents+macro score. "
+        "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
+        "3m Bearish BOS is exit-only; KOR 15:15 KST and USA 15:50 NY forced liquidation."
     )
     log_to_file(
         "🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 "
@@ -34704,7 +34709,7 @@ if __name__ == "__main__":
     t_manual_guard.start()
     t_range_guard.start()
 
-    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다. | AUTO DUAL: KOR VWAP + USA QUANT"
+    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine 시작 | KOR/USA 매분 시장 종합점수 | 국장 삼성전자·SK하이닉스 필수 | 반대방향 2회 확인 | 장마감 전 전량청산"
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg)
 
