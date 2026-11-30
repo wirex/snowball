@@ -12,7 +12,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "11.30.43"
+VERSION = "11.30.44"
 
 # Separate profiles: changing one market cannot silently modify the other.
 KOR_PARAMETERS: dict[str, Any] = {
