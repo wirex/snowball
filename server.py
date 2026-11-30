@@ -2654,6 +2654,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         and "[SESSION]" in str(msg)
         and "USA DAY 주간거래" in str(msg)
         and "START" in str(msg)
+        and not _telegram_session_boundary
     )
     if _telegram_gap_recovery_boundary and not _manual_command_output:
         log_to_file(
