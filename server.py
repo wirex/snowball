@@ -630,6 +630,7 @@ from telegram_html import escape_telegram_html
 MARKET_REGIME_TRADING_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
+DECISION_ENGINE_TREND = "DECISION_ENGINE"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
@@ -7508,7 +7509,7 @@ def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, m
                             continue
             except Exception as exc:
                 log_to_file(
-                    f"⚠️ [USA GAINZ CONTEXT] archive read failed {name}: "
+                    f"⚠️ [USA TREND CONTEXT] archive read failed {name}: "
                     f"{type(exc).__name__}: {exc}"
                 )
 
@@ -7516,7 +7517,7 @@ def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, m
     except Exception as exc:
         log_event_keepalive(
             "USA_GAINZ_CONTEXT_ARCHIVE_ERROR",
-            f"⚠️ [USA GAINZ CONTEXT] 과거 완료봉 복구 실패: {type(exc).__name__}: {exc}",
+            f"⚠️ [USA TREND CONTEXT] 과거 완료봉 복구 실패: {type(exc).__name__}: {exc}",
             interval_sec=120,
         )
         return []
@@ -8144,23 +8145,9 @@ def save_engine_state(preserve_last_direction=True):
                     effective_direction = _candidate
                     break
 
-            # Under BOS authority, never persist an old EMA/Quant direction when
-            # the BOS state is still neutral; EMA520 mode always persists its own direction.
-            if (
-                DECISION_ENGINE_TREND != "SESSION_EMA"
-                and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
-            ):
-                _bos_state_map = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
-                _bos_state = _bos_state_map.get(mode) if isinstance(_bos_state_map, dict) else {}
-                effective_direction = normalize_bos_direction(
-                    _bos_state.get("direction") if isinstance(_bos_state, dict) else "NEUTRAL"
-                )
-
             if (
                 effective_direction == "NEUTRAL"
                 and preserve_last_direction
-                and DECISION_ENGINE_TREND != "SESSION_EMA"
-                and not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
                 and previous_state_within_reset_window
                 and previous_direction in ("BULLISH", "BEARISH")
             ):
@@ -8216,10 +8203,6 @@ def save_engine_state(preserve_last_direction=True):
                 # 10.16.09: 재시작 후에도 마지막 허용 전환 종가를 유지한다.
                 "CLOSE_CHANGE_ANCHOR": dict(
                     ((LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}).get(mode) or {})
-                ),
-                "USA_FIXED_TREND_STATE": (
-                    dict(LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {})
-                    if mode == "USA" else {}
                 ),
                 "FINAL_DIRECTION_EVENT_STATE": dict(
                     ((LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}).get(mode) or {})
@@ -8533,31 +8516,6 @@ def apply_saved_engine_state(current_mode: str) -> str:
                         _warning_history["last_direction"] = _warning_direction
                         _warning_history["last_session_date"] = _warning_date
                         _warning_history["last_confirmed_direction"] = _warning_trend
-
-        # 11.18.13: Restore the selected primary ETF trend for up to the two-day engine window.
-        _saved_primary_trend = saved.get("PRIMARY_TREND_STATE")
-        _primary_trend_map = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
-        if not isinstance(_primary_trend_map, dict):
-            _primary_trend_map = {}
-        if isinstance(_saved_primary_trend, dict) and str(_saved_primary_trend.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
-            _primary_trend_map[mode] = dict(_saved_primary_trend)
-        else:
-            _primary_trend_map.pop(mode, None)
-        LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_map
-
-        # 11.20.01: Restore the current-session whipsaw wait/sequence state after restart.
-        _saved_whipsaw_state = saved.get("EMA520_WHIPSAW_GUARD_STATE")
-        _whipsaw_state_map = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
-        if not isinstance(_whipsaw_state_map, dict):
-            _whipsaw_state_map = {}
-        if (
-            isinstance(_saved_whipsaw_state, dict)
-            and str(_saved_whipsaw_state.get("session_date") or "").strip() == today
-        ):
-            _whipsaw_state_map[mode] = dict(_saved_whipsaw_state)
-        else:
-            _whipsaw_state_map.pop(mode, None)
-        LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_state_map
 
         # 10.24.01: Restore same-trading-day chop lock and recent transition timestamps after restart.
         _saved_chop_state = saved.get("CHOP_BREAKER_STATE")
@@ -9402,10 +9360,9 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
         buf = USA_PRICE_BUFFER[ticker]
 
-        # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
-        # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
-        # current-session VWAP, pullback, or BOS entry triggers.
-        if mode == "USA" and DECISION_ENGINE_TREND in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "SESSION_EMA"):
+        # Preserve completed prior-session bars to warm the Decision Engine's EMA20/EMA50 trend model.
+        # Session/date keys remain explicit; previous sessions are context only, never current-session price votes.
+        if mode == "USA":
             _current_session_alias = {
                 "PREMARKET": "PRE",
                 "REGULAR": "REG",
@@ -9454,7 +9411,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     USA_PRICE_BUFFER[ticker] = buf
                     log_event_keepalive(
                         "USA_GAINZ_CONTEXT_RECOVERED",
-                        f"🧩 [USA GAINZ CONTEXT] {ticker} 이전 세션 완료봉 복구 "
+                        f"🧩 [USA TREND CONTEXT] {ticker} 이전 세션 완료봉 복구 "
                         f"| restored={len(_archived_context)} | buffer={len(buf)} "
                         f"| EMA 과거 문맥만 사용 / 현재 세션 VWAP·돌파는 새 데이터",
                         interval_sec=300,
@@ -9561,13 +9518,12 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 _archive_usa_session_bar(ticker, last)
                 _preserve_gainz_context = bool(
                     mode == "USA"
-                    and DECISION_ENGINE_TREND in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "SESSION_EMA")
                     and last_session in ("DAY", "PRE", "REG", "AFTER")
                     and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
                 if _preserve_gainz_context:
                     log_to_file(
-                        f"🧩 [USA GAINZ CONTEXT] 거래일 전환 "
+                        f"🧩 [USA TREND CONTEXT] 거래일 전환 "
                         f"| {ticker} 이전={last_date}/{last_session} "
                         f"현재={current_date}/{current_session} "
                         "| 완료 과거봉 유지 / 세션 지표는 새 세션 기준"
@@ -9703,12 +9659,9 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             )
             or 180
         )
-        # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
-        # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and DECISION_ENGINE_TREND in ("GAINZALGO", "SWING_BOS_5M", "EMA520", "SESSION_EMA") and ticker == USA_LEV:
-            # GainzAlgo's 5-minute VWAP should use as much of the current session as the
-            # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
-            max_len = max(1000, configured_max_len)
+        # USA trend scoring uses up to 240 completed one-minute observations for EMA context.
+        if mode == "USA":
+            max_len = max(300, configured_max_len)
         elif mode == "USA":
             max_len = max(180, configured_max_len)
         else:
@@ -10084,24 +10037,12 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
         return df
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
-    """현재 시장의 EMA 방향 엔진을 TRADING 시트 표시값과 동기화한다."""
+    """Keep the visible strategy identifier aligned with the only active signal engine."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
-    if mode in ("KOR", "USA"):
-        signal_source = str(globals().get("DECISION_ENGINE_TREND", "SESSION_EMA") or "SESSION_EMA").upper().strip()
-        if signal_source == "GAINZALGO":
-            engine = "GAINZALGO_PYTHON"
-        elif signal_source in ("EMA520", "SWING_BOS_5M"):
-            engine = "SESSION_EMA"
-        else:
-            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA").upper().strip()
-            if engine in ("SWING_BOS_5M", "EMA520"):
-                engine = "SESSION_EMA"
-    else:
-        engine = "NONE"
+    engine = "DECISION_ENGINE" if mode in ("KOR", "USA") else "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine
     return engine
-
 
 
 
@@ -17396,7 +17337,7 @@ if __name__ == "__main__":
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR flow+FX+Samsung+SK hynix score / USA SOXX constituents+macro score. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
-        "3m Bearish BOS is exit-only; KOR 15:15 KST and USA 15:50 NY forced liquidation."
+        "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."
     )
     log_to_file(
         "🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 "
