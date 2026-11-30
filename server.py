@@ -1024,6 +1024,11 @@ MAX_BUFFER_LEN = 180
 LIVE_CONFIG = {
     # Optional StockData/API key for VIX/US10Y intraday failover.
     "STOCKDATA_API_KEY": "",
+    # KIS overseas futures use dated contracts; set current symbols from the KIS futures master.
+    "KIS_USA_NQ_FUTURE_CODE": "",
+    "KIS_USA_NQ_FUTURE_EXCHANGE": "CME",
+    "KIS_USA_WTI_FUTURE_CODE": "",
+    "KIS_USA_WTI_FUTURE_EXCHANGE": "ICE",
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
     "EXIT_RANGE_HISTORY": False,
@@ -9080,12 +9085,12 @@ def _kis_market_regime_parse_bars(payload, is_index=False):
             continue
         date_key = "".join(
             ch for ch in str(_kis_market_regime_pick(
-                raw, ("xymd", "stck_bsop_date", "date", "trade_date"), ""
+                raw, ("xymd", "stck_bsop_date", "data_date", "date", "trade_date"), ""
             )) if ch.isdigit()
         )[:8]
         time_key = "".join(
             ch for ch in str(_kis_market_regime_pick(
-                raw, ("xhms", "stck_cntg_hour", "time", "trade_time"), ""
+                raw, ("xhms", "stck_cntg_hour", "data_time", "time", "trade_time"), ""
             )) if ch.isdigit()
         )
         if len(date_key) != 8 or len(time_key) < 4:
@@ -9106,11 +9111,11 @@ def _kis_market_regime_parse_bars(payload, is_index=False):
             low_keys = ("ovrs_prod_lwpr", "optn_lwpr", "low", "stck_lwpr")
             volume_keys = ("cntg_vol", "acml_vol", "volume")
         else:
-            close_keys = ("last", "close", "stck_prpr", "clos")
-            open_keys = ("open", "stck_oprc", "oprc")
-            high_keys = ("high", "stck_hgpr", "hgpr")
-            low_keys = ("low", "stck_lwpr", "lwpr")
-            volume_keys = ("evol", "cntg_vol", "volume", "tvol", "acml_vol")
+            close_keys = ("last", "last_price", "close", "stck_prpr", "clos")
+            open_keys = ("open", "open_price", "stck_oprc", "oprc")
+            high_keys = ("high", "high_price", "stck_hgpr", "hgpr")
+            low_keys = ("low", "low_price", "stck_lwpr", "lwpr")
+            volume_keys = ("evol", "last_qntt", "vol", "cntg_vol", "volume", "tvol", "acml_vol")
 
         close = _kis_market_regime_float(raw, close_keys)
         if close is None or close <= 0:
@@ -9234,6 +9239,62 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
             result[section][key] = snapshot
         except Exception as exc:
             result["errors"][f"INDEX:{symbol}"] = (
+                f"{type(exc).__name__}: {str(exc)[:180]}"
+            )
+
+    future_path = "/uapi/overseas-futureoption/v1/quotations/inquire-time-futurechartprice"
+    ny_trade_date = datetime.fromtimestamp(
+        now_ts, timezone.utc
+    ).astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    future_specs = (
+        (
+            "NQ",
+            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_CODE") or "").strip().upper(),
+            str(LIVE_CONFIG.get("KIS_USA_NQ_FUTURE_EXCHANGE") or "CME").strip().upper(),
+        ),
+        (
+            "WTI",
+            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_CODE") or "").strip().upper(),
+            str(LIVE_CONFIG.get("KIS_USA_WTI_FUTURE_EXCHANGE") or "ICE").strip().upper(),
+        ),
+    )
+    for key, contract_code, exchange_code in future_specs:
+        if not contract_code:
+            result["errors"][f"FUTURE:{key}"] = (
+                f"KIS_USA_{key}_FUTURE_CODE 미설정 — 현재 만기월물 종목코드 필요"
+            )
+            continue
+        try:
+            payload = _kis_market_regime_api_get(
+                future_path,
+                "HHDFC55020400",
+                {
+                    "SRS_CD": contract_code,
+                    "EXCH_CD": exchange_code,
+                    "START_DATE_TIME": "",
+                    "CLOSE_DATE_TIME": ny_trade_date,
+                    "QRY_TP": "Q",
+                    "QRY_CNT": "120",
+                    "QRY_GAP": "5",
+                    "INDEX_KEY": "",
+                },
+                timeout=8,
+            )
+            bars = _kis_market_regime_parse_bars(payload, is_index=False)
+            snapshot = build_usa_intraday_snapshot_from_bars(
+                bars,
+                now_ts=now_ts,
+                bar_interval_minutes=5,
+                source="KIS OpenAPI",
+            )
+            if not (snapshot.get("trend") or {}).get("ready"):
+                raise RuntimeError(
+                    f"KIS {key} 분봉 이력 부족: "
+                    f"{(snapshot.get('trend') or {}).get('five_minute_bars', 0)}/49개 5분봉"
+                )
+            result["macro"][key] = snapshot
+        except Exception as exc:
+            result["errors"][f"FUTURE:{key}"] = (
                 f"{type(exc).__name__}: {str(exc)[:180]}"
             )
 
