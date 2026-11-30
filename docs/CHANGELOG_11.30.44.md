@@ -6,7 +6,7 @@
 - The collector attempts KIS overseas-index minute candles for SOX and VIX. Those observations are accepted only when the returned history can form at least 49 consecutive completed five-minute bars. A shorter history is rejected rather than weakening the four-hour structure test.
 - Per-symbol fallback remains enabled. A KIS request that fails, returns an unsupported symbol, lacks enough history, or is stale is replaced by the existing Yahoo/StockData/FRED path where configured. KIS errors and source selection are included in Decision Engine diagnostics.
 - KIS overseas-futures chart API exists, but NQ and WTI are deliberately not connected to the active Decision Engine. The account-specific dated contract symbols, rollover schedule, exchange identifiers, and source timestamp timezones have not been confirmed; the existing external-data providers continue to supply NQ and WTI.
-- KIS five-minute bars are scored as native five-minute OHLC; they are not expanded into synthetic one-minute bars. The source freshness gate includes the natural five-minute completion interval.
+- KIS five-minute bars are scored as native five-minute OHLC; they are not expanded into synthetic one-minute bars. The underlying KIS price structure therefore changes on completed five-minute bars; the minute Decision Engine may re-evaluate only when another one-minute context source supplies a new bar key.
 - U.S. early-close handling now treats Black Friday and weekday Christmas Eve as 13:00 ET sessions when deriving the regular-session close. This prevents after-hours bars from becoming the previous regular close.
 - If VIX is fresh but VIX3M is missing or stale, the VIX state is `PARTIAL`, not `NORMAL`; stale term data cannot confirm a term-structure Risk-Off event.
 
