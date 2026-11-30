@@ -84,7 +84,7 @@ class TestManualPositionGuard(unittest.TestCase):
         )
 
     def test_version_is_11_27_21(self):
-        self.assertIn('VERSION = "11.30.15"', SOURCE)
+        self.assertIn('VERSION = "11.30.16"', SOURCE)
 
 
 if __name__ == "__main__":
