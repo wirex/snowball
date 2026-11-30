@@ -233,6 +233,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f" | SOXX={'KIS' if source_health.get('kis_soxx') else '외부 보완'}"
                 f" | SOX={'KIS' if source_health.get('kis_sox') else '외부 보완'}"
                 f" | VIX={'KIS' if source_health.get('kis_vix') else '외부 보완'}"
+                f" | NQ={'KIS' if source_health.get('kis_nq') else '외부 보완'}"
+                f" | WTI={'KIS' if source_health.get('kis_wti') else '외부 보완'}"
             )
         kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
         if kis_errors:
