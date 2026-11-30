@@ -5,7 +5,7 @@ from pathlib import Path
 
 class TestRealFlipInitializationOrder(unittest.TestCase):
     def test_data_thread_assigns_real_flip_before_first_read(self):
-        source_path = Path(__file__).resolve().parents[1] / "server.py"
+        source_path = Path(__file__).resolve().parents[1] / "runtime_loop.py"
         source = source_path.read_text(encoding="utf-8")
         module = ast.parse(source)
 
