@@ -923,15 +923,18 @@ def handle_telegram_command(text, chat_id):
             _rg_state = _range_guard_get_state()
             with RANGE_GUARD_STATE_LOCK:
                 _rg_state["active"] = False
-                _rg_state["tickers"] = []
-                _rg_state["pending_orders"] = {}
+                _rg_state["tickers"] = list((_rg_state.get("pending_orders") or {}).keys())
                 _rg_state["retry_after"] = {}
                 _range_guard_save_state(_rg_state)
             RANGE_GUARD_PENDING_TICKERS.clear()
+            RANGE_GUARD_PENDING_TICKERS.update(
+                str(ticker).upper().strip()
+                for ticker in (_rg_state.get("pending_orders") or {})
+            )
             send_telegram_message(
-                "🔴 [USA RANGE GUARD] 감시를 중지했습니다.\n"
-                "• /auto 및 /exit 설정은 변경하지 않았습니다.\n"
-                "• 이미 KIS에 접수된 매도 주문은 거래소 주문 상태에 따라 계속 처리될 수 있습니다."
+                "🔴 [USA RANGE GUARD] 신규 가격 감시를 중지했습니다.\\n"
+                "• /auto 및 /exit 설정은 변경하지 않았습니다.\\n"
+                "• 이미 접수된 매도 주문은 체결/잔고 확인까지 중복 방지 상태를 유지합니다."
             )
             return
 
