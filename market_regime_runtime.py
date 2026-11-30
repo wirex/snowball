@@ -240,8 +240,9 @@ def _market_regime_status_message(mode, result, now_kst=None):
             provider_counts = source_health.get("provider_counts")
             if isinstance(provider_counts, dict) and provider_counts:
                 priority = (
-                    "KIS OpenAPI", "KIS OpenAPI (partial)", "StockData/API",
-                    "Yahoo Finance", "Yahoo Finance backup", "FRED/DGS10", "FRED/VIXCLS",
+                    "KIS OpenAPI", "KIS OpenAPI (partial)", "Databento",
+                    "Alpaca/IEX", "Alpaca/SIP", "Twelve Data",
+                    "Yahoo Finance", "Yahoo Finance backup",
                 )
                 provider_parts = [
                     f"{name} {int(_safe_float(provider_counts.get(name), 0.0))}개"
@@ -254,8 +255,13 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 provider_parts.extend(other_parts)
                 if provider_parts:
                     lines.append("• 실제 선택 공급자: " + " | ".join(provider_parts))
-            if not bool(source_health.get("stockdata_api_key_configured")):
-                lines.append("• StockData/API: API 키 미설정 — Yahoo 공급자만 시도")
+            api_parts = [
+                f"Databento {'설정' if source_health.get('databento_api_key_configured') else '미설정'}",
+                f"Alpaca {'설정' if source_health.get('alpaca_api_configured') else '미설정'}"
+                f"({str(source_health.get('alpaca_data_feed') or 'iex').upper()})",
+                f"Twelve Data {'설정' if source_health.get('twelve_data_api_key_configured') else '미설정'}",
+            ]
+            lines.append("• 대체 API 키: " + " | ".join(api_parts))
         kis_errors = details.get("kis_errors") if isinstance(details.get("kis_errors"), dict) else {}
         if kis_errors:
             examples = list(kis_errors.items())[:3]
@@ -311,9 +317,9 @@ def _market_regime_status_message(mode, result, now_kst=None):
             frequency = str(item.get("source_frequency") or "1m")
             data_date = str(item.get("data_date") or "")
             if key == "US10Y":
-                value_text = f"{raw_value:.3f}%" if raw_value is not None else "값 없음"
+                value_text = f"IEF ${raw_value:.2f}" if raw_value is not None else "IEF 값 없음"
             else:
-                value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
+                value_text = f"VIXY ${raw_value:.2f}" if raw_value is not None else "VIXY 값 없음"
             suffix = f"/{data_date}" if data_date else ""
             source_delay = _safe_float(item.get("source_delay_minutes"), 0.0)
             if source_delay > 0:
@@ -424,7 +430,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
             vix3m_last = _safe_float(vix_risk.get("vix3m_last"), None)
             vix3m_age = _safe_float(vix_risk.get("vix3m_age_sec"), None)
             if vix_last is not None:
-                vix_parts.append(f"VIX {vix_last:.2f}")
+                proxy_label = str(vix_risk.get("proxy_symbol") or "VIX").upper()
+                vix_parts.append(f"{proxy_label} ${vix_last:.2f}" if proxy_label == "VIXY" else f"VIX {vix_last:.2f}")
             if vix3m_last is not None:
                 term_age = f" / 자료 {vix3m_age / 60.0:.0f}분 전" if vix3m_age is not None else ""
                 vix_parts.append(f"VIX3M {vix3m_last:.2f}{term_age}")
@@ -485,9 +492,9 @@ def _market_regime_status_message(mode, result, now_kst=None):
             data_date = str(item.get("data_date") or "")
             age_sec = _safe_float(item.get("age_sec"), None)
             if key == "US10Y":
-                value_text = f"{raw_value:.3f}%" if raw_value is not None else "값 없음"
+                value_text = f"IEF ${raw_value:.2f}" if raw_value is not None else "IEF 값 없음"
             else:
-                value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
+                value_text = f"VIXY ${raw_value:.2f}" if raw_value is not None else "VIXY 값 없음"
             source_text = f"{source}/{frequency}"
             source_delay = _safe_float(item.get("source_delay_minutes"), 0.0)
             if source_delay > 0:
@@ -1232,10 +1239,9 @@ def _market_regime_fetch_kor_us_context(force=False):
         if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
             return cached
         from market_regime_strategy import fetch_kor_us_market_snapshot
-        config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
-        provider_api_key = str(config.get("STOCKDATA_API_KEY") or "").strip()
+        provider_keys = _market_regime_provider_keys()
         snapshot = fetch_kor_us_market_snapshot(
-            now_ts=now_ts, max_workers=3, provider_api_key=provider_api_key
+            now_ts=now_ts, max_workers=3, provider_keys=provider_keys
         )
         runtime["us_market_snapshot"] = snapshot
         runtime["us_market_fetched_at"] = now_ts
@@ -1366,6 +1372,30 @@ def _market_regime_kor_tick(now_kst=None, market=None):
     return result
 
 
+
+def _market_regime_provider_keys():
+    """Read supported data-provider credentials from SETTING/LIVE_CONFIG or environment."""
+    config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
+
+    def _credential(name, *aliases):
+        for candidate in (name, *aliases):
+            value = config.get(candidate)
+            if value is None or not str(value).strip():
+                value = os.environ.get(candidate)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+        return ""
+
+    return {
+        "databento_api_key": _credential("DATABENTO_API_KEY"),
+        "databento_dataset": _credential("DATABENTO_DATASET") or "EQUS.MINI",
+        "alpaca_api_key": _credential("ALPACA_API_KEY"),
+        "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
+        "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
+        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
+    }
+
+
 def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="1d"):
     runtime = USA_MARKET_REGIME_RUNTIME
     now_ts = time.time()
@@ -1392,13 +1422,12 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
             and now_ts - cached_at < ttl
         ):
             return cached
-        config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
-        provider_api_key = str(config.get("STOCKDATA_API_KEY") or "").strip()
+        provider_keys = _market_regime_provider_keys()
         snapshot = fetch_usa_market_regime_snapshot(
             now_ts=now_ts,
             max_workers=12,
             range_period=range_period,
-            provider_api_key=provider_api_key,
+            provider_keys=provider_keys,
             kis_snapshot_fetcher=_fetch_kis_usa_market_regime_snapshot,
         )
         runtime["snapshot"] = snapshot
