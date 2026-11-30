@@ -13,7 +13,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "12.01.06"
+VERSION = "12.01.07"
 
 # Separate profiles: changing one market cannot silently modify the other.
 KOR_PARAMETERS: dict[str, Any] = {
@@ -23,8 +23,11 @@ KOR_PARAMETERS: dict[str, Any] = {
     "flow_context_weight": 40.0,
     "samsung_weight": 20.0,
     "hynix_weight": 20.0,
+    "bluechip_weight_multipliers": {"SAMSUNG": 1.5, "SK_HYNIX": 2.0},
     "us_market_weight": 20.0,
     "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
+    "us_market_weight_multipliers": {"SOXX": 2.5, "NQ": 1.2, "US10Y": 1.0, "VIX": 2.0},
+    "fx_trend_weight_multiplier": 1.5,
     "us_market_max_age_sec": 259200.0,
     "us_futures_max_age_sec": 180.0,
     "min_us_market_weight_coverage": 6.0,
@@ -41,6 +44,7 @@ USA_PARAMETERS: dict[str, Any] = {
     "constituent_weight": 30.0,
     "min_component_count": 15,
     "min_component_coverage": 0.80,
+    "constituent_weight_multipliers": {"NVDA": 2.0, "MU": 1.5, "WDC": 1.0, "STX": 1.0},
     "vix_spike_parameters": {
         "daily_warning_pct": 15.0,
         "daily_confirmed_pct": 25.0,
@@ -57,6 +61,7 @@ USA_PARAMETERS: dict[str, Any] = {
         "DXY": 3.0,
         "WTI": 2.0,
     },
+    "macro_weight_multipliers": {"US10Y": 1.0, "VIX": 2.0, "DXY": 1.0, "WTI": 0.3},
     "min_macro_weight_coverage": 15.0,
     "max_data_age_sec": 180.0,
     "off_session_intraday_max_age_sec": 900.0,
