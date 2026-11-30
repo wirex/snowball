@@ -528,6 +528,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
         backwardation = strategy.analyze_vix_risk(vix, {"last": 24.0, "age_sec": 20.0})
         self.assertEqual(contango["level"], "WARNING")
         self.assertFalse(contango["risk_off"])
+        delayed_term = strategy.analyze_vix_risk(
+            vix, {"last": 24.0, "age_sec": 900.0}
+        )
+        self.assertTrue(delayed_term["term_inverted"])
         self.assertEqual(backwardation["level"], "SPIKE_CONFIRMED")
         self.assertTrue(backwardation["risk_off"])
 
