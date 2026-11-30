@@ -16,7 +16,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.01.03"', source)
+        self.assertIn('VERSION = "12.01.04"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
@@ -78,7 +78,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"HHDFS76950200"', server_source)
         self.assertNotIn("/uapi/overseas-price/v1/quotations/inquire-time-indexchartprice", server_source)
         self.assertNotIn('"FHKST03030200"', server_source)
-        self.assertIn('StockData/API → Yahoo 외부 공급자 사용', server_source)
+        self.assertIn('("US10Y", "IEF", ("NAS",))', server_source)
+        self.assertIn('("VIX", "VIXY", ("AMS", "NAS"))', server_source)
+        self.assertIn('result["macro"][macro_key] = best_snapshot', server_source)
+        self.assertIn('SOX 지수는 외부 지수 공급자 사용', server_source)
+        self.assertNotIn('ETF 대체지표는 Databento', server_source)
         self.assertIn('kis_snapshot_fetcher=_fetch_kis_usa_market_regime_snapshot', runtime_source)
         # Dated NQ/WTI contracts and their exchange timezones are not guessed.
         self.assertNotIn("KIS_USA_NQ_FUTURE_CODE", server_source)
