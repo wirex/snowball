@@ -513,7 +513,13 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(risk["level"], "SPIKE_CONFIRMED")
         self.assertTrue(risk["warning"])
         self.assertTrue(risk["confirmed"])
-        self.assertTrue(risk["risk_off"])
+
+        faded_daily = strategy.analyze_vix_risk(
+            {**vix, "distance_from_session_high_pct": -8.0}, vix3m
+        )
+        self.assertEqual(faded_daily["level"], "WARNING")
+        self.assertTrue(faded_daily["daily_faded_hit"])
+        self.assertFalse(faded_daily["risk_off"])
         self.assertGreater(risk["vix_vix3m_ratio"], 1.0)
         self.assertTrue(risk["bollinger_break"])
 
