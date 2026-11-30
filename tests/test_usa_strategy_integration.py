@@ -1,62 +1,47 @@
 import unittest
 from pathlib import Path
 
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class TestUSAStrategyIntegration(unittest.TestCase):
+class TestDecisionEngineStrategyIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.regime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        cls.strategy = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         cls.order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
-        cls.watcher = (ROOT / "soxl_accumulation_watcher.py").read_text(encoding="utf-8")
 
-    def test_general_auto_strategy_is_available_but_starts_in_observation_mode(self):
+    def test_version_and_single_strategy_authority(self):
         self.assertIn('VERSION = "11.30.17"', self.server)
-        self.assertIn("OBSERVATION_MODE = True", self.server)
-        self.assertIn("def execute_decision(", self.order_source)
+        self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
+        self.assertNotIn("from runtime_loop import", self.server)
+        self.assertNotIn("t_data.start()", self.server)
+
+    def test_trend_score_uses_ema_structure_not_raw_price_change(self):
+        self.assertIn("def analyze_trend(values):", self.strategy)
+        self.assertIn("ema20_ema50_spread_pct", self.strategy)
+        self.assertNotIn("day_score = _scaled(day_pct", self.strategy)
+        self.assertNotIn('if close > vwap:', self.strategy)
+
+    def test_retired_strategy_workers_are_absent(self):
+        for marker in (
+            "def _fast_stochastic_observe_ticker(",
+            "def detect_bearish_bos_3m(",
+            "def soxl_accumulation_watcher_thread(",
+            "def _soxl_split_sheet_log(",
+            "[BOS 3분봉 청산 신호]",
+            "[INVEST]",
+            "[MONITOR]",
+        ):
+            self.assertNotIn(marker, self.server)
+
+    def test_broker_execution_bridge_remains_separate_from_direction_engine(self):
         self.assertIn("def execute_order(", self.order_source)
-        self.assertNotIn("SOXL_LOOP_ENABLED", self.server)
-        self.assertNotIn("soxl_loop_trading_thread", self.server)
-        self.assertNotIn("is_soxl_loop", self.server)
-
-    def test_daily_watchers_are_directional_and_observation_only(self):
-        self.assertIn('target_direction="BULLISH"', self.server)
-        self.assertIn('target_direction="BEARISH"', self.server)
-        self.assertIn('ticker = "SOXL" if direction == "BULLISH" else "SOXS"', self.watcher)
-        self.assertIn("주문 권한 없음", self.server)
-
-    def test_accumulation_observer_state_is_independent_of_trade_engine(self):
-        self.assertIn('SOXL_ACCUMULATION_STATE_PATH = os.path.join(SYS_DIR, "soxl_accumulation_state.json")', self.server)
-        self.assertIn("def _soxl_accumulation_state_load():", self.server)
-        self.assertIn("def _soxl_accumulation_state_save(state=None):", self.server)
-        self.assertIn("_soxl_accumulation_state_save(observer_state)", self.server)
-        self.assertIn("t_soxl_dca.start()", self.server)
-        self.assertIn('legacy_path = os.path.join(SYS_DIR, "soxl_loop_state.json")', self.server)
-        self.assertIn('legacy.get("watch_states")', self.server)
-        self.assertNotIn('legacy.get("active_cycle")', self.server)
-
-    def test_retired_usa_orb_route_is_not_loaded(self):
-        self.assertNotIn("USA_SOXX_ORB_ENABLED", self.server)
-        self.assertNotIn("def _run_usa_soxx_opening_range_strategy(", self.server)
-        self.assertNotIn("from usa_soxx_opening_range_strategy import", self.server)
-        self.assertIn('USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")', self.server)
-        self.assertIn("def _daily_single_trade_adopt_legacy_position(", self.server)
-        self.assertIn("def _usa_soxx_orb_reconcile_pending(state):", self.server)
-
-    def test_usa_premarket_first_signal_checks_startup_direction_notice(self):
-        self.assertIn("_LAST_DIRECTION_STATUS_NOTICE", self.server)
-        self.assertIn("_usa_premarket_notice_record", self.server)
-        helper = (ROOT / "snowball_gainz_context.py").read_text(encoding="utf-8")
-        self.assertIn("last_direction_notice_record=None", helper)
-
-    def test_soxl_macro_fred_fetch_is_parallel_and_uses_freshness_limited_cache(self):
-        self.assertIn("from concurrent.futures import ThreadPoolExecutor, as_completed", self.server)
-        self.assertIn('SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")', self.server)
-        self.assertIn("SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS = 10", self.server)
-        self.assertIn("ThreadPoolExecutor(max_workers=len(series_map))", self.server)
-        self.assertIn("SOXL_DCA_FRED_CACHE_FALLBACK_", self.server)
-        self.assertIn("age_days <= SOXL_DCA_FRED_CACHE_MAX_AGE_DAYS", self.server)
+        self.assertIn("def execute_buy(", self.order_source)
+        self.assertIn("def _decision_engine_process_exit(", (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
