@@ -537,6 +537,14 @@ def score_usa_market_regime(snapshot, params=None):
         status = "READY"
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
+    nq_reference = reference_macro.get("NQ")
+    if nq_reference:
+        reason += (
+            f" | NQ 참고 {nq_reference.get('day_change_pct', 0.0):+.2f}%"
+            f"/15분 {nq_reference.get('change_15m_pct', 0.0):+.2f}%"
+            " (별도 가중치 미적용)"
+        )
+
     component_rows.sort(key=lambda row: abs(row["score"] * row["weight_pct"]), reverse=True)
     source_minutes = sorted(
         int(_number((item or {}).get("timestamp"), 0.0) or 0) // 60
@@ -850,15 +858,18 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         reasons.append(f"삼성전자 거래량/최근20분 {samsung_vol:.2f}배")
     if hynix_vol is not None:
         reasons.append(f"하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
+    us_parts = []
     for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
         snap = us_market.get(key)
         if key in us_market_scores and isinstance(snap, dict):
             daily = _number(snap.get("day_change_pct"), 0.0)
             short = _number(snap.get("change_15m_pct"), 0.0)
-            reasons.append(
-                f"미국 {key} 당일 {daily:+.2f}%/15분 {short:+.2f}% "
+            us_parts.append(
+                f"{key} {daily:+.2f}%/15분 {short:+.2f}% "
                 f"(점수 {us_market_scores[key]:+.1f})"
             )
+    if us_parts:
+        reasons.insert(0, "미국시장 " + " | ".join(us_parts))
 
     flow_ts = int(_number(current_flow.get("timestamp"), 0.0) or 0)
     fx_points = fx.get("points") or []
