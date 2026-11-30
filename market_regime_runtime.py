@@ -414,7 +414,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     required_missing = macro_diag.get("required_missing")
     if isinstance(required_missing, list) and required_missing:
         lines.append(
-            "• 필수 거시 데이터 실제 수집 실패: " + ", ".join(str(x) for x in required_missing)
+            "• 필수 거시 데이터 실시간 기준 미충족: " + ", ".join(str(x) for x in required_missing)
         )
 
     fetch_errors = diagnostics.get("fetch_errors") if isinstance(diagnostics.get("fetch_errors"), dict) else {}
