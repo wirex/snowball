@@ -1380,6 +1380,9 @@ def fetch_usa_market_snapshot(
         "kis_vix": str((snapshots["macro"].get("VIX") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_fallback_count": sum(
+            1 for key in snapshots["kis_errors"] if str(key).startswith("FALLBACK:")
+        ),
         "kis_error_count": len(snapshots["kis_errors"]),
     }
     snapshots["source_health"] = source_health
