@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Market-regime scoring for SnowBall.
 
-Direction is derived only from weighted SOXX constituents and macro-market inputs.
+Direction is derived from the weighted SOXX-based basket (with SnowBall's SKHY-to-SNDK substitution) and macro-market inputs.
 No EMA, stochastic, BOS, or candle-pattern calculation is performed here.
 """
 from __future__ import annotations
@@ -42,7 +42,6 @@ USA_MACRO_WEIGHTS = {
 USA_CONSTITUENT_WEIGHT = 80.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
-USA_MIN_COMPONENT_COVERAGE = 0.80
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
