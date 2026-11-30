@@ -1,6 +1,7 @@
 """Regression tests for USA constituent scoring and KOR US-market context."""
 import unittest
-from unittest.mock import patch
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock, patch
 
 import market_regime_strategy as strategy
 
@@ -115,6 +116,69 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["data_diagnostics"]["macro"]["required_missing"], ["US10Y"])
         self.assertIn("US10Y", result["reason"])
         self.assertIn("Yahoo HTTP 503", result["data_diagnostics"]["fetch_errors"]["US10Y"])
+
+    def test_fred_vix_fallback_builds_daily_close_trend_snapshot(self):
+        first_date = datetime(2026, 1, 1)
+        rows = ["observation_date,VIXCLS"]
+        for index in range(80):
+            observation_date = (first_date + timedelta(days=index)).strftime("%Y-%m-%d")
+            rows.append(f"{observation_date},{18.0 + index * 0.12:.2f}")
+        response = Mock()
+        response.text = "\\n".join(rows)
+        response.raise_for_status.return_value = None
+        now_ts = datetime(2026, 3, 25, 22, 0, tzinfo=timezone.utc).timestamp()
+
+        with patch.object(strategy.requests, "get", return_value=response):
+            snapshot = strategy._fetch_fred_daily_snapshot(
+                "VIXCLS", now_ts=now_ts, lookback_days=220
+            )
+
+        self.assertEqual(snapshot["source"], "FRED/VIXCLS")
+        self.assertEqual(snapshot["source_frequency"], "1d")
+        self.assertEqual(snapshot["completed_bars"], 80)
+        self.assertEqual(snapshot["last"], 27.48)
+        self.assertIsNotNone(snapshot["trend_score"])
+        self.assertGreater(snapshot["age_sec"], 0)
+
+    def test_critical_vix_falls_back_to_fred_after_both_yahoo_hosts_fail(self):
+        fred_snapshot = {
+            "last": 22.4, "trend_score": 35.0, "source": "FRED/VIXCLS",
+            "source_frequency": "1d", "data_date": "2026-11-27",
+        }
+        with patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            side_effect=ConnectionError("primary unavailable"),
+        ), patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            side_effect=TimeoutError("backup unavailable"),
+        ), patch.object(
+            strategy, "_fetch_fred_daily_snapshot",
+            return_value=dict(fred_snapshot),
+        ):
+            result = strategy._fetch_critical_macro_snapshot(
+                "VIX", "^VIX", now_ts=1_795_000_100, range_period="1d"
+            )
+
+        self.assertEqual(result["source"], "FRED/VIXCLS")
+        self.assertEqual(result["source_frequency"], "1d")
+        self.assertIn("primary unavailable", result["fallback_reason"])
+        self.assertIn("backup unavailable", result["fallback_reason"])
+
+    def test_critical_vix_reports_all_provider_failures(self):
+        with patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            side_effect=ConnectionError("primary unavailable"),
+        ), patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            side_effect=TimeoutError("backup unavailable"),
+        ), patch.object(
+            strategy, "_fetch_fred_daily_snapshot",
+            side_effect=ValueError("FRED unavailable"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "VIX 모든 데이터 공급자 실패"):
+                strategy._fetch_critical_macro_snapshot(
+                    "VIX", "^VIX", now_ts=1_795_000_100, range_period="1d"
+                )
 
     def test_sndk_substitution_replaces_skhy_and_keeps_official_sndk_weight(self):
         replaced = strategy._apply_sndk_substitution({"AMD": 9.1, "SKHY": 2.74})
