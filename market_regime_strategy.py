@@ -725,6 +725,7 @@ def score_usa_market_regime(snapshot, params=None):
         available_macro_weight += weight
         macro_scores[key] = round(value, 4)
         macro_rows[key] = {
+            "last_value": _number(snap.get("last")),
             "day_change_pct": _number(snap.get("day_change_pct")),
             "change_15m_pct": _number(snap.get("change_15m_pct")),
             "age_sec": age_sec,
@@ -747,6 +748,7 @@ def score_usa_market_regime(snapshot, params=None):
             snap = macro.get(key) if isinstance(macro.get(key), dict) else {}
             macro_scores[key] = round(macro_mean_score, 4)
             macro_rows[key] = {
+                "last_value": _number(snap.get("last")),
                 "day_change_pct": _number(snap.get("day_change_pct")),
                 "change_15m_pct": _number(snap.get("change_15m_pct")),
                 "age_sec": _number(snap.get("age_sec")),
