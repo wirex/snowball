@@ -6,9 +6,11 @@ No EMA, stochastic, BOS, or candle-pattern calculation is performed here.
 """
 from __future__ import annotations
 
+import csv
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
 import requests
@@ -51,6 +53,10 @@ KOR_US_MARKET_MAX_AGE_SEC = 259200.0
 KOR_US_FUTURES_MAX_AGE_SEC = 180.0
 KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
 YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
+YAHOO_CHART_BACKUP_BASE = "https://query2.finance.yahoo.com/v8/finance/chart/"
+FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}
+CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
 
 
 def _number(value, default=None):
@@ -246,6 +252,129 @@ def fetch_yahoo_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_per
     return _extract_chart_snapshot(response.json(), now_ts=now_ts)
 
 
+def _fetch_yahoo_backup_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), range_period="1d"):
+    """Retry Yahoo's chart feed through its secondary host."""
+    symbol = str(symbol or "").strip()
+    if not symbol:
+        raise ValueError("empty Yahoo symbol")
+    url = YAHOO_CHART_BACKUP_BASE + quote(symbol, safe="^=.-")
+    response = requests.get(
+        url,
+        params={
+            "range": str(range_period or "1d"),
+            "interval": "1m",
+            "includePrePost": "true",
+            "events": "history",
+        },
+        headers={"User-Agent": "Mozilla/5.0 SnowBall MarketRegimeBackup/1"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return _extract_chart_snapshot(response.json(), now_ts=now_ts)
+
+
+def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeout=(4, 12)):
+    """Build a clearly labelled daily-close trend snapshot from FRED CSV."""
+    now_dt = datetime.fromtimestamp(
+        float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()),
+        tz=timezone.utc,
+    )
+    start_date = (now_dt.date() - timedelta(days=max(120, int(lookback_days)))).isoformat()
+    end_date = now_dt.date().isoformat()
+    response = requests.get(
+        FRED_GRAPH_CSV_URL,
+        params={"id": str(series_id).upper(), "cosd": start_date, "coed": end_date},
+        headers={"User-Agent": "Mozilla/5.0 SnowBall MacroBackup/1"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    reader = csv.DictReader(str(response.text or "").splitlines())
+    values = []
+    for row in reader:
+        observation_date = str(
+            row.get("observation_date") or row.get("DATE") or row.get("date") or ""
+        ).strip()
+        value = _number(row.get(str(series_id).upper()))
+        if value is None or value <= 0:
+            continue
+        try:
+            parsed_date = datetime.strptime(observation_date, "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        values.append((parsed_date, float(value)))
+
+    if len(values) < 55:
+        raise ValueError(
+            f"FRED {series_id} 유효 일별 데이터 부족: {len(values)}개 (최소 55개 필요)"
+        )
+    values.sort(key=lambda item: item[0])
+    last_date, last_value = values[-1]
+    trend = analyze_trend([value for _, value in values])
+    if not trend.get("ready") or trend.get("trend_score") is None:
+        raise ValueError(f"FRED {series_id} 일별 EMA 추세 계산 실패")
+
+    # FRED/CBOE observations are daily closes; make their frequency and age explicit.
+    close_dt = datetime.combine(last_date, datetime.min.time()).replace(
+        hour=16, tzinfo=ZoneInfo("America/New_York")
+    )
+    close_ts = close_dt.timestamp()
+    previous_value = values[-2][1] if len(values) >= 2 else None
+    return {
+        "last": last_value,
+        "previous_close": previous_value,
+        "day_change_pct": _pct_change(last_value, previous_value),
+        "change_5m_pct": None,
+        "change_15m_pct": None,
+        "timestamp": close_ts,
+        "age_sec": max(0.0, float(now_dt.timestamp()) - close_ts),
+        "completed_bars": len(values),
+        "trend": trend,
+        "trend_score": trend.get("trend_score"),
+        "trend_direction": trend.get("trend_direction"),
+        "source": f"FRED/{series_id}",
+        "source_frequency": "1d",
+        "data_date": last_date.isoformat(),
+    }
+
+
+def _fetch_critical_macro_snapshot(key, symbol, now_ts=None, range_period="1d"):
+    """Get US10Y/VIX from Yahoo primary, Yahoo backup, then FRED daily data."""
+    errors = []
+    try:
+        snapshot = fetch_yahoo_intraday_snapshot(
+            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period
+        )
+        snapshot["source"] = "Yahoo Finance"
+        snapshot["source_frequency"] = "1m"
+        return snapshot
+    except Exception as exc:
+        errors.append(f"Yahoo primary: {type(exc).__name__}: {str(exc)[:140]}")
+
+    try:
+        snapshot = _fetch_yahoo_backup_intraday_snapshot(
+            symbol, now_ts=now_ts, timeout=(4, 9), range_period=range_period
+        )
+        snapshot["source"] = "Yahoo Finance backup"
+        snapshot["source_frequency"] = "1m"
+        snapshot["fallback_reason"] = " | ".join(errors)
+        return snapshot
+    except Exception as exc:
+        errors.append(f"Yahoo backup: {type(exc).__name__}: {str(exc)[:140]}")
+
+    series_id = CRITICAL_MACRO_FRED_SERIES.get(str(key).upper())
+    if not series_id:
+        raise ValueError(f"critical macro FRED series not configured: {key}")
+    try:
+        snapshot = _fetch_fred_daily_snapshot(series_id, now_ts=now_ts)
+        snapshot["fallback_reason"] = " | ".join(errors)
+        return snapshot
+    except Exception as exc:
+        errors.append(f"FRED/{series_id}: {type(exc).__name__}: {str(exc)[:180]}")
+        raise RuntimeError(
+            f"{key} 모든 데이터 공급자 실패: " + " || ".join(errors)
+        ) from exc
+
+
 def _apply_sndk_substitution(weights):
     """Replace SK hynix ADR (SKHY) with Sandisk (SNDK) in the USA model basket."""
     normalized = {
@@ -328,12 +457,17 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
     if _SOXX_HOLDINGS_LAST_ERROR:
         snapshots["errors"]["SOXX_HOLDINGS"] = _SOXX_HOLDINGS_LAST_ERROR
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
-        future_map = {
-            pool.submit(
-                fetch_yahoo_intraday_snapshot, symbol, now_ts, (4, 9), range_period
-            ): (key, symbol)
-            for key, symbol in symbols.items()
-        }
+        future_map = {}
+        for key, symbol in symbols.items():
+            if key in CRITICAL_MACRO_FRED_SERIES:
+                future = pool.submit(
+                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period
+                )
+            else:
+                future = pool.submit(
+                    fetch_yahoo_intraday_snapshot, symbol, now_ts, (4, 9), range_period
+                )
+            future_map[future] = (key, symbol)
         for future in as_completed(future_map):
             key, symbol = future_map[future]
             try:
@@ -553,11 +687,23 @@ def score_usa_market_regime(snapshot, params=None):
         snap = macro.get(key)
         value = _macro_score(key, snap)
         age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
+        source_frequency = str((snap or {}).get("source_frequency") or "1m").lower()
+        allowed_age_sec = (
+            max_data_age_sec
+            if source_frequency not in {"1d", "daily"}
+            else max(
+                max_data_age_sec,
+                _number(
+                    params.get("fallback_daily_max_age_sec"),
+                    CRITICAL_MACRO_DAILY_MAX_AGE_SEC,
+                ),
+            )
+        )
         issue = None
         if not isinstance(snap, dict):
             issue = "거시 시세 응답 없음"
-        elif age_sec > max_data_age_sec:
-            issue = f"데이터 노후({age_sec:.0f}s, 허용 {max_data_age_sec:.0f}s)"
+        elif age_sec > allowed_age_sec:
+            issue = f"데이터 노후({age_sec:.0f}s, 허용 {allowed_age_sec:.0f}s)"
         elif value is None:
             completed_bars = _number(snap.get("completed_bars"), None)
             issue = (
@@ -583,6 +729,10 @@ def score_usa_market_regime(snapshot, params=None):
             "change_15m_pct": _number(snap.get("change_15m_pct")),
             "age_sec": age_sec,
             "imputed": False,
+            "source": str(snap.get("source") or "Yahoo Finance"),
+            "source_frequency": source_frequency,
+            "data_date": str(snap.get("data_date") or ""),
+            "fallback_reason": str(snap.get("fallback_reason") or ""),
         }
 
     macro_mean_score = (
@@ -601,6 +751,10 @@ def score_usa_market_regime(snapshot, params=None):
                 "change_15m_pct": _number(snap.get("change_15m_pct")),
                 "age_sec": _number(snap.get("age_sec")),
                 "imputed": True,
+                "source": str(snap.get("source") or ""),
+                "source_frequency": str(snap.get("source_frequency") or ""),
+                "data_date": str(snap.get("data_date") or ""),
+                "fallback_reason": str(snap.get("fallback_reason") or ""),
             }
             imputed_macro_keys.append(key)
 
