@@ -10,6 +10,7 @@ SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
 HELPER = ROOT / "ema_primary_bos_manager.py"
 RUNTIME = ROOT / "runtime_loop.py"
+ORDER_RUNTIME = ROOT / "order_execution_runtime.py"
 
 
 def _functions(source):
@@ -28,6 +29,8 @@ class SessionEMAEngineTests(unittest.TestCase):
         cls.functions = _functions(cls.source)
         cls.runtime_source = RUNTIME.read_text(encoding="utf-8")
         cls.functions.update(_functions(cls.runtime_source))
+        cls.order_source = ORDER_RUNTIME.read_text(encoding="utf-8")
+        cls.functions.update(_functions(cls.order_source))
         cls.helper_source = HELPER.read_text(encoding="utf-8")
         cls.helper_functions = _functions(cls.helper_source)
         cls.readme = README.read_text(encoding="utf-8")
