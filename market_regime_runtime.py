@@ -240,6 +240,9 @@ def _market_regime_status_message(mode, result, now_kst=None):
             else:
                 value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
             suffix = f"/{data_date}" if data_date else ""
+            source_delay = _safe_float(item.get("source_delay_minutes"), 0.0)
+            if source_delay > 0:
+                suffix += f"/지연 {source_delay:.0f}분"
             age_sec = _safe_float(item.get("age_sec"), None)
             if age_sec is not None:
                 suffix += f"/경과 {age_sec / 3600.0:.1f}h"
@@ -331,6 +334,9 @@ def _market_regime_status_message(mode, result, now_kst=None):
             else:
                 value_text = f"{raw_value:.2f}" if raw_value is not None else "값 없음"
             source_text = f"{source}/{frequency}"
+            source_delay = _safe_float(item.get("source_delay_minutes"), 0.0)
+            if source_delay > 0:
+                source_text += f"/지연 {source_delay:.0f}분"
             if data_date:
                 source_text += f"/{data_date}"
             if age_sec is not None:
