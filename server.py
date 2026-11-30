@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.11
+# Version: 11.30.12
+# 11.30.12: Replace fixed daily entries with 1m KOR flow/FX and USA SOXX-constituent/macro regime scoring; confirmed reversals switch positions.
 # 11.30.11: Always run KOR 10:30 flow/futures/FX direction report; decouple it from legacy VWAP enable setting.
 # 11.30.10: Disable the residual USA SOXX ORB execution/exit loop; migrate verified legacy holdings to the daily 3m BOS manager.
 # 11.30.09: Remove residual 1m EMA/5m BOS exit queue; only held-ETF 3m Bearish BOS and forced EOD exits remain.
@@ -582,7 +583,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.11"
+VERSION = "11.30.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -633,6 +634,12 @@ STOCHASTIC_MONITOR_ONLY = True
 # 11.30.08: One fixed-time daily direction decision is the only automatic entry authority.
 FAST_STOCHASTIC_PRIMARY_TRADE_ALERT_ENABLED = True
 DAILY_SINGLE_TRADE_ENABLED = True
+# 11.30.12: All automatic direction and entry decisions are owned by the
+# independent one-minute market-regime scorer. EMA/Stochastic/BOS do not open
+# or reverse positions; completed 3-minute Bearish BOS remains exit-only.
+MARKET_REGIME_TRADING_ENABLED = True
+MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
+MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
@@ -743,6 +750,12 @@ from kor_session_vwap_strategy import (
     should_send_1130_position_review as kor_vwap_should_send_1130_review,
     build_1130_position_review_message as kor_vwap_build_1130_review_message,
 )
+from market_regime_strategy import (
+    SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
+    SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
+    fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
+    score_usa_market_regime,
+)
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from fast_stochastic import (
     build_completed_10m_bars, build_completed_3m_bars,
@@ -802,6 +815,11 @@ SOXL_ACCUMULATION_STATE_PATH = os.path.join(SYS_DIR, "soxl_accumulation_state.js
 SOXL_ACCUMULATION_STATE_LOCK = threading.RLock()
 USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
 FAST_STOCHASTIC_TRADE_STATE_PATH = os.path.join(SYS_DIR, "fast_stochastic_trade_state.json")
+MARKET_REGIME_STATE_PATH = os.path.join(SYS_DIR, "market_regime_state.json")
+MARKET_REGIME_STATE = None
+MARKET_REGIME_STATE_LOCK = threading.RLock()
+USA_MARKET_REGIME_RUNTIME = {"snapshot": None, "fetched_at": 0.0}
+USA_MARKET_REGIME_FETCH_LOCK = threading.Lock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
 SOXL_DCA_FRED_CACHE_PATH = os.path.join(SYS_DIR, "soxl_dca_fred_cache.json")
 KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
@@ -965,7 +983,7 @@ LIVE_CONFIG = {
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
     "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
-    "KOR_VWAP_FLOW_POLL_SEC": 180.0,
+    "KOR_VWAP_FLOW_POLL_SEC": 60.0,
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
