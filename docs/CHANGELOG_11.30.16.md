@@ -10,7 +10,7 @@
 ## Korean market US context
 
 - KOR weights are now domestic futures/spot flow + FX/price context 40, Samsung Electronics 20, SK hynix 20, and US market context 20.
-- US context weights: PHLX Semiconductor Index (SOX) 8, SOXX ETF 6, Nasdaq futures (NQ) 6.
+- US context weights: PHLX Semiconductor Index (SOX) 8, SOXX ETF 4, Nasdaq futures (NQ) 4, US 10-year yield 2, VIX 2.
 - SOX/SOXX snapshots use a five-day 1-minute window to preserve the last completed US cash session during Korean daytime and ordinary weekends. These inputs are accepted up to 72 hours old. NQ futures use a one-day 1-minute window and a 180-second freshness limit.
 - At least one valid SOX/SOXX sector source and at least 6 US-context points are required; otherwise KOR direction remains WAIT/DATA_WAIT.
 - US source timestamps are included in the KOR completed-bar key to avoid duplicate evaluations and to refresh a decision when a source sample changes.
