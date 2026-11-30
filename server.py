@@ -24682,11 +24682,16 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     minute_key = local_now.strftime("%Y%m%d%H%M")
     result = result if isinstance(result, dict) else {}
     source_key = str(result.get("data_key") or "").strip()
-    if not source_key:
-        return False
-
     market_state = _market_regime_market_state(mode, session_date)
     if market_state is None:
+        return False
+    if not source_key:
+        # A missing/failed minute breaks the consecutive-reversal sequence.
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        market_state["last_direction"] = "WAIT"
+        market_state["last_result_direction"] = "WAIT"
+        _market_regime_state_save()
         return False
     if str(market_state.get("last_source_key") or "") == source_key:
         return False
