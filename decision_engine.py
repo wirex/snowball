@@ -19,9 +19,14 @@ KOR_PARAMETERS: dict[str, Any] = {
     "profile": "KOR",
     "bullish_threshold": 18.0,
     "bearish_threshold": -18.0,
-    "flow_context_weight": 50.0,
-    "samsung_weight": 25.0,
-    "hynix_weight": 25.0,
+    "flow_context_weight": 40.0,
+    "samsung_weight": 20.0,
+    "hynix_weight": 20.0,
+    "us_market_weight": 20.0,
+    "us_market_weights": {"SOX": 8.0, "SOXX": 6.0, "NQ": 6.0},
+    "us_market_max_age_sec": 259200.0,
+    "us_futures_max_age_sec": 180.0,
+    "min_us_market_weight_coverage": 6.0,
     "max_data_age_sec": 180.0,
 }
 
@@ -29,18 +34,17 @@ USA_PARAMETERS: dict[str, Any] = {
     "profile": "USA",
     "bullish_threshold": 18.0,
     "bearish_threshold": -18.0,
-    "constituent_weight": 65.0,
+    "constituent_weight": 80.0,
     "macro_weights": {
-        "US10Y": 15.0,
-        "WTI": 5.0,
-        "DXY": 5.0,
+        "US10Y": 10.0,
         "VIX": 5.0,
-        "NQ": 5.0,
+        "DXY": 3.0,
+        "WTI": 2.0,
     },
     "min_component_coverage": 0.80,
-    "min_macro_weight_coverage": 25.0,
+    "min_macro_weight_coverage": 15.0,
     "max_data_age_sec": 180.0,
-    "required_macro_keys": ("US10Y", "WTI", "NQ"),
+    "required_macro_keys": ("US10Y", "VIX"),
 }
 
 
