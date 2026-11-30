@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.41
+# Version: 11.30.42
+# 11.30.42: Restrict KOR scoring to 08:00-16:00 KST and USA scoring to 16:00-08:00 KST; keep position exits independent.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
@@ -597,7 +598,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.41"
+VERSION = "11.30.42"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -16926,6 +16927,8 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_VWAP_STATE
     now = _as_kst_datetime(now_kst)
+    if not _market_regime_engine_window_active("KOR", now):
+        return _market_regime_engine_window_wait_result("KOR", now)
     is_kor_trading_calendar_day = (
         now.weekday() < 5 and now.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
     )
@@ -16975,13 +16978,15 @@ def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_ent
 
 
 def kor_session_vwap_thread():
-    """Run KOR Decision Engine scoring 24/7; the order router owns session gates."""
+    """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
     log_to_file(
-        "🇰🇷 [KOR DECISION ENGINE] 24시간 감시 시작 "
+        "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
+        "| 실행시간=08:00~16:00 KST "
         "| 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 "
         "| 실제 주문은 KOR 정규장 + /auto on에서만 허용"
     )
     last_minute_key = ""
+    last_window_active = None
     while True:
         try:
             if not IS_ENGINE_RUNNING:
@@ -16989,10 +16994,21 @@ def kor_session_vwap_thread():
                 continue
 
             now_kst = _as_kst_datetime()
+            window_active = _market_regime_engine_window_active("KOR", now_kst)
+            if window_active != last_window_active:
+                status = "ACTIVE" if window_active else "SUSPENDED"
+                log_to_file(
+                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
+                    f"| 허용시간=08:00~16:00 KST | 현재={now_kst:%H:%M:%S}"
+                )
+                last_window_active = window_active
+            if not window_active:
+                time.sleep(1.0)
+                continue
+
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
-                # Keep the pre-open KOSPI200 futures sample as an extra input;
-                # it is not an order route and does not limit the 24h scorer.
+                # Keep the pre-open KOSPI200 futures sample as an extra input.
                 if (
                     now_kst.weekday() < 5
                     and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
@@ -17020,7 +17036,7 @@ def kor_session_vwap_thread():
         except Exception as exc:
             log_event_keepalive(
                 "KOR_DECISION_DATA_THREAD_ERROR",
-                f"⚠️ [KOR DECISION ENGINE] 24시간 평가 오류 "
+                f"⚠️ [KOR DECISION ENGINE] 평가 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
