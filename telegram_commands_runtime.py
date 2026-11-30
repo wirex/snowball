@@ -932,8 +932,8 @@ def handle_telegram_command(text, chat_id):
                 for ticker in (_rg_state.get("pending_orders") or {})
             )
             send_telegram_message(
-                "🔴 [USA RANGE GUARD] 신규 가격 감시를 중지했습니다.\\n"
-                "• /auto 및 /exit 설정은 변경하지 않았습니다.\\n"
+                "🔴 [USA RANGE GUARD] 신규 가격 감시를 중지했습니다.\n"
+                "• /auto 및 /exit 설정은 변경하지 않았습니다.\n"
                 "• 이미 접수된 매도 주문은 체결/잔고 확인까지 중복 방지 상태를 유지합니다."
             )
             return
