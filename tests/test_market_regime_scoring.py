@@ -369,6 +369,15 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     strategy._fetch_intraday_snapshot_with_fallbacks(
                         symbol, key, now_ts=1_795_000_100.0,
                         range_period="5d",
+                        prior_snapshot={
+                            "source": "Yahoo Finance",
+                            "age_sec": 20.0,
+                            "trend_score": 25.0,
+                            "trend": {
+                                "ready": True, "trend_score": 25.0,
+                                "five_minute_bars": 60, "required_bars": 49,
+                            },
+                        },
                         provider_keys={
                             "databento_api_key": "db-test",
                             "alpaca_api_key": "alpaca-test",
