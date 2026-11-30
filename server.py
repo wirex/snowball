@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.28
+# Version: 11.30.29
+# 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
 # 11.30.28: Preserve 7-day KOR flow/FX samples across calendar resets so 24h off-session scoring has completed data.
 # 11.30.27: Explicitly flag verified auto/manual trade fills for Telegram and throttle detailed Decision Engine sheet status rows.
 # 11.30.26: Publish score-first Decision Engine factor logs and send 24h Telegram alerts on confirmed direction changes.
@@ -594,7 +595,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.28"
+VERSION = "11.30.29"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5271,9 +5272,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg)
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
-    if not is_confirmed_fill_row:
-        return False
-
+    # Do not reject non-fill rows here. The allowlist below also admits
+    # explicit SYSTEM/BOOT/SESSION state events and Decision Engine directions.
     # 10.14.12: TRADING 탭은 매매 판단/체결 + 요청된 운영 상태 태그를 기록한다.
     # [매매]는 WAIT/BLOCKED 및 관망모드도 판단 이력으로 기록하고, 일반 관망/리스크 진단은 제외한다.
     # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
