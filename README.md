@@ -4,6 +4,8 @@
 
 SnowBall uses one automatic entry decision per market trading date. Repeated KOR VWAP entries, Fast Stochastic BUY entries, USA SOXX ORB entries, and generic EMA/BOS direction-switch entries are disabled for automatic execution.
 
+**This section is the active policy. The older notes below are archival design history and do not enable retired order routes.**
+
 - **KOR:** Analyze the regular session from 09:00 KST. At **10:30 KST** (90 minutes after the open), use the completed market context plus KOSPI200 futures/spot flow and USD/KRW assessment to decide once. BULLISH → KODEX 200 (069500); BEARISH → KODEX Inverse (114800); otherwise WAIT.
 - **USA:** Analyze the regular session from NY 09:30. At **10:00 New York time** (30 minutes after the open), use the current completed-bar QUANT direction to decide once. BULLISH → SOXL; BEARISH → SOXS; otherwise WAIT.
 - **Daily lock:** The chosen direction/date is saved before any broker order. Neutral, missed window, failed order, completed BOS exit, or server restart never permits another entry or opposite-ETF switch that day.
@@ -18,7 +20,7 @@ SnowBall uses one automatic entry decision per market trading date. Repeated KOR
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
 - **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
 - Outside those windows, QUANT/VWAP/session analysis, market context, and Telegram observation alerts continue, but all non-manual automatic BUY/SELL orders are blocked at the final broker-order gate. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
-- The KOR VWAP and USA SOXX opening-range strategies remain unchanged and can place automatic orders only during their own regular sessions.
+- The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
@@ -44,19 +46,14 @@ SnowBall uses one automatic entry decision per market trading date. Repeated KOR
 - Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
 - The dedicated /b guard only manages positions it registered; pre-existing/untracked holdings are not automatically adopted.
 
-## USA regular-session SOXX opening-range strategy — 11.27.17
+## Fixed-time daily entry and BOS exit — 11.30.11
 
-The U.S. regular session (NY 09:30–16:00) uses SOXX as its sole signal/structure reference and sends orders only to SOXL or SOXS. The existing SOXL/SOXS QUANT, BOS/CHoCH, and EMA order path is bypassed during this session when USA_SOXX_ORB_ENABLED=TRUE. USA DAY, PREMARKET, and AFTER retain their existing QUANT path for signal/context monitoring only; the regular-session-only AUTO policy blocks their automatic orders. KOR VWAP runs independently.
-
-- **09:30–10:00 ET — opening range:** Collect exactly 30 completed SOXX one-minute candles and latch the session high/low. Missing minutes, a forming candle, stale data, or an incomplete range means WAIT. No entries are allowed during this first 30 minutes.
-- **Signal regime and entry:** Use SOXX regular-session EMA20/EMA50 alignment and EMA20 slope. From 10:00 ET until the 15:15 ET entry cutoff, a flat strategy may repeatedly build a fresh opening-range breakout → 5-minute retest → continuation sequence. Require 5-minute relative volume of at least 1.20x on breakout and 1.10x on continuation. SOXX BULLISH selects SOXL; SOXX BEARISH selects SOXS.
-- **Morning and afternoon cycles:** The first entry of each flat cycle targets 50% of USA account equity by default. Before 11:30 ET this is the morning entry; from 11:30 ET onward a new flat cycle may start as an independent afternoon entry. A fresh afternoon entry is not dependent on having an unclosed morning position. If a first-stage position remains open at/after 11:30 ET, a separate completed 5-minute structure break with at least 1.20x relative volume and an aligned 15-minute SOXX regime may add the remaining 50%. If the active trade is fully closed, the strategy can wait for and take another fresh breakout/retest/continuation cycle in either permitted window.
-- **Position sizing:** USA_SOXX_ORB_MAX_ALLOC_PCT is the allocation percentage for EACH stage, not a daily limit. Default 50 means 50% for the first-stage entry plus up to another 50% for the qualified add in that same trade cycle. Each new flat cycle creates a new 50% first-stage target based on current USA account equity. Actual quantities remain capped by KIS orderable buying power, reserve cash, and existing order checks.
-- **Risk and exits:** Initial SOXX risk distance is 1.5 × 5-minute ATR(14), with a 0.20% minimum. At +1.5R, no shares are sold; the strategy arms a 1.5 × ATR trailing exit for the entire remaining position. A hard stop, completed 5-minute opposite structure break (CHoCH), or opposite 15-minute regime requests a full exit. NY 15:50 remains the mandatory full-liquidation deadline. The configured daily hard-stop count and cooldown remain active and can still halt further entries for the session.
-- **Order safety:** Live orders still require /auto on. Startup remains observation-only. KIS holdings are checked before/after orders; unresolved orders are persisted and are not resent until balance changes are reconciled. Existing untracked SOXL/SOXS holdings are not adopted. Positions protected by /b are excluded from this strategy. Old three-tranche positions are migrated to exit-only management and are not topped up by the new plan.
-- **Controls:** USA_SOXX_ORB_ENABLED defaults to TRUE. USA_SOXX_ORB_MAX_ALLOC_PCT defaults to 50 per stage. The daily SOXL/SOXS accumulation watcher remains an independent observation-only process.
-- **Validation status:** Unit tests use synthetic SOXX minute data. This release has not been validated with live KIS fills or a historical performance backtest; commissions, spreads, slippage, and execution latency still need paper/live-simulation evaluation.
-
+- **KOR:** One decision at **10:30 KST**, 90 minutes after the 09:00 open. Use the current completed market context, KOSPI200 futures/spot flow, and USD/KRW assessment. BULLISH selects KODEX 200 (069500); BEARISH selects KODEX Inverse (114800); otherwise WAIT.
+- **USA:** One decision at **10:00 New York time**, 30 minutes after the 09:30 open. Use the current completed-bar QUANT direction. BULLISH selects SOXL; BEARISH selects SOXS; otherwise WAIT.
+- **Daily lock:** Save the decision and market date before any broker order. WAIT, a missed window, a failed order, a completed exit, or a server restart never allows a second entry or an opposite-ETF switch that day.
+- **Execution:** One automatic broker BUY submission is made for the selected ETF. Existing order-status and fresh-balance verification remains active.
+- **Exit:** Monitor the ETF actually held, including inverse ETFs, for its completed 3-minute Bearish BOS. KOR forced close is 15:15 KST; USA forced close is 15:50 New York time.
+- **Safety:** /auto on, regular-session checks, fresh KIS balances, pending-order protection, manual-position protection, and emergency risk safeguards remain active.
 
 ## Current production direction engine — 11.26.08
 
@@ -68,13 +65,11 @@ The 5-minute and 1-minute EMA angle thresholds adapt to current ATR% relative to
 
 | Market | Session | Trend reference | Entry timing |
 |---|---|---|---|
-| KOR | Regular | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
-| USA | Regular | SOXX 15m EMA20/50 regime + 30m opening range | SOXX 5m breakout / retest / continuation |
-| USA | After-market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
-| USA | DAY market | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
-| USA | Premarket | BOS/CHoCH · 5 minutes (EMA20 fallback) | EMA20 · 1 minute |
+| KOR | Regular | KOSPI200 futures/spot flow + USD/KRW + completed market context | KST 10:30 once |
+| USA | Regular | Completed-bar QUANT direction | New York 10:00 once |
+| USA | DAY / PREMARKET / AFTER | Monitoring and data collection only | No automatic entry |
 
-The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR uses the separate SOXX opening-range strategy documented below and does not use this SOXL/SOXS QUANT path. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. USA REGULAR continues from same-date PREMARKET 5-minute history as EMA warm-up. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
+The 5-minute EMA20 is calculated from exact completed 5-minute candles aggregated from the KIS 1-minute source and is used as the fallback direction only until a confirmed 5-minute BOS/CHoCH latch is established. A bucket is accepted only when all five consecutive minute observations are present; a forming 5-minute candle is never included. USA REGULAR samples this completed-bar QUANT direction once at New York 10:00; the SOXX opening-range order strategy is inactive. USA DAY 5-minute EMA warm-up also reuses archived completed 1-minute bars from earlier DAY sessions of the same ticker; PREMARKET, REGULAR, and AFTER bars are never mixed into this DAY history. USA REGULAR continues from same-date PREMARKET 5-minute history as EMA warm-up. Only newly completed 5-minute bars from the current DAY session can advance the two-bar direction confirmation. The independent 1-minute entry EMA remains based on current-session completed KIS 1-minute observations (including the same-date PREMARKET warm-up in USA REGULAR). Its five-bar slope is used only for entry timing. The latest six 1-minute timestamps must be consecutive before its angle is trusted. Other USA sessions retain their existing session-history isolation. For USA DAY, KST is used for session filtering and timestamps are restored to New York exchange time for event and whipsaw comparisons.
 
 ## 5m trend / 1m entry alignment — 11.24.02
 
@@ -163,22 +158,14 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 - Current-session direction is calculated from the active session's completed EMA20 candles, with the explicit USA PREMARKET→REGULAR continuation described above. A separately restored prior-session angle may still be shown as display-only fallback when no eligible candle history exists; that cached angle is never used to classify or execute the current direction.
 - The remembered target and display angle survive DAY/PREMARKET transitions, daily risk resets, and process restarts inside the two-day engine-memory window. `/reset` and the full two-day engine reset clear both values.
 
-## Direction and execution
+## Direction and execution — 11.30.11
 
-The only published direction states are **BULLISH**, **BEARISH**, and **NEUTRAL**.
+Published market states remain **BULLISH**, **BEARISH**, and **NEUTRAL**. They are sampled for automatic entry only at the market's fixed decision time: KOR 10:30 KST or USA New York 10:00.
 
-When the EMA fallback is NEUTRAL and no BOS/CHoCH direction has been latched, the result is not BEARISH: it does not select the inverse ETF or force-close an existing position, and it blocks a new directional entry until the fallback EMA leaves the neutral band.
-
-The verified single-position executor remains in place. On a confirmed direction change, it sells the previous strategy-managed ETF first, verifies the KIS fill and refreshed zero balance, and only then buys the new target ETF. Manual-position protection, AUTO/session controls, daily risk limits, whipsaw cooldowns, emergency Hard Stop, order retries, and market-close liquidation remain independent protections.
-
-A confirmed 5-minute BOS/CHoCH event is the highest-priority direction event. A bullish BOS keeps BULLISH even while EMA is BEARISH, and a bearish BOS/CHoCH keeps BEARISH even while EMA is BULLISH. The structural direction remains latched until a new, opposite completed 5-minute BOS/CHoCH event is confirmed. One-minute price-shock events remain observation-only; they do not release or reverse the 5-minute structural latch.
-
-## Confirmed-direction switching — 11.21.08
-
-- A confirmed 5-minute EMA20 direction change drives the normal single-position switch: sell the previous strategy-managed ETF, verify the sell fill and fresh zero balance, then buy the newly selected ETF.
-- Removed the legacy USA-only 12-minute anti-reflip lock and the 120-minute / -2% loss / relative-momentum switch blocker. Those conditions could delay a valid confirmed direction switch.
-- Existing safeguards remain: completed-bar direction confirmation, EMA entry timing, whipsaw cooldown and `MAX_DAILY_TRADES`, daily loss entry gate, AUTO/session controls, order verification, manual-position protection, and emergency Hard Stop.
-- A 5-minute BOS risk-only exit still sells the strategy position without buying the opposite ETF; this is distinct from a confirmed 5-minute EMA direction switch.
+- BULLISH selects KODEX 200 / SOXL; BEARISH selects KODEX Inverse / SOXS; NEUTRAL or incomplete data records WAIT for the entire market date.
+- After the decision is saved, later EMA/BOS direction changes cannot switch the held ETF or create a second entry, including after a BOS exit.
+- The structure-based strategy exit is the held ETF's completed 3-minute Bearish BOS. KOR 15:15 KST and USA 15:50 New York time remain forced-close safeguards.
+- Continuous EMA direction-switch execution, the 1-minute countertrend exit queue, and the separate 5-minute BOS risk-only queue are disabled. Emergency Hard Stop and manual-position protections remain separate safety overrides.
 
 ## Emergency Hard Stop protection
 
@@ -186,7 +173,7 @@ A confirmed 5-minute BOS/CHoCH event is the highest-priority direction event. A 
 - USA uses `HARD_STOP_PERCENT_USA` (source default 5.00%); KOR uses `HARD_STOP_PERCENT` (source default 0.40%). These Google Sheets settings remain active.
 - Before a USA emergency sale, the monitor rechecks a fresh live quote. `STOP_LOSS_COOLDOWN_SEC` is applied only after a fully filled Hard Stop sale.
 - The fixed-percentage secondary stop and its holding timer have been removed. A small adverse price fluctuation or a percentage drawdown alone no longer causes an automatic exit.
-- Normal exits remain governed by the confirmed 5-minute EMA20 direction/switch logic, the existing BOS exit-only path, an explicitly configured `/range` exit, and scheduled market-close liquidation. `MAX_DAILY_LOSS_PERCENT` remains a daily new-entry risk gate.
+- Strategy exits are governed by the held ETF's completed 3-minute Bearish BOS and scheduled market-close liquidation. Emergency Hard Stop and explicitly configured manual/range protections remain separate safety overrides. `MAX_DAILY_LOSS_PERCENT` remains a daily new-entry risk gate.
 
 ## 1-minute EMA20 entry-timing gate
 
@@ -197,7 +184,7 @@ The 1-minute EMA20 does not change the published direction. It only determines w
 - **WHIPSAW_RISK:** 1-minute price action contradicts the 5-minute direction without adequate supporting structure, or two completed 1-minute closes are on the wrong side of the 1-minute EMA20. New entries are blocked.
 - **WAIT:** required 1-minute bars or supporting evidence are unavailable. New entries are blocked.
 
-The gate is symmetric for bullish and bearish directions. The 5-minute EMA remains the only target-selection and direction authority; an opposite 1-minute candidate cannot trigger an ETF switch. The gate only changes the new-entry filter. Existing-position sells, verified switching, emergency Hard Stop, BOS risk exits, and other risk-management paths remain available.
+The gate is symmetric for bullish and bearish directions. The 5-minute EMA remains the only target-selection and direction authority; an opposite 1-minute candidate cannot trigger an ETF switch. The 1-minute/5-minute indicators remain part of completed-bar market context; they do not create independent intraday entries or direction switches. Existing-position strategy exits are assigned to the held-ETF 3-minute BOS manager, with emergency Hard Stop retained as a separate override.
 
 ## Whipsaw protection and reset
 
@@ -323,35 +310,31 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - The final-direction latch rejects a BOS/CHoCH event whose source or confirmation bar key belongs to a different market date. A prior-session event cannot seed a new session's direction.
 - A new, confirmed opposite 5-minute BOS/CHoCH event on the current market date can still change the latched direction. The 1-minute EMA remains an entry-alignment/persistence check.
 
-## Direction authority and ORB warmup fixes — 11.28.03
+## Direction authority and fixed-time sampling — 11.30.11
 
-- KOR uses only completed 3-minute candles for structure. The latest 30 completed 3-minute bars define HH+HL (BULLISH) or LH+LL (BEARISH); a separately latched completed 3-minute BOS must agree with that structure before either side is eligible for entry.
-- KOR morning KODEX 200 entry still requires its original opening-range, VWAP, foreign-flow and fresh Bullish BOS conditions. KOR afternoon KODEX Inverse entry additionally requires the latched Bearish 3-minute BOS and confirmed LH+LL structure before the VWAP breakdown/retest/failure setup can trigger.
-- On the USA QUANT sessions, the active structural authority determines the main direction. The 1-minute EMA is an entry-alignment/persistence and risk signal only; it cannot silently rewrite the main direction or authorize the opposite ETF.
-- When structure and entry direction conflict, are warming up, or are under reversal watch, the published trade decision is WAIT. The structural direction is retained separately for context and risk management.
-- During USA REGULAR, SOXX ORB remains the sole direction/entry strategy. After 20 completed 15-minute bars it publishes direction from EMA20 and its slope. EMA50 becomes an additional alignment confirmation only after 50 completed 15-minute bars; missing EMA50 history does not block the EMA20 direction or an otherwise valid ORB setup. There is no 53-bar ORB warm-up gate. The 30-minute opening-range breakout, 5-minute retest/continuation, RVOL and risk gates remain mandatory.
-- Existing unregistered SOXL/SOXS holdings do not stop SOXX analysis or suppress a valid entry-signal alert. Such a signal is reported as **ENTRY SIGNAL — ORDER BLOCKED**; ORB does not adopt, add to or sell the unregistered holding.
-- KOR and USA direction decisions are stored separately in `_DIRECTION_DECISION_BY_MODE`. Trading-status logs show the market's structural direction, entry permission and target separately rather than borrowing a stale global direction.
+- KOR's only automatic direction choice is made at 10:30 KST from the KOSPI200 futures/spot-flow/USD-KRW assessment and current completed market context.
+- USA's only automatic direction choice is made at New York 10:00 from the completed-bar QUANT direction. Earlier premarket data can warm up indicators, but cannot trigger an automatic entry.
+- BULLISH selects the leveraged ETF; BEARISH selects the inverse ETF. NEUTRAL, stale, or incomplete data is saved as WAIT for the full market date.
+- The saved market-date lock prevents later entries and opposite-ETF switching, even after a BOS exit.
+- The held ETF's completed 3-minute Bearish BOS is the structural sell trigger. The alternate 1-minute EMA and 5-minute BOS exit queues are disabled.
+- Market-direction and QUANT state remain useful for reporting and context; they do not create additional execution routes.
 
-## Signal notifications separated from execution — 11.28.04
+## Signal notifications separated from execution — 11.30.11
 
-- KOR VWAP sends each completed 3-minute entry signal once, regardless of `/auto`; order checks, order acceptance, and verified fills are reported separately.
-- KOR VWAP exit conditions are notified before the AUTO/order path. Actual sell attempts, pending orders, failures, and verified exits have distinct messages.
-- USA SOXX ORB preserves a completed `ENTRY_1`/`ADD_2` candidate separately from its order action. Daily-stop cooldown and event-blackout gates can block an order without erasing the technical signal.
-- A failed KIS holdings snapshot no longer prevents USA SOXX ORB from calculating and publishing a signal. New orders remain blocked until holdings can be verified.
-- Failed Telegram signal deliveries do not mark an event as notified; the relevant worker retries on its next polling cycle. Existing session restrictions, AUTO control, manual-position protections, balance checks, event blackouts, and stop controls remain in force.
+- The KOR 10:30 report and USA 10:00 QUANT snapshot announce the single daily direction decision separately from broker submission and verified fills.
+- Stochastic BUY alerts and repeated KOR VWAP / USA SOXX ORB alerts no longer drive automatic execution.
+- Completed 3-minute Bearish BOS monitoring follows the ETF actually held; pending orders, partial fills, and verified exits remain separate status events.
+- A failed Telegram delivery does not reset the persisted market-date decision or authorize a second trade.
 
 ## Current version
 
-11.30.01 — verified in server.py as VERSION = "11.30.01".
+11.30.11 — verified in server.py as VERSION = "11.30.11".
 
-## Telegram market tag fix — 11.30.01
+## Legacy market-tag compatibility — 11.30.01
 
-- Korean-market Fast Stochastic/BOS alerts now use the canonical `[KOR]` tag instead of `[국장]`.
-- U.S.-market alerts use `[USA]` instead of the legacy `[미장]` label in the same alert family.
-- Applies to completed 3-minute Bearish BOS sell alerts and completed 10-minute Stochastic buy alerts, including the monitor label.
-- Signal calculations, trigger conditions, order sizing, AUTO/session gates, and execution behavior are unchanged.
-
+- The former Stochastic/BOS alert family used the canonical [KOR] and [USA] market tags.
+- Fast Stochastic BUY monitoring is inactive. The held-ETF completed 3-minute Bearish BOS exit manager remains active.
+- Market-tag compatibility does not re-enable any retired entry or direction-switch order path.
 
 ## SOXL daily accumulation score alerts — 11.25.07
 
@@ -364,8 +347,8 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## General KOR/USA automatic execution — 11.26.16
 
-- KOR uses the independent KODEX 200 / KODEX Inverse VWAP strategy.
-- USA REGULAR uses the SOXX 30-minute opening-range strategy above; USA DAY, PREMARKET, and AFTER continue through the existing QUANT/BOS/EMA monitoring path only and cannot place automatic orders.
+- KOR uses the 10:30 KST futures/spot-flow/USD-KRW report for its single daily direction decision.
+- USA REGULAR uses the completed-bar QUANT direction at New York 10:00 for its single daily decision. USA DAY, PREMARKET, and AFTER remain monitoring/data sessions only.
 - The separate SOXL LOOP trade engine, staged-buy/TP manager, LOOP worksheet writer, settings, and background thread have been removed.
 - SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is persisted in `soxl_accumulation_state.json`.
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.
