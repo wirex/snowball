@@ -19509,8 +19509,7 @@ def _usa_soxx_orb_reconcile_pending(state):
     return "WAIT"
 
 
-from runtime_loop import install_runtime_loop as _install_runtime_loop
-globals().update(_install_runtime_loop(globals()))def calculate_gainzalgo_python_signal(source_df, market="USA"):
+# 11.30.17: Legacy EMA/QUANT/BOS data_thread retired; market_regime_runtime owns automatic decisions.def calculate_gainzalgo_python_signal(source_df, market="USA"):
     """Return one new, confirmed 1-minute GainzAlgo-style BUY/SELL event.
 
     Uses completed 1-minute bars and:
@@ -21935,7 +21934,6 @@ if __name__ == "__main__":
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
 
     )
-    t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_kor_vwap = threading.Thread(target=kor_session_vwap_thread, name="KorDecisionDataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
@@ -21944,7 +21942,6 @@ if __name__ == "__main__":
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_vwap.start()
-    t_data.start()
     t_stop.start()
     t_tele.start()
     t_fast_stoch.start()
