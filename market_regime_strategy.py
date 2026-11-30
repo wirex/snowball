@@ -55,6 +55,7 @@ KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
 YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 YAHOO_CHART_BACKUP_BASE = "https://query2.finance.yahoo.com/v8/finance/chart/"
 FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+STOCKDATA_CHART_BASE = "https://api.stockdataapi.com/v8/finance/chart/"
 CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}
 CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
 
@@ -273,6 +274,40 @@ def _fetch_yahoo_backup_intraday_snapshot(symbol, now_ts=None, timeout=(4, 9), r
     return _extract_chart_snapshot(response.json(), now_ts=now_ts)
 
 
+def _fetch_stockdata_intraday_snapshot(
+    symbol, api_key, key, now_ts=None, timeout=(4, 9), range_period="1d"
+):
+    """Fetch index intraday bars from StockData/API when a user key is configured."""
+    api_key = str(api_key or "").strip()
+    if not api_key:
+        raise ValueError("STOCKDATA_API_KEY 미설정")
+    symbol = str(symbol or "").strip()
+    if not symbol:
+        raise ValueError("empty StockData/API symbol")
+    url = STOCKDATA_CHART_BASE + quote(symbol, safe="^=.-")
+    response = requests.get(
+        url,
+        params={
+            "range": str(range_period or "1d"),
+            "interval": "1m",
+            "includePrePost": "true",
+            "events": "history",
+        },
+        headers={
+            "x-api-key": api_key,
+            "User-Agent": "Mozilla/5.0 SnowBall MacroBackup/1",
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    snapshot = _extract_chart_snapshot(response.json(), now_ts=now_ts)
+    snapshot["source"] = "StockData/API"
+    snapshot["source_frequency"] = "1m"
+    # StockData/API documents a 15-minute source delay for the VIX index.
+    snapshot["source_delay_minutes"] = 15 if str(key).upper() == "VIX" else 0
+    return snapshot
+
+
 def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeout=(4, 12)):
     """Build a clearly labelled daily-close trend snapshot from FRED CSV."""
     now_dt = datetime.fromtimestamp(
@@ -337,7 +372,9 @@ def _fetch_fred_daily_snapshot(series_id, now_ts=None, lookback_days=220, timeou
     }
 
 
-def _fetch_critical_macro_snapshot(key, symbol, now_ts=None, range_period="1d"):
+def _fetch_critical_macro_snapshot(
+    key, symbol, now_ts=None, range_period="1d", provider_api_key=None
+):
     """Get US10Y/VIX from Yahoo primary, Yahoo backup, then FRED daily data."""
     errors = []
     try:
@@ -360,6 +397,20 @@ def _fetch_critical_macro_snapshot(key, symbol, now_ts=None, range_period="1d"):
         return snapshot
     except Exception as exc:
         errors.append(f"Yahoo backup: {type(exc).__name__}: {str(exc)[:140]}")
+
+    try:
+        snapshot = _fetch_stockdata_intraday_snapshot(
+            symbol,
+            provider_api_key,
+            key,
+            now_ts=now_ts,
+            timeout=(4, 9),
+            range_period=range_period,
+        )
+        snapshot["fallback_reason"] = " | ".join(errors)
+        return snapshot
+    except Exception as exc:
+        errors.append(f"StockData/API: {type(exc).__name__}: {str(exc)[:140]}")
 
     series_id = CRITICAL_MACRO_FRED_SERIES.get(str(key).upper())
     if not series_id:
@@ -439,7 +490,9 @@ def fetch_soxx_constituents(timeout=(4, 12)):
     return dict(_SOXX_HOLDINGS_CACHE), _SOXX_HOLDINGS_CACHE_DATE
 
 
-def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
+def fetch_usa_market_snapshot(
+    now_ts=None, max_workers=10, range_period="1d", provider_api_key=None
+):
     """Fetch SOXX equity holdings and macro indicators from the selected intraday window."""
     constituents, holdings_as_of = fetch_soxx_constituents()
     symbols = {
@@ -461,7 +514,8 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
         for key, symbol in symbols.items():
             if key in CRITICAL_MACRO_FRED_SERIES:
                 future = pool.submit(
-                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period
+                    _fetch_critical_macro_snapshot, key, symbol, now_ts, range_period,
+                    provider_api_key
                 )
             else:
                 future = pool.submit(
@@ -482,7 +536,7 @@ def fetch_usa_market_snapshot(now_ts=None, max_workers=10, range_period="1d"):
     return snapshots
 
 
-def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3):
+def fetch_kor_us_market_snapshot(now_ts=None, max_workers=3, provider_api_key=None):
     """Fetch US semiconductor, Nasdaq futures, Treasury-yield and VIX context.
 
     SOX, SOXX, US10Y and VIX use a five-day 1-minute window so the previous
@@ -693,8 +747,9 @@ def score_usa_market_regime(snapshot, params=None):
         value = _macro_score(key, snap)
         age_sec = _number((snap or {}).get("age_sec"), 1e9) if isinstance(snap, dict) else 1e9
         source_frequency = str((snap or {}).get("source_frequency") or "1m").lower()
+        source_delay_minutes = max(0.0, _number((snap or {}).get("source_delay_minutes"), 0.0))
         allowed_age_sec = (
-            max_data_age_sec
+            max_data_age_sec + source_delay_minutes * 60.0 + 120.0
             if source_frequency not in {"1d", "daily"}
             else max(
                 max_data_age_sec,
@@ -737,6 +792,7 @@ def score_usa_market_regime(snapshot, params=None):
             "imputed": False,
             "source": str(snap.get("source") or "Yahoo Finance"),
             "source_frequency": source_frequency,
+            "source_delay_minutes": source_delay_minutes,
             "data_date": str(snap.get("data_date") or ""),
             "fallback_reason": str(snap.get("fallback_reason") or ""),
         }
@@ -760,6 +816,7 @@ def score_usa_market_regime(snapshot, params=None):
                 "imputed": True,
                 "source": str(snap.get("source") or ""),
                 "source_frequency": str(snap.get("source_frequency") or ""),
+                "source_delay_minutes": _number(snap.get("source_delay_minutes"), 0.0),
                 "data_date": str(snap.get("data_date") or ""),
                 "fallback_reason": str(snap.get("fallback_reason") or ""),
             }
