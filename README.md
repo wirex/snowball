@@ -1,10 +1,10 @@
 # SnowBall
 
-## BOS live entries — Stochastic monitor-only — 11.30.05
+## BOS live entries — Stochastic monitor-only — 11.30.06
 
 SnowBall keeps the market-specific BOS entry engines active while removing Stochastic from live order execution. Startup remains observation-only; actual automatic orders still require /auto on, supported session, KIS balance, risk, and existing order-protection checks.
 
-- **USA early-reversal monitor:** alert headings now state the completed-bar trend first and the opposing 60-second movement second (for example, bullish trend maintained + short-term decline observed). This is message-only and does not change entries, exits, or order execution.
+- **USA trend-reversal monitor:** the confirmed completed-bar trend leads each alert. An opposing 60-second move is labeled as a short-term pullback (during a bullish trend) or rebound (during a bearish trend); an unconfirmed trend is explicitly marked as pending. The alert is observation-only and never changes direction or submits orders.
 
 - **KOR:** the independent regular-session engine continues to buy from its existing completed 3-minute BOS / HH-HL structure with VWAP entry confirmation. It remains active during AUTO dual-market overlap so KOR orders are not lost while the USA main loop is running.
 - **USA:** the shared QUANT path is the live entry authority across DAY, PREMARKET, REGULAR, and AFTER analysis sessions. A completed 5-minute BOS/CHoCH determines direction; completed 1-minute EMA20 alignment and persistence confirm entry. Automatic order timing remains restricted by the existing regular-session gate.
@@ -291,7 +291,7 @@ Every market-aware Telegram alert now receives one consistent purpose tag and on
 | `TRADE` | `당일매매` | KOR/USA intraday signals, entry decisions, orders, fills and execution status |
 | `INVEST` | `장기 분할매수 감시` | SOXL/SOXS completed-daily-bar accumulation review, BUY1/BUY2/BUY3 readiness and SPLIT reports |
 | `MONITOR` | `단기 수급 감시` | FLOW WATCH and intraday ACCUMULATION WATCH |
-| `MONITOR` | `추세·급변동 경고` | Reversal, CHoCH/BOS observations, rapid moves and structure warnings |
+| `MONITOR` | `추세·급반전 경고` | Reversal, CHoCH/BOS observations, rapid moves and structure warnings |
 | `MONITOR` | `계좌·보유종목 보호` | /rg range guard, /b position guard, hard stops and risk-only exits |
 | `MONITOR` | `시장 브리핑` | Session state, investor/FX reports, market context and direction summaries |
 
@@ -299,7 +299,7 @@ Examples:
 - `[KOR] [TRADE] [당일매매] ...`
 - `[USA] [INVEST] [장기 분할매수 감시] ...`
 - `[USA] [MONITOR] [단기 수급 감시] ...`
-- `[USA] [MONITOR] [추세·급변동 경고] ...`
+- `[USA] [MONITOR] [추세·급반전 경고] ...`
 - `[USA] [MONITOR] [계좌·보유종목 보호] ...`
 - `[KOR] [MONITOR] [시장 브리핑] ...`
 
