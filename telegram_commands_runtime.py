@@ -359,12 +359,7 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message("🔄 구글 시트 설정 동기화를 시작합니다...")
         try:
             sync_sheet_settings()
-            _stoch_k, _stoch_d, _stoch_os, _stoch_ob = _fast_stochastic_runtime_parameters()
-            send_telegram_message(
-                "✅ 구글 시트 설정값 동기화 완료\n"
-                f"• Stochastic: K={_stoch_k}, D={_stoch_d}, "
-                f"과매도={_stoch_os:g}, 과매수={_stoch_ob:g}"
-            )
+            send_telegram_message("✅ 구글 시트 설정값 동기화 완료")
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
