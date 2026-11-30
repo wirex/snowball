@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.25
+# Version: 11.30.26
+# 11.30.26: Publish score-first Decision Engine factor logs and send 24h Telegram alerts on confirmed direction changes.
 # 11.30.25: Run both market Decision Engine scorers 24/7; keep orders regular-session-only and restore boot/session notices to Sheets and Telegram.
 # 11.30.24: Restore verified migration of legacy KOR/USA holdings into the Decision Engine exit ledger.
 # 11.30.23: Restore independent /b manual-position and /rg USA range guards; prevent duplicate SELLs during pending range exits.
@@ -591,7 +592,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.25"
+VERSION = "11.30.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2576,13 +2577,18 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         "[BOOT]" in str(msg)
         or ("[SYSTEM]" in str(msg) and "SnowBall Engine 시작" in str(msg))
     )
+    _telegram_decision_status = (
+        "[DECISION ENGINE]" in str(msg)
+        and "[DIRECTION]" in str(msg)
+    )
     # Transaction fills remain the normal automatic alert policy. Explicit
-    # startup/session lifecycle notices are the only operational exceptions.
+    # startup/session and 24h direction-state changes are operational exceptions.
     if not (
         _manual_command_output
         or _verified_trade_fill
         or _telegram_session_boundary
         or _telegram_startup_notice
+        or _telegram_decision_status
     ):
         return False
 
@@ -2671,6 +2677,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         and not _telegram_gap_critical
         and not _telegram_session_boundary
         and not _telegram_startup_notice
+        and not _telegram_decision_status
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
@@ -2707,6 +2714,7 @@ def send_telegram_message(msg, manual_command=False, apply_direction_light=True)
         and not _manual_command_output
         and not _telegram_session_boundary
         and not _telegram_startup_notice
+        and not _telegram_decision_status
     ):
         log_to_file(
             f"⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 "
