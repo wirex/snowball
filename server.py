@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.30.42
-# 11.30.42: Restrict KOR scoring to 08:00-16:00 KST and USA scoring to 16:00-08:00 KST; keep position exits independent.
+# Version: 11.30.43
+# 11.30.43: Require complete contiguous 5m bars; separate off-session intraday freshness from daily context; correct previous-session close.
 # 11.30.41: Adopt same-direction existing USA ETF holdings; ignore opposite ETF holdings; cash out weak regimes.
 # 11.30.40: Finalize VIX session-high retention guard and SOXX-led Decision Engine regression coverage.
 # 11.30.29: Allow whitelisted SYSTEM/SESSION/BOOT status rows through the Google Sheets logging filter.
@@ -598,7 +598,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "11.30.42"
+VERSION = "11.30.43"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
