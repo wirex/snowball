@@ -418,10 +418,11 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 float(now_ts) - float(cached_trend.get("fetched_at") or 0.0)
                 if isinstance(cached_trend, dict) else float("inf")
             )
+            current_5m_bucket = int(float(now_ts) // 300.0)
             if (
                 isinstance(cached_trend, dict)
                 and isinstance(cached_trend.get("snapshot"), dict)
-                and 0.0 <= cache_age < 240.0
+                and int(cached_trend.get("bucket") or -1) == current_5m_bucket
             ):
                 trend_snapshot = cached_trend["snapshot"]
                 trend_history = list(cached_trend.get("history") or [])
@@ -452,6 +453,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     with cache_lock:
                         trend_cache[cache_key] = {
                             "fetched_at": float(now_ts),
+                            "bucket": current_5m_bucket,
                             "snapshot": trend_snapshot,
                             "history": list(trend_history),
                         }
