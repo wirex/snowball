@@ -1280,7 +1280,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
 
     attempts = []
     # Alpaca and Twelve Data stock endpoints must not be called for index,
-    # futures, or FX symbols (e.g. ^SOX, NQ=F, CL=F, DX-Y.NYB).
+    # futures, or FX symbols (e.g. ^SOX, NQ=F, DX-Y.NYB).
     stock_or_etf_symbol = bool(symbol) and all(
         character.isalnum() or character == "."
         for character in str(symbol).upper().strip()
@@ -2017,7 +2017,7 @@ def fetch_usa_market_snapshot(
             (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_vix_required_bars": _number(
-            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 49.0
+            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
