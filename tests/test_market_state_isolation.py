@@ -41,9 +41,11 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertIn("_run_in_market_runtime_mode(", reset)
         self.assertIn("_reset_engine_session_for_mode(mode, reason)", reset)
 
-    def test_session_rollover_has_no_separate_boundary_reset_worker(self):
+    def test_session_rollover_keeps_engine_reset_on_two_day_interval(self):
         rollover = self.functions["maybe_rollover_engine_session"]
-        self.assertIn("reset_engine_session(mode", rollover)
+        self.assertIn("_engine_reset_interval_due(mode, saved_reset_date, today)", rollover)
+        self.assertIn("reset_engine_session(", rollover)
+        self.assertIn("if reset_due:", rollover)
         self.assertIn("reset_daily_variables(mode=mode)", rollover)
         self.assertNotIn("process_market_session_boundaries", self.source)
         self.assertNotIn("_process_market_session_boundaries_for_mode", self.source)
