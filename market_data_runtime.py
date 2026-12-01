@@ -714,7 +714,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
     ).astimezone(ZoneInfo("Asia/Seoul"))
     from forecast_engine import (
         analyze_completed_trend,
-        momentum_features_from_closes,
+        momentum_features_from_bars,
     )
 
     result = {
@@ -839,7 +839,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "symbol": selected_code,
                     "session": market_div,
                     "bars": len(closes),
-                    **momentum_features_from_closes(closes),
+                    **momentum_features_from_bars(trend_rows),
                 }
             else:
                 result["errors"]["K200F"] = (
@@ -925,7 +925,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "source_frequency": "1m",
                     "symbol": ticker,
                     "bars": int(len(close_values)),
-                    **momentum_features_from_closes(close_values[-240:]),
+                    **momentum_features_from_bars(minute_rows[-240:]),
                 }
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
