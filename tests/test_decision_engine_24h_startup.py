@@ -168,7 +168,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("QQQ 나스닥 ETF", REGIME)
         self.assertIn("SOXX 반도체 ETF", REGIME)
         self.assertIn("VIXY 변동성 ETF", REGIME)
-        self.assertIn("원유 USO ETF", REGIME)
+        self.assertIn("USO 원유 ETF", REGIME)
         self.assertIn("IEF 미국채 ETF", REGIME)
         self.assertIn("UUP 달러 ETF", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
