@@ -637,6 +637,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             return False
 
         if status not in {"READY", "PARTIAL"}:
+            market_state["candidate_direction"] = ""
+            market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
         if direction == "NEUTRAL":
