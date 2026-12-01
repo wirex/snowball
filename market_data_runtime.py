@@ -1,0 +1,1383 @@
+"""KIS market-data adapters and USA completed-candle collection runtime."""
+from __future__ import annotations
+
+from server_runtime_binding import bind_server_function
+
+
+def _kis_market_regime_pick(row, keys, default=None):
+    if not isinstance(row, dict):
+        return default
+    lowered = {str(key).lower(): value for key, value in row.items()}
+    for key in keys:
+        value = lowered.get(str(key).lower())
+        if value not in (None, ""):
+            return value
+    return default
+
+
+def _kis_market_regime_float(row, keys, default=None):
+    value = _kis_market_regime_pick(row, keys, None)
+    if value in (None, ""):
+        return default
+    try:
+        return float(str(value).replace(",", "").replace("%", "").strip())
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _kis_market_regime_parse_bars(
+    payload, is_index=False, source_timezone="America/New_York", now_ts=None
+):
+    """Normalize KIS OHLC rows; AUTO detects KIS futures candle timestamp timezone."""
+    if not isinstance(payload, dict):
+        return []
+    raw_rows = payload.get("output2") or payload.get("output") or []
+    if isinstance(raw_rows, dict):
+        raw_rows = [raw_rows]
+    if not isinstance(raw_rows, list):
+        return []
+
+    source_zone_name = str(source_timezone or "America/New_York").strip()
+    if source_zone_name.upper() == "AUTO":
+        now_value = float(now_ts if now_ts is not None else time.time())
+        latest_naive = None
+        for raw in raw_rows:
+            if not isinstance(raw, dict):
+                continue
+            date_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xymd", "stck_bsop_date", "data_date", "date", "trade_date"), ""
+                )) if ch.isdigit()
+            )[:8]
+            time_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xhms", "stck_cntg_hour", "data_time", "time", "trade_time"), ""
+                )) if ch.isdigit()
+            )
+            if len(date_key) != 8 or len(time_key) < 4:
+                continue
+            time_key = time_key[:6] if len(time_key) >= 6 else time_key[:4] + "00"
+            try:
+                candidate = datetime.strptime(date_key + time_key, "%Y%m%d%H%M%S")
+            except ValueError:
+                continue
+            if latest_naive is None or candidate > latest_naive:
+                latest_naive = candidate
+
+        if latest_naive is None:
+            return []
+        zone_candidates = ("Asia/Seoul", "America/Chicago", "America/New_York")
+        scored_zones = []
+        for zone_name in zone_candidates:
+            stamp = latest_naive.replace(tzinfo=ZoneInfo(zone_name)).timestamp()
+            age = now_value - stamp
+            if 0.0 <= age <= 36.0 * 3600.0:
+                rank = (0, age)
+            elif -300.0 <= age < 0.0:
+                rank = (1, abs(age))
+            else:
+                rank = (2, abs(age))
+            scored_zones.append((rank, zone_name))
+        source_zone_name = min(scored_zones, key=lambda item: item[0])[1]
+
+    source_zone = ZoneInfo(source_zone_name)
+    timezone_ny = ZoneInfo("America/New_York")
+    rows = []
+    for raw in raw_rows:
+        if not isinstance(raw, dict):
+            continue
+        date_key = "".join(
+            ch for ch in str(_kis_market_regime_pick(
+                raw, ("xymd", "stck_bsop_date", "data_date", "date", "trade_date"), ""
+            )) if ch.isdigit()
+        )[:8]
+        time_key = "".join(
+            ch for ch in str(_kis_market_regime_pick(
+                raw, ("xhms", "stck_cntg_hour", "data_time", "time", "trade_time"), ""
+            )) if ch.isdigit()
+        )
+        if len(date_key) != 8 or len(time_key) < 4:
+            continue
+        time_key = (time_key[:6] if len(time_key) >= 6 else time_key[:4] + "00")
+        try:
+            local_bar_time = datetime.strptime(
+                date_key + time_key, "%Y%m%d%H%M%S"
+            ).replace(tzinfo=source_zone).astimezone(timezone_ny)
+            timestamp = local_bar_time.timestamp()
+        except (TypeError, ValueError, OverflowError):
+            continue
+
+        if is_index:
+            close_keys = ("ovrs_nmix_prpr", "last", "close", "stck_prpr")
+            open_keys = ("ovrs_prod_oprc", "optn_oprc", "open", "stck_oprc")
+            high_keys = ("ovrs_prod_hgpr", "optn_hgpr", "high", "stck_hgpr")
+            low_keys = ("ovrs_prod_lwpr", "optn_lwpr", "low", "stck_lwpr")
+            volume_keys = ("cntg_vol", "acml_vol", "volume")
+        else:
+            close_keys = ("last", "last_price", "close", "stck_prpr", "clos")
+            open_keys = ("open", "open_price", "stck_oprc", "oprc")
+            high_keys = ("high", "high_price", "stck_hgpr", "hgpr")
+            low_keys = ("low", "low_price", "stck_lwpr", "lwpr")
+            volume_keys = ("evol", "last_qntt", "vol", "cntg_vol", "volume", "tvol", "acml_vol")
+
+        close = _kis_market_regime_float(raw, close_keys)
+        if close is None or close <= 0:
+            continue
+        open_price = _kis_market_regime_float(raw, open_keys, close)
+        high = _kis_market_regime_float(raw, high_keys, max(close, open_price or close))
+        low = _kis_market_regime_float(raw, low_keys, min(close, open_price or close))
+        volume = _kis_market_regime_float(raw, volume_keys, 0.0) or 0.0
+        rows.append({
+            "timestamp": timestamp,
+            "open": open_price if open_price is not None else close,
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "volume": max(0.0, volume),
+            "_source_timezone": source_zone_name,
+        })
+    rows.sort(key=lambda row: row["timestamp"])
+    deduplicated = {row["timestamp"]: row for row in rows}
+    return [deduplicated[key] for key in sorted(deduplicated)]
+
+
+def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
+    """Call KIS and retain actionable diagnostics for non-JSON gateway responses."""
+    base_url = str(CONFIG.get("URL_BASE") or "").strip()
+    path_text = str(path or "").strip()
+    is_mock = "openapivts" in base_url.lower()
+
+    # KIS's public API availability matrix does not list overseas minute-chart
+    # endpoints as VTS-supported. Fail clearly instead of parsing the VTS error page.
+    if is_mock and path_text.endswith("/inquire-time-futurechartprice"):
+        raise RuntimeError(
+            "KIS VTS는 해외선물 분봉조회 미지원으로 확인되어 NQ/CL 5분봉을 받을 수 없습니다. "
+            "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
+        )
+    if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
+        raise RuntimeError(
+            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY 5분봉을 받을 수 없습니다. "
+            "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
+        )
+
+    headers = build_headers(tr_id)
+    if not headers:
+        raise RuntimeError("KIS 인증 헤더를 만들 수 없습니다(토큰/APP KEY 확인)")
+    url = f"{base_url}{path_text}"
+    response = kis_request(
+        "GET", url, headers=headers, params=params, timeout=timeout
+    )
+    if response is None:
+        raise RuntimeError(f"KIS {tr_id} 응답 객체가 비어 있습니다.")
+
+    raw_text = str(getattr(response, "text", "") or "")
+    try:
+        payload = response.json()
+    except Exception as parse_exc:
+        # Some gateways return a Python-dict representation rather than JSON.
+        # literal_eval is restricted to Python literals and is not eval().
+        try:
+            payload = ast.literal_eval(raw_text)
+        except Exception:
+            response_headers = getattr(response, "headers", {}) or {}
+            content_type = (
+                response_headers.get("Content-Type")
+                or response_headers.get("content-type")
+                or "-"
+            )
+            body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
+            status_code = getattr(response, "status_code", "?")
+            raise RuntimeError(
+                f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
+                f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
+            ) from parse_exc
+
+    if not isinstance(payload, dict):
+        raise RuntimeError(
+            f"KIS {tr_id} 응답 형식 오류: root={type(payload).__name__}"
+        )
+    if str(payload.get("rt_cd") or "").strip() != "0":
+        status_code = getattr(response, "status_code", "?")
+        raise RuntimeError(
+            f"KIS HTTP {status_code} {tr_id} "
+            f"{payload.get('msg_cd') or '-'}: "
+            f"{str(payload.get('msg1') or '응답 오류')[:180]}"
+        )
+    return payload
+
+
+def _usa_market_regime_history_default():
+    return {
+        "version": 1,
+        "trade_date": "",
+        "bars": {},
+        "last_save_ts": 0.0,
+    }
+
+
+def _usa_market_regime_history_load():
+    global USA_MARKET_REGIME_HISTORY
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        if isinstance(USA_MARKET_REGIME_HISTORY, dict):
+            return USA_MARKET_REGIME_HISTORY
+        state = _usa_market_regime_history_default()
+        try:
+            if os.path.exists(USA_MARKET_REGIME_HISTORY_PATH):
+                with open(USA_MARKET_REGIME_HISTORY_PATH, "r", encoding="utf-8") as handle:
+                    loaded = json.load(handle)
+                if not isinstance(loaded, dict):
+                    raise ValueError("USA market history root is not an object")
+                state.update(loaded)
+                if not isinstance(state.get("bars"), dict):
+                    raise ValueError("USA market history bars is not an object")
+                state["bars"] = {
+                    str(symbol).upper(): rows[-240:]
+                    for symbol, rows in state["bars"].items()
+                    if isinstance(rows, list)
+                }
+        except FileNotFoundError:
+            pass
+        except Exception as exc:
+            state = _usa_market_regime_history_default()
+            log_event_keepalive(
+                "USA_MARKET_HISTORY_LOAD_ERROR",
+                f"⚠️ [USA TREND HISTORY] 저장 이력 복원 실패 — 오늘 데이터부터 재수집 "
+                f"| {type(exc).__name__}: {str(exc)[:180]}",
+                interval_sec=300,
+            )
+        USA_MARKET_REGIME_HISTORY = state
+        return USA_MARKET_REGIME_HISTORY
+
+
+def _usa_market_regime_history_save(force=False):
+    state = _usa_market_regime_history_load()
+    now_ts = time.time()
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        last_save = _safe_float(state.get("last_save_ts"), 0.0)
+        if not force and now_ts - last_save < 15.0:
+            return True
+        try:
+            os.makedirs(os.path.dirname(USA_MARKET_REGIME_HISTORY_PATH), exist_ok=True)
+            state["last_save_ts"] = now_ts
+            temp_path = USA_MARKET_REGIME_HISTORY_PATH + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(state, handle, ensure_ascii=False, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, USA_MARKET_REGIME_HISTORY_PATH)
+            return True
+        except Exception as exc:
+            log_event_keepalive(
+                "USA_MARKET_HISTORY_SAVE_ERROR",
+                f"⚠️ [USA TREND HISTORY] 완료봉 저장 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:180]}",
+                interval_sec=120,
+            )
+            return False
+
+
+def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
+    trade_date = usa_market_cycle_key(now_ts)
+    if not trade_date:
+        return []
+    state = _usa_market_regime_history_load()
+    symbol = str(symbol or "").upper().strip()
+    if not symbol:
+        return []
+    with USA_MARKET_REGIME_HISTORY_LOCK:
+        if str(state.get("trade_date") or "") != trade_date:
+            state["trade_date"] = trade_date
+            state["bars"] = {}
+        existing = state.get("bars", {}).get(symbol, [])
+        merged = merge_usa_market_session_bars(
+            existing, incoming_bars, now_ts=now_ts, max_bars=240
+        )
+        state.setdefault("bars", {})[symbol] = merged
+        state["updated_at"] = float(now_ts)
+        return [dict(row) for row in merged]
+
+
+def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
+    """Fetch one KIS instrument and build trend from persisted same-cycle bars."""
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(float(now_ts), timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    best_snapshot = None
+    best_bar_count = -1
+    exchange_errors = []
+    for exchange in exchanges:
+        try:
+            payload = _kis_market_regime_api_get(
+                stock_path,
+                "HHDFS76950200",
+                {
+                    "AUTH": "", "EXCD": exchange, "SYMB": symbol,
+                    "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
+                    "FILL": "", "KEYB": "",
+                },
+            )
+            bars = _kis_market_regime_parse_bars(payload, is_index=False)
+            if not bars:
+                raise ValueError("KIS completed 5m bars empty")
+            trend_history = _usa_market_regime_history_merge(
+                symbol, bars, now_ts
+            )
+            snapshot = build_usa_intraday_snapshot_from_bars(
+                bars,
+                now_ts=now_ts,
+                bar_interval_minutes=5,
+                source="KIS OpenAPI",
+                trend_history_bars=trend_history,
+            )
+            snapshot.update({
+                "symbol": str(symbol).upper(),
+                "source_symbol": str(symbol).upper(),
+                "source_exchange": exchange,
+                "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
+            })
+            trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+            bar_count = int(trend.get("five_minute_bars") or 0)
+            if bar_count > best_bar_count:
+                best_snapshot = snapshot
+                best_bar_count = bar_count
+            # BAA is the DAYMARKET source. Once it supplies candles, do not
+            # replace that live feed with a closed NAS/AMS route.
+            if bool(trend.get("ready")) or (session == "DAY" and trend_history):
+                break
+        except Exception as exc:
+            exchange_errors.append(
+                f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
+            )
+    return best_snapshot, exchange_errors
+
+
+def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
+    """Fetch IEF and VIXY directly from KIS, joining same-cycle session history."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
+    etf_proxy_specs = (
+        # IEF is NASDAQ-listed: use BAQ for the US daytime session.
+        ("US10Y", "IEF", "BAQ", ("NAS",)),
+        # VIXY is routed through the AMEX/AMS family: use BAA for daytime.
+        ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
+    )
+    for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
+        exchanges = (
+            (daytime_exchange,) + tuple(standard_exchanges)
+            if session == "DAY" else tuple(standard_exchanges)
+        )
+        best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
+            symbol, exchanges, now_ts, stock_path
+        )
+        if best_snapshot is not None:
+            best_snapshot.update({
+                "symbol": symbol, "source_symbol": symbol,
+                "proxy_symbol": symbol, "proxy_for": macro_key,
+            })
+            result["macro"][macro_key] = best_snapshot
+            trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
+            if not bool(trend.get("ready")):
+                result["errors"][f"ETF:{symbol}"] = (
+                    f"KIS {symbol} 5분 추세봉 부족"
+                    f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 49)})"
+                    + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
+                )
+        else:
+            result["errors"][f"ETF:{symbol}"] = (
+                "KIS ETF 분봉 조회 실패"
+                + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
+            )
+    return result
+
+
+
+def _fetch_kis_usa_simple_snapshot(now_ts=None):
+    """Fetch every KIS-supported USA Decision Engine input before external fallbacks."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
+    result = {
+        "NQ": None, "OIL": None, "SOXX": None,
+        "IEF": None, "VIXY": None,
+        "errors": {}, "source": "KIS OpenAPI",
+    }
+
+    # KIS overseas-futures API: NQ and WTI (CL), using the current active
+    # contract from ffcode.mst rather than a hard-coded expiry month.
+    try:
+        from kis_usa_futures import fetch_kis_usa_futures_snapshots
+        futures = fetch_kis_usa_futures_snapshots(
+            now_ts=now_ts,
+            api_get=_kis_market_regime_api_get,
+            parse_bars=_kis_market_regime_parse_bars,
+            history_merge=_usa_market_regime_history_merge,
+            snapshot_builder=build_usa_intraday_snapshot_from_bars,
+        )
+        for key in ("NQ", "OIL"):
+            if isinstance(futures.get(key), dict):
+                result[key] = futures[key]
+        if isinstance(futures.get("errors"), dict):
+            result["errors"].update(futures["errors"])
+    except Exception as exc:
+        result["errors"]["KIS_FUTURES"] = (
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
+
+    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY ETF proxies.
+    try:
+        snapshot, errors = _fetch_kis_usa_instrument_snapshot(
+            "SOXX", exchanges, now_ts, stock_path
+        )
+        if snapshot is not None:
+            snapshot.update({"symbol": "SOXX", "source_symbol": "SOXX"})
+            result["SOXX"] = snapshot
+        elif errors:
+            result["errors"]["SOXX"] = "; ".join(errors)
+    except Exception as exc:
+        result["errors"]["SOXX"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+
+    try:
+        macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
+        rows = macro.get("macro") if isinstance(macro, dict) else {}
+        errors = macro.get("errors") if isinstance(macro, dict) else {}
+        for key, target in (("US10Y", "IEF"), ("VIX", "VIXY")):
+            item = rows.get(key) if isinstance(rows, dict) else None
+            if isinstance(item, dict):
+                result[target] = item
+            elif isinstance(errors, dict) and errors.get(f"ETF:{target}"):
+                result["errors"][target] = errors[f"ETF:{target}"]
+    except Exception as exc:
+        result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return result
+
+
+def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
+    """Fetch BAA DAY candles then join NAS/AMS PREMARKET and REGULAR history."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    constituents = (
+        dict(constituents) if isinstance(constituents, dict)
+        else dict(MARKET_REGIME_SOXX_CONSTITUENTS)
+    )
+    result = {
+        "components": {}, "reference": {}, "macro": {}, "errors": {},
+        "source": "KIS OpenAPI",
+    }
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+
+    # DAYMARKET uses KIS BAA; PREMARKET/REGULAR use each instrument's
+    # native NAS/AMS/NYSE route. Both are merged by the same KST trade cycle.
+    nyse_tickers = {"ASX", "STM", "TSM", "UMC"}
+    for ticker in constituents:
+        ticker = str(ticker).upper().strip()
+        standard_exchange = (
+            "NYS" if ticker in nyse_tickers
+            else "AMS" if _usa_exchange_for_ticker(ticker) == "AMEX"
+            else "NAS"
+        )
+        exchanges = (
+            ("BAA", standard_exchange)
+            if session == "DAY" else (standard_exchange,)
+        )
+        snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
+            ticker, exchanges, now_ts, stock_path
+        )
+        if snapshot is not None:
+            result["components"][ticker] = snapshot
+        else:
+            result["errors"][f"STOCK:{ticker}"] = (
+                f"KIS 수집 실패 | {'; '.join(exchange_errors) or '분봉 없음'}"
+            )
+
+    # SOXX is the 50% direct ETF trend anchor.
+    soxx_exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
+    soxx_snapshot, soxx_errors = _fetch_kis_usa_instrument_snapshot(
+        "SOXX", soxx_exchanges, now_ts, stock_path
+    )
+    if soxx_snapshot is not None:
+        result["reference"]["SOXX"] = soxx_snapshot
+    else:
+        result["errors"]["STOCK:SOXX"] = (
+            f"KIS 수집 실패 | {'; '.join(soxx_errors) or '분봉 없음'}"
+        )
+
+    # IEF and VIXY remain KIS-only macro proxies.
+    etf_data = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
+    result["macro"].update(etf_data.get("macro") or {})
+    result["errors"].update(etf_data.get("errors") or {})
+
+    # KIS's overseas-index minute endpoint has not returned enough completed
+    # history for the required 49-bar model. Only the SOX index stays external.
+    result["errors"]["INDEX:SOX"] = (
+        "KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용"
+    )
+
+    # NQ/WTI remain on the existing external-data provider path.
+    result["fetched_at"] = now_ts
+    _usa_market_regime_history_save(force=True)
+    return result
+
+
+def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
+    """Fetch KIS overseas 1-minute candles; never synthesize EMA/BOS bars from quotes."""
+    ticker = str(ticker or "").upper().strip()
+    if not ticker or ticker.isdigit():
+        return pd.DataFrame()
+
+    session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+    exchange = (
+        "BAA" if session == "DAY" and ticker in ("SOXL", "SOXS")
+        else "AMS" if ticker in ("SOXL", "SOXS")
+        else "NAS"
+    )
+    # KIS overseas-stock xhms/minute_key is New York exchange time for BAA DAY as well.
+    bar_timezone = usa_kis_bar_timezone(session)
+    cache = LIVE_CONFIG.setdefault("_USA_KIS_MINUTE_DATA_CACHE", {})
+    cache_key = f"{ticker}:{exchange}:{bar_timezone}"
+    cached = cache.get(cache_key) if isinstance(cache, dict) else None
+    now_ts = time.time()
+    cache_ttl = max(5.0, float(LIVE_CONFIG.get("USA_KIS_MINUTE_CACHE_TTL_SEC", 15.0) or 15.0))
+
+    if (
+        not force_refresh
+        and isinstance(cached, dict)
+        and isinstance(cached.get("frame"), pd.DataFrame)
+        and not cached["frame"].empty
+        and 0 <= now_ts - float(cached.get("fetched_at") or 0.0) < cache_ttl
+    ):
+        out = cached["frame"].copy()
+        out.attrs["bar_timezone"] = bar_timezone
+        out.attrs["kis_source"] = True
+        out.attrs["ticker"] = ticker
+        return out
+
+    headers = build_headers("HHDFS76950200")
+    if not headers:
+        return pd.DataFrame()
+    url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    params = {
+        "AUTH": "",
+        "EXCD": exchange,
+        "SYMB": ticker,
+        "NMIN": "1",
+        "PINC": "1",
+        "NEXT": "",
+        "NREC": "120",
+        "FILL": "",
+        "KEYB": "",
+    }
+
+    try:
+        response = kis_request("GET", url, headers=headers, params=params, timeout=5)
+        payload = response.json() if response is not None else {}
+        if str(payload.get("rt_cd") or "") != "0":
+            log_event_keepalive(
+                f"USA_KIS_MINUTE_FETCH_{ticker}",
+                f"⚠️ [USA KIS MINUTE] {ticker} 조회 실패 "
+                f"| {payload.get('msg_cd') or '-'} {payload.get('msg1') or ''}",
+                interval_sec=60,
+            )
+            return (
+                cached["frame"].copy()
+                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
+                else pd.DataFrame()
+            )
+
+        raw_rows = payload.get("output2") or payload.get("output") or []
+        if isinstance(raw_rows, dict):
+            raw_rows = [raw_rows]
+        if not isinstance(raw_rows, list) or not raw_rows:
+            return (
+                cached["frame"].copy()
+                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
+                else pd.DataFrame()
+            )
+
+        rows = []
+        for raw in raw_rows:
+            if not isinstance(raw, dict):
+                continue
+            row = {str(k).lower(): v for k, v in raw.items()}
+
+            def _pick(keys, default=""):
+                for key in keys:
+                    value = row.get(key.lower())
+                    if value not in (None, ""):
+                        return value
+                return default
+
+            def _num(keys, default=0.0):
+                value = _pick(keys, None)
+                try:
+                    return float(str(value).replace(",", "").strip()) if value not in (None, "") else float(default)
+                except (TypeError, ValueError, OverflowError):
+                    return float(default)
+
+            date_key = "".join(ch for ch in str(_pick(
+                ("xymd", "stck_bsop_date", "date", "trade_date")
+            )) if ch.isdigit())[:8]
+            time_key = "".join(ch for ch in str(_pick(
+                ("xhms", "stck_cntg_hour", "time", "trade_time")
+            )) if ch.isdigit())[:6]
+            if len(date_key) != 8 or len(time_key) < 4:
+                continue
+            minute_key = date_key + time_key[:4]
+            close = _num(("last", "stck_prpr", "close", "clos"), 0.0)
+            if close <= 0:
+                continue
+            open_price = _num(("open", "stck_oprc", "oprc"), close)
+            high_price = _num(("high", "stck_hgpr", "hgpr"), max(open_price, close))
+            low_price = _num(("low", "stck_lwpr", "lwpr"), min(open_price, close))
+            volume = _num(("evol", "cntg_vol", "volume", "tvol"), 0.0)
+            rows.append({
+                "minute_key": minute_key,
+                "stck_bsop_date": date_key,
+                "stck_cntg_hour": time_key[:4] + "00",
+                "stck_oprc": open_price,
+                "stck_hgpr": max(high_price, open_price, close),
+                "stck_lwpr": min(low_price, open_price, close),
+                "stck_prpr": close,
+                "open": open_price,
+                "high": max(high_price, open_price, close),
+                "low": min(low_price, open_price, close),
+                "close": close,
+                "volume": max(0.0, volume),
+                "session": session,
+            })
+
+        if not rows:
+            return pd.DataFrame()
+
+        fresh = pd.DataFrame(rows).drop_duplicates(subset=["minute_key"], keep="last")
+        fresh = fresh.sort_values("minute_key").reset_index(drop=True)
+
+        # Keep KIS timestamps in New York exchange time for every USA session; do not reinterpret DAY as KST.
+        previous = cached.get("frame") if isinstance(cached, dict) else None
+        if isinstance(previous, pd.DataFrame) and not previous.empty:
+            merged = pd.concat([previous, fresh], ignore_index=True)
+            merged = merged.drop_duplicates(subset=["minute_key"], keep="last")
+            fresh = merged.sort_values("minute_key").tail(1000).reset_index(drop=True)
+
+        for column in ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_prpr", "open", "high", "low", "close", "volume"):
+            fresh[column] = pd.to_numeric(fresh[column], errors="coerce")
+
+        # Attach the USA market-cycle date to each exchange-timestamped KIS minute.
+        # Completed rows are archived once so the next DAY session can seed EMA20.
+        archive_session = {
+            "PREMARKET": "PRE",
+            "REGULAR": "REG",
+        }.get(session, session)
+        fresh["session_date"] = ""
+        now_kst_floor = _as_kst_datetime().replace(second=0, microsecond=0)
+        for row_index, row in fresh.iterrows():
+            try:
+                minute_key = str(row.get("minute_key") or "").strip()
+                if not re.fullmatch(r"\d{12}", minute_key):
+                    continue
+                bar_kst = minute_key_to_kst(minute_key, bar_timezone)
+                if bar_kst is None:
+                    continue
+                bar_kst = _as_kst_datetime(bar_kst)
+                bar_session_date = str(
+                    _usa_trade_date_for_session(bar_kst, archive_session) or ""
+                ).replace("-", "")
+                fresh.at[row_index, "session_date"] = bar_session_date
+
+                # Exclude the current forming minute; only finalized KIS bars
+                # are eligible for persistent EMA context.
+                if (
+                    archive_session not in ("DAY", "PRE", "REG", "AFTER")
+                    or bar_kst >= now_kst_floor
+                ):
+                    continue
+
+                bar_ny = datetime.strptime(
+                    minute_key, "%Y%m%d%H%M"
+                ).replace(tzinfo=ZoneInfo(bar_timezone))
+                _archive_usa_session_bar(
+                    ticker,
+                    {
+                        "minute_key": minute_key,
+                        "session": archive_session,
+                        "session_date": bar_session_date,
+                        "ts_kst": bar_kst.isoformat(timespec="seconds"),
+                        "ts_ny": bar_ny.isoformat(timespec="seconds"),
+                        "stck_oprc": row.get("stck_oprc"),
+                        "stck_hgpr": row.get("stck_hgpr"),
+                        "stck_lwpr": row.get("stck_lwpr"),
+                        "stck_prpr": row.get("stck_prpr"),
+                        "volume": row.get("volume"),
+                    },
+                )
+            except Exception as archive_exc:
+                log_event_keepalive(
+                    f"USA_KIS_MINUTE_ARCHIVE_{ticker}",
+                    f"⚠️ [USA KIS ARCHIVE] {ticker} 분봉 저장 실패: "
+                    f"{type(archive_exc).__name__}: {archive_exc}",
+                    interval_sec=300,
+                )
+
+        fresh.attrs["bar_timezone"] = bar_timezone
+        fresh.attrs["kis_source"] = True
+        fresh.attrs["ticker"] = ticker
+        cache[cache_key] = {"fetched_at": now_ts, "frame": fresh.copy()}
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_SOURCE_{ticker}",
+            f"📊 [USA KIS MINUTE SOURCE] {ticker} {exchange} 완료 1분봉 "
+            f"| rows={len(fresh)} | source_timezone={bar_timezone} | session={session}",
+            interval_sec=300,
+        )
+        return fresh.copy()
+    except Exception as exc:
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_EXCEPTION_{ticker}",
+            f"⚠️ [USA KIS MINUTE] {ticker} 오류: {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame):
+            return cached["frame"].copy()
+        return pd.DataFrame()
+
+
+def fetch_market_dataframe(ticker, mode="KOR"):
+    """분봉 데이터프레임 반환
+    KOR : KIS API 기반
+    USA : 현재가 기반 1분봉 버퍼
+
+    USA 버퍼는 GainzAlgo의 EMA 문맥을 위해 완료봉 이력을 보존한다.
+    세션별 VWAP/거래량/돌파 조건은 각 봉의 session/session_date로 분리한다.
+    """
+    global USA_PRICE_BUFFER
+
+    mode = str(mode or "KOR").upper().strip()
+    if mode == "USA":
+        return fetch_usa_kis_minute_dataframe(ticker)
+
+    # =========================================================
+    # KOR
+    # =========================================================
+    if mode == "KOR":
+        headers = build_headers("FHKST03010230")
+
+        if not headers:
+            return pd.DataFrame()
+
+        # 한국 시간 명시
+        now = datetime.now(ZoneInfo("Asia/Seoul"))
+
+        params = {
+            "FID_COND_MRKT_DIV_CODE": "J",
+            "FID_INPUT_ISCD": ticker,
+            "FID_INPUT_DATE_1": now.strftime("%Y%m%d"),
+            "FID_INPUT_HOUR_1": now.strftime("%H%M%S"),
+            "FID_PW_DATA_INCU_YN": "Y",
+            "FID_FAKE_TICK_INCU_YN": "N",
+        }
+
+        try:
+            url = (
+                f"{CONFIG['URL_BASE']}"
+                "/uapi/domestic-stock/v1/quotations/"
+                "inquire-time-dailychartprice"
+            )
+
+            res = kis_request(
+                "GET",
+                url,
+                headers=headers,
+                params=params,
+                timeout=5,
+            ).json()
+
+            if res.get("rt_cd") == "0" and res.get("output2"):
+                df = pd.DataFrame(res["output2"])
+
+                for col in [
+                    "stck_prpr",
+                    "stck_oprc",
+                    "stck_hgpr",
+                    "stck_lwpr",
+                    "cntg_vol",
+                ]:
+                    if col in df.columns:
+                        df[col] = pd.to_numeric(
+                            df[col],
+                            errors="coerce",
+                        )
+
+                return df.iloc[::-1].reset_index(drop=True)
+
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [KOR] 분봉 데이터 수집 에러 "
+                f"({ticker}): {e}"
+            )
+
+        return pd.DataFrame()
+
+    # =========================================================
+    # USA
+    # =========================================================
+    elif mode == "USA":
+        ticker = str(ticker).strip().upper()
+
+        if not ticker or ticker.isdigit():
+            return pd.DataFrame()
+
+        price = fetch_current_price(
+            ticker,
+            mode="USA",
+        )
+
+        if price <= 0:
+            return pd.DataFrame()
+
+        if ticker not in USA_PRICE_BUFFER:
+            USA_PRICE_BUFFER[ticker] = []
+        # -----------------------------------------------------
+        # Use KST as the live clock; convert only to encode the KIS source bar key.
+        # KIS overseas minute_key is New York exchange wall time, not a KST value.
+        now_kst = _as_kst_datetime()
+        now = now_kst.astimezone(ZoneInfo("America/New_York"))
+        current_min_key = now.strftime("%Y%m%d%H%M")
+
+        # -----------------------------------------------------
+        # 세션 구분
+        #
+        # PRE   : 04:00 ~ 09:30 NY
+        # REG   : 09:30 ~ 16:00 NY
+        # AFTER : NY 16:00~18:00(DST) / 16:00~17:00(standard), KST 07:00 종료
+        # GAP   : KST 07:00~10:00 주문 중단
+        # DAY   : KST 10:00~17:00(DST) / 18:00(standard)
+        #
+        # ★ 11.05.09:
+        # KST DAY 구간은 직전 미국 거래일의 마지막 구간으로 취급한다.
+        # DAY 종료 직후 NY 04:00 PREMARKET이 시작되면 새 거래일 키로 전환한다.
+        # 따라서 DAY 중 NY 자정이 지나도 버퍼/추세가 초기화되지 않는다.
+        # -----------------------------------------------------
+        # 10.10.06: 모든 USA 데이터 경로에서 get_usa_session()을 단일 기준으로 쓴다.
+        # 기존 else -> DAY 분류는 NY 20:00~04:00 및 주말에도 DAY를 만들어,
+        # 휴장 시간에 잘못된 DAY/PREMARKET baseline 대기 상태를 만들 수 있었다.
+        public_session = get_usa_session(now_kst)
+        current_session = {
+            "DAY": "DAY",
+            "PREMARKET": "PRE",
+            "REGULAR": "REG",
+            "AFTER": "AFTER",
+            "CLOSED": "CLOSED",
+        }.get(public_session, "CLOSED")
+
+        if current_session == "CLOSED":
+            return pd.DataFrame()
+
+        # PREMARKET 시작 전 DAY는 직전 미국 거래일 데이터에 이어 붙인다.
+        # 새 PREMARKET부터 현재 NY 거래일 키를 사용해 새 버퍼를 시작한다.
+        # 11.06.05: Bar dates follow the same USA trade cycle used by
+        # session notices, engine state, direction history and backtest records.
+        current_date = _usa_trade_date_for_session(
+            now, public_session
+        ).replace("-", "")
+
+        # 10.09.19: DAY/PREMARKET 세션이 바뀌어도 가격버퍼·구조상태·추세방향을 리셋하지 않는다.
+        # 기존 흐름을 그대로 이어가며, 직전 확정 방향을 세션 시작에 1회 재알림 기준으로 사용한다.
+        current_analysis_key = f"{current_date}:{current_session}"
+        previous_analysis_key = str(
+            LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
+        ).strip()
+        if previous_analysis_key != current_analysis_key:
+            is_session_notice_boundary = current_session in ("DAY", "PRE")
+            if is_session_notice_boundary:
+                previous_session_direction = str(
+                    LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL") or ""
+                ).upper().strip()
+                if previous_session_direction not in ("BULLISH", "BEARISH"):
+                    previous_session_direction = "NEUTRAL"
+                    for _direction_key in (
+                        "FINAL_SIGNAL_DIRECTION",
+                        "LAST_CONFIRMED_SIGNAL",
+                        "TREND_DIRECTION",
+                    ):
+                        _previous_candidate = str(
+                            LIVE_CONFIG.get(_direction_key) or ""
+                        ).upper().strip()
+                        if _previous_candidate in ("BULLISH", "BEARISH"):
+                            previous_session_direction = _previous_candidate
+                            break
+
+                new_session_label = (
+                    "DAY 주간거래 (KST 10:00)"
+                    if current_session == "DAY"
+                    else (
+                        f"PREMARKET (미장 프리마켓 시작 | "
+                        f"{_usa_session_time_range_label('PREMARKET')})"
+                    )
+                )
+
+                if previous_session_direction in ("BULLISH", "BEARISH"):
+                    # 기존 방향을 건드리지 않고 세션 시작에 한 번 재알림한다.
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = previous_session_direction
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = current_analysis_key
+                    # 직전 방향이 있으므로 첫 확정방향용 알림은 비활성화한다.
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                else:
+                    # 기존 확정 방향이 없는 경우에만, 이후 처음 확정된 방향을 1회 알린다.
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = current_analysis_key
+
+                log_to_file(
+                    f"🔁 [USA SESSION CONTINUITY] {previous_analysis_key or '시작 상태 미기록'} → "
+                    f"{new_session_label} | no buffer/state reset | "
+                    f"baseline={previous_session_direction}"
+                )
+
+            LIVE_CONFIG["_USA_ANALYSIS_SESSION_KEY"] = current_analysis_key
+
+        buf = USA_PRICE_BUFFER[ticker]
+
+        # Preserve completed prior-session bars to warm the Decision Engine's EMA20/EMA50 trend model.
+        # Session/date keys remain explicit; previous sessions are context only, never current-session price votes.
+        if mode == "USA":
+            _current_session_alias = {
+                "PREMARKET": "PRE",
+                "REGULAR": "REG",
+            }.get(current_session, current_session)
+            _prior_gainz_context_rows = sum(
+                1 for _row in buf
+                if isinstance(_row, dict)
+                and str(_row.get("session_date") or "").strip() != current_date
+                and {
+                    "PREMARKET": "PRE",
+                    "REGULAR": "REG",
+                }.get(
+                    str(_row.get("session") or "").upper().strip(),
+                    str(_row.get("session") or "").upper().strip(),
+                ) == _current_session_alias
+            )
+            # Need enough prior bars from this same session type for the longest
+            # configured warm-up: 23 complete 5-minute bars = 115 one-minute bars.
+            # Bars from PRE/REG/DAY/AFTER are never interchangeable.
+            _has_prior_gainz_context = _prior_gainz_context_rows >= 125
+            _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
+            _recovery_key = f"{ticker}:{current_date}"
+            _last_recovery_ts = float(_recovery_state.get(_recovery_key, 0.0) or 0.0)
+            if not _has_prior_gainz_context and time.time() - _last_recovery_ts >= 60.0:
+                _recovery_state[_recovery_key] = time.time()
+                _archived_context = _load_usa_recent_context_bars_from_archive(
+                    ticker,
+                    before_minute_key=current_min_key,
+                    max_rows=1000,
+                )
+                if _archived_context:
+                    _merged_by_minute = {
+                        str(_row.get("minute_key") or ""): _row
+                        for _row in _archived_context
+                        if isinstance(_row, dict) and _row.get("minute_key")
+                    }
+                    _merged_by_minute.update({
+                        str(_row.get("minute_key") or ""): _row
+                        for _row in buf
+                        if isinstance(_row, dict) and _row.get("minute_key")
+                    })
+                    buf = [
+                        _merged_by_minute[_key]
+                        for _key in sorted(_merged_by_minute)
+                    ][-1000:]
+                    USA_PRICE_BUFFER[ticker] = buf
+                    log_event_keepalive(
+                        "USA_GAINZ_CONTEXT_RECOVERED",
+                        f"🧩 [USA TREND CONTEXT] {ticker} 이전 세션 완료봉 복구 "
+                        f"| restored={len(_archived_context)} | buffer={len(buf)} "
+                        f"| EMA 과거 문맥만 사용 / 현재 세션 VWAP·돌파는 새 데이터",
+                        interval_sec=300,
+                    )
+                    save_usa_buffer()
+
+        # -----------------------------------------------------
+        # 9.24.07: KIS 누적거래량(tvol) → 현재 1분 거래량 복원
+        # -----------------------------------------------------
+        live_quote = USA_LIVE_QUOTE.get(ticker, {})
+        cumulative_volume = live_quote.get("tvol")
+        volume_state = USA_VOLUME_STATE.get(ticker, {})
+        if (
+            volume_state.get("session_date") != current_date
+            or volume_state.get("session") != current_session
+        ):
+            volume_state = {
+                "session_date": current_date,
+                "session": current_session,
+                "last_cum_volume": None,
+                "minute_start_cum_volume": None,
+                "last_minute_key": None,
+            }
+        minute_volume = 0.0
+        if cumulative_volume is not None:
+            try:
+                cumulative_volume = float(cumulative_volume)
+                prev_cum = volume_state.get("last_cum_volume")
+                prev_minute = volume_state.get("last_minute_key")
+
+                if prev_minute != current_min_key or volume_state.get("minute_start_cum_volume") is None:
+                    # 새 1분 시작: 이 시점의 누적거래량을 기준점으로 잡는다.
+                    volume_state["minute_start_cum_volume"] = cumulative_volume
+                    minute_volume = 0.0
+                else:
+                    start_cum = float(volume_state.get("minute_start_cum_volume") or cumulative_volume)
+                    minute_volume = max(0.0, cumulative_volume - start_cum)
+
+                volume_state["last_cum_volume"] = cumulative_volume
+                volume_state["last_minute_key"] = current_min_key
+            except Exception:
+                minute_volume = 0.0
+        USA_VOLUME_STATE[ticker] = volume_state
+
+        # -----------------------------------------------------
+        # ★ 핵심 수정
+        #
+        # 이전 버퍼의 session_date / session과
+        # 현재 세션이 다르면 기존 버퍼 제거.
+        #
+        # 이렇게 하면:
+        #
+        # 전일 AFTER
+        #       ↓
+        # 다음날 PRE
+        #
+        # 데이터가 하나의 연속 분봉으로 계산되지 않는다.
+        # -----------------------------------------------------
+        if buf:
+            last = buf[-1]
+
+            last_date = str(
+                last.get("session_date", "")
+            ).strip()
+
+            last_session = str(
+                last.get("session", "")
+            ).strip().upper()
+
+            # One-time compatibility migration:
+            # older builds stamped KST DAY rows with the current KST date.
+            # Re-key those rows to the immediately preceding USA trading date
+            # instead of throwing away the existing live-day buffer on upgrade.
+            if (
+                current_session == "DAY"
+                and last_session == "DAY"
+                and last_date == now_kst.strftime("%Y%m%d")
+                and last_date != current_date
+            ):
+                _migrated_day_rows = 0
+                for _day_row in buf:
+                    if not isinstance(_day_row, dict):
+                        continue
+                    if (
+                        str(_day_row.get("session") or "").upper().strip() == "DAY"
+                        and str(_day_row.get("session_date") or "").strip() == last_date
+                    ):
+                        _day_row["session_date"] = current_date
+                        if str(_day_row.get("stck_bsop_date") or "").strip() == last_date:
+                            _day_row["stck_bsop_date"] = current_date
+                        _migrated_day_rows += 1
+                if _migrated_day_rows:
+                    last_date = current_date
+                    log_to_file(
+                        f"🔄 [USA BUFFER MIGRATION] {ticker} 구버전 DAY 봉 {_migrated_day_rows}개 "
+                        f"| {now_kst.strftime('%Y%m%d')} → 직전 거래일 {current_date} "
+                        f"| 기존 버퍼 유지"
+                    )
+                    save_usa_buffer()
+
+            # 새 미국 거래일 경계에서는 신호 기준일을 바꾸되, USA DAY SOX 15분 EMA와
+            # BOS 구조 계산에 필요한 완료봉 문맥을 보존한다. 세션별 지표는 별도 session key를 사용한다.
+            if last_date != current_date:
+                _archive_usa_session_bar(ticker, last)
+                _preserve_gainz_context = bool(
+                    mode == "USA"
+                    and last_session in ("DAY", "PRE", "REG", "AFTER")
+                    and current_session in ("DAY", "PRE", "REG", "AFTER")
+                )
+                if _preserve_gainz_context:
+                    log_to_file(
+                        f"🧩 [USA TREND CONTEXT] 거래일 전환 "
+                        f"| {ticker} 이전={last_date}/{last_session} "
+                        f"현재={current_date}/{current_session} "
+                        "| 완료 과거봉 유지 / 세션 지표는 새 세션 기준"
+                    )
+                else:
+                    log_to_file(
+                        f"🔄 [USA BUFFER] 새 거래일 시작 → "
+                        f"{ticker} 기존 버퍼 초기화 | "
+                        f"이전={last_date}/{last_session} "
+                        f"현재={current_date}/{current_session}"
+                    )
+                    buf = []
+                    USA_PRICE_BUFFER[ticker] = buf
+
+        # -----------------------------------------------------
+        # 현재 분봉 업데이트 / 신규 분봉 생성
+        # -----------------------------------------------------
+        if buf:
+            last = buf[-1]
+
+            last_min_key = str(
+                last.get("minute_key", "")
+            )
+
+            # 같은 1분봉이면 OHLC 갱신
+            if last_min_key == current_min_key:
+
+                last.setdefault("ts_ny", now.isoformat(timespec="seconds"))
+                last.setdefault("ts_kst", now_kst.isoformat(timespec="seconds"))
+                last["stck_prpr"] = price
+
+                try:
+                    prev_h = float(
+                        last.get(
+                            "stck_hgpr",
+                            price,
+                        )
+                        or price
+                    )
+                except Exception:
+                    prev_h = price
+
+                try:
+                    prev_l = float(
+                        last.get(
+                            "stck_lwpr",
+                            price,
+                        )
+                        or price
+                    )
+                except Exception:
+                    prev_l = price
+
+                last["stck_hgpr"] = max(
+                    prev_h,
+                    price,
+                )
+
+                last["stck_lwpr"] = min(
+                    prev_l,
+                    price,
+                )
+
+                # 같은 1분봉에서는 누적 거래량 차이로 현재 분의 누적량을 갱신한다.
+                if "volume" not in last:
+                    last["volume"] = minute_volume
+                else:
+                    last["volume"] = max(
+                        float(last.get("volume", 0) or 0),
+                        minute_volume,
+                    )
+
+                if not last.get("stck_oprc"):
+                    last["stck_oprc"] = price
+
+            # 새로운 1분봉
+            else:
+                # Archive the just-completed minute before opening the next one.
+                _archive_usa_session_bar(ticker, last)
+                buf.append(
+                    {
+                        "minute_key": current_min_key,
+                        "ts_ny": now.isoformat(timespec="seconds"),
+                        "ts_kst": now_kst.isoformat(timespec="seconds"),
+                        "session_date": current_date,
+                        "session": current_session,
+                        "stck_bsop_date": current_date,
+                        "stck_cntg_hour": now.strftime(
+                            "%H%M00"
+                        ),
+                        "stck_oprc": price,
+                        "stck_hgpr": price,
+                        "stck_lwpr": price,
+                        "stck_prpr": price,
+                        "volume": minute_volume,
+                    }
+                )
+
+                save_usa_buffer()
+
+        # -----------------------------------------------------
+        # 최초 데이터
+        # -----------------------------------------------------
+        else:
+            buf.append(
+                {
+                    "minute_key": current_min_key,
+                    "ts_ny": now.isoformat(timespec="seconds"),
+                    "ts_kst": now_kst.isoformat(timespec="seconds"),
+                    "session_date": current_date,
+                    "session": current_session,
+                    "stck_bsop_date": current_date,
+                    "stck_cntg_hour": now.strftime(
+                        "%H%M00"
+                    ),
+                    "stck_oprc": price,
+                    "stck_hgpr": price,
+                    "stck_lwpr": price,
+                    "stck_prpr": price,
+                    "volume": minute_volume,
+                }
+            )
+
+            save_usa_buffer()
+
+        # -----------------------------------------------------
+        # 최대 버퍼 길이
+        # -----------------------------------------------------
+        configured_max_len = int(
+            LIVE_CONFIG.get(
+                "MAX_BUFFER_LEN",
+                180,
+            )
+            or 180
+        )
+        # USA trend scoring uses up to 240 completed one-minute observations for EMA context.
+        if mode == "USA":
+            max_len = max(300, configured_max_len)
+        elif mode == "USA":
+            max_len = max(180, configured_max_len)
+        else:
+            max_len = configured_max_len
+
+        if len(buf) > max_len:
+            buf = buf[-max_len:]
+            USA_PRICE_BUFFER[ticker] = buf
+
+        # -----------------------------------------------------
+        # DataFrame 생성
+        # -----------------------------------------------------
+        df = pd.DataFrame(buf)
+
+        # -----------------------------------------------------
+        # 숫자형 변환
+        # -----------------------------------------------------
+        for col in [
+            "stck_prpr",
+            "stck_oprc",
+            "stck_hgpr",
+            "stck_lwpr",
+            "volume",
+        ]:
+            if col in df.columns:
+                df[col] = pd.to_numeric(
+                    df[col],
+                    errors="coerce",
+                )
+
+            elif (
+                col != "stck_prpr"
+                and "stck_prpr" in df.columns
+            ):
+                df[col] = df["stck_prpr"]
+
+        # -----------------------------------------------------
+        # 결측 OHLC 보정
+        # -----------------------------------------------------
+        if "stck_prpr" in df.columns:
+
+            if "stck_oprc" in df.columns:
+                df["stck_oprc"] = (
+                    df["stck_oprc"]
+                    .fillna(df["stck_prpr"])
+                )
+
+            if "stck_hgpr" in df.columns:
+                df["stck_hgpr"] = (
+                    df["stck_hgpr"]
+                    .fillna(df["stck_prpr"])
+                )
+
+            if "stck_lwpr" in df.columns:
+                df["stck_lwpr"] = (
+                    df["stck_lwpr"]
+                    .fillna(df["stck_prpr"])
+                )
+
+        # -----------------------------------------------------
+        # 데이터가 1개뿐이면 더미 1개 추가
+        # -----------------------------------------------------
+        if len(df) == 1:
+            dummy_row = df.iloc[0].copy()
+
+            dummy_row["minute_key"] = (
+                "000000000000"
+            )
+
+            dummy_row["session_date"] = (
+                "00000000"
+            )
+
+            dummy_row["session"] = "DUMMY"
+
+            dummy_row["stck_bsop_date"] = (
+                "00000000"
+            )
+
+            dummy_row["stck_cntg_hour"] = (
+                "000000"
+            )
+
+            df = pd.concat(
+                [
+                    pd.DataFrame([dummy_row]),
+                    df,
+                ],
+                ignore_index=True,
+            )
+
+        return df
+
+    # =========================================================
+    # 지원하지 않는 mode
+    # =========================================================
+    log_to_file(
+        f"⚠️ [DATAFRAME] 지원하지 않는 mode: {mode}"
+    )
+
+    return pd.DataFrame()
+
+# ==============================================================================
+
+
+def install_market_data_runtime(namespace):
+    """Install KIS market-data functions into the shared server namespace."""
+    names = (
+        "_kis_market_regime_pick",
+        "_kis_market_regime_float",
+        "_kis_market_regime_parse_bars",
+        "_kis_market_regime_api_get",
+        "_usa_market_regime_history_default",
+        "_usa_market_regime_history_load",
+        "_usa_market_regime_history_save",
+        "_usa_market_regime_history_merge",
+        "_fetch_kis_usa_instrument_snapshot",
+        "_fetch_kis_usa_macro_etf_snapshots",
+        "_fetch_kis_usa_simple_snapshot",
+        "_fetch_kis_usa_market_regime_snapshot",
+        "fetch_usa_kis_minute_dataframe",
+        "fetch_market_dataframe",
+    )
+    return {
+        name: bind_server_function(globals()[name], namespace)
+        for name in names
+    }

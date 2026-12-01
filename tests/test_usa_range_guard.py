@@ -19,8 +19,10 @@ def _block(start_marker, end_marker):
 
 class USARangeGuardTests(unittest.TestCase):
     def test_version_matches_current_source(self):
-        self.assertIn('VERSION = "11.30.41"', SOURCE)
-        self.assertIn("# Version: 11.30.41", SOURCE.splitlines()[:10])
+        version_line = next(line for line in SOURCE.splitlines() if line.startswith('VERSION = "'))
+        version = version_line.split('"')[1]
+        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
+        self.assertIn(f"# Version: {version}", SOURCE.splitlines()[:10])
 
     def test_rg_command_reads_the_live_usa_account_and_reports_positions(self):
         command = _block(
@@ -81,9 +83,10 @@ class USARangeGuardTests(unittest.TestCase):
             '    elif cmd in ["/exit", "/ex"]:',
         )
         off = command[command.index('if len(parts) == 2 and parts[1].lower() == "off":'):]
-        self.assertIn('state["active"] = False', off)
+        self.assertIn('_rg_state["active"] = False', off)
         self.assertIn('_rg_state["tickers"] = list((_rg_state.get("pending_orders") or {}).keys())', off)
-        self.assertIn("이미 접수된 매도 주문은 잔고/체결 확인까지", off)
+        self.assertIn("pending_orders", off)
+        self.assertIn("중복 방지 상태", off)
 
 
 if __name__ == "__main__":

@@ -461,12 +461,12 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
 
 def _usa_regular_close_clock(session_date):
     """Known U.S. equity early closes; regular close otherwise defaults to 16:00 ET."""
-    day = session_date
+    day = session_date.date() if isinstance(session_date, datetime) else session_date
     first_november = datetime(day.year, 11, 1)
     thanksgiving = first_november + timedelta(
         days=(3 - first_november.weekday()) % 7 + 21
     )
-    black_friday = thanksgiving + timedelta(days=1)
+    black_friday = (thanksgiving + timedelta(days=1)).date()
     if day == black_friday:
         return (13, 0)
     # NYSE/Nasdaq Christmas Eve early close when Dec. 24 is a business weekday.
@@ -1235,6 +1235,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
+    key_text = str(key or "").strip().upper()
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
@@ -1810,17 +1811,27 @@ def fetch_usa_market_snapshot(
 
     def _record_kis_fallback(section, key):
         item = snapshots[section].get(key)
-        if not isinstance(item, dict) or _trend_ready(item):
+        if isinstance(item, dict) and _trend_ready(item, key):
             return
-        age_sec = _number(item.get("age_sec"), 1e9)
-        trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
-        if age_sec > 900.0:
-            reason = f"KIS 자료 노후({age_sec:.0f}s, 허용 900s)"
+        if not isinstance(item, dict):
+            expected_symbol = {"US10Y": "IEF", "VIX": "VIXY"}.get(key, key)
+            source_error = str(
+                snapshots["kis_errors"].get(key)
+                or snapshots["kis_errors"].get(expected_symbol)
+                or snapshots["kis_errors"].get(f"ETF:{expected_symbol}")
+                or ""
+            ).strip()
+            reason = f"KIS 자료 없음 ({source_error[:220]})" if source_error else "KIS 자료 없음"
         else:
-            reason = str(
-                trend.get("reason")
-                or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
-            )
+            age_sec = _number(item.get("age_sec"), 1e9)
+            trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
+            if age_sec > 900.0:
+                reason = f"KIS 자료 노후({age_sec:.0f}s, 허용 900s)"
+            else:
+                reason = str(
+                    trend.get("reason")
+                    or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
+                )
         snapshots["kis_errors"][f"FALLBACK:{key}"] = reason
 
     # KIS feeds are preferred only when they provide a usable completed-bar trend.
@@ -1844,9 +1855,12 @@ def fetch_usa_market_snapshot(
             if observed_proxy != expected_proxy:
                 snapshots["macro"].pop(macro_key, None)
         if not _trend_ready(snapshots["macro"].get(macro_key), macro_key):
-            # IEF/VIXY must come from KIS; keep them missing/partial for DATA_WAIT
-            # instead of substituting another vendor's price series.
+            # Keep the financial instrument identical: IEF can only be replaced
+            # by IEF and VIXY only by VIXY, never by a raw yield or spot-VIX feed.
+            # Secondary 1m feeds are aggregated into complete 5m candles and
+            # accepted only after the same freshness + 49-bar quality gate.
             _record_kis_fallback("macro", macro_key)
+            symbols[macro_key] = expected_proxy
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
@@ -2042,9 +2056,12 @@ def fetch_kor_us_market_snapshot(
 def _component_score(snapshot):
     if not isinstance(snapshot, dict):
         return None
+    trend_details = snapshot.get("trend")
+    if isinstance(trend_details, dict) and trend_details.get("ready") is False:
+        return None
     trend = _number(snapshot.get("trend_score"))
-    if trend is None:
-        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    if trend is None and isinstance(trend_details, dict):
+        trend = _number(trend_details.get("trend_score"))
     return _clamp(trend / 100.0) if trend is not None else None
 
 
@@ -2052,9 +2069,12 @@ def _macro_score(key, snapshot):
     """Use the completed USA multi-horizon trend score of the macro instrument."""
     if not isinstance(snapshot, dict):
         return None
+    trend_details = snapshot.get("trend")
+    if isinstance(trend_details, dict) and trend_details.get("ready") is False:
+        return None
     trend = _number(snapshot.get("trend_score"))
-    if trend is None:
-        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    if trend is None and isinstance(trend_details, dict):
+        trend = _number(trend_details.get("trend_score"))
     if trend is None:
         return None
     normalized = _clamp(trend / 100.0)
@@ -2553,10 +2573,16 @@ def score_usa_market_regime(snapshot, params=None):
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
     if imputed_component_tickers:
-        reason += (
-            f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
-            f"참고용 가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
-        )
+        if component_mean_score is not None:
+            reason += (
+                f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
+                f"참고용 가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
+            )
+        else:
+            reason += (
+                f" | 구성종목 누락 {len(imputed_component_tickers)}개 — "
+                "유효 종목 데이터가 없어 참고 평균 산출 불가"
+            )
     if imputed_macro_keys:
         reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 참고용 평균 대체"
 
@@ -3188,6 +3214,7 @@ def _simple_directional_score(key, snapshot, *, now_ts, max_age_sec):
 
 def _simple_factor_row(snapshot, score):
     snapshot = snapshot if isinstance(snapshot, dict) else {}
+    trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
     return {
         "score": round(score * 100.0, 2) if score is not None else None,
         "last_value": _number(snapshot.get("last"), None),
@@ -3197,6 +3224,10 @@ def _simple_factor_row(snapshot, score):
         "symbol": str(snapshot.get("symbol") or snapshot.get("source_symbol") or ""),
         "proxy_symbol": str(snapshot.get("proxy_symbol") or ""),
         "source_frequency": str(snapshot.get("source_frequency") or ""),
+        "trend_ready": bool(trend.get("ready")),
+        "trend_bars": int(_number(trend.get("five_minute_bars"), 0.0) or 0),
+        "trend_required_bars": int(_number(trend.get("required_bars"), 49.0) or 49),
+        "trend_reason": str(trend.get("reason") or ""),
     }
 
 
@@ -3465,6 +3496,21 @@ def fetch_simple_us_market_snapshot(
                 result[key] = future.result()
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:240]}"
+
+    # Preserve the reason a KIS value was rejected when a secondary provider
+    # eventually supplied a snapshot; otherwise the published source hides it.
+    for factor_key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        snapshot = result.get(factor_key)
+        fallback_reason = (
+            str(snapshot.get("fallback_reason") or "").strip()
+            if isinstance(snapshot, dict) else ""
+        )
+        if fallback_reason:
+            detail = f"KIS→2차 공급자 전환: {fallback_reason[:260]}"
+            existing = str(result["errors"].get(factor_key) or "").strip()
+            result["errors"][factor_key] = (
+                f"{existing} | {detail}" if existing else detail
+            )[:520]
 
     # Keep the proxy fallback explicit in the published symbol/source fields.
     vix_score_ready = _simple_factor_score(

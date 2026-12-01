@@ -1,60 +1,58 @@
-"""Regression checks for the retired auxiliary USA market-context stack."""
-
+"""Regression checks for current Decision Engine market inputs."""
 import unittest
 from pathlib import Path
 
 
-SERVER_PATH = Path(__file__).resolve().parents[1] / "server.py"
+ROOT = Path(__file__).resolve().parents[1]
 
 
-class TestUsaMarketContextRetired(unittest.TestCase):
+class TestDecisionEngineMarketContext(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER_PATH.read_text(encoding="utf-8")
+        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        cls.strategy = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
-    def test_external_futures_and_macro_filters_are_removed(self):
+    def test_decision_engine_is_the_single_direction_authority(self):
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+        self.assertIn("def score_usa_market_regime(", self.strategy)
+        self.assertNotIn("def _calculate_session_ema_direction(", self.server)
+        self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
+
+    def test_usa_macro_keeps_nq_oil_semiconductor_and_same_symbol_proxies(self):
+        for marker in ('"NQ": "NQ=F"', '"WTI": "CL=F"', '"SOXX"', "IEF", "VIXY"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.strategy)
+        self.assertIn("proxy_symbol", self.strategy)
+        self.assertIn("required_bars", self.strategy)
+        self.assertIn("49", self.strategy)
+
+    def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
+        self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.server)
+        self.assertIn("inquire-time-fuopchartprice", self.server)
+        self.assertIn('"K200F": 40.0', self.strategy)
+        self.assertIn('"005930"', self.server)
+        self.assertIn('"000660"', self.server)
+        self.assertIn("KOR_US_MARKET_WEIGHTS", self.strategy)
+
+    def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
         for marker in (
-            "NQ=F",
-            "ZN=F",
-            "CL=F",
-            "fetch_k200_futures_quote(",
             "def _evaluate_usa_nq_soxl_entry_risk(",
             "def _evaluate_usa_macro_stall_filter(",
             "usa_macro_mood_monitor_thread",
+            "def run_local_ai_brain(",
+            "google.generativeai",
+            "generativelanguage",
         ):
             with self.subTest(marker=marker):
-                self.assertNotIn(marker, self.source)
+                self.assertNotIn(marker, self.server)
 
-    def test_auxiliary_macro_reporting_and_ai_formatters_are_removed(self):
-        for marker in (
-            "def _format_usa_macro_mood_message(",
-            "def _format_usa_macro_metric(",
-            "def _format_local_ai_message(",
-            "USA MARKET CONTEXT — 참고 정보",
-            "PHLX SOX: 참고 정보",
-        ):
-            with self.subTest(marker=marker):
-                self.assertNotIn(marker, self.source)
-
-    def test_bos_choch_owns_final_direction_and_session_ema_is_fallback(self):
-        self.assertIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.source)
-        self.assertIn('"BOS_CHOCH_5M_ALGORITHM_ENABLED": True', self.source)
-        self.assertIn("allow_structural_direction=_bos_choch_algorithm_enabled", self.source)
-        self.assertIn('quant_result.get("BOS_CHOCH_5M_AUTHORITY_ACTIVE", False)', self.source)
-        self.assertIn("def _calculate_session_ema_direction(", self.source)
-        self.assertIn('("KOR", "REGULAR"): (20, 5)', self.source)
-        self.assertIn('("USA", "REGULAR"): (20, 5)', self.source)
-        self.assertIn('("USA", "AFTER"): (20, 5)', self.source)
-        self.assertIn('("USA", "DAY"): (20, 5)', self.source)
-        self.assertIn('("USA", "PREMARKET"): (20, 5)', self.source)
-        self.assertIn('VERSION = "11.27.14"', self.source)
-        self.assertIn('SESSION_EMA_ENGINE_ENABLED', self.source)
-        self.assertIn("def fetch_current_price(", self.source)
-
-    def test_source_version_is_current(self):
-        version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
+    def test_version_matches_the_source_declaration(self):
+        version_line = next(line for line in self.server.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
+        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
+        self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
+
 
 if __name__ == "__main__":
     unittest.main()

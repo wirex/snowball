@@ -6,17 +6,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestTelegramDirectionLight(unittest.TestCase):
+
+
     def test_global_telegram_direction_light_can_be_disabled_per_message(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn(
-            "def send_telegram_message(msg, manual_command=False, apply_direction_light=True):",
-            source,
-        )
-        self.assertIn("if apply_direction_light:", source)
-        self.assertIn(
-            "send_telegram_message(message, apply_direction_light=False)",
-            source,
-        )
+        server = (ROOT / "server.py").read_text(encoding="utf-8")
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("def send_telegram_message(", server)
+        self.assertIn("execution_fill=False", server)
+        self.assertIn("if apply_direction_light:", server)
+        self.assertIn("send_telegram_message(message, apply_direction_light=False)", runtime)
 
     def test_all_outgoing_titles_use_market_first_normalization(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")

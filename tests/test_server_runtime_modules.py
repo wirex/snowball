@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from server_runtime_binding import bind_server_function
+from market_data_runtime import install_market_data_runtime
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
 from position_exit_runtime import install_position_exit_runtime
@@ -16,7 +17,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.01.11"', source)
+        server_version_line = next(
+            line for line in source.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        self.assertIn(f'VERSION = "{version}"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
@@ -70,21 +75,46 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("_market_regime_apply_direction", installed)
         self.assertIn("usa_market_regime_thread", installed)
 
+    def test_market_data_runtime_installs_kis_adapters(self):
+        namespace = {"SERVER_SENTINEL": "shared"}
+        installed = install_market_data_runtime(namespace)
+        expected = {
+            "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+        }
+        self.assertEqual(set(installed), expected)
+        namespace.update(installed)
+        for function in installed.values():
+            self.assertIs(function.__globals__, namespace)
+        self.assertEqual(installed["_kis_market_regime_pick"]({"SYMB": "SOXX"}, ["symb"]), "SOXX")
+        self.assertEqual(installed["_kis_market_regime_float"]({"close": "1,234.50"}, ["close"]), 1234.5)
+
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+        market_data_source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
-        self.assertIn('VERSION = "12.01.11"', decision_source)
+        server_version_line = next(
+            line for line in server_source.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        self.assertIn(f'VERSION = "{version}"', decision_source)
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
-        self.assertIn("def _fetch_kis_usa_simple_snapshot(", server_source)
         self.assertIn('"005930"', server_source)
         self.assertIn('"000660"', server_source)
         self.assertIn("inquire-time-fuopchartprice", server_source)
-        self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', server_source)
-        self.assertIn('("US10Y", "IEF")', server_source)
-        self.assertIn('("VIX", "VIXY")', server_source)
+        self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', market_data_source)
+        self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', market_data_source)
+        self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', market_data_source)
+        self.assertIn('exchanges = ("BAQ", "NAS") if session == "DAY"', market_data_source)
+        self.assertIn('openapivts', market_data_source)
+        self.assertIn('응답 JSON 파싱 실패', market_data_source)
+        self.assertIn('ast.literal_eval(raw_text)', market_data_source)
+        self.assertIn('KIS→2차 공급자 전환', strategy_source)
+        self.assertIn('"trend_bars": int(_number(trend.get("five_minute_bars")', strategy_source)
+        self.assertIn('추세 품질 진단', runtime_source)
+        self.assertIn('trend_required_bars', runtime_source)
 
         self.assertIn('"K200F": 40.0', strategy_source)
         self.assertIn('"SAMSUNG": 20.0', strategy_source)

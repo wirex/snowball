@@ -4,46 +4,39 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER = ROOT / "server.py"
 
 
-class AccumulationEngineIntegrationTests(unittest.TestCase):
+class RetiredAccumulationIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = SERVER.read_text(encoding="utf-8")
-        cls.tree = ast.parse(cls.source)
+        cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        cls.order = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
+        tree = ast.parse(cls.server)
         cls.functions = {
-            node.name: ast.get_source_segment(cls.source, node)
-            for node in cls.tree.body
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            node.name: ast.get_source_segment(cls.server, node)
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
         }
 
-    def test_engine_is_separate_and_instantiated(self):
-        self.assertIn("from accumulation_engine import AccumulationEngine", self.source)
-        self.assertIn("ACCUMULATION_ENGINE = AccumulationEngine()", self.source)
-
-    def test_existing_kis_quote_path_feeds_observer(self):
+    def test_accumulation_observer_is_not_attached_to_live_quote_path(self):
         fetch = self.functions["fetch_current_price"]
-        self.assertIn("ACCUMULATION_ENGINE.update(", fetch)
-        self.assertIn("cumulative_volume=tvol", fetch)
-        self.assertIn("session=usa_session", fetch)
-        self.assertIn("[ACCUMULATION WATCH]", fetch)
-        self.assertIn("send_telegram_message(_accumulation_message)", fetch)
+        self.assertNotIn("ACCUMULATION_ENGINE.update(", fetch)
+        self.assertNotIn("[ACCUMULATION WATCH]", fetch)
+        self.assertNotIn("send_telegram_message(_accumulation_message)", fetch)
 
-    def test_icon_explanation_is_removed_but_title_direction_lights_remain(self):
-        fetch = self.functions["fetch_current_price"]
-        self.assertIn(
-            'f"{_accumulation_current_icon} {_accumulation_icon} [ACCUMULATION WATCH]',
-            fetch,
-        )
-        self.assertNotIn("• 아이콘: 첫 번째=현재 QUANT 방향", fetch)
+    def test_live_direction_is_owned_by_decision_engine(self):
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
+        self.assertNotIn("def _calculate_session_ema_direction(", self.server)
 
-    def test_observer_does_not_control_direction_or_orders(self):
-        fetch = self.functions["fetch_current_price"]
-        self.assertNotIn("execute_buy(", fetch)
-        self.assertNotIn("execute_order(", fetch)
-        self.assertIn("관찰 전용", fetch)
-        self.assertIn("EMA20/QUANT", fetch)
+    def test_broker_execution_remains_a_separate_layer(self):
+        self.assertIn("def execute_order(", self.order)
+        self.assertIn("def execute_buy(", self.order)
+        self.assertNotIn("execute_order(", self.functions["fetch_current_price"])
+
+    def test_accumulation_module_is_not_instantiated_by_server(self):
+        self.assertNotIn("from accumulation_engine import AccumulationEngine", self.server)
+        self.assertNotIn("ACCUMULATION_ENGINE = AccumulationEngine()", self.server)
 
 
 if __name__ == "__main__":
