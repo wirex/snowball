@@ -56,8 +56,8 @@ KOR_V18_USDKRW_MULTIPLIER = 1.5
 USA_SOXX_WEIGHT = 50.0
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CONSTITUENT_WEIGHT = 30.0
-USA_BULLISH_THRESHOLD = 18.0
-USA_BEARISH_THRESHOLD = -18.0
+USA_BULLISH_THRESHOLD = 10.0
+USA_BEARISH_THRESHOLD = -10.0
 USA_MIN_COMPONENT_COVERAGE_PCT = 80.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("IEF", "VIXY")
@@ -2456,8 +2456,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         flow_weight, samsung_weight, hynix_weight, us_market_weight = 40.0, 20.0, 20.0, 20.0
         total_weight = 100.0
 
-    bullish_threshold = _number(params.get("bullish_threshold"), 18.0)
-    bearish_threshold = _number(params.get("bearish_threshold"), -18.0)
+    bullish_threshold = _number(params.get("bullish_threshold"), 10.0)
+    bearish_threshold = _number(params.get("bearish_threshold"), -10.0)
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     if bool(market.get("off_session")):
         max_data_age_sec = max(
