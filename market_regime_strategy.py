@@ -10,14 +10,6 @@ from usa_market_time import usa_session_from_kst
 
 
 
-SOXX_CONSTITUENTS = {
-    "AMD": 9.10, "AVGO": 8.51, "NVDA": 6.88, "MU": 6.81, "INTC": 6.47,
-    "TXN": 5.45, "QCOM": 5.31, "ADI": 4.82, "MPWR": 4.18, "NXPI": 4.13,
-    "KLAC": 4.05, "AMAT": 3.54, "MRVL": 3.35, "TSM": 3.29, "LRCX": 3.22,
-    "SNDK": 2.80, "TER": 2.41, "MCHP": 2.25, "ALAB": 2.05, "ON": 1.80,
-    "ASML": 1.51, "ENTG": 1.44, "CRDO": 1.36, "MTSI": 1.04, "TSEM": 0.95,
-    "ASX": 0.89, "CBRS": 0.64, "UMC": 0.52, "STM": 0.45, "ARM": 0.42,
-}
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -586,7 +578,7 @@ def build_usa_intraday_snapshot_from_bars(
 
 
 def fetch_simple_us_market_snapshot(
-    now_ts=None, max_workers=6, provider_keys=None, kis_snapshot_fetcher=None
+    now_ts=None, kis_snapshot_fetcher=None
 ):
     """Fetch the six USA Decision Engine ETFs from KIS OpenAPI only.
 
