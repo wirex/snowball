@@ -405,7 +405,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend": {"ready": True, "trend_score": 20.0,
                       "five_minute_bars": 60, "required_bars": 10},
         }
-        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "WTI"), ("DX-Y.NYB", "DXY")):
+        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("USO", "WTI"), ("DX-Y.NYB", "DXY")):
             with self.subTest(symbol=symbol), patch.object(
                 strategy, "_fetch_alpaca_intraday_snapshot",
             ) as alpaca, patch.object(
