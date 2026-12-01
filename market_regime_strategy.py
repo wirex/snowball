@@ -461,12 +461,12 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
 
 def _usa_regular_close_clock(session_date):
     """Known U.S. equity early closes; regular close otherwise defaults to 16:00 ET."""
-    day = session_date
+    day = session_date.date() if isinstance(session_date, datetime) else session_date
     first_november = datetime(day.year, 11, 1)
     thanksgiving = first_november + timedelta(
         days=(3 - first_november.weekday()) % 7 + 21
     )
-    black_friday = thanksgiving + timedelta(days=1)
+    black_friday = (thanksgiving + timedelta(days=1)).date()
     if day == black_friday:
         return (13, 0)
     # NYSE/Nasdaq Christmas Eve early close when Dec. 24 is a business weekday.
@@ -1235,6 +1235,32 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
+    key_text = str(key or "").strip().upper()
+    symbol_text = str(symbol or "").strip().upper()
+    kis_only_proxy = (
+        (key_text == "US10Y" and symbol_text == "IEF")
+        or (key_text == "VIX" and symbol_text == "VIXY")
+    )
+    if kis_only_proxy:
+        if not isinstance(prior_snapshot, dict):
+            raise RuntimeError(
+                f"{key_text} {symbol_text}: KIS ETF 직접조회 전용 — KIS 분봉 데이터가 없습니다."
+            )
+        prior = dict(prior_snapshot)
+        prior_source = str(prior.get("source") or "").strip()
+        if not prior_source.upper().startswith("KIS"):
+            raise RuntimeError(
+                f"{key_text} {symbol_text}: KIS ETF 직접조회 전용 — "
+                f"비 KIS 공급자({prior_source or 'unknown'}) 사용을 차단했습니다."
+            )
+        prior_issue = _intraday_snapshot_quality_issue(
+            prior, now_ts=now_ts, max_age_sec=max_age_sec, key=key
+        )
+        if prior_issue:
+            prior["original_source"] = prior_source
+            prior["source"] = "KIS OpenAPI (partial)"
+            prior["fallback_reason"] = f"KIS ETF 직접조회 전용: {prior_issue}"
+        return prior
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
@@ -2042,9 +2068,12 @@ def fetch_kor_us_market_snapshot(
 def _component_score(snapshot):
     if not isinstance(snapshot, dict):
         return None
+    trend_details = snapshot.get("trend")
+    if isinstance(trend_details, dict) and trend_details.get("ready") is False:
+        return None
     trend = _number(snapshot.get("trend_score"))
-    if trend is None:
-        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    if trend is None and isinstance(trend_details, dict):
+        trend = _number(trend_details.get("trend_score"))
     return _clamp(trend / 100.0) if trend is not None else None
 
 
@@ -2052,9 +2081,12 @@ def _macro_score(key, snapshot):
     """Use the completed USA multi-horizon trend score of the macro instrument."""
     if not isinstance(snapshot, dict):
         return None
+    trend_details = snapshot.get("trend")
+    if isinstance(trend_details, dict) and trend_details.get("ready") is False:
+        return None
     trend = _number(snapshot.get("trend_score"))
-    if trend is None:
-        trend = _number((snapshot.get("trend") or {}).get("trend_score"))
+    if trend is None and isinstance(trend_details, dict):
+        trend = _number(trend_details.get("trend_score"))
     if trend is None:
         return None
     normalized = _clamp(trend / 100.0)
@@ -2553,10 +2585,16 @@ def score_usa_market_regime(snapshot, params=None):
         reason = "구성종목과 거시지표의 우위가 충분히 벌어지지 않음"
 
     if imputed_component_tickers:
-        reason += (
-            f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
-            f"참고용 가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
-        )
+        if component_mean_score is not None:
+            reason += (
+                f" | 구성종목 누락 {len(imputed_component_tickers)}개는 "
+                f"참고용 가용 종목 가중평균 {component_mean_score * 100.0:+.1f}점으로 대체"
+            )
+        else:
+            reason += (
+                f" | 구성종목 누락 {len(imputed_component_tickers)}개 — "
+                "유효 종목 데이터가 없어 참고 평균 산출 불가"
+            )
     if imputed_macro_keys:
         reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 참고용 평균 대체"
 
