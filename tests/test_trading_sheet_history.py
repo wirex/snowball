@@ -52,6 +52,8 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn('"HARD_STOP_PERCENT_USA"', self.server)
         self.assertIn('"HARD_STOP_PERCENT"', self.server)
         self.assertIn('event_market_mode in ("KOR", "USA")', self.sheet_logger)
+        self.assertIn(r"\[\s*(KOR|USA)\\b[^\\]]*\]", self.sheet_logger)
+
     def test_source_version_matches_release_header(self):
         version_line = next(
             line for line in self.server.splitlines()
