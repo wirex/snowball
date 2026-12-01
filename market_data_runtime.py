@@ -2,6 +2,87 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
+import threading
+import time
+
+
+
+def _market_data_runtime_default():
+    """Create the shared, market-scoped in-memory snapshot cache state."""
+    return {
+        "KOR": {
+            "snapshot": None,
+            "fetched_at": 0.0,
+            "us_market_snapshot": None,
+            "us_market_fetched_at": 0.0,
+        },
+        "USA": {
+            "snapshot": None,
+            "fetched_at": 0.0,
+        },
+    }
+
+
+def _market_data_cached_snapshot(
+    mode,
+    snapshot_key,
+    fetched_at_key,
+    ttl_sec,
+    fetcher,
+    force=False,
+    allow_fetch=True,
+    now_ts=None,
+):
+    """Get a cached market snapshot using one lock per market.
+
+    KOR domestic and KOR U.S.-context snapshots retain separate cache slots but
+    share the KOR fetch lock. USA snapshots use an independent lock. Source
+    selection and cache lifetimes remain specific to each collector.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        raise ValueError(f"unsupported market data mode: {mode}")
+
+    runtime = MARKET_DATA_RUNTIME.setdefault(mode, {})
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    cached = runtime.get(snapshot_key)
+    try:
+        cached_at = float(runtime.get(fetched_at_key) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        cached_at = 0.0
+
+    if not allow_fetch and isinstance(cached, dict):
+        return cached
+    if (
+        not force
+        and isinstance(cached, dict)
+        and current_ts - cached_at < float(ttl_sec)
+    ):
+        return cached
+
+    lock = MARKET_DATA_FETCH_LOCKS[mode]
+    with lock:
+        if now_ts is None:
+            current_ts = float(time.time())
+        cached = runtime.get(snapshot_key)
+        try:
+            cached_at = float(runtime.get(fetched_at_key) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            cached_at = 0.0
+
+        if not allow_fetch and isinstance(cached, dict):
+            return cached
+        if (
+            not force
+            and isinstance(cached, dict)
+            and current_ts - cached_at < float(ttl_sec)
+        ):
+            return cached
+
+        snapshot = fetcher(now_ts=current_ts)
+        runtime[snapshot_key] = snapshot
+        runtime[fetched_at_key] = current_ts
+        return snapshot
 
 
 def _kis_market_regime_pick(row, keys, default=None):
@@ -462,6 +543,253 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     except Exception as exc:
         result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
+
+
+def _fetch_kis_kor_decision_snapshot(now_ts=None):
+    """Fetch completed KOSPI200 futures, Samsung, and SK hynix KIS trend snapshots."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    now_kst = datetime.fromtimestamp(
+        now_ts, timezone.utc
+    ).astimezone(ZoneInfo("Asia/Seoul"))
+    from market_regime_strategy import analyze_trend
+
+    result = {
+        "futures": None,
+        "stocks": {"SAMSUNG": None, "SK_HYNIX": None},
+        "errors": {},
+        "fetched_at": now_ts,
+    }
+    with KOR_DECISION_FETCH_LOCK:
+        # KOSPI200 front-quarter futures: KIS completed 1-minute chart candles.
+        try:
+            codes = kospi200_front_fut_codes(now_kst)
+            market_div = "F"
+            query_date = now_kst.date()
+            query_hour = now_kst.strftime("%H%M%S")
+            clock = now_kst.time().replace(tzinfo=None)
+            if dtime(18, 0) <= clock or clock < dtime(6, 0):
+                market_div = "CM"
+                if clock < dtime(6, 0):
+                    query_date = _previous_k200_night_session_date(now_kst.date() + timedelta(days=1))
+                    query_hour = f"{now_kst.hour + 24:02d}{now_kst.minute:02d}00"
+            elif clock < dtime(8, 45):
+                market_div = "CM"
+                query_date = _previous_k200_night_session_date(now_kst.date())
+                query_hour = "300000"
+            if query_date is None:
+                raise RuntimeError("KOSPI200 선물 차트 기준일을 찾지 못함")
+
+            base = CONFIG.get("URL_BASE")
+            url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
+            headers = build_headers("FHKIF03020200")
+            if not headers:
+                raise RuntimeError("KIS 국내선물 인증 헤더 없음")
+            chart_rows = []
+            selected_code = ""
+            for code in codes:
+                params = {
+                    "FID_COND_MRKT_DIV_CODE": market_div,
+                    "FID_INPUT_ISCD": str(code),
+                    "FID_HOUR_CLS_CODE": "60",
+                    "FID_PW_DATA_INCU_YN": "Y",
+                    "FID_FAKE_TICK_INCU_YN": "N",
+                    "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+                    "FID_INPUT_HOUR_1": query_hour,
+                }
+                payload = kis_request(
+                    "GET", url, headers=headers, params=params, timeout=7
+                ).json()
+                if str(payload.get("rt_cd") or "") != "0":
+                    continue
+                rows = payload.get("output2") or payload.get("output1") or []
+                valid = []
+                for row in rows if isinstance(rows, list) else []:
+                    if not isinstance(row, dict):
+                        continue
+                    price = _safe_float(row.get("futs_prpr") or row.get("prpr"))
+                    date_text = str(
+                        row.get("stck_bsop_date") or row.get("bsop_date")
+                        or query_date.strftime("%Y%m%d")
+                    )
+                    time_text = str(
+                        row.get("stck_cntg_hour") or row.get("cntg_hour")
+                        or row.get("futs_cntg_hour") or ""
+                    )
+                    date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                    time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                    if price <= 0 or len(date_digits) != 8 or not time_digits:
+                        continue
+                    time_digits = time_digits[:6].ljust(6, "0")
+                    try:
+                        bar_dt = datetime.strptime(
+                            date_digits + time_digits, "%Y%m%d%H%M%S"
+                        ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                    except Exception:
+                        continue
+                    bar_ts = bar_dt.timestamp()
+                    # Never score the still-forming minute.
+                    if bar_ts >= now_ts - 60.0:
+                        continue
+                    valid.append((bar_ts, price))
+                valid.sort(key=lambda item: item[0])
+                if len(valid) >= 55:
+                    chart_rows = valid
+                    selected_code = str(code)
+                    break
+                if len(valid) > len(chart_rows):
+                    chart_rows = valid
+                    selected_code = str(code)
+
+            if len(chart_rows) >= 55:
+                closes = [item[1] for item in chart_rows[-240:]]
+                trend = analyze_trend(closes)
+                latest_ts, latest_price = chart_rows[-1]
+                result["futures"] = {
+                    "last": latest_price,
+                    "timestamp": latest_ts,
+                    "age_sec": max(0.0, now_ts - latest_ts),
+                    "trend": trend,
+                    "trend_score": trend.get("trend_score"),
+                    "source": "KIS OpenAPI",
+                    "source_frequency": "1m",
+                    "symbol": selected_code,
+                    "session": market_div,
+                    "bars": len(closes),
+                }
+            else:
+                result["errors"]["K200F"] = (
+                    f"KIS 완료 1분봉 부족({len(chart_rows)}/55)"
+                )
+        except Exception as exc:
+            result["errors"]["K200F"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+
+        # Samsung and SK hynix use the same KIS domestic minute feed as the KOR ETF path.
+        for key, ticker in (("SAMSUNG", "005930"), ("SK_HYNIX", "000660")):
+            try:
+                frame = fetch_market_dataframe(ticker, mode="KOR")
+                if frame is None or getattr(frame, "empty", True):
+                    raise RuntimeError("KIS 국내 분봉 응답 없음")
+                completed = drop_forming_bar(frame.copy(), mode="KOR")
+                if completed is None or getattr(completed, "empty", True):
+                    raise RuntimeError("완료봉 없음")
+                close_col = next(
+                    (name for name in ("stck_prpr", "close") if name in completed.columns),
+                    None,
+                )
+                if close_col is None:
+                    raise RuntimeError("종가 컬럼 없음")
+                close_values = pd.to_numeric(
+                    completed[close_col], errors="coerce"
+                ).dropna()
+                if len(close_values) < 55:
+                    raise RuntimeError(f"KIS 완료 1분봉 부족({len(close_values)}/55)")
+                last_row = completed.iloc[-1]
+                date_text = str(last_row.get("stck_bsop_date") or "")
+                time_text = str(last_row.get("stck_cntg_hour") or "")
+                date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                if len(date_digits) != 8 or not time_digits:
+                    raise RuntimeError("KIS 완료봉 시각 정보 없음")
+                time_digits = time_digits[:6].ljust(6, "0")
+                latest_dt = datetime.strptime(
+                    date_digits + time_digits, "%Y%m%d%H%M%S"
+                ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                latest_ts = latest_dt.timestamp()
+                trend = analyze_trend(close_values.tolist()[-240:])
+                result["stocks"][key] = {
+                    "last": float(close_values.iloc[-1]),
+                    "timestamp": latest_ts,
+                    "age_sec": max(0.0, now_ts - latest_ts),
+                    "trend": trend,
+                    "trend_score": trend.get("trend_score"),
+                    "source": "KIS OpenAPI",
+                    "source_frequency": "1m",
+                    "symbol": ticker,
+                    "bars": int(len(close_values)),
+                }
+            except Exception as exc:
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return result
+
+
+
+def _market_regime_provider_keys():
+    """Read provider credentials from server CONFIG (config.json), then environment."""
+    file_config = CONFIG if isinstance(CONFIG, dict) else {}
+    live_config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
+
+    def _credential(name, *aliases):
+        for candidate in (name, *aliases):
+            value = os.environ.get(candidate)
+            if value is None or not str(value).strip():
+                value = file_config.get(candidate)
+            if value is None or not str(value).strip():
+                value = live_config.get(candidate)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+        return ""
+
+    return {
+        "databento_api_key": _credential("DATABENTO_API_KEY"),
+        "databento_dataset": _credential("DATABENTO_DATASET") or "EQUS.MINI",
+        "alpaca_api_key": _credential("ALPACA_API_KEY"),
+        "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
+        "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
+        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
+    }
+
+
+def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
+    """Fetch cached KIS KOSPI200 futures, Samsung and SK hynix snapshots."""
+    return _market_data_cached_snapshot(
+        "KOR",
+        "snapshot",
+        "fetched_at",
+        45.0,
+        lambda now_ts: _fetch_kis_kor_decision_snapshot(now_ts=now_ts),
+        force=force,
+    )
+
+
+def _market_regime_fetch_kor_us_context(force=False):
+    """Fetch the compact U.S. context used by the KOR Decision Engine."""
+    def _fetch(now_ts):
+        from market_regime_strategy import fetch_simple_us_market_snapshot
+        return fetch_simple_us_market_snapshot(
+            now_ts=now_ts,
+            provider_keys=_market_regime_provider_keys(),
+            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
+        )
+
+    return _market_data_cached_snapshot(
+        "KOR",
+        "us_market_snapshot",
+        "us_market_fetched_at",
+        55.0,
+        _fetch,
+        force=force,
+    )
+
+
+def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="5d"):
+    """Fetch the USA Decision Engine market snapshot."""
+    def _fetch(now_ts):
+        from market_regime_strategy import fetch_simple_us_market_snapshot
+        return fetch_simple_us_market_snapshot(
+            now_ts=now_ts,
+            provider_keys=_market_regime_provider_keys(),
+            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
+        )
+
+    return _market_data_cached_snapshot(
+        "USA",
+        "snapshot",
+        "fetched_at",
+        45.0,
+        _fetch,
+        force=force,
+        allow_fetch=allow_fetch,
+    )
 
 
 def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
@@ -1360,8 +1688,29 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
 
 def install_market_data_runtime(namespace):
-    """Install KIS market-data functions into the shared server namespace."""
+    """Install market-data collectors and shared state into server.py."""
+    runtime = namespace.setdefault("MARKET_DATA_RUNTIME", _market_data_runtime_default())
+    if not isinstance(runtime, dict):
+        raise TypeError("MARKET_DATA_RUNTIME must be a dictionary")
+    for mode, mode_state in _market_data_runtime_default().items():
+        current = runtime.setdefault(mode, {})
+        if not isinstance(current, dict):
+            raise TypeError(f"MARKET_DATA_RUNTIME[{mode!r}] must be a dictionary")
+        for key, value in mode_state.items():
+            current.setdefault(key, value)
+
+    locks = namespace.setdefault(
+        "MARKET_DATA_FETCH_LOCKS",
+        {"KOR": threading.Lock(), "USA": threading.Lock()},
+    )
+    if not isinstance(locks, dict):
+        raise TypeError("MARKET_DATA_FETCH_LOCKS must be a dictionary")
+    locks.setdefault("KOR", threading.Lock())
+    locks.setdefault("USA", threading.Lock())
+    namespace.setdefault("KOR_DECISION_FETCH_LOCK", threading.Lock())
+
     names = (
+        "_market_data_cached_snapshot",
         "_kis_market_regime_pick",
         "_kis_market_regime_float",
         "_kis_market_regime_parse_bars",
@@ -1370,10 +1719,15 @@ def install_market_data_runtime(namespace):
         "_usa_market_regime_history_load",
         "_usa_market_regime_history_save",
         "_usa_market_regime_history_merge",
+        "_fetch_kis_kor_decision_snapshot",
         "_fetch_kis_usa_instrument_snapshot",
         "_fetch_kis_usa_macro_etf_snapshots",
         "_fetch_kis_usa_simple_snapshot",
         "_fetch_kis_usa_market_regime_snapshot",
+        "_market_regime_provider_keys",
+        "_market_regime_fetch_kor_bluechips",
+        "_market_regime_fetch_kor_us_context",
+        "_market_regime_fetch_usa_snapshot",
         "fetch_usa_kis_minute_dataframe",
         "fetch_market_dataframe",
     )
