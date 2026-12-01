@@ -1823,9 +1823,11 @@ def fetch_usa_market_snapshot(
         if isinstance(item, dict) and _trend_ready(item, key):
             return
         if not isinstance(item, dict):
+            expected_symbol = {"US10Y": "IEF", "VIX": "VIXY"}.get(key, key)
             source_error = str(
                 snapshots["kis_errors"].get(key)
-                or snapshots["kis_errors"].get(f"ETF:{'IEF' if key == 'US10Y' else 'VIXY'}")
+                or snapshots["kis_errors"].get(expected_symbol)
+                or snapshots["kis_errors"].get(f"ETF:{expected_symbol}")
                 or ""
             ).strip()
             reason = f"KIS 자료 없음 ({source_error[:220]})" if source_error else "KIS 자료 없음"
