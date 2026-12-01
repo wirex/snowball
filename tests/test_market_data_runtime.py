@@ -1,5 +1,7 @@
 """Regression tests for shared KOR/USA market-data runtime state."""
 import time
+from zoneinfo import ZoneInfo
+import pandas as pd
 import unittest
 
 from market_data_runtime import install_market_data_runtime
@@ -30,7 +32,13 @@ EXPECTED = {
 
 class MarketDataRuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.namespace = {"time": time}
+        self.namespace = {
+            "time": time,
+            "pd": pd,
+            "ZoneInfo": ZoneInfo,
+            "CONFIG": {"URL_BASE": "https://example.invalid"},
+            "build_headers": lambda _tr_id: None,
+        }
         self.installed = install_market_data_runtime(self.namespace)
         self.namespace.update(self.installed)
 
@@ -103,6 +111,11 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(domestic["generated_at"], 2000.0)
         self.assertEqual(us_context["generated_at"], 2000.0)
+
+    def test_minute_dataframe_adapter_is_kor_only_and_uses_kis_headers(self):
+        fetch = self.installed["fetch_market_dataframe"]
+        self.assertTrue(fetch("SOXL", mode="USA").empty)
+        self.assertTrue(fetch("005930", mode="KOR").empty)
 
     def test_pure_kis_row_helpers(self):
         pick = self.installed["_kis_market_regime_pick"]
