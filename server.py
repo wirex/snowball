@@ -19120,7 +19120,9 @@ if __name__ == "__main__":
         )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR flow+FX+Samsung+SK hynix score / USA SOXX constituents+macro score. "
+        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / "
+        "USA NQ+SOXX+VIX/VIXY+CL=F+TNX/IEF. "
+        "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."
     )
@@ -19147,7 +19149,7 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 실행시간: KOR 08:00~16:00 KST / USA 16:00~익일 08:00 KST "
+        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 "
         "| 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용"
     )
     log_to_file(_system_start_msg)
