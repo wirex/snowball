@@ -1,8 +1,6 @@
 # SnowBall
 
-## Current production architecture — 12.01.33
-
-**UUP KIS routing and trend warm-up — 12.01.33:** UUP is listed on NYSE Arca. KIS collection now tries NYSE regular/pre-market (NYS) and NYSE daytime (BAY) routes first, with AMEX (AMS/BAA) retained as fallback. If native KIS 5-minute history is sparse, the collector compares it with strictly completed 5-minute candles aggregated from five real KIS 1-minute bars and uses the more complete trend series; missing minute candles are never synthesized. Yahoo remains a secondary fallback only when the KIS series still fails the trend-quality gate.
+## Current production architecture — 12.01.32
 
 **Runtime namespace fix — 12.01.32:** The market-regime installer now exports the shared USA ETF input-key tuple together with its rebound functions. This prevents the USA status/evaluation path from raising `NameError` when it reads the six ETF keys after module installation. A regression test verifies the exported constant is present in the exact namespace used by the rebound functions.
 
