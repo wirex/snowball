@@ -4,6 +4,7 @@ from pathlib import Path
 
 from server_runtime_binding import bind_server_function
 from state_persistence_runtime import install_state_persistence_runtime
+from engine_state_runtime import install_engine_state_runtime
 from market_data_runtime import install_market_data_runtime
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
@@ -69,6 +70,23 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertTrue(
             all(function.__globals__ is namespace for function in installed.values())
         )
+
+
+    def test_engine_state_runtime_installs_versioned_state_owners(self):
+        namespace = {}
+        installed = install_engine_state_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {"_load_engine_state_document", "save_engine_state", "apply_saved_engine_state"},
+        )
+        namespace.update(installed)
+        for function in installed.values():
+            self.assertIs(function.__globals__, namespace)
+
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("from engine_state_runtime import install_engine_state_runtime", server_source)
+        self.assertNotIn("def save_engine_state(", server_source)
+        self.assertNotIn("def apply_saved_engine_state(", server_source)
 
     def test_telegram_module_installs_command_handler(self):
         installed = install_telegram_commands({})
