@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.11
+# Version: 12.01.12
+# 12.01.12: Correct KIS DAY exchange routing; diagnose VTS intraday API limits and preserve KIS fallback reasons.
 # 12.01.11: Prefer KIS first for USA inputs; resolve NQ/CL CME futures dynamically from the KIS master.
 # 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
@@ -612,7 +613,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.11"
+VERSION = "12.01.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -630,6 +631,7 @@ import math
 import sys
 import time
 import json
+import ast
 import re
 import socket
 import threading
@@ -9198,18 +9200,66 @@ def _kis_market_regime_parse_bars(
 
 
 def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
+    """Call KIS and retain actionable diagnostics for non-JSON gateway responses."""
+    base_url = str(CONFIG.get("URL_BASE") or "").strip()
+    path_text = str(path or "").strip()
+    is_mock = "openapivts" in base_url.lower()
+
+    # KIS's public API availability matrix does not list overseas minute-chart
+    # endpoints as VTS-supported. Fail clearly instead of parsing the VTS error page.
+    if is_mock and path_text.endswith("/inquire-time-futurechartprice"):
+        raise RuntimeError(
+            "KIS VTS는 해외선물 분봉조회 미지원으로 확인되어 NQ/CL 5분봉을 받을 수 없습니다. "
+            "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
+        )
+    if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
+        raise RuntimeError(
+            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY 5분봉을 받을 수 없습니다. "
+            "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
+        )
+
     headers = build_headers(tr_id)
     if not headers:
         raise RuntimeError("KIS 인증 헤더를 만들 수 없습니다(토큰/APP KEY 확인)")
-    url = f"{CONFIG['URL_BASE']}{path}"
+    url = f"{base_url}{path_text}"
     response = kis_request(
         "GET", url, headers=headers, params=params, timeout=timeout
     )
-    payload = response.json() if response is not None else {}
-    if str(payload.get("rt_cd") or "") != "0":
+    if response is None:
+        raise RuntimeError(f"KIS {tr_id} 응답 객체가 비어 있습니다.")
+
+    raw_text = str(getattr(response, "text", "") or "")
+    try:
+        payload = response.json()
+    except Exception as parse_exc:
+        # Some gateways return a Python-dict representation rather than JSON.
+        # literal_eval is restricted to Python literals and is not eval().
+        try:
+            payload = ast.literal_eval(raw_text)
+        except Exception:
+            response_headers = getattr(response, "headers", {}) or {}
+            content_type = (
+                response_headers.get("Content-Type")
+                or response_headers.get("content-type")
+                or "-"
+            )
+            body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
+            status_code = getattr(response, "status_code", "?")
+            raise RuntimeError(
+                f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
+                f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
+            ) from parse_exc
+
+    if not isinstance(payload, dict):
         raise RuntimeError(
-            f"KIS {tr_id} {payload.get('msg_cd') or '-'}: "
-            f"{str(payload.get('msg1') or '응답 오류')[:160]}"
+            f"KIS {tr_id} 응답 형식 오류: root={type(payload).__name__}"
+        )
+    if str(payload.get("rt_cd") or "").strip() != "0":
+        status_code = getattr(response, "status_code", "?")
+        raise RuntimeError(
+            f"KIS HTTP {status_code} {tr_id} "
+            f"{payload.get('msg_cd') or '-'}: "
+            f"{str(payload.get('msg1') or '응답 오류')[:180]}"
         )
     return payload
 
@@ -9372,12 +9422,14 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
     etf_proxy_specs = (
-        ("US10Y", "IEF", ("NAS",)),
-        ("VIX", "VIXY", ("AMS", "NAS")),
+        # IEF is NASDAQ-listed: use BAQ for the US daytime session.
+        ("US10Y", "IEF", "BAQ", ("NAS",)),
+        # VIXY is routed through the AMEX/AMS family: use BAA for daytime.
+        ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
     )
-    for macro_key, symbol, standard_exchanges in etf_proxy_specs:
+    for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
         exchanges = (
-            ("BAA",) + tuple(standard_exchanges)
+            (daytime_exchange,) + tuple(standard_exchanges)
             if session == "DAY" else tuple(standard_exchanges)
         )
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
@@ -9414,7 +9466,7 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         )
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
-    exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
+    exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
     result = {
         "NQ": None, "OIL": None, "SOXX": None,
         "IEF": None, "VIXY": None,
