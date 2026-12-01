@@ -259,7 +259,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     """Telegram state updates are 24/7; reversals require two fresh completed samples."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
-    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() != "READY":
+    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() not in {"READY", "PARTIAL"}:
         return False
     direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
