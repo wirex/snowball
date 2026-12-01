@@ -21,7 +21,7 @@ KIS_FUTURE_CHART_TR_ID = "HHDFC55020400"
 KIS_FUTURE_SOURCE_TIMEZONE = "America/Chicago"
 
 _MASTER_LOCK = RLock()
-_MASTER_CACHE: dict[str, Any] = {"day": "", "contracts": None}
+_MASTER_CACHE: dict[str, Any] = {"day": "", "contracts": None, "error": "", "retry_after": 0.0}
 
 
 def parse_kis_future_master(master_zip_bytes: bytes) -> dict[str, dict[str, str]]:
@@ -109,11 +109,32 @@ def load_kis_future_contracts(
         cached = _MASTER_CACHE.get("contracts")
         if _MASTER_CACHE.get("day") == kst_day and isinstance(cached, dict):
             return deepcopy(cached)
+        if (
+            _MASTER_CACHE.get("day") == kst_day
+            and _MASTER_CACHE.get("error")
+            and float(now_ts) < float(_MASTER_CACHE.get("retry_after") or 0.0)
+        ):
+            raise RuntimeError(str(_MASTER_CACHE["error"]))
 
-        payload = (downloader or _download_master_bytes)()
-        contracts = parse_kis_future_master(payload)
-        _MASTER_CACHE["day"] = kst_day
-        _MASTER_CACHE["contracts"] = deepcopy(contracts)
+        try:
+            payload = (downloader or _download_master_bytes)()
+            contracts = parse_kis_future_master(payload)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {str(exc)[:180]}"
+            _MASTER_CACHE.update({
+                "day": kst_day,
+                "contracts": None,
+                "error": message,
+                "retry_after": float(now_ts) + 300.0,
+            })
+            raise
+
+        _MASTER_CACHE.update({
+            "day": kst_day,
+            "contracts": deepcopy(contracts),
+            "error": "",
+            "retry_after": 0.0,
+        })
         return contracts
 
 
