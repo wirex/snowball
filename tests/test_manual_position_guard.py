@@ -7,6 +7,7 @@ SOURCE = (
     + (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
     + (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 )
+REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 
 
 class TestManualPositionGuard(unittest.TestCase):
