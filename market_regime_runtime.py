@@ -278,9 +278,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
             else:
                 freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
+            trend_ready = "Y" if bool(row.get("trend_ready")) else "N"
             item = (
                 f"{key}:{score_text}, age={age_text}/{limit_text}, "
-                f"{freshness}, bars={bars}/{required}"
+                f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
             reason = str(row.get("trend_reason") or "").strip()
             if reason:
