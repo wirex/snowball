@@ -236,7 +236,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
             price_suffix = (
-                f" | 실제 ETF 가격 \${price:,.2f}"
+                f" | 실제 ETF 가격 ${price:,.2f}"
                 if key == "SOXX" and price is not None else ""
             )
             lines.append(
