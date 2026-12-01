@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.09
+# Version: 12.01.10
+# 12.01.10: Replace active Decision Engine inputs with K200F/Samsung/Hynix/US and NQ/SOXX/IEF scoring.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
 # 12.01.08: Warm USA Decision Engine with persisted DAYMARKET→PREMARKET→REGULAR completed 5m history.
@@ -610,7 +611,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.09"
+VERSION = "12.01.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9354,6 +9355,41 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
                 "KIS ETF 분봉 조회 실패"
                 + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
             )
+    return result
+
+
+
+def _fetch_kis_usa_simple_snapshot(now_ts=None):
+    """KIS only: fetch the two USA cash inputs used by the simple Decision Engine."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+    )
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
+    result = {"SOXX": None, "IEF": None, "errors": {}, "source": "KIS OpenAPI"}
+    for key, symbol in (("SOXX", "SOXX"), ("IEF", "IEF")):
+        try:
+            snapshot, errors = _fetch_kis_usa_instrument_snapshot(
+                symbol, exchanges, now_ts, stock_path
+            )
+            if snapshot is None:
+                result["errors"][key] = (
+                    "KIS 분봉 조회 실패"
+                    + (f" | {'; '.join(errors)}" if errors else "")
+                )
+                continue
+            snapshot.update({
+                "symbol": symbol,
+                "source_symbol": symbol,
+                "proxy_symbol": symbol if key == "IEF" else "",
+                "proxy_for": "US10Y" if key == "IEF" else "",
+            })
+            result[key] = snapshot
+        except Exception as exc:
+            result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
 
 
@@ -18235,6 +18271,179 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     return False
 
 
+
+
+
+
+# 12.01.10: KIS-only inputs for the compact KOR Decision Engine.
+KOR_DECISION_FETCH_LOCK = threading.Lock()
+
+
+def _fetch_kis_kor_decision_snapshot(now_ts=None):
+    """Fetch completed KOSPI200 futures, Samsung, and SK hynix KIS trend snapshots."""
+    now_ts = float(now_ts if now_ts is not None else time.time())
+    now_kst = datetime.fromtimestamp(
+        now_ts, timezone.utc
+    ).astimezone(ZoneInfo("Asia/Seoul"))
+    from market_regime_strategy import analyze_trend
+
+    result = {
+        "futures": None,
+        "stocks": {"SAMSUNG": None, "SK_HYNIX": None},
+        "errors": {},
+        "fetched_at": now_ts,
+    }
+    with KOR_DECISION_FETCH_LOCK:
+        # KOSPI200 front-quarter futures: KIS completed 1-minute chart candles.
+        try:
+            codes = kospi200_front_fut_codes(now_kst)
+            market_div = "F"
+            query_date = now_kst.date()
+            query_hour = now_kst.strftime("%H%M%S")
+            clock = now_kst.time().replace(tzinfo=None)
+            if dtime(18, 0) <= clock or clock < dtime(6, 0):
+                market_div = "CM"
+                if clock < dtime(6, 0):
+                    query_date = _previous_k200_night_session_date(now_kst.date() + timedelta(days=1))
+                    query_hour = f"{now_kst.hour + 24:02d}{now_kst.minute:02d}00"
+            elif clock < dtime(8, 45):
+                market_div = "CM"
+                query_date = _previous_k200_night_session_date(now_kst.date())
+                query_hour = "300000"
+            if query_date is None:
+                raise RuntimeError("KOSPI200 선물 차트 기준일을 찾지 못함")
+
+            base = CONFIG.get("URL_BASE")
+            url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
+            headers = build_headers("FHKIF03020200")
+            if not headers:
+                raise RuntimeError("KIS 국내선물 인증 헤더 없음")
+            chart_rows = []
+            selected_code = ""
+            for code in codes:
+                params = {
+                    "FID_COND_MRKT_DIV_CODE": market_div,
+                    "FID_INPUT_ISCD": str(code),
+                    "FID_HOUR_CLS_CODE": "60",
+                    "FID_PW_DATA_INCU_YN": "Y",
+                    "FID_FAKE_TICK_INCU_YN": "N",
+                    "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+                    "FID_INPUT_HOUR_1": query_hour,
+                }
+                payload = kis_request(
+                    "GET", url, headers=headers, params=params, timeout=7
+                ).json()
+                if str(payload.get("rt_cd") or "") != "0":
+                    continue
+                rows = payload.get("output2") or payload.get("output1") or []
+                valid = []
+                for row in rows if isinstance(rows, list) else []:
+                    if not isinstance(row, dict):
+                        continue
+                    price = _safe_float(row.get("futs_prpr") or row.get("prpr"))
+                    date_text = str(
+                        row.get("stck_bsop_date") or row.get("bsop_date")
+                        or query_date.strftime("%Y%m%d")
+                    )
+                    time_text = str(
+                        row.get("stck_cntg_hour") or row.get("cntg_hour")
+                        or row.get("futs_cntg_hour") or ""
+                    )
+                    date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                    time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                    if price <= 0 or len(date_digits) != 8 or not time_digits:
+                        continue
+                    time_digits = time_digits[:6].ljust(6, "0")
+                    try:
+                        bar_dt = datetime.strptime(
+                            date_digits + time_digits, "%Y%m%d%H%M%S"
+                        ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                    except Exception:
+                        continue
+                    bar_ts = bar_dt.timestamp()
+                    # Never score the still-forming minute.
+                    if bar_ts >= now_ts - 60.0:
+                        continue
+                    valid.append((bar_ts, price))
+                valid.sort(key=lambda item: item[0])
+                if len(valid) >= 55:
+                    chart_rows = valid
+                    selected_code = str(code)
+                    break
+                if len(valid) > len(chart_rows):
+                    chart_rows = valid
+                    selected_code = str(code)
+
+            if len(chart_rows) >= 55:
+                closes = [item[1] for item in chart_rows[-240:]]
+                trend = analyze_trend(closes)
+                latest_ts, latest_price = chart_rows[-1]
+                result["futures"] = {
+                    "last": latest_price,
+                    "timestamp": latest_ts,
+                    "age_sec": max(0.0, now_ts - latest_ts),
+                    "trend": trend,
+                    "trend_score": trend.get("trend_score"),
+                    "source": "KIS OpenAPI",
+                    "source_frequency": "1m",
+                    "symbol": selected_code,
+                    "session": market_div,
+                    "bars": len(closes),
+                }
+            else:
+                result["errors"]["K200F"] = (
+                    f"KIS 완료 1분봉 부족({len(chart_rows)}/55)"
+                )
+        except Exception as exc:
+            result["errors"]["K200F"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+
+        # Samsung and SK hynix use the same KIS domestic minute feed as the KOR ETF path.
+        for key, ticker in (("SAMSUNG", "005930"), ("SK_HYNIX", "000660")):
+            try:
+                frame = fetch_market_dataframe(ticker, mode="KOR")
+                if frame is None or getattr(frame, "empty", True):
+                    raise RuntimeError("KIS 국내 분봉 응답 없음")
+                completed = drop_forming_bar(frame.copy(), mode="KOR")
+                if completed is None or getattr(completed, "empty", True):
+                    raise RuntimeError("완료봉 없음")
+                close_col = next(
+                    (name for name in ("stck_prpr", "close") if name in completed.columns),
+                    None,
+                )
+                if close_col is None:
+                    raise RuntimeError("종가 컬럼 없음")
+                close_values = pd.to_numeric(
+                    completed[close_col], errors="coerce"
+                ).dropna()
+                if len(close_values) < 55:
+                    raise RuntimeError(f"KIS 완료 1분봉 부족({len(close_values)}/55)")
+                last_row = completed.iloc[-1]
+                date_text = str(last_row.get("stck_bsop_date") or "")
+                time_text = str(last_row.get("stck_cntg_hour") or "")
+                date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                if len(date_digits) != 8 or not time_digits:
+                    raise RuntimeError("KIS 완료봉 시각 정보 없음")
+                time_digits = time_digits[:6].ljust(6, "0")
+                latest_dt = datetime.strptime(
+                    date_digits + time_digits, "%Y%m%d%H%M%S"
+                ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                latest_ts = latest_dt.timestamp()
+                trend = analyze_trend(close_values.tolist()[-240:])
+                result["stocks"][key] = {
+                    "last": float(close_values.iloc[-1]),
+                    "timestamp": latest_ts,
+                    "age_sec": max(0.0, now_ts - latest_ts),
+                    "trend": trend,
+                    "trend_score": trend.get("trend_score"),
+                    "source": "KIS OpenAPI",
+                    "source_frequency": "1m",
+                    "symbol": ticker,
+                    "bars": int(len(close_values)),
+                }
+            except Exception as exc:
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return result
 
 
 # ==============================================================================
