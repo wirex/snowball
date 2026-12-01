@@ -322,7 +322,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     provider_keys={
                         "alpaca_api_key": "alpaca-test",
                         "alpaca_api_secret": "secret-test",
-                        "twelve_data_api_key": "twelve-test",
                     },
                 )
                 alpaca.assert_not_called()
@@ -637,7 +636,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 provider_keys={
                     "alpaca_api_key": "alpaca-test",
                     "alpaca_api_secret": "secret-test",
-                    "twelve_data_api_key": "twelve-test",
                 },
             )
 
