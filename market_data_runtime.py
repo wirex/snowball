@@ -492,7 +492,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """Fetch every KIS-supported USA Decision Engine input before external fallbacks."""
+    """Fetch KIS-supported USA ETF inputs; NQ futures are sourced externally."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -507,26 +507,9 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         "errors": {}, "source": "KIS OpenAPI",
     }
 
-    # KIS overseas-futures API: NQ only. Crude oil is collected as the USO ETF.
-    # contract from ffcode.mst rather than a hard-coded expiry month.
-    try:
-        from kis_usa_futures import fetch_kis_usa_futures_snapshots
-        futures = fetch_kis_usa_futures_snapshots(
-            now_ts=now_ts,
-            api_get=_kis_market_regime_api_get,
-            parse_bars=_kis_market_regime_parse_bars,
-            history_merge=_usa_market_regime_history_merge,
-            snapshot_builder=build_usa_intraday_snapshot_from_bars,
-            products=("NQ",),
-        )
-        if isinstance(futures.get("NQ"), dict):
-            result["NQ"] = futures["NQ"]
-        if isinstance(futures.get("errors"), dict):
-            result["errors"].update(futures["errors"])
-    except Exception as exc:
-        result["errors"]["KIS_FUTURES"] = (
-            f"{type(exc).__name__}: {str(exc)[:180]}"
-        )
+    # Nasdaq futures use Yahoo Finance NQ=F as the primary source.
+    # Do not call the KIS CME endpoint: this account does not have CME SUB permission.
+    # EUREX instruments are not substituted because they are not the same CME NQ contract.
 
     # KIS overseas-stock endpoint: SOXX plus IEF/VIXY/USO ETF inputs.
     try:
