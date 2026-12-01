@@ -5,10 +5,11 @@ from server_runtime_binding import bind_server_function
 
 
 def _market_regime_engine_window_active(mode, now_kst=None):
-    """Return whether a market's Decision Engine is allowed to evaluate now.
+    """KOR evaluates during its KST daytime window; USA evaluates 24 hours.
 
-    KOR owns [08:00, 16:00) KST. USA owns [16:00, 08:00) KST,
-    so the two windows are exclusive and cover the full day without a gap.
+    Direction analysis is independent from execution eligibility. The USA
+    scorer stays active during KOR DAYMARKET hours, overnight, weekends and
+    exchange closures; live orders remain guarded by REGULAR-session checks.
     """
     mode = str(mode or "").upper().strip()
     now_kst = _as_kst_datetime(now_kst)
@@ -16,7 +17,7 @@ def _market_regime_engine_window_active(mode, now_kst=None):
     if mode == "KOR":
         return dtime(8, 0) <= local_clock < dtime(16, 0)
     if mode == "USA":
-        return local_clock >= dtime(16, 0) or local_clock < dtime(8, 0)
+        return True
     return False
 
 
@@ -971,7 +972,7 @@ def usa_market_regime_thread():
     log_to_file(
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         f"| DAYMARKET 이력수집=10:00~17:00/18:00 KST "
-        f"| 방향평가=16:00~익일 08:00 KST "
+        f"| 방향평가=24시간 (KOR 분석과 병행) "
         "| 입력=NQ/SOXX/VIX(VIXY)/CL=F/TNX(IEF) "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
@@ -986,13 +987,13 @@ def usa_market_regime_thread():
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
                     f"🇺🇸 [USA DECISION ENGINE] {status} "
-                    f"| 방향평가=16:00~익일 08:00 KST "
+                    f"| 방향평가=24시간 (KOR 분석과 병행) "
                     f"| 현재={now_kst:%H:%M:%S}"
                 )
                 last_window_active = window_active
             if not window_active:
-                # DAYMARKET overlaps the KOR scoring window. Collect only:
-                # no Decision Engine score, direction notification, or order.
+                # Reserved for future explicit USA suspension states. USA
+                # analysis currently remains active 24 hours a day.
                 if get_usa_session(now_kst) == "DAY":
                     warmup_bucket = str(int(now_kst.timestamp() // 300.0))
                     if warmup_bucket != last_daymarket_warmup_bucket:
