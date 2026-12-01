@@ -1,0 +1,168 @@
+[2026-12-01 23:17:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -17.87/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:17:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -17.7점 (30%) | 실제 ETF 가격 $660.66
+  - SOXX 반도체 ETF: -27.1점 (30%) | 실제 ETF 가격 $140.65
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $20.27
+  - USO 원유 ETF: -65.3점 (8%) | 실제 ETF 가격 $142.37
+  - IEF 미국채 ETF: +6.7점 (12%) | 실제 ETF 가격 $90.93
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-17.7점, age=1s/7200s, FRESH, trend_ready=Y, bars=63/10 | SOXX:-27.1점, age=1s/180s, FRESH, trend_ready=Y, bars=63/10 | VIXY:N/A, age=62221s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-65.3점, age=1s/86400s, FRESH, trend_ready=Y, bars=63/10 | IEF:+6.7점, age=61s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=220s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Alpaca/IEX) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:23:07] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:23:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -19.16/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:23:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -17.0점 (30%) | 실제 ETF 가격 $660.91
+  - SOXX 반도체 ETF: -32.5점 (30%) | 실제 ETF 가격 $140.63
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.65
+  - USO 원유 ETF: -55.6점 (8%) | 실제 ETF 가격 $142.33
+  - IEF 미국채 ETF: +1.2점 (12%) | 실제 ETF 가격 $90.96
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.85
+• 추세 품질 진단 / 데이터 신선도: QQQ:-17.0점, age=0s/7200s, FRESH, trend_ready=Y, bars=64/10 | SOXX:-32.5점, age=0s/180s, FRESH, trend_ready=Y, bars=64/10 | VIXY:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | USO:-55.6점, age=0s/86400s, FRESH, trend_ready=Y, bars=64/10 | IEF:+1.2점, age=180s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=120s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:23:07] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:25:11] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 23:25:11] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -14.98/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:25:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -12.7점 (30%) | 실제 ETF 가격 $661.09
+  - SOXX 반도체 ETF: -25.4점 (30%) | 실제 ETF 가격 $140.71
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.65
+  - USO 원유 ETF: -43.5점 (8%) | 실제 ETF 가격 $142.21
+  - IEF 미국채 ETF: -0.7점 (12%) | 실제 ETF 가격 $90.96
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-12.7점, age=0s/7200s, FRESH, trend_ready=Y, bars=65/10 | SOXX:-25.4점, age=0s/180s, FRESH, trend_ready=Y, bars=65/10 | VIXY:N/A, age=120s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | USO:-43.5점, age=0s/86400s, FRESH, trend_ready=Y, bars=65/10 | IEF:-0.7점, age=88s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=75s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:30:01] ✅ [SESSION NOTICE] USA END TELEGRAM 전송 성공 | session=REGULAR key=USA:2026-12-01:REGULAR
+[2026-12-01 23:30:01] ✅ [SESSION NOTICE] USA END SHEET 전송 성공 | session=REGULAR key=USA:2026-12-01:REGULAR
+[2026-12-01 23:30:02] ✅ [SESSION NOTICE] USA START TELEGRAM 전송 성공 | session=REGULAR key=USA:2026-12-01:REGULAR
+[2026-12-01 23:30:02] ✅ [SESSION NOTICE] USA START SHEET 전송 성공 | session=REGULAR key=USA:2026-12-01:REGULAR
+[2026-12-01 23:30:02] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=END,START | session=REGULAR key=USA:2026-12-01:REGULAR
+[2026-12-01 23:30:10] ⏸️ [USA] 뉴트럴 1/2회 — 기존 SOXL 보유 유지
+[2026-12-01 23:31:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -14.68/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:31:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -14.6점 (30%) | 실제 ETF 가격 $661.21
+  - SOXX 반도체 ETF: -17.4점 (30%) | 실제 ETF 가격 $140.72
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.60
+  - USO 원유 ETF: -64.7점 (8%) | 실제 ETF 가격 $142.46
+  - IEF 미국채 ETF: +0.8점 (12%) | 실제 ETF 가격 $90.96
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.83
+• 추세 품질 진단 / 데이터 신선도: QQQ:-14.6점, age=0s/180s, FRESH, trend_ready=Y, bars=66/10 | SOXX:-17.4점, age=0s/180s, FRESH, trend_ready=Y, bars=66/10 | VIXY:N/A, age=0s/180s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-64.7점, age=0s/180s, FRESH, trend_ready=Y, bars=66/10 | IEF:+0.8점, age=0s/180s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=0s/180s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Alpaca/IEX) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:31:06] 🟡 [USA] 뉴트럴 2회 연속 확인 — SOXL 청산 요청, 현금 대기
+[2026-12-01 23:31:06] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:32:07] 🟡 [USA] 뉴트럴 2회 연속 확인 — SOXL 청산 요청, 현금 대기
+[2026-12-01 23:35:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:35:11] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:35:11] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -32.49/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:35:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -38.7점 (30%) | 실제 ETF 가격 $660.43
+  - SOXX 반도체 ETF: -46.5점 (30%) | 실제 ETF 가격 $140.53
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.56
+  - USO 원유 ETF: -86.5점 (8%) | 실제 ETF 가격 $143.06
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $90.97
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-38.7점, age=1s/180s, FRESH, trend_ready=Y, bars=67/10 | SOXX:-46.5점, age=1s/180s, FRESH, trend_ready=Y, bars=67/10 | VIXY:N/A, age=121s/180s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-86.5점, age=1s/180s, FRESH, trend_ready=Y, bars=67/10 | IEF:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | UUP:N/A, age=61s/180s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Alpaca/IEX) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(8/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:35:11] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:41:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -34.91/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:41:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -38.1점 (30%) | 실제 ETF 가격 $660.13
+  - SOXX 반도체 ETF: -59.4점 (30%) | 실제 ETF 가격 $139.95
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.53
+  - USO 원유 ETF: -70.6점 (8%) | 실제 ETF 가격 $142.95
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $91.00
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-38.1점, age=0s/180s, FRESH, trend_ready=Y, bars=68/10 | SOXX:-59.4점, age=0s/180s, FRESH, trend_ready=Y, bars=68/10 | VIXY:N/A, age=0s/180s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-70.6점, age=0s/180s, FRESH, trend_ready=Y, bars=68/10 | IEF:N/A, age=0s/180s, TREND_WAIT, trend_ready=N, bars=9/10 (5m 추세 분석 데이터 부족(9/10)) | UUP:N/A, age=0s/180s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(2/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(2/10)
+• 미수신 입력: VIXY, IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:41:06] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:44:06] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:46:08] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 23:46:08] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +3.71/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:46:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: +4.1점 (30%) | 실제 ETF 가격 $662.58
+  - SOXX 반도체 ETF: +24.0점 (30%) | 실제 ETF 가격 $141.46
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.38
+  - USO 원유 ETF: -64.9점 (8%) | 실제 ETF 가격 $142.88
+  - IEF 미국채 ETF: +4.0점 (12%) | 실제 ETF 가격 $90.97
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.85
+• 추세 품질 진단 / 데이터 신선도: QQQ:+4.1점, age=1s/180s, FRESH, trend_ready=Y, bars=69/10 | SOXX:+24.0점, age=1s/180s, FRESH, trend_ready=Y, bars=69/10 | VIXY:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10)) | USO:-64.9점, age=1s/180s, FRESH, trend_ready=Y, bars=69/10 | IEF:+4.0점, age=1s/180s, FRESH, trend_ready=Y, bars=10/10 | UUP:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(3/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(3/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(3/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(3/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:47:06] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:50:10] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:52:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +10.29/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:52:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: +14.6점 (30%) | 실제 ETF 가격 $663.72
+  - SOXX 반도체 ETF: +41.3점 (30%) | 실제 ETF 가격 $141.99
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.22
+  - USO 원유 ETF: -80.6점 (8%) | 실제 ETF 가격 $143.40
+  - IEF 미국채 ETF: -0.1점 (12%) | 실제 ETF 가격 $90.94
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:+14.6점, age=1s/180s, FRESH, trend_ready=Y, bars=70/10 | SOXX:+41.3점, age=1s/180s, FRESH, trend_ready=Y, bars=70/10 | VIXY:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=7/10 (5m 추세 분석 데이터 부족(7/10)) | USO:-80.6점, age=1s/180s, FRESH, trend_ready=Y, bars=70/10 | IEF:-0.1점, age=1s/180s, FRESH, trend_ready=Y, bars=11/10 | UUP:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(4/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(4/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(4/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(4/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:57:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 23:58:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +16.43/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 23:58:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: +27.4점 (30%) | 실제 ETF 가격 $665.82
+  - SOXX 반도체 ETF: +49.5점 (30%) | 실제 ETF 가격 $142.73
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.14
+  - USO 원유 ETF: -84.2점 (8%) | 실제 ETF 가격 $143.77
+  - IEF 미국채 ETF: +0.6점 (12%) | 실제 ETF 가격 $90.92
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:+27.4점, age=1s/180s, FRESH, trend_ready=Y, bars=71/10 | SOXX:+49.5점, age=1s/180s, FRESH, trend_ready=Y, bars=71/10 | VIXY:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | USO:-84.2점, age=1s/180s, FRESH, trend_ready=Y, bars=71/10 | IEF:+0.6점, age=1s/180s, FRESH, trend_ready=Y, bars=12/10 | UUP:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=7/10 (5m 추세 분석 데이터 부족(7/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(8/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(5/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(5/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
