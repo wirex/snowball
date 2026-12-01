@@ -315,20 +315,30 @@ def _get_position_snapshot(mode, ticker):
 
 
 def _decision_engine_market_holdings(mode):
+    """Fetch the live KIS holding ledger for the selected market."""
     mode = str(mode or "").upper().strip()
-    if mode == "KOR":
-        return _kor_vwap_holdings(force=True)
-    if mode == "USA":
-        return _usa_soxx_orb_holdings(force=True)
-    return None
+    if mode not in ("KOR", "USA"):
+        return None
+    try:
+        _, _, holdings = account_balance(mode=mode, force=True)
+        return holdings if isinstance(holdings, dict) else None
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [DECISION ENGINE] {mode} 잔고 확인 실패 — 주문/포지션 인수 보류 "
+            f"| {type(exc).__name__}: {exc}"
+        )
+        return None
 
 
 def _decision_engine_holding_qty(mode, holdings, ticker):
+    """Normalize a market holding quantity without depending on retired strategy helpers."""
     if not isinstance(holdings, dict):
         return 0
-    if str(mode or "").upper().strip() == "KOR":
-        return int(_kor_vwap_holding_qty(holdings, ticker) or 0)
-    return int(_usa_soxx_orb_qty(holdings, ticker) or 0)
+    info = holdings.get(str(ticker or "").upper().strip()) or {}
+    try:
+        return max(0, int(float(info.get("qty", 0) or 0)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def install_account_runtime(namespace):
