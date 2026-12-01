@@ -284,10 +284,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
     def test_low_directional_consensus_keeps_result_neutral(self):
         inputs = {
-            key: snap(-1.43, key, key if key not in {"QQQ", "SOXX"} else "")
+            key: snap(-7.14, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
         }
         inputs["QQQ"]["trend_score"] = 100.0
+        for key in ("VIXY", "USO", "UUP"):
+            inputs[key]["trend_score"] = -100.0
         result = score_usa_decision(inputs, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 10.0)
