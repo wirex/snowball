@@ -526,7 +526,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     # Confirmed VIX panic bypasses ordinary direction/strength confirmation.
     vix_emergency = bool(
         mode == "USA"
-        and status == "READY"
+        and status in {"READY", "PARTIAL"}
         and vix_risk.get("risk_off")
         and direction == "BEARISH"
     )
@@ -603,7 +603,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        if status != "READY":
+        if status not in {"READY", "PARTIAL"}:
             _market_regime_state_save()
             return False
         if direction == "NEUTRAL":
@@ -638,7 +638,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         )
 
     # Only fresh READY samples participate in position decisions.
-    if status != "READY":
+    if status not in {"READY", "PARTIAL"}:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
@@ -996,38 +996,16 @@ def usa_market_regime_thread():
                     warmup_bucket = str(int(now_kst.timestamp() // 300.0))
                     if warmup_bucket != last_daymarket_warmup_bucket:
                         try:
-                            kis_collector = globals().get(
-                                "_fetch_kis_usa_market_regime_snapshot"
-                            )
+                            kis_collector = globals().get("_fetch_kis_usa_simple_snapshot")
                             if not callable(kis_collector):
-                                raise RuntimeError("KIS USA history collector unavailable")
-                            raw = kis_collector(
-                                now_ts=now_kst.timestamp(),
-                                constituents=MARKET_REGIME_SOXX_CONSTITUENTS,
-                            )
-                            component_rows = (
-                                raw.get("components", {})
-                                if isinstance(raw, dict) else {}
-                            )
-                            ready_count = sum(
-                                1 for item in component_rows.values()
-                                if isinstance(item, dict)
-                                and isinstance(item.get("trend"), dict)
-                                and bool(item["trend"].get("ready"))
-                            )
-                            macro_rows = (
-                                raw.get("macro", {})
-                                if isinstance(raw, dict) else {}
-                            )
-                            ief_trend = (
-                                (macro_rows.get("US10Y") or {}).get("trend") or {}
-                            )
-                            vixy_trend = (
-                                (macro_rows.get("VIX") or {}).get("trend") or {}
-                            )
+                                raise RuntimeError("KIS USA simple-input collector unavailable")
+                            raw = kis_collector(now_ts=now_kst.timestamp())
+                            soxx_trend = ((raw.get("SOXX") or {}).get("trend") or {})
+                            ief_trend = ((raw.get("IEF") or {}).get("trend") or {})
+                            vixy_trend = ((raw.get("VIXY") or {}).get("trend") or {})
                             log_to_file(
-                                "📚 [USA DAYMARKET WARMUP] KIS 완료 5분봉 저장 "
-                                f"| 준비 구성종목={ready_count}/{len(MARKET_REGIME_SOXX_CONSTITUENTS)} "
+                                "📚 [USA DAYMARKET WARMUP] KIS 핵심 ETF 완료 5분봉 저장 "
+                                f"| SOXX={'READY' if soxx_trend.get('ready') else 'WAIT'} "
                                 f"| IEF={'READY' if ief_trend.get('ready') else 'WAIT'} "
                                 f"| VIXY={'READY' if vixy_trend.get('ready') else 'WAIT'} "
                                 "| 평가·알림·주문 미실행"
