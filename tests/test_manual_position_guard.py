@@ -83,9 +83,12 @@ class TestManualPositionGuard(unittest.TestCase):
             SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
         )
 
-    def test_version_is_11_30_40(self):
+
+    def test_version_matches_current_source(self):
         version_line = next(line for line in SOURCE.splitlines() if line.startswith('VERSION = "'))
-        self.assertRegex(version_line, r'VERSION = "\\d{1,2}\\.\\d{2}\\.\\d{2}"')
+        version = version_line.split('"')[1]
+        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
+        self.assertIn(f"# Version: {version}", SOURCE.splitlines()[:10])
 
 
 if __name__ == "__main__":
