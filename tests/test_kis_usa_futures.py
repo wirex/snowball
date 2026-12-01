@@ -2,6 +2,8 @@ import io
 import unittest
 import zipfile
 
+from market_regime_strategy import fetch_simple_us_market_snapshot
+
 from kis_usa_futures import (
     KIS_FUTURE_CHART_PATH,
     KIS_FUTURE_CHART_TR_ID,
@@ -131,6 +133,51 @@ class KISUSAFuturesTests(unittest.TestCase):
         self.assertTrue(all(call[1] == KIS_FUTURE_CHART_TR_ID for call in api_calls))
         self.assertEqual({call[2]["SRS_CD"] for call in api_calls}, {"NQZ26", "CLF27"})
         self.assertTrue(all(call[2]["QRY_GAP"] == "5" for call in api_calls))
+        self.assertEqual(result["errors"], {})
+
+
+    def test_decision_snapshot_prefers_healthy_kis_inputs_without_external_calls(self):
+        now_ts = 1_798_100_000.0
+
+        def kis_snapshot(symbol):
+            return {
+                "last": 100.0,
+                "timestamp": now_ts - 30.0,
+                "age_sec": 30.0,
+                "trend_score": 42.0,
+                "trend": {
+                    "ready": True,
+                    "trend_score": 42.0,
+                    "five_minute_bars": 60,
+                    "required_bars": 49,
+                },
+                "source": "KIS OpenAPI",
+                "source_frequency": "5m",
+                "symbol": symbol,
+            }
+
+        result = fetch_simple_us_market_snapshot(
+            now_ts=now_ts,
+            provider_keys={},
+            kis_snapshot_fetcher=lambda **kwargs: {
+                "NQ": kis_snapshot("NQZ26"),
+                "SOXX": kis_snapshot("SOXX"),
+                "OIL": kis_snapshot("CLF27"),
+                "VIXY": kis_snapshot("VIXY"),
+                "IEF": kis_snapshot("IEF"),
+                "errors": {},
+            },
+        )
+
+        self.assertEqual(result["NQ"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["SOXX"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["OIL"]["source"], "KIS OpenAPI")
+        self.assertEqual(result["VIX"]["proxy_symbol"], "VIXY")
+        self.assertEqual(result["TNX"]["proxy_symbol"], "IEF")
+        self.assertTrue(all(
+            result[key]["source"] == "KIS OpenAPI"
+            for key in ("NQ", "SOXX", "VIX", "OIL", "TNX")
+        ))
         self.assertEqual(result["errors"], {})
 
     def test_invalid_master_reports_error_instead_of_guessing_contract(self):
