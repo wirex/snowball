@@ -539,7 +539,7 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
-    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    # 12.01.27: Raw SOX index input retired; Decision Engine uses the SOXX ETF.
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
@@ -12137,7 +12137,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
 # KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
-# USA = Nasdaq futures + SOXX + VIX/VIXY + USO ETF + TNX/IEF.
+# USA = QQQ + SOXX + VIXY + USO + IEF ETFs.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
