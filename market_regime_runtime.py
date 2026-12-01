@@ -671,6 +671,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
+
+        # A renewed non-neutral target breaks any pending neutral sequence.
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
         if local_clock < entry_start:
             _market_regime_state_save()
             return False
