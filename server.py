@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.29
+# Version: 12.01.30
+# 12.01.30: USA AUTO orders across supported sessions; disable USA EOD/overnight forced liquidation.
 # 12.01.29: USA ETF positions exit after two distinct consecutive NEUTRAL samples.
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
@@ -13,7 +14,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.29"
+VERSION = "12.01.30"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -314,9 +315,9 @@ BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
 OBSERVATION_MODE = True
-# 임시 정책: /auto on 이어도 양 시장 정규장에서만 자동 주문을 허용한다.
-# False로 바꾸면 기존의 비정규장 자동매매 제한 없는 정책으로 복귀한다.
-AUTO_TRADE_REGULAR_SESSION_ONLY = True
+# USA: /auto on이면 Decision Engine 23시간 창에서 DAY/PREMARKET/REGULAR/AFTER 주문 허용.
+# KIS GAP(07:00~10:00 KST), 엔진 일시중지(17:00~18:00 KST), 휴장일은 주문 불가.
+# KOR 자동 주문은 기존 정규장 시간으로 제한한다.
 # 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
 # /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
 
@@ -2295,16 +2296,12 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 
 def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
-    """Allow automatic orders only during the selected market's regular session."""
+    """Legacy name: authorize AUTO orders in all supported USA sessions, not only REGULAR."""
     if is_observation_mode():
         return False
     side = str(side or "").upper().strip()
     if side not in ("", "BUY", "SELL"):
         return False
-
-    # Temporary policy switch. False restores the previous /auto ON time policy.
-    if not bool(AUTO_TRADE_REGULAR_SESSION_ONLY):
-        return True
 
     market = str(
         mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
@@ -2330,17 +2327,33 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
 
     if market == "USA":
         try:
-            current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-            if (
-                current_ny.weekday() >= 5
-                or current_ny.strftime("%Y-%m-%d") in USA_HOLIDAYS
-            ):
+            # The Decision Engine's 23-hour KST operating window is authoritative.
+            # Its one-hour pause is 17:00~18:00 KST.
+            kst_clock = current_kst.time().replace(tzinfo=None)
+            if not (kst_clock >= dtime(18, 0) or kst_clock < dtime(17, 0)):
                 return False
-            return get_usa_session(current_kst) == "REGULAR"
+
+            session = str(get_usa_session(current_kst) or "").upper().strip()
+            if session == "DAY":
+                # KIS DAY is keyed to the KST weekday/calendar.
+                return (
+                    current_kst.weekday() < 5
+                    and current_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+                )
+
+            if session in {"PREMARKET", "REGULAR", "AFTER"}:
+                current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
+                return (
+                    current_ny.weekday() < 5
+                    and current_ny.strftime("%Y-%m-%d") not in USA_HOLIDAYS
+                )
+
+            # KIS GAP (07:00~10:00 KST) and CLOSED are not tradable.
+            return False
         except Exception as exc:
             log_event_keepalive(
                 "USA_AUTO_SESSION_TIME_ERROR",
-                f"⚠️ [USA AUTO SESSION] 정규장 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
+                f"⚠️ [USA AUTO SESSION] 23시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
             return False
@@ -8636,10 +8649,12 @@ def manual_position_guard_thread():
 
 
 def close_all_positions_at_market_close(close_reason=""):
-    """장마감 강제 청산
+    """KOR 장마감 강제 청산
+
+    USA 전략 포지션은 이 함수의 자동 EOD 청산 대상이 아니다.
 
     핵심 보호:
-    1) 국내/미국 모두 실제 주문 전송 성공을 1차 성공으로 인정한다.
+    1) 실제 주문 전송 성공을 1차 성공으로 인정한다.
     2) 주문 직후 잔고가 아직 반영되지 않았다고 같은 수량을 재매도하지 않는다.
     3) 잔고 확인은 주문 후 충분히 기다린 뒤, 제한된 횟수로만 수행한다.
     4) 이미 매도 성공한 종목은 당일 장마감 청산 완료 후보로 기록한다.
@@ -9455,7 +9470,7 @@ def check_pre_market_time():
 
 
 def check_market_time():
-    """장 시간 검사 및 장마감 임박 시 강제 청산."""
+    """Keep KOR close handling; route USA across supported sessions without EOD liquidation."""
     mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     now_kst = _as_kst_datetime()
     kst_str = now_kst.strftime("%H%M")
@@ -9490,23 +9505,12 @@ def check_market_time():
             return True
 
         if usa_session == "DAY":
+            # DAY is a valid USA execution session. Do not flatten at its clock boundary;
+            # positions may continue through PREMARKET/REGULAR/AFTER and into another NY date.
             LIVE_CONFIG["USA_SESSION"] = usa_session
-            if is_usa_daymarket_close_window_kst(now_kst):
-                if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    close_label = usa_daymarket_close_window_label_kst(now_kst)
-                    close_msg = (
-                        f"⏰ [USA DAY 일일 청산] 주간거래 종료 전 전량 청산 개시\n"
-                        f"• 청산 구간: {close_label}\n"
-                        "• 신규 자동매수/매도는 중단하고 보유 SOXL/SOXS를 정리합니다."
-                    )
-                    if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED", False):
-                        log_to_all(COL_SUMM, close_msg)
-                        send_telegram_message(close_msg)
-                        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
-                    close_all_positions_at_market_close(close_reason="USA_DAY")
-                return True
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
+            LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
             return True
 
         if usa_session == "PREMARKET":
@@ -9550,22 +9554,8 @@ def check_market_time():
                     send_telegram_message(observation_status_msg)
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
 
-            # USA AFTER 종료 10분 전(KST 06:50~07:00): 자동 주문을 막고 전략 ETF를 전량 청산한다.
-            if is_usa_after_market_close_window_kst(now_kst):
-                if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    close_label = usa_after_market_close_window_label_kst(now_kst)
-                    close_msg = (
-                        f"⏰ [USA AFTER 장마감 청산] 애프터마켓 종료 전 전량 청산 개시\n"
-                        f"• 청산 구간: {close_label}\n"
-                        "• 신규 자동매수/매도 중단 — 보유 SOXL/SOXS 전략 포지션을 정리합니다."
-                    )
-                    after_notice_date = now_ny.strftime("%Y-%m-%d")
-                    if str(LIVE_CONFIG.get("_USA_AFTER_MARKET_CLOSE_NOTICE_DATE") or "") != after_notice_date:
-                        log_to_all(COL_SUMM, close_msg)
-                        send_telegram_message(close_msg)
-                        LIVE_CONFIG["_USA_AFTER_MARKET_CLOSE_NOTICE_DATE"] = after_notice_date
-                    close_all_positions_at_market_close(close_reason="USA_AFTER")
-                return True
+            # USA AFTER 종료에도 전략 포지션은 강제 청산하지 않는다.
+            # KIS GAP에 들어가기 전 마지막 신호를 유지하고 다음 DAY 세션으로 이어간다.
 
             if is_observation_mode():
                 # 관망 모드에서도 가상 포지션은 AFTER 종료 직전까지 유지한다.
@@ -11667,7 +11657,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
 
 
 def _decision_engine_poll_positions(mode, now_kst):
-    """Decision-only position maintenance: pending-order reconciliation and EOD exits."""
+    """Reconcile positions, retain USA holdings overnight, and keep the KOR EOD exit."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return
@@ -11685,25 +11675,27 @@ def _decision_engine_poll_positions(mode, now_kst):
     if not ticker:
         return
 
-    current_date = (
-        now_kst.strftime("%Y%m%d") if mode == "KOR"
-        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
-    )
-    entry_date = str(position.get("session_date") or "")
     reason = str(position.get("exit_reason") or "") if position.get("exit_requested") else ""
-    if entry_date and entry_date != current_date:
-        reason = "OVERNIGHT_SAFETY_EXIT"
-
     if mode == "KOR":
+        current_date = now_kst.strftime("%Y%m%d")
+        entry_date = str(position.get("session_date") or "")
+        if entry_date and entry_date != current_date:
+            reason = "OVERNIGHT_SAFETY_EXIT"
         local_now = now_kst
         local_clock = local_now.time().replace(tzinfo=None)
         if local_clock >= dtime(15, 15):
             reason = "EOD_15_15"
     else:
+        # Clear legacy auto-EOD flags once after upgrade. Real strategy/risk exits
+        # (NEUTRAL confirmation, trend reversal, Hard Stop, etc.) are preserved.
+        if reason.upper().startswith(("EOD_", "OVERNIGHT_")):
+            position["exit_requested"] = False
+            position["exit_reason"] = ""
+            position.pop("exit_source", None)
+            state["positions"][mode] = position
+            _decision_engine_trade_state_save()
+            reason = ""
         local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
-        local_clock = local_now.timetz().replace(tzinfo=None)
-        if local_clock >= dtime(15, 50):
-            reason = "EOD_15_50"
 
     if not reason:
         return
@@ -11712,7 +11704,6 @@ def _decision_engine_poll_positions(mode, now_kst):
         return
 
     poll_key = local_now.strftime("%Y%m%d%H%M")
-    poll_name = f"{mode}_DECISION_EXIT"
     with DECISION_EXIT_POLL_LOCK:
         if DECISION_EXIT_LAST_POLL.get(mode) == poll_key:
             return
@@ -11721,10 +11712,10 @@ def _decision_engine_poll_positions(mode, now_kst):
 
 
 def decision_engine_exit_monitor_thread():
-    """Maintain Decision Engine positions and end-of-day liquidation only."""
+    """Maintain strategy/risk exits; only KOR has a scheduled end-of-day liquidation."""
     log_to_file(
-        "📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 "
-        "| KOR 15:15 KST / USA 15:50 NY 전량청산"
+        "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 "
+        "| KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지"
     )
     while True:
         try:
@@ -12633,7 +12624,7 @@ if __name__ == "__main__":
         "USA QQQ+SOXX+VIXY+USO+IEF. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
-        "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."
+        "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
     log_to_file(
         "🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 "
@@ -12659,7 +12650,7 @@ if __name__ == "__main__":
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
         "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST "
-        "| 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용"
+        "| /auto on: USA DAY/PREMARKET/REGULAR/AFTER 주문 허용, GAP/엔진 pause 제외"
     )
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
