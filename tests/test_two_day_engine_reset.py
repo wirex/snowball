@@ -46,7 +46,7 @@ class TwoDayEngineResetTests(unittest.TestCase):
 
     def test_reset_date_is_persisted_per_market(self):
         reset = self.functions["_reset_engine_session_for_mode"]
-        saver = self.functions["save_engine_state"]
+        saver = self.engine_state_functions["save_engine_state"]
         self.assertIn('"_ENGINE_RESET_DATE"', reset)
         self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
 
