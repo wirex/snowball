@@ -117,7 +117,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(to_float({"close": "1,234.50"}, ["close"]), 1234.5)
         self.assertIsNone(to_float({"close": "N/A"}, ["close"]))
 
-    def test_usa_simple_snapshot_skips_kis_cme_and_leaves_nq_for_yahoo(self):
+    def test_usa_simple_snapshot_uses_qqq_and_soxx_etfs_without_futures(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -138,12 +138,13 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
 
-        self.assertIsNone(result["NQ"])
-        self.assertNotIn("NQ", result["errors"])
+        self.assertIsNone(result["QQQ"])
+        self.assertIsNone(result["SOXX"])
+        self.assertNotIn("NQ", result)
         self.assertFalse(any(call[0] == "futures" for call in calls))
         self.assertEqual(
             [call[1] for call in calls if call[0] == "stock"],
-            ["SOXX"],
+            ["QQQ", "SOXX"],
         )
 
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
