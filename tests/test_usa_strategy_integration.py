@@ -23,9 +23,14 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertNotIn("from runtime_loop import", self.server)
         self.assertNotIn("t_data.start()", self.server)
 
-    def test_trend_score_uses_ema_structure_not_raw_price_change(self):
-        self.assertIn("def analyze_trend(values):", self.strategy)
-        self.assertIn("ema20_ema50_spread_pct", self.strategy)
+    def test_kor_and_usa_use_the_same_completed_bar_trend_algorithm(self):
+        self.forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        self.market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("def analyze_completed_trend(", self.forecast)
+        self.assertIn("analyze_completed_trend,", self.strategy)
+        self.assertIn("analyze_completed_trend(", self.market_data)
+        self.assertNotIn("def analyze_trend(values):", self.strategy)
+        self.assertNotIn("ema20_ema50_spread_pct", self.strategy)
         self.assertNotIn("day_score = _scaled(day_pct", self.strategy)
         self.assertNotIn('if close > vwap:', self.strategy)
 
