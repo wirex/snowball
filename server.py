@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.02
+# Version: 12.02.03
+# 12.02.03: Restore the KOR/USA scorer functions required by DecisionEngine after dead-code pruning.
 # 12.02.02: Remove unreachable GainzAlgo, dead guards and unused legacy helpers; preserve active KOR/USA Decision Engine and position recovery.
 # 12.02.01: Set direction boundaries to ±10 and require two-sample initial entry confirmation.
 # 12.01.34: Enforce KIS-only sourcing for every U.S. ETF input.
@@ -20,7 +21,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.02"
+VERSION = "12.02.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
