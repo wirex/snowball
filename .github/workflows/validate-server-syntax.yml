@@ -17,6 +17,8 @@ jobs:
       matrix:
         target:
           - server.py
+          - google_sheets_runtime.py
+          - telegram_delivery_runtime.py
           - server_runtime_binding.py
           - state_persistence_runtime.py
           - engine_state_runtime.py
