@@ -27,6 +27,7 @@ jobs:
           - position_exit_runtime.py
           - order_execution_runtime.py
           - decision_engine.py
+          - forecast_engine.py
           - market_regime_strategy.py
           - dual_market_routing.py
     steps:

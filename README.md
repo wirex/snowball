@@ -1,12 +1,14 @@
 # SnowBall
 
+**Unified KOR/USA forecast engine — 12.02.06:** KOR and USA use one common completed-bar trend algorithm in `forecast_engine.py`: both data modules normalize KIS completed 1m OHLC bars, aggregate only complete 5m buckets, and apply the same multi-horizon return + HH/HL/LH/LL structure analysis. The common scorer then blends that trend signal 70% with completed 1m/5m/15m momentum 30%, using the same ±10 score boundary and a 60% weighted directional-consensus gate. KOR no longer uses its separate EMA20/50 scoring algorithm. The data modules retain market-specific KIS instruments, session handling and source timestamps. Momentum is accepted only from an actual 1m snapshot; a 5m-only fallback cannot stand in for it. Every configured input is mandatory and must be fresh KIS data; missing, stale, non-KIS, or incomplete trend/momentum inputs return `DATA_WAIT` with no score. `PARTIAL` is diagnostic-only and is normalized to `DATA_WAIT`; notification and automatic direction application accept `READY` only. The displayed consensus is a weighted agreement ratio, not a calibrated probability or proven forecast accuracy. Historical out-of-sample validation remains required. Existing order submission, fill verification, account/position recovery, and manual position protection modules remain separate and unchanged.
+
 **KIS USA ETF timezone regression fix — 12.02.05:** Restored `timezone` in the `server.py` shared namespace. `market_data_runtime` functions are rebound to that namespace, so the missing import caused every USA ETF snapshot collector to fail before the KIS request with `NameError: timezone is not defined`. Added a regression test that exercises the rebound collector preflight for QQQ, SOXX, VIXY, USO, IEF, and UUP without issuing live KIS requests.
 
 **KIS-only test alignment — 12.02.04:** Replaced an obsolete startup test that expected the retired `_market_regime_provider_keys` loader. The active market-data installer continues to expose KIS snapshot adapters only; the old external-provider credential helper is not restored.
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.05
+## Current production architecture — 12.02.06
 
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The active KOR data collector keeps its historical VWAP name but only supplies futures/flow/FX context to the shared Decision Engine. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
@@ -385,7 +387,10 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
 
 
-## Decision Engine scoring profiles — 12.01.28
+## Historical Decision Engine scoring profiles — 12.01.28 (superseded by 12.02.06)
+
+> The following is retained as historical context only. Current KOR/USA scoring uses the shared `forecast_engine.py` and strict complete-input `DATA_WAIT` policy documented at the top of this README.
+
 
 ### USA
 

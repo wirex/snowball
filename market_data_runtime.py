@@ -712,7 +712,10 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
     now_kst = datetime.fromtimestamp(
         now_ts, timezone.utc
     ).astimezone(ZoneInfo("Asia/Seoul"))
-    from market_regime_strategy import analyze_trend
+    from forecast_engine import (
+        analyze_completed_trend,
+        momentum_features_from_bars,
+    )
 
     result = {
         "futures": None,
@@ -791,8 +794,24 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     # Never score the still-forming minute.
                     if bar_ts >= now_ts - 60.0:
                         continue
-                    valid.append((bar_ts, price))
-                valid.sort(key=lambda item: item[0])
+                    open_price = _safe_float(
+                        row.get("futs_oprc") or row.get("oprc"), price
+                    )
+                    high_price = _safe_float(
+                        row.get("futs_hgpr") or row.get("hgpr"), price
+                    )
+                    low_price = _safe_float(
+                        row.get("futs_lwpr") or row.get("lwpr"), price
+                    )
+                    valid.append({
+                        "timestamp": bar_ts,
+                        "open": open_price if open_price > 0 else price,
+                        "high": max(price, high_price if high_price > 0 else price),
+                        "low": min(price, low_price if low_price > 0 else price),
+                        "close": price,
+                        "volume": 0.0,
+                    })
+                valid.sort(key=lambda item: item["timestamp"])
                 if len(valid) >= 55:
                     chart_rows = valid
                     selected_code = str(code)
@@ -802,9 +821,13 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     selected_code = str(code)
 
             if len(chart_rows) >= 55:
-                closes = [item[1] for item in chart_rows[-240:]]
-                trend = analyze_trend(closes)
-                latest_ts, latest_price = chart_rows[-1]
+                trend_rows = chart_rows[-1200:]
+                closes = [item["close"] for item in trend_rows[-240:]]
+                trend = analyze_completed_trend(
+                    trend_rows, input_interval_minutes=1
+                )
+                latest_ts = trend_rows[-1]["timestamp"]
+                latest_price = trend_rows[-1]["close"]
                 result["futures"] = {
                     "last": latest_price,
                     "timestamp": latest_ts,
@@ -816,6 +839,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "symbol": selected_code,
                     "session": market_div,
                     "bars": len(closes),
+                    **momentum_features_from_bars(trend_rows),
                 }
             else:
                 result["errors"]["K200F"] = (
@@ -839,26 +863,60 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                 )
                 if close_col is None:
                     raise RuntimeError("종가 컬럼 없음")
-                close_values = pd.to_numeric(
-                    completed[close_col], errors="coerce"
-                ).dropna()
-                if len(close_values) < 55:
-                    raise RuntimeError(f"KIS 완료 1분봉 부족({len(close_values)}/55)")
-                last_row = completed.iloc[-1]
-                date_text = str(last_row.get("stck_bsop_date") or "")
-                time_text = str(last_row.get("stck_cntg_hour") or "")
-                date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
-                time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
-                if len(date_digits) != 8 or not time_digits:
-                    raise RuntimeError("KIS 완료봉 시각 정보 없음")
-                time_digits = time_digits[:6].ljust(6, "0")
-                latest_dt = datetime.strptime(
-                    date_digits + time_digits, "%Y%m%d%H%M%S"
-                ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
-                latest_ts = latest_dt.timestamp()
-                trend = analyze_trend(close_values.tolist()[-240:])
+                minute_rows = []
+                for _, source_row in completed.iterrows():
+                    close_value = _safe_float(source_row.get(close_col))
+                    if close_value <= 0:
+                        continue
+                    date_text = str(source_row.get("stck_bsop_date") or "")
+                    time_text = str(source_row.get("stck_cntg_hour") or "")
+                    date_digits = "".join(ch for ch in date_text if ch.isdigit())[:8]
+                    time_digits = "".join(ch for ch in time_text if ch.isdigit())[:6]
+                    if len(date_digits) != 8 or not time_digits:
+                        continue
+                    time_digits = time_digits[:6].ljust(6, "0")
+                    try:
+                        bar_dt = datetime.strptime(
+                            date_digits + time_digits, "%Y%m%d%H%M%S"
+                        ).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                    except Exception:
+                        continue
+                    high_col = next(
+                        (name for name in ("stck_hgpr", "high") if name in completed.columns),
+                        None,
+                    )
+                    low_col = next(
+                        (name for name in ("stck_lwpr", "low") if name in completed.columns),
+                        None,
+                    )
+                    open_col = next(
+                        (name for name in ("stck_oprc", "open") if name in completed.columns),
+                        None,
+                    )
+                    high_value = _safe_float(source_row.get(high_col), close_value) if high_col else close_value
+                    low_value = _safe_float(source_row.get(low_col), close_value) if low_col else close_value
+                    open_value = _safe_float(source_row.get(open_col), close_value) if open_col else close_value
+                    minute_rows.append({
+                        "timestamp": bar_dt.timestamp(),
+                        "open": open_value if open_value > 0 else close_value,
+                        "high": max(close_value, high_value if high_value > 0 else close_value),
+                        "low": min(close_value, low_value if low_value > 0 else close_value),
+                        "close": close_value,
+                        "volume": 0.0,
+                    })
+                minute_rows.sort(key=lambda item: item["timestamp"])
+                if len(minute_rows) < 55:
+                    raise RuntimeError(
+                        f"KIS 완료 1분봉 시각 포함 데이터 부족({len(minute_rows)}/55)"
+                    )
+                close_values = [item["close"] for item in minute_rows]
+                latest_row = minute_rows[-1]
+                latest_ts = latest_row["timestamp"]
+                trend = analyze_completed_trend(
+                    minute_rows[-1200:], input_interval_minutes=1
+                )
                 result["stocks"][key] = {
-                    "last": float(close_values.iloc[-1]),
+                    "last": float(latest_row["close"]),
                     "timestamp": latest_ts,
                     "age_sec": max(0.0, now_ts - latest_ts),
                     "trend": trend,
@@ -867,6 +925,7 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
                     "source_frequency": "1m",
                     "symbol": ticker,
                     "bars": int(len(close_values)),
+                    **momentum_features_from_bars(minute_rows[-240:]),
                 }
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"

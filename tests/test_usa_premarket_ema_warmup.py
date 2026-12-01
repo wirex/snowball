@@ -19,9 +19,11 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
         self.assertIn("def build_usa_intraday_snapshot_from_bars(", self.strategy_source)
 
     def test_incomplete_completed_bar_history_is_not_scoreable(self):
-        self.assertIn("def analyze_usa_trend(", self.strategy_source)
-        self.assertIn("five_minute_bars", self.strategy_source)
-        self.assertIn("required_bars", self.strategy_source)
+        self.assertIn("analyze_completed_trend", self.strategy_source)
+        self.assertIn("def analyze_completed_trend(", (Path(__file__).resolve().parents[1] / "forecast_engine.py").read_text(encoding="utf-8"))
+        forecast = (Path(__file__).resolve().parents[1] / "forecast_engine.py").read_text(encoding="utf-8")
+        self.assertIn("five_minute_bars", forecast)
+        self.assertIn("required_bars", forecast)
         self.assertIn("trend_ready", self.runtime_source)
         self.assertIn("trend_required_bars", self.runtime_source)
 

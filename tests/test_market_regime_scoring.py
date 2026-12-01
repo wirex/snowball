@@ -48,15 +48,52 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_analyze_trend_detects_uptrend_downtrend_and_fast_turn(self):
-        rising = [100.0 + index * 0.15 for index in range(100)]
-        falling = [120.0 - index * 0.15 for index in range(100)]
-        reversal = rising + [rising[-1] - index * 0.55 for index in range(14)]
-        self.assertEqual(strategy.analyze_trend(rising)["trend_direction"], "BULLISH")
-        self.assertEqual(strategy.analyze_trend(falling)["trend_direction"], "BEARISH")
-        self.assertLess(strategy.analyze_trend(reversal)["trend_score"], 0.0)
+    def test_kor_and_usa_share_one_completed_bar_trend_analyzer(self):
+        from forecast_engine import analyze_completed_trend
+
+        self.assertIs(strategy.analyze_usa_trend, analyze_completed_trend)
+        base_ts = (1_795_000_000 // 300) * 300
+
+        def minute_bars(prices):
+            return [
+                {
+                    "timestamp": base_ts + index * 60,
+                    "open": price,
+                    "high": price + 0.03,
+                    "low": price - 0.03,
+                    "close": price,
+                }
+                for index, price in enumerate(prices)
+            ]
+
+        rising = [100.0 + index * 0.15 for index in range(150)]
+        falling = [130.0 - index * 0.15 for index in range(150)]
+        reversal = (
+            [100.0 + index * 0.15 for index in range(100)]
+            + [115.0 - index * 0.55 for index in range(100)]
+        )
+        up = analyze_completed_trend(minute_bars(rising))
+        down = analyze_completed_trend(minute_bars(falling))
+        turn = analyze_completed_trend(minute_bars(reversal))
+
+        self.assertTrue(up["ready"])
+        self.assertTrue(down["ready"])
+        self.assertTrue(turn["ready"])
+        self.assertEqual(up["trend_direction"], "BULLISH")
+        self.assertEqual(down["trend_direction"], "BEARISH")
+        self.assertLess(turn["trend_score"], 0.0)
+        self.assertEqual(up["basis"], "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
 
+
+    def test_shared_trend_engine_waits_without_real_bar_timestamps(self):
+        result = strategy.analyze_usa_trend(
+            [100.0 + index * 0.1 for index in range(120)]
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 0)
+        self.assertIsNone(result["trend_score"])
+        self.assertEqual(result["trend_direction"], "WAIT")
 
     def test_five_minute_aggregator_discards_any_bucket_missing_a_one_minute_candle(self):
         base_ts = (1_795_000_000 // 300) * 300
@@ -279,7 +316,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertEqual(result["five_minute_bars"], 60)
         self.assertEqual(result["required_bars"], 10)
         self.assertEqual(result["trend_direction"], "BULLISH")
-        self.assertEqual(result["basis"], "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE")
+        self.assertEqual(result["basis"], "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
 
     def test_kis_snapshot_uses_black_friday_early_close_not_after_hours_bar(self):
