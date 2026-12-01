@@ -126,6 +126,672 @@ from market_regime_strategy import (
 from market_regime_strategy import analyze_trend as analyze_market_trend
 
 
+from decision_engine import DECISION_ENGINE
+import requests
+import gspread
+from google.oauth2.service_account import Credentials
+
+# 11.10.02: Runtime-only cache; DataFrames are deliberately kept outside LIVE_CONFIG persistence.
+
+# 표준 출력 라인 버퍼링
+sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
+
+print("\n\n\n\n\n")
+print(f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})...\n")
+print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
+
+
+# ==============================================================================
+# 2. Paths & Constants
+# ==============================================================================
+SYS_DIR = "/Users/wirex/src/trading"
+GLOBAL_NEWS_STATE_PATH = os.path.join(SYS_DIR, "global_news_market_state.json")
+GLOBAL_NEWS_LOCAL_STATE_PATH = os.path.join(SYS_DIR, "global_news_local_state.json")
+GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
+GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE = 70.0
+CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
+STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
+# 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
+LOG_DIR = os.path.join(SYS_DIR, "logs")
+# server.log is the active file; completed days are archived as server_YYYYMMDD.log.
+LOG_ACTIVE_FILE = os.path.join(LOG_DIR, "server.log")
+LOG_RETENTION_DAYS = 3
+_LOG_ACTIVE_DATE = None
+_LOG_LAST_RETENTION_CLEANUP_DATE = None
+_LOG_FILE_LOCK = threading.Lock()
+SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
+TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
+MANUAL_POSITION_STATE_PATH = os.path.join(SYS_DIR, "manual_position_state.json")
+MANUAL_POSITION_STATE_LOCK = threading.RLock()
+RANGE_GUARD_STATE_PATH = os.path.join(SYS_DIR, "range_guard_state.json")
+RANGE_GUARD_STATE_LOCK = threading.RLock()
+RANGE_GUARD_PENDING_TICKERS = set()
+OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
+# Legacy path retained only to migrate a pre-existing verified holding once.
+USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
+DECISION_ENGINE_TRADE_STATE_PATH = os.path.join(SYS_DIR, "fast_stochastic_trade_state.json")
+MARKET_REGIME_STATE_PATH = os.path.join(SYS_DIR, "market_regime_state.json")
+MARKET_REGIME_STATE = None
+MARKET_REGIME_STATE_LOCK = threading.RLock()
+USA_MARKET_REGIME_HISTORY_PATH = os.path.join(SYS_DIR, "usa_market_regime_intraday_history.json")
+USA_MARKET_REGIME_HISTORY = None
+USA_MARKET_REGIME_HISTORY_LOCK = threading.RLock()
+USA_SOXX_ORB_STATE_LOCK = threading.RLock()
+KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
+TRADE_JOURNAL_MAX_TRADES = 200
+
+# 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
+OBSERVATION_MODE = True
+# 임시 정책: /auto on 이어도 양 시장 정규장에서만 자동 주문을 허용한다.
+# False로 바꾸면 기존의 비정규장 자동매매 제한 없는 정책으로 복귀한다.
+AUTO_TRADE_REGULAR_SESSION_ONLY = True
+# 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
+# /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
+
+# 휴장일/장외 테스트용 강제 실행 모드
+# OFF = 실거래 시간 규칙 그대로
+# KOR = 휴장일에도 KOR 엔진을 강제 실행(데이터가 제공되는 경우)
+# USA = 휴장일에도 USA 엔진을 강제 실행(데이터가 제공되는 경우)
+# ※ 평소에는 OFF. KOR/USA 지정 시 휴장/장외 테스트를 강제합니다.
+# 실제 주문 차단 여부는 기존 매매 제어 로직을 따르며, 관망모드는 사용하지 않습니다.
+# FORCE_TEST_MARKET = "USA"
+# FORCE_TEST_MARKET = "KOR"
+
+# 매매 타겟 종목
+KOR_LEV, KOR_INV = "069500", "114800"
+USA_LEV, USA_INV = "SOXL", "SOXS"
+
+# 컬럼 인덱스 (구글 시트)
+COL_DECI, COL_SUMM = 13, 14
+
+# KIS API 호출 간격 (초)
+KIS_MIN_REQUEST_INTERVAL = 0.5
+
+# 11.04.01: USA data loop target cadence (quotes are separately throttled/cached).
+# 11.20.23: One extra current-price sample for flow observation during USA DAY only.
+USA_EARLY_WARNING_MIN_MOVE_PCT = 0.20
+USA_EARLY_WARNING_LOOKBACK_SEC = 60.0
+USA_EARLY_WARNING_PRICE_STALE_SEC = 8.0
+USA_EARLY_WARNING_STATE = {}
+
+# 손절 후 기본 쿨다운 (초)
+STOP_LOSS_COOLDOWN_SEC = 30
+
+
+# ==============================================================================
+# 3. Global State
+# ==============================================================================
+CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
+CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
+
+# 10.01.14: 런타임 상태값은 위 전역 설정 블록에서 초기화한다.
+
+# USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
+
+ACCESS_TOKEN = ""
+TOKEN_EXPIRE_TIME = 0
+
+# 일일 통계
+TODAY_TRADE_COUNT = 0
+TODAY_LOSS_COUNT = 0
+TODAY_TOTAL_LOSS_COUNT = 0
+TODAY_NET_RETURN = 0.0
+TODAY_CUMULATIVE_LOSS_PCT = 0.0
+TRADING_SHUTDOWN_TODAY = False
+CONSECUTIVE_LOSS_COUNT = 0
+
+# 엔진 제어
+IS_ENGINE_RUNNING = True
+BUY_DISABLED = False
+
+# 손절 / 쿨다운
+STOP_LOSS_IN_PROGRESS = False
+STOP_LOSS_COOLDOWN_UNTIL = 0.0
+STOP_LOSS_COOLDOWN_DICT = {}
+
+# 수동 매수 보호 종목
+MANUAL_PROTECTED_TICKERS = set()
+
+# 수동 지정가 매도 정정용 미체결 주문
+MANUAL_PENDING_SELL_ORDERS = {}
+
+# 10.03.23: 매도 후 동일 방향 자동 재진입 방지 상태.
+REENTRY_WAIT_STATE = {
+    "KOR": {"active": False, "blocked_direction": "", "ticker": "", "reason": ""},
+    "USA": {"active": False, "blocked_direction": "", "ticker": "", "reason": ""},
+}
+
+# 기타
+LAST_ORDER_TIMESTAMP = 0.0
+BALANCE_REFRESH_REQUESTED = True
+
+# 9.22.51: 동일 방향 자동매매 의사결정 반복 호출 방지
+# 10초 루프마다 execute_decision()을 호출하면 KIS 잔고/주문가능수량 조회가 반복되어
+# EGW00215(초당 거래건수 초과) 위험이 커진다. 신호 전환은 즉시 허용하고,
+# 동일 신호는 최소 60초 간격으로만 자동 의사결정을 재평가한다.
+KIS_LAST_REQUEST_TIME = 0.0
+KIS_REQUEST_COUNT = 0
+KIS_LAST_REQUEST_TS = 0.0
+
+# 락
+KIS_API_LOCK = threading.Lock()
+# 11.28.06: Serialize K200F pre-open sampling and cache the prior night session summary.
+K200F_PREOPEN_LOCK = threading.Lock()
+KOR_NXT_PREMARKET_LOCK = threading.Lock()
+KIS_TOKEN_LOCK = threading.Lock()
+KIS_TOKEN_RETRY_AFTER = 0.0
+KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
+KIS_TOKEN_COOLDOWN_SEC = 60.0
+ORDER_LOCK = threading.Lock()
+# Serialize complete broker calls and isolate the result for each calling market thread.
+ORDER_TRANSACTION_LOCK = threading.RLock()
+ORDER_RESULT_LOCAL = threading.local()
+STATE_LOCK = threading.Lock()
+# 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
+# 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
+STATE_SAVE_LOCK = threading.Lock()
+
+# 미국 분봉 버퍼
+# 9.24.07: KIS 해외주식 현재가의 누적 거래량(tvol)으로 1분 거래량을 복원하기 위한 상태.
+USA_LIVE_QUOTE = {}
+# 11.20.23: Observation-only Smart Money Flow monitor; consumes existing KIS quote snapshots.
+# 11.25.05: Independent daily SOXL swing/seasonality observer; no order access.
+
+# The server still starts with /auto OFF; /auto on explicitly enables orders under existing safety gates.
+
+# 라이브 설정 (구글 시트에서 동기화)
+LIVE_CONFIG = {
+    # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
+    "EXIT_CONTROL_ACTIVE": False,
+    "EXIT_RANGE_HISTORY": False,
+    "EXIT_RANGE_MIN": None,
+    "EXIT_RANGE_MAX": None,
+    "HARD_STOP_PERCENT": 1.50,          # 국장 하드스탑 (%)
+    "HARD_STOP_PERCENT_USA": 3.00,      # 미장 비상 하드스탑 (%)
+    "MAX_DAILY_TRADES": 6,
+    "RESERVE_CASH": 0.0,
+    "RESERVE_CASH_USD": 10.0,
+    "PROFIT_PCT": 0.0,
+    "MANUAL_TRADING_ENABLED": False,
+    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
+    "KOR_SESSION_VWAP_ENABLED": False,
+    # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
+    "DUAL_MARKET_MONITOR_ENABLED": True,
+    "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
+    "KOR_VWAP_STOP_LOSS_PCT": 0.40,
+    "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
+    "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
+    "KOR_VWAP_FLOW_POLL_SEC": 60.0,
+    "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
+    "KOR_VWAP_FX_POLL_SEC": 60.0,
+    "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
+    "DECISION_ENGINE_KOR_ALLOC_PCT": 95.0,
+    "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
+    "MAX_CONSECUTIVE_LOSS": 3,
+    "STOP_LOSS_COOLDOWN_SEC": 180,
+    "MAX_DAILY_LOSS_PERCENT": 1.5,
+    # 실제 계좌 Equity 기준 일일 손실 감시
+    "DAILY_EQUITY_BASELINE": {},
+    "DAILY_EQUITY_CURRENT": {},
+    "DAILY_EQUITY_LOSS_PCT": {},
+    "DAILY_EQUITY_SESSION": {},
+    "DAILY_EQUITY_BASELINE_TS": {},
+    "DAILY_EQUITY_SAMPLE_INTERVAL_SEC": 30,
+    "ORDER_FILL_VERIFY_TIMEOUT_SEC": 2.5,
+    # 전환 매도는 KIS 주문 접수 직후 체결 반영 지연을 감안해 더 오래 확인한다.
+    # 동일 주문번호의 체결 상태만 재확인하고 중복 주문은 전송하지 않는다.
+    "ORDER_SELL_VERIFY_TIMEOUT_SEC": 6.0,
+    "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
+    # 전환 매도 주문이 접수됐으나 체결조회가 늦게 반영될 경우,
+    # 동일 주문번호를 최대 30초 추가 확인한다. 기존 주문은 재전송하지 않는다.
+    "ORDER_SWITCH_SELL_WAIT_SEC": 30.0,
+    "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
+    "LAST_ORDER_RESULT": None,
+    "CURRENT_POSITION": "NEUTRAL",
+    "CURRENT_MODE": "KOR",
+    # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.
+    "MANUAL_MODE_OVERRIDE": "",
+    # 9.30.20: /fast on이면 ST 근접 반대움직임 경고를 자동 /sw 전환으로 연결
+    "FAST_SWITCH_ENABLED": False,
+    # 10.01.02: 실제 정규장 시작/종료를 신호 상태 경계로 사용한다.
+    "SESSION_OPEN_RESET_KEY": "",
+    "SESSION_CLOSE_RESET_KEY": "",
+    # Per-market last full direction/EMA/structure reset date (not the daily session date).
+    "_ENGINE_RESET_DATE": {},
+    # MARKET_TYPE는 시장상태 정책(AUTO/TREND/SIDEWAYS) 설정값이며 KOR/USA나 엔진명이 아니다.
+    "MARKET_TYPE": "AUTO",
+    # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
+    # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
+    "CURRENT_RESOLVED_MARKET_TYPE": "SESSION_EMA",
+    # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
+    "_LAST_TIMING_ALERT_DIRECTION": {},
+    # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
+    "_LAST_TIMING_ALERT_RECORD": {},
+    # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
+    "_TIMING_ALERT_LAST_TS": 0.0,
+    "RESOLVED_ENGINE": "SESSION_EMA",
+    # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
+    "PRICE_PATTERN_ENABLED": True,
+    # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
+    "MAJOR_SWING_3M_ENABLED": True,
+    # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
+    "SWING_BOS_5M_ENABLED": True,
+    # 11.25.02: Confirmed 5m BOS/CHoCH owns direction over every EMA signal until the next structural event.
+    "BOS_CHOCH_5M_ALGORITHM_ENABLED": True,
+    "BOS_CHOCH_5M_QUALITY_FILTER_ENABLED": True,
+    "BOS_CHOCH_5M_ATR_PERIOD": 10,
+    "BOS_CHOCH_5M_VOLUME_LOOKBACK": 10,
+    "BOS_CHOCH_5M_MIN_BREAK_ATR": 0.15,
+    "BOS_CHOCH_5M_MIN_RELATIVE_VOLUME": 1.20,
+    "BOS_CHOCH_5M_STRONG_BREAK_ATR": 0.40,
+    "BOS_CHOCH_5M_STRONG_RELATIVE_VOLUME": 2.00,
+    "BOS_CHOCH_5M_MISSING_VOLUME_MIN_BREAK_ATR": 0.35,
+    "EMA_ANGLE_ADAPTIVE_ENABLED": True,
+    "EMA_ANGLE_BASE_THRESHOLD_DEG": 2.5,
+    "EMA_ANGLE_MIN_THRESHOLD_DEG": 1.5,
+    "EMA_ANGLE_MAX_THRESHOLD_DEG": 4.5,
+    "EMA_ANGLE_ATR_PERIOD": 14,
+    "EMA_ANGLE_ATR_BASELINE_BARS": 60,
+    "EMA520_SWING_3VOTE_ENABLED": True,  # Observation only; never vetoes 30-bar swing final direction.
+    # 11.19.08: Final direction changes only after the ordered 30-bar BOS level is crossed on close.
+    "EMA520_MIN_DIRECTION_HOLD_MINUTES": 0,
+    # Legacy SWING_BOS_5M mode is disabled; BOS_CHOCH_5M uses its dedicated priority direction latch.
+    "SWING_BOS_5M_FILTER_ENABLED": False,
+    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
+    "SWING_BOS_5M_LEFT_BARS": 2,
+    "SWING_BOS_5M_RIGHT_BARS": 2,
+    "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
+    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
+    # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
+    # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
+    # This price-action overlay is risk context only; it cannot replace a latched BOS/CHoCH direction or create an independent entry.
+    "SWING_BOS_PRICE_ACTION_SHOCK_ENABLED": True,
+    "SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS": 5,
+    "SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT": 0.03,
+    "SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_USA": 0.80,
+    "SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_USA": 1.00,
+    "SWING_BOS_PRICE_ACTION_SHOCK_RVOL_USA": 1.20,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_USA": 1.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_USA": 1.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_USA": 2.00,
+    "SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_KOR": 0.30,
+    "SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_KOR": 0.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_RVOL_KOR": 1.20,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_KOR": 0.60,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_KOR": 0.90,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_KOR": 2.00,
+    # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
+    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": False,
+    "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
+    "USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN": 3.0,
+    "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
+    "USA_DAY_SOX_INTRADAY_MIN_15M_PCT": 0.20,
+    "USA_DAY_SOX_DAILY_MIN_CHANGE_PCT": 0.50,
+    "USA_DAY_SOX_EMA15_MIN_SLOPE_PCT": 0.03,
+    "USA_DAY_SOX_PULLBACK_TOLERANCE_PCT": 0.20,
+    "USA_DAY_SOX_BREAK_BUFFER_PCT": 0.02,
+    "USA_DAY_SOX_RVOL_MIN": 1.10,
+    "_USA_DAY_SOX_PULLBACK_LAST_EVENT_KEY": "",
+    "_USA_DAY_SOX_PULLBACK_LAST_RESULT": {},
+    # 10.03.14: 시장별 Major Swing 파라미터 분리.
+    "MAJOR_SWING_3M_LEFT_BARS": 4,
+    "MAJOR_SWING_3M_RIGHT_BARS": 3,
+    "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR": 0.50,
+    "MAJOR_SWING_3M_MIN_GAP_BARS": 10,
+    "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
+    "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
+    "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA": 0.60,
+    "MAJOR_SWING_3M_MIN_GAP_BARS_USA": 8,
+    # 10.09.11: 양 시장의 구조 판정은 1분 완료봉 기준. 3분봉 진입 확인 설정과 분리한다.
+    "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS": 2,
+    "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.15,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
+    # 10.15.12: USA 방향 후보는 표시용 메이저 피벗보다 조금 민감하게 검출하되,
+    # 완료 1분봉 2개 연속 확인을 통과한 뒤에만 PREMARKET/DAY 방향을 확정한다.
+    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA": 0.15,
+    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA": 2,
+    # 10.16.04: 공통 골짜기 구조 알고리즘. 100거래일 1분봉 비교에서 국장 0.20%를 적용하고, 미장 0.30%는 휩소 억제 기준으로 유지한다.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR": 0.20,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
+    # 10.16.06: 기본 구조 라인 완충값.
+    "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
+    # 10.16.13: USA BULL의 저항 돌파 추가 여유는 0.05%만 사용한다. 0.30% 추가 요구 제거.
+    "USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT": 0.05,
+    # 10.16.14: FLAT/이중바닥 후 저항 재돌파도 BULL 후보로 인정하기 위한 최소 반등률.
+    "USA_TREND_STRUCTURE_BULLISH_RECLAIM_MIN_REBOUND_PCT": 0.70,
+    # 강한 V자 반등은 같은 0.05% 돌파와 저점 대비 반등률을 만족하면 1봉 확인을 허용한다.
+    "USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED": True,
+    "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
+    # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
+    # 10.20.12: Unified completed-bar MA10 direction engine.
+    "EMA520_SLOPE_LOOKBACK": 3,
+    "EMA520_SLOPE_MIN_PCT": 0.01,
+    # 10.21.30: KOR/USA 모두 완료봉 EMA20 추세로 반대 방향 EMA5/EMA20 휩소를 억제한다.
+    "KOR_EMA20_TREND_FILTER_ENABLED": True,
+    "KOR_EMA20_TREND_LOOKBACK_BARS": 15,
+    "KOR_EMA20_TREND_MIN_SLOPE_PCT": 0.02,
+    # 10.26.02: Strong KOR bearish reversal may bypass a lagging 15-bar EMA20 trend after 2 completed bars.
+    "KOR_EMA20_BEARISH_EARLY_ENABLED": True,
+    "KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS": 2,
+    "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.20,
+    "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.03,
+    "USA_EMA20_TREND_FILTER_ENABLED": True,
+    "USA_EMA20_TREND_LOOKBACK_BARS": 20,
+    "USA_EMA20_TREND_MIN_SLOPE_PCT": 0.05,
+    # 10.21.32: USA BULLISH early path; 10.22.06 adds a guarded BEARISH early path.
+    # Early paths still require completed-bar alignment and directional confirmation.
+    "USA_EMA20_BULLISH_EARLY_ENABLED": True,
+    "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS": 5,
+    "USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT": 0.01,
+    "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS": 2,
+    # 11.04.03: Alternative early recovery confirmation can release the 60-bar bullish lock only after a fresh shorter-structure breakout.
+    "USA_EARLY_BULLISH_RECOVERY_ENABLED": True,
+    "USA_EARLY_BULLISH_RECOVERY_LOOKBACK_BARS": 20,
+    "USA_EARLY_BULLISH_RECOVERY_BREAKOUT_BUFFER_PCT": 0.05,
+    "USA_EARLY_BULLISH_RECOVERY_MIN_EMA20_TREND_SLOPE_PCT": 0.05,
+    "USA_EMA20_BEARISH_EARLY_ENABLED": True,
+    "USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS": 5,
+    "USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.05,
+    "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
+    "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
+    "EMA520_CONFIRM_BARS": 2,
+    # 11.18.19: Rolling 180-bar EMA20 trend is retained as diagnostic context only.
+    "PRIMARY_TREND_LOOKBACK_BARS": 180,
+    "PRIMARY_TREND_MIN_SLOPE_PCT": 0.30,
+    "PRIMARY_TREND_BREAK_BUFFER_PCT": 0.10,
+    "PRIMARY_TREND_BREAK_CONFIRM_BARS": 3,
+    # Direction is controlled only by the completed 5m EMA20 angle; 5m BOS remains a separate risk observer.
+    # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
+    "EMA520_MIN_GAP_PCT": 0.0,
+    "EMA520_FAST_MIN_GAP_PCT": 0.0,
+    "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
+    # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
+    "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
+    # 11.11.07: USA EMA golden/dead cross alerts have no minimum percentage separation.
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT": 0.0,
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT": 0.0,
+    "USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS": 2,
+    # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
+    "EMA520_REVERSAL_GUARD_BARS": 15,
+    "EMA520_REVERSAL_CONFIRM_BARS": 3,
+    # 11.12.02: Adaptive USA FAST reversal scoring; missing stats/recent flips fail closed.
+    "USA_EMA520_ADAPTIVE_FAST_ENABLED": True,
+    "USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    # 11.12.08: Shared KOR/USA adaptive FAST scoring and chop-window settings.
+    "EMA520_ADAPTIVE_FAST_ENABLED": True,
+    "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    # 11.13.03: Observation-only five-completed-bar watch for bearish crosses against a bullish regime.
+    "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED": True,
+    "EMA520_BULLISH_DEAD_CROSS_WATCH_BARS": 5,
+    # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
+    "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
+    "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
+    "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
+    # 10.27.09: Fast KOR reversal candidate after fresh EMA5/EMA10 crosses.
+    # This raises the candidate sooner but never bypasses the outer Local AI approval gate.
+    "KOR_EMA520_FAST_REVERSAL_ENABLED": True,
+    "KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS": 3,
+    "KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT": 0.08,
+    "KOR_EMA520_FAST_BEARISH_MIN_SLOPE_PCT": 0.005,
+    "KOR_EMA520_FAST_BULLISH_MIN_CLOSE_GAP_PCT": 0.10,
+    "KOR_EMA520_FAST_BULLISH_MIN_SLOPE_PCT": 0.02,
+    "EMA520_FAST_DISTANCE_PCT": 0.30,
+    "EMA520_FAST_SLOPE_PCT": 0.08,
+    # 10.22.21: 국장/미장 모두 60개 완료봉의 장기 추세와 가격 구조로 양방향 휩소를 억제한다.
+    "KOR_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
+    "KOR_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
+    "KOR_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
+    "KOR_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    # USA structure defaults
+    "USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
+    "USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
+    # 10.23.02: A USA reversal from BEARISH must reclaim the rolling 60-bar closing peak with buffer.
+    "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT": True,
+    # 10.23.02: Strong downside confirmed on three completed bars may release the long-uptrend BEARISH lock.
+    "USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED": True,
+    "USA_EMA520_BEARISH_FAST_CONFIRM_BARS": 3,
+    "USA_EMA520_BEARISH_FAST_SLOPE_LOOKBACK_BARS": 3,
+    "USA_EMA520_BEARISH_FAST_MIN_SLOPE_PCT": 0.15,
+    "USA_EMA520_BEARISH_FAST_MIN_CLOSE_GAP_PCT": 0.50,
+    # 10.22.20: 대칭 우상향 잠금. 상승 추세에서 얕은 MA20 이탈만으로 BEARISH 전환하지 않는다.
+    "USA_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED": True,
+    "USA_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "USA_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "USA_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
+    "USA_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    # 10.30.07: USA DAY buy filter; based on completed NY REGULAR close -> AFTER close.
+    # Only strong AFTER declines permit a DAY SOXS entry when Quant is also BEARISH.
+    # This blocks new DAY buys only; exits, stop-loss, and other USA sessions are unaffected.
+    "USA_DAYMARKET_AFTER_FILTER_ENABLED": True,
+    "USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT": 1.50,
+    "USA_DAYMARKET_AFTER_FILTER_MAX_GAP_HOURS": 72.0,
+    "USA_DAYMARKET_AFTER_FILTER_CACHE_TTL_SEC": 5.0,
+    "_USA_DAYMARKET_AFTER_FILTER_CACHE": {},
+    # 11.18.09: Two confirmed actionable direction flips inside 60 minutes pause new entries for the rest of that market day.
+    "CHOP_BREAKER_ENABLED": True,
+    "CHOP_BREAKER_SWITCH_LIMIT": 2,
+    "CHOP_BREAKER_WINDOW_MINUTES": 60,
+    "_CHOP_BREAKER_STATE": {},
+    # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
+    "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
+    "_CLOSE_CHANGE_ANCHOR_STATE": {
+        "KOR": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
+        "USA": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
+    },
+    # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
+    # 10.15.01: USA 구조 피벗 변화 기준과 반대 방향 전환 기준을 분리해 미세 휩소를 줄인다.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT_USA": 0.30,
+    # 10.15.02: DAY 세션은 반대 방향 후보가 연속된 완료봉 2개에서 유지되어야 전환한다.
+    "MAJOR_SWING_STRUCTURE_1M_DAY_REVERSAL_CONFIRM_BARS_USA": 2,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 2,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 3,
+    # 10.14.10: KOR/USA both use completed 1m HH/LH structure; KOR thresholds are slightly faster.
+    "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
+    # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
+    # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
+    # 10.03.22: KOR Major Swing 3M 진입 확인층.
+    # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
+    # 신규 방향 진입만 Entry Filter로 확인한다.
+    "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
+    "MAJOR_SWING_ENTRY_FILTER_KOR_ONLY": False,
+    # KOR: 기존 2/3(BOS/EMA/RSI2)
+    "MAJOR_SWING_BOS_FILTER_ENABLED": True,
+    "MAJOR_SWING_EMA_FILTER_ENABLED": True,
+    "MAJOR_SWING_RSI2_FILTER_ENABLED": True,
+    "MAJOR_SWING_ENTRY_MIN_SCORE_KOR": 2,
+    "MAJOR_SWING_EMA_FAST": 20,
+    "MAJOR_SWING_EMA_SLOW": 50,
+    "MAJOR_SWING_EMA_SLOPE_LOOKBACK": 3,
+    "MAJOR_SWING_RSI2_MIDLINE": 50.0,
+    # 10.03.24: USA 전용 진입 전략.
+    # Major Swing 방향은 그대로 사용하되, 신규 BUY만 EMA20/50 + EMA20 slope + RSI2를 모두 확인한다.
+    # 반대 포지션 청산에는 영향을 주지 않는다.
+    "USA_ENTRY_FILTER_ENABLED": True,
+    "USA_ENTRY_FILTER_REQUIRE_EMA": True,
+    "USA_ENTRY_FILTER_REQUIRE_RSI2": True,
+    "USA_ENTRY_FILTER_REQUIRE_SLOPE": True,
+    "USA_ENTRY_EMA_FAST": 20,
+    "USA_ENTRY_EMA_SLOW": 50,
+    "USA_ENTRY_EMA_SLOPE_LOOKBACK": 3,
+    "USA_ENTRY_RSI2_MIDLINE": 50.0,
+    "MAJOR_SWING_BOS_BUFFER_PCT": 0.05,
+    "MAJOR_SWING_3M_STATE": {
+        "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
+        "USA": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
+    },
+    "PRICE_PATTERN_BASE_BARS": 10,
+    "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION_RATIO": 0.75,
+    "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION": 7,
+    "PRICE_PATTERN_RAPID_MOVE_PCT_KOR": 0.30,
+    "PRICE_PATTERN_RAPID_MOVE_PCT_USA": 0.60,
+    # 10.30.02: completed-bar shock thresholds for entry protection.
+    "RAPID_MOVE_GUARD_ENABLED": True,
+    "RAPID_MOVE_GUARD_PAUSE_SEC": 180.0,
+    "RAPID_MOVE_GUARD_STABLE_BARS": 2,
+    "RAPID_MOVE_GUARD_1M_PCT_KOR": 0.60,
+    "RAPID_MOVE_GUARD_3M_PCT_KOR": 1.00,
+    "RAPID_MOVE_GUARD_5M_PCT_KOR": 1.50,
+    "RAPID_MOVE_GUARD_RANGE_PCT_KOR": 0.90,
+    "RAPID_MOVE_GUARD_1M_PCT_USA": 1.50,
+    "RAPID_MOVE_GUARD_3M_PCT_USA": 2.50,
+    "RAPID_MOVE_GUARD_5M_PCT_USA": 3.50,
+    "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
+    "_RAPID_MOVE_GUARD_STATE": {
+        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
+        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
+    },
+    "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
+    "PRICE_PATTERN_CONFIRM_STEP_BARS": 5,
+    "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR": 0.05,
+    "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA": 0.10,
+    "PRICE_PATTERN_CONFIRM_RISE_BARS": 3,
+    "PRICE_PATTERN_CONFIRM_DRAIN_BARS": 3,
+    # 10.03.10: 4봉은 연속 확인 시 최초 방향만 확정하고, 반대 4봉은 즉시 전환하지 않는다.
+    "PRICE_PATTERN_BIAS_CONFIRM_BARS": 2,
+    "PRICE_PATTERN_STATE": {
+        "KOR": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
+        "USA": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
+    },
+    # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
+    # 10.03.06: KOR 강한 레거시 추세엔진 전환은 3개 강도조건을 모두 만족할 때만 1봉 즉시 확정.
+    # 어느 하나라도 부족하면 기존처럼 서로 다른 완료봉 2회 확인으로 전환한다.
+    # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
+    "KOR_STRONG_FLIP_ENABLED": True,
+    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.20,
+    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.35,
+    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.20,
+    "KOR_STRONG_FLIP_MIN_SCORE": 3,
+    "SIGNAL_CONFIRM_COUNT": 2,         # 정규장 기본: 서로 다른 1분 완료봉 2회 확인
+    # USA 프리마켓은 정규장보다 보수적으로 확인한다.
+    "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
+    "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
+    # 10.06.08: 급격한 Deep을 Major Swing 3M 확정 전 완료 1분봉으로 조기 감지.
+    "USA_DEEP_REVERSAL_ENABLED": True,
+    "USA_DEEP_REVERSAL_1M_PCT": 0.15,
+    "USA_DEEP_REVERSAL_3M_PCT": 0.25,
+    # 10.09.07: 5/10분 누적 하락도 조기 반전 조건으로 확인.
+    "USA_DEEP_REVERSAL_5M_PCT": 0.60,
+    "USA_DEEP_REVERSAL_10M_PCT": 1.20,
+    "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
+    "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
+    # 10.06.09: KOR도 급락/급등 및 개장 후 지속추세를 조기 감지한다.
+    "KOR_DEEP_REVERSAL_ENABLED": False,  # 10.14.10: 방향은 통합 HH/LH 구조 엔진에서 결정
+    "KOR_DEEP_REVERSAL_1M_PCT": 0.15,
+    "KOR_DEEP_REVERSAL_3M_PCT": 0.25,
+    "KOR_DEEP_REVERSAL_LOOKBACK_BARS": 10,
+    "KOR_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.00,
+    "KOR_DEEP_REVERSAL_SUSTAINED_5M_PCT": 0.30,
+    "KOR_DEEP_REVERSAL_SUSTAINED_15M_PCT": 0.50,
+    # 10.07.02: KOR 초기 반전 선행 감지. 기존 Deep/Major Swing보다 앞서 구조 변화를 포착한다.
+    # 최근 완료 1분봉에서 확인된 swing low/high 이후 단기 구조 돌파(BOS)와 3/5분 모멘텀을 결합한다.
+    "KOR_EARLY_STRUCTURE_ENABLED": False,  # 10.14.10: 방향은 통합 HH/LH 구조 엔진에서 결정
+    "KOR_EARLY_STRUCTURE_PIVOT_LEFT": 2,
+    "KOR_EARLY_STRUCTURE_PIVOT_RIGHT": 2,
+    "KOR_EARLY_STRUCTURE_LOOKBACK_BARS": 12,
+    "KOR_EARLY_STRUCTURE_BREAK_BUFFER_PCT": 0.02,
+    "KOR_EARLY_STRUCTURE_MIN_3M_PCT": 0.10,
+    "KOR_EARLY_STRUCTURE_MIN_5M_PCT": 0.15,
+    "KOR_EARLY_STRUCTURE_MIN_1M_PCT": 0.05,
+    "KOR_EARLY_STRUCTURE_EMA_SLOPE_MIN_PCT": -0.03,
+    "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
+    # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
+    "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
+    "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
+    # 9.30.1: USA 방향판정은 원래대로 완료 1분봉 기준으로 복원한다.
+    # PREMARKET=3 / REGULAR=2의 세션별 확인봉 규칙을 다시 사용한다.
+    "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
+    # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
+    # DAY/PREMARKET/AFTER는 낮은 거래량이 정상인 세션이므로 거래량 부족만으로 매수를 막지 않는다.
+    "USA_VOLUME_FILTER_ENABLED": True,
+    "USA_VOLUME_REGULAR_MIN_RVOL": 0.80,
+    "USA_VOLUME_REGULAR_STRONG_RVOL": 1.50,
+    "USA_VOLUME_LOOKBACK_BARS": 20,
+    "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
+    # ★ 조기 하락전환: 레거시 추세엔진가 아직 BULLISH여도 단기 고점 이탈을 감지
+    # 9.30.1: 5분봉 EARLY BEARISH 보조엔진 제거.
+    # 방향 전환은 완료 1분봉 레거시 추세엔진 + 세션별 확인봉으로 판단한다.
+    # KAIROS식 AUTO 지지/저항 보조
+    # ★ KOR CLEAR 전환 필터: 약한 4봉 반전을 줄이기 위해 KAMA 이격을 0.18%로 상향
+    # STRONG(3봉)은 기존 조건을 그대로 유지한다.
+    "INTEGRATED_MARGIN": True,
+    "EXCHANGE_RATE": 1450.0,
+    # 10.01.12: 이벤트 keepalive 기본 간격.
+    "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
+    "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
+    "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
+    "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
+    "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
+    # ==============================================================
+    # 구버전 저장 상태 및 현재 방향 메타데이터와의 호환을 위한 필드.
+    # 현재 방향 및 주문 결정은 TREND_DIRECTION / FINAL_SIGNAL_DIRECTION이 담당한다.
+    # AI_TREND_DIRECTION / AI_FINAL_DIRECTION은 레거시 이름의 호환성 메타데이터다.
+    # entry_allowed / 재진입 cooldown으로 실행 decision이 NEUTRAL로 바뀌어도
+    # 최종 방향 메타데이터를 별도로 보존한다.
+    "AI_TREND_DIRECTION": "NEUTRAL",
+    "AI_FINAL_DIRECTION": "NEUTRAL",
+    "LAST_EXECUTED_SIGNAL": "NEUTRAL",
+    "LAST_AI_SWITCH_TS": 0.0,
+    # 10.04.05: 실제 USA 포지션 전환(FLIP) 시각/방향. 최초 신규진입과 분리한다.
+    "USA_LAST_EXECUTED_FLIP_TS": 0.0,
+    "USA_LAST_EXECUTED_FLIP_DIRECTION": "NEUTRAL",
+    "PREFLIGHT_ENABLED": True,
+    "RISK_GATE_ENABLED": True,
+    "TRADE_INTENT_TRACE": True,
+    "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
+    # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
+    # 10.23.07: strong KOR EMA recovery gets one priority candidate review after 2 aligned completed bars.
+    "KOR_EMA_RECOVERY_REVIEW_ENABLED": True,
+    "KOR_EMA_RECOVERY_CONFIRM_BARS": 2,
+    "_KOR_EMA_RECOVERY_OVERRIDE_STATE": {},
+    "_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY": "",
+
+
+}
+
+# 잔고 캐시
+BALANCE_CACHE = {
+    "USA": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
+    "KOR": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
+}
+# 10.29.02: Account-ledger calls are serialized and rate-limited independently of force=True.
+BALANCE_QUERY_LOCK = threading.RLock()
+BALANCE_LAST_REQUEST_TS = {"KOR": 0.0, "USA": 0.0}
+BALANCE_MIN_REQUEST_INTERVAL_SEC = 5.0
+
+# 장전 알림 플래그
+KOR_NOTIFY_DONE = False
+USA_EARLY_NOTIFY_DONE = False
+USA_OPEN_NOTIFY_DONE = False
+
+# 9.23.01: EARLY REVERSAL 후보 상태
+# 4봉 강제전환/후보 로직은 제거하고, 초기 반전 구조 자체를 확인한다.
+EARLY_REVERSAL_CANDIDATE = {
+    "KOR": {"signal": None, "bar_key": None, "count": 0},
+    "USA": {"signal": None, "bar_key": None, "count": 0},
+}
+EARLY_REVERSAL_CONFIRM_COUNT = 2
+EARLY_REVERSAL_MIN_MOVE_PCT = 0.30
+
+
 def _sheet_quota_is_blocked():
     return time.time() < float(SHEET_QUOTA_BLOCK_UNTIL or 0.0)
 
@@ -2329,68 +2995,6 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
         )
 
 
-
-def _process_market_session_boundaries_for_mode(mode: str):
-    """
-    KOR open/close notices only mark daily boundaries; direction/EMA/structure
-    memory carries until the market-specific two-calendar-day full reset.
-    USA starts its next daily cycle after KIS DAY close (KST 17:00 DST / 18:00 standard),
-    while carrying the same rolling direction/structure memory between full resets.
-    """
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return
-
-    try:
-        if mode == "KOR":
-            now = _as_kst_datetime()
-            hm = now.strftime("%H%M")
-            session_date = now.strftime("%Y-%m-%d")
-            open_key = f"KOR:{session_date}:OPEN"
-            close_key = f"KOR:{session_date}:CLOSE"
-            open_due = hm >= "0900" and hm < "1530"
-            close_due = hm >= "1530"
-
-            # 11.05.01: KOR START/END Telegram notices are sent by the independent
-            # notify_market_session_boundaries() observer, including when AUTO selects USA.
-
-            if open_due and str(
-                LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
-            ) != open_key:
-                # Daily open is a session marker, not a full signal/EMA reset.
-                LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
-                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
-                save_engine_state()
-                log_to_all(
-                    COL_SUMM,
-                    f"🟢 [SESSION OPEN] {mode} 정규장 시작 → 방향/EMA/구조 데이터 유지 "
-                    f"(2일 주기 초기화) | {open_key}"
-                )
-                return
-
-            if close_due and str(
-                LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
-            ) != close_key:
-                # Keep the rolling market context through the next market date.
-                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
-                save_engine_state()
-                log_to_all(
-                    COL_SUMM,
-                    f"🔴 [SESSION CLOSE] {mode} 정규장 종료 → 엔진 데이터 유지 "
-                    f"(2일 주기 초기화) | {close_key}"
-                )
-
-        else:
-            # USA는 09:30 ET 정규장 시작/16:00 ET 정규장 종료에서
-            # QUANT 신호를 NEUTRAL로 되돌리지 않는다.
-            # 거래일 리셋은 main loop → maybe_rollover_engine_session()
-            # 을 통해 KST 17:00(DST) / 18:00(표준시) DAY 마켓 종료 후 한 번만 수행한다.
-            return
-
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [SESSION BOUNDARY] {mode} 처리 실패: {type(e).__name__}: {e}"
-        )
 
 def maybe_rollover_engine_session(mode: str):
     """매일 위험관리 세션은 갱신하고, 방향/EMA/구조 엔진 상태는 2일마다 초기화한다."""
