@@ -80,7 +80,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "SOXX": snap(60, "SOXX"),
             "VIX": snap(-40, "VIXY", "VIXY"),
             "OIL": snap(-30, "CL=F"),
-            "TNX": snap(-30, "IEF", "IEF"),
+            "TNX": snap(30, "IEF", "IEF"),
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 18.0)
