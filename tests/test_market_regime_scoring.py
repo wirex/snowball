@@ -426,44 +426,116 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 alpaca.assert_not_called()
                 twelve.assert_not_called()
 
-    def test_ief_vixy_never_use_databento_alpaca_twelvedata_or_yahoo_fallbacks(self):
+    def test_ief_vixy_use_same_symbol_external_fallback_when_kis_history_is_incomplete(self):
+        kis_partial = {
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 24, "required_bars": 49,
+                "reason": "5분 추세 분석 데이터 부족(24/49)",
+            },
+        }
         for symbol, key in (("IEF", "US10Y"), ("VIXY", "VIX")):
+            yahoo_snapshot = {
+                "last": 100.0,
+                "age_sec": 15.0,
+                "trend_score": 32.0,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+                "trend": {
+                    "ready": True, "trend_score": 32.0,
+                    "five_minute_bars": 60, "required_bars": 49,
+                },
+            }
             with self.subTest(symbol=symbol), patch.object(
-                strategy, "_fetch_databento_intraday_snapshot",
-            ) as databento, patch.object(
-                strategy, "_fetch_alpaca_intraday_snapshot",
-            ) as alpaca, patch.object(
-                strategy, "_fetch_twelvedata_intraday_snapshot",
-            ) as twelve, patch.object(
                 strategy, "fetch_yahoo_intraday_snapshot",
+                return_value=dict(yahoo_snapshot),
             ) as yahoo, patch.object(
                 strategy, "_fetch_yahoo_backup_intraday_snapshot",
             ) as yahoo_backup:
-                with self.assertRaisesRegex(RuntimeError, "KIS ETF 직접조회 전용"):
-                    strategy._fetch_intraday_snapshot_with_fallbacks(
-                        symbol, key, now_ts=1_795_000_100.0,
-                        range_period="5d",
-                        prior_snapshot={
-                            "source": "Yahoo Finance",
-                            "age_sec": 20.0,
-                            "trend_score": 25.0,
-                            "trend": {
-                                "ready": True, "trend_score": 25.0,
-                                "five_minute_bars": 60, "required_bars": 49,
-                            },
-                        },
-                        provider_keys={
-                            "databento_api_key": "db-test",
-                            "alpaca_api_key": "alpaca-test",
-                            "alpaca_api_secret": "secret-test",
-                            "twelve_data_api_key": "twelve-test",
-                        },
-                    )
-                databento.assert_not_called()
-                alpaca.assert_not_called()
-                twelve.assert_not_called()
-                yahoo.assert_not_called()
-                yahoo_backup.assert_not_called()
+                result = strategy._fetch_intraday_snapshot_with_fallbacks(
+                    symbol, key, now_ts=1_795_000_100.0,
+                    range_period="5d", prior_snapshot=dict(kis_partial),
+                )
+            yahoo.assert_called_once()
+            yahoo_backup.assert_not_called()
+            self.assertEqual(result["source"], "Yahoo Finance")
+            self.assertEqual(result["symbol"], symbol)
+            self.assertEqual(result["proxy_symbol"], symbol)
+            self.assertEqual(result["proxy_for"], key)
+            self.assertIn("KIS OpenAPI", result["fallback_reason"])
+            self.assertIn("24/49", result["fallback_reason"])
+
+    def test_usa_snapshot_schedules_same_symbol_fallback_for_missing_ief_vixy(self):
+        kis_partial = {
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 24, "required_bars": 49,
+                "reason": "5분 추세 분석 데이터 부족(24/49)",
+            },
+        }
+        kis_payload = {
+            "components": {},
+            "reference": {},
+            "macro": {
+                "US10Y": {**kis_partial, "symbol": "IEF", "proxy_symbol": "IEF"},
+                "VIX": {**kis_partial, "symbol": "VIXY", "proxy_symbol": "VIXY"},
+            },
+            "errors": {},
+        }
+        calls = []
+
+        def fallback(symbol, key, **kwargs):
+            calls.append((symbol, key, kwargs))
+            if (symbol, key) not in {("IEF", "US10Y"), ("VIXY", "VIX")}:
+                raise RuntimeError("non-proxy fallback intentionally omitted in this test")
+            return {
+                "last": 100.0,
+                "age_sec": 15.0,
+                "trend_score": 32.0,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+                "symbol": symbol,
+                "source_symbol": symbol,
+                "proxy_symbol": symbol,
+                "proxy_for": key,
+                "trend": {
+                    "ready": True, "trend_score": 32.0,
+                    "five_minute_bars": 60, "required_bars": 49,
+                },
+            }
+
+        with patch.object(
+            strategy, "fetch_soxx_constituents",
+            return_value=({}, "2026-12-01"),
+        ), patch.object(
+            strategy, "_fetch_intraday_snapshot_with_fallbacks",
+            side_effect=fallback,
+        ):
+            result = strategy.fetch_usa_market_snapshot(
+                now_ts=1_795_000_100.0,
+                max_workers=1,
+                kis_snapshot_fetcher=lambda **kwargs: kis_payload,
+            )
+
+        scheduled = {(symbol, key) for symbol, key, _ in calls}
+        self.assertIn(("IEF", "US10Y"), scheduled)
+        self.assertIn(("VIXY", "VIX"), scheduled)
+        self.assertEqual(result["macro"]["US10Y"]["source"], "Yahoo Finance")
+        self.assertEqual(result["macro"]["US10Y"]["proxy_symbol"], "IEF")
+        self.assertEqual(result["macro"]["VIX"]["source"], "Yahoo Finance")
+        self.assertEqual(result["macro"]["VIX"]["proxy_symbol"], "VIXY")
+        self.assertIn("FALLBACK:US10Y", result["kis_errors"])
+        self.assertIn("FALLBACK:VIX", result["kis_errors"])
+        self.assertFalse(result["source_health"]["kis_ief"])
+        self.assertFalse(result["source_health"]["kis_vix"])
 
     def test_kor_us_market_context_uses_kis_for_ief_vixy_only(self):
         kis_macro = {
