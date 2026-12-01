@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 
 from market_regime_runtime import install_market_regime_runtime
+from market_data_runtime import install_market_data_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -39,7 +40,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "LIVE_CONFIG": {},
             "os": __import__("os"),
         }
-        installed = install_market_regime_runtime(namespace)
+        installed = install_market_data_runtime(namespace)
         self.assertIn("_market_regime_provider_keys", installed)
         keys = installed["_market_regime_provider_keys"]()
         self.assertEqual(keys["databento_api_key"], "db-config")
@@ -76,7 +77,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         strategy_end = SERVER.index("def run_kor_session_vwap_strategy_serialized(", strategy_start)
         strategy = SERVER[strategy_start:strategy_end]
         tick_start = REGIME.index("def _market_regime_kor_tick(")
-        tick_end = REGIME.index("def _market_regime_fetch_usa_snapshot(", tick_start)
+        tick_end = REGIME.index("def _market_regime_usa_tick(", tick_start)
         tick = REGIME[tick_start:tick_end]
 
         self.assertIn('"_market_regime_engine_window_active"', REGIME)
