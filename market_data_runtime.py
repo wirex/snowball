@@ -925,80 +925,6 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
     )
 
 
-def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
-    """Fetch BAA DAY candles then join NAS/AMS PREMARKET and REGULAR history."""
-    now_ts = float(now_ts if now_ts is not None else time.time())
-    session = usa_session_from_kst(
-        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
-            ZoneInfo("Asia/Seoul")
-        )
-    )
-    constituents = (
-        dict(constituents) if isinstance(constituents, dict)
-        else dict(MARKET_REGIME_SOXX_CONSTITUENTS)
-    )
-    result = {
-        "components": {}, "reference": {}, "macro": {}, "errors": {},
-        "source": "KIS OpenAPI",
-    }
-    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
-
-    # DAYMARKET uses KIS BAA; PREMARKET/REGULAR use each instrument's
-    # native NAS/AMS/NYSE route. Both are merged by the same KST trade cycle.
-    nyse_tickers = {"ASX", "STM", "TSM", "UMC"}
-    for ticker in constituents:
-        ticker = str(ticker).upper().strip()
-        standard_exchange = (
-            "NYS" if ticker in nyse_tickers
-            else "AMS" if _usa_exchange_for_ticker(ticker) == "AMEX"
-            else "NAS"
-        )
-        exchanges = (
-            ("BAA", standard_exchange)
-            if session == "DAY" else (standard_exchange,)
-        )
-        snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
-            ticker, exchanges, now_ts, stock_path
-        )
-        if snapshot is not None:
-            result["components"][ticker] = snapshot
-        else:
-            result["errors"][f"STOCK:{ticker}"] = (
-                f"KIS 수집 실패 | {'; '.join(exchange_errors) or '분봉 없음'}"
-            )
-
-    # SOXX is the 50% direct ETF trend anchor.
-    soxx_exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
-    soxx_snapshot, soxx_errors = _fetch_kis_usa_instrument_snapshot(
-        "SOXX", soxx_exchanges, now_ts, stock_path
-    )
-    if soxx_snapshot is not None:
-        result["reference"]["SOXX"] = soxx_snapshot
-    else:
-        result["errors"]["STOCK:SOXX"] = (
-            f"KIS 수집 실패 | {'; '.join(soxx_errors) or '분봉 없음'}"
-        )
-
-    # QQQ is the Nasdaq-market ETF reference; macro data uses listed ETFs.
-    qqq_snapshot, qqq_errors = _fetch_kis_usa_instrument_snapshot(
-        "QQQ", soxx_exchanges, now_ts, stock_path
-    )
-    if qqq_snapshot is not None:
-        qqq_snapshot.update({"symbol": "QQQ", "source_symbol": "QQQ"})
-        result["macro"]["QQQ"] = qqq_snapshot
-    else:
-        result["errors"]["ETF:QQQ"] = (
-            f"KIS QQQ 수집 실패 | {'; '.join(qqq_errors) or '분봉 없음'}"
-        )
-
-    etf_data = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
-    result["macro"].update(etf_data.get("macro") or {})
-    result["errors"].update(etf_data.get("errors") or {})
-    result["fetched_at"] = now_ts
-    _usa_market_regime_history_save(force=True)
-    return result
-
-
 def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
     """Fetch KIS overseas 1-minute candles; never synthesize EMA/BOS bars from quotes."""
     ticker = str(ticker or "").upper().strip()
@@ -1859,7 +1785,6 @@ def install_market_data_runtime(namespace):
         "_fetch_kis_usa_instrument_snapshot",
         "_fetch_kis_usa_macro_etf_snapshots",
         "_fetch_kis_usa_simple_snapshot",
-        "_fetch_kis_usa_market_regime_snapshot",
         "_market_regime_fetch_kor_bluechips",
         "_market_regime_fetch_kor_us_context",
         "_market_regime_fetch_usa_snapshot",
