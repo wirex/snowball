@@ -266,10 +266,7 @@ REENTRY_WAIT_STATE = {
 LAST_ORDER_TIMESTAMP = 0.0
 BALANCE_REFRESH_REQUESTED = True
 
-# 9.22.51: 동일 방향 자동매매 의사결정 반복 호출 방지
-# 10초 루프마다 execute_decision()을 호출하면 KIS 잔고/주문가능수량 조회가 반복되어
-# EGW00215(초당 거래건수 초과) 위험이 커진다. 신호 전환은 즉시 허용하고,
-# 동일 신호는 최소 60초 간격으로만 자동 의사결정을 재평가한다.
+# KIS request cadence and diagnostics; shared Decision Engine evaluates once per completed input minute.
 KIS_LAST_REQUEST_TIME = 0.0
 KIS_REQUEST_COUNT = 0
 KIS_LAST_REQUEST_TS = 0.0
