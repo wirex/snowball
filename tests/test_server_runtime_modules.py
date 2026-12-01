@@ -108,6 +108,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("_market_regime_usa_tick", installed)
         self.assertIn("_market_regime_engine_window_active", installed)
         self.assertIn("_market_regime_engine_window_wait_result", installed)
+        self.assertIn("_market_regime_usa_transition_action", installed)
+        self.assertIn("_market_regime_usa_neutral_confirmation", installed)
         self.assertIn("_market_regime_apply_direction", installed)
         self.assertIn("usa_market_regime_thread", installed)
 

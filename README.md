@@ -1,10 +1,13 @@
 # SnowBall
 
-## Current production architecture — 12.01.28
+## Current production architecture — 12.01.30
+
+**USA AUTO overnight holding — 12.01.30:** With `/auto on`, automatic BUY/SELL is allowed across the supported KIS USA DAY, PREMARKET, REGULAR, and AFTER sessions while the Decision Engine is active (18:00 KST~17:00 KST). The bot no longer forces a sale at the DAY/AFTER boundary, NY 15:50, or a New York calendar-date change; SOXL/SOXS may remain in the account overnight and across dates. The KIS GAP (07:00~10:00 KST), engine pause (17:00~18:00 KST), weekends, and market holidays remain non-tradable. Strategy exits (confirmed direction reversal / two consecutive NEUTRAL samples) and genuine risk exits remain active. KOR trading policy is unchanged.
+**USA NEUTRAL exit — 12.01.29:** For a held SOXL/SOXS position, the first distinct completed READY/PARTIAL NEUTRAL sample keeps the existing ETF. A second consecutive distinct NEUTRAL sample requests liquidation to cash. A renewed BULLISH/BEARISH sample or a DATA_WAIT sample breaks the neutral sequence. If an opposite ETF flip is already pending after the held ETF is flat, one NEUTRAL sample preserves the pending target; two consecutive distinct NEUTRAL samples cancel the new-side entry and leave the account in cash. Actual sells remain subject to `/auto on`, supported KIS session eligibility, balance verification, and manual-position protection gates. KOR transition rules are unchanged.
 
 **ETF-only market data — 12.01.28:** Active U.S. market collectors use listed ETFs only: QQQ, SOXX, VIXY, USO, IEF, and UUP. The USA Decision Engine weights are QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8%. QQQ/SOXX/IEF use direct trend scores; VIXY/USO/UUP are inverse risk factors. Missing or stale inputs are excluded under the existing freshness rules; QQQ and SOXX must be available or the result is DATA_WAIT.
 
-**USA analysis window — 12.01.26:** KOR Decision Engine analysis remains 08:00~16:00 KST. USA Decision Engine analysis runs from 18:00 KST to 17:00 KST on the following day; it is suspended from 17:00 through 17:59:59 KST. Actual USA automatic orders remain restricted to the U.S. REGULAR session and `/auto on`.\n\n**SOXX direct ETF quote and stale-provider rejection — 12.01.25:** The USA Decision Engine uses the KIS SOXX ETF price/candles as its primary input and prefers a fresh KIS snapshot over stale third-party history even when KIS has fewer completed 5-minute bars. SOXX scoring requires a fresh quote (180 seconds for 1-minute data or 300 seconds for 5-minute data, plus reported provider delay); stale SOXX is excluded and the primary-anchor check returns DATA_WAIT. The status log displays the actual SOXX ETF price separately from its trend score and shows each factor's data age.
+**USA analysis window — 12.01.26:** KOR Decision Engine analysis remains 08:00~16:00 KST. USA Decision Engine analysis runs from 18:00 KST to 17:00 KST on the following day; it is suspended from 17:00 through 17:59:59 KST. With `/auto on`, orders are allowed in supported KIS USA DAY/PREMARKET/REGULAR/AFTER sessions during this engine window; GAP and CLOSED remain blocked. USA positions are not flattened at session close or NY date rollover.\n\n**SOXX direct ETF quote and stale-provider rejection — 12.01.25:** The USA Decision Engine uses the KIS SOXX ETF price/candles as its primary input and prefers a fresh KIS snapshot over stale third-party history even when KIS has fewer completed 5-minute bars. SOXX scoring requires a fresh quote (180 seconds for 1-minute data or 300 seconds for 5-minute data, plus reported provider delay); stale SOXX is excluded and the primary-anchor check returns DATA_WAIT. The status log displays the actual SOXX ETF price separately from its trend score and shows each factor's data age.
 
 **TRADING worksheet MARKET column — 12.01.21:** TRADING column F is labeled `MARKET` and stores the event's `USA` or `KOR` market tag. This is a display/logging change only; `SETTING.HARD_STOP_PERCENT`, `SETTING.HARD_STOP_PERCENT_USA`, and all actual Hard Stop monitoring and order behavior remain unchanged. Historical TRADING rows are not rewritten.\n\n**Legacy futures feed retirement — 12.01.24 / 12.01.27:** The former Yahoo Nasdaq-futures feed and KIS CME futures path are retired. Nasdaq exposure now uses QQQ, while SOXX, VIXY, USO, IEF and UUP provide the remaining ETF market context. USO accepts up to 24-hour-old prior-session completed candles during off-session monitoring; regular-session freshness remains 180 seconds. KIS non-standard error bodies are normalized so permission failures are reported as business errors rather than JSON parsing failures.
 
@@ -23,7 +26,7 @@
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
-- **Engine schedule and USA warm-up (KST):** KOR Decision Engine scoring runs 08:00~16:00. USA Decision Engine scoring runs 18:00~17:00 on the following day, pausing from 17:00~18:00. The USA DAYMARKET/PREMARKET/REGULAR completed 5-minute candle history continues across sessions. The one-hour pause does not reset the trade-cycle history. Actual USA orders remain limited to the REGULAR session and `/auto on`.
+- **Engine schedule and USA warm-up (KST):** KOR Decision Engine scoring runs 08:00~16:00. USA Decision Engine scoring runs 18:00~17:00 on the following day, pausing from 17:00~18:00. The USA DAYMARKET/PREMARKET/REGULAR/AFTER completed-bar history continues across sessions. With `/auto on`, USA BUY/SELL is allowed in all supported DAY/PREMARKET/REGULAR/AFTER sessions during this window. KIS GAP 07:00~10:00 and the 17:00~18:00 engine pause remain blocked.
 - **USA market data providers:** During DAYMARKET, SnowBall requests KIS 5-minute candles using the correct daytime exchange route (BAQ for NASDAQ-listed QQQ/SOXX/IEF; BAA for NYSE-Arca-listed VIXY/USO/UUP), then uses each instrument's native NAS/AMS/NYS route during PREMARKET/REGULAR. Completed bars are merged by timestamp and persisted in usa_market_regime_intraday_history.json, then restored after a process restart. The trade-cycle key handles the KST midnight rollover so DAYMARKET → PREMARKET → REGULAR (and the existing AFTER continuation) use the same cycle without combining a prior day's cycle. If KIS history is missing, stale, or incomplete, the configured Alpaca, Yahoo Finance, and Yahoo backup chain may supply the exact same ticker, including IEF for the Treasury ETF proxy, VIXY for the volatility ETF proxy, and USO for crude-oil exposure. A raw Treasury yield or spot-VIX series is never substituted for IEF/VIXY. All alternatives pass the same freshness and completed-candle quality gates. At least 10 completed, contiguous 5-minute candles (about 45 minutes of candle intervals) are required to start scoring. The model expands its lookback from 15/30/45 minutes to 1/2/4 hours as 13/25/49 bars become available; one-minute external candles are aggregated only into fully completed five-minute candles, never synthesized. API credentials are read from config.json (the existing server CONFIG object), with environment variables taking precedence; no API-key value is copied into logs.
 - **Nasdaq / crude oil / dollar:** Nasdaq exposure uses QQQ, crude-oil exposure uses USO, and dollar-strength context uses UUP. KIS and external fallback providers must request the exact same ETF ticker; no futures, index, or FX pair substitution is allowed.
 - **USA candle integrity:** The same KST trade-cycle history carries DAYMARKET, PREMARKET, and REGULAR exchange feeds across the BAQ → NASDAQ and BAA → AMEX handoffs. Only fully completed 5-minute candles are stored. A real missing-data gap still breaks the trend sequence; no synthetic candles bridge it. The scoring minimum is 10 contiguous 5-minute candles; longer 1h/2h/4h structures are added automatically as history reaches 13/25/49 bars.
@@ -40,22 +43,22 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. SOXX/QQQ/VIXY/USO/IEF/UUP ETF context.
 - **USA profile:** dynamically weighted SOXX constituents' trend scores plus IEF (Treasury-price proxy), VIXY (volatility), UUP (dollar strength), and USO (crude oil) ETF trends.
 - **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
-- **Orders and direction transitions:** `/auto on` enables automatic orders. `NEUTRAL → BULLISH` opens the leveraged ETF; `BULLISH → NEUTRAL` means WAIT and keeps the leveraged ETF. `NEUTRAL → BEARISH` sells the leveraged ETF first, verifies the account is flat, then buys the inverse ETF. The reverse sequence is symmetric. A flip requires two distinct completed one-minute samples; no separate ±35 strong-regime threshold is used beyond the Decision Engine's BULLISH/BEARISH classification. `NEUTRAL` and `DATA_WAIT` never trigger liquidation.
+- **Orders and direction transitions:** `/auto on` enables automatic orders. When holding SOXL/SOXS, the first distinct completed `NEUTRAL` sample keeps the ETF; the second consecutive distinct `NEUTRAL` sample requests a sale and waits in cash. A renewed BULLISH/BEARISH sample or DATA_WAIT breaks the neutral sequence. `NEUTRAL → BULLISH` and `NEUTRAL → BEARISH` open the mapped ETF only after the existing session/order gates. An opposite BULLISH/BEARISH flip sells the held ETF, verifies the account is flat, then buys the opposite ETF; a single temporary NEUTRAL preserves a pending flip, while two consecutive NEUTRAL samples cancel the new-side entry. USA positions otherwise carry overnight; only strategy/risk exits cause automatic sells. A flip requires two distinct completed samples; no separate ±35 strong-regime threshold is used.
 - **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, the independent SOXL accumulation/INVEST watcher, and the EMA-whipsaw/resistance-breakout side paths do not create orders or user alerts. The retired `runtime_loop.py`, standalone `kor_session_vwap_strategy.py`, and unused strategy modules have been deleted; only the KOR/USA Decision Engine workers evaluate automatic direction.
 - **Source pruning — 12.01.15:** Removed eight unreferenced legacy strategy modules and their module-only tests. Also removed uncalled server-side strategy/order helpers and stale EMA/session observers. KOR investor-flow and USD/KRW data collectors, KIS balance adapters used by Decision Engine, broker execution, pending-order reconciliation, and independent position-exit protection remain active.
-- **Exit:** Decision Engine trend reversal is the strategy exit. KOR 15:15 KST and USA 15:50 New York end-of-day liquidation remain as safeguards.
+- **Exit:** Decision Engine trend reversal and confirmed two-sample NEUTRAL are USA strategy exits. USA has no scheduled 15:50 NY or overnight/date-rollover forced liquidation. KOR 15:15 KST forced liquidation remains unchanged.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
 ## Automatic order safety gates — 11.26.24
 
-`/auto on` is still the master automatic-trading switch, but it no longer enables orders throughout every supported USA session. The temporary policy is controlled by `AUTO_TRADE_REGULAR_SESSION_ONLY = True` in `server.py`.
+`/auto on` is the master automatic-trading switch. USA automatic orders are allowed during every supported KIS session inside the Decision Engine's 18:00~17:00 KST operating window; KOR order times remain unchanged.
 
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
-- **USA automatic orders:** New York 09:30–16:00 on U.S. trading days only. The KIS DAY market, PREMARKET, and AFTER are monitoring-only.
-- Within a market's assigned Decision Engine window, its direction analysis may continue outside the exchange's regular auto-order session; outside that engine window, that market's scoring worker is suspended. All non-manual automatic BUY/SELL orders remain blocked at the final broker-order gate outside the regular session. This includes automatic risk exits, hard/soft stops, and forced market-close orders outside the regular session, matching `/auto off` order behavior.
+- **USA automatic orders:** KIS DAY, PREMARKET, REGULAR, and AFTER sessions are all eligible for BUY/SELL while `/auto on` and the USA Decision Engine window are active. KIS GAP (KST 07:00~10:00), weekends, holidays, CLOSED, and the engine pause (KST 17:00~18:00) remain blocked.
+- **USA holding policy:** No automatic liquidation at NY 15:50, DAY/AFTER session close, or New York calendar-date rollover. SOXL/SOXS may remain held overnight and across dates. A confirmed market-direction reversal, two consecutive distinct NEUTRAL samples, or a genuine risk exit can still sell the position.
+- The USA order gate is enforced again at the final broker-order layer. Fresh-balance verification, pending-order reconciliation, duplicate-order protection, manual-position protection, Hard Stop, stop-loss, and observation-mode blocks remain active.
 - The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
-- To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
@@ -73,20 +76,15 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 ## Automatic mode and stop/profit behavior — 11.26.12
 
 - Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
-- `/auto on` enables general automatic execution only inside the KOR/USA regular-session windows above, including strategy-owned stops and direction-change exits during those windows. Outside regular sessions, all automatic orders are blocked while monitoring continues. The existing three-minute stop/auto-switch arming delay remains in effect after enabling.
+- `/auto on` enables KOR automatic execution during its existing regular session. For USA, it enables BUY/SELL in supported DAY/PREMARKET/REGULAR/AFTER sessions inside the 18:00~17:00 KST Decision Engine window. KIS GAP, the 17:00~18:00 engine pause, CLOSED, weekends, and holidays remain blocked. USA positions may remain overnight; the existing three-minute stop/auto-switch arming delay remains in effect after enabling.
 - The general KOR/USA strategy does not use the manual `PROFIT_PCT` as a fixed take-profit target. Its exits remain the strategy's direction/risk/stop rules.
 - `/man on` only permits new manual `/b`, `/bu`, and `/buy` entries; it does not turn on the general automatic strategy.
 - Positions registered by `/b` have a separate five-second guard with their entry-captured hard-stop and `PROFIT_PCT` take-profit levels. This guard continues independently of both `/auto` and `/manual`; `/man off` blocks new /b entries but does not disable protection on an existing tracked position.
 - The dedicated /b guard only manages positions it registered; pre-existing/untracked holdings are not automatically adopted.
 
-## Fixed-time daily entry and BOS exit — 11.30.11
+## Historical fixed-time entry and BOS exit policy — 11.30.11 (superseded)
 
-- **KOR:** One decision at **10:30 KST**, 90 minutes after the 09:00 open. Use the current completed market context, KOSPI200 futures/spot flow, and USD/KRW assessment. BULLISH selects KODEX 200 (069500); BEARISH selects KODEX Inverse (114800); otherwise WAIT.
-- **USA:** One decision at **10:00 New York time**, 30 minutes after the 09:30 open. Use the current completed-bar QUANT direction. BULLISH selects SOXL; BEARISH selects SOXS; otherwise WAIT.
-- **Daily lock:** Save the decision and market date before any broker order. WAIT, a missed window, a failed order, a completed exit, or a server restart never allows a second entry or an opposite-ETF switch that day.
-- **Execution:** One automatic broker BUY submission is made for the selected ETF. Existing order-status and fresh-balance verification remains active.
-- **Exit:** Monitor the ETF actually held, including inverse ETFs, for its completed 3-minute Bearish BOS. KOR forced close is 15:15 KST; USA forced close is 15:50 New York time.
-- **Safety:** /auto on, regular-session checks, fresh KIS balances, pending-order protection, manual-position protection, and emergency risk safeguards remain active.
+This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.01.30**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
 
 ## Current production direction engine — 11.26.08
 
@@ -191,14 +189,9 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 - Current-session direction is calculated from the active session's completed EMA20 candles, with the explicit USA PREMARKET→REGULAR continuation described above. A separately restored prior-session angle may still be shown as display-only fallback when no eligible candle history exists; that cached angle is never used to classify or execute the current direction.
 - The remembered target and display angle survive DAY/PREMARKET transitions, daily risk resets, and process restarts inside the two-day engine-memory window. `/reset` and the full two-day engine reset clear both values.
 
-## Direction and execution — 11.30.11
+## Historical direction and execution policy — 11.30.11 (superseded)
 
-Published market states remain **BULLISH**, **BEARISH**, and **NEUTRAL**. They are sampled for automatic entry only at the market's fixed decision time: KOR 10:30 KST or USA New York 10:00.
-
-- BULLISH selects KODEX 200 / SOXL; BEARISH selects KODEX Inverse / SOXS; NEUTRAL or incomplete data records WAIT for the entire market date.
-- After the decision is saved, later EMA/BOS direction changes cannot switch the held ETF or create a second entry, including after a BOS exit.
-- The structure-based strategy exit is the held ETF's completed 3-minute Bearish BOS. KOR 15:15 KST and USA 15:50 New York time remain forced-close safeguards.
-- Continuous EMA direction-switch execution, the 1-minute countertrend exit queue, and the separate 5-minute BOS risk-only queue are disabled. Emergency Hard Stop and manual-position protections remain separate safety overrides.
+This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.01.30**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
 
 ## Emergency Hard Stop protection
 
@@ -347,7 +340,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.01.07 — verified in decision_engine.py as VERSION = "12.01.07".
+12.01.29 — verified in server.py and decision_engine.py as VERSION = "12.01.29".
 
 
 ## Legacy market-tag compatibility — 11.30.01
@@ -368,7 +361,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 ## General KOR/USA automatic execution — 11.26.16
 
 - KOR uses the 10:30 KST futures/spot-flow/USD-KRW report for its single daily direction decision.
-- USA REGULAR uses the completed-bar QUANT direction at New York 10:00 for its single daily decision. USA DAY, PREMARKET, and AFTER remain monitoring/data sessions only.
+- USA uses the current Decision Engine direction and supports automatic BUY/SELL in KIS DAY, PREMARKET, REGULAR, and AFTER sessions inside the 18:00~17:00 KST engine window. USA positions can carry across sessions and NY dates; KIS GAP and the engine pause remain blocked.
 - The separate SOXL LOOP trade engine, staged-buy/TP manager, LOOP worksheet writer, settings, and background thread have been removed.
 - SOXL/SOXS daily accumulation alerts remain a separate read-only observer. Its trend/watch state is persisted in `soxl_accumulation_state.json`.
 - The server still starts in observation mode (`OBSERVATION_MODE = True`). Use `/auto on` to enable general automatic orders; `/auto off` returns to observation mode.

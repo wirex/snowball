@@ -536,8 +536,27 @@ def _market_regime_usa_transition_action(held_direction, direction):
     return "HOLD" if held == current else "FLIP"
 
 
+def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
+    """Count one already-deduplicated READY sample toward a USA neutral exit."""
+    if not isinstance(market_state, dict):
+        return False
+    try:
+        required = max(1, int(required_samples))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+    candidate = str(market_state.get("candidate_direction") or "").upper().strip()
+    if candidate == "NEUTRAL":
+        count = int(market_state.get("candidate_count") or 0) + 1
+    else:
+        count = 1
+    count = min(required, count)
+    market_state["candidate_direction"] = "NEUTRAL"
+    market_state["candidate_count"] = count
+    return count >= required
+
+
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply READY/PARTIAL directions; USA NEUTRAL holds and opposite directions flip ETFs."""
+    """Apply directions; USA trades can carry across sessions and NY calendar dates."""
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
@@ -568,13 +587,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     if mode == "KOR":
         entry_start, close_start = dtime(10, 30), dtime(15, 15)
+        # KOR keeps its existing entry start and scheduled liquidation cutoff.
+        if local_clock >= close_start:
+            _market_regime_state_save()
+            return False
     else:
-        entry_start, close_start = dtime(10, 0), dtime(15, 50)
-    # Entry observation window applies to BUY only; exits remain available
-    # from the first regular-session minute.
-    if local_clock >= close_start:
-        _market_regime_state_save()
-        return False
+        # USA entries/exits are eligible throughout the 23-hour engine window.
+        # The final order gate separately blocks KIS GAP and unsupported sessions.
+        entry_start = None
 
     fast_state = _decision_engine_trade_state_load()
     if bool(fast_state.get("state_load_error")):
@@ -595,8 +615,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
-    # Discard legacy CASH requests from the previous weak/neutral liquidation rule.
-    # NEUTRAL is now a hold/wait state, not an instruction to exit a position.
+    # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip == "CASH":
         market_state["pending_flip_direction"] = ""
@@ -619,11 +638,33 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             return False
 
         if status not in {"READY", "PARTIAL"}:
+            market_state["candidate_direction"] = ""
+            market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
         if direction == "NEUTRAL":
-            # Keep the confirmed opposite target pending through a temporary
-            # neutral sample while the broker reports the old position flat.
+            # Preserve the pending reversal through one temporary neutral sample,
+            # but cancel the new-side entry after two distinct neutral samples.
+            neutral_confirmed = _market_regime_usa_neutral_confirmation(
+                market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+            )
+            if neutral_confirmed:
+                market_state["pending_flip_direction"] = ""
+                market_state["pending_flip_reason"] = ""
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
+                log_event_keepalive(
+                    f"MARKET_REGIME_FLIP_CANCEL_NEUTRAL_{mode}",
+                    f"🟡 [{mode}] 뉴트럴 2회 연속 확인 — 반대 ETF 신규 진입 취소, 현금 대기",
+                    interval_sec=60,
+                )
+            else:
+                log_event_keepalive(
+                    f"MARKET_REGIME_FLIP_WAIT_NEUTRAL_{mode}",
+                    f"⏸️ [{mode}] 뉴트럴 1/{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 — "
+                    "반대 ETF 진입은 잠시 대기",
+                    interval_sec=60,
+                )
             _market_regime_state_save()
             return False
         if direction != pending_flip:
@@ -633,7 +674,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state["candidate_count"] = 0
             _market_regime_state_save()
             return False
-        if local_clock < entry_start:
+
+        # A renewed non-neutral target breaks any pending neutral sequence.
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
@@ -680,9 +725,43 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             transition_action = _market_regime_usa_transition_action(
                 held_direction, direction
             )
-            if transition_action in ("HOLD", "WAIT"):
-                # BULLISH→NEUTRAL and BEARISH→NEUTRAL both keep the current ETF.
-                # Only an opposite READY direction can start a sell/buy reversal.
+            if transition_action == "HOLD":
+                # The held trend has resumed; discard any unfinished neutral count.
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
+                _market_regime_state_save()
+                return False
+
+            if direction == "NEUTRAL":
+                neutral_confirmed = _market_regime_usa_neutral_confirmation(
+                    market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+                )
+                if not neutral_confirmed:
+                    count = int(market_state.get("candidate_count") or 1)
+                    log_event_keepalive(
+                        f"MARKET_REGIME_NEUTRAL_HOLD_{mode}",
+                        f"⏸️ [{mode}] 뉴트럴 {count}/{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 "
+                        f"— 기존 {position.get('ticker') or 'ETF'} 보유 유지",
+                        interval_sec=60,
+                    )
+                    _market_regime_state_save()
+                    return False
+
+                ticker = str(position.get("ticker") or "").upper().strip()
+                log_event_keepalive(
+                    f"MARKET_REGIME_NEUTRAL_EXIT_{mode}",
+                    f"🟡 [{mode}] 뉴트럴 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 연속 확인 "
+                    f"— {ticker or '보유 ETF'} 청산 요청, 현금 대기",
+                    interval_sec=60,
+                )
+                if ticker:
+                    _decision_engine_process_exit(
+                        mode, ticker, "MARKET_REGIME_NEUTRAL_2_SAMPLES", now_kst
+                    )
+                _market_regime_state_save()
+                return False
+
+            if transition_action != "FLIP":
                 market_state["candidate_direction"] = ""
                 market_state["candidate_count"] = 0
                 _market_regime_state_save()
@@ -776,7 +855,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
-        if local_clock < entry_start:
+        if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
@@ -808,7 +887,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    if local_clock < entry_start:
+    if mode == "KOR" and local_clock < entry_start:
         _market_regime_state_save()
         return False
     signal_key = f"{mode}:{session_date}:REGIME_INITIAL:{source_key}:{direction}"
@@ -978,7 +1057,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
-        "_market_regime_try_buy", "_market_regime_apply_direction",
+        "_market_regime_try_buy", "_market_regime_usa_transition_action",
+        "_market_regime_usa_neutral_confirmation", "_market_regime_apply_direction",
         "_market_regime_kor_result",
         "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",

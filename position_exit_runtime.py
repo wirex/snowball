@@ -1,4 +1,4 @@
-"""Decision Engine trend-reversal and end-of-day exit manager."""
+"""Decision Engine trend/risk exit manager; scheduled end-of-day liquidation is KOR-only."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
@@ -20,22 +20,29 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         return False
     exit_requested_before = bool(position.get("exit_requested", False))
     exit_reason_before = str(position.get("exit_reason") or "")
-    current_session_date = (
-        now_kst.strftime("%Y%m%d") if mode == "KOR"
-        else now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
-    )
-    entry_session_date = str(position.get("session_date") or "")
-    if entry_session_date and current_session_date != entry_session_date:
-        position["exit_requested"] = True
-        position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"
-    elif mode == "KOR" and now_kst.time().replace(tzinfo=None) >= dtime(15, 15):
-        position["exit_requested"] = True
-        position["exit_reason"] = "EOD_15_15"
-    elif mode == "USA":
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        if now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50):
+    if mode == "USA":
+        # Remove only legacy scheduled-close flags saved by older versions.
+        # Strategy/risk exits (trend reversal, confirmed NEUTRAL, Hard Stop) remain intact.
+        saved_reason = str(position.get("exit_reason") or "").upper().strip()
+        if saved_reason.startswith(("EOD_", "OVERNIGHT_")):
+            position["exit_requested"] = False
+            position["exit_reason"] = ""
+            position.pop("exit_source", None)
+            state["positions"][mode] = position
+            _decision_engine_trade_state_save()
+        # Ignore stale EOD/overnight reasons passed by a legacy caller after upgrade.
+        if str(reason or "").upper().startswith(("EOD_", "OVERNIGHT_")):
+            reason = ""
+
+    if mode == "KOR":
+        entry_session_date = str(position.get("session_date") or "")
+        current_session_date = now_kst.strftime("%Y%m%d")
+        if entry_session_date and current_session_date != entry_session_date:
             position["exit_requested"] = True
-            position["exit_reason"] = "EOD_15_50"
+            position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"
+        elif now_kst.time().replace(tzinfo=None) >= dtime(15, 15):
+            position["exit_requested"] = True
+            position["exit_reason"] = "EOD_15_15"
     if reason and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")):
         position["exit_requested"] = True
         position["exit_reason"] = str(reason)
