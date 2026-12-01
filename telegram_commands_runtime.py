@@ -26,27 +26,6 @@ def handle_telegram_command(text, chat_id):
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    # 11.12.19: Persist manual trading/control commands even when validation,
-    # position checks, or execution gates prevent an actual broker order.
-    _trade_audit_commands = {
-        "/manual", "/man", "/b", "/buy", "/bu", "/sell", "/se", "/sw", "/switch", "/swich",
-        "/auto", "/at", "/exit", "/range", "/rg",
-        "/stop", "/start", "/mode", "/mo",
-        "/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be",
-        "/reset", "/re",
-    }
-    if cmd in _trade_audit_commands:
-        _trade_command_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
-        _trade_command_message = (
-            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\n"
-            f"• 명령 수신: {_trade_command_time} KST\n"
-            "• 구분: 사용자 명령 기록이며 실제 주문·체결 결과는 별도 행에 기록"
-        )
-        log_to_sheet_col(COL_DECI, _trade_command_message, dedup_sec=0)
-        log_to_file(
-            f"📝 [TRADE COMMAND SHEET] {mode} {cmd} 시트 기록 요청"
-        )
-
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
 
