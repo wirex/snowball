@@ -5,10 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.20
-# 12.01.20: Extract versioned engine-state persistence and recovery runtime.
+# Version: 12.01.21
+# 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.20"
+VERSION = "12.01.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4676,6 +4676,25 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                             "⚠️ [TRADING_SHEET] C열 제목 변경 실패: "
                             f"{header_rename_error}"
                         )
+                # F열은 손절률이 아니라 해당 이벤트가 발생한 시장을 표시한다.
+                _market_header = (
+                    str(header_values[5] or "").strip().upper()
+                    if len(header_values) >= 6 else ""
+                )
+                if _market_header in (
+                    "", "HARD_STOP_PERCENT", "HARD STOP PERCENT",
+                    "STOP_LOSS_PERCENT", "STOP LOSS PERCENT",
+                ):
+                    try:
+                        sheet.update_cell(1, 6, "MARKET")
+                        while len(header_values) < 6:
+                            header_values.append("")
+                        header_values[5] = "MARKET"
+                    except Exception as market_header_error:
+                        log_to_file(
+                            "⚠️ [TRADING_SHEET] F열 MARKET 제목 변경 실패: "
+                            f"{market_header_error}"
+                        )
                 max_len = max(target_col_idx, len(header_values), 14)
                 new_row_data = [""] * max_len
 
@@ -4689,18 +4708,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 new_row_data[4] = event_price if event_price > 0 else ""
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
-                # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
-                # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
-                actual_market_mode = str(
-                    CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "NONE"
-                ).upper().strip()
-                if actual_market_mode == "USA":
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)
-                else:
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.50)
+                # F열은 전역 손절률 설정이 아니라 이벤트 발생 시장만 기록한다.
+                event_market_code = str(event_market_mode or "").upper().strip()
+                if event_market_code not in ("USA", "KOR"):
+                    event_market_code = str(CURRENT_MODE or "").upper().strip()
+                if event_market_code not in ("USA", "KOR"):
+                    event_market_code = ""
+                new_row_data[5] = event_market_code
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
-                new_row_data[5] = actual_hard_stop
                 new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 6)
                 new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
