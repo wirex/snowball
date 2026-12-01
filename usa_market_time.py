@@ -148,20 +148,31 @@ USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
 )
 
 
+def usa_auto_trade_blackout_window(now_kst: datetime):
+    """Return the active no-order timetable row with both KST and NY boundaries."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    for window in USA_AUTO_TRADE_BLACKOUT_WINDOWS:
+        clock = current_kst.time().replace(tzinfo=None)
+        matched = dict(window)
+        if window["timezone"] == "NEW_YORK":
+            clock = current_ny.time().replace(tzinfo=None)
+            start_hhmm = window["start"].strftime("%H%M")
+            end_hhmm = window["end"].strftime("%H%M")
+            matched["start_kst"] = usa_exchange_clock_to_kst(current_kst, start_hhmm)
+            matched["end_kst"] = usa_exchange_clock_to_kst(current_kst, end_hhmm)
+        if window["start"] <= clock < window["end"]:
+            return matched
+    return None
+
+
 def usa_auto_trade_blackout_reason(now_kst: datetime) -> str:
     """Return the matching no-order window label, or an empty string.
 
     Analysis may continue 24/7. The caller uses this result only as an order gate.
     """
-    current_kst = _as_kst(now_kst)
-    current_ny = current_kst.astimezone(NEW_YORK)
-    for window in USA_AUTO_TRADE_BLACKOUT_WINDOWS:
-        clock = current_kst.time().replace(tzinfo=None)
-        if window["timezone"] == "NEW_YORK":
-            clock = current_ny.time().replace(tzinfo=None)
-        if window["start"] <= clock < window["end"]:
-            return str(window["name"])
-    return ""
+    window = usa_auto_trade_blackout_window(now_kst)
+    return str(window.get("name") or "") if isinstance(window, dict) else ""
 
 
 def usa_session_from_kst(now_kst: datetime) -> str:
