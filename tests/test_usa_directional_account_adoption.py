@@ -2,7 +2,10 @@
 from pathlib import Path
 import unittest
 
-from market_regime_runtime import _market_regime_usa_transition_action
+from market_regime_runtime import (
+    _market_regime_usa_neutral_confirmation,
+    _market_regime_usa_transition_action,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -42,6 +45,21 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_usa_neutral_exit_requires_two_consecutive_fresh_samples(self):
+        state = {"candidate_direction": "", "candidate_count": 0}
+        self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
+        self.assertEqual(state["candidate_direction"], "NEUTRAL")
+        self.assertEqual(state["candidate_count"], 1)
+
+        self.assertTrue(_market_regime_usa_neutral_confirmation(state, 2))
+        self.assertEqual(state["candidate_count"], 2)
+
+        # A different candidate breaks the neutral sequence and starts at 1.
+        state["candidate_direction"] = "BEARISH"
+        state["candidate_count"] = 1
+        self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
+        self.assertEqual(state["candidate_count"], 1)
+
     def test_account_adoption_uses_only_same_direction_etf_and_real_average_cost(self):
         start = SERVER.index("def _daily_single_trade_adopt_matching_account_holding(")
         end = SERVER.index("def _daily_single_trade_adopt_legacy_position(", start)
@@ -70,7 +88,9 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
 
     def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
         self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
-        self.assertIn('if transition_action in ("HOLD", "WAIT"):', REGIME)
+        self.assertIn('if transition_action == "HOLD":', REGIME)
+        self.assertIn('_market_regime_usa_neutral_confirmation(', REGIME)
+        self.assertIn('MARKET_REGIME_NEUTRAL_2_SAMPLES', REGIME)
         self.assertIn('target = direction', REGIME)
         self.assertIn('if direction == "NEUTRAL":', REGIME)
         self.assertIn('if direction != pending_flip:', REGIME)
