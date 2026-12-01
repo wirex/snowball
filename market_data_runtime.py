@@ -258,18 +258,32 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
         try:
             payload = ast.literal_eval(raw_text)
         except Exception:
-            response_headers = getattr(response, "headers", {}) or {}
-            content_type = (
-                response_headers.get("Content-Type")
-                or response_headers.get("content-type")
-                or "-"
-            )
-            body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
-            status_code = getattr(response, "status_code", "?")
-            raise RuntimeError(
-                f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
-                f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
-            ) from parse_exc
+            try:
+                # KIS gateways may return a JSON content-type body in this
+                # non-standard form:
+                # {rt_cd:""1"",""msg1"":""..."",""msg_cd"":""EGW00550""}
+                # Normalize doubled quotes and unquoted dictionary keys, then
+                # parse as JSON so business errors retain their real msg_cd/msg1.
+                repaired_text = re.sub(r'""([^"]*?)""', r'"\1"', raw_text.strip())
+                repaired_text = re.sub(
+                    r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:',
+                    r'\1"\2":',
+                    repaired_text,
+                )
+                payload = json.loads(repaired_text)
+            except Exception:
+                response_headers = getattr(response, "headers", {}) or {}
+                content_type = (
+                    response_headers.get("Content-Type")
+                    or response_headers.get("content-type")
+                    or "-"
+                )
+                body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
+                status_code = getattr(response, "status_code", "?")
+                raise RuntimeError(
+                    f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
+                    f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
+                ) from parse_exc
 
     if not isinstance(payload, dict):
         raise RuntimeError(

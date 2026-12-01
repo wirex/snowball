@@ -3389,7 +3389,7 @@ def score_usa_decision(snapshot, now_ts=None):
         "NQ": 7200.0 if off_session else 180.0,
         "SOXX": 86400.0 if off_session else 180.0,
         "VIX": 86400.0 if off_session else 180.0,
-        "OIL": 21600.0 if off_session else 180.0,
+        "OIL": 86400.0 if off_session else 180.0,
         "TNX": 86400.0 if off_session else 180.0,
     }
     values = {

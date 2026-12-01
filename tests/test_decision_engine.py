@@ -88,6 +88,33 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertGreater(result["component_scores"]["OIL"], 0.0)
         self.assertGreater(result["component_scores"]["TNX"], 0.0)
 
+    def test_usa_off_session_accepts_previous_session_uso_within_24_hours(self):
+        result = score_usa_decision({
+            "off_session": True,
+            "NQ": snap(10, "NQ=F"),
+            "SOXX": snap(-20, "SOXX"),
+            "VIX": snap(30, "VIXY", "VIXY"),
+            "OIL": snap(-25, "USO", "USO", age=24862.0),
+            "TNX": snap(10, "IEF", "IEF"),
+        }, now_ts=NOW)
+
+        self.assertEqual(result["status"], "READY")
+        self.assertNotIn("OIL", result["missing"])
+        self.assertEqual(result["component_scores"]["OIL"], 25.0)
+
+    def test_usa_regular_session_still_rejects_stale_uso(self):
+        result = score_usa_decision({
+            "off_session": False,
+            "NQ": snap(10, "NQ=F"),
+            "SOXX": snap(-20, "SOXX"),
+            "VIX": snap(30, "VIXY", "VIXY"),
+            "OIL": snap(-25, "USO", "USO", age=24862.0),
+            "TNX": snap(10, "IEF", "IEF"),
+        }, now_ts=NOW)
+
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIn("OIL", result["missing"])
+
     def test_usa_bearish_risk_factors_reduce_score(self):
         result = score_usa_decision({
             "NQ": snap(-60, "NQ=F"),
