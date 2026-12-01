@@ -736,7 +736,6 @@ def _market_regime_provider_keys():
         "alpaca_api_key": _credential("ALPACA_API_KEY"),
         "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
         "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
-        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
     }
 
 
