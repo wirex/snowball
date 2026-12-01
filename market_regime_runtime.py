@@ -977,6 +977,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         f"| 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) "
         f"| DAYMARKET 세션 연속 데이터 사용 "
+        "| 평가=KIS 완료 1분봉마다 | 추세필터=완료 5분봉 구조 "
         "| 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
