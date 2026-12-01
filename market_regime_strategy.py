@@ -3466,6 +3466,21 @@ def fetch_simple_us_market_snapshot(
             except Exception as exc:
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:240]}"
 
+    # Preserve the reason a KIS value was rejected when a secondary provider
+    # eventually supplied a snapshot; otherwise the published source hides it.
+    for factor_key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        snapshot = result.get(factor_key)
+        fallback_reason = (
+            str(snapshot.get("fallback_reason") or "").strip()
+            if isinstance(snapshot, dict) else ""
+        )
+        if fallback_reason:
+            detail = f"KIS→2차 공급자 전환: {fallback_reason[:260]}"
+            existing = str(result["errors"].get(factor_key) or "").strip()
+            result["errors"][factor_key] = (
+                f"{existing} | {detail}" if existing else detail
+            )[:520]
+
     # Keep the proxy fallback explicit in the published symbol/source fields.
     vix_score_ready = _simple_factor_score(
         result.get("VIX"), now_ts=now_value, max_age_sec=86400.0
