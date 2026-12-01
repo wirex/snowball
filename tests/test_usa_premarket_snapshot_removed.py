@@ -44,14 +44,15 @@ class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
         self.assertIn('"SOXX"', strategy_source)
         self.assertNotIn("ZN=F", strategy_source)
 
-    def test_premarket_task_remains_notice_only(self):
-        start = self.source.index("def check_pre_market_time():")
-        end = self.source.index("\ndef ", start + 1)
-        task = self.source[start:end]
-        self.assertIn("is_trading_day(mode=\"KOR\")", task)
-        self.assertIn("is_trading_day(mode=\"USA\")", task)
-        self.assertNotIn("Local AI", task)
-        self.assertNotIn("collect_premarket_snapshot", task)
+    def test_session_notices_are_owned_by_the_shared_boundary_notifier(self):
+        start = self.source.index("def notify_market_session_boundaries():")
+        end = self.source.index("def is_usa_open_warmup_active(", start)
+        notifier = self.source[start:end]
+        self.assertIn('("TELEGRAM", "SHEET")', notifier)
+        self.assertIn("send_telegram_message(", notifier)
+        self.assertIn("log_to_sheet_col(", notifier)
+        self.assertNotIn("def check_pre_market_time():", self.source)
+        self.assertNotIn("collect_premarket_snapshot", self.source)
 
     def test_source_version_is_current(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
