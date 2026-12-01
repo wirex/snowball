@@ -5,10 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.21
+# Version: 12.01.22
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.21"
+VERSION = "12.01.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12133,7 +12133,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
 # KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
-# USA = Nasdaq futures + SOXX + VIX/VIXY + CL=F + TNX/IEF.
+# USA = Nasdaq futures + SOXX + VIX/VIXY + USO ETF + TNX/IEF.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
@@ -12639,7 +12639,7 @@ if __name__ == "__main__":
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / "
-        "USA NQ+SOXX+VIX/VIXY+CL=F+TNX/IEF. "
+        "USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."
