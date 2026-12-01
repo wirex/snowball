@@ -1,4 +1,7 @@
 """Regression tests for shared KOR/USA market-data runtime state."""
+import ast
+import json
+import re
 import time
 import unittest
 
@@ -111,6 +114,34 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(pick({"SYMB": "SOXX"}, ["symb"]), "SOXX")
         self.assertEqual(to_float({"close": "1,234.50"}, ["close"]), 1234.5)
         self.assertIsNone(to_float({"close": "N/A"}, ["close"]))
+
+    def test_kis_nonstandard_permission_error_body_is_parsed(self):
+        class FakeResponse:
+            text = '{rt_cd:""1"",""msg1"":""CME SUB거래소 신청 계좌가 아닙니다."",""msg_cd"":""EGW00550""}'
+            headers = {"Content-Type": "application/json"}
+            status_code = 500
+
+            def json(self):
+                raise ValueError("Expecting property name enclosed in double quotes")
+
+        self.namespace.update({
+            "ast": ast,
+            "json": json,
+            "re": re,
+            "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
+            "build_headers": lambda tr_id: {"authorization": "Bearer test"},
+            "kis_request": lambda *args, **kwargs: FakeResponse(),
+        })
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"EGW00550: CME SUB거래소 신청 계좌가 아닙니다\.",
+        ):
+            self.installed["_kis_market_regime_api_get"](
+                "/uapi/overseas-futureoption/v1/quotations/inquire-time-futurechartprice",
+                "HHDFC55020400",
+                {},
+            )
 
 
 if __name__ == "__main__":
