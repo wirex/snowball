@@ -2291,7 +2291,7 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
         except Exception as exc:
             log_event_keepalive(
                 "USA_AUTO_SESSION_TIME_ERROR",
-                f"⚠️ [USA AUTO SESSION] 23시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
+                f"⚠️ [USA AUTO SESSION] 24시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
             return False
