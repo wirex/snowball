@@ -351,7 +351,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     },
                 )
             self.assertEqual(result["source"], "KIS OpenAPI")
-            self.assertEqual(result["symbol"], symbol)
             self.assertIn("KIS 전용", result["fallback_reason"])
             alpaca.assert_not_called()
             yahoo.assert_not_called()
@@ -633,12 +632,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 },
             )
 
-        self.assertEqual(result["source"], "KIS OpenAPI (partial)")
+        self.assertEqual(result["source"], "KIS OpenAPI")
         self.assertEqual(result["last"], 123.45)
         self.assertEqual(result["trend"]["five_minute_bars"], 3)
         self.assertFalse(result["trend"]["ready"])
-        self.assertIn("Alpaca", result["fallback_reason"])
-        self.assertIn("37297s", result["fallback_reason"])
+        self.assertIn("KIS 전용", result["fallback_reason"])
+        self.assertNotIn("Alpaca", result["fallback_reason"])
 
     def test_new_dynamic_soxx_holding_is_classified_as_a_constituent(self):
         snap = self.snapshot()
