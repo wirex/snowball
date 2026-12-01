@@ -170,7 +170,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
         self.assertIsNone(result["component_scores"]["SOXX"])
-        self.assertIn("SOXX", result["missing"])
+        self.assertIn("stale", result["factor_rows"]["SOXX"]["missing_fields"])
         self.assertEqual(result["factor_rows"]["SOXX"]["age_sec"], 37297.0)
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
         self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
@@ -206,7 +206,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
-        self.assertIn("USO", result["missing"])
+        self.assertIn("stale", result["factor_rows"]["USO"]["missing_fields"])
 
     def test_usa_bearish_risk_factors_reduce_score(self):
         result = score_usa_decision({
@@ -219,7 +219,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertLess(result["score"], -18.0)
-        self.assertEqual(result["direction"] if "direction" in result else "derived", "derived")
+        self.assertEqual(result["direction"], "BEARISH")
 
     def test_missing_primary_usa_anchors_returns_data_wait(self):
         result = score_usa_decision({
@@ -256,7 +256,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
-        self.assertTrue(all("momentum" in item for item in result["missing"]))
+        self.assertTrue(all(
+            "completed 1m/5m/15m momentum"
+            in result["factor_rows"][key]["missing_fields"]
+            for key in SIMPLE_US_WEIGHTS
+        ))
 
     def test_kor_momentum_uses_real_elapsed_time_not_row_positions(self):
         from forecast_engine import momentum_features_from_bars
@@ -291,7 +295,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
-        self.assertIn("QQQ", result["missing"])
+        self.assertIn(
+            "completed 1m/5m/15m momentum",
+            result["factor_rows"]["QQQ"]["missing_fields"],
+        )
 
     def test_all_six_usa_etfs_are_required(self):
         complete = {
