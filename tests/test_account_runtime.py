@@ -1,0 +1,102 @@
+"""Regression tests for the extracted KIS account and live-holdings runtime."""
+import threading
+import unittest
+
+from account_runtime import install_account_runtime
+
+
+EXPECTED = {
+    "_account_balance_impl",
+    "account_balance",
+    "_get_position_snapshot",
+    "_decision_engine_market_holdings",
+    "_decision_engine_holding_qty",
+}
+
+
+class AccountRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.namespace = {
+            "BALANCE_QUERY_LOCK": threading.RLock(),
+            "BALANCE_CACHE": {
+                "USA": {
+                    "timestamp": 123.0,
+                    "total_eval": 500.0,
+                    "cash": 120.0,
+                    "holdings": {
+                        "SOXL": {
+                            "qty": 4,
+                            "avg_price": 90.5,
+                            "current_price": 95.0,
+                        }
+                    },
+                }
+            },
+            "_kor_vwap_holdings": lambda force=False: {"005930": {"qty": 3}},
+            "_usa_soxx_orb_holdings": lambda force=False: {"SOXL": {"qty": 4}},
+            "_kor_vwap_holding_qty": lambda holdings, ticker: (holdings.get(ticker) or {}).get("qty", 0),
+            "_usa_soxx_orb_qty": lambda holdings, ticker: (holdings.get(str(ticker).upper()) or {}).get("qty", 0),
+        }
+        self.installed = install_account_runtime(self.namespace)
+        self.namespace.update(self.installed)
+
+    def test_installer_exports_shared_namespace_functions(self):
+        self.assertEqual(set(self.installed), EXPECTED)
+        self.assertTrue(
+            all(function.__globals__ is self.namespace for function in self.installed.values())
+        )
+
+    def test_serialized_account_balance_wrapper_calls_shared_implementation(self):
+        calls = []
+        self.namespace["_account_balance_impl"] = (
+            lambda mode=None, force=False: (
+                calls.append((mode, force)) or (500.0, 120.0, {"SOXL": {"qty": 4}})
+            )
+        )
+        result = self.namespace["account_balance"](mode="USA", force=True)
+        self.assertEqual(result, (500.0, 120.0, {"SOXL": {"qty": 4}}))
+        self.assertEqual(calls, [("USA", True)])
+
+    def test_position_snapshot_reads_shared_balance_cache(self):
+        result = self.namespace["_get_position_snapshot"]("USA", "SOXL")
+        self.assertEqual(result, {
+            "qty": 4.0,
+            "avg_price": 90.5,
+            "current_price": 95.0,
+            "cash": 120.0,
+            "total_eval": 500.0,
+            "timestamp": 123.0,
+        })
+
+    def test_market_holdings_adapter_preserves_market_specific_sources(self):
+        self.assertEqual(
+            self.namespace["_decision_engine_market_holdings"]("KOR"),
+            {"005930": {"qty": 3}},
+        )
+        self.assertEqual(
+            self.namespace["_decision_engine_market_holdings"]("USA"),
+            {"SOXL": {"qty": 4}},
+        )
+        self.assertIsNone(self.namespace["_decision_engine_market_holdings"]("OTHER"))
+
+    def test_holding_quantity_adapter_uses_market_specific_helpers(self):
+        self.assertEqual(
+            self.namespace["_decision_engine_holding_qty"](
+                "KOR", {"005930": {"qty": 3}}, "005930"
+            ),
+            3,
+        )
+        self.assertEqual(
+            self.namespace["_decision_engine_holding_qty"](
+                "USA", {"SOXL": {"qty": 4}}, "SOXL"
+            ),
+            4,
+        )
+        self.assertEqual(
+            self.namespace["_decision_engine_holding_qty"]("USA", None, "SOXL"),
+            0,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

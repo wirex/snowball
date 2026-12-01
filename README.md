@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.16
+## Current production architecture — 12.01.17
+
+**KIS account separation — 12.01.17:** `account_runtime.py` now owns the serialized KOR/USA KIS account-balance reader, cached position snapshot accessor, and Decision Engine holdings/quantity adapters. The existing KIS cache, request throttling, empty-response/rate-limit backoff, and integrated-margin behavior remain in the shared server namespace. Broker order sizing/submission and all position-exit guards remain in their existing modules.
 
 **KIS market-data separation — 12.01.16:** `market_data_runtime.py` now owns KIS USA instrument snapshots, macro ETF snapshots, response parsing, DAYMARKET/PREMARKET/REGULAR/AFTER candle retrieval, and market DataFrame adapters. Its functions are rebound to the shared server namespace, preserving existing configuration, cache, request-throttle, archive, and diagnostic state.
 
