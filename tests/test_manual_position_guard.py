@@ -65,7 +65,10 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertNotIn("SOXL_LOOP_ENABLED", SOURCE)
         self.assertNotIn("SOXL_LOOP_ONLY_MODE", SOURCE)
         self.assertNotIn("soxl_loop_trading_thread", SOURCE)
-        self.assertIn("def execute_decision(", SOURCE)
+        self.assertNotIn("def execute_decision(", SOURCE)
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", REGIME)
+        self.assertIn("_daily_single_trade_submit_buy(", REGIME)
+        self.assertIn("def _daily_single_trade_submit_buy(", SOURCE)
         self.assertNotIn("def soxl_accumulation_watcher_thread():", SOURCE)
 
     def test_manual_buy_and_guard_exits_are_allowed_when_auto_is_off(self):
