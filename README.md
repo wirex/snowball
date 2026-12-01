@@ -1,8 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.20
+## Current production architecture — 12.01.21
 
-**Versioned engine-state ownership — 12.01.20:** `engine_state_runtime.py` now owns the `trading_state.json` version-2 document loader, legacy single-market migration, serialized state saver, and existing market-scoped restore routine. The module is rebound into the same shared server namespace; `state_persistence_runtime.py` remains the generic atomic JSON I/O layer. This is a code-ownership move only: startup invocation order, state schema, direction-preservation policy, locks, JSON formatting, and broker position/order recovery behavior are unchanged.
+**Versioned engine-state ownership — 12.01.21:** `engine_state_runtime.py` now owns the `trading_state.json` version-2 document loader, legacy single-market migration, serialized state saver, and existing market-scoped restore routine. The module is rebound into the same shared server namespace; `state_persistence_runtime.py` remains the generic atomic JSON I/O layer. This is a code-ownership move only: startup invocation order, state schema, direction-preservation policy, locks, JSON formatting, and broker position/order recovery behavior are unchanged.
 
 **Shared state persistence and session-state isolation — 12.01.19:** `state_persistence_runtime.py` centralizes JSON reads, atomic `.tmp`/`os.replace` writes, and safe KOR/USA market-bucket updates/removals. State owners retain their own locks, schema defaults, error handling, save throttles, and recovery policies. The `trading_state.json` version-2 schema, legacy single-market migration, last-direction restore, and outer `STATE_SAVE_LOCK` remain unchanged; only its low-level JSON read/write now use the common helper. Broker position/pending-order reconciliation remains unchanged.\n\n**KOR/USA market-data consolidation — 12.01.18:** `market_data_runtime.py` now owns the KOR KIS KOSPI200-futures/Samsung/SK hynix collector, the KOR U.S.-context and USA snapshots, provider-key resolution, and one shared TTL/cache-lock helper. KOR domestic and U.S.-context snapshots retain separate cache slots but share the KOR fetch lock; USA has its own lock. The Decision Engine market-state schema, market-specific sources, exchange routing, completed-bar filters, USA intraday-history file, and order/position safety gates are unchanged.
 
@@ -46,6 +46,14 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 - To temporarily restore the previous all-active-session AUTO timing policy, change `AUTO_TRADE_REGULAR_SESSION_ONLY` to `False`.
+
+## Current architecture — 12.01.21
+
+The shared Decision Engine in `decision_engine.py` is the sole automatic direction authority. `market_regime_runtime.py` evaluates completed KOR/USA source snapshots and emits direction/score; `market_regime_strategy.py` composes the instrument and macro inputs. `market_data_runtime.py` owns market snapshots and the KOR constituent minute adapter. The retired GainzAlgo 1-minute quote collector, its USA price-buffer/archive context, the AFTER→DAY observer/backtest, and the duplicate EMA/BOS `execute_decision()` switch engine are removed.
+
+Automatic buys are submitted through the daily Decision Engine trade-state path in `market_regime_runtime.py`; existing-account adoption and pending-order reconciliation remain enabled. Actual broker orders continue through `execute_buy()`, `execute_order()`, and `_execute_order_impl()`, with order-fill verification, fresh balance checks, manual-position protection, exit management, and market-close handling retained. The old `/daybt` and `/afterbt` observer commands are no longer available.
+
+The former GainzAlgo virtual portfolios and their AUTO-OFF shadow P&L reports were also removed; AUTO-OFF remains a hard gate on automatic broker orders, not a virtual strategy.
 
 ## Independent manual trading mode and /b risk exits — 11.26.12
 
@@ -351,7 +359,7 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 
 ## Current version
 
-12.01.07 — verified in decision_engine.py as VERSION = "12.01.07".
+12.01.21 — verified in both server.py and decision_engine.py as VERSION = "12.01.21".
 
 
 ## Legacy market-tag compatibility — 11.30.01
