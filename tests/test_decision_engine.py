@@ -218,6 +218,27 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(engine.evaluate_kor(snapshot={})["direction"], "BULLISH")
         self.assertEqual(engine.evaluate_usa(snapshot={})["direction"], "BEARISH")
 
+    def test_direction_thresholds_are_inclusive_plus_minus_ten(self):
+        cases = (
+            (10.0, "BULLISH"),
+            (9.99, "NEUTRAL"),
+            (0.0, "NEUTRAL"),
+            (-9.99, "NEUTRAL"),
+            (-10.0, "BEARISH"),
+        )
+        for score, expected in cases:
+            with self.subTest(score=score):
+                engine = DecisionEngine(
+                    kor_scorer=lambda snapshot, value=score: {
+                        "status": "READY", "score": value,
+                    },
+                    usa_scorer=lambda snapshot, value=score: {
+                        "status": "READY", "score": value,
+                    },
+                )
+                self.assertEqual(engine.evaluate_kor(snapshot={})["direction"], expected)
+                self.assertEqual(engine.evaluate_usa(snapshot={})["direction"], expected)
+
     def test_same_completed_bar_is_evaluated_once_per_market(self):
         calls = {"kor": 0, "usa": 0}
 

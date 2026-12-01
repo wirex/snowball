@@ -7,9 +7,10 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "12.01.34"
-BULLISH_THRESHOLD = 18.0
-BEARISH_THRESHOLD = -18.0
+VERSION = "12.02.01"
+# Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
+BULLISH_THRESHOLD = 10.0
+BEARISH_THRESHOLD = -10.0
 
 
 def _number(value: Any, default: float = 0.0) -> float:
