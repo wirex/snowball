@@ -321,29 +321,55 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
 
 
 
-def momentum_features_from_closes(values):
-    """Build 1m/5m/15m features from chronological completed 1m closes.
+def momentum_features_from_bars(values, max_gap_sec=90.0):
+    """Build 1m/5m/15m returns only from timestamped completed 1m candles.
 
-    These are required forecast inputs. Missing horizons remain None and cause
-    DATA_WAIT; the scorer never substitutes the historical trend score alone.
+    Missing timestamps or gaps larger than the allowed minute-candle tolerance
+    produce None for that horizon; array position is never treated as elapsed
+    time.
     """
-    closes = []
-    for value in list(values or []):
-        number = _number(value)
-        if number is not None and number > 0:
-            closes.append(number)
-    if len(closes) < 16:
+    normalized = []
+    for item in list(values or [])[-1200:]:
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        normalized.append({"timestamp": stamp, "close": close})
+    normalized.sort(key=lambda row: row["timestamp"])
+    deduplicated = {}
+    for row in normalized:
+        deduplicated[row["timestamp"]] = row
+    normalized = [deduplicated[key] for key in sorted(deduplicated)]
+    if len(normalized) < 2:
         return {
             "change_1m_pct": None,
             "change_5m_pct": None,
             "change_15m_pct": None,
         }
-    return {
-        "change_1m_pct": _pct_change(closes[-1], closes[-2]),
-        "change_5m_pct": _pct_change(closes[-1], closes[-6]),
-        "change_15m_pct": _pct_change(closes[-1], closes[-16]),
-    }
 
+    latest = normalized[-1]
+    latest_ts = latest["timestamp"]
+
+    def elapsed_change(minutes):
+        target = latest_ts - float(minutes) * 60.0
+        previous_rows = [
+            row for row in normalized[:-1]
+            if row["timestamp"] <= target
+        ]
+        if not previous_rows:
+            return None
+        previous = previous_rows[-1]
+        if target - previous["timestamp"] > float(max_gap_sec):
+            return None
+        return _pct_change(latest["close"], previous["close"])
+
+    return {
+        "change_1m_pct": elapsed_change(1),
+        "change_5m_pct": elapsed_change(5),
+        "change_15m_pct": elapsed_change(15),
+    }
 
 def _snapshot_age(snapshot, now_ts):
     if not isinstance(snapshot, dict):
