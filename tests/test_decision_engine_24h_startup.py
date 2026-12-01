@@ -11,6 +11,7 @@ SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
+TELEGRAM = (ROOT / "telegram_delivery_runtime.py").read_text(encoding="utf-8")
 TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
@@ -143,7 +144,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("KOR 08:00~16:00 KST / USA 24시간 병행", SERVER)
 
     def test_session_and_boot_messages_pass_the_telegram_background_filter(self):
-        start = SERVER.index("def send_telegram_message(")
+        start = TELEGRAM.index("def send_telegram_message(")
         end = SERVER.index("def ", start + 10)
         send = SERVER[start:end]
         self.assertIn("_telegram_session_boundary", send)
@@ -173,8 +174,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("notifications[mode]", notifier)
 
     def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
-        send_start = SERVER.index("def send_telegram_message(")
-        send_end = SERVER.index("def ", send_start + 10)
+        send_start = TELEGRAM.index("def send_telegram_message(")
+        send_end = TELEGRAM.index("def ", send_start + 10)
         send_fn = SERVER[send_start:send_end]
         self.assertIn("execution_fill=False", send_fn)
         self.assertIn("bool(execution_fill)", send_fn)
