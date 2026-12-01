@@ -16,6 +16,7 @@
 - KOR U.S. context now requires all six ETFs and limits their age to 72 hours.
 - USA keeps its session-specific freshness windows but now requires all six ETFs, not just QQQ/SOXX plus one risk ETF.
 - Removed trend-only fallback when momentum is missing.
+- KOR 1m/5m/15m momentum is calculated from timestamps, not row positions. A horizon with a minute-data gap larger than 90 seconds remains unavailable and forces DATA_WAIT.
 - Momentum inputs must originate from an actual completed 1m snapshot. A 5m-only fallback cannot be relabeled as 1m/5m/15m momentum.
 - `PARTIAL` results are normalized to `DATA_WAIT`; Telegram direction-change notifications and automatic direction application accept `READY` only.
 - Direction still needs a score of at least +10 / at most -10 and at least 60% weighted factor consensus in the same direction.
