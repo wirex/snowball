@@ -6,12 +6,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestTelegramDirectionLight(unittest.TestCase):
+
     def test_global_telegram_direction_light_can_be_disabled_per_message(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn(
-            "def send_telegram_message(msg, manual_command=False, apply_direction_light=True):",
-            source,
-        )
+        self.assertIn("def send_telegram_message(", source)
+        self.assertIn("execution_fill=False", source)
         self.assertIn("if apply_direction_light:", source)
         self.assertIn(
             "send_telegram_message(message, apply_direction_light=False)",

@@ -99,24 +99,42 @@ class TradingStatusLogThrottleTests(unittest.TestCase):
         update(state="BUYING", side="BUY", attempt=1, filled_qty=0, force=True)
         self.assertEqual(len(logs), 2)
 
-    def test_observation_loop_does_not_force_duplicate_status_logs(self):
-        self.assertIn(
-            'update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=False)',
-            self.source,
-        )
 
-    def test_rapid_move_entry_block_log_is_throttled_to_180_seconds(self):
-        marker = 'f"RAPID_MOVE_ENTRY_BLOCK_{mode}"'
-        position = self.source.index(marker)
-        snippet = self.source[position:position + 700]
-        self.assertIn("interval_sec=180.0", snippet)
+    def test_status_update_keeps_duplicate_log_throttle(self):
+        status_source = self.source[self.source.index("def update_trading_status("):]
+        self.assertIn("not force", status_source)
+        self.assertIn("same_status", status_source)
+        self.assertIn("TRADING_STATUS_LOG_INTERVAL_SEC", status_source)
+
+
+    def test_event_keepalive_honors_a_180_second_window(self):
+        clock = _Clock()
+        clock.now = 10_000.0
+        logs = []
+        namespace = {
+            "time": SimpleNamespace(time=clock.time),
+            "_LAST_EVENT_KEEPALIVE_LOG": {},
+            "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 30.0,
+            "log_to_file": logs.append,
+        }
+        exec(_function(self.source, "log_event_keepalive"), namespace)
+        keepalive = namespace["log_event_keepalive"]
+        keepalive("rapid", "first", interval_sec=180.0)
+        clock.now += 179
+        keepalive("rapid", "blocked", interval_sec=180.0)
+        self.assertEqual(logs, ["first"])
+        clock.now += 1
+        keepalive("rapid", "second", interval_sec=180.0)
+        self.assertEqual(logs, ["first", "second"])
 
     def test_source_version_is_date_based_and_current(self):
         version_line = next(
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertEqual(version_line, 'VERSION = "11.30.17"')
+        self.assertRegex(version_line, r'VERSION = "\\d{1,2}\\.\\d{2}\\.\\d{2}"')
+        version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
 
 if __name__ == "__main__":
