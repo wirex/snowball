@@ -470,14 +470,10 @@ def handle_telegram_command(text, chat_id):
             try:
                 _auto_on_kst = _as_kst_datetime()
                 _auto_on_session = get_usa_session(_auto_on_kst)
-                if (
-                    _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
-                    and not (
-                        _auto_on_session == "DAY"
-                        and is_usa_daymarket_close_window_kst(_auto_on_kst)
-                    )
-                ):
+                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+                    LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
+                    LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
             except Exception as _auto_on_session_error:
                 log_to_file(
                     f"⚠️ [/auto on] 세션 상태 초기화 실패: "
@@ -492,14 +488,11 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 "🤖 자동매매 ON\n"
                 + _auto_on_lock_notice
-                + "USA DAY / PREMARKET / REGULAR / AFTER 전 세션 BUY/SELL 허용\n"
-                "USA DAY: KST 10:00~16:50(서머타임) / 10:00~17:50(표준시), 종료 10분 전 전량 청산\n"
-                "USA PREMARKET: 세션 시작부터 BUY/SELL 허용\n"
-                "USA REGULAR: 정규장 BUY/SELL 허용\n"
-                "USA AFTER: KST 05:00~06:50(서머타임) / 06:00~06:50(표준시) BUY/SELL 허용\n"
-                "USA AFTER: KST 06:50~07:00 전략 ETF 전량 청산\n"
-                "USA 세션 공백: KST 07:00~10:00 자동주문 중단\n"
-                "일일 전량 청산: KST 16:50(서머타임) / 17:50(표준시) 시작\n"
+                + "USA 자동주문: /auto on + Decision Engine 운영시간(18:00~익일 17:00 KST) 내 DAY/PREMARKET/REGULAR/AFTER 매수·매도 허용\n"
+                "USA 포지션: DAY/REGULAR/AFTER 종료 및 뉴욕 날짜 변경에도 강제청산하지 않고 익일 보유 가능\n"
+                "USA KIS GAP: KST 07:00~10:00 자동주문 중단 (거래 세션 미지원)\n"
+                "USA 엔진 일시중지: KST 17:00~18:00 자동주문 중단\n"
+                "USA 청산: 확정 추세반전/뉴트럴 2회 및 손절·위험관리 조건에서만 실행\n"
                 "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
                 "삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
