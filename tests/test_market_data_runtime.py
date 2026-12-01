@@ -3,6 +3,7 @@ import ast
 import json
 import re
 import time
+import threading
 import unittest
 from pathlib import Path
 from datetime import datetime, timezone
@@ -48,6 +49,43 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertTrue(
             all(function.__globals__ is self.namespace for function in self.installed.values())
         )
+
+    def test_bound_usa_instrument_collector_has_timezone_in_server_namespace(self):
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        server_tree = ast.parse(server_source)
+        imports_timezone = any(
+            isinstance(node, ast.ImportFrom)
+            and node.module == "datetime"
+            and any(alias.name == "timezone" for alias in node.names)
+            for node in ast.walk(server_tree)
+        )
+        self.assertTrue(
+            imports_timezone,
+            "server.py must import timezone because rebound market-data functions use its globals",
+        )
+
+        # The collector is rebound to server.py's namespace, not its defining
+        # module namespace. Exercise the exact timezone-dependent preflight
+        # with an empty exchange list so no live KIS request is made.
+        namespace = {
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "threading": threading,
+            "usa_session_from_kst": lambda _value: "AFTER",
+            "LIVE_CONFIG": {},
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+        collector = installed["_fetch_kis_usa_instrument_snapshot"]
+
+        for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"):
+            snapshot, errors = collector(
+                ticker, (), 1_800_000_000.0,
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            )
+            self.assertIsNone(snapshot, ticker)
+            self.assertEqual(errors, [], ticker)
 
     def test_shared_state_has_market_specific_slots_and_locks(self):
         state = self.namespace["MARKET_DATA_RUNTIME"]
