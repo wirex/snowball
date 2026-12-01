@@ -1,0 +1,2190 @@
+[2026-12-01 14:47:02] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=1931.0 | futures_institution=-2635.0 | spot_foreign=1544.0 | spot_institution=-1803.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:47:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-24.33 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:48:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -15.65/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 14:48:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -27.2점 (40%)
+  - 삼성전자: +13.0점 (20%)
+  - SK하이닉스: -52.6점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:48:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-15.65 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:49:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2005.0 | futures_institution=-2680.0 | spot_foreign=1560.0 | spot_institution=-1771.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:49:14] ✅ [DECISION ENGINE] KOR 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 14:49:14] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -10.45/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 14:49:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -21.3점 (40%)
+  - 삼성전자: +17.7점 (20%)
+  - SK하이닉스: -43.2점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:49:14] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-10.45 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:50:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 14:50:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 14:50:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:6/49봉, age=537s, ready=N (5m 추세 분석 데이터 부족(6/49)) | SOXX:11/49봉, age=28200s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:8/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(8/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:51:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=1953.0 | futures_institution=-2676.0 | spot_foreign=1628.0 | spot_institution=-1758.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:51:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-16.75 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:52:04] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=1990.0 | futures_institution=-2706.0 | spot_foreign=1677.0 | spot_institution=-1758.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:52:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-19.28 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:53:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 14:53:11] ✅ [DECISION ENGINE] KOR 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 14:53:11] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -19.72/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 14:53:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -32.0점 (40%)
+  - 삼성전자: +7.9점 (20%)
+  - SK하이닉스: -58.3점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:53:11] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 14:54:02] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2053.0 | futures_institution=-2748.0 | spot_foreign=1674.0 | spot_institution=-1723.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:54:02] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-01 14:54:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-23.39 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:55:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2069.0 | futures_institution=-2758.0 | spot_foreign=1727.0 | spot_institution=-1695.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:55:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 14:55:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:7/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(7/49)) | SOXX:11/49봉, age=28501s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:9/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(9/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:55:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-23.65 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:56:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 14:57:04] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2076.0 | futures_institution=-2835.0 | spot_foreign=1823.0 | spot_institution=-1719.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:57:15] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-23.54 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 14:59:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2036.0 | futures_institution=-2889.0 | spot_foreign=1831.0 | spot_institution=-1726.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 14:59:14] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -26.82/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 14:59:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -41.1점 (40%)
+  - 삼성전자: -5.7점 (20%)
+  - SK하이닉스: -62.0점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 14:59:14] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 14:59:14] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-26.82 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:00:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:00:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:00:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:8/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(8/49)) | SOXX:11/49봉, age=28801s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:10/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(10/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:01:02] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2171.0 | futures_institution=-3007.0 | spot_foreign=1846.0 | spot_institution=-1684.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:01:16] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-28.05 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:02:02] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2078.0 | futures_institution=-2993.0 | spot_foreign=1794.0 | spot_institution=-1648.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:03:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:03:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2078.0 | futures_institution=-3021.0 | spot_foreign=1657.0 | spot_institution=-1602.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:03:13] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-31.99 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:05:04] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2084.0 | futures_institution=-3069.0 | spot_foreign=1577.0 | spot_institution=-1560.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:05:13] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -41.00/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 15:05:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -53.2점 (40%)
+  - 삼성전자: -49.3점 (20%)
+  - SK하이닉스: -65.2점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:05:13] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:05:13] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-41.0 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:06:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:06:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:06:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:9/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(9/49)) | SOXX:11/49봉, age=29160s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:11/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(11/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:07:04] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2223.0 | futures_institution=-3179.0 | spot_foreign=1594.0 | spot_institution=-1465.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:07:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-41.14 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:09:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:09:04] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2314.0 | futures_institution=-3225.0 | spot_foreign=1641.0 | spot_institution=-1295.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:09:13] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-46.85 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:10:16] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -47.20/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 15:10:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -60.2점 (40%)
+  - 삼성전자: -56.6점 (20%)
+  - SK하이닉스: -74.7점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:10:16] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:10:16] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-47.2 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:11:02] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2444.0 | futures_institution=-3335.0 | spot_foreign=1611.0 | spot_institution=-1104.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:11:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:11:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:10/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(10/49)) | SOXX:11/49봉, age=29461s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:12/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(12/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:12:03] 📡 [KOR VWAP FLOW] 수급 표본 저장 | futures_foreign=2445.0 | futures_institution=-3377.0 | spot_foreign=1557.0 | spot_institution=-1012.0 | program=None | errors=프로그램:ValueError:program flow API: OPSQ2001 ERROR INPUT FIELD NOT FOUND [EXCH_DIV_CLS_CODE]
+[2026-12-01 15:12:13] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-47.9 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:13:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:14:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-46.63 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:16:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:16:12] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -49.06/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 15:16:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -62.0점 (40%)
+  - 삼성전자: -63.9점 (20%)
+  - SK하이닉스: -73.1점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:16:12] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:16:12] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-49.06 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:17:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:17:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:11/49봉, age=537s, ready=N (5m 추세 분석 데이터 부족(11/49)) | SOXX:11/49봉, age=29821s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:13/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(13/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:18:11] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-49.82 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:19:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:20:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-46.92 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:21:11] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-45.22 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:22:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:22:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -18.42/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 15:22:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -54.0점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:22:10] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:23:08] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:23:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:12/49봉, age=541s, ready=N (5m 추세 분석 데이터 부족(12/49)) | SOXX:11/49봉, age=30181s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:14/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(14/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:23:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-17.05 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:24:11] ✅ [DECISION ENGINE] KOR 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 15:24:11] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -16.37/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-01 15:24:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -48.8점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:24:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-16.37 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:26:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-16.08 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:27:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-15.73 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:28:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-15.98 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 삼성전자, SK하이닉스, 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:29:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:29:08] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:29:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:14/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(14/49)) | SOXX:11/49봉, age=30541s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:16/49봉, age=537s, ready=N (5m 추세 분석 데이터 부족(16/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:30:01] ✅ [SESSION NOTICE] KOR END TELEGRAM 전송 성공 | session=CLOSED key=KOR:2026-12-01:CLOSED
+[2026-12-01 15:30:01] ✅ [SESSION NOTICE] KOR END SHEET 전송 성공 | session=CLOSED key=KOR:2026-12-01:CLOSED
+[2026-12-01 15:30:01] ✅ [SESSION NOTICE] KOR 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=END | session=CLOSED key=KOR:2026-12-01:CLOSED
+[2026-12-01 15:30:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -41.10/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:30:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -46.0점 (40%)
+  - 삼성전자: -64.1점 (20%)
+  - SK하이닉스: -65.2점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:30:10] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:30:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-41.1 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:31:11] ✅ [DECISION ENGINE] KOR 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:31:11] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -37.78/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:31:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -42.6점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:31:11] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:31:11] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-37.78 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:33:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-35.41 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:34:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:34:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:15/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(15/49)) | SOXX:11/49봉, age=30841s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:17/49봉, age=541s, ready=N (5m 추세 분석 데이터 부족(17/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:34:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.68 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:35:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:35:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:37:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -33.09/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:37:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -30.8점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:37:10] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:37:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:38:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:39:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:40:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:40:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:16/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(16/49)) | SOXX:11/49봉, age=31200s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:18/49봉, age=537s, ready=N (5m 추세 분석 데이터 부족(18/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:40:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:42:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:42:11] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -33.09/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:42:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -30.8점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:42:11] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:42:11] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:44:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-33.09 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:45:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:46:09] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:46:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:17/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(17/49)) | SOXX:11/49봉, age=31561s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:19/49봉, age=536s, ready=N (5m 추세 분석 데이터 부족(19/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(10/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:46:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:48:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:48:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -34.59/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:48:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -34.6점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:48:10] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:48:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:49:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:51:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:52:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:52:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:18/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(18/49)) | SOXX:11/49봉, age=0s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:20/49봉, age=541s, ready=N (5m 추세 분석 데이터 부족(20/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(11/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:52:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:53:11] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -34.59/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:53:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -34.6점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:53:11] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:53:11] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:54:02] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:55:01] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-01 15:55:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:57:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 15:57:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:19/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(19/49)) | SOXX:12/49봉, age=1s, ready=N (5m 추세 분석 데이터 부족(12/49)) | OIL:21/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(21/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(12/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:57:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 15:58:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 15:59:10] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -34.59/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-01 15:59:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - KOSPI200 선물: -34.6점 (40%)
+  - 삼성전자: -55.2점 (20%)
+  - SK하이닉스: -64.4점 (20%)
+  - 미국시장 종합: +15.8점 (20%)
+• 미국시장 세부 항목
+  - NQ: N/A (30%)
+  - SOXX[SOXX]: N/A (30%)
+  - VIX[VIXY]: +47.8 (15%)
+  - OIL: N/A (10%)
+  - TNX: +57.8 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 미수신 입력: 미국 NQ, 미국 SOXX, 미국 OIL
+• 판단 근거: 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 15:59:10] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 15:59:10] 🇰🇷 [KOR DECISION ENGINE] 🔴 BEARISH | score=-34.59 | status=PARTIAL | 국내 선물 추세를 주축으로 삼성전자·하이닉스·미국시장 추세를 반영 | 일부 보조 입력 누락: 미국 NQ, 미국 SOXX, 미국 OIL
+[2026-12-01 16:00:00] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=16:00:00
+[2026-12-01 16:01:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:03:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:03:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:20/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(20/49)) | SOXX:13/49봉, age=1s, ready=N (5m 추세 분석 데이터 부족(13/49)) | OIL:22/49봉, age=541s, ready=N (5m 추세 분석 데이터 부족(22/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(13/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:04:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:09:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:09:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:21/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(21/49)) | SOXX:14/49봉, age=1s, ready=N (5m 추세 분석 데이터 부족(14/49)) | OIL:23/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(23/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(14/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:13:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:14:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:14:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:23/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(23/49)) | SOXX:14/49봉, age=541s, ready=N (5m 추세 분석 데이터 부족(14/49)) | OIL:24/49봉, age=544s, ready=N (5m 추세 분석 데이터 부족(24/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(14/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:15:48] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 16:15:48] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 16:15:48] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / USA NQ+SOXX+VIX/VIXY+CL=F+TNX/IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation.
+[2026-12-01 16:15:48] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 16:15:48] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 16:15:48] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 16:15:48] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 16:15:48] 📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 | KOR 15:15 KST / USA 15:50 NY 전량청산
+[2026-12-01 16:15:48] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 16:15:48] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | DAYMARKET 이력수집=10:00~17:00/18:00 KST | 방향평가=24시간 (KOR 분석과 병행) | 입력=NQ/SOXX/VIX(VIXY)/CL=F/TNX(IEF) | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 16:15:48] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.20 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 | 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용
+[2026-12-01 16:15:48] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 16:15:48] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=16:15:48
+[2026-12-01 16:15:48] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 방향평가=24시간 (KOR 분석과 병행) | 현재=16:15:48
+[2026-12-01 16:15:48] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:15:48] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 16:15:50] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:15:50] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:15:50] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:15:50] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 16:15:50] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 16:15:50] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 16:15:54] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:15:48 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:23/49봉, age=542s, ready=N (5m 추세 분석 데이터 부족(23/49)) | SOXX:11/49봉, age=33348s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:25/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(25/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:19:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:21:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:21:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:24/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(24/49)) | SOXX:11/49봉, age=33660s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:26/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(26/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:22:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:26:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:26:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:25/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(25/49)) | SOXX:11/49봉, age=33960s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:27/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(27/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:29:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:31:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:31:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:26/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(26/49)) | SOXX:11/49봉, age=34261s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:28/49봉, age=553s, ready=N (5m 추세 분석 데이터 부족(28/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:35:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:37:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:37:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:27/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(27/49)) | SOXX:11/49봉, age=34620s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:29/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(29/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance backup) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:38:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:42:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:42:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:28/49봉, age=539s, ready=N (5m 추세 분석 데이터 부족(28/49)) | SOXX:11/49봉, age=34920s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:30/49봉, age=540s, ready=N (5m 추세 분석 데이터 부족(30/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:44:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:47:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:47:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 16:47:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: N/A (30%)
+  - SOXX: N/A (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 CL=F: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: NQ:29/49봉, age=538s, ready=N (5m 추세 분석 데이터 부족(29/49)) | SOXX:11/49봉, age=35221s, ready=N (5m 추세 분석 데이터 부족(11/49)) | OIL:31/49봉, age=546s, ready=N (5m 추세 분석 데이터 부족(31/49))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=OIL(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_se | OIL: KIS CL(CLF27/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"NYMEX SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00551"} |
+• 미수신 입력: NQ, SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: NQ, SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:47:29] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 16:47:29] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 16:47:29] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation.
+[2026-12-01 16:47:29] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 16:47:29] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 16:47:29] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 16:47:29] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 16:47:29] 📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 | KOR 15:15 KST / USA 15:50 NY 전량청산
+[2026-12-01 16:47:29] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | DAYMARKET 이력수집=10:00~17:00/18:00 KST | 방향평가=24시간 (KOR 분석과 병행) | 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 16:47:29] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 16:47:29] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 16:47:29] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.22 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 | 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용
+[2026-12-01 16:47:29] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=16:47:29
+[2026-12-01 16:47:29] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 방향평가=24시간 (KOR 분석과 병행) | 현재=16:47:29
+[2026-12-01 16:47:29] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:47:29] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 16:47:31] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:47:31] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:47:31] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:47:31] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 16:47:31] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 16:47:31] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 16:47:35] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -0.83/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 16:47:29 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: -20.7점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=24401s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 데이터 노후(35249s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:49:06] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 16:49:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.54/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 16:49:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: -16.2점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=24492s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 데이터 노후(35340s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:55:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:55:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +4.18/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 16:55:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: -4.0점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=24853s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 데이터 노후(35701s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:55:09] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 16:55:09] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 16:55:09] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation.
+[2026-12-01 16:55:09] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 16:55:09] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 16:55:09] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 16:55:09] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 16:55:09] 📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 | KOR 15:15 KST / USA 15:50 NY 전량청산
+[2026-12-01 16:55:09] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | DAYMARKET 이력수집=10:00~17:00/18:00 KST | 방향평가=24시간 (KOR 분석과 병행) | 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 16:55:09] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 16:55:09] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.22 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 | 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용
+[2026-12-01 16:55:09] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 16:55:09] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=16:55:09
+[2026-12-01 16:55:09] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 방향평가=24시간 (KOR 분석과 병행) | 현재=16:55:09
+[2026-12-01 16:55:09] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 16:55:10] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 16:55:11] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:55:11] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:55:11] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 16:55:11] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 16:55:11] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 16:55:11] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 16:55:16] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +4.18/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 16:55:09 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: -4.0점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=24862s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 데이터 노후(35710s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 16:59:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:01:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +8.40/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 17:01:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +10.0점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=25213s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 데이터 노후(36061s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:02:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:05:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:07:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +5.63/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 17:07:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +0.8점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=25573s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 데이터 노후(36421s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:08:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:12:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:13:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +13.29/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 17:13:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +26.3점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=25933s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(36781s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:15:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:18:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:19:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +7.48/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 17:19:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +7.0점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: OIL:21/10봉, age=26293s, ready=Y
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS NQ(NQZ26/CME) RuntimeError: KIS HTTP 500 HHDFC55020400 응답 JSON 파싱 실패 | Content-Type=application/json | body={rt_cd:"1","msg1":"CME SUB거래소 신청 계좌가 아닙니다.","msg_cd":"EGW00550"} | K | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 데이터 노후(37141s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 미수신 입력: OIL
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 원유 USO ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:21:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:21:37] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 17:21:37] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 17:21:37] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation.
+[2026-12-01 17:21:37] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 17:21:37] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 17:21:37] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | DAYMARKET 이력수집=10:00~17:00/18:00 KST | 방향평가=24시간 (KOR 분석과 병행) | 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 17:21:37] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 17:21:37] 📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 | KOR 15:15 KST / USA 15:50 NY 전량청산
+[2026-12-01 17:21:37] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 17:21:37] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 17:21:37] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=17:21:37
+[2026-12-01 17:21:37] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 17:21:37] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.24 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 | 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용
+[2026-12-01 17:21:37] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 방향평가=24시간 (KOR 분석과 병행) | 현재=17:21:37
+[2026-12-01 17:21:37] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:21:37] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 17:21:39] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:21:39] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:21:39] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:21:39] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 17:21:39] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 17:21:39] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 17:21:42] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +7.85/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: DAY | 평가 시각: 2026-12-01 17:21:37 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +8.3점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 데이터 노후(37297s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:27:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +7.77/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: DAY | 평가 시각: 2026-12-01 17:27:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +8.0점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 데이터 노후(37621s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:29:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:33:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +9.91/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: DAY | 평가 시각: 2026-12-01 17:33:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +15.1점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: +47.8점 (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 데이터 노후(37981s, 허용 180s) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_s | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 403 Client Error: Forbidden for url: https://api.twelvedata.com/time_ser
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:35:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:38:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +4.86/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: DAY | 평가 시각: 2026-12-01 17:38:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +22.2점 (30%)
+  - SOXX: -34.8점 (30%)
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단: VIX:1/10봉, age=840s, ready=N (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(541s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 데이터 노후(38221s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:41:01] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 17:41:01] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 17:41:01] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation.
+[2026-12-01 17:41:01] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 17:41:01] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 17:41:01] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 17:41:01] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 17:41:01] 📊 [DECISION ENGINE] 보유 포지션 추세반전·장마감 청산 관리 시작 | KOR 15:15 KST / USA 15:50 NY 전량청산
+[2026-12-01 17:41:01] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | DAYMARKET 이력수집=10:00~17:00/18:00 KST | 방향평가=24시간 (KOR 분석과 병행) | 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 17:41:01] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 17:41:01] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 17:41:01] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.25 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 | 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용
+[2026-12-01 17:41:01] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=17:41:01
+[2026-12-01 17:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:41:01] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 방향평가=24시간 (KOR 분석과 병행) | 현재=17:41:01
+[2026-12-01 17:41:02] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 17:41:03] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:41:03] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:41:03] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=DAY key=USA:2026-11-30:DAY
+[2026-12-01 17:41:03] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 17:41:03] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 17:41:03] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 17:41:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 17:41:01 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +7.9점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $138.80
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+7.9점, age=539s/7200s, FRESH, trend_ready=Y, bars=40/10 | SOXX:N/A, age=62s/300s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | VIX:N/A, age=841s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | OIL:-0.2점, age=27614s/86400s, FRESH, trend_ready=Y, bars=21/10 | TNX:+57.8점, age=45662s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(38462s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:45:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:47:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 17:47:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +23.1점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $137.71
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+23.1점, age=540s/7200s, FRESH, trend_ready=Y, bars=41/10 | SOXX:N/A, age=38701s/180s, STALE→제외, trend_ready=Y, bars=11/10 | VIX:N/A, age=840s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | OIL:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | TNX:+57.8점, age=45901s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(38701s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:48:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:52:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 17:52:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +29.3점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $137.71
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+29.3점, age=540s/7200s, FRESH, trend_ready=Y, bars=42/10 | SOXX:N/A, age=39120s/180s, STALE→제외, trend_ready=Y, bars=11/10 | VIX:N/A, age=854s/86400s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10)) | OIL:-0.2점, age=28272s/86400s, FRESH, trend_ready=Y, bars=21/10 | TNX:+57.8점, age=46320s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(39120s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 17:57:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: DAY | 평가 시각: 2026-12-01 17:57:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +35.5점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $137.71
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+35.5점, age=539s/7200s, FRESH, trend_ready=Y, bars=43/10 | SOXX:N/A, age=39300s/180s, STALE→제외, trend_ready=Y, bars=11/10 | VIX:N/A, age=839s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | OIL:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | TNX:+57.8점, age=46500s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Alpaca/IEX) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(39300s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 17:58:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:00:02] ✅ [SESSION NOTICE] USA END TELEGRAM 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 18:00:02] ✅ [SESSION NOTICE] USA END SHEET 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 18:00:02] ✅ [SESSION NOTICE] USA START TELEGRAM 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 18:00:02] ✅ [SESSION NOTICE] USA START SHEET 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 18:00:03] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=END,START | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 18:01:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:02:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:02:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +18.4점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $138.76
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+18.4점, age=540s/7200s, FRESH, trend_ready=Y, bars=44/10 | SOXX:N/A, age=60s/180s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | VIX:N/A, age=839s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10)) | OIL:-0.2점, age=60s/86400s, FRESH, trend_ready=Y, bars=21/10 | TNX:+57.8점, age=46920s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(Yahoo Finance) | VIX=VIXY(Yahoo Finance) | OIL=USO(Yahoo Finance) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(39720s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:04:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:07:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:07:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +21.7점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $138.77
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -0.2점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+21.7점, age=538s/7200s, FRESH, trend_ready=Y, bars=45/10 | SOXX:N/A, age=1s/180s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | VIX:N/A, age=121s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-0.2점, age=33s/86400s, FRESH, trend_ready=Y, bars=21/10 | TNX:N/A, age=121s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(Yahoo Finance) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(Yahoo Finance) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 데이터 노후(40021s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, TNX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, TNX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:12:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:12:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +13.3점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.18
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+13.3점, age=537s/7200s, FRESH, trend_ready=Y, bars=46/10 | SOXX:N/A, age=1s/300s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | OIL:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | TNX:+57.8점, age=47401s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(537s, 허용 300s) | Yahoo Finance backup: 데이터 노후(537s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 데이터 노후(40201s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:13:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:16:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:18:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:18:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +22.4점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.24
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+22.4점, age=538s/7200s, FRESH, trend_ready=Y, bars=47/10 | SOXX:N/A, age=181s/300s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | VIX:N/A, age=181s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | OIL:N/A, age=181s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | TNX:+57.8점, age=47881s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 데이터 노후(40681s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:20:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:23:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:24:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:24:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +27.7점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.25
+  - VIX/VIXY: +52.8점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+27.7점, age=539s/7200s, FRESH, trend_ready=Y, bars=48/10 | SOXX:N/A, age=0s/300s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10)) | VIX:+52.8점, age=839s/86400s, FRESH, trend_ready=Y, bars=10/10 | OIL:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10)) | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(KIS OpenAPI (partial)) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 데이터 노후(40800s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, OIL, TNX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, OIL, TNX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:26:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:29:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:30:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:30:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +21.5점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.67
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+21.5점, age=540s/7200s, FRESH, trend_ready=Y, bars=50/10 | SOXX:N/A, age=1s/300s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10)) | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | OIL:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10)) | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI (partial)) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 데이터 노후(41401s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL, TNX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL, TNX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:33:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:36:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:36:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:36:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +20.5점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.75
+  - VIX/VIXY: +41.4점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+20.5점, age=541s/7200s, FRESH, trend_ready=Y, bars=51/10 | SOXX:N/A, age=0s/300s, TREND_WAIT, trend_ready=N, bars=7/10 (5m 추세 분석 데이터 부족(7/10)) | VIX:+41.4점, age=839s/86400s, FRESH, trend_ready=Y, bars=13/10 | OIL:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=7/10 (5m 추세 분석 데이터 부족(7/10)) | TNX:+57.8점, age=48900s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(541s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/10) | Alpaca: 데이터 노후(41700s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(7/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:39:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:41:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:41:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +37.6점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.68
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+37.6점, age=539s/7200s, FRESH, trend_ready=Y, bars=52/10 | SOXX:N/A, age=0s/300s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI (partial)) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(8/10) | Alpaca: 데이터 노후(42000s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(8/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, VIX, OIL, TNX
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, VIX, OIL, TNX
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:42:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:45:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:47:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: PREMARKET | 평가 시각: 2026-12-01 18:47:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +37.1점 (30%)
+  - SOXX: N/A (30%) | 실제 ETF 가격 $139.49
+  - VIX/VIXY: +77.4점 (15%)
+  - 원유 USO ETF: N/A (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+37.1점, age=540s/7200s, FRESH, trend_ready=Y, bars=53/10 | SOXX:N/A, age=1s/300s, TREND_WAIT, trend_ready=N, bars=9/10 (5m 추세 분석 데이터 부족(9/10)) | VIX:+77.4점, age=840s/86400s, FRESH, trend_ready=Y, bars=15/10 | OIL:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=9/10 (5m 추세 분석 데이터 부족(9/10)) | TNX:+57.8점, age=49501s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI (partial)) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(KIS OpenAPI (partial)) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s) | SOXX: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/10) | Alpaca: 데이터 노후(42301s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.co | OIL: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/
+• 미수신 입력: SOXX, OIL
+• 판단 근거: 나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: SOXX, OIL
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:49:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:52:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:53:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +28.81/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 18:53:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +32.6점 (30%)
+  - SOXX: +18.2점 (30%) | 실제 ETF 가격 $139.43
+  - VIX/VIXY: +85.6점 (15%)
+  - 원유 USO ETF: +7.3점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+32.6점, age=538s/7200s, FRESH, trend_ready=Y, bars=54/10 | SOXX:+18.2점, age=1s/300s, FRESH, trend_ready=Y, bars=10/10 | VIX:+85.6점, age=840s/86400s, FRESH, trend_ready=Y, bars=16/10 | OIL:+7.3점, age=1s/86400s, FRESH, trend_ready=Y, bars=10/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 18:53:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 18:55:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:58:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 18:58:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +9.27/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 18:58:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +17.9점 (30%)
+  - SOXX: -13.9점 (30%) | 실제 ETF 가격 $139.22
+  - VIX/VIXY: +78.5점 (15%)
+  - 원유 USO ETF: -36.9점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+17.9점, age=540s/7200s, FRESH, trend_ready=Y, bars=55/10 | SOXX:-13.9점, age=0s/300s, FRESH, trend_ready=Y, bars=11/10 | VIX:+78.5점, age=839s/86400s, FRESH, trend_ready=Y, bars=17/10 | OIL:-36.9점, age=0s/86400s, FRESH, trend_ready=Y, bars=11/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:01:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:04:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:04:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +3.51/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:04:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +19.4점 (30%)
+  - SOXX: -13.3점 (30%) | 실제 ETF 가격 $139.31
+  - VIX/VIXY: -6.3점 (15%)
+  - 원유 USO ETF: -60.5점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+19.4점, age=540s/7200s, FRESH, trend_ready=Y, bars=56/10 | SOXX:-13.3점, age=1s/300s, FRESH, trend_ready=Y, bars=12/10 | VIX:-6.3점, age=840s/86400s, FRESH, trend_ready=Y, bars=18/10 | OIL:-60.5점, age=1s/86400s, FRESH, trend_ready=Y, bars=12/10 | TNX:+57.8점, age=50401s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:09:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +28.73/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 19:09:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +13.7점 (30%)
+  - SOXX: +79.0점 (30%) | 실제 ETF 가격 $140.14
+  - VIX/VIXY: +16.9점 (15%)
+  - 원유 USO ETF: -15.9점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+13.7점, age=542s/7200s, FRESH, trend_ready=Y, bars=57/10 | SOXX:+79.0점, age=1s/300s, FRESH, trend_ready=Y, bars=13/10 | VIX:+16.9점, age=840s/86400s, FRESH, trend_ready=Y, bars=19/10 | OIL:-15.9점, age=1s/86400s, FRESH, trend_ready=Y, bars=13/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(542s, 허용 300s) | Yahoo Finance backup: 데이터 노후(542s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:09:05] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:10:06] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:10:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +27.06/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 19:10:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +10.0점 (30%)
+  - SOXX: +71.0점 (30%) | 실제 ETF 가격 $140.20
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -59.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+10.0점, age=540s/7200s, FRESH, trend_ready=Y, bars=58/10 | SOXX:+71.0점, age=1s/300s, FRESH, trend_ready=Y, bars=14/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-59.2점, age=1s/86400s, FRESH, trend_ready=Y, bars=14/10 | TNX:+57.8점, age=51001s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:10:06] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:14:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:16:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +32.41/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:16:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +37.8점 (30%)
+  - SOXX: +79.1점 (30%) | 실제 ETF 가격 $140.08
+  - VIX/VIXY: -42.5점 (15%)
+  - 원유 USO ETF: -49.4점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+37.8점, age=540s/7200s, FRESH, trend_ready=Y, bars=59/10 | SOXX:+79.1점, age=1s/300s, FRESH, trend_ready=Y, bars=15/10 | VIX:-42.5점, age=840s/86400s, FRESH, trend_ready=Y, bars=21/10 | OIL:-49.4점, age=1s/86400s, FRESH, trend_ready=Y, bars=15/10 | TNX:+57.8점, age=51301s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:16:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:17:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:20:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:21:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +32.60/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 19:21:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +41.8점 (30%)
+  - SOXX: +67.3점 (30%) | 실제 ETF 가격 $140.20
+  - VIX/VIXY: +49.6점 (15%)
+  - 원유 USO ETF: -76.0점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+41.8점, age=539s/7200s, FRESH, trend_ready=Y, bars=60/10 | SOXX:+67.3점, age=1s/300s, FRESH, trend_ready=Y, bars=16/10 | VIX:+49.6점, age=840s/86400s, FRESH, trend_ready=Y, bars=22/10 | OIL:-76.0점, age=1s/86400s, FRESH, trend_ready=Y, bars=16/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:21:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:23:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:26:02] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:26:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +27.30/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 19:26:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +40.2점 (30%)
+  - SOXX: +53.5점 (30%) | 실제 ETF 가격 $140.15
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -94.8점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+40.2점, age=539s/7200s, FRESH, trend_ready=Y, bars=61/10 | SOXX:+53.5점, age=0s/300s, FRESH, trend_ready=Y, bars=17/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-94.8점, age=0s/86400s, FRESH, trend_ready=Y, bars=17/10 | TNX:+57.8점, age=51900s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:26:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:30:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:32:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +34.82/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:32:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +38.1점 (30%)
+  - SOXX: +54.1점 (30%) | 실제 ETF 가격 $140.05
+  - VIX/VIXY: +45.7점 (15%)
+  - 원유 USO ETF: -83.7점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+38.1점, age=540s/7200s, FRESH, trend_ready=Y, bars=62/10 | SOXX:+54.1점, age=1s/300s, FRESH, trend_ready=Y, bars=18/10 | VIX:+45.7점, age=840s/86400s, FRESH, trend_ready=Y, bars=24/10 | OIL:-83.7점, age=1s/86400s, FRESH, trend_ready=Y, bars=18/10 | TNX:+57.8점, age=52201s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:32:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:33:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:36:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:37:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +42.03/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:37:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +35.5점 (30%)
+  - SOXX: +70.2점 (30%) | 실제 ETF 가격 $140.50
+  - VIX/VIXY: +66.1점 (15%)
+  - 원유 USO ETF: -82.4점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+35.5점, age=540s/7200s, FRESH, trend_ready=Y, bars=63/10 | SOXX:+70.2점, age=0s/300s, FRESH, trend_ready=Y, bars=19/10 | VIX:+66.1점, age=839s/86400s, FRESH, trend_ready=Y, bars=25/10 | OIL:-82.4점, age=0s/86400s, FRESH, trend_ready=Y, bars=19/10 | TNX:+57.8점, age=52500s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:37:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:39:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:43:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:43:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +28.65/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 19:43:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +33.8점 (30%)
+  - SOXX: +80.3점 (30%) | 실제 ETF 가격 $140.75
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -55.8점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+33.8점, age=541s/7200s, FRESH, trend_ready=Y, bars=64/10 | SOXX:+80.3점, age=1s/300s, FRESH, trend_ready=Y, bars=20/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-55.8점, age=1s/86400s, FRESH, trend_ready=Y, bars=20/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(541s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:43:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:46:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:49:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:49:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +57.16/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:49:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +39.6점 (30%)
+  - SOXX: +92.0점 (30%) | 실제 ETF 가격 $140.83
+  - VIX/VIXY: +68.2점 (15%)
+  - 원유 USO ETF: -12.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+39.6점, age=538s/7200s, FRESH, trend_ready=Y, bars=65/10 | SOXX:+92.0점, age=0s/300s, FRESH, trend_ready=Y, bars=21/10 | VIX:+68.2점, age=839s/86400s, FRESH, trend_ready=Y, bars=27/10 | OIL:-12.2점, age=0s/86400s, FRESH, trend_ready=Y, bars=21/10 | TNX:+57.8점, age=53100s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:49:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:52:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:55:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 19:55:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +63.41/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 19:55:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +55.5점 (30%)
+  - SOXX: +84.8점 (30%) | 실제 ETF 가격 $141.08
+  - VIX/VIXY: +88.5점 (15%)
+  - 원유 USO ETF: -6.1점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+55.5점, age=539s/7200s, FRESH, trend_ready=Y, bars=67/10 | SOXX:+84.8점, age=0s/300s, FRESH, trend_ready=Y, bars=23/10 | VIX:+88.5점, age=839s/86400s, FRESH, trend_ready=Y, bars=29/10 | OIL:-6.1점, age=0s/86400s, FRESH, trend_ready=Y, bars=23/10 | TNX:+57.8점, age=53700s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 19:55:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 19:59:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:00:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +53.87/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:00:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +52.5점 (30%)
+  - SOXX: +88.9점 (30%) | 실제 ETF 가격 $141.11
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: +27.7점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+52.5점, age=538s/7200s, FRESH, trend_ready=Y, bars=68/10 | SOXX:+88.9점, age=1s/300s, FRESH, trend_ready=Y, bars=24/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:+27.7점, age=1s/86400s, FRESH, trend_ready=Y, bars=24/10 | TNX:+57.8점, age=54001s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:00:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:02:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:05:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:05:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +54.04/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:05:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +54.4점 (30%)
+  - SOXX: +91.0점 (30%) | 실제 ETF 가격 $141.30
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: +17.7점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+54.4점, age=539s/7200s, FRESH, trend_ready=Y, bars=69/10 | SOXX:+91.0점, age=1s/300s, FRESH, trend_ready=Y, bars=25/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | OIL:+17.7점, age=1s/86400s, FRESH, trend_ready=Y, bars=25/10 | TNX:+57.8점, age=54301s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:05:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:08:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:10:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +53.31/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:10:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +52.9점 (30%)
+  - SOXX: +86.2점 (30%) | 실제 ETF 가격 $141.51
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: +29.4점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+52.9점, age=540s/7200s, FRESH, trend_ready=Y, bars=70/10 | SOXX:+86.2점, age=1s/300s, FRESH, trend_ready=Y, bars=26/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | OIL:+29.4점, age=1s/86400s, FRESH, trend_ready=Y, bars=26/10 | TNX:+57.8점, age=54601s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:10:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:11:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:14:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:16:05] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +65.59/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 20:16:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +53.0점 (30%)
+  - SOXX: +84.5점 (30%) | 실제 ETF 가격 $141.33
+  - VIX/VIXY: +94.2점 (15%)
+  - 원유 USO ETF: +15.6점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+53.0점, age=540s/7200s, FRESH, trend_ready=Y, bars=71/10 | SOXX:+84.5점, age=1s/300s, FRESH, trend_ready=Y, bars=27/10 | VIX:+94.2점, age=840s/86400s, FRESH, trend_ready=Y, bars=33/10 | OIL:+15.6점, age=1s/86400s, FRESH, trend_ready=Y, bars=27/10 | TNX:+57.8점, age=54901s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:16:05] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:18:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:21:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:22:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +69.21/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 20:22:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +61.2점 (30%)
+  - SOXX: +89.4점 (30%) | 실제 ETF 가격 $141.59
+  - VIX/VIXY: +94.8점 (15%)
+  - 원유 USO ETF: +11.7점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+61.2점, age=538s/7200s, FRESH, trend_ready=Y, bars=72/10 | SOXX:+89.4점, age=0s/300s, FRESH, trend_ready=Y, bars=28/10 | VIX:+94.8점, age=839s/86400s, FRESH, trend_ready=Y, bars=34/10 | OIL:+11.7점, age=0s/86400s, FRESH, trend_ready=Y, bars=28/10 | TNX:+57.8점, age=55200s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:22:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:24:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:27:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:27:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +57.49/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 20:27:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +58.9점 (30%)
+  - SOXX: +64.6점 (30%) | 실제 ETF 가격 $141.30
+  - VIX/VIXY: +94.9점 (15%)
+  - 원유 USO ETF: -24.8점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+58.9점, age=538s/7200s, FRESH, trend_ready=Y, bars=73/10 | SOXX:+64.6점, age=1s/300s, FRESH, trend_ready=Y, bars=29/10 | VIX:+94.9점, age=840s/86400s, FRESH, trend_ready=Y, bars=35/10 | OIL:-24.8점, age=1s/86400s, FRESH, trend_ready=Y, bars=29/10 | TNX:+57.8점, age=55501s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:27:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:30:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:32:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +59.64/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:32:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +64.3점 (30%)
+  - SOXX: +86.7점 (30%) | 실제 ETF 가격 $141.64
+  - VIX/VIXY: +94.9점 (15%)
+  - 원유 USO ETF: +1.0점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+64.3점, age=538s/7200s, FRESH, trend_ready=Y, bars=74/10 | SOXX:+86.7점, age=1s/300s, FRESH, trend_ready=Y, bars=30/10 | VIX:+94.9점, age=840s/86400s, FRESH, trend_ready=Y, bars=36/10 | OIL:+1.0점, age=1s/86400s, FRESH, trend_ready=Y, bars=30/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:32:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:34:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:37:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:38:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +53.52/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:38:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +58.6점 (30%)
+  - SOXX: +91.4점 (30%) | 실제 ETF 가격 $142.03
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -1.7점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+58.6점, age=539s/7200s, FRESH, trend_ready=Y, bars=75/10 | SOXX:+91.4점, age=0s/300s, FRESH, trend_ready=Y, bars=31/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-1.7점, age=0s/86400s, FRESH, trend_ready=Y, bars=31/10 | TNX:+57.8점, age=56100s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:38:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:40:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:43:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:43:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +69.82/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 20:43:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +62.4점 (30%)
+  - SOXX: +96.6점 (30%) | 실제 ETF 가격 $142.48
+  - VIX/VIXY: +89.4점 (15%)
+  - 원유 USO ETF: +0.2점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+62.4점, age=538s/7200s, FRESH, trend_ready=Y, bars=76/10 | SOXX:+96.6점, age=1s/300s, FRESH, trend_ready=Y, bars=32/10 | VIX:+89.4점, age=840s/86400s, FRESH, trend_ready=Y, bars=38/10 | OIL:+0.2점, age=1s/86400s, FRESH, trend_ready=Y, bars=32/10 | TNX:+57.8점, age=56401s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(538s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:43:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:46:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:49:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +48.02/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:49:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +65.5점 (30%)
+  - SOXX: +98.0점 (30%) | 실제 ETF 가격 $142.63
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -10.4점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+65.5점, age=537s/7200s, FRESH, trend_ready=Y, bars=77/10 | SOXX:+98.0점, age=0s/300s, FRESH, trend_ready=Y, bars=33/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-10.4점, age=0s/86400s, FRESH, trend_ready=Y, bars=33/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(537s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:49:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:50:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:53:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:55:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +41.70/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 20:55:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +70.9점 (30%)
+  - SOXX: +79.3점 (30%) | 실제 ETF 가격 $142.21
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -33.6점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+70.9점, age=537s/7200s, FRESH, trend_ready=Y, bars=79/10 | SOXX:+79.3점, age=0s/300s, FRESH, trend_ready=Y, bars=35/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-33.6점, age=0s/86400s, FRESH, trend_ready=Y, bars=35/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(537s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 20:55:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 20:56:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 20:59:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:01:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +57.49/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 21:01:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +64.2점 (30%)
+  - SOXX: +65.2점 (30%) | 실제 ETF 가격 $141.92
+  - VIX/VIXY: +92.2점 (15%)
+  - 원유 USO ETF: -38.3점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+64.2점, age=539s/7200s, FRESH, trend_ready=Y, bars=80/10 | SOXX:+65.2점, age=0s/300s, FRESH, trend_ready=Y, bars=36/10 | VIX:+92.2점, age=839s/86400s, FRESH, trend_ready=Y, bars=42/10 | OIL:-38.3점, age=0s/86400s, FRESH, trend_ready=Y, bars=36/10 | TNX:+57.8점, age=57600s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance backup) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:01:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:03:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:06:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:06:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +33.64/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:06:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +56.9점 (30%)
+  - SOXX: +72.0점 (30%) | 실제 ETF 가격 $142.26
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -50.2점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+56.9점, age=540s/7200s, FRESH, trend_ready=Y, bars=81/10 | SOXX:+72.0점, age=1s/300s, FRESH, trend_ready=Y, bars=37/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-50.2점, age=1s/86400s, FRESH, trend_ready=Y, bars=37/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:06:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:09:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:12:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:12:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +39.02/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:12:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +47.9점 (30%)
+  - SOXX: +70.7점 (30%) | 실제 ETF 가격 $142.41
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -52.1점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+47.9점, age=540s/7200s, FRESH, trend_ready=Y, bars=82/10 | SOXX:+70.7점, age=1s/300s, FRESH, trend_ready=Y, bars=38/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | OIL:-52.1점, age=1s/86400s, FRESH, trend_ready=Y, bars=38/10 | TNX:+57.8점, age=58201s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:12:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:16:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:18:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +41.12/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:18:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +34.5점 (30%)
+  - SOXX: +77.6점 (30%) | 실제 ETF 가격 $142.54
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -11.8점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+34.5점, age=540s/7200s, FRESH, trend_ready=Y, bars=83/10 | SOXX:+77.6점, age=1s/300s, FRESH, trend_ready=Y, bars=39/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | OIL:-11.8점, age=1s/86400s, FRESH, trend_ready=Y, bars=39/10 | TNX:+57.8점, age=58501s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:18:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:19:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:22:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:24:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +26.05/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:24:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +35.1점 (30%)
+  - SOXX: +67.3점 (30%) | 실제 ETF 가격 $142.32
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -46.8점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+35.1점, age=542s/7200s, FRESH, trend_ready=Y, bars=84/10 | SOXX:+67.3점, age=1s/300s, FRESH, trend_ready=Y, bars=40/10 | VIX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10)) | OIL:-46.8점, age=1s/86400s, FRESH, trend_ready=Y, bars=40/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(542s, 허용 300s) | Yahoo Finance backup: 데이터 노후(542s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:24:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:28:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:29:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +26.57/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:29:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +43.6점 (30%)
+  - SOXX: +56.3점 (30%) | 실제 ETF 가격 $142.09
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -34.0점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+43.6점, age=540s/7200s, FRESH, trend_ready=Y, bars=85/10 | SOXX:+56.3점, age=0s/300s, FRESH, trend_ready=Y, bars=41/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | OIL:-34.0점, age=0s/86400s, FRESH, trend_ready=Y, bars=41/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:29:03] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:34:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +27.37/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:34:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +39.6점 (30%)
+  - SOXX: +60.4점 (30%) | 실제 ETF 가격 $142.15
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -26.3점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+39.6점, age=539s/7200s, FRESH, trend_ready=Y, bars=86/10 | SOXX:+60.4점, age=0s/300s, FRESH, trend_ready=Y, bars=42/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10)) | OIL:-26.3점, age=0s/86400s, FRESH, trend_ready=Y, bars=42/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:34:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:35:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:40:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +17.32/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:40:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +26.0점 (30%)
+  - SOXX: +40.4점 (30%) | 실제 ETF 가격 $142.22
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -25.9점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+26.0점, age=539s/7200s, FRESH, trend_ready=Y, bars=88/10 | SOXX:+40.4점, age=0s/300s, FRESH, trend_ready=Y, bars=44/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | OIL:-25.9점, age=0s/86400s, FRESH, trend_ready=Y, bars=44/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:45:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:45:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +25.59/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 21:45:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +31.8점 (30%)
+  - SOXX: +24.7점 (30%) | 실제 ETF 가격 $142.11
+  - VIX/VIXY: +34.7점 (15%)
+  - 원유 USO ETF: -52.5점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+31.8점, age=539s/7200s, FRESH, trend_ready=Y, bars=89/10 | SOXX:+24.7점, age=0s/300s, FRESH, trend_ready=Y, bars=45/10 | VIX:+34.7점, age=839s/86400s, FRESH, trend_ready=Y, bars=51/10 | OIL:-52.5점, age=0s/86400s, FRESH, trend_ready=Y, bars=45/10 | TNX:+57.8점, age=60300s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:45:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:48:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:50:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +25.28/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: PREMARKET | 평가 시각: 2026-12-01 21:50:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +32.9점 (30%)
+  - SOXX: +27.1점 (30%) | 실제 ETF 가격 $142.08
+  - VIX/VIXY: +41.5점 (15%)
+  - 원유 USO ETF: -76.0점 (10%)
+  - 미국 10년물 TNX/IEF: +57.8점 (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+32.9점, age=540s/7200s, FRESH, trend_ready=Y, bars=90/10 | SOXX:+27.1점, age=1s/300s, FRESH, trend_ready=Y, bars=46/10 | VIX:+41.5점, age=840s/86400s, FRESH, trend_ready=Y, bars=52/10 | OIL:-76.0점, age=1s/86400s, FRESH, trend_ready=Y, bars=46/10 | TNX:+57.8점, age=60601s/86400s, FRESH, trend_ready=Y, bars=80/10
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=TNX(Yahoo Finance)
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(540s, 허용 300s)
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:50:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 21:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 21:55:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +16.39/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 21:55:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +24.1점 (30%)
+  - SOXX: +27.6점 (30%) | 실제 ETF 가격 $141.99
+  - VIX/VIXY: +53.8점 (15%)
+  - 원유 USO ETF: -71.9점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+24.1점, age=539s/7200s, FRESH, trend_ready=Y, bars=91/10 | SOXX:+27.6점, age=1s/300s, FRESH, trend_ready=Y, bars=47/10 | VIX:+53.8점, age=840s/86400s, FRESH, trend_ready=Y, bars=53/10 | OIL:-71.9점, age=1s/86400s, FRESH, trend_ready=Y, bars=47/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 21:57:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:01:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:01:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +21.52/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:01:01 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +22.1점 (30%)
+  - SOXX: +44.0점 (30%) | 실제 ETF 가격 $142.10
+  - VIX/VIXY: +41.0점 (15%)
+  - 원유 USO ETF: -44.6점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+22.1점, age=539s/7200s, FRESH, trend_ready=Y, bars=92/10 | SOXX:+44.0점, age=0s/300s, FRESH, trend_ready=Y, bars=48/10 | VIX:+41.0점, age=839s/86400s, FRESH, trend_ready=Y, bars=54/10 | OIL:-44.6점, age=0s/86400s, FRESH, trend_ready=Y, bars=48/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance backup) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:01:04] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 22:04:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:07:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +14.06/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:07:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +20.6점 (30%)
+  - SOXX: +33.5점 (30%) | 실제 ETF 가격 $141.89
+  - VIX/VIXY: +30.7점 (15%)
+  - 원유 USO ETF: -67.9점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+20.6점, age=543s/7200s, FRESH, trend_ready=Y, bars=93/10 | SOXX:+33.5점, age=1s/300s, FRESH, trend_ready=Y, bars=49/10 | VIX:+30.7점, age=840s/86400s, FRESH, trend_ready=Y, bars=55/10 | OIL:-67.9점, age=1s/86400s, FRESH, trend_ready=Y, bars=49/10 | TNX:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(543s, 허용 300s) | Yahoo Finance backup: 데이터 노후(543s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:10:04] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟢 BULLISH → 🟡 NEUTRAL
+[2026-12-01 22:10:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +9.02/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:10:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +31.6점 (30%)
+  - SOXX: +12.8점 (30%) | 실제 ETF 가격 $141.59
+  - VIX/VIXY: +22.8점 (15%)
+  - 원유 USO ETF: -77.1점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+31.6점, age=539s/7200s, FRESH, trend_ready=Y, bars=94/10 | SOXX:+12.8점, age=0s/300s, FRESH, trend_ready=Y, bars=50/10 | VIX:+22.8점, age=839s/86400s, FRESH, trend_ready=Y, bars=56/10 | OIL:-77.1점, age=0s/86400s, FRESH, trend_ready=Y, bars=50/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(Yahoo Finance) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:13:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:16:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 22:16:04] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -1.50/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:16:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - 나스닥 선물: +17.4점 (30%)
+  - SOXX: +3.0점 (30%) | 실제 ETF 가격 $141.27
+  - VIX/VIXY: N/A (15%)
+  - 원유 USO ETF: -76.4점 (10%)
+  - 미국 10년물 TNX/IEF: N/A (15%)
+• 추세 품질 진단 / 데이터 신선도: NQ:+17.4점, age=539s/7200s, FRESH, trend_ready=Y, bars=95/10 | SOXX:+3.0점, age=0s/300s, FRESH, trend_ready=Y, bars=51/10 | VIX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | OIL:-76.4점, age=0s/86400s, FRESH, trend_ready=Y, bars=51/10 | TNX:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10))
+• 데이터 출처: NQ=NQ(Yahoo Finance) | SOXX=SOXX(KIS OpenAPI) | VIX=VIXY(KIS OpenAPI (partial)) | OIL=USO(KIS OpenAPI) | TNX=IEF(KIS OpenAPI (partial))
+• 수집 진단: NQ: KIS→2차 공급자 전환: Yahoo Finance: 데이터 노후(539s, 허용 300s) | Yahoo Finance backup: 데이터 노후(539s, 허용 300s)
+• 미수신 입력: VIX, TNX
+• 판단 근거: 나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합 | 미수신: VIX/VIXY, 미국 10년물 TNX/IEF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:19:46] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 22:19:46] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 22:19:46] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-01 22:19:46] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 22:19:46] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 22:19:46] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 22:19:46] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 22:19:46] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 | KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지
+[2026-12-01 22:19:46] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) | DAYMARKET 세션 연속 데이터 사용 | 평가=KIS 완료 1분봉마다 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 22:19:46] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 22:19:46] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.31 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST | /auto on: USA DAY/PREMARKET/REGULAR/AFTER 주문 허용, GAP/엔진 pause 제외
+[2026-12-01 22:19:46] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 22:19:46] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=22:19:46
+[2026-12-01 22:19:46] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=18:00~익일 17:00 KST | 현재=22:19:46
+[2026-12-01 22:19:46] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 22:19:48] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:19:48] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:19:48] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:19:48] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 22:19:48] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 22:19:48] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 22:19:57] ⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: NameError: name 'USA_ETF_INPUT_KEYS' is not defined
+[2026-12-01 22:21:01] ⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: NameError: name 'USA_ETF_INPUT_KEYS' is not defined
+[2026-12-01 22:22:06] ⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: NameError: name 'USA_ETF_INPUT_KEYS' is not defined
+[2026-12-01 22:23:13] ⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: NameError: name 'USA_ETF_INPUT_KEYS' is not defined
+[2026-12-01 22:24:15] ⚠️ [USA DECISION ENGINE] 평가 오류 — 다음 주기에 재시도: NameError: name 'USA_ETF_INPUT_KEYS' is not defined
+[2026-12-01 22:24:52] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 22:24:52] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-01 22:24:52] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-01 22:24:52] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-01 22:24:52] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-01 22:24:52] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-01 22:24:52] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-01 22:24:52] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 | KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지
+[2026-12-01 22:24:52] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-01 22:24:52] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) | DAYMARKET 세션 연속 데이터 사용 | 평가=KIS 완료 1분봉마다 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 실제 주문은 REGULAR + /auto on에서만 허용
+[2026-12-01 22:24:52] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-01 22:24:52] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.01.32 | Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST | /auto on: USA DAY/PREMARKET/REGULAR/AFTER 주문 허용, GAP/엔진 pause 제외
+[2026-12-01 22:24:52] 🇰🇷 [KOR DECISION ENGINE] SUSPENDED | 허용시간=08:00~16:00 KST | 현재=22:24:52
+[2026-12-01 22:24:52] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=18:00~익일 17:00 KST | 현재=22:24:52
+[2026-12-01 22:24:52] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-01 22:24:54] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:24:54] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:24:54] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=PREMARKET key=USA:2026-12-01:PREMARKET
+[2026-12-01 22:24:54] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 22:24:54] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 22:24:54] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 22:25:03] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -5.38/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:24:52 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -19.3점 (30%) | 실제 ETF 가격 $661.89
+  - SOXX 반도체 ETF: -6.7점 (30%) | 실제 ETF 가격 $141.27
+  - VIXY 변동성 ETF: +56.9점 (12%) | 실제 ETF 가격 $19.60
+  - USO 원유 ETF: -53.8점 (8%) | 실제 ETF 가격 $140.61
+  - IEF 미국채 ETF: -1.0점 (12%) | 실제 ETF 가격 $90.90
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.81
+• 추세 품질 진단 / 데이터 신선도: QQQ:-19.3점, age=53s/7200s, FRESH, trend_ready=Y, bars=52/10 | SOXX:-6.7점, age=53s/180s, FRESH, trend_ready=Y, bars=52/10 | VIXY:+56.9점, age=243s/86400s, FRESH, trend_ready=Y, bars=78/10 | USO:-53.8점, age=53s/86400s, FRESH, trend_ready=Y, bars=52/10 | IEF:-1.0점, age=159s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=951s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Yahoo Finance) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(6/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:30:10] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -1.06/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:30:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -13.8점 (30%) | 실제 ETF 가격 $662.05
+  - SOXX 반도체 ETF: +3.9점 (30%) | 실제 ETF 가격 $141.33
+  - VIXY 변동성 ETF: +56.9점 (12%) | 실제 ETF 가격 $19.60
+  - USO 원유 ETF: -61.4점 (8%) | 실제 ETF 가격 $140.73
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $90.98
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.81
+• 추세 품질 진단 / 데이터 신선도: QQQ:-13.8점, age=0s/7200s, FRESH, trend_ready=Y, bars=54/10 | SOXX:+3.9점, age=0s/180s, FRESH, trend_ready=Y, bars=54/10 | VIXY:+56.9점, age=550s/86400s, FRESH, trend_ready=Y, bars=78/10 | USO:-61.4점, age=0s/86400s, FRESH, trend_ready=Y, bars=54/10 | IEF:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=8/10 (5m 추세 분석 데이터 부족(8/10)) | UUP:N/A, age=1258s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Yahoo Finance) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 데이터 노후(550s, 허용 300s) | Yahoo Finance backup: 데이터 노후(550s, 허용 300s) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(8/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 데이터 노후(480s, 허용 300s) | Yahoo Finance backup: 데이터 노후(480s, 허용 300s) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:36:07] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 22:36:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -18.14/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:36:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -23.4점 (30%) | 실제 ETF 가격 $661.60
+  - SOXX 반도체 ETF: -21.4점 (30%) | 실제 ETF 가격 $141.07
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.67
+  - USO 원유 ETF: -58.7점 (8%) | 실제 ETF 가격 $141.15
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $90.89
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.81
+• 추세 품질 진단 / 데이터 신선도: QQQ:-23.4점, age=0s/7200s, FRESH, trend_ready=Y, bars=55/10 | SOXX:-21.4점, age=0s/180s, FRESH, trend_ready=Y, bars=55/10 | VIXY:N/A, age=210s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | USO:-58.7점, age=0s/86400s, FRESH, trend_ready=Y, bars=55/10 | IEF:N/A, age=60s/86400s, TREND_WAIT, trend_ready=N, bars=9/10 (5m 추세 분석 데이터 부족(9/10)) | UUP:N/A, age=240s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Yahoo Finance) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 데이터 노후(355s, 허용 300s) | Yahoo Finance backup: 데이터 노후(355s, 허용 300s) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:36:07] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 22:39:07] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 22:39:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -17.92/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:39:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -23.6점 (30%) | 실제 ETF 가격 $661.30
+  - SOXX 반도체 ETF: -20.6점 (30%) | 실제 ETF 가격 $140.98
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.68
+  - USO 원유 ETF: -57.6점 (8%) | 실제 ETF 가격 $141.26
+  - IEF 미국채 ETF: -0.5점 (12%) | 실제 ETF 가격 $90.90
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.81
+• 추세 품질 진단 / 데이터 신선도: QQQ:-23.6점, age=0s/7200s, FRESH, trend_ready=Y, bars=55/10 | SOXX:-20.6점, age=0s/180s, FRESH, trend_ready=Y, bars=55/10 | VIXY:N/A, age=60s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | USO:-57.6점, age=0s/86400s, FRESH, trend_ready=Y, bars=55/10 | IEF:-0.5점, age=42s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=1358s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(9/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:41:08] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 22:41:08] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -27.48/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:41:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -28.9점 (30%) | 실제 ETF 가격 $661.02
+  - SOXX 반도체 ETF: -36.5점 (30%) | 실제 ETF 가격 $140.84
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.78
+  - USO 원유 ETF: -57.0점 (8%) | 실제 ETF 가격 $141.15
+  - IEF 미국채 ETF: -27.7점 (12%) | 실제 ETF 가격 $90.89
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.81
+• 추세 품질 진단 / 데이터 신선도: QQQ:-28.9점, age=1s/7200s, FRESH, trend_ready=Y, bars=56/10 | SOXX:-36.5점, age=1s/180s, FRESH, trend_ready=Y, bars=56/10 | VIXY:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | USO:-57.0점, age=1s/86400s, FRESH, trend_ready=Y, bars=56/10 | IEF:-27.7점, age=181s/86400s, FRESH, trend_ready=Y, bars=10/10 | UUP:N/A, age=1479s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:41:08] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 22:47:07] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 22:47:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -12.27/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:47:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -13.9점 (30%) | 실제 ETF 가격 $661.77
+  - SOXX 반도체 ETF: -10.7점 (30%) | 실제 ETF 가격 $141.21
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.69
+  - USO 원유 ETF: -59.2점 (8%) | 실제 ETF 가격 $141.42
+  - IEF 미국채 ETF: -1.5점 (12%) | 실제 ETF 가격 $90.97
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.83
+• 추세 품질 진단 / 데이터 신선도: QQQ:-13.9점, age=0s/7200s, FRESH, trend_ready=Y, bars=57/10 | SOXX:-10.7점, age=0s/180s, FRESH, trend_ready=Y, bars=57/10 | VIXY:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=3/10 (5m 추세 분석 데이터 부족(3/10)) | USO:-59.2점, age=0s/86400s, FRESH, trend_ready=Y, bars=57/10 | IEF:-1.5점, age=60s/86400s, FRESH, trend_ready=Y, bars=11/10 | UUP:N/A, age=120s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(KIS OpenAPI (partial))
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:53:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -4.76/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:53:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -4.9점 (30%) | 실제 ETF 가격 $661.96
+  - SOXX 반도체 ETF: +0.0점 (30%) | 실제 ETF 가격 $141.20
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.66
+  - USO 원유 ETF: -40.6점 (8%) | 실제 ETF 가격 $141.29
+  - IEF 미국채 ETF: -0.5점 (12%) | 실제 ETF 가격 $90.90
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.83
+• 추세 품질 진단 / 데이터 신선도: QQQ:-4.9점, age=1s/7200s, FRESH, trend_ready=Y, bars=58/10 | SOXX:+0.0점, age=1s/180s, FRESH, trend_ready=Y, bars=58/10 | VIXY:N/A, age=181s/86400s, TREND_WAIT, trend_ready=N, bars=4/10 (5m 추세 분석 데이터 부족(4/10)) | USO:-40.6점, age=1s/86400s, FRESH, trend_ready=Y, bars=58/10 | IEF:-0.5점, age=883s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=296s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(4/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 데이터 노후(301s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 데이터 노후(883s, 허용 300s) | Yahoo Finance backup: 데이터 노후(883s, 허용 300s) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 22:58:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -2.74/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 22:58:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -8.5점 (30%) | 실제 ETF 가격 $661.81
+  - SOXX 반도체 ETF: -2.7점 (30%) | 실제 ETF 가격 $141.15
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.67
+  - USO 원유 ETF: -57.3점 (8%) | 실제 ETF 가격 $141.35
+  - IEF 미국채 ETF: +43.6점 (12%) | 실제 ETF 가격 $90.93
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.82
+• 추세 품질 진단 / 데이터 신선도: QQQ:-8.5점, age=1s/7200s, FRESH, trend_ready=Y, bars=59/10 | SOXX:-2.7점, age=1s/180s, FRESH, trend_ready=Y, bars=59/10 | VIXY:N/A, age=241s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-57.3점, age=1s/86400s, FRESH, trend_ready=Y, bars=59/10 | IEF:+43.6점, age=61s/86400s, FRESH, trend_ready=Y, bars=12/10 | UUP:N/A, age=85s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:04:06] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -9.07/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:04:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -9.3점 (30%) | 실제 ETF 가격 $661.93
+  - SOXX 반도체 ETF: -3.3점 (30%) | 실제 ETF 가격 $141.19
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.66
+  - USO 원유 ETF: -66.1점 (8%) | 실제 ETF 가격 $141.80
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $90.91
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.82
+• 추세 품질 진단 / 데이터 신선도: QQQ:-9.3점, age=0s/7200s, FRESH, trend_ready=Y, bars=60/10 | SOXX:-3.3점, age=0s/180s, FRESH, trend_ready=Y, bars=60/10 | VIXY:N/A, age=60s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-66.1점, age=0s/86400s, FRESH, trend_ready=Y, bars=60/10 | IEF:N/A, age=0s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | UUP:N/A, age=444s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(5/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 데이터 노후(1542s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1542s, 허용 300s) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:09:07] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -17.79/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:09:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -14.9점 (30%) | 실제 ETF 가격 $661.44
+  - SOXX 반도체 ETF: -21.2점 (30%) | 실제 ETF 가격 $141.01
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $19.60
+  - USO 원유 ETF: -87.1점 (8%) | 실제 ETF 가격 $142.72
+  - IEF 미국채 ETF: N/A (12%) | 실제 ETF 가격 $90.92
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-14.9점, age=1s/7200s, FRESH, trend_ready=Y, bars=61/10 | SOXX:-21.2점, age=1s/180s, FRESH, trend_ready=Y, bars=61/10 | VIXY:N/A, age=181s/86400s, TREND_WAIT, trend_ready=N, bars=1/10 (5m 추세 분석 데이터 부족(1/10)) | USO:-87.1점, age=1s/86400s, FRESH, trend_ready=Y, bars=61/10 | IEF:N/A, age=1s/86400s, TREND_WAIT, trend_ready=N, bars=2/10 (5m 추세 분석 데이터 부족(2/10)) | UUP:N/A, age=169s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(KIS OpenAPI (partial)) | USO=USO(KIS OpenAPI) | IEF=IEF(KIS OpenAPI (partial)) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | Yahoo Finance: 데이터 노후(1843s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1843s, 허용 300s) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, IEF, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 미국채 IEF, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:11:08] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:11:08] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -29.42/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: PREMARKET | 평가 시각: 2026-12-01 23:11:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)
+  - QQQ 나스닥 ETF: -28.6점 (30%) | 실제 ETF 가격 $660.69
+  - SOXX 반도체 ETF: -45.7점 (30%) | 실제 ETF 가격 $140.64
+  - VIXY 변동성 ETF: N/A (12%) | 실제 ETF 가격 $20.27
+  - USO 원유 ETF: -87.6점 (8%) | 실제 ETF 가격 $142.74
+  - IEF 미국채 ETF: -1.0점 (12%) | 실제 ETF 가격 $90.88
+  - UUP 달러 ETF: N/A (8%) | 실제 ETF 가격 $29.84
+• 추세 품질 진단 / 데이터 신선도: QQQ:-28.6점, age=1s/7200s, FRESH, trend_ready=Y, bars=62/10 | SOXX:-45.7점, age=1s/180s, FRESH, trend_ready=Y, bars=62/10 | VIXY:N/A, age=61861s/86400s, TREND_WAIT, trend_ready=N, bars=5/10 (5m 추세 분석 데이터 부족(5/10)) | USO:-87.6점, age=1s/86400s, FRESH, trend_ready=Y, bars=62/10 | IEF:-1.0점, age=61s/86400s, FRESH, trend_ready=Y, bars=35/10 | UUP:N/A, age=289s/86400s, TREND_WAIT, trend_ready=N, bars=6/10 (5m 추세 분석 데이터 부족(6/10))
+• 데이터 출처: QQQ=QQQ(KIS OpenAPI) | SOXX=SOXX(KIS OpenAPI) | VIXY=VIXY(Alpaca/IEX) | USO=USO(KIS OpenAPI) | IEF=IEF(Yahoo Finance) | UUP=UUP(Yahoo Finance)
+• 수집 진단: VIXY: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(2/10) | Alpaca: 5m 추세 분석 데이터 부족(5/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(1/10) | IEF: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(3/10) | Alpaca: 5m 추세 분석 데이터 부족(2/10) | UUP: KIS→2차 공급자 전환: KIS OpenAPI: 5m 추세 분석 데이터 부족(1/10) | Alpaca: 5m 추세 분석 데이터 부족(1/10) | Yahoo Finance: 5m 추세 분석 데이터 부족(6/10) | Yahoo Finance backup: 5m 추세 분석 데이터 부족(6/10)
+• 미수신 입력: VIXY, UUP
+• 판단 근거: QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합 | 미수신: VIXY, 달러 UUP ETF
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-01 23:11:08] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 23:14:40] 📥 [TELEGRAM] 명령 수신: /auto
+[2026-12-01 23:14:42] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 23:14:42] 🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료
+[2026-12-01 23:14:42] 📝 [TRADE COMMAND SHEET] KOR /auto 시트 기록 요청
+[2026-12-01 23:17:07] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
