@@ -5,13 +5,14 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.25
+# Version: 12.01.26
+# 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.25"
+VERSION = "12.01.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12670,7 +12671,7 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 병행 "
+        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST "
         "| 실제 자동주문은 /auto on + 각 시장 정규장 조건에서만 허용"
     )
     log_to_file(_system_start_msg)
