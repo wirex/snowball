@@ -2014,7 +2014,7 @@ def fetch_usa_market_snapshot(
             (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
         ),
         "kis_ief_required_bars": _number(
-            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 49.0
+            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_vix_required_bars": _number(
             (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 49.0
