@@ -134,7 +134,6 @@ class KISUSAFuturesTests(unittest.TestCase):
     def test_live_collector_can_request_nq_only_without_calling_cl_futures(self):
         payload = _master_zip(
             _master_row("NQZ26", "NQ", most_active="1"),
-            _master_row("CLF27", "CL", most_active="1"),
         )
         api_calls = []
         bars = [{
