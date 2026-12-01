@@ -433,9 +433,15 @@ def _factor_signal(
     else:
         row["trend_score"] = round(_clamp(trend / 100.0) * 100.0, 2)
 
-    momentum = _momentum_score(snapshot)
+    # The three short-horizon returns are defined only on completed 1m bars.
+    # A native 5m-only fallback must not be relabeled as 1m/5m/15m momentum.
+    momentum_source_frequency = str(snapshot.get("source_frequency") or "").lower()
+    momentum = (
+        _momentum_score(snapshot)
+        if momentum_source_frequency == "1m" else None
+    )
     if momentum is None:
-        row["missing_fields"].append("1m/5m/15m momentum")
+        row["missing_fields"].append("completed 1m/5m/15m momentum")
     else:
         row["momentum_score"] = round(momentum * 100.0, 2)
 
