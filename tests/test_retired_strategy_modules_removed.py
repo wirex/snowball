@@ -13,6 +13,8 @@ RETIRED_MODULES = (
     "sox_bos_source.py",
     "usa_sox_trend_strategy.py",
     "whipsaw_observation.py",
+    "snowball_gainz_context.py",
+    "rapid_move_direction.py",
 )
 
 RETIRED_SERVER_FUNCTIONS = (
@@ -26,6 +28,13 @@ RETIRED_SERVER_FUNCTIONS = (
     "_capture_kor_preopen_gap_snapshot",
     "_fetch_usa_dailyprice_rows",
     "_fetch_phlx_sox_daily_rows",
+    "calculate_gainzalgo_python_signal",
+    "_get_usa_daymarket_after_filter_status",
+    "_send_usa_daymarket_after_filter_entry_alert",
+    "build_usa_after_to_day_backtest",
+    "_load_usa_recent_context_bars_from_archive",
+    "update_rapid_move_guard",
+    "_apply_trade_chop_breaker",
 )
 
 
@@ -52,6 +61,21 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def execute_buy(", self.orders)
         self.assertIn("def _decision_engine_process_exit(", self.exits)
+
+    def test_orphaned_algorithms_and_duplicate_execution_paths_are_absent(self):
+        self.assertNotIn("GAINZALGO", self.server)
+        self.assertNotIn("USA_PRICE_BUFFER", self.server)
+        self.assertNotIn("USA_VOLUME_STATE", self.server)
+        self.assertNotIn("USA_DAYMARKET_AFTER_FILTER", self.server)
+        self.assertNotIn("def execute_decision(", self.orders)
+        self.assertNotIn("fetch_usa_kis_minute_dataframe", self.runtime)
+        self.assertNotIn("def update_rapid_move_guard(", self.server)
+        self.assertNotIn("def _apply_trade_chop_breaker(", self.server)
+        self.assertNotIn("/daybt", (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8"))
+        self.assertIn("def execute_order(", self.orders)
+        self.assertIn("def _execute_order_impl(", self.orders)
+        self.assertIn("verify_order_fill(", self.orders)
+        self.assertIn("wait_until_sold(", self.orders)
 
 
 if __name__ == "__main__":

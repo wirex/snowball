@@ -102,9 +102,6 @@ def handle_telegram_command(text, chat_id):
             "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
             "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
             "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
-            "📈 DAY / AFTER 연구\n"
-            "• /daybt 또는 /afterbt : 애프터마켓 방향에 따른 다음 DAY SOXL/SOXS 매매 성과 비교\n"
-            "• /daybt 0.5 : 애프터마켓 ±0.5% 이상일 때만 진입하는 기준으로 분석\n\n"
             "⚠️ 주의\n"
             "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
             "• /rg 범위는 파일에 저장하지 않습니다. 서버 재시작 또는 /exit off 시 초기화되며, 미설정 시 기본 하드/소프트 스탑을 사용합니다.\n"
@@ -112,23 +109,6 @@ def handle_telegram_command(text, chat_id):
             "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
         send_telegram_message(msg)
-
-    elif cmd in ("/daybt", "/afterbt"):
-        if len(parts) >= 2:
-            try:
-                _daybt_threshold = max(0.0, min(5.0, float(parts[1].replace("%", ""))))
-                _daybt_thresholds = (_daybt_threshold,)
-            except (TypeError, ValueError):
-                send_telegram_message("사용법: /daybt 또는 /daybt 0.5  (단위: %)")
-                return
-        else:
-            _daybt_thresholds = (0.0, 0.2, 0.5, 1.0)
-        _daybt_report = build_usa_after_to_day_backtest(_daybt_thresholds)
-        log_to_file(
-            f"📊 [AFTER→DAY BACKTEST] command={cmd} "
-            f"| thresholds={_daybt_thresholds} | report_chars={len(_daybt_report)}"
-        )
-        send_telegram_message(_daybt_report)
 
     elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be"):
         # Direction commands define the signal baseline only; they never place orders.
