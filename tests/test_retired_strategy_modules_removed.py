@@ -13,6 +13,7 @@ RETIRED_MODULES = (
     "sox_bos_source.py",
     "usa_sox_trend_strategy.py",
     "whipsaw_observation.py",
+    "snowball_gainz_context.py",
 )
 
 RETIRED_SERVER_FUNCTIONS = (
@@ -26,6 +27,13 @@ RETIRED_SERVER_FUNCTIONS = (
     "_capture_kor_preopen_gap_snapshot",
     "_fetch_usa_dailyprice_rows",
     "_fetch_phlx_sox_daily_rows",
+    "calculate_gainzalgo_python_signal",
+    "run_kor_session_vwap_strategy",
+    "run_kor_session_vwap_strategy_serialized",
+    "kor_session_vwap_thread",
+    "execute_decision",
+    "build_usa_after_to_day_backtest",
+    "check_pre_market_time",
 )
 
 
@@ -52,6 +60,10 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def execute_buy(", self.orders)
         self.assertIn("def _decision_engine_process_exit(", self.exits)
+        self.assertNotIn("def execute_decision(", self.orders)
+        self.assertIn("def kor_market_regime_thread(", self.server)
+        self.assertIn("def _load_legacy_kor_vwap_state(", self.server)
+        self.assertNotIn("def calculate_gainzalgo_python_signal(", self.server)
 
 
 if __name__ == "__main__":
