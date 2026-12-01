@@ -79,7 +79,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
         expected = {
-            "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+            "_market_data_cached_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "_market_regime_provider_keys", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
         }
         self.assertEqual(set(installed), expected)
         namespace.update(installed)
@@ -100,10 +100,10 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         )
         version = server_version_line.split('"')[1]
         self.assertIn(f'VERSION = "{version}"', decision_source)
-        self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
-        self.assertIn('"005930"', server_source)
-        self.assertIn('"000660"', server_source)
-        self.assertIn("inquire-time-fuopchartprice", server_source)
+        self.assertIn("def _fetch_kis_kor_decision_snapshot(", market_data_source)
+        self.assertIn('"005930"', market_data_source)
+        self.assertIn('"000660"', market_data_source)
+        self.assertIn("inquire-time-fuopchartprice", market_data_source)
         self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', market_data_source)
         self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', market_data_source)
         self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', market_data_source)
