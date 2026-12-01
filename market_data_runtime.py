@@ -407,7 +407,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
         cache_key = f"{str(symbol).upper()}:{exchange}:{session}:{cycle_key}"
         try:
             # Native 5m candles are retained as the structural/long-horizon
-            # source. Refresh this history only every four minutes; the
+            # source. Refresh this history once in each five-minute bucket; the
             # current decision snapshot below is independently refreshed
             # from completed 1m candles.
             with cache_lock:
