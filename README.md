@@ -1,6 +1,9 @@
 # SnowBall
 
-## Current production architecture — 12.01.17
+## Current production architecture — 12.01.18
+
+**KOR/USA market-data consolidation — 12.01.18:** `market_data_runtime.py` now owns the KOR KIS KOSPI200-futures/Samsung/SK hynix collector, the KOR U.S.-context and USA snapshots, provider-key resolution, and one shared TTL/cache-lock helper. KOR domestic and U.S.-context snapshots retain separate cache slots but share the KOR fetch lock; USA has its own lock. The Decision Engine market-state schema, market-specific sources, exchange routing, completed-bar filters, USA intraday-history file, and order/position safety gates are unchanged.
+
 
 **KIS account separation — 12.01.17:** `account_runtime.py` now owns the serialized KOR/USA KIS account-balance reader, cached position snapshot accessor, and Decision Engine holdings/quantity adapters. The existing KIS cache, request throttling, empty-response/rate-limit backoff, and integrated-margin behavior remain in the shared server namespace. Broker order sizing/submission and all position-exit guards remain in their existing modules.
 
