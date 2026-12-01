@@ -61,7 +61,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "VERSION": "11.20.21",
             "time": clock,
             "send_telegram_message": send,
-            "log_to_all": lambda _col, message: sheet_rows.append(message),
+            "log_to_sheet_col": lambda _col, message, dedup_sec=5: (sheet_rows.append(message) or True),
             "log_to_file": lambda _message: None,
             "log_event_keepalive": lambda *args, **kwargs: keepalive.append(args),
             "COL_SUMM": 14,
@@ -82,24 +82,27 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertIn("감지 시각:", sent[1])
         self.assertEqual(sheet_rows, sent)
 
+
     def test_retry_only_resends_the_message_that_failed(self):
-        namespace, sent, _sheet_rows, clock, live = self._namespace([True, False])
+        namespace, sent, sheet_rows, clock, live = self._namespace([True, False])
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(len(sent), 2)
         self.assertIn("[SESSION] END", sent[0])
         self.assertIn("[SESSION] START", sent[1])
         partials = live["_MARKET_SESSION_NOTICE_PARTIALS"]
         transition_key = next(iter(partials))
-        self.assertEqual(partials[transition_key], ["END"])
+        self.assertEqual(partials[transition_key]["END"], ["SHEET", "TELEGRAM"])
+        self.assertEqual(partials[transition_key]["START"], ["SHEET"])
         clock.value = 1031.0
         sent.clear()
+        sheet_rows.clear()
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(len(sent), 1)
         self.assertIn("[SESSION] START", sent[0])
         self.assertNotIn("[SESSION] END", sent[0])
+        self.assertEqual(sheet_rows, [])
         self.assertNotIn(transition_key, live["_MARKET_SESSION_NOTICE_PARTIALS"])
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
-
 
 if __name__ == "__main__":
     unittest.main()
