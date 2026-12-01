@@ -6,7 +6,8 @@
 - Reuse shared JSON helpers for the trade journal, manual-position state, USA range-guard state, KOR VWAP input state, Decision Engine trade ledger, legacy USA ORB migration state, market-regime state, and USA market-bar history.
 - Add KOR/USA market-bucket set/remove helpers and use them when clearing session-scoped engine, daily-equity, and whipsaw state so the other market's bucket is preserved.
 - Ensure explicit KOR/USA signal resets do not roll back market-keyed pattern/signal-notice maps after the target market is cleared.
-- Leave the versioned `trading_state.json` restore/migration path, broker position adoption, pending-order reconciliation, and position-exit handling unchanged.
+- Route `trading_state.json` low-level JSON reads and atomic writes through the helper while retaining its version-2 schema, legacy single-market migration, last-direction restoration, outer `STATE_SAVE_LOCK`, and no-fsync write behavior.
+- Leave broker position adoption, pending-order reconciliation, and position-exit handling unchanged.
 - Synchronize `server.py` and `decision_engine.py` to `VERSION = "12.01.19"`.
 
 ## Validation
