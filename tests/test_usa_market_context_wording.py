@@ -10,6 +10,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.strategy = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
@@ -28,12 +29,13 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("49", self.strategy)
 
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
-        self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.server)
-        self.assertIn("inquire-time-fuopchartprice", self.server)
+        self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
+        self.assertIn("inquire-time-fuopchartprice", self.market_data)
         self.assertIn('"K200F": 40.0', self.strategy)
-        self.assertIn('"005930"', self.server)
-        self.assertIn('"000660"', self.server)
+        self.assertIn('"005930"', self.market_data)
+        self.assertIn('"000660"', self.market_data)
         self.assertIn("KOR_US_MARKET_WEIGHTS", self.strategy)
+        self.assertIn("def _market_regime_fetch_kor_us_context(", self.market_data)
 
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
         for marker in (
