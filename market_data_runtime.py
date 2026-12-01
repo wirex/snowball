@@ -62,8 +62,6 @@ def _market_data_cached_snapshot(
 
     lock = MARKET_DATA_FETCH_LOCKS[mode]
     with lock:
-        if now_ts is None:
-            current_ts = float(time.time())
         cached = runtime.get(snapshot_key)
         try:
             cached_at = float(runtime.get(fetched_at_key) or 0.0)
