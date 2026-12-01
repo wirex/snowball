@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.13
+# Version: 12.01.14
+# 12.01.14: Allow quality-gated same-symbol IEF/VIXY fallbacks; preserve 49-bar readiness checks.
 # 12.01.13: Fix completed-trend readiness, KIS proxy routing and session diagnostics.
 # 12.01.11: Prefer KIS first for USA inputs; resolve NQ/CL CME futures dynamically from the KIS master.
 # 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
@@ -613,7 +614,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.13"
+VERSION = "12.01.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
