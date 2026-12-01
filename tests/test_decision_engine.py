@@ -34,8 +34,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         })
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
         self.assertEqual(SIMPLE_US_WEIGHTS, {
-            "QQQ": 30.0, "SOXX": 30.0, "VIXY": 15.0,
-            "USO": 10.0, "IEF": 15.0,
+            "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
+            "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
         })
 
     def test_kor_kis_futures_can_set_bullish_direction_without_optional_inputs(self):
@@ -66,6 +66,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "VIXY": snap(-30, "VIXY", "VIXY"),
                 "USO": snap(-20, "USO", "USO"),
                 "IEF": snap(-20, "IEF", "IEF"),
+                "UUP": snap(-10, "UUP", "UUP"),
             },
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
@@ -81,12 +82,14 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(-40, "VIXY", "VIXY"),
             "USO": snap(-30, "USO", "USO"),
             "IEF": snap(30, "IEF", "IEF"),
+            "UUP": snap(-20, "UUP", "UUP"),
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 18.0)
         self.assertGreater(result["component_scores"]["VIXY"], 0.0)
         self.assertGreater(result["component_scores"]["USO"], 0.0)
         self.assertGreater(result["component_scores"]["IEF"], 0.0)
+        self.assertGreater(result["component_scores"]["UUP"], 0.0)
 
     def test_usa_off_session_accepts_previous_session_uso_within_24_hours(self):
         result = score_usa_decision({
@@ -96,6 +99,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(30, "VIXY", "VIXY"),
             "USO": snap(-25, "USO", "USO", age=24862.0),
             "IEF": snap(10, "IEF", "IEF"),
+            "UUP": snap(10, "UUP", "UUP"),
+            "UUP": snap(10, "UUP", "UUP"),
+            "UUP": snap(10, "UUP", "UUP"),
+            "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
@@ -156,6 +163,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(70, "VIXY", "VIXY"),
             "USO": snap(50, "USO", "USO"),
             "IEF": snap(-60, "IEF", "IEF"),
+            "UUP": snap(60, "UUP", "UUP"),
         }, now_ts=NOW)
         self.assertEqual(result["status"], "READY")
         self.assertLess(result["score"], -18.0)
