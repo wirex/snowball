@@ -16,7 +16,8 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
 
     def test_decision_engine_is_the_single_direction_authority(self):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
-        self.assertIn("def score_usa_market_regime(", self.strategy)
+        self.assertIn("def fetch_simple_us_market_snapshot(", self.strategy)
+        self.assertNotIn("def score_usa_market_regime(", self.strategy)
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
         self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
 
@@ -31,7 +32,11 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("proxy_symbol", self.strategy)
         self.assertIn("required_bars", self.strategy)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)
-        self.assertIn('KIS_ONLY_USA_ETF_KEYS = frozenset(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))', self.strategy)
+        self.assertIn("SIMPLE_US_WEIGHTS = {", self.strategy)
+        self.assertIn("KIS OpenAPI only", self.strategy)
+        self.assertIn('if not source_name.upper().startswith("KIS"):', self.strategy)
+        self.assertNotIn("fetch_yahoo_intraday_snapshot", self.strategy)
+        self.assertNotIn("fetch_alpaca_intraday_snapshot", self.strategy)
         simple_start = self.strategy.index("def fetch_simple_us_market_snapshot(")
         simple_end = len(self.strategy)
         simple_fetcher = self.strategy[simple_start:simple_end]
@@ -42,10 +47,12 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
-        self.assertIn('"K200F": 40.0', self.strategy)
+        self.assertIn('"K200F": None', self.market_data)
         self.assertIn('"005930"', self.market_data)
         self.assertIn('"000660"', self.market_data)
-        self.assertIn("KOR_US_MARKET_WEIGHTS", self.strategy)
+        self.assertIn('("SAMSUNG", "005930")', self.market_data)
+        self.assertIn('("SK_HYNIX", "000660")', self.market_data)
+        self.assertIn("fetch_simple_us_market_snapshot", self.market_data)
         self.assertIn("def _market_regime_fetch_kor_us_context(", self.market_data)
 
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
