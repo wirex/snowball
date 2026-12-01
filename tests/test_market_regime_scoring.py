@@ -86,6 +86,15 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
 
 
+    def test_shared_trend_engine_waits_without_real_bar_timestamps(self):
+        result = strategy.analyze_usa_trend(
+            [100.0 + index * 0.1 for index in range(120)]
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 0)
+        self.assertIsNone(result["trend_score"])
+        self.assertEqual(result["trend_direction"], "WAIT")
+
     def test_five_minute_aggregator_discards_any_bucket_missing_a_one_minute_candle(self):
         base_ts = (1_795_000_000 // 300) * 300
         bars = [
