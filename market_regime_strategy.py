@@ -580,11 +580,14 @@ def build_usa_intraday_snapshot_from_bars(
         if not prior_rows:
             return None
         prior = prior_rows[-1]
-        max_gap = max(interval_seconds * 1.5, 120.0)
+        # Do not label a multi-minute gap as a one-minute return. The
+        # completed source interval defines the maximum acceptable gap.
+        max_gap = interval_seconds * 1.5
         if target - prior["timestamp"] > max_gap:
             return None
         return _pct_change(latest, prior["close"])
 
+    change_1m = _elapsed_change(1)
     change_5m = _elapsed_change(5)
     change_15m = _elapsed_change(15)
     change_60m = _elapsed_change(60)
@@ -619,6 +622,7 @@ def build_usa_intraday_snapshot_from_bars(
         "previous_close": previous_close,
         "previous_close_source": previous_close_source,
         "day_change_pct": day_change,
+        "change_1m_pct": change_1m,
         "change_5m_pct": change_5m,
         "change_15m_pct": change_15m,
         "change_60m_pct": change_60m,
