@@ -1,4 +1,4 @@
-"""Decision Engine trend-reversal and end-of-day exit manager."""
+"""Decision Engine trend/risk exit manager; scheduled end-of-day liquidation is KOR-only."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
