@@ -21,12 +21,13 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
 
     def test_usa_macro_keeps_nq_oil_semiconductor_and_same_symbol_proxies(self):
-        for marker in ('"NQ": "NQ=F"', '"WTI": "CL=F"', '"SOXX"', "IEF", "VIXY"):
+        for marker in ('"NQ": "NQ=F"', '"WTI": "USO"', '"SOXX"', "IEF", "VIXY"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.strategy)
         self.assertIn("proxy_symbol", self.strategy)
         self.assertIn("required_bars", self.strategy)
-        self.assertIn("49", self.strategy)
+        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)
+        self.assertIn("if count >= 49:", self.strategy)
 
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)

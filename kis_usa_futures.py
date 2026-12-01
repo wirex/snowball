@@ -1,6 +1,6 @@
-"""KIS-first CME futures snapshots for the USA Decision Engine.
+"""KIS-first Nasdaq futures snapshots for the USA Decision Engine.
 
-The active NQ and CL contracts are resolved from KIS's official ffcode.mst
+The active NQ contract is resolved from KIS's official ffcode.mst
 master file. No expiry month is hard-coded; if the master cannot identify a
 reliable contract, the caller can fall back to its configured market-data APIs.
 """
@@ -35,7 +35,7 @@ def parse_kis_future_master(master_zip_bytes: bytes) -> dict[str, dict[str, str]
             raise ValueError("KIS 마스터 ZIP에서 ffcode.mst를 찾지 못했습니다.")
         raw_text = archive.read(names[0]).decode("cp949")
 
-    candidates: dict[str, list[dict[str, str]]] = {"NQ": [], "CL": []}
+    candidates: dict[str, list[dict[str, str]]] = {"NQ": []}
     for line in raw_text.splitlines():
         # KIS's official fixed-width parser uses the same field offsets.
         if len(line) < 199:
@@ -147,10 +147,11 @@ def fetch_kis_usa_futures_snapshots(
     snapshot_builder: Callable[..., dict[str, Any]],
     master_zip_bytes: bytes | None = None,
     downloader: Callable[[], bytes] | None = None,
+    products: tuple[str, ...] = ("NQ",),
 ) -> dict[str, Any]:
-    """Fetch KIS 5-minute completed candles for NQ and WTI (CL).
+    """Fetch KIS 5-minute completed candles for requested futures products.
 
-    Returns the two snapshots plus per-input errors. The caller should retain
+    Returns the Nasdaq snapshot plus per-input errors. The caller should retain
     successful KIS snapshots and use external providers only for missing/stale
     values. KIS timestamp timezone is inferred from the freshest returned candle.
     """
@@ -172,7 +173,14 @@ def fetch_kis_usa_futures_snapshots(
         now_ts, timezone.utc
     ).astimezone(ZoneInfo(KIS_FUTURE_SOURCE_TIMEZONE)).strftime("%Y%m%d")
 
-    for product, result_key in (("NQ", "NQ"), ("CL", "OIL")):
+    product_keys = {"NQ": "NQ"}
+    requested_products = tuple(
+        str(product or "").strip().upper()
+        for product in (products or ())
+        if str(product or "").strip().upper() in product_keys
+    )
+    for product in requested_products:
+        result_key = product_keys[product]
         contract = contracts.get(product) or {}
         contract_code = str(contract.get("contract") or "").strip().upper()
         exchange_code = str(contract.get("exchange") or "").strip().upper()

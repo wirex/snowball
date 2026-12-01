@@ -53,6 +53,7 @@ KOR_V18_US_MARKET_MULTIPLIERS = {
 }
 KOR_V18_USDKRW_MULTIPLIER = 1.5
 USA_SOXX_WEIGHT = 50.0
+USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CONSTITUENT_WEIGHT = 30.0
 USA_BULLISH_THRESHOLD = 18.0
 USA_BEARISH_THRESHOLD = -18.0
@@ -350,15 +351,39 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
                 contiguous = []
             contiguous.append(candle)
         candles = contiguous[-96:]
-        horizons = (
-            ("15m", 3, 0.30, 10.0),
-            ("1h", 12, 0.60, 20.0),
-            ("2h", 24, 1.00, 25.0),
-            ("4h", 48, 1.80, 25.0),
-        )
-        # 49 complete contiguous bars provide 48 five-minute intervals (4 hours).
-        minimum_bars = 49
-        segment_width = 16
+        count = len(candles)
+        minimum_bars = USA_TREND_MIN_COMPLETED_5M_BARS
+        # Start scoring after 10 contiguous completed 5m candles. Expand the
+        # lookback horizons as more bars arrive; never pretend unavailable
+        # 1h/2h/4h history exists during the initial warm-up.
+        if count >= 49:
+            horizons = (
+                ("15m", 3, 0.30, 10.0),
+                ("1h", 12, 0.60, 20.0),
+                ("2h", 24, 1.00, 25.0),
+                ("4h", 48, 1.80, 25.0),
+            )
+        elif count >= 25:
+            horizons = (
+                ("15m", 3, 0.30, 10.0),
+                ("30m", 6, 0.45, 15.0),
+                ("1h", 12, 0.60, 20.0),
+                ("2h", 24, 1.00, 35.0),
+            )
+        elif count >= 13:
+            horizons = (
+                ("15m", 3, 0.30, 20.0),
+                ("30m", 6, 0.45, 25.0),
+                ("1h", 12, 0.60, 35.0),
+            )
+        else:
+            horizons = (
+                ("15m", 3, 0.30, 20.0),
+                ("30m", 6, 0.45, 25.0),
+                ("45m", 9, 0.60, 35.0),
+            )
+        # Use three equal, populated structure blocks at every warm-up stage.
+        segment_width = min(16, max(3, count // 3))
         bar_label = "5m"
 
     count = len(candles)
@@ -427,11 +452,14 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     # move and the high/low structure confirm it; a routine pullback is not a trend flip.
     if not daily:
         return_15m = horizon_returns.get("15m", 0.0)
-        return_1h = horizon_returns.get("1h", 0.0)
-        if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
-            score = min(score, -24.0)
-        elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
-            score = max(score, 24.0)
+        return_1h = horizon_returns.get("1h")
+        # A 1h confirmation is unavailable during the 10–12 bar warm-up.
+        # Never substitute a neutral zero for a horizon that has not formed.
+        if return_1h is not None:
+            if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
+                score = min(score, -24.0)
+            elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
+                score = max(score, 24.0)
 
     score = max(-100.0, min(100.0, score))
     direction = (
@@ -1200,7 +1228,7 @@ def _intraday_snapshot_quality_issue(
         trend_score = _number(trend.get("trend_score"), None)
     if not bool(trend.get("ready")) or trend_score is None:
         used = _number(trend.get("five_minute_bars"), 0.0)
-        required = _number(trend.get("required_bars"), 49.0)
+        required = _number(trend.get("required_bars"), 10.0)
         reason = str(trend.get("reason") or "").strip()
         return reason or f"5분 추세 분석 데이터 부족({int(used)}/{int(required)})"
     age_sec = _number(snapshot.get("age_sec"), 1e9)
@@ -1255,7 +1283,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
 
     attempts = []
     # Alpaca and Twelve Data stock endpoints must not be called for index,
-    # futures, or FX symbols (e.g. ^SOX, NQ=F, CL=F, DX-Y.NYB).
+    # futures, or FX symbols (e.g. ^SOX, NQ=F, DX-Y.NYB).
     stock_or_etf_symbol = bool(symbol) and all(
         character.isalnum() or character == "."
         for character in str(symbol).upper().strip()
@@ -1320,8 +1348,11 @@ def _fetch_intraday_snapshot_with_fallbacks(
             snapshot = dict(snapshot)
             snapshot.setdefault("source", source_name)
             snapshot.setdefault("source_frequency", "1m")
-            if str(key).upper() in {"US10Y", "VIX"}:
-                proxy_symbol = "IEF" if str(key).upper() == "US10Y" else "VIXY"
+            proxy_symbols = {
+                "US10Y": "IEF", "VIX": "VIXY", "WTI": "USO", "OIL": "USO",
+            }
+            if str(key).upper() in proxy_symbols:
+                proxy_symbol = proxy_symbols[str(key).upper()]
                 snapshot.setdefault("symbol", str(symbol).upper())
                 snapshot.setdefault("source_symbol", str(symbol).upper())
                 snapshot.setdefault("proxy_symbol", proxy_symbol)
@@ -1830,7 +1861,7 @@ def fetch_usa_market_snapshot(
             else:
                 reason = str(
                     trend.get("reason")
-                    or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
+                    or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/10)"
                 )
         snapshots["kis_errors"][f"FALLBACK:{key}"] = reason
 
@@ -1858,7 +1889,7 @@ def fetch_usa_market_snapshot(
             # Keep the financial instrument identical: IEF can only be replaced
             # by IEF and VIXY only by VIXY, never by a raw yield or spot-VIX feed.
             # Secondary 1m feeds are aggregated into complete 5m candles and
-            # accepted only after the same freshness + 49-bar quality gate.
+            # accepted only after the same freshness + 10-bar quality gate.
             _record_kis_fallback("macro", macro_key)
             symbols[macro_key] = expected_proxy
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
@@ -1866,7 +1897,7 @@ def fetch_usa_market_snapshot(
         symbols["SOX"] = "^SOX"
     external_symbols = {
         "DXY": "DX-Y.NYB",
-        "WTI": "CL=F",
+        "WTI": "USO",
         "NQ": "NQ=F",
     }
     for key, symbol in external_symbols.items():
@@ -1986,10 +2017,10 @@ def fetch_usa_market_snapshot(
             (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
         ),
         "kis_ief_required_bars": _number(
-            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 49.0
+            (((snapshots["macro"].get("US10Y") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_vix_required_bars": _number(
-            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 49.0
+            (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
@@ -2355,7 +2386,7 @@ def score_usa_market_regime(snapshot, params=None):
                 "reason": issue,
                 "fetch_error": str(errors.get(key) or "")[:180],
             })
-            # Keep the actual KIS ETF quote visible even when 49-bar readiness
+            # Keep the actual KIS ETF quote visible even when 10-bar readiness
             # blocks scoring; this metadata does not authorize a score.
             macro_rows[key] = {
                 "last_value": _number((snap or {}).get("last")),
@@ -3153,7 +3184,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
 # 12.01.10 — Compact Decision Engine inputs and scoring.
 # KOR: KOSPI200 futures 40 / Samsung 20 / SK hynix 20 / US context 20.
 # USA: Nasdaq futures 30 / SOXX 30 / VIX 15 / crude oil 10 / 10Y yields 15.
-# VIX/CL=F/TNX are contrarian risk factors; VIXY and IEF are explicit proxies.
+# VIX/USO/TNX are contrarian risk factors; VIXY, USO and IEF are ETF proxies.
 # =============================================================================
 
 SIMPLE_KOR_WEIGHTS = {
@@ -3226,7 +3257,7 @@ def _simple_factor_row(snapshot, score):
         "source_frequency": str(snapshot.get("source_frequency") or ""),
         "trend_ready": bool(trend.get("ready")),
         "trend_bars": int(_number(trend.get("five_minute_bars"), 0.0) or 0),
-        "trend_required_bars": int(_number(trend.get("required_bars"), 49.0) or 49),
+        "trend_required_bars": int(_number(trend.get("required_bars"), 10.0) or 10),
         "trend_reason": str(trend.get("reason") or ""),
     }
 
@@ -3392,7 +3423,7 @@ def score_usa_decision(snapshot, now_ts=None):
     missing = [key for key, value in values.items() if value is None]
     labels = {
         "NQ": "나스닥 선물", "SOXX": "SOXX", "VIX": "VIX/VIXY",
-        "OIL": "원유 CL=F", "TNX": "미국 10년물 TNX/IEF",
+        "OIL": "원유 USO ETF", "TNX": "미국 10년물 TNX/IEF",
     }
     return {
         "status": "READY" if not missing else "PARTIAL",
@@ -3419,7 +3450,7 @@ def score_usa_decision(snapshot, now_ts=None):
 def fetch_simple_us_market_snapshot(
     now_ts=None, max_workers=6, provider_keys=None, kis_snapshot_fetcher=None
 ):
-    """KIS-first: use KIS NQ/CL/SOXX/VIXY/IEF; fall back only on missing/stale inputs."""
+    """KIS-first: use KIS NQ/SOXX/USO/VIXY/IEF; fall back only on missing/stale inputs."""
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     result = {
@@ -3469,7 +3500,7 @@ def fetch_simple_us_market_snapshot(
     specs = {
         "NQ": ("NQ=F", "1d"),
         "VIX": ("^VIX", "5d"),
-        "OIL": ("CL=F", "5d"),
+        "OIL": ("USO", "5d"),
         "TNX": ("^TNX", "5d"),
         "SOXX": ("SOXX", "5d"),
     }
@@ -3534,7 +3565,7 @@ def fetch_simple_us_market_snapshot(
 
     for key, label in (
         ("NQ", "나스닥 선물 NQ=F"), ("SOXX", "SOXX"),
-        ("VIX", "VIX/VIXY"), ("OIL", "원유 CL=F"),
+        ("VIX", "VIX/VIXY"), ("OIL", "원유 USO ETF"),
         ("TNX", "10년물 TNX/IEF"),
     ):
         if not isinstance(result.get(key), dict):
