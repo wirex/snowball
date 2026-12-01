@@ -233,7 +233,16 @@ def _market_regime_status_message(mode, result, now_kst=None):
         for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
             value = _safe_float(factors.get(key), None)
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
-            lines.append(f"  - {names[key]}: {suffix} ({_safe_float(weights.get(key), 0.0):.0f}%)")
+            row = rows.get(key) if isinstance(rows.get(key), dict) else {}
+            price = _safe_float(row.get("last_value"), None)
+            price_suffix = (
+                f" | 실제 ETF 가격 ${price:,.2f}"
+                if key == "SOXX" and price is not None else ""
+            )
+            lines.append(
+                f"  - {names[key]}: {suffix} "
+                f"({_safe_float(weights.get(key), 0.0):.0f}%){price_suffix}"
+            )
         us_scores = factors
         us_weights = weights
         us_rows = rows
@@ -248,26 +257,38 @@ def _market_regime_status_message(mode, result, now_kst=None):
             score_label = f"{value:+.1f}" if value is not None else "N/A"
             lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
 
-    # Explain why a provider's quote was not eligible for a completed-trend score.
+    # Show freshness for every factor, including factors that contributed a score.
     if mode == "USA":
         quality_items = []
         for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
-            if value is not None:
-                continue
             age_sec = _safe_float(row.get("age_sec"), None)
-            age_text = f"{age_sec:.0f}s" if age_sec is not None else "age=N/A"
+            limit_sec = _safe_float(row.get("freshness_limit_sec"), None)
+            age_text = f"{age_sec:.0f}s" if age_sec is not None else "N/A"
+            limit_text = f"{limit_sec:.0f}s" if limit_sec is not None else "N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
             required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
-            ready = "Y" if bool(row.get("trend_ready")) else "N"
+            if age_sec is None:
+                freshness = "AGE_N/A"
+            elif limit_sec is not None and age_sec > limit_sec:
+                freshness = "STALE→제외"
+            elif value is None:
+                freshness = "TREND_WAIT"
+            else:
+                freshness = "FRESH"
+            score_text = f"{value:+.1f}점" if value is not None else "N/A"
+            trend_ready = "Y" if bool(row.get("trend_ready")) else "N"
+            item = (
+                f"{key}:{score_text}, age={age_text}/{limit_text}, "
+                f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
+            )
             reason = str(row.get("trend_reason") or "").strip()
-            item = f"{key}:{bars}/{required}봉, age={age_text}, ready={ready}"
             if reason:
-                item += f" ({reason[:100]})"
+                item += f" ({reason[:70]})"
             quality_items.append(item)
         if quality_items:
-            lines.append("• 추세 품질 진단: " + " | ".join(quality_items)[:700])
+            lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:900])
 
     # Show actual feed provenance so KIS data and external fallbacks are visible.
     source_rows = us_rows if mode == "KOR" else rows
