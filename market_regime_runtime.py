@@ -230,8 +230,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
         us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
     else:
         names = {
-            "NQ": "나스닥 선물", "SOXX": "SOXX", "VIX": "VIX/VIXY",
-            "OIL": "원유 USO ETF", "TNX": "미국 10년물 TNX/IEF",
+            "NQ": "나스닥 QQQ ETF", "SOXX": "SOXX ETF", "VIX": "변동성 VIXY ETF",
+            "OIL": "원유 USO ETF", "TNX": "미국 금리 IEF ETF",
         }
         for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
             value = _safe_float(factors.get(key), None)
@@ -603,7 +603,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if vix_emergency:
         market_state["pending_flip_direction"] = "BEARISH"
         market_state["pending_flip_reason"] = (
-            "VIX SPIKE + VIX/VIX3M 기간구조 역전 — " + str(vix_risk.get("reason") or "긴급 Risk-Off")
+            "VIXY ETF 변동성 상태 — " + str(vix_risk.get("reason") or "자료 없음")
         )
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
