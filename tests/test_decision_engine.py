@@ -30,6 +30,20 @@ def snap(score, symbol="TEST", proxy="", age=10.0):
 
 
 class SimpleDecisionEngineTests(unittest.TestCase):
+    def test_default_decision_engine_uses_one_shared_forecast_scorer(self):
+        from forecast_engine import score_market_forecast
+
+        engine = DecisionEngine()
+        self.assertIs(engine._forecast_scorer, score_market_forecast)
+        self.assertIsNone(engine._kor_scorer)
+        self.assertIsNone(engine._usa_scorer)
+        kor = engine.evaluate_kor(snapshot={})
+        usa = engine.evaluate_usa(snapshot={})
+        self.assertEqual(kor["status"], "DATA_WAIT")
+        self.assertEqual(usa["status"], "DATA_WAIT")
+        self.assertEqual(kor["market"], "KOR")
+        self.assertEqual(usa["market"], "USA")
+
     def test_fixed_weights_are_simple_and_sum_to_100(self):
         self.assertEqual(SIMPLE_KOR_WEIGHTS, {
             "K200F": 40.0, "SAMSUNG": 20.0,
