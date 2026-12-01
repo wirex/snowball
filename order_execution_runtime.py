@@ -1592,22 +1592,13 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
-    # USA blackout timetable applies to both AUTO and manual BUY/SELL commands.
-    # Emergency risk exits remain available: hard/soft stop, range guard, and explicit
-    # market-close/early-reversal liquidation must not be disabled by a volatility pause.
+    # The USA blackout timetable blocks EVERY new order, including manual orders,
+    # hard/soft stops, range guards, early reversals, and market-close exits.
+    # Position/risk monitoring continues, but no KIS BUY/SELL request is submitted.
     if mode == "USA":
         _usa_blackout_now = _as_kst_datetime()
         _usa_blackout_reason = usa_auto_trade_blackout_reason(_usa_blackout_now)
-        _usa_emergency_exit = (
-            side == "SELL"
-            and (
-                bool(STOP_LOSS_IN_PROGRESS)
-                or bool(is_range_guard)
-                or bool(is_market_close)
-                or bool(is_early_reversal_exit)
-            )
-        )
-        if _usa_blackout_reason and not _usa_emergency_exit:
+        if _usa_blackout_reason:
             LIVE_CONFIG["LAST_ORDER_RESULT"] = {
                 "ticker": ticker,
                 "side": side,
@@ -1622,13 +1613,13 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
             log_event_keepalive(
                 f"USA_ORDER_BLACKOUT_{_usa_blackout_reason}_{side}",
                 f"⛔ [USA NO-TRADE WINDOW] {'수동' if is_manual else '자동'} {side} 차단 "
-                f"| KST={_usa_blackout_now:%H:%M} | {_usa_blackout_reason}",
+                f"| KST={_usa_blackout_now:%H:%M} | {_usa_blackout_reason} "
+                f"| 위험관리 주문 포함 전체 신규주문 중단",
                 interval_sec=60,
             )
             return False
 
     # General automatic orders also require a supported open USA/KOR session.
-    # Manual commands retain their normal session behavior outside the blackout table.
     if (
         not is_manual
         and not is_observation_mode()
