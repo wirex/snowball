@@ -5,11 +5,11 @@ from server_runtime_binding import bind_server_function
 
 
 def _market_regime_engine_window_active(mode, now_kst=None):
-    """KOR evaluates during its KST daytime window; USA evaluates 24 hours.
+    """KOR analysis: 08:00~16:00; USA analysis: 18:00~next day 17:00 KST.
 
-    Direction analysis is independent from execution eligibility. The USA
-    scorer stays active during KOR DAYMARKET hours, overnight, weekends and
-    exchange closures; live orders remain guarded by REGULAR-session checks.
+    The USA window intentionally pauses from 17:00 up to (but not including)
+    18:00 KST. Direction analysis remains separate from order eligibility:
+    live USA orders still require the REGULAR session and /auto on.
     """
     mode = str(mode or "").upper().strip()
     now_kst = _as_kst_datetime(now_kst)
@@ -17,7 +17,7 @@ def _market_regime_engine_window_active(mode, now_kst=None):
     if mode == "KOR":
         return dtime(8, 0) <= local_clock < dtime(16, 0)
     if mode == "USA":
-        return True
+        return local_clock >= dtime(18, 0) or local_clock < dtime(17, 0)
     return False
 
 
@@ -25,7 +25,10 @@ def _market_regime_engine_window_wait_result(mode, now_kst=None):
     """Return a non-evaluated WAIT result without changing any engine state."""
     mode = str(mode or "").upper().strip()
     now_kst = _as_kst_datetime(now_kst)
-    window = "08:00~16:00 KST" if mode == "KOR" else "24시간 분석 (미국 정규장만 주문 가능)"
+    window = (
+        "08:00~16:00 KST" if mode == "KOR"
+        else "18:00~익일 17:00 KST (17:00~18:00 분석 중지)"
+    )
     return {
         "market": mode,
         "direction": "WAIT",
@@ -942,11 +945,11 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         _market_regime_apply_direction("USA", result, now_kst=now_kst)
     return result
 def usa_market_regime_thread():
-    """Collect USA DAYMARKET candles, then run scoring during 16:00~08:00 KST."""
+    """Run USA analysis from 18:00 to next-day 17:00 KST; pause for one hour."""
     log_to_file(
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
-        f"| DAYMARKET 이력수집=10:00~17:00/18:00 KST "
-        f"| 방향평가=24시간 (KOR 분석과 병행) "
+        f"| 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) "
+        f"| DAYMARKET 세션 연속 데이터 사용 "
         "| 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
@@ -961,13 +964,14 @@ def usa_market_regime_thread():
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
                     f"🇺🇸 [USA DECISION ENGINE] {status} "
-                    f"| 방향평가=24시간 (KOR 분석과 병행) "
+                    f"| 분석시간=18:00~익일 17:00 KST "
                     f"| 현재={now_kst:%H:%M:%S}"
                 )
                 last_window_active = window_active
             if not window_active:
-                # Reserved for future explicit USA suspension states. USA
-                # analysis currently remains active 24 hours a day.
+                # The fixed daily 17:00~18:00 KST pause is analysis-free.
+                # Keep the DAYMARKET data-only warm-up when KIS still labels
+                # the current session as DAY; do not score or publish here.
                 if get_usa_session(now_kst) == "DAY":
                     warmup_bucket = str(int(now_kst.timestamp() // 300.0))
                     if warmup_bucket != last_daymarket_warmup_bucket:
