@@ -14,7 +14,7 @@ RETIRED_MODULES = (
     "usa_sox_trend_strategy.py",
     "whipsaw_observation.py",
     "snowball_gainz_context.py",
-
+)
 
 RETIRED_SERVER_FUNCTIONS = (
     "_kor_vwap_submit_entry",
