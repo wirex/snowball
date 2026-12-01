@@ -859,6 +859,63 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
     return result
 
 
+def fetch_market_dataframe(ticker, mode="KOR"):
+    """Fetch KOR-only KIS minute bars used by the Decision Engine blue-chip inputs."""
+    market = str(mode or "").upper().strip()
+    if market != "KOR":
+        return pd.DataFrame()
+
+    symbol = str(ticker or "").strip()
+    if not symbol:
+        return pd.DataFrame()
+
+    try:
+        headers = build_headers("FHKST03010230")
+        if not headers:
+            return pd.DataFrame()
+
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        params = {
+            "FID_COND_MRKT_DIV_CODE": "J",
+            "FID_INPUT_ISCD": symbol,
+            "FID_INPUT_DATE_1": now_kst.strftime("%Y%m%d"),
+            "FID_INPUT_HOUR_1": now_kst.strftime("%H%M%S"),
+            "FID_PW_DATA_INCU_YN": "Y",
+            "FID_FAKE_TICK_INCU_YN": "N",
+        }
+        url = (
+            f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/"
+            "inquire-time-dailychartprice"
+        )
+        response = kis_request(
+            "GET", url, headers=headers, params=params, timeout=6
+        ).json()
+        if str(response.get("rt_cd") or "") != "0":
+            raise RuntimeError(
+                f"KIS {symbol} minute query failed: "
+                f"{response.get('msg_cd')} {response.get('msg1')}"
+            )
+
+        rows = response.get("output2") or []
+        frame = pd.DataFrame(rows)
+        if frame.empty:
+            return pd.DataFrame()
+        for column in (
+            "stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr", "cntg_vol"
+        ):
+            if column in frame.columns:
+                frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        return frame.iloc[::-1].reset_index(drop=True)
+    except Exception as exc:
+        log_event_keepalive(
+            f"KOR_DECISION_MINUTE_DATA_{symbol}",
+            f"⚠️ [KOR DECISION ENGINE] {symbol} KIS 완료 분봉 조회 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
+        return pd.DataFrame()
+
+
 def install_market_data_runtime(namespace):
     """Install market-data collectors and shared state into server.py."""
     runtime = namespace.setdefault("MARKET_DATA_RUNTIME", _market_data_runtime_default())
@@ -900,6 +957,7 @@ def install_market_data_runtime(namespace):
         "_market_regime_fetch_kor_bluechips",
         "_market_regime_fetch_kor_us_context",
         "_market_regime_fetch_usa_snapshot",
+        "fetch_market_dataframe",
     )
     return {
         name: bind_server_function(globals()[name], namespace)
