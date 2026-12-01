@@ -536,8 +536,27 @@ def _market_regime_usa_transition_action(held_direction, direction):
     return "HOLD" if held == current else "FLIP"
 
 
+def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
+    """Count one already-deduplicated READY sample toward a USA neutral exit."""
+    if not isinstance(market_state, dict):
+        return False
+    try:
+        required = max(1, int(required_samples))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+    candidate = str(market_state.get("candidate_direction") or "").upper().strip()
+    if candidate == "NEUTRAL":
+        count = int(market_state.get("candidate_count") or 0) + 1
+    else:
+        count = 1
+    count = min(required, count)
+    market_state["candidate_direction"] = "NEUTRAL"
+    market_state["candidate_count"] = count
+    return count >= required
+
+
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply READY/PARTIAL directions; USA NEUTRAL holds and opposite directions flip ETFs."""
+    """Apply directions; USA holdings exit after two distinct consecutive NEUTRAL samples."""
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
@@ -622,8 +641,28 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
         if direction == "NEUTRAL":
-            # Keep the confirmed opposite target pending through a temporary
-            # neutral sample while the broker reports the old position flat.
+            # Preserve the pending reversal through one temporary neutral sample,
+            # but cancel the new-side entry after two distinct neutral samples.
+            neutral_confirmed = _market_regime_usa_neutral_confirmation(
+                market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+            )
+            if neutral_confirmed:
+                market_state["pending_flip_direction"] = ""
+                market_state["pending_flip_reason"] = ""
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
+                log_event_keepalive(
+                    f"MARKET_REGIME_FLIP_CANCEL_NEUTRAL_{mode}",
+                    f"🟡 [{mode}] 뉴트럴 2회 연속 확인 — 반대 ETF 신규 진입 취소, 현금 대기",
+                    interval_sec=60,
+                )
+            else:
+                log_event_keepalive(
+                    f"MARKET_REGIME_FLIP_WAIT_NEUTRAL_{mode}",
+                    f"⏸️ [{mode}] 뉴트럴 1/{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 — "
+                    "반대 ETF 진입은 잠시 대기",
+                    interval_sec=60,
+                )
             _market_regime_state_save()
             return False
         if direction != pending_flip:
@@ -680,9 +719,43 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             transition_action = _market_regime_usa_transition_action(
                 held_direction, direction
             )
-            if transition_action in ("HOLD", "WAIT"):
-                # BULLISH→NEUTRAL and BEARISH→NEUTRAL both keep the current ETF.
-                # Only an opposite READY direction can start a sell/buy reversal.
+            if transition_action == "HOLD":
+                # The held trend has resumed; discard any unfinished neutral count.
+                market_state["candidate_direction"] = ""
+                market_state["candidate_count"] = 0
+                _market_regime_state_save()
+                return False
+
+            if direction == "NEUTRAL":
+                neutral_confirmed = _market_regime_usa_neutral_confirmation(
+                    market_state, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+                )
+                if not neutral_confirmed:
+                    count = int(market_state.get("candidate_count") or 1)
+                    log_event_keepalive(
+                        f"MARKET_REGIME_NEUTRAL_HOLD_{mode}",
+                        f"⏸️ [{mode}] 뉴트럴 {count}/{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 "
+                        f"— 기존 {position.get('ticker') or 'ETF'} 보유 유지",
+                        interval_sec=60,
+                    )
+                    _market_regime_state_save()
+                    return False
+
+                ticker = str(position.get("ticker") or "").upper().strip()
+                log_event_keepalive(
+                    f"MARKET_REGIME_NEUTRAL_EXIT_{mode}",
+                    f"🟡 [{mode}] 뉴트럴 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 연속 확인 "
+                    f"— {ticker or '보유 ETF'} 청산 요청, 현금 대기",
+                    interval_sec=60,
+                )
+                if ticker:
+                    _decision_engine_process_exit(
+                        mode, ticker, "MARKET_REGIME_NEUTRAL_2_SAMPLES", now_kst
+                    )
+                _market_regime_state_save()
+                return False
+
+            if transition_action != "FLIP":
                 market_state["candidate_direction"] = ""
                 market_state["candidate_count"] = 0
                 _market_regime_state_save()
