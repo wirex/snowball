@@ -118,6 +118,8 @@ from usa_market_time import (
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
     usa_auto_trade_blackout_reason,
+    USA_AUTO_TRADE_BLACKOUT_WINDOWS,
+    usa_auto_trade_blackout_window,
 )
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
@@ -1304,6 +1306,171 @@ def notify_market_session_boundaries():
             interval_sec=60,
         )
 
+
+
+def _usa_trade_blackout_window_label(reason, now_kst):
+    """Build a DST-aware timetable label for either a START or END notice."""
+    window = next(
+        (
+            item for item in USA_AUTO_TRADE_BLACKOUT_WINDOWS
+            if str(item.get("name") or "") == str(reason or "")
+        ),
+        None,
+    )
+    if not isinstance(window, dict):
+        return "시간표 정보 없음"
+    start_text = window["start"].strftime("%H:%M")
+    end_text = window["end"].strftime("%H:%M")
+    if str(window.get("timezone") or "") == "KST":
+        return f"KST {start_text}~{end_text}"
+    start_kst = usa_exchange_clock_to_kst(now_kst, window["start"].strftime("%H%M"))
+    end_kst = usa_exchange_clock_to_kst(now_kst, window["end"].strftime("%H%M"))
+    end_day = " 익일" if end_kst.date() != start_kst.date() else ""
+    return (
+        f"NY {start_text}~{end_text} ET "
+        f"/ KST {start_kst:%H:%M}~{end_kst:%H:%M}{end_day}"
+    )
+
+
+def notify_usa_trade_blackout_boundaries():
+    """Notify once when USA order blackout starts/ends, independently to Telegram and Sheet."""
+    try:
+        now_kst = _as_kst_datetime()
+        active_window = usa_auto_trade_blackout_window(now_kst)
+        current_reason = (
+            str(active_window.get("name") or "")
+            if isinstance(active_window, dict) else ""
+        )
+
+        state = LIVE_CONFIG.get("_USA_TRADE_BLACKOUT_NOTICE_STATE")
+        if not isinstance(state, dict):
+            state = {
+                "active_reason": current_reason,
+                "pending": [],
+            }
+            LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+            if current_reason:
+                # A server started during an already-active blackout.
+                start_reason = current_reason
+                state["pending"].append({
+                    "key": f"BOOT:START:{start_reason}:{now_kst:%Y%m%d%H%M}",
+                    "phase": "START",
+                    "reason": start_reason,
+                    "boot": True,
+                    "sent": [],
+                    "attempts": {},
+                })
+        else:
+            previous_reason = str(state.get("active_reason") or "")
+            if previous_reason != current_reason:
+                pending = state.get("pending")
+                if not isinstance(pending, list):
+                    pending = []
+                if previous_reason:
+                    pending.append({
+                        "key": f"END:{previous_reason}:{now_kst:%Y%m%d%H%M}",
+                        "phase": "END",
+                        "reason": previous_reason,
+                        "boot": False,
+                        "sent": [],
+                        "attempts": {},
+                    })
+                if current_reason:
+                    pending.append({
+                        "key": f"START:{current_reason}:{now_kst:%Y%m%d%H%M}",
+                        "phase": "START",
+                        "reason": current_reason,
+                        "boot": False,
+                        "sent": [],
+                        "attempts": {},
+                    })
+                state["active_reason"] = current_reason
+                state["pending"] = pending
+                LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+
+        pending = state.get("pending")
+        if not isinstance(pending, list):
+            pending = []
+        remaining = []
+        for event in pending:
+            if not isinstance(event, dict):
+                continue
+            reason = str(event.get("reason") or "")
+            phase = str(event.get("phase") or "").upper()
+            window_label = _usa_trade_blackout_window_label(reason, now_kst)
+            if phase == "START":
+                headline = "⛔ [USA 매매중단 시작]"
+                boot_text = " (서버 시작 시 중단 상태 감지)" if event.get("boot") else ""
+                message = "\\n".join([
+                    f"{headline}{boot_text} — {reason}",
+                    f"• 중단 시간: {window_label}",
+                    "• 자동·수동·손절·하드스톱·레인지 청산 등 모든 신규 주문 중단",
+                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
+                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                ])
+            elif phase == "END":
+                message = "\\n".join([
+                    f"✅ [USA 매매중단 종료] — {reason}",
+                    f"• 중단 시간: {window_label}",
+                    "• 매매 금지 시간 종료 — 주문은 지원 세션·/auto 및 기존 안전조건 확인 후 가능",
+                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
+                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                ])
+            else:
+                continue
+
+            sent_channels = set(event.get("sent") or [])
+            attempts = event.get("attempts")
+            if not isinstance(attempts, dict):
+                attempts = {}
+            for channel in ("TELEGRAM", "SHEET"):
+                if channel in sent_channels:
+                    continue
+                last_attempt = float(attempts.get(channel, 0.0) or 0.0)
+                if last_attempt > 0 and time.time() - last_attempt < 30.0:
+                    continue
+                attempts[channel] = time.time()
+                try:
+                    if channel == "TELEGRAM":
+                        delivered = bool(send_telegram_message(
+                            message, apply_direction_light=False
+                        ))
+                    else:
+                        delivered = bool(log_to_sheet_col(
+                            COL_SUMM, message, dedup_sec=5
+                        ))
+                except Exception as delivery_error:
+                    delivered = False
+                    log_to_file(
+                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 예외 "
+                        f"| {type(delivery_error).__name__}: {delivery_error}"
+                    )
+                if delivered:
+                    sent_channels.add(channel)
+                    log_to_file(
+                        f"✅ [USA BLACKOUT NOTICE] {phase} {channel} 전송 완료 "
+                        f"| reason={reason}"
+                    )
+                else:
+                    log_event_keepalive(
+                        f"USA_BLACKOUT_NOTICE_RETRY_{phase}_{channel}",
+                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 실패 — 30초 후 재시도",
+                        interval_sec=30,
+                    )
+            event["sent"] = sorted(sent_channels)
+            event["attempts"] = attempts
+            if not {"TELEGRAM", "SHEET"}.issubset(sent_channels):
+                remaining.append(event)
+
+        state["pending"] = remaining
+        LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_TRADE_BLACKOUT_NOTICE_ERROR",
+            f"⚠️ [USA BLACKOUT NOTICE] 시작/종료 감지 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:
@@ -11872,6 +12039,7 @@ if __name__ == "__main__":
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
     notify_market_session_boundaries()
+    notify_usa_trade_blackout_boundaries()
 
     ny_tz = ZoneInfo("America/New_York")
     kr_reset_done_today = False
@@ -11889,6 +12057,7 @@ if __name__ == "__main__":
             # Keep the observer alive so session START/END messages are emitted
             # even when the server has been running across an exchange boundary.
             notify_market_session_boundaries()
+            notify_usa_trade_blackout_boundaries()
 
             if now_kr.day != last_check_day_kr:
                 kr_reset_done_today = False
