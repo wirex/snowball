@@ -230,17 +230,17 @@ def _market_regime_status_message(mode, result, now_kst=None):
         us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
     else:
         names = {
-            "NQ": "나스닥 선물", "SOXX": "SOXX", "VIX": "VIX/VIXY",
-            "OIL": "원유 USO ETF", "TNX": "미국 10년물 TNX/IEF",
+            "QQQ": "나스닥 QQQ ETF", "SOXX": "반도체 SOXX ETF",
+            "VIX": "변동성 VIXY ETF", "OIL": "원유 USO ETF",
+            "IEF": "미국 국채 IEF ETF",
         }
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF"):
             value = _safe_float(factors.get(key), None)
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
             price_suffix = (
-                f" | 실제 ETF 가격 ${price:,.2f}"
-                if key == "SOXX" and price is not None else ""
+                f" | 실제 ETF 가격 ${price:,.2f}" if price is not None else ""
             )
             lines.append(
                 f"  - {names[key]}: {suffix} "
@@ -252,7 +252,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF"):
             value = _safe_float(us_scores.get(key), None)
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
             proxy = str(row.get("proxy_symbol") or row.get("symbol") or "")
@@ -263,7 +263,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     # Show freshness for every factor, including factors that contributed a score.
     if mode == "USA":
         quality_items = []
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF"):
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             age_sec = _safe_float(row.get("age_sec"), None)
@@ -297,7 +297,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     source_rows = us_rows if mode == "KOR" else rows
     if isinstance(source_rows, dict):
         source_items = []
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF"):
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
             source = str(row.get("source") or "").strip()
             symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
@@ -309,7 +309,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     source_errors = details.get("source_errors")
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
-        for key in ("FUTURES_MASTER", "NQ", "SOXX", "VIXY", "IEF", "OIL", "KIS", "KIS_FUTURES"):
+        for key in ("QQQ", "SOXX", "VIXY", "IEF", "USO", "UUP", "KIS"):
             message = str(source_errors.get(key) or "").strip()
             if message:
                 diagnostic_items.append(f"{key}: {message[:180]}")
@@ -895,7 +895,7 @@ def _market_regime_kor_result(now_kst, market):
         snapshot.get("futures"),
         snapshot["stocks"].get("SAMSUNG"),
         snapshot["stocks"].get("SK_HYNIX"),
-        *(snapshot["us_market"].get(key) for key in ("NQ", "SOXX", "VIX", "OIL", "TNX")),
+        *(snapshot["us_market"].get(key) for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF")),
     ):
         stamp = _safe_float((item or {}).get("timestamp"), 0.0)
         key_parts.append(str(int(stamp) // 60) if stamp > 0 else "NA")
@@ -928,7 +928,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
     snapshot["off_session"] = session != "REGULAR"
     latest = []
-    for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+    for key in ("QQQ", "SOXX", "VIX", "OIL", "IEF"):
         item = snapshot.get(key)
         if isinstance(item, dict):
             stamp = _safe_float(item.get("timestamp"), 0.0)
@@ -950,7 +950,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         f"| 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) "
         f"| DAYMARKET 세션 연속 데이터 사용 "
-        "| 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) "
+        "| 입력=QQQ/SOXX/VIXY/USO/IEF ETF "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
