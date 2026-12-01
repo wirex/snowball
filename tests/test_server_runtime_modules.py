@@ -6,6 +6,8 @@ from server_runtime_binding import bind_server_function
 from state_persistence_runtime import install_state_persistence_runtime
 from engine_state_runtime import install_engine_state_runtime
 from market_data_runtime import install_market_data_runtime
+from google_sheets_runtime import install_google_sheets_runtime
+from telegram_delivery_runtime import install_telegram_delivery_runtime
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
 from position_exit_runtime import install_position_exit_runtime
@@ -35,7 +37,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("log_to_sheet_col(", notice)
 
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
-        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        source = (ROOT / "google_sheets_runtime.py").read_text(encoding="utf-8")
         start = source.index("def log_to_sheet_col(")
         end = source.find("\ndef ", start + 1)
         if end < 0:
@@ -177,6 +179,39 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         installed = install_position_exit_runtime({})
         self.assertEqual(set(installed), {"_decision_engine_process_exit"})
 
+    def test_google_sheets_runtime_installs_sheet_helpers(self):
+        namespace = {}
+        installed = install_google_sheets_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {
+                "get_gspread_client",
+                "sheet_get_records",
+                "read_setting_sheet_mapping",
+                "sync_sheet_settings",
+                "_is_trade_signal_sheet_row",
+                "log_to_sheet_col",
+            },
+        )
+        namespace.update(installed)
+        for function in installed.values():
+            self.assertIs(function.__globals__, namespace)
+
+    def test_telegram_delivery_runtime_installs_message_transport(self):
+        namespace = {}
+        installed = install_telegram_delivery_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {
+                "_telegram_post_with_retry",
+                "_filter_inverse_etf_telegram_message",
+                "send_telegram_message",
+                "log_to_all",
+            },
+        )
+        namespace.update(installed)
+        for function in installed.values():
+            self.assertIs(function.__globals__, namespace)
     def test_order_module_installs_broker_execution_functions(self):
         installed = install_order_execution_runtime({})
         self.assertEqual(

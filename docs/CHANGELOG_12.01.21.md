@@ -9,6 +9,9 @@
 - Removed unused AUTO-OFF shadow portfolios and their virtual daily P&L summaries; AUTO-OFF broker-order blocking remains unchanged.
 - Removed the orphaned backtest event writer and legacy runtime modules/tests.
 
+- Extracted Google Sheets settings synchronization and worksheet logging into `google_sheets_runtime.py`.
+- Extracted Telegram transport, filtering, and log fan-out into `telegram_delivery_runtime.py`.
+
 ## Retained
 - Decision Engine KOR/USA completed-source market snapshots and score computation.
 - KOR KIS constituent minute collection, futures/spot flow, and USD/KRW context.
