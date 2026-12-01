@@ -47,7 +47,9 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
-        self.assertIn('"K200F": None', self.market_data)
+        self.assertIn('"futures": None', self.market_data)
+        self.assertIn('"stocks": {"SAMSUNG": None, "SK_HYNIX": None}', self.market_data)
+        self.assertIn('"K200F"', self.market_data)
         self.assertIn('"005930"', self.market_data)
         self.assertIn('"000660"', self.market_data)
         self.assertIn('("SAMSUNG", "005930")', self.market_data)
