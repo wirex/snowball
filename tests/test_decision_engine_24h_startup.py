@@ -13,6 +13,7 @@ DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
@@ -124,6 +125,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("900.0", SCORES)
         self.assertIn("604800.0", SCORES)
         self.assertIn("minute_offsets", SCORES)
+
+    def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
+        self.assertIn("minute_key = now_ny.strftime", REGIME)
+        self.assertIn("평가=KIS 완료 1분봉마다", REGIME)
+        self.assertIn('"NMIN": "1"', MARKET_DATA)
+        self.assertIn('"NMIN": "5"', MARKET_DATA)
+        self.assertIn("current_5m_bucket", MARKET_DATA)
+        self.assertIn('"change_1m_pct": change_1m', SCORES)
+        self.assertIn("_simple_usa_directional_score(", SCORES)
+        self.assertIn("0.70 * trend_score + 0.30 * momentum_score", SCORES)
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)

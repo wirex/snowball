@@ -580,11 +580,14 @@ def build_usa_intraday_snapshot_from_bars(
         if not prior_rows:
             return None
         prior = prior_rows[-1]
-        max_gap = max(interval_seconds * 1.5, 120.0)
+        # Do not label a multi-minute gap as a one-minute return. The
+        # completed source interval defines the maximum acceptable gap.
+        max_gap = interval_seconds * 1.5
         if target - prior["timestamp"] > max_gap:
             return None
         return _pct_change(latest, prior["close"])
 
+    change_1m = _elapsed_change(1)
     change_5m = _elapsed_change(5)
     change_15m = _elapsed_change(15)
     change_60m = _elapsed_change(60)
@@ -619,6 +622,7 @@ def build_usa_intraday_snapshot_from_bars(
         "previous_close": previous_close,
         "previous_close_source": previous_close_source,
         "day_change_pct": day_change,
+        "change_1m_pct": change_1m,
         "change_5m_pct": change_5m,
         "change_15m_pct": change_15m,
         "change_60m_pct": change_60m,
@@ -2817,6 +2821,55 @@ def _simple_directional_score(key, snapshot, *, now_ts, max_age_sec):
     return raw
 
 
+def _usa_minute_momentum_score(key, snapshot, *, now_ts, max_age_sec):
+    """Return a fresh, signed momentum score from completed 1m source candles."""
+    if not isinstance(snapshot, dict):
+        return None
+    if str(snapshot.get("source_frequency") or "").lower() != "1m":
+        return None
+    age = _simple_factor_age_sec(snapshot, now_ts=now_ts)
+    if age is None or age > float(max_age_sec):
+        return None
+
+    # The 5m/15m returns smooth isolated prints; the completed 1m return
+    # allows each new minute to influence the decision before the next 5m bar.
+    components = (
+        ("change_1m_pct", 0.20, 0.12),
+        ("change_5m_pct", 0.50, 0.35),
+        ("change_15m_pct", 0.30, 0.75),
+    )
+    weighted = 0.0
+    total_weight = 0.0
+    for field, weight, scale_pct in components:
+        change = _number(snapshot.get(field), None)
+        if change is None:
+            continue
+        weighted += weight * math.tanh(float(change) / scale_pct)
+        total_weight += weight
+    if total_weight <= 0.0:
+        return None
+
+    score = weighted / total_weight
+    if key in {"VIXY", "USO", "UUP"}:
+        score = -score
+    return _clamp(score)
+
+
+def _simple_usa_directional_score(key, snapshot, *, now_ts, max_age_sec):
+    """Blend 70% native 5m structure with 30% fresh minute momentum."""
+    trend_score = _simple_directional_score(
+        key, snapshot, now_ts=now_ts, max_age_sec=max_age_sec
+    )
+    if trend_score is None:
+        return None
+    momentum_score = _usa_minute_momentum_score(
+        key, snapshot, now_ts=now_ts, max_age_sec=max_age_sec
+    )
+    if momentum_score is None:
+        return trend_score
+    return _clamp(0.70 * trend_score + 0.30 * momentum_score)
+
+
 def _simple_factor_row(snapshot, score, *, now_ts=None, max_age_sec=None):
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
@@ -2993,7 +3046,7 @@ def score_usa_decision(snapshot, now_ts=None):
         "UUP": 86400.0 if off_session else 180.0,
     }
     values = {
-        key: _simple_directional_score(
+        key: _simple_usa_directional_score(
             key, snapshot.get(key), now_ts=now_value,
             max_age_sec=limits[key],
         )
@@ -3032,7 +3085,7 @@ def score_usa_decision(snapshot, now_ts=None):
         "status": "READY" if not missing else "PARTIAL",
         "score": score,
         "reason": (
-            "QQQ·SOXX·VIXY·USO·IEF·UUP ETF 추세 종합"
+            "QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합"
             + ("" if not missing else " | 미수신: " + ", ".join(labels[key] for key in missing))
         ),
         "component_scores": {
