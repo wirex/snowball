@@ -399,3 +399,13 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - SOX/SOXX/US10Y/VIX use a five-day one-minute window so the last completed US cash session remains available during Korean daytime. Their snapshots may be up to 72 hours old (covering ordinary weekends and US-market holidays). NQ futures use a one-day one-minute window and a 180-second freshness limit.
 - KOR requires at least one valid US semiconductor source (SOX or SOXX) and at least 6 points of US-context coverage. If neither sector source is available or fresh, the result is DATA_WAIT rather than a domestic-only directional decision.
 - Every new US-context source timestamp is included in the completed-bar key so a changed US input can trigger one new evaluation without rescoring a duplicate source sample.
+
+
+## 12.01.21 — Decision Engine simplification
+
+- Retired the unused local GainzAlgo signal calculator and its 5-minute context module.
+- Removed the unused multi-strategy `execute_decision()` order path and AFTER-to-DAY backtest command.
+- KOR now runs the shared Decision Engine directly; the old KOR VWAP JSON file is read only for one-time open-position/pending-order migration.
+- Retained the KOR KIS minute adapter for Samsung Electronics and SK hynix inputs, plus KIS account, position recovery, order, stop-loss, and end-of-day liquidation protections.
+- TRADING column F now records `USA` or `KOR` for new rows; existing historical rows are not rewritten.
+- Source version: `VERSION = "12.01.21"` in `server.py` and `decision_engine.py`.
