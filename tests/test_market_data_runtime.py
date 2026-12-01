@@ -4,6 +4,8 @@ import json
 import re
 import time
 import unittest
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from market_data_runtime import install_market_data_runtime
 
@@ -114,6 +116,35 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(pick({"SYMB": "SOXX"}, ["symb"]), "SOXX")
         self.assertEqual(to_float({"close": "1,234.50"}, ["close"]), 1234.5)
         self.assertIsNone(to_float({"close": "N/A"}, ["close"]))
+
+    def test_usa_simple_snapshot_skips_kis_cme_and_leaves_nq_for_yahoo(self):
+        calls = []
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "usa_session_from_kst": lambda _value: "DAY",
+            "_fetch_kis_usa_instrument_snapshot": (
+                lambda ticker, exchanges, now_ts, path: (
+                    calls.append(("stock", ticker, tuple(exchanges), path)) or (None, [])
+                )
+            ),
+            "_fetch_kis_usa_macro_etf_snapshots": (
+                lambda now_ts: {"macro": {}, "errors": {}}
+            ),
+        })
+
+        result = self.installed["_fetch_kis_usa_simple_snapshot"](
+            now_ts=1_800_000_000.0
+        )
+
+        self.assertIsNone(result["NQ"])
+        self.assertNotIn("NQ", result["errors"])
+        self.assertFalse(any(call[0] == "futures" for call in calls))
+        self.assertEqual(
+            [call[1] for call in calls if call[0] == "stock"],
+            ["SOXX"],
+        )
 
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
         class FakeResponse:
