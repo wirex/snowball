@@ -25,7 +25,7 @@ def _market_regime_engine_window_wait_result(mode, now_kst=None):
     """Return a non-evaluated WAIT result without changing any engine state."""
     mode = str(mode or "").upper().strip()
     now_kst = _as_kst_datetime(now_kst)
-    window = "08:00~16:00 KST" if mode == "KOR" else "16:00~익일 08:00 KST"
+    window = "08:00~16:00 KST" if mode == "KOR" else "24시간 분석 (미국 정규장만 주문 가능)"
     return {
         "market": mode,
         "direction": "WAIT",
