@@ -250,6 +250,29 @@ def _market_regime_status_message(mode, result, now_kst=None):
             score_label = f"{value:+.1f}" if value is not None else "N/A"
             lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
 
+    # Show actual feed provenance so KIS data and external fallbacks are visible.
+    source_rows = us_rows if mode == "KOR" else rows
+    if isinstance(source_rows, dict):
+        source_items = []
+        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+            row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
+            source = str(row.get("source") or "").strip()
+            symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
+            if source:
+                source_items.append(f"{key}={symbol or key}({source})")
+        if source_items:
+            lines.append("• 데이터 출처: " + " | ".join(source_items))
+
+    source_errors = details.get("source_errors")
+    if isinstance(source_errors, dict) and source_errors:
+        diagnostic_items = []
+        for key in ("FUTURES_MASTER", "NQ", "SOXX", "VIXY", "IEF", "OIL", "KIS", "KIS_FUTURES"):
+            message = str(source_errors.get(key) or "").strip()
+            if message:
+                diagnostic_items.append(f"{key}: {message[:180]}")
+        if diagnostic_items:
+            lines.append("• 수집 진단: " + " | ".join(diagnostic_items)[:700])
+
     missing = details.get("missing")
     if isinstance(missing, list) and missing:
         lines.append("• 미수신 입력: " + ", ".join(str(item) for item in missing))

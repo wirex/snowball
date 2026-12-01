@@ -1235,15 +1235,6 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
-    # An already-cached third-party value must not bypass the KIS-only rule
-    # for the two critical ETF macro proxies.
-    if (
-        str(key).upper() in {"US10Y", "VIX"}
-        and isinstance(prior_snapshot, dict)
-        and not str(prior_snapshot.get("source") or "").upper().startswith("KIS")
-    ):
-        errors.append("외부 캐시 무시: IEF/VIXY는 KIS ETF 데이터만 허용")
-        prior_snapshot = None
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
@@ -1258,19 +1249,8 @@ def _fetch_intraday_snapshot_with_fallbacks(
             prior["source"] = "KIS OpenAPI (partial)"
         candidates.append(prior)
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
-    # IEF (US10Y proxy) and VIXY (VIX proxy) are fetched only by the KIS
-    # overseas-stock ETF collector. Never silently substitute another vendor.
-    if str(key).upper() in {"US10Y", "VIX"}:
-        if candidates:
-            best = max(candidates, key=_intraday_snapshot_progress)
-            best["fallback_reason"] = (
-                "KIS ETF 직접조회 전용(US10Y=IEF, VIX=VIXY); 외부 공급자 대체 비활성화"
-                + (" | " + " | ".join(errors)[:900] if errors else "")
-            )
-            return best
-        raise RuntimeError(
-            f"{key}: KIS ETF 직접조회 전용(US10Y=IEF, VIX=VIXY); 외부 공급자 대체 비활성화"
-        )
+    # KIS is preferred via prior_snapshot; when it is absent or stale,
+    # continue through the configured external providers as explicit fallbacks.
 
     attempts = []
     # Alpaca and Twelve Data stock endpoints must not be called for index,
@@ -3375,6 +3355,7 @@ def score_usa_decision(snapshot, now_ts=None):
                 for key in SIMPLE_US_WEIGHTS
             },
             "missing": missing,
+            "source_errors": dict(snapshot.get("errors") or {}),
         }
     score = round(_simple_weighted_score(values, SIMPLE_US_WEIGHTS) * 100.0, 2)
     missing = [key for key, value in values.items() if value is None]
@@ -3399,6 +3380,7 @@ def score_usa_decision(snapshot, now_ts=None):
             for key in SIMPLE_US_WEIGHTS
         },
         "missing": missing,
+        "source_errors": dict(snapshot.get("errors") or {}),
         "data_key": _simple_data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS)),
     }
 
@@ -3406,20 +3388,48 @@ def score_usa_decision(snapshot, now_ts=None):
 def fetch_simple_us_market_snapshot(
     now_ts=None, max_workers=6, provider_keys=None, kis_snapshot_fetcher=None
 ):
-    """Fetch only NQ, SOXX, VIX, CL=F and TNX; KIS ETF fallbacks are VIXY/IEF."""
+    """KIS-first: use KIS NQ/CL/SOXX/VIXY/IEF; fall back only on missing/stale inputs."""
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     result = {
         "NQ": None, "SOXX": None, "VIX": None, "OIL": None, "TNX": None,
         "errors": {}, "fetched_at": now_value,
     }
+
+    def _proxy_snapshot(snapshot, symbol, proxy_for):
+        if not isinstance(snapshot, dict):
+            return None
+        proxy = dict(snapshot)
+        proxy.update({
+            "symbol": symbol,
+            "source_symbol": symbol,
+            "proxy_symbol": symbol,
+            "proxy_for": proxy_for,
+        })
+        return proxy
+
+    # KIS is always queried first. A healthy KIS candle is returned directly by
+    # _fetch_intraday_snapshot_with_fallbacks without contacting external vendors.
     if callable(kis_snapshot_fetcher):
         try:
             kis_data = kis_snapshot_fetcher(now_ts=now_value)
             if isinstance(kis_data, dict):
-                result["SOXX"] = kis_data.get("SOXX")
-                result["_VIXY"] = kis_data.get("VIXY")
-                result["_IEF"] = kis_data.get("IEF")
+                for key in ("NQ", "SOXX", "OIL"):
+                    if isinstance(kis_data.get(key), dict):
+                        result[key] = dict(kis_data[key])
+                # KIS provides ETF proxies for VIX and the 10-year yield.
+                result["_VIXY"] = _proxy_snapshot(kis_data.get("VIXY"), "VIXY", "VIX")
+                result["_IEF"] = _proxy_snapshot(kis_data.get("IEF"), "IEF", "TNX")
+                direct_vix = kis_data.get("VIX")
+                direct_tnx = kis_data.get("TNX")
+                result["VIX"] = (
+                    dict(direct_vix) if isinstance(direct_vix, dict)
+                    else result["_VIXY"]
+                )
+                result["TNX"] = (
+                    dict(direct_tnx) if isinstance(direct_tnx, dict)
+                    else result["_IEF"]
+                )
                 if isinstance(kis_data.get("errors"), dict):
                     result["errors"].update(kis_data["errors"])
         except Exception as exc:
@@ -3432,12 +3442,9 @@ def fetch_simple_us_market_snapshot(
         "TNX": ("^TNX", "5d"),
         "SOXX": ("SOXX", "5d"),
     }
-    if _intraday_snapshot_quality_issue(
-        result.get("SOXX"), now_ts=now_value, max_age_sec=180.0, key="SOXX"
-    ):
-        fetch_keys = tuple(specs.keys())
-    else:
-        fetch_keys = ("NQ", "VIX", "OIL", "TNX")
+    # Run freshness checks for every factor. Valid KIS snapshots short-circuit
+    # immediately; only missing/stale KIS values reach Alpaca/TwelveData/Yahoo.
+    fetch_keys = tuple(specs.keys())
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
             pool.submit(
@@ -3457,9 +3464,9 @@ def fetch_simple_us_market_snapshot(
             try:
                 result[key] = future.result()
             except Exception as exc:
-                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:180]}"
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:240]}"
 
-    # Explicit proxy fallback rules. Keep source identity visible in status output.
+    # Keep the proxy fallback explicit in the published symbol/source fields.
     vix_score_ready = _simple_factor_score(
         result.get("VIX"), now_ts=now_value, max_age_sec=86400.0
     ) is not None
@@ -3469,10 +3476,6 @@ def fetch_simple_us_market_snapshot(
             vixy, now_ts=now_value, max_age_sec=86400.0
         ) is not None:
             result["VIX"] = dict(vixy)
-            result["VIX"].update({
-                "symbol": "VIXY", "source_symbol": "VIXY",
-                "proxy_symbol": "VIXY", "proxy_for": "VIX",
-            })
     tnx_score_ready = _simple_factor_score(
         result.get("TNX"), now_ts=now_value, max_age_sec=86400.0
     ) is not None
@@ -3482,10 +3485,7 @@ def fetch_simple_us_market_snapshot(
             ief, now_ts=now_value, max_age_sec=86400.0
         ) is not None:
             result["TNX"] = dict(ief)
-            result["TNX"].update({
-                "symbol": "IEF", "source_symbol": "IEF",
-                "proxy_symbol": "IEF", "proxy_for": "TNX",
-            })
+
     for key, label in (
         ("NQ", "나스닥 선물 NQ=F"), ("SOXX", "SOXX"),
         ("VIX", "VIX/VIXY"), ("OIL", "원유 CL=F"),
