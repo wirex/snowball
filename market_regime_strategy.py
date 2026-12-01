@@ -3245,8 +3245,10 @@ def score_kor_decision(snapshot, now_ts=None):
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
     domestic_age = 86400.0 if off_session else 180.0
-    us_intraday_age = 21600.0 if off_session else 900.0
-    us_cash_age = 604800.0 if off_session else 900.0
+    # During KOR cash hours the latest US cash-market close is a valid context;
+    # Nasdaq futures remain the fresher continuously-traded input.
+    us_intraday_age = 86400.0
+    us_cash_age = 604800.0
 
     futures = snapshot.get("futures")
     stocks = snapshot.get("stocks") if isinstance(snapshot.get("stocks"), dict) else {}
@@ -3344,8 +3346,8 @@ def score_usa_decision(snapshot, now_ts=None):
     limits = {
         "NQ": 900.0 if off_session else 180.0,
         "SOXX": 86400.0 if off_session else 180.0,
-        "VIX": 900.0 if off_session else 180.0,
-        "OIL": 900.0 if off_session else 180.0,
+        "VIX": 86400.0 if off_session else 180.0,
+        "OIL": 21600.0 if off_session else 180.0,
         "TNX": 86400.0 if off_session else 180.0,
     }
     values = {
@@ -3458,7 +3460,9 @@ def fetch_simple_us_market_snapshot(
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:180]}"
 
     # Explicit proxy fallback rules. Keep source identity visible in status output.
-    if not isinstance(result.get("VIX"), dict):
+    if _intraday_snapshot_quality_issue(
+        result.get("VIX"), now_ts=now_value, max_age_sec=86400.0, key="VIX"
+    ):
         vixy = result.get("_VIXY")
         if isinstance(vixy, dict):
             result["VIX"] = dict(vixy)
@@ -3466,7 +3470,9 @@ def fetch_simple_us_market_snapshot(
                 "symbol": "VIXY", "source_symbol": "VIXY",
                 "proxy_symbol": "VIXY", "proxy_for": "VIX",
             })
-    if not isinstance(result.get("TNX"), dict):
+    if _intraday_snapshot_quality_issue(
+        result.get("TNX"), now_ts=now_value, max_age_sec=86400.0, key="TNX"
+    ):
         ief = result.get("_IEF")
         if isinstance(ief, dict):
             result["TNX"] = dict(ief)
