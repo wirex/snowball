@@ -97,7 +97,8 @@ class KISUSAFuturesTests(unittest.TestCase):
 
         def parse_bars(_payload, **kwargs):
             self.assertEqual(kwargs["is_index"], False)
-            self.assertEqual(kwargs["source_timezone"], "America/Chicago")
+            self.assertEqual(kwargs["source_timezone"], "AUTO")
+            self.assertGreater(kwargs["now_ts"], 0)
             return bars
 
         def history_merge(symbol, incoming, now_ts):
