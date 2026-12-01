@@ -91,6 +91,36 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertGreater(result["component_scores"]["IEF"], 0.0)
         self.assertGreater(result["component_scores"]["UUP"], 0.0)
 
+    def test_usa_minute_momentum_updates_score_without_changing_5m_trend(self):
+        stable = {
+            key: snap(30.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        baseline = score_usa_decision(stable, now_ts=NOW)
+
+        accelerating_down = {
+            key: dict(value) for key, value in stable.items()
+        }
+        for key in ("QQQ", "SOXX"):
+            accelerating_down[key].update({
+                "change_1m_pct": -0.60,
+                "change_5m_pct": -1.40,
+                "change_15m_pct": -2.00,
+            })
+
+        updated = score_usa_decision(accelerating_down, now_ts=NOW)
+        self.assertEqual(baseline["status"], "READY")
+        self.assertEqual(updated["status"], "READY")
+        self.assertEqual(
+            accelerating_down["QQQ"]["trend_score"],
+            stable["QQQ"]["trend_score"],
+        )
+        self.assertLess(
+            updated["component_scores"]["QQQ"],
+            baseline["component_scores"]["QQQ"],
+        )
+        self.assertLess(updated["score"], baseline["score"])
+
     def test_usa_off_session_accepts_previous_session_uso_within_24_hours(self):
         result = score_usa_decision({
             "off_session": True,
