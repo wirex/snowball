@@ -5,10 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.20
-# 12.01.20: Extract versioned engine-state persistence and recovery runtime.
+# Version: 12.01.21
+# 12.01.21: Retire unused strategy paths; label TRADING rows with market.
 
-VERSION = "12.01.20"
+VERSION = "12.01.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4676,6 +4676,22 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                             "⚠️ [TRADING_SHEET] C열 제목 변경 실패: "
                             f"{header_rename_error}"
                         )
+                # F열은 더 이상 손절률이 아니라 이 이벤트가 속한 시장을 표시한다.
+                if len(header_values) >= 6:
+                    _f_header = str(header_values[5] or "").strip().upper()
+                else:
+                    _f_header = ""
+                if _f_header in ("", "HARD_STOP_PERCENT", "STOP_LOSS_PERCENT", "HARD STOP PERCENT"):
+                    try:
+                        sheet.update_cell(1, 6, "MARKET")
+                        while len(header_values) < 6:
+                            header_values.append("")
+                        header_values[5] = "MARKET"
+                        log_to_file("✅ [TRADING_SHEET] F열 제목을 MARKET으로 설정")
+                    except Exception as market_header_error:
+                        log_to_file(
+                            f"⚠️ [TRADING_SHEET] F열 MARKET 제목 설정 실패: {market_header_error}"
+                        )
                 max_len = max(target_col_idx, len(header_values), 14)
                 new_row_data = [""] * max_len
 
@@ -4689,18 +4705,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 new_row_data[4] = event_price if event_price > 0 else ""
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
-                # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
-                # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
-                actual_market_mode = str(
-                    CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "NONE"
-                ).upper().strip()
-                if actual_market_mode == "USA":
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 3.00)
-                else:
-                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.50)
+                # F열은 워커 실행 시점의 전역 모드가 아니라 이벤트에서 추론한 시장을 기록한다.
+                # 손절 설정값(HARD_STOP_PERCENT)은 SETTING 및 리스크 엔진에서만 사용한다.
+                new_row_data[5] = (
+                    event_market_mode if event_market_mode in ("KOR", "USA") else ""
+                )
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
-                new_row_data[5] = actual_hard_stop
                 new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 6)
                 new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
