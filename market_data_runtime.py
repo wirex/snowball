@@ -230,12 +230,12 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
     # endpoints as VTS-supported. Fail clearly instead of parsing the VTS error page.
     if is_mock and path_text.endswith("/inquire-time-futurechartprice"):
         raise RuntimeError(
-            "KIS VTS는 해외선물 분봉조회 미지원으로 확인되어 NQ/CL 5분봉을 받을 수 없습니다. "
+            "KIS VTS는 해외선물 분봉조회 미지원으로 확인되어 해외선물 5분봉을 받을 수 없습니다. "
             "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
         )
     if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
         raise RuntimeError(
-            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY/USO 5분봉을 받을 수 없습니다. "
+            "KIS VTS는 해외주식 ETF 분봉조회 미지원으로 확인되어 QQQ/SOXX/VIXY/USO/IEF 5분봉을 받을 수 없습니다. "
             "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
         )
 
@@ -836,7 +836,7 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
             )
 
     # SOXX is the 50% direct ETF trend anchor.
-    soxx_exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
+    soxx_exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
     soxx_snapshot, soxx_errors = _fetch_kis_usa_instrument_snapshot(
         "SOXX", soxx_exchanges, now_ts, stock_path
     )
