@@ -24,7 +24,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.06"
+VERSION = "12.02.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -295,8 +295,8 @@ BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
 OBSERVATION_MODE = True
-# USA: /auto on이면 Decision Engine 23시간 창에서 DAY/PREMARKET/REGULAR/AFTER 주문 허용.
-# KIS GAP(07:00~10:00 KST), 엔진 일시중지(17:00~18:00 KST), 휴장일은 주문 불가.
+# USA: /auto on이면 Decision Engine 23시간 분석 창에서 DAY/PREMARKET/REGULAR/AFTER 시장을 계속 감시한다.
+# 주문은 KIS GAP(07:00~10:00 KST), 추가 변동성 제한 시간, 엔진 일시중지(17:00~18:00 KST), 휴장일에 차단한다.
 # KOR 자동 주문은 기존 정규장 시간으로 제한한다.
 # 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
 # /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
@@ -1020,7 +1020,7 @@ def _usa_session_time_range_label(session) -> str:
     session = str(session or "").upper().strip()
     labels = {
         "DAY": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
-        "GAP": "KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)",
+        "GAP": "KST 07:00~10:00 (시장 모니터링 유지 / 신규 주문 중단)",
         "PREMARKET": (
             "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
             "18:00~23:30 (표준시)"
@@ -2258,9 +2258,23 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
     if market == "USA":
         try:
             # The Decision Engine's 23-hour KST operating window is authoritative.
-            # Its one-hour pause is 17:00~18:00 KST.
+            # Its existing one-hour analysis pause remains 17:00~18:00 KST.
             kst_clock = current_kst.time().replace(tzinfo=None)
             if not (kst_clock >= dtime(18, 0) or kst_clock < dtime(17, 0)):
+                return False
+
+            # Explicit USA no-order windows (all times are local KST unless stated).
+            # KIS AFTER -> DAY handoff: monitoring continues, but no order is allowed.
+            if dtime(7, 0) <= kst_clock < dtime(10, 0):
+                return False
+            # Additional low-liquidity / unstable daytime interval requested by the user.
+            if dtime(11, 20) <= kst_clock < dtime(12, 20):
+                return False
+            # Avoid the first and last hour around NY regular-session open (09:30 ET).
+            # DST conversion is automatic: KST 21:30~23:30 (DST), 22:30~00:30 (standard).
+            current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
+            ny_clock = current_ny.time().replace(tzinfo=None)
+            if dtime(8, 30) <= ny_clock < dtime(10, 30):
                 return False
 
             session = str(get_usa_session(current_kst) or "").upper().strip()
@@ -9108,14 +9122,16 @@ def check_market_time():
             return True
 
         if usa_session == "GAP":
-            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00: 방향/상태는 유지하되 주문은 중단.
+            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00:
+            # 분석 루프는 유지하고 마지막 정상 완료봉으로 시장 상태만 감시한다.
+            # 이 구간의 신규 매수/매도는 is_regular_auto_trade_session()에서 차단한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | "
+                "👀 [USA SESSION GAP MONITOR] KST 07:00~10:00 | 시장 감시 유지 / 신규 주문 중단 | "
                 + _format_usa_gap_data_context()
             )
-            return False
+            return True
 
         # CLOSED는 분석/자동주문 모두 중지한다.
         LIVE_CONFIG["USA_SESSION"] = usa_session
