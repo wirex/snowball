@@ -1008,10 +1008,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_apply_direction",
-         
         "_market_regime_kor_result",
-        "_market_regime_kor_tick", 
-        
+        "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
