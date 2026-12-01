@@ -1,4 +1,4 @@
-"""Pure routing helpers for SnowBall's independent KOR/USA AUTO workers."""
+"""Routing helpers for SnowBall automatic market selection and worksheet mode normalization."""
 
 USA_ACTIVE_SESSIONS = frozenset({"DAY", "PREMARKET", "REGULAR", "AFTER"})
 
