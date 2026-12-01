@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.06
+# Version: 12.02.07
+# 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
+
 # 12.02.06: Unify KOR/USA forecast scoring; strict complete inputs and 60% directional consensus.
 # 12.02.05: Restore timezone in shared server namespace for KIS USA ETF snapshot collection.
 # 12.02.04: Update startup regression tests to match the KIS-only market-data runtime.
@@ -115,6 +117,7 @@ from usa_market_time import (
     usa_exchange_clock_to_kst,
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
+    usa_auto_trade_blackout_reason,
 )
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
@@ -295,8 +298,8 @@ BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
 OBSERVATION_MODE = True
-# USA: /auto on이면 Decision Engine 23시간 분석 창에서 DAY/PREMARKET/REGULAR/AFTER 시장을 계속 감시한다.
-# 주문은 KIS GAP(07:00~10:00 KST), 추가 변동성 제한 시간, 엔진 일시중지(17:00~18:00 KST), 휴장일에 차단한다.
+# USA: Decision Engine은 24시간 분석·시장 상태 감시를 계속한다.
+# 주문만 usa_market_time.py의 중앙 매매 금지 시간표와 거래 가능 세션/휴장일 규칙으로 제한한다.
 # KOR 자동 주문은 기존 정규장 시간으로 제한한다.
 # 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
 # /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
@@ -2257,24 +2260,15 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
 
     if market == "USA":
         try:
-            # The Decision Engine's 23-hour KST operating window is authoritative.
-            # Its existing one-hour analysis pause remains 17:00~18:00 KST.
-            kst_clock = current_kst.time().replace(tzinfo=None)
-            if not (kst_clock >= dtime(18, 0) or kst_clock < dtime(17, 0)):
-                return False
-
-            # Explicit USA no-order windows (all times are local KST unless stated).
-            # KIS AFTER -> DAY handoff: monitoring continues, but no order is allowed.
-            if dtime(7, 0) <= kst_clock < dtime(10, 0):
-                return False
-            # Additional low-liquidity / unstable daytime interval requested by the user.
-            if dtime(11, 20) <= kst_clock < dtime(12, 20):
-                return False
-            # Avoid the first and last hour around NY regular-session open (09:30 ET).
-            # DST conversion is automatic: KST 21:30~23:30 (DST), 22:30~00:30 (standard).
-            current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-            ny_clock = current_ny.time().replace(tzinfo=None)
-            if dtime(8, 30) <= ny_clock < dtime(10, 30):
+            # Analysis stays active 24 hours. Only this centralized timetable blocks AUTO orders.
+            blackout_reason = usa_auto_trade_blackout_reason(current_kst)
+            if blackout_reason:
+                log_event_keepalive(
+                    f"USA_AUTO_TRADE_BLACKOUT_{blackout_reason}",
+                    f"⛔ [USA AUTO TRADE BLACKOUT] 신규/일반 자동주문 차단 "
+                    f"| KST={current_kst:%H:%M} | 사유={blackout_reason}",
+                    interval_sec=60,
+                )
                 return False
 
             session = str(get_usa_session(current_kst) or "").upper().strip()
@@ -11855,8 +11849,8 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST "
-        "| /auto on: USA DAY/PREMARKET/REGULAR/AFTER 주문 허용, GAP/엔진 pause 제외"
+        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 "
+        "| /auto on: USA 지원 세션 중 매매 금지 시간표 외 주문 허용 (시장 분석은 24시간 유지)"
     )
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
