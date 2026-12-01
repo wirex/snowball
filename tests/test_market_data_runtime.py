@@ -4,10 +4,14 @@ import json
 import re
 import time
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from market_data_runtime import install_market_data_runtime
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 EXPECTED = {
