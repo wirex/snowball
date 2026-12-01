@@ -4709,9 +4709,20 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
                 # F열은 전역 손절률 설정이 아니라 이벤트 발생 시장만 기록한다.
-                event_market_code = str(event_market_mode or "").upper().strip()
+                _event_market_match = re.search(
+                    r"\[\s*(KOR|USA)\b[^\]]*\]",
+                    str(log_msg or ""),
+                    flags=re.IGNORECASE,
+                )
+                event_market_code = (
+                    _event_market_match.group(1).upper()
+                    if _event_market_match
+                    else str(event_market_mode or "").upper().strip()
+                )
                 if event_market_code not in ("USA", "KOR"):
-                    event_market_code = str(CURRENT_MODE or "").upper().strip()
+                    event_market_code = str(
+                        CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or ""
+                    ).upper().strip()
                 if event_market_code not in ("USA", "KOR"):
                     event_market_code = ""
                 new_row_data[5] = event_market_code
