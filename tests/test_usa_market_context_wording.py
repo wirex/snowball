@@ -21,6 +21,28 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
         self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
 
+    def test_kor_and_usa_share_one_strict_forecast_engine(self):
+        forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        self.assertIn("def score_market_forecast(", forecast)
+        self.assertIn("score_market_forecast(\"KOR\", snapshot)", decision)
+        self.assertIn("score_market_forecast(\"USA\", snapshot)", decision)
+        self.assertIn("TREND_WEIGHT = 0.70", forecast)
+        self.assertIn("MOMENTUM_WEIGHT = 0.30", forecast)
+        self.assertIn("MIN_DIRECTION_CONFIDENCE = 60.0", forecast)
+        self.assertIn("Every configured input", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertNotIn('"READY", "PARTIAL"', self.runtime)
+        self.assertIn('if status not in {"READY"}:', self.runtime)
+        self.assertIn('if "PARTIAL" == status:', decision)
+
+    def test_both_market_profiles_wait_instead_of_rescaling_missing_factors(self):
+        forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        self.assertIn("if missing or len(top_values) != len(SIMPLE_KOR_WEIGHTS):", forecast)
+        self.assertIn("if missing or len(values) != len(SIMPLE_US_WEIGHTS):", forecast)
+        self.assertIn('"status": "DATA_WAIT"', forecast)
+        self.assertIn('"score": None', forecast)
+        self.assertIn('if momentum is None:', forecast)
+
     def test_usa_macro_uses_etf_tickers_and_never_substitutes_raw_indices(self):
         for marker in ('"QQQ"', '"SOXX"', '"VIXY"', '"USO"', '"IEF"', '"UUP"'):
             with self.subTest(marker=marker):
