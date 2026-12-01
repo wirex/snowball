@@ -316,7 +316,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertEqual(result["five_minute_bars"], 60)
         self.assertEqual(result["required_bars"], 10)
         self.assertEqual(result["trend_direction"], "BULLISH")
-        self.assertEqual(result["basis"], "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE")
+        self.assertEqual(result["basis"], "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
 
     def test_kis_snapshot_uses_black_friday_early_close_not_after_hours_bar(self):
