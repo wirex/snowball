@@ -116,9 +116,6 @@ from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
 )
-from market_regime_strategy import (
-    SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
-)
 from market_regime_strategy import analyze_trend as analyze_market_trend
 
 
