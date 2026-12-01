@@ -235,7 +235,7 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
         )
     if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
         raise RuntimeError(
-            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY 5분봉을 받을 수 없습니다. "
+            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY/USO 5분봉을 받을 수 없습니다. "
             "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
         )
 
@@ -431,7 +431,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
 
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
-    """Fetch IEF and VIXY directly from KIS, joining same-cycle session history."""
+    """Fetch IEF, VIXY and USO ETF proxies directly from KIS."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -443,8 +443,9 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     etf_proxy_specs = (
         # IEF is NASDAQ-listed: use BAQ for the US daytime session.
         ("US10Y", "IEF", "BAQ", ("NAS",)),
-        # VIXY is routed through the AMEX/AMS family: use BAA for daytime.
+        # VIXY and USO use the AMEX/NYSE-Arca route: BAA for DAY, AMS otherwise.
         ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
+        ("WTI", "USO", "BAA", ("AMS",)),
     )
     for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
         exchanges = (
@@ -464,7 +465,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
             if not bool(trend.get("ready")):
                 result["errors"][f"ETF:{symbol}"] = (
                     f"KIS {symbol} 5분 추세봉 부족"
-                    f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 49)})"
+                    f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 10)})"
                     + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
                 )
         else:
@@ -492,7 +493,7 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         "errors": {}, "source": "KIS OpenAPI",
     }
 
-    # KIS overseas-futures API: NQ and WTI (CL), using the current active
+    # KIS overseas-futures API: NQ only. Crude oil is collected as the USO ETF.
     # contract from ffcode.mst rather than a hard-coded expiry month.
     try:
         from kis_usa_futures import fetch_kis_usa_futures_snapshots
@@ -502,10 +503,10 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
             parse_bars=_kis_market_regime_parse_bars,
             history_merge=_usa_market_regime_history_merge,
             snapshot_builder=build_usa_intraday_snapshot_from_bars,
+            products=("NQ",),
         )
-        for key in ("NQ", "OIL"):
-            if isinstance(futures.get(key), dict):
-                result[key] = futures[key]
+        if isinstance(futures.get("NQ"), dict):
+            result["NQ"] = futures["NQ"]
         if isinstance(futures.get("errors"), dict):
             result["errors"].update(futures["errors"])
     except Exception as exc:
@@ -513,7 +514,7 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
             f"{type(exc).__name__}: {str(exc)[:180]}"
         )
 
-    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY ETF proxies.
+    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY/USO ETF inputs.
     try:
         snapshot, errors = _fetch_kis_usa_instrument_snapshot(
             "SOXX", exchanges, now_ts, stock_path
@@ -530,12 +531,21 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
         rows = macro.get("macro") if isinstance(macro, dict) else {}
         errors = macro.get("errors") if isinstance(macro, dict) else {}
-        for key, target in (("US10Y", "IEF"), ("VIX", "VIXY")):
+        for key, target in (
+            ("US10Y", "IEF"), ("VIX", "VIXY"), ("WTI", "OIL"),
+        ):
             item = rows.get(key) if isinstance(rows, dict) else None
+            error_symbol = "USO" if target == "OIL" else target
             if isinstance(item, dict):
+                if target == "OIL":
+                    item = dict(item)
+                    item.update({
+                        "symbol": "USO", "source_symbol": "USO",
+                        "proxy_symbol": "USO", "proxy_for": "OIL",
+                    })
                 result[target] = item
-            elif isinstance(errors, dict) and errors.get(f"ETF:{target}"):
-                result["errors"][target] = errors[f"ETF:{target}"]
+            elif isinstance(errors, dict) and errors.get(f"ETF:{error_symbol}"):
+                result["errors"][target] = errors[f"ETF:{error_symbol}"]
     except Exception as exc:
         result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
