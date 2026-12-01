@@ -9,6 +9,7 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.decision_engine = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         start = cls.server.index("def log_to_sheet_col(")
         end = cls.server.find("\ndef ", start + 1)
@@ -43,6 +44,14 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn('LIVE_CONFIG.get("TREND_DIRECTION"', self.sheet_logger)
         self.assertNotIn('MAIN_SIGNAL_SOURCE = "SESSION_EMA"', self.server)
 
+    def test_trading_column_f_is_market_code_not_hard_stop_setting(self):
+        self.assertIn('sheet.update_cell(1, 6, "MARKET")', self.sheet_logger)
+        self.assertIn("new_row_data[5] = event_market_code", self.sheet_logger)
+        self.assertNotIn("new_row_data[5] = actual_hard_stop", self.sheet_logger)
+        self.assertIn('"HARD_STOP_PERCENT"', self.sheet_logger)
+        self.assertIn('"HARD_STOP_PERCENT_USA"', self.server)
+        self.assertIn('"HARD_STOP_PERCENT"', self.server)
+        self.assertIn('event_market_mode in ("KOR", "USA")', self.sheet_logger)
     def test_source_version_matches_release_header(self):
         version_line = next(
             line for line in self.server.splitlines()
@@ -51,6 +60,11 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         version = version_line.split('"')[1]
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
+        decision_version_line = next(
+            line for line in self.decision_engine.splitlines()
+            if line.startswith('VERSION = "')
+        )
+        self.assertEqual(decision_version_line.split('"')[1], version)
 
 
 if __name__ == "__main__":
