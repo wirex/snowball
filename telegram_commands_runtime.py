@@ -102,7 +102,7 @@ def handle_telegram_command(text, chat_id):
             "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
             "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
             "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
-            "📈 DAY / AFTER 연구\n"
+
             "⚠️ 주의\n"
             "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
             "• /rg 범위는 파일에 저장하지 않습니다. 서버 재시작 또는 /exit off 시 초기화되며, 미설정 시 기본 하드/소프트 스탑을 사용합니다.\n"
