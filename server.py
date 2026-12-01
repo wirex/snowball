@@ -5,14 +5,15 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.26
+# Version: 12.01.27
+# 12.01.27: Use traded U.S. ETF inputs only; remove raw index/futures and legacy providers.
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.26"
+VERSION = "12.01.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -539,7 +540,7 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
-    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    # 12.01.27: U.S. semiconductor context uses SOXX ETF candles, not separate PHLX index data.
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
@@ -4062,15 +4063,6 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
-
-        # Optional intraday backup feed for critical US macro series.
-        if "STOCKDATA_API_KEY" in row:
-            stockdata_key = str(row.get("STOCKDATA_API_KEY") or "").strip()
-            if LIVE_CONFIG.get("STOCKDATA_API_KEY") != stockdata_key:
-                LIVE_CONFIG["STOCKDATA_API_KEY"] = stockdata_key
-                updated_keys.append(
-                    "STOCKDATA_API_KEY=" + ("SET" if stockdata_key else "CLEARED")
-                )
 
         # 11.30.17: Stochastic settings removed with the retired indicator strategy.
 
