@@ -55,6 +55,20 @@ class RetiredStrategyPruningTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn(f"def {name}(", self.server)
 
+    def test_gainz_engine_and_context_state_are_absent(self):
+        self.assertFalse((ROOT / "snowball_gainz_context.py").exists())
+        self.assertFalse((ROOT / "tests" / "test_gainz_session_context.py").exists())
+        for marker in (
+            "calculate_gainzalgo_python_signal",
+            "_GAINZALGO_LOCAL_STATE",
+            "snowball_gainz_context",
+            "GAINZ_CONTEXT",
+        ):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.server)
+                self.assertNotIn(marker, (ROOT / "market_data_runtime.py").read_text(encoding="utf-8"))
+        self.assertNotIn("GainzAlgo", (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8"))
+
     def test_decision_engine_order_and_position_protection_remain(self):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
         self.assertIn("def execute_order(", self.orders)
