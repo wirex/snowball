@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.32
+## Current production architecture — 12.01.34
+
+**U.S. ETF source policy — 12.01.34:** QQQ, SOXX, VIXY, USO, IEF, and UUP are KIS OpenAPI-only inputs. Yahoo Finance, Alpaca, StockData, and any other external market-data vendor cannot replace an ETF snapshot, even when KIS candles are incomplete. Incomplete KIS data remains PARTIAL/WAIT with a diagnostic instead of creating a mixed-provider direction score. UUP routing tries NYSE (NYS/BAY) before the AMEX compatibility route (AMS/BAA); complete 5-minute structure may also be formed from five real completed KIS 1-minute candles, with no synthetic bars.
 
 **Runtime namespace fix — 12.01.32:** The market-regime installer now exports the shared USA ETF input-key tuple together with its rebound functions. This prevents the USA status/evaluation path from raising `NameError` when it reads the six ETF keys after module installation. A regression test verifies the exported constant is present in the exact namespace used by the rebound functions.
 

@@ -403,6 +403,23 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
     best_snapshot = None
     exchange_errors = []
 
+    def _snapshot_rank(snapshot):
+        if not isinstance(snapshot, dict):
+            return (0, 0, float("-inf"))
+        trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
+        ready = int(bool(trend.get("ready")))
+        bars = int(_safe_float(trend.get("five_minute_bars"), 0) or 0)
+        age = _safe_float(snapshot.get("age_sec"), float("inf"))
+        return (ready, bars, -float(age))
+
+    def _keep_better_snapshot(candidate):
+        nonlocal best_snapshot
+        if isinstance(candidate, dict) and (
+            best_snapshot is None
+            or _snapshot_rank(candidate) > _snapshot_rank(best_snapshot)
+        ):
+            best_snapshot = candidate
+
     for exchange in exchanges:
         cache_key = f"{str(symbol).upper()}:{exchange}:{session}:{cycle_key}"
         try:
@@ -518,7 +535,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             "source_exchange": exchange,
                             "trend_source_frequency": "5m",
                         })
-                        best_snapshot = fallback
+                        _keep_better_snapshot(fallback)
                     continue
 
             minute_snapshot = build_usa_intraday_snapshot_from_bars(
@@ -527,15 +544,40 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 bar_interval_minutes=1,
                 source="KIS OpenAPI",
             )
-            # Minute momentum is refreshed every minute, while the multi-horizon
-            # HH/HL and LH/LL structure remains based on real native 5m candles.
-            if isinstance(trend_snapshot, dict):
-                minute_snapshot["trend"] = dict(trend_snapshot.get("trend") or {})
-                minute_snapshot["trend_score"] = trend_snapshot.get("trend_score")
-                minute_snapshot["trend_direction"] = trend_snapshot.get("trend_direction")
-                minute_snapshot["trend_history_bars"] = trend_snapshot.get(
-                    "trend_history_bars"
+            # Minute momentum is refreshed every minute. For structure, compare
+            # native completed 5m candles with 5m candles strictly aggregated
+            # from five real, completed KIS 1m bars. Never invent missing bars.
+            native_trend = (
+                trend_snapshot.get("trend")
+                if isinstance(trend_snapshot, dict)
+                and isinstance(trend_snapshot.get("trend"), dict)
+                else None
+            )
+            minute_aggregated_trend = (
+                minute_snapshot.get("trend")
+                if isinstance(minute_snapshot.get("trend"), dict)
+                else None
+            )
+            trend_candidates = [
+                ("native_5m", native_trend),
+                ("completed_1m_aggregated_5m", minute_aggregated_trend),
+            ]
+            trend_source, selected_trend = max(
+                trend_candidates,
+                key=lambda pair: (
+                    int(bool((pair[1] or {}).get("ready"))),
+                    int(_safe_float((pair[1] or {}).get("five_minute_bars"), 0) or 0),
+                ),
+            )
+            if selected_trend is not None:
+                minute_snapshot["trend"] = dict(selected_trend)
+                minute_snapshot["trend_score"] = selected_trend.get("trend_score")
+                minute_snapshot["trend_direction"] = selected_trend.get("trend_direction")
+                minute_snapshot["trend_history_bars"] = selected_trend.get(
+                    "five_minute_bars"
                 )
+                minute_snapshot["trend_source_basis"] = trend_source
+            if isinstance(trend_snapshot, dict):
                 minute_snapshot["trend_source_timestamp"] = trend_snapshot.get(
                     "timestamp"
                 )
@@ -547,12 +589,12 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "trend_source_frequency": "5m",
                 "source_frequency": "1m",
             })
-            best_snapshot = minute_snapshot
+            _keep_better_snapshot(minute_snapshot)
             trend = (
                 minute_snapshot.get("trend")
                 if isinstance(minute_snapshot.get("trend"), dict) else {}
             )
-            if bool(trend.get("ready")) or (session == "DAY" and trend_history):
+            if bool(trend.get("ready")):
                 break
         except Exception as exc:
             exchange_errors.append(
@@ -571,15 +613,17 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
     etf_proxy_specs = (
-        # All four macro factors are keyed by their actual listed ETF ticker.
-        ("IEF", "BAQ", ("NAS",)),
-        ("VIXY", "BAA", ("AMS", "NAS")),
-        ("USO", "BAA", ("AMS",)),
-        ("UUP", "BAA", ("AMS",)),
+        # All macro factors are keyed by their actual listed ETF ticker.
+        ("IEF", ("BAQ",), ("NAS",)),
+        ("VIXY", ("BAA",), ("AMS", "NAS")),
+        ("USO", ("BAA",), ("AMS",)),
+        # UUP is NYSE Arca-listed. KIS exposes NYSE/AMEX routes as NYS/AMS;
+        # try the NYSE route first and retain AMEX as a compatibility fallback.
+        ("UUP", ("BAY", "BAA"), ("NYS", "AMS")),
     )
-    for ticker, daytime_exchange, standard_exchanges in etf_proxy_specs:
+    for ticker, daytime_exchanges, standard_exchanges in etf_proxy_specs:
         exchanges = (
-            (daytime_exchange,) + tuple(standard_exchanges)
+            tuple(daytime_exchanges) + tuple(standard_exchanges)
             if session == "DAY" else tuple(standard_exchanges)
         )
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(

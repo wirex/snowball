@@ -31,6 +31,12 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("proxy_symbol", self.strategy)
         self.assertIn("required_bars", self.strategy)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)
+        self.assertIn('KIS_ONLY_USA_ETF_KEYS = frozenset(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))', self.strategy)
+        simple_start = self.strategy.index("def fetch_simple_us_market_snapshot(")
+        simple_end = len(self.strategy)
+        simple_fetcher = self.strategy[simple_start:simple_end]
+        self.assertIn("kis_snapshot_fetcher(now_ts=now_value)", simple_fetcher)
+        self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
         self.assertIn("if count >= 49:", self.strategy)
 
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):

@@ -62,6 +62,9 @@ USA_MIN_COMPONENT_COVERAGE_PCT = 80.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("IEF", "VIXY")
 
+# These six listed ETFs must be sourced from KIS OpenAPI only; no external substitution.
+KIS_ONLY_USA_ETF_KEYS = frozenset(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))
+
 # KOR uses completed U.S. cash-session ETF data without double-counting SOX/SOXX.
 KOR_US_MARKET_WEIGHTS = {
     "SOXX": 10.0, "QQQ": 4.0, "IEF": 2.0,
@@ -1182,6 +1185,27 @@ def _fetch_intraday_snapshot_with_fallbacks(
     errors = []
     candidates = []
     key_text = str(key or "").strip().upper()
+    if key_text in KIS_ONLY_USA_ETF_KEYS:
+        if not isinstance(prior_snapshot, dict):
+            raise RuntimeError(
+                f"{key_text} ETF는 KIS OpenAPI 전용입니다. KIS 분봉 데이터가 없습니다."
+            )
+        kis_only_snapshot = dict(prior_snapshot)
+        source_name = str(kis_only_snapshot.get("source") or "")
+        if not source_name.upper().startswith("KIS"):
+            raise RuntimeError(
+                f"{key_text} ETF는 KIS OpenAPI 전용입니다. "
+                f"비KIS 데이터({source_name or 'source unknown'})는 거부했습니다."
+            )
+        issue = _intraday_snapshot_quality_issue(
+            kis_only_snapshot, now_ts=now_ts,
+            max_age_sec=max_age_sec, key=key,
+        )
+        if issue:
+            kis_only_snapshot["fallback_reason"] = (
+                f"KIS OpenAPI: {issue} | 외부 공급자 대체 금지(KIS 전용)"
+            )
+        return kis_only_snapshot
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
@@ -1296,43 +1320,44 @@ def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
     trend_analyzer=None, prior_snapshot=None,
 ):
-    """Fetch a macro proxy only through its designated listed ETF."""
+    """Validate an already-collected KIS ETF snapshot; no external fetch."""
     key = str(key or "").strip().upper()
     expected_symbols = {
         "IEF": "IEF", "VIXY": "VIXY", "UUP": "UUP", "USO": "USO",
+        "QQQ": "QQQ", "SOXX": "SOXX",
     }
     expected_symbol = expected_symbols.get(key)
     if not expected_symbol:
-        raise ValueError(f"ETF proxy not configured for macro key: {key}")
-    try:
-        snapshot = _fetch_intraday_snapshot_with_fallbacks(
-            expected_symbol,
-            key,
-            now_ts=now_ts,
-            range_period=range_period,
-            provider_api_key=provider_api_key,
-            trend_analyzer=trend_analyzer or analyze_usa_trend,
-            max_age_sec=180.0,
-            prior_snapshot=prior_snapshot,
-        )
-        issue = _intraday_snapshot_quality_issue(
-            snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
-        )
-        if issue:
-            raise RuntimeError(str(snapshot.get("fallback_reason") or issue))
-        snapshot = dict(snapshot)
-        snapshot.update({
-            "symbol": expected_symbol,
-            "source_symbol": expected_symbol,
-            "proxy_symbol": expected_symbol,
-            "proxy_for": key,
-        })
-        return snapshot
-    except Exception as exc:
+        raise ValueError(f"ETF proxy not configured for KIS-only macro key: {key}")
+    if not isinstance(prior_snapshot, dict):
+        raise RuntimeError(f"{key} ETF KIS OpenAPI snapshot unavailable")
+    snapshot = dict(prior_snapshot)
+    source_name = str(snapshot.get("source") or "")
+    if not source_name.upper().startswith("KIS"):
         raise RuntimeError(
-            f"{key} ETF({expected_symbol}) 데이터 공급자 실패: "
-            f"{type(exc).__name__}: {str(exc)[:300]}"
-        ) from exc
+            f"{key} ETF rejected non-KIS source: {source_name or 'source unknown'}"
+        )
+    observed = str(
+        snapshot.get("proxy_symbol") or snapshot.get("symbol")
+        or snapshot.get("source_symbol") or expected_symbol
+    ).upper()
+    if observed != expected_symbol:
+        raise RuntimeError(
+            f"{key} ETF symbol mismatch: expected {expected_symbol}, got {observed}"
+        )
+    issue = _intraday_snapshot_quality_issue(
+        snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
+    )
+    if issue:
+        snapshot["fallback_reason"] = (
+            f"KIS OpenAPI: {issue} | 외부 공급자 대체 금지(KIS 전용)"
+        )
+    snapshot.update({
+        "symbol": expected_symbol, "source_symbol": expected_symbol,
+        "proxy_symbol": expected_symbol, "proxy_for": key,
+    })
+    return snapshot
+
 
 
 def _apply_sndk_substitution(weights):
@@ -1483,7 +1508,7 @@ def fetch_usa_market_snapshot(
             symbols[ticker] = ticker
     if not _trend_ready(snapshots["reference"].get("SOXX"), "SOXX"):
         _record_kis_fallback("reference", "SOXX")
-        symbols["SOXX"] = "SOXX"
+        # SOXX is a listed ETF: keep KIS-only data (or missing state), no vendor fallback.
     # Reject stale raw series and accept only the designated ETF for each factor.
     for macro_key, expected_proxy in (
         ("IEF", "IEF"), ("VIXY", "VIXY"),
@@ -1498,20 +1523,9 @@ def fetch_usa_market_snapshot(
             if observed_proxy != expected_proxy:
                 snapshots["macro"].pop(macro_key, None)
         if not _trend_ready(snapshots["macro"].get(macro_key), macro_key):
-            # Keep the financial instrument identical: IEF can only be replaced
-            # by IEF and VIXY only by VIXY, never by a raw yield or spot-VIX feed.
-            # Secondary 1m feeds are aggregated into complete 5m candles and
-            # accepted only after the same freshness + 10-bar quality gate.
+            # All six Decision Engine ETF inputs are KIS-only. Preserve a
+            # partial/missing KIS result and expose its diagnostic without substitution.
             _record_kis_fallback("macro", macro_key)
-            symbols[macro_key] = expected_proxy
-    external_symbols = {
-        "UUP": "UUP",
-        "USO": "USO",
-        "QQQ": "QQQ",
-    }
-    for key, symbol in external_symbols.items():
-        if not _trend_ready(snapshots["macro"].get(key), key):
-            symbols[key] = symbol
 
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {}
@@ -1641,47 +1655,67 @@ def fetch_kor_us_market_snapshot(
     now_ts=None, max_workers=3, provider_api_key=None, provider_keys=None,
     kis_macro_snapshot_fetcher=None,
 ):
-    """Fetch U.S. market context using listed ETFs only.
+    """Fetch U.S. market ETF context from KIS only; absent inputs stay absent."""
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    result = {"errors": {}, "fetched_at": now_value, "source": "KIS OpenAPI"}
+    if not callable(kis_macro_snapshot_fetcher):
+        result["errors"]["KIS"] = "KIS ETF collector is not configured"
+        return result
+    try:
+        kis_data = kis_macro_snapshot_fetcher(now_ts=now_value)
+        if not isinstance(kis_data, dict):
+            raise ValueError("KIS ETF collector response is not a dictionary")
+        for section in ("macro", "reference"):
+            rows = kis_data.get(section)
+            if not isinstance(rows, dict):
+                continue
+            for key, row in rows.items():
+                ticker = str(key).upper().strip()
+                if ticker not in KIS_ONLY_USA_ETF_KEYS or not isinstance(row, dict):
+                    continue
+                source_name = str(row.get("source") or kis_data.get("source") or "")
+                if not source_name.upper().startswith("KIS"):
+                    result["errors"][ticker] = (
+                        f"{ticker} ETF 비KIS 데이터 거부: {source_name or 'source unknown'}"
+                    )
+                    continue
+                tagged = dict(row)
+                tagged.update({
+                    "source": source_name, "symbol": ticker,
+                    "source_symbol": ticker, "proxy_symbol": ticker,
+                    "proxy_for": ticker,
+                })
+                result[ticker] = tagged
+        for key, row in kis_data.items():
+            ticker = str(key).upper().strip()
+            if ticker not in KIS_ONLY_USA_ETF_KEYS or not isinstance(row, dict):
+                continue
+            source_name = str(row.get("source") or kis_data.get("source") or "")
+            if not source_name.upper().startswith("KIS"):
+                result["errors"][ticker] = (
+                    f"{ticker} ETF 비KIS 데이터 거부: {source_name or 'source unknown'}"
+                )
+                continue
+            tagged = dict(row)
+            tagged.update({
+                "source": source_name, "symbol": ticker,
+                "source_symbol": ticker, "proxy_symbol": ticker,
+                "proxy_for": ticker,
+            })
+            result[ticker] = tagged
+        if isinstance(kis_data.get("errors"), dict):
+            result["errors"].update({
+                str(key).upper(): str(value)[:520]
+                for key, value in kis_data["errors"].items()
+            })
+    except Exception as exc:
+        result["errors"]["KIS"] = f"{type(exc).__name__}: {str(exc)[:180]}"
 
-    SOXX and QQQ use a five-day window so completed cash-session data
-    remain available during Korean daytime and weekends.
-    """
-    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
-    symbols = {
-        "SOXX": ("SOXX", "5d"),
-        "QQQ": ("QQQ", "5d"),
-    }
-    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
-    result = {"errors": {}, "fetched_at": now_value}
-    if callable(kis_macro_snapshot_fetcher):
-        try:
-            kis_macro = kis_macro_snapshot_fetcher(now_ts=now_value)
-            if isinstance(kis_macro, dict):
-                result.update(kis_macro.get("macro") or {})
-                result["errors"].update(kis_macro.get("errors") or {})
-        except Exception as exc:
-            result["errors"]["KIS_ETF"] = f"{type(exc).__name__}: {str(exc)[:180]}"
-    with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
-        future_map = {}
-        for key, (symbol, range_period) in symbols.items():
-            future = pool.submit(
-                _fetch_intraday_snapshot_with_fallbacks,
-                symbol,
-                key,
-                now_ts=now_ts,
-                range_period=range_period,
-                provider_api_key=provider_api_key,
-                provider_keys=provider_keys,
-                trend_analyzer=analyze_usa_trend,
-                max_age_sec=180.0,
-            )
-            future_map[future] = (key, symbol)
-        for future in as_completed(future_map):
-            key, symbol = future_map[future]
-            try:
-                result[key] = future.result()
-            except Exception as exc:
-                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    for ticker in ("SOXX", "QQQ"):
+        if ticker not in result:
+            result["errors"].setdefault(ticker, f"{ticker} ETF KIS 데이터 없음")
     return result
 
 
@@ -3109,80 +3143,66 @@ def score_usa_decision(snapshot, now_ts=None):
 def fetch_simple_us_market_snapshot(
     now_ts=None, max_workers=6, provider_keys=None, kis_snapshot_fetcher=None
 ):
-    """KIS-first ETF-only USA snapshot; fallback always requests the same ETF ticker."""
-    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
-    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
+    """Fetch the six USA Decision Engine ETFs from KIS OpenAPI only.
+
+    Missing, stale, or incomplete KIS candles remain missing/partial so the
+    Decision Engine can report DATA_WAIT/PARTIAL. Yahoo, Alpaca, StockData,
+    and any other external source must never replace an ETF input.
+    """
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
     etf_keys = tuple(SIMPLE_US_WEIGHTS)
     result = {
         **{key: None for key in etf_keys},
-        "errors": {}, "fetched_at": now_value,
+        "errors": {},
+        "fetched_at": now_value,
+        "source": "KIS OpenAPI",
     }
-    proxy_for = {ticker: ticker for ticker in etf_keys}
+    if not callable(kis_snapshot_fetcher):
+        result["errors"]["KIS"] = "KIS ETF collector is not configured"
+        for ticker in etf_keys:
+            result["errors"].setdefault(
+                ticker, f"{ticker} ETF KIS 데이터 수집 경로 없음"
+            )
+        return result
 
-    def _tag_etf(snapshot, ticker):
-        if not isinstance(snapshot, dict):
-            return None
-        tagged = dict(snapshot)
-        tagged.update({
-            "symbol": ticker, "source_symbol": ticker,
-            "proxy_symbol": ticker, "proxy_for": proxy_for[ticker],
-        })
-        return tagged
+    try:
+        kis_data = kis_snapshot_fetcher(now_ts=now_value)
+        if not isinstance(kis_data, dict):
+            raise ValueError("KIS ETF collector response is not a dictionary")
+        root_source = str(kis_data.get("source") or "KIS OpenAPI")
+        for ticker in etf_keys:
+            row = kis_data.get(ticker)
+            if not isinstance(row, dict):
+                continue
+            snapshot = dict(row)
+            source_name = str(snapshot.get("source") or root_source)
+            if not source_name.upper().startswith("KIS"):
+                result["errors"][ticker] = (
+                    f"{ticker} ETF 비KIS 데이터 거부: {source_name}"
+                )
+                continue
+            snapshot.update({
+                "source": source_name,
+                "symbol": ticker,
+                "source_symbol": ticker,
+                "proxy_symbol": ticker,
+                "proxy_for": ticker,
+            })
+            result[ticker] = snapshot
 
-    if callable(kis_snapshot_fetcher):
-        try:
-            kis_data = kis_snapshot_fetcher(now_ts=now_value)
-            if isinstance(kis_data, dict):
-                for ticker in etf_keys:
-                    if isinstance(kis_data.get(ticker), dict):
-                        result[ticker] = _tag_etf(kis_data[ticker], ticker)
-                if isinstance(kis_data.get("errors"), dict):
-                    result["errors"].update(kis_data["errors"])
-        except Exception as exc:
-            result["errors"]["KIS"] = f"{type(exc).__name__}: {str(exc)[:180]}"
-
-    specs = {
-        "QQQ": "5d",
-        "SOXX": "5d",
-        "VIXY": "5d",
-        "USO": "5d",
-        "IEF": "5d",
-        "UUP": "5d",
-    }
-    with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
-        future_map = {
-            pool.submit(
-                _fetch_intraday_snapshot_with_fallbacks,
-                ticker,
-                ticker,
-                now_ts=now_value,
-                range_period=range_period,
-                provider_keys=provider_keys,
-                trend_analyzer=analyze_usa_trend,
-                max_age_sec=180.0,
-                prior_snapshot=result.get(ticker),
-            ): ticker
-            for ticker, range_period in specs.items()
-        }
-        for future in as_completed(future_map):
-            ticker = future_map[future]
-            try:
-                result[ticker] = _tag_etf(future.result(), ticker)
-            except Exception as exc:
-                result["errors"][ticker] = f"{type(exc).__name__}: {str(exc)[:240]}"
+        if isinstance(kis_data.get("errors"), dict):
+            for key, message in kis_data["errors"].items():
+                result["errors"][str(key).upper()] = str(message)[:520]
+    except Exception as exc:
+        result["errors"]["KIS"] = (
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
 
     for ticker in etf_keys:
-        snapshot = result.get(ticker)
-        fallback_reason = (
-            str(snapshot.get("fallback_reason") or "").strip()
-            if isinstance(snapshot, dict) else ""
-        )
-        if fallback_reason:
-            existing = str(result["errors"].get(ticker) or "").strip()
-            detail = f"KIS→2차 공급자 전환: {fallback_reason[:260]}"
-            result["errors"][ticker] = (
-                f"{existing} | {detail}" if existing else detail
-            )[:520]
-        if not isinstance(snapshot, dict):
-            result["errors"].setdefault(ticker, f"{ticker} ETF 데이터 없음")
+        if not isinstance(result.get(ticker), dict):
+            result["errors"].setdefault(
+                ticker, f"{ticker} ETF KIS 데이터 없음"
+            )
     return result
