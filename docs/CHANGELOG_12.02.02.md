@@ -2,6 +2,7 @@
 
 ## Removed
 - Removed the disconnected GainzAlgo-style signal calculator, its local state, and the unused `snowball_gainz_context.py` module.
+- Pruned unused Yahoo/Alpaca/StockData fallback collectors and the retired constituent/legacy scoring engine from `market_regime_strategy.py`; retained KIS ETF snapshot handling and completed-bar trend helpers.
 - Removed unused `usa_direction_state.py` and `strategy_liquidation.py` adapters and their isolated tests.
 - Removed the unused secondary KOR worker-selection helper and its tests. The active KOR Decision Engine collector thread is retained.
 - Removed the always-false market-open quiet guard and its unused setting.
