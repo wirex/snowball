@@ -1069,6 +1069,33 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
 
 
+    def test_kis_one_minute_snapshot_reports_completed_minute_momentum_and_5m_trend(self):
+        base_ts = (1_795_000_000 // 300) * 300
+        bars = []
+        for index in range(50):
+            price = 100.0 + index * 0.10
+            bars.append({
+                "timestamp": base_ts + index * 60,
+                "open": price - 0.02,
+                "high": price + 0.03,
+                "low": price - 0.03,
+                "close": price,
+                "volume": 1000.0 + index,
+            })
+
+        snapshot = strategy.build_usa_intraday_snapshot_from_bars(
+            bars,
+            now_ts=base_ts + 50 * 60,
+            bar_interval_minutes=1,
+            source="KIS OpenAPI",
+        )
+
+        self.assertEqual(snapshot["source_frequency"], "1m")
+        self.assertEqual(snapshot["timestamp"], base_ts + 49 * 60)
+        self.assertGreater(snapshot["change_1m_pct"], 0.0)
+        self.assertTrue(snapshot["trend"]["ready"])
+        self.assertEqual(snapshot["trend"]["five_minute_bars"], 10)
+
     def test_native_kis_five_minute_bars_are_scored_without_one_minute_fabrication(self):
         ny = ZoneInfo("America/New_York")
         start = datetime(2026, 11, 30, 9, 30, tzinfo=ny)

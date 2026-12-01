@@ -382,52 +382,176 @@ def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
 
 
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
-    """Fetch one KIS instrument and build trend from persisted same-cycle bars."""
+    """Return a fresh 1m decision snapshot with the persisted native 5m trend."""
+    from market_regime_strategy import (
+        build_usa_intraday_snapshot_from_bars,
+        usa_market_cycle_key,
+    )
+
     session = usa_session_from_kst(
         datetime.fromtimestamp(float(now_ts), timezone.utc).astimezone(
             ZoneInfo("Asia/Seoul")
         )
     )
+    cycle_key = usa_market_cycle_key(now_ts) or "NO_CYCLE"
+    live_config = LIVE_CONFIG
+    trend_cache = live_config.setdefault("_USA_KIS_5M_TREND_CACHE", {})
+    minute_cache = live_config.setdefault("_USA_KIS_1M_BAR_CACHE", {})
+    cache_lock = live_config.setdefault(
+        "_USA_KIS_INTERVAL_CACHE_LOCK", threading.RLock()
+    )
     best_snapshot = None
-    best_bar_count = -1
     exchange_errors = []
+
     for exchange in exchanges:
+        cache_key = f"{str(symbol).upper()}:{exchange}:{session}:{cycle_key}"
         try:
-            payload = _kis_market_regime_api_get(
-                stock_path,
-                "HHDFS76950200",
-                {
-                    "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                    "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
-                    "FILL": "", "KEYB": "",
-                },
+            # Native 5m candles are retained as the structural/long-horizon
+            # source. Refresh this history once in each five-minute bucket; the
+            # current decision snapshot below is independently refreshed
+            # from completed 1m candles.
+            with cache_lock:
+                cached_trend = trend_cache.get(cache_key)
+            trend_snapshot = None
+            trend_history = []
+            cache_age = (
+                float(now_ts) - float(cached_trend.get("fetched_at") or 0.0)
+                if isinstance(cached_trend, dict) else float("inf")
             )
-            bars = _kis_market_regime_parse_bars(payload, is_index=False)
-            if not bars:
-                raise ValueError("KIS completed 5m bars empty")
-            trend_history = _usa_market_regime_history_merge(
-                symbol, bars, now_ts
+            current_5m_bucket = int(float(now_ts) // 300.0)
+            if (
+                isinstance(cached_trend, dict)
+                and isinstance(cached_trend.get("snapshot"), dict)
+                and int(cached_trend.get("bucket") or -1) == current_5m_bucket
+            ):
+                trend_snapshot = cached_trend["snapshot"]
+                trend_history = list(cached_trend.get("history") or [])
+            else:
+                try:
+                    payload_5m = _kis_market_regime_api_get(
+                        stock_path,
+                        "HHDFS76950200",
+                        {
+                            "AUTH": "", "EXCD": exchange, "SYMB": symbol,
+                            "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
+                            "FILL": "", "KEYB": "",
+                        },
+                    )
+                    bars_5m = _kis_market_regime_parse_bars(payload_5m)
+                    if not bars_5m:
+                        raise ValueError("KIS completed 5m bars empty")
+                    trend_history = _usa_market_regime_history_merge(
+                        symbol, bars_5m, now_ts
+                    )
+                    trend_snapshot = build_usa_intraday_snapshot_from_bars(
+                        bars_5m,
+                        now_ts=now_ts,
+                        bar_interval_minutes=5,
+                        source="KIS OpenAPI",
+                        trend_history_bars=trend_history,
+                    )
+                    with cache_lock:
+                        trend_cache[cache_key] = {
+                            "fetched_at": float(now_ts),
+                            "bucket": current_5m_bucket,
+                            "snapshot": trend_snapshot,
+                            "history": list(trend_history),
+                        }
+                except Exception as trend_exc:
+                    exchange_errors.append(
+                        f"{exchange}/5m: {type(trend_exc).__name__}: {str(trend_exc)[:120]}"
+                    )
+                    # A short-lived previous trend cache is safer than
+                    # discarding all structural context on one transient error.
+                    if (
+                        isinstance(cached_trend, dict)
+                        and isinstance(cached_trend.get("snapshot"), dict)
+                        and 0.0 <= cache_age < 600.0
+                    ):
+                        trend_snapshot = cached_trend["snapshot"]
+                        trend_history = list(cached_trend.get("history") or [])
+
+            minute_key = f"{cache_key}:1m"
+            with cache_lock:
+                cached_minute = minute_cache.get(minute_key)
+            minute_bars = None
+            minute_cache_age = (
+                float(now_ts) - float(cached_minute.get("fetched_at") or 0.0)
+                if isinstance(cached_minute, dict) else float("inf")
             )
-            snapshot = build_usa_intraday_snapshot_from_bars(
-                bars,
+            if (
+                isinstance(cached_minute, dict)
+                and isinstance(cached_minute.get("bars"), list)
+                and 0.0 <= minute_cache_age < 20.0
+            ):
+                minute_bars = cached_minute["bars"]
+            else:
+                try:
+                    payload_1m = _kis_market_regime_api_get(
+                        stock_path,
+                        "HHDFS76950200",
+                        {
+                            "AUTH": "", "EXCD": exchange, "SYMB": symbol,
+                            "NMIN": "1", "PINC": "1", "NEXT": "", "NREC": "120",
+                            "FILL": "", "KEYB": "",
+                        },
+                    )
+                    minute_bars = _kis_market_regime_parse_bars(payload_1m)
+                    if not minute_bars:
+                        raise ValueError("KIS completed 1m bars empty")
+                    with cache_lock:
+                        minute_cache[minute_key] = {
+                            "fetched_at": float(now_ts),
+                            "bars": list(minute_bars),
+                        }
+                except Exception as minute_exc:
+                    exchange_errors.append(
+                        f"{exchange}/1m: {type(minute_exc).__name__}: {str(minute_exc)[:120]}"
+                    )
+                    # No fabricated minute bars: fall back to the 5m snapshot
+                    # and let the normal freshness gate decide whether it is usable.
+                    if isinstance(trend_snapshot, dict):
+                        fallback = dict(trend_snapshot)
+                        fallback.update({
+                            "symbol": str(symbol).upper(),
+                            "source_symbol": str(symbol).upper(),
+                            "source_exchange": exchange,
+                            "trend_source_frequency": "5m",
+                        })
+                        best_snapshot = fallback
+                    continue
+
+            minute_snapshot = build_usa_intraday_snapshot_from_bars(
+                minute_bars,
                 now_ts=now_ts,
-                bar_interval_minutes=5,
+                bar_interval_minutes=1,
                 source="KIS OpenAPI",
-                trend_history_bars=trend_history,
             )
-            snapshot.update({
+            # Minute momentum is refreshed every minute, while the multi-horizon
+            # HH/HL and LH/LL structure remains based on real native 5m candles.
+            if isinstance(trend_snapshot, dict):
+                minute_snapshot["trend"] = dict(trend_snapshot.get("trend") or {})
+                minute_snapshot["trend_score"] = trend_snapshot.get("trend_score")
+                minute_snapshot["trend_direction"] = trend_snapshot.get("trend_direction")
+                minute_snapshot["trend_history_bars"] = trend_snapshot.get(
+                    "trend_history_bars"
+                )
+                minute_snapshot["trend_source_timestamp"] = trend_snapshot.get(
+                    "timestamp"
+                )
+            minute_snapshot.update({
                 "symbol": str(symbol).upper(),
                 "source_symbol": str(symbol).upper(),
                 "source_exchange": exchange,
                 "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
+                "trend_source_frequency": "5m",
+                "source_frequency": "1m",
             })
-            trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
-            bar_count = int(trend.get("five_minute_bars") or 0)
-            if bar_count > best_bar_count:
-                best_snapshot = snapshot
-                best_bar_count = bar_count
-            # BAA is the DAYMARKET source. Once it supplies candles, do not
-            # replace that live feed with a closed NAS/AMS route.
+            best_snapshot = minute_snapshot
+            trend = (
+                minute_snapshot.get("trend")
+                if isinstance(minute_snapshot.get("trend"), dict) else {}
+            )
             if bool(trend.get("ready")) or (session == "DAY" and trend_history):
                 break
         except Exception as exc:
@@ -435,7 +559,6 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
             )
     return best_snapshot, exchange_errors
-
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     """Fetch IEF, VIXY, USO and UUP ETF proxies directly from KIS."""
@@ -778,7 +901,7 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
         "USA",
         "snapshot",
         "fetched_at",
-        45.0,
+        5.0,
         _fetch,
         force=force,
         allow_fetch=allow_fetch,
