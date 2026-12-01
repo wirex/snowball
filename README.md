@@ -389,5 +389,5 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 ### KOR
 
 - KOSPI200 futures: **40 points**; Samsung Electronics: **20 points**; SK hynix: **20 points**; U.S. ETF context: **20 points**.
-- The U.S. context uses SOXX 10, QQQ 4, VIXY 2, USO 1, IEF 2, and UUP 1 points. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
+- The 20-point U.S. context group uses the same six-ETF trend mix as the USA scorer: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8% within that group. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
 - Domestic KOSPI200 futures, Korean stock trends, investor flow, and USD/KRW remain domestic inputs. This ETF-only change applies to U.S. market context; it does not replace domestic futures with U.S. ETFs.
