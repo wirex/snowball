@@ -9,7 +9,7 @@ are installed from focused runtime modules.
 # 12.01.27: Use traded U.S. ETF inputs only; remove raw index/futures and legacy providers.
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
-# 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
+# 12.01.27: U.S. direction inputs use traded ETFs, not raw indexes or futures.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
@@ -12129,7 +12129,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
 # KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
-# USA = Nasdaq futures + SOXX + VIX/VIXY + USO ETF + TNX/IEF.
+# USA = QQQ + SOXX + VIXY + USO + IEF ETFs.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
