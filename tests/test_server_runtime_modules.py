@@ -103,7 +103,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("t_decision_exit.start()", source)
 
     def test_market_regime_runtime_installs_both_market_workers(self):
-        installed = install_market_regime_runtime({})
+        namespace = {}
+        installed = install_market_regime_runtime(namespace)
         self.assertIn("_market_regime_kor_tick", installed)
         self.assertIn("_market_regime_usa_tick", installed)
         self.assertIn("_market_regime_engine_window_active", installed)
@@ -112,6 +113,16 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("_market_regime_usa_neutral_confirmation", installed)
         self.assertIn("_market_regime_apply_direction", installed)
         self.assertIn("usa_market_regime_thread", installed)
+        self.assertEqual(
+            installed["USA_ETF_INPUT_KEYS"],
+            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+        )
+        namespace.update(installed)
+        self.assertEqual(
+            namespace["USA_ETF_INPUT_KEYS"],
+            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+        )
+        self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
 
     def test_market_data_runtime_installs_kis_adapters(self):
         namespace = {"SERVER_SENTINEL": "shared"}
