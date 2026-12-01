@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
 README = ROOT / "README.md"
+ENGINE_STATE_RUNTIME = ROOT / "engine_state_runtime.py"
 
 
 def _functions(source):
@@ -22,6 +23,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
         cls.functions = _functions(cls.source)
+        cls.engine_state_source = ENGINE_STATE_RUNTIME.read_text(encoding="utf-8")
+        cls.engine_state_functions = _functions(cls.engine_state_source)
         cls.readme = README.read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 
@@ -65,8 +68,8 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertIn("trend_required_bars", self.runtime)
 
     def test_last_target_is_saved_and_restored(self):
-        save_source = ast.get_source_segment(self.source, self.functions["save_engine_state"])
-        restore_source = ast.get_source_segment(self.source, self.functions["apply_saved_engine_state"])
+        save_source = ast.get_source_segment(self.engine_state_source, self.engine_state_functions["save_engine_state"])
+        restore_source = ast.get_source_segment(self.engine_state_source, self.engine_state_functions["apply_saved_engine_state"])
         self.assertIn('"LAST_DIRECTIONAL_TARGET": _saved_directional_target', save_source)
         self.assertIn('saved.get("LAST_DIRECTIONAL_TARGET")', restore_source)
 

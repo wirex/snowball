@@ -1,35 +1,117 @@
-"""Tests for the extracted KIS market-data adapter installer."""
+"""Regression tests for shared KOR/USA market-data runtime state."""
+import time
 import unittest
 
 from market_data_runtime import install_market_data_runtime
 
 
 EXPECTED = {
-    "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+    "_market_data_cached_snapshot",
+    "_kis_market_regime_pick",
+    "_kis_market_regime_float",
+    "_kis_market_regime_parse_bars",
+    "_kis_market_regime_api_get",
+    "_usa_market_regime_history_default",
+    "_usa_market_regime_history_load",
+    "_usa_market_regime_history_save",
+    "_usa_market_regime_history_merge",
+    "_fetch_kis_kor_decision_snapshot",
+    "_fetch_kis_usa_instrument_snapshot",
+    "_fetch_kis_usa_macro_etf_snapshots",
+    "_fetch_kis_usa_simple_snapshot",
+    "_fetch_kis_usa_market_regime_snapshot",
+    "_market_regime_provider_keys",
+    "_market_regime_fetch_kor_bluechips",
+    "_market_regime_fetch_kor_us_context",
+    "_market_regime_fetch_usa_snapshot",
+    "fetch_usa_kis_minute_dataframe",
+    "fetch_market_dataframe",
 }
 
 
 class MarketDataRuntimeTests(unittest.TestCase):
-    def test_installer_exports_all_kis_data_adapters(self):
-        namespace = {"CONFIG": {"URL_BASE": "https://example.invalid"}}
-        installed = install_market_data_runtime(namespace)
-        namespace.update(installed)
-        self.assertEqual(set(installed), EXPECTED)
-        self.assertTrue(all(callable(function) for function in installed.values()))
+    def setUp(self):
+        self.namespace = {"time": time}
+        self.installed = install_market_data_runtime(self.namespace)
+        self.namespace.update(self.installed)
+
+    def test_installer_exports_all_market_data_adapters(self):
+        self.assertEqual(set(self.installed), EXPECTED)
+        self.assertTrue(all(callable(function) for function in self.installed.values()))
         self.assertTrue(
-            all(function.__globals__ is namespace for function in installed.values())
+            all(function.__globals__ is self.namespace for function in self.installed.values())
         )
 
+    def test_shared_state_has_market_specific_slots_and_locks(self):
+        state = self.namespace["MARKET_DATA_RUNTIME"]
+        locks = self.namespace["MARKET_DATA_FETCH_LOCKS"]
+        self.assertEqual(set(state), {"KOR", "USA"})
+        self.assertIn("snapshot", state["KOR"])
+        self.assertIn("us_market_snapshot", state["KOR"])
+        self.assertIn("snapshot", state["USA"])
+        self.assertIsNot(locks["KOR"], locks["USA"])
+        self.assertIn("KOR_DECISION_FETCH_LOCK", self.namespace)
+
+    def test_cache_ttl_force_refresh_and_market_isolation(self):
+        fetch = self.installed["_market_data_cached_snapshot"]
+        calls = []
+
+        def fetcher(now_ts):
+            calls.append(now_ts)
+            return {"generated_at": now_ts, "call": len(calls)}
+
+        first = fetch(
+            "KOR", "snapshot", "fetched_at", 45.0, fetcher, now_ts=1000.0
+        )
+        cached = fetch(
+            "KOR", "snapshot", "fetched_at", 45.0, fetcher, now_ts=1010.0
+        )
+        self.assertIs(first, cached)
+        self.assertEqual(len(calls), 1)
+
+        refreshed = fetch(
+            "KOR", "snapshot", "fetched_at", 45.0, fetcher,
+            force=True, now_ts=1011.0,
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(refreshed["generated_at"], 1011.0)
+
+        usa = fetch(
+            "USA", "snapshot", "fetched_at", 45.0, fetcher, now_ts=1012.0
+        )
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(usa["generated_at"], 1012.0)
+        self.assertIsNot(
+            self.namespace["MARKET_DATA_RUNTIME"]["KOR"],
+            self.namespace["MARKET_DATA_RUNTIME"]["USA"],
+        )
+
+    def test_kor_sources_retain_distinct_cache_slots(self):
+        fetch = self.installed["_market_data_cached_snapshot"]
+        calls = []
+
+        def fetcher(now_ts):
+            calls.append(now_ts)
+            return {"generated_at": now_ts}
+
+        domestic = fetch(
+            "KOR", "snapshot", "fetched_at", 45.0, fetcher, now_ts=2000.0
+        )
+        us_context = fetch(
+            "KOR", "us_market_snapshot", "us_market_fetched_at",
+            55.0, fetcher, now_ts=2000.0,
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(domestic["generated_at"], 2000.0)
+        self.assertEqual(us_context["generated_at"], 2000.0)
+
     def test_pure_kis_row_helpers(self):
-        namespace = {}
-        installed = install_market_data_runtime(namespace)
-        namespace.update(installed)
-        pick = installed["_kis_market_regime_pick"]
-        to_float = installed["_kis_market_regime_float"]
+        pick = self.installed["_kis_market_regime_pick"]
+        to_float = self.installed["_kis_market_regime_float"]
         self.assertEqual(pick({"SYMB": "SOXX"}, ["symb"]), "SOXX")
         self.assertEqual(to_float({"close": "1,234.50"}, ["close"]), 1234.5)
         self.assertIsNone(to_float({"close": "N/A"}, ["close"]))
-    
+
 
 if __name__ == "__main__":
     unittest.main()

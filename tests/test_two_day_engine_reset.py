@@ -3,7 +3,9 @@ import unittest
 from pathlib import Path
 
 
-SERVER = Path(__file__).resolve().parents[1] / "server.py"
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "server.py"
+ENGINE_STATE_RUNTIME = ROOT / "engine_state_runtime.py"
 
 
 class TwoDayEngineResetTests(unittest.TestCase):
@@ -14,6 +16,13 @@ class TwoDayEngineResetTests(unittest.TestCase):
         cls.functions = {
             node.name: ast.get_source_segment(cls.source, node)
             for node in cls.tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        cls.engine_state_source = ENGINE_STATE_RUNTIME.read_text(encoding="utf-8")
+        cls.engine_state_tree = ast.parse(cls.engine_state_source)
+        cls.engine_state_functions = {
+            node.name: ast.get_source_segment(cls.engine_state_source, node)
+            for node in cls.engine_state_tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
 
@@ -37,14 +46,14 @@ class TwoDayEngineResetTests(unittest.TestCase):
 
     def test_reset_date_is_persisted_per_market(self):
         reset = self.functions["_reset_engine_session_for_mode"]
-        saver = self.functions["save_engine_state"]
+        saver = self.engine_state_functions["save_engine_state"]
         self.assertIn('"_ENGINE_RESET_DATE"', reset)
         self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
 
 
     def test_decision_engine_direction_memory_is_saved_and_restored_per_market(self):
-        restore = self.functions["apply_saved_engine_state"]
-        saver = self.functions["save_engine_state"]
+        restore = self.engine_state_functions["apply_saved_engine_state"]
+        saver = self.engine_state_functions["save_engine_state"]
         remember = self.functions["_remember_last_directional_target"]
         self.assertIn('"LAST_DIRECTIONAL_TARGET": _saved_directional_target', saver)
         self.assertIn('saved.get("LAST_DIRECTIONAL_TARGET")', restore)
@@ -58,6 +67,18 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("if saved_date == today or saved_sess == key:", rollover)
         self.assertIn("if reset_due:", rollover)
         self.assertNotIn('LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0', rollover)
+
+    def test_versioned_engine_state_uses_shared_io_without_changing_restore_schema(self):
+        loader = self.engine_state_functions["_load_engine_state_document"]
+        saver = self.engine_state_functions["save_engine_state"]
+        self.assertIn("read_json_state_file(STATE_PATH)", loader)
+        self.assertIn('sessions = data.get("sessions")', loader)
+        self.assertIn('legacy_mode = str(data.get("CURRENT_MODE")', loader)
+        self.assertIn('"version": 2', loader)
+        self.assertIn("write_json_state_file_atomic(", saver)
+        self.assertIn('"sessions"] = sessions', saver)
+        self.assertIn("with STATE_SAVE_LOCK:", saver)
+        self.assertIn("preserve_last_direction", saver)
 
     def test_manual_reset_still_uses_explicit_reset_path(self):
         reset = self.functions["reset_market_signal_state"]

@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 
 from server_runtime_binding import bind_server_function
+from state_persistence_runtime import install_state_persistence_runtime
+from engine_state_runtime import install_engine_state_runtime
 from market_data_runtime import install_market_data_runtime
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
@@ -52,6 +54,40 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIs(rebound.__globals__, server_namespace)
         self.assertEqual(rebound(), "server")
 
+    def test_state_persistence_runtime_installs_shared_helpers(self):
+        namespace = {}
+        installed = install_state_persistence_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {
+                "read_json_state_file",
+                "write_json_state_file_atomic",
+                "set_market_state_bucket",
+                "remove_market_state_bucket",
+            },
+        )
+        namespace.update(installed)
+        self.assertTrue(
+            all(function.__globals__ is namespace for function in installed.values())
+        )
+
+
+    def test_engine_state_runtime_installs_versioned_state_owners(self):
+        namespace = {}
+        installed = install_engine_state_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {"_load_engine_state_document", "save_engine_state", "apply_saved_engine_state"},
+        )
+        namespace.update(installed)
+        for function in installed.values():
+            self.assertIs(function.__globals__, namespace)
+
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("from engine_state_runtime import install_engine_state_runtime", server_source)
+        self.assertNotIn("def save_engine_state(", server_source)
+        self.assertNotIn("def apply_saved_engine_state(", server_source)
+
     def test_telegram_module_installs_command_handler(self):
         installed = install_telegram_commands({})
         self.assertEqual(set(installed), {"handle_telegram_command"})
@@ -79,7 +115,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
         expected = {
-            "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+            "_market_data_cached_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "_market_regime_provider_keys", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
         }
         self.assertEqual(set(installed), expected)
         namespace.update(installed)
@@ -100,10 +136,10 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         )
         version = server_version_line.split('"')[1]
         self.assertIn(f'VERSION = "{version}"', decision_source)
-        self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
-        self.assertIn('"005930"', server_source)
-        self.assertIn('"000660"', server_source)
-        self.assertIn("inquire-time-fuopchartprice", server_source)
+        self.assertIn("def _fetch_kis_kor_decision_snapshot(", market_data_source)
+        self.assertIn('"005930"', market_data_source)
+        self.assertIn('"000660"', market_data_source)
+        self.assertIn("inquire-time-fuopchartprice", market_data_source)
         self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', market_data_source)
         self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', market_data_source)
         self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', market_data_source)
@@ -125,8 +161,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"OIL": 10.0', strategy_source)
         self.assertIn('"TNX": 15.0', strategy_source)
 
-        self.assertIn("fetch_simple_us_market_snapshot(", runtime_source)
-        self.assertIn("_fetch_kis_kor_decision_snapshot(", runtime_source)
+        self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
+        self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
+        self.assertIn("_fetch_kis_usa_simple_snapshot", market_data_source)
         self.assertIn("_fetch_kis_usa_simple_snapshot", runtime_source)
 
     def test_market_workers_use_completed_minute_decision_api(self):

@@ -69,6 +69,22 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertNotIn('"_USA_ST_CANDIDATE"', snapshot_keys)
 
 
+    def test_session_reset_uses_shared_market_bucket_helpers(self):
+        reset = self.functions["_reset_engine_session_for_mode"]
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertIn("set_market_state_bucket", reset)
+        self.assertIn("remove_market_state_bucket", reset)
+        self.assertIn("set_market_state_bucket", rollover)
+        self.assertIn("remove_market_state_bucket", rollover)
+
+    def test_manual_reset_does_not_roll_back_market_scoped_state_maps(self):
+        reset = self.functions["reset_market_signal_state"]
+        keys_start = reset.index("    keys = (")
+        keys_end = reset.index("\n    )", keys_start)
+        snapshot_keys = reset[keys_start:keys_end]
+        self.assertNotIn('"_PRICE_PATTERN_STATE"', snapshot_keys)
+        self.assertNotIn('"_LAST_BUY_SIGNAL_NOTICE"', snapshot_keys)
+
     def test_kor_restore_does_not_reference_removed_legacy_guard_map(self):
         self.assertNotIn("_kor_guards", self.source)
 
