@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.04
+# Version: 12.02.05
+# 12.02.05: Restore timezone in shared server namespace for KIS USA ETF snapshot collection.
 # 12.02.04: Update startup regression tests to match the KIS-only market-data runtime.
 # 12.02.03: Restore the KOR/USA scorer functions required by DecisionEngine after dead-code pruning.
 # 12.02.02: Remove unreachable GainzAlgo, dead guards and unused legacy helpers; preserve active KOR/USA Decision Engine and position recovery.
@@ -22,7 +23,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.04"
+VERSION = "12.02.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -42,7 +43,7 @@ import re
 import socket
 import threading
 import traceback
-from datetime import datetime, time as dtime, timedelta
+from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from rapid_move_direction import classify_rapid_move_direction
 from telegram_direction_light import (
