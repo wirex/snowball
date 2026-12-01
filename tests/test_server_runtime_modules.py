@@ -144,6 +144,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', market_data_source)
         self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', market_data_source)
         self.assertIn('exchanges = ("BAQ", "NAS") if session == "DAY"', market_data_source)
+        self.assertIn('("WTI", "USO", "BAA", ("AMS",))', market_data_source)
+        self.assertIn('products=("NQ",)', market_data_source)
         self.assertIn('openapivts', market_data_source)
         self.assertIn('응답 JSON 파싱 실패', market_data_source)
         self.assertIn('ast.literal_eval(raw_text)', market_data_source)
@@ -159,6 +161,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"SOXX": 30.0', strategy_source)
         self.assertIn('"VIX": 15.0', strategy_source)
         self.assertIn('"OIL": 10.0', strategy_source)
+        self.assertIn('"OIL": ("USO", "5d")', strategy_source)
+        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", strategy_source)
         self.assertIn('"TNX": 15.0', strategy_source)
 
         self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
