@@ -405,7 +405,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend": {"ready": True, "trend_score": 20.0,
                       "five_minute_bars": 60, "required_bars": 10},
         }
-        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("USO", "WTI"), ("DX-Y.NYB", "DXY")):
+        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "WTI"), ("DX-Y.NYB", "DXY")):
             with self.subTest(symbol=symbol), patch.object(
                 strategy, "_fetch_alpaca_intraday_snapshot",
             ) as alpaca, patch.object(
@@ -1092,10 +1092,11 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "high": 100.1 + index * 0.01,
                 "low": 99.9 + index * 0.01,
             }
-            for index in range(240)
+            for index in range(45)
         ]
         result = strategy.analyze_usa_trend(bars)
         self.assertFalse(result["ready"])
+        self.assertLess(result["five_minute_bars"], 10)
         self.assertIsNone(result["trend_score"])
         self.assertEqual(result["trend_direction"], "WAIT")
 
@@ -1289,19 +1290,19 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertEqual(result["macro"]["US10Y"]["last_value"], 94.12)
         self.assertEqual(result["macro"]["US10Y"]["source"], "KIS OpenAPI")
-        self.assertEqual(result["macro"]["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(result["macro"]["US10Y"]["five_minute_bars"], 6)
         self.assertEqual(result["macro"]["VIX"]["last_value"], 20.75)
         self.assertEqual(result["macro"]["VIX"]["source"], "KIS OpenAPI")
-        self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 27)
+        self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 8)
         self.assertFalse(result["macro"]["US10Y"]["scoring_ready"])
         self.assertFalse(result["macro"]["VIX"]["scoring_ready"])
         raw_rows = result["data_diagnostics"]["macro"]["raw_rows"]
         self.assertEqual(raw_rows["US10Y"]["last_value"], 94.12)
         self.assertEqual(raw_rows["US10Y"]["source"], "KIS OpenAPI")
-        self.assertEqual(raw_rows["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(raw_rows["US10Y"]["five_minute_bars"], 6)
         self.assertEqual(raw_rows["VIX"]["last_value"], 20.75)
         self.assertEqual(raw_rows["VIX"]["source_exchange"], "AMS")
-        self.assertEqual(raw_rows["VIX"]["five_minute_bars"], 27)
+        self.assertEqual(raw_rows["VIX"]["five_minute_bars"], 8)
 
     def test_usa_score_weights_direct_soxx_ahead_of_constituent_basket(self):
         snap = self.snapshot()
