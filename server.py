@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.10
+# Version: 12.01.11
+# 12.01.11: Prefer KIS first for USA inputs; resolve NQ/CL CME futures dynamically from the KIS master.
 # 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
@@ -611,7 +612,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.10"
+VERSION = "12.01.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9081,9 +9082,9 @@ def _kis_market_regime_float(row, keys, default=None):
 
 
 def _kis_market_regime_parse_bars(
-    payload, is_index=False, source_timezone="America/New_York"
+    payload, is_index=False, source_timezone="America/New_York", now_ts=None
 ):
-    """Normalize KIS output2 OHLC rows into New York-timestamped candles."""
+    """Normalize KIS OHLC rows; AUTO detects KIS futures candle timestamp timezone."""
     if not isinstance(payload, dict):
         return []
     raw_rows = payload.get("output2") or payload.get("output") or []
@@ -9091,7 +9092,51 @@ def _kis_market_regime_parse_bars(
         raw_rows = [raw_rows]
     if not isinstance(raw_rows, list):
         return []
-    source_zone = ZoneInfo(str(source_timezone or "America/New_York"))
+
+    source_zone_name = str(source_timezone or "America/New_York").strip()
+    if source_zone_name.upper() == "AUTO":
+        now_value = float(now_ts if now_ts is not None else time.time())
+        latest_naive = None
+        for raw in raw_rows:
+            if not isinstance(raw, dict):
+                continue
+            date_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xymd", "stck_bsop_date", "data_date", "date", "trade_date"), ""
+                )) if ch.isdigit()
+            )[:8]
+            time_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xhms", "stck_cntg_hour", "data_time", "time", "trade_time"), ""
+                )) if ch.isdigit()
+            )
+            if len(date_key) != 8 or len(time_key) < 4:
+                continue
+            time_key = time_key[:6] if len(time_key) >= 6 else time_key[:4] + "00"
+            try:
+                candidate = datetime.strptime(date_key + time_key, "%Y%m%d%H%M%S")
+            except ValueError:
+                continue
+            if latest_naive is None or candidate > latest_naive:
+                latest_naive = candidate
+
+        if latest_naive is None:
+            return []
+        zone_candidates = ("Asia/Seoul", "America/Chicago", "America/New_York")
+        scored_zones = []
+        for zone_name in zone_candidates:
+            stamp = latest_naive.replace(tzinfo=ZoneInfo(zone_name)).timestamp()
+            age = now_value - stamp
+            if 0.0 <= age <= 36.0 * 3600.0:
+                rank = (0, age)
+            elif -300.0 <= age < 0.0:
+                rank = (1, abs(age))
+            else:
+                rank = (2, abs(age))
+            scored_zones.append((rank, zone_name))
+        source_zone_name = min(scored_zones, key=lambda item: item[0])[1]
+
+    source_zone = ZoneInfo(source_zone_name)
     timezone_ny = ZoneInfo("America/New_York")
     rows = []
     for raw in raw_rows:
@@ -9145,6 +9190,7 @@ def _kis_market_regime_parse_bars(
             "low": min(close, low if low is not None else close),
             "close": close,
             "volume": max(0.0, volume),
+            "_source_timezone": source_zone_name,
         })
     rows.sort(key=lambda row: row["timestamp"])
     deduplicated = {row["timestamp"]: row for row in rows}
@@ -9360,7 +9406,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """KIS: SOXX plus explicit IEF/VIXY proxies for 10Y yield and volatility."""
+    """Fetch every KIS-supported USA Decision Engine input before external fallbacks."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -9370,9 +9416,33 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
     result = {
-        "SOXX": None, "IEF": None, "VIXY": None,
+        "NQ": None, "OIL": None, "SOXX": None,
+        "IEF": None, "VIXY": None,
         "errors": {}, "source": "KIS OpenAPI",
     }
+
+    # KIS overseas-futures API: NQ and WTI (CL), using the current active
+    # contract from ffcode.mst rather than a hard-coded expiry month.
+    try:
+        from kis_usa_futures import fetch_kis_usa_futures_snapshots
+        futures = fetch_kis_usa_futures_snapshots(
+            now_ts=now_ts,
+            api_get=_kis_market_regime_api_get,
+            parse_bars=_kis_market_regime_parse_bars,
+            history_merge=_usa_market_regime_history_merge,
+            snapshot_builder=build_usa_intraday_snapshot_from_bars,
+        )
+        for key in ("NQ", "OIL"):
+            if isinstance(futures.get(key), dict):
+                result[key] = futures[key]
+        if isinstance(futures.get("errors"), dict):
+            result["errors"].update(futures["errors"])
+    except Exception as exc:
+        result["errors"]["KIS_FUTURES"] = (
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
+
+    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY ETF proxies.
     try:
         snapshot, errors = _fetch_kis_usa_instrument_snapshot(
             "SOXX", exchanges, now_ts, stock_path
@@ -9385,7 +9455,6 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     except Exception as exc:
         result["errors"]["SOXX"] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
-    # KIS proxy pair: IEF ~= inverse yield direction, VIXY ~= volatility direction.
     try:
         macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
         rows = macro.get("macro") if isinstance(macro, dict) else {}
