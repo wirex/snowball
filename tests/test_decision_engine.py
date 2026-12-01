@@ -23,6 +23,9 @@ def snap(score, symbol="TEST", proxy="", age=10.0):
         "symbol": symbol,
         "proxy_symbol": proxy,
         "source_frequency": "1m",
+        "change_1m_pct": 0.0,
+        "change_5m_pct": 0.0,
+        "change_15m_pct": 0.0,
     }
 
 
@@ -38,20 +41,23 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
         })
 
-    def test_kor_kis_futures_can_set_bullish_direction_without_optional_inputs(self):
+    def test_kor_missing_any_required_input_returns_data_wait(self):
         result = score_kor_decision({
             "futures": snap(80, "KOSPI200 FUTURES"),
             "stocks": {},
             "us_market": {},
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "PARTIAL")
-        self.assertGreaterEqual(result["score"], 30.0)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertTrue(result["missing"])
         engine = DecisionEngine(
             kor_scorer=lambda snapshot: result,
             usa_scorer=lambda snapshot: {"status": "READY", "score": 0.0},
         )
         normalized = engine.evaluate_kor(snapshot={})
-        self.assertEqual(normalized["direction"], "BULLISH")
+        self.assertEqual(normalized["direction"], "NEUTRAL")
+        self.assertEqual(normalized["status"], "DATA_WAIT")
+        self.assertIsNone(normalized["score"])
 
     def test_kor_uses_only_four_primary_factor_groups(self):
         result = score_kor_decision({
@@ -183,7 +189,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
         self.assertIn("USO", result["missing"])
 
     def test_usa_bearish_risk_factors_reduce_score(self):
@@ -206,17 +213,60 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertIsNone(result["score"])
 
-    def test_partial_result_can_publish_direction(self):
+    def test_partial_result_is_forced_to_data_wait_and_cannot_publish_direction(self):
         engine = DecisionEngine(
             kor_scorer=lambda snapshot: {
-                "status": "PARTIAL", "score": 35.0, "reason": "some optional factors missing"
+                "status": "PARTIAL", "score": 35.0, "reason": "required inputs missing"
             },
             usa_scorer=lambda snapshot: {
-                "status": "PARTIAL", "score": -35.0, "reason": "some optional factors missing"
+                "status": "PARTIAL", "score": -35.0, "reason": "required inputs missing"
             },
         )
-        self.assertEqual(engine.evaluate_kor(snapshot={})["direction"], "BULLISH")
-        self.assertEqual(engine.evaluate_usa(snapshot={})["direction"], "BEARISH")
+        for result in (
+            engine.evaluate_kor(snapshot={}),
+            engine.evaluate_usa(snapshot={}),
+        ):
+            self.assertEqual(result["status"], "DATA_WAIT")
+            self.assertEqual(result["direction"], "NEUTRAL")
+            self.assertEqual(result["decision"], "WAIT")
+            self.assertIsNone(result["score"])
+
+    def test_missing_momentum_is_not_replaced_by_trend_score(self):
+        snapshot = {
+            key: snap(40.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["QQQ"].pop("change_15m_pct")
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIn("QQQ", result["missing"])
+
+    def test_all_six_usa_etfs_are_required(self):
+        complete = {
+            key: snap(35.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for missing_key in SIMPLE_US_WEIGHTS:
+            with self.subTest(missing=missing_key):
+                incomplete = {key: dict(value) for key, value in complete.items()}
+                incomplete[missing_key] = None
+                result = score_usa_decision(incomplete, now_ts=NOW)
+                self.assertEqual(result["status"], "DATA_WAIT")
+                self.assertIsNone(result["score"])
+                self.assertTrue(any(missing_key in item for item in result["missing"]))
+
+    def test_low_directional_consensus_keeps_result_neutral(self):
+        inputs = {
+            key: snap(-1.43, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        inputs["QQQ"]["trend_score"] = 100.0
+        result = score_usa_decision(inputs, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertGreater(result["score"], 10.0)
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertLess(result["confidence"], 60.0)
 
     def test_direction_thresholds_are_inclusive_plus_minus_ten(self):
         cases = (
