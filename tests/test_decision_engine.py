@@ -100,9 +100,6 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "USO": snap(-25, "USO", "USO", age=24862.0),
             "IEF": snap(10, "IEF", "IEF"),
             "UUP": snap(10, "UUP", "UUP"),
-            "UUP": snap(10, "UUP", "UUP"),
-            "UUP": snap(10, "UUP", "UUP"),
-            "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
@@ -117,6 +114,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(30, "VIXY", "VIXY"),
             "USO": snap(-25, "USO", "USO"),
             "IEF": snap(10, "IEF", "IEF"),
+            "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "DATA_WAIT")
@@ -137,6 +135,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(30, "VIXY", "VIXY"),
             "USO": snap(-25, "USO", "USO"),
             "IEF": snap(10, "IEF", "IEF"),
+            "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
@@ -151,6 +150,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "VIXY": snap(30, "VIXY", "VIXY"),
             "USO": snap(-25, "USO", "USO", age=24862.0),
             "IEF": snap(10, "IEF", "IEF"),
+            "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "PARTIAL")
