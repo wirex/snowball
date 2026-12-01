@@ -7,7 +7,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "12.01.23"
+VERSION = "12.01.24"
 BULLISH_THRESHOLD = 18.0
 BEARISH_THRESHOLD = -18.0
 
