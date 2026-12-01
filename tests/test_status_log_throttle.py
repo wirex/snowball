@@ -132,7 +132,7 @@ class TradingStatusLogThrottleTests(unittest.TestCase):
             line for line in self.source.splitlines()
             if line.startswith('VERSION = "')
         )
-        self.assertRegex(version_line, r'VERSION = "\\d{1,2}\\.\\d{2}\\.\\d{2}"')
+        self.assertRegex(version_line, r'VERSION = "\d{1,2}\.\d{2}\.\d{2}"')
         version = version_line.split('"')[1]
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
