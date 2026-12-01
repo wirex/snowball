@@ -33,6 +33,12 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn("def _market_regime_publish_status(", self.runtime)
         self.assertIn("log_to_all(COL_SUMM, message, trend_direction=", self.runtime)
 
+    def test_market_code_replaces_hard_stop_value_in_column_f(self):
+        self.assertIn('sheet.update_cell(1, 6, "MARKET")', self.sheet_logger)
+        self.assertIn('new_row_data[5] = (', self.sheet_logger)
+        self.assertIn('event_market_mode if event_market_mode in ("KOR", "USA")', self.sheet_logger)
+        self.assertNotIn("actual_hard_stop", self.sheet_logger)
+
     def test_direction_status_has_market_session_and_evaluation_time(self):
         self.assertIn('f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}]', self.runtime)
         self.assertIn("세션:", self.runtime)
