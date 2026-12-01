@@ -118,11 +118,32 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('if mode == "USA":\n        return True', REGIME)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
-        self.assertIn("minute_key = now_ny.strftime", REGIME)
-        self.assertIn("평가=KIS 완료 1분봉마다", REGIME)
-        self.assertIn('"NMIN": "1"', MARKET_DATA)
-        self.assertIn('"NMIN": "5"', MARKET_DATA)
-        self.assertIn("current_5m_bucket", MARKET_DATA)
+        worker_start = REGIME.index("def usa_market_regime_thread():")
+        worker_end = REGIME.index("def install_market_regime_runtime(", worker_start)
+        worker = REGIME[worker_start:worker_end]
+        tick_start = REGIME.index("def _market_regime_usa_tick(")
+        tick_end = REGIME.index("def usa_market_regime_thread(", tick_start)
+        tick = REGIME[tick_start:tick_end]
+
+        # The worker evaluates once per New York minute and passes fresh KIS
+        # minute timestamps into the common Decision Engine.
+        self.assertIn('minute_key = now_ny.strftime("%Y%m%d%H%M")', worker)
+        self.assertIn("if minute_key != last_minute_key:", worker)
+        self.assertIn("_market_regime_usa_tick(", worker)
+        self.assertIn("str(int(stamp) // 60)", tick)
+        self.assertIn('DECISION_ENGINE.evaluate_minute(', tick)
+        self.assertIn('"USA", completed_bar_key, snapshot=snapshot', tick)
+
+        # Each instrument snapshot uses KIS 1m momentum plus a cached native
+        # completed 5m trend; no retired log wording is required.
+        instrument_start = MARKET_DATA.index("def _fetch_kis_usa_instrument_snapshot(")
+        instrument_end = MARKET_DATA.index("def _fetch_kis_usa_simple_snapshot(", instrument_start)
+        instrument = MARKET_DATA[instrument_start:instrument_end]
+        self.assertIn('"NMIN": "1"', instrument)
+        self.assertIn('"NMIN": "5"', instrument)
+        self.assertIn("current_5m_bucket", instrument)
+        self.assertIn("bar_interval_minutes=1", instrument)
+        self.assertIn("bar_interval_minutes=5", instrument)
         self.assertIn('"change_1m_pct": change_1m', STRATEGY)
         self.assertIn("def _factor_signal(", SCORES)
         self.assertIn("TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum", SCORES)
@@ -219,7 +240,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("IEF 미국채 ETF", REGIME)
         self.assertIn("UUP 달러 ETF", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
-        self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
+        # KIS provenance and native 5m bars belong to the market-data
+        # collector, not the regime/status formatter.
+        self.assertIn('"NMIN": "5"', MARKET_DATA)
+        self.assertIn('source="KIS OpenAPI"', MARKET_DATA)
+        self.assertIn("KIS completed 5m bars empty", MARKET_DATA)
         self.assertIn("미수신 입력", REGIME)
         self.assertIn('"component_scores":', SCORES)
         self.assertIn('"factor_rows":', SCORES)
