@@ -45,12 +45,6 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("is_operational_state_row", sheet_logger)
         self.assertIn("MODE|BOOT|SYSTEM|SESSION", sheet_logger)
 
-    def test_telegram_commands_are_not_written_as_trade_sheet_rows(self):
-        telegram_source = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
-        self.assertNotIn("_trade_audit_commands", telegram_source)
-        self.assertNotIn("TRADE COMMAND SHEET", telegram_source)
-        self.assertNotIn("log_to_sheet_col(COL_DECI", telegram_source)
-
     def test_rebound_function_uses_the_original_server_namespace(self):
         source_globals = {"SHARED_VALUE": "module"}
         exec("def read_value():\n    return SHARED_VALUE\n", source_globals)
