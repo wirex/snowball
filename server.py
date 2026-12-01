@@ -9082,9 +9082,9 @@ def _kis_market_regime_float(row, keys, default=None):
 
 
 def _kis_market_regime_parse_bars(
-    payload, is_index=False, source_timezone="America/New_York"
+    payload, is_index=False, source_timezone="America/New_York", now_ts=None
 ):
-    """Normalize KIS output2 OHLC rows into New York-timestamped candles."""
+    """Normalize KIS OHLC rows; AUTO detects KIS futures candle timestamp timezone."""
     if not isinstance(payload, dict):
         return []
     raw_rows = payload.get("output2") or payload.get("output") or []
@@ -9092,7 +9092,51 @@ def _kis_market_regime_parse_bars(
         raw_rows = [raw_rows]
     if not isinstance(raw_rows, list):
         return []
-    source_zone = ZoneInfo(str(source_timezone or "America/New_York"))
+
+    source_zone_name = str(source_timezone or "America/New_York").strip()
+    if source_zone_name.upper() == "AUTO":
+        now_value = float(now_ts if now_ts is not None else time.time())
+        latest_naive = None
+        for raw in raw_rows:
+            if not isinstance(raw, dict):
+                continue
+            date_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xymd", "stck_bsop_date", "data_date", "date", "trade_date"), ""
+                )) if ch.isdigit()
+            )[:8]
+            time_key = "".join(
+                ch for ch in str(_kis_market_regime_pick(
+                    raw, ("xhms", "stck_cntg_hour", "data_time", "time", "trade_time"), ""
+                )) if ch.isdigit()
+            )
+            if len(date_key) != 8 or len(time_key) < 4:
+                continue
+            time_key = time_key[:6] if len(time_key) >= 6 else time_key[:4] + "00"
+            try:
+                candidate = datetime.strptime(date_key + time_key, "%Y%m%d%H%M%S")
+            except ValueError:
+                continue
+            if latest_naive is None or candidate > latest_naive:
+                latest_naive = candidate
+
+        if latest_naive is None:
+            return []
+        zone_candidates = ("Asia/Seoul", "America/Chicago", "America/New_York")
+        scored_zones = []
+        for zone_name in zone_candidates:
+            stamp = latest_naive.replace(tzinfo=ZoneInfo(zone_name)).timestamp()
+            age = now_value - stamp
+            if 0.0 <= age <= 36.0 * 3600.0:
+                rank = (0, age)
+            elif -300.0 <= age < 0.0:
+                rank = (1, abs(age))
+            else:
+                rank = (2, abs(age))
+            scored_zones.append((rank, zone_name))
+        source_zone_name = min(scored_zones, key=lambda item: item[0])[1]
+
+    source_zone = ZoneInfo(source_zone_name)
     timezone_ny = ZoneInfo("America/New_York")
     rows = []
     for raw in raw_rows:
@@ -9146,6 +9190,7 @@ def _kis_market_regime_parse_bars(
             "low": min(close, low if low is not None else close),
             "close": close,
             "volume": max(0.0, volume),
+            "_source_timezone": source_zone_name,
         })
     rows.sort(key=lambda row: row["timestamp"])
     deduplicated = {row["timestamp"]: row for row in rows}
