@@ -48,13 +48,40 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_analyze_trend_detects_uptrend_downtrend_and_fast_turn(self):
-        rising = [100.0 + index * 0.15 for index in range(100)]
-        falling = [120.0 - index * 0.15 for index in range(100)]
-        reversal = rising + [rising[-1] - index * 0.55 for index in range(14)]
-        self.assertEqual(strategy.analyze_trend(rising)["trend_direction"], "BULLISH")
-        self.assertEqual(strategy.analyze_trend(falling)["trend_direction"], "BEARISH")
-        self.assertLess(strategy.analyze_trend(reversal)["trend_score"], 0.0)
+    def test_kor_and_usa_share_one_completed_bar_trend_analyzer(self):
+        from forecast_engine import analyze_completed_trend
+
+        base_ts = (1_795_000_000 // 300) * 300
+
+        def minute_bars(prices):
+            return [
+                {
+                    "timestamp": base_ts + index * 60,
+                    "open": price,
+                    "high": price + 0.03,
+                    "low": price - 0.03,
+                    "close": price,
+                }
+                for index, price in enumerate(prices)
+            ]
+
+        rising = [100.0 + index * 0.15 for index in range(150)]
+        falling = [130.0 - index * 0.15 for index in range(150)]
+        reversal = (
+            [100.0 + index * 0.15 for index in range(100)]
+            + [115.0 - index * 0.55 for index in range(100)]
+        )
+        up = analyze_completed_trend(minute_bars(rising))
+        down = analyze_completed_trend(minute_bars(falling))
+        turn = analyze_completed_trend(minute_bars(reversal))
+
+        self.assertTrue(up["ready"])
+        self.assertTrue(down["ready"])
+        self.assertTrue(turn["ready"])
+        self.assertEqual(up["trend_direction"], "BULLISH")
+        self.assertEqual(down["trend_direction"], "BEARISH")
+        self.assertLess(turn["trend_score"], 0.0)
+        self.assertEqual(up["basis"], "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
 
 
