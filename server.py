@@ -1401,7 +1401,7 @@ def notify_usa_trade_blackout_boundaries():
             if phase == "START":
                 headline = "⛔ [USA 매매중단 시작]"
                 boot_text = " (서버 시작 시 중단 상태 감지)" if event.get("boot") else ""
-                message = "\\n".join([
+                message = "\n".join([
                     f"{headline}{boot_text} — {reason}",
                     f"• 중단 시간: {window_label}",
                     "• 자동·수동·손절·하드스톱·레인지 청산 등 모든 신규 주문 중단",
@@ -1409,7 +1409,7 @@ def notify_usa_trade_blackout_boundaries():
                     f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
                 ])
             elif phase == "END":
-                message = "\\n".join([
+                message = "\n".join([
                     f"✅ [USA 매매중단 종료] — {reason}",
                     f"• 중단 시간: {window_label}",
                     "• 매매 금지 시간 종료 — 주문은 지원 세션·/auto 및 기존 안전조건 확인 후 가능",
