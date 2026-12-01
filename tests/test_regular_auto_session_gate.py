@@ -117,6 +117,34 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.namespace["is_observation_mode"] = lambda: True
         self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 25, 10, 0)))
 
+    def test_usa_blackout_gate_is_non_bypassable_for_manual_and_risk_orders(self):
+        start = ORDER_SOURCE.index("# The USA blackout timetable blocks EVERY new order")
+        end = ORDER_SOURCE.index("# General automatic orders also require", start)
+        gate = ORDER_SOURCE[start:end]
+
+        # A blackout match always returns before any KIS order request; there is no
+        # manual, hard-stop, range-guard, reversal, or market-close bypass.
+        self.assertIn("if _usa_blackout_reason:", gate)
+        self.assertIn("return False", gate)
+        self.assertNotIn("_usa_emergency_exit", gate)
+        self.assertNotIn("and not is_manual", gate)
+        self.assertNotIn("is_range_guard", gate)
+        self.assertNotIn("is_market_close", gate)
+        self.assertNotIn("is_early_reversal_exit", gate)
+
+    def test_stop_loss_worker_defers_risk_orders_during_usa_blackout(self):
+        start = SERVER_SOURCE.index("def _execute_stop_loss_order(")
+        end = SERVER_SOURCE.index("# ==============================================================================", start)
+        stop_source = SERVER_SOURCE[start:end]
+
+        self.assertIn("usa_auto_trade_blackout_reason(_stop_now_kst)", stop_source)
+        self.assertIn("USA RISK ORDER PAUSE", stop_source)
+        self.assertIn("return False", stop_source)
+        self.assertLess(
+            stop_source.index("usa_auto_trade_blackout_reason(_stop_now_kst)"),
+            stop_source.index("STOP_LOSS_IN_PROGRESS = True"),
+        )
+
     def test_regular_only_override_was_removed(self):
         self.assertNotIn("AUTO_TRADE_REGULAR_SESSION_ONLY", SERVER_SOURCE)
 
