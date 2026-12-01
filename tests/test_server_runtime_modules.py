@@ -90,6 +90,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('응답 JSON 파싱 실패', server_source)
         self.assertIn('ast.literal_eval(raw_text)', server_source)
         self.assertIn('KIS→2차 공급자 전환', strategy_source)
+        self.assertIn('"trend_bars": int(_number(trend.get("five_minute_bars")', strategy_source)
+        self.assertIn('추세 품질 진단', runtime_source)
+        self.assertIn('trend_required_bars', runtime_source)
 
         self.assertIn('"K200F": 40.0', strategy_source)
         self.assertIn('"SAMSUNG": 20.0', strategy_source)
