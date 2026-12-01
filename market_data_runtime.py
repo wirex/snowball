@@ -448,36 +448,35 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
     etf_proxy_specs = (
-        # IEF is NASDAQ-listed: use BAQ for the US daytime session.
-        ("US10Y", "IEF", "BAQ", ("NAS",)),
-        # VIXY and USO use the AMEX/NYSE-Arca route: BAA for DAY, AMS otherwise.
-        ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
-        ("WTI", "USO", "BAA", ("AMS",)),
-        ("DXY", "UUP", "BAA", ("AMS",)),
+        # All four macro factors are keyed by their actual listed ETF ticker.
+        ("IEF", "BAQ", ("NAS",)),
+        ("VIXY", "BAA", ("AMS", "NAS")),
+        ("USO", "BAA", ("AMS",)),
+        ("UUP", "BAA", ("AMS",)),
     )
-    for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
+    for ticker, daytime_exchange, standard_exchanges in etf_proxy_specs:
         exchanges = (
             (daytime_exchange,) + tuple(standard_exchanges)
             if session == "DAY" else tuple(standard_exchanges)
         )
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
-            symbol, exchanges, now_ts, stock_path
+            ticker, exchanges, now_ts, stock_path
         )
         if best_snapshot is not None:
             best_snapshot.update({
-                "symbol": symbol, "source_symbol": symbol,
-                "proxy_symbol": symbol, "proxy_for": macro_key,
+                "symbol": ticker, "source_symbol": ticker,
+                "proxy_symbol": ticker, "proxy_for": ticker,
             })
-            result["macro"][macro_key] = best_snapshot
+            result["macro"][ticker] = best_snapshot
             trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
             if not bool(trend.get("ready")):
-                result["errors"][f"ETF:{symbol}"] = (
-                    f"KIS {symbol} 5분 추세봉 부족"
+                result["errors"][f"ETF:{ticker}"] = (
+                    f"KIS {ticker} 5분 추세봉 부족"
                     f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 10)})"
                     + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
                 )
         else:
-            result["errors"][f"ETF:{symbol}"] = (
+            result["errors"][f"ETF:{ticker}"] = (
                 "KIS ETF 분봉 조회 실패"
                 + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
             )
@@ -495,9 +494,9 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
+    etf_tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
     result = {
-        "QQQ": None, "SOXX": None, "VIXY": None,
-        "USO": None, "IEF": None,
+        **{ticker: None for ticker in etf_tickers},
         "errors": {}, "source": "KIS OpenAPI",
     }
 
@@ -508,7 +507,10 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
                 ticker, exchanges, now_ts, stock_path
             )
             if snapshot is not None:
-                snapshot.update({"symbol": ticker, "source_symbol": ticker})
+                snapshot.update({
+                    "symbol": ticker, "source_symbol": ticker,
+                    "proxy_symbol": ticker, "proxy_for": ticker,
+                })
                 result[ticker] = snapshot
             elif errors:
                 result["errors"][ticker] = "; ".join(errors)
@@ -520,17 +522,15 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
         rows = macro.get("macro") if isinstance(macro, dict) else {}
         errors = macro.get("errors") if isinstance(macro, dict) else {}
-        for macro_key, ticker in (
-            ("VIX", "VIXY"), ("WTI", "USO"), ("US10Y", "IEF"),
-        ):
-            item = rows.get(macro_key) if isinstance(rows, dict) else None
+        for ticker in ("VIXY", "USO", "IEF", "UUP"):
+            item = rows.get(ticker) if isinstance(rows, dict) else None
             if isinstance(item, dict):
                 copied = dict(item)
                 copied.update({
                     "symbol": ticker,
                     "source_symbol": ticker,
                     "proxy_symbol": ticker,
-                    "proxy_for": macro_key,
+                    "proxy_for": ticker,
                 })
                 result[ticker] = copied
             elif isinstance(errors, dict) and errors.get(f"ETF:{ticker}"):

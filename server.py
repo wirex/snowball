@@ -5,14 +5,14 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.27
+# Version: 12.01.28
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Legacy Nasdaq-futures feed; retired for ETF-only market inputs in 12.01.27.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.27"
+VERSION = "12.01.28"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -133,7 +133,6 @@ from market_regime_strategy import (
     SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
     SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
     fetch_kor_bluechip_snapshots,
-    fetch_usa_market_snapshot as fetch_usa_market_regime_snapshot,
     build_usa_intraday_snapshot_from_bars,
     usa_market_cycle_key,
     merge_usa_market_session_bars,
@@ -559,19 +558,6 @@ LIVE_CONFIG = {
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_KOR": 0.60,
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_KOR": 0.90,
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_KOR": 2.00,
-    # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
-    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": False,
-    "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
-    "USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN": 3.0,
-    "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
-    "USA_DAY_SOX_INTRADAY_MIN_15M_PCT": 0.20,
-    "USA_DAY_SOX_DAILY_MIN_CHANGE_PCT": 0.50,
-    "USA_DAY_SOX_EMA15_MIN_SLOPE_PCT": 0.03,
-    "USA_DAY_SOX_PULLBACK_TOLERANCE_PCT": 0.20,
-    "USA_DAY_SOX_BREAK_BUFFER_PCT": 0.02,
-    "USA_DAY_SOX_RVOL_MIN": 1.10,
-    "_USA_DAY_SOX_PULLBACK_LAST_EVENT_KEY": "",
-    "_USA_DAY_SOX_PULLBACK_LAST_RESULT": {},
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_3M_LEFT_BARS": 4,
     "MAJOR_SWING_3M_RIGHT_BARS": 3,
