@@ -1301,8 +1301,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
     # continue through the configured external providers as explicit fallbacks.
 
     attempts = []
-    # Alpaca and Twelve Data stock endpoints must not be called for index,
-    # futures, or FX symbols (e.g. ^SOX, NQ=F, DX-Y.NYB).
+    # Alpaca and Twelve Data stock endpoints are used only for listed stocks and ETFs.
     stock_or_etf_symbol = bool(symbol) and all(
         character.isalnum() or character == "."
         for character in str(symbol).upper().strip()
@@ -2427,8 +2426,8 @@ def score_usa_market_regime(snapshot, params=None):
         source_frequency = str(
             (macro.get(key) or {}).get("source_frequency") or "1m"
         ).lower()
-        # FRED daily close is an acceptable off-session reference, but it must
-        # never authorize regular-session direction/order decisions as if live.
+        # A daily ETF close is an off-session reference only; it cannot
+        # authorize regular-session direction/order decisions as if live.
         if not bool(snapshot.get("off_session")) and source_frequency in {"1d", "daily"}:
             required_macro_missing.append(f"{key}(정규장 실시간 자료 필요)")
     required_macro = not required_macro_missing
@@ -2439,7 +2438,7 @@ def score_usa_market_regime(snapshot, params=None):
         if configured_macro_weight > 0 else 0.0
     )
 
-    # Nasdaq futures remain visible as a market reference, but are not scored twice.
+    # QQQ remains visible as an ETF market reference, but is not scored twice.
     reference_macro_scores = {}
     reference_macro = {}
     for key in ("QQQ",):
@@ -2569,11 +2568,11 @@ def score_usa_market_regime(snapshot, params=None):
     if imputed_macro_keys:
         reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 참고용 평균 대체"
 
-    nq_reference = reference_macro.get("NQ")
-    if nq_reference:
+    qqq_reference = reference_macro.get("QQQ")
+    if qqq_reference:
         reason += (
-            f" | NQ 참고 {nq_reference.get('day_change_pct', 0.0):+.2f}%"
-            f"/15분 {nq_reference.get('change_15m_pct', 0.0):+.2f}%"
+            f" | QQQ 참고 {qqq_reference.get('day_change_pct', 0.0):+.2f}%"
+            f"/15분 {qqq_reference.get('change_15m_pct', 0.0):+.2f}%"
             " (별도 가중치 미적용)"
         )
 
@@ -3133,8 +3132,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
 # =============================================================================
 # 12.01.10 — Compact Decision Engine inputs and scoring.
 # KOR: KOSPI200 futures 40 / Samsung 20 / SK hynix 20 / US context 20.
-# USA: Nasdaq futures 30 / SOXX 30 / VIX 15 / crude oil 10 / 10Y yields 15.
-# VIX/USO/TNX are contrarian risk factors; VIXY, USO and IEF are ETF proxies.
+# USA: QQQ 30 / SOXX 30 / VIXY 15 / USO 10 / IEF 15.
+# VIXY and USO are inverse risk factors; IEF is a direct Treasury-price factor.
 # =============================================================================
 
 SIMPLE_KOR_WEIGHTS = {
@@ -3256,8 +3255,7 @@ def score_kor_decision(snapshot, now_ts=None):
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
     domestic_age = 86400.0 if off_session else 180.0
-    # During KOR cash hours the latest US cash-market close is a valid context;
-    # Nasdaq futures remain the fresher continuously-traded input.
+    # During KOR cash hours the latest completed U.S. ETF close is valid context.
     us_intraday_age = 86400.0
     us_cash_age = 604800.0
 
