@@ -259,7 +259,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
             age_sec = _safe_float(row.get("age_sec"), None)
             age_text = f"{age_sec:.0f}s" if age_sec is not None else "age=N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
-            required = int(_safe_float(row.get("trend_required_bars"), 10) or 49)
+            required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
             ready = "Y" if bool(row.get("trend_ready")) else "N"
             reason = str(row.get("trend_reason") or "").strip()
             item = f"{key}:{bars}/{required}봉, age={age_text}, ready={ready}"
