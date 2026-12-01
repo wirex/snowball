@@ -5,12 +5,13 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.24
+# Version: 12.01.25
+# 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.24"
+VERSION = "12.01.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
