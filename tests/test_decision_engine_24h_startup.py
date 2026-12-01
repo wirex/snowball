@@ -16,8 +16,8 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.01.09"', DECISION)
-        self.assertIn('# Version: 12.01.09', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.01.10"', DECISION)
+        self.assertIn('# Version: 12.01.10', SERVER.splitlines()[:10])
 
 
     def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
@@ -41,7 +41,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(keys["twelve_data_api_key"], "twelve-config")
         self.assertEqual(keys["databento_dataset"], "EQUS.MINI")
 
-    def test_market_engine_windows_are_exclusive_and_cover_all_24_hours(self):
+    def test_kor_window_and_usa_24h_analysis_are_independent(self):
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
@@ -53,14 +53,13 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         def at(hour, minute=0):
             return datetime(2026, 11, 30, hour, minute, tzinfo=kst)
 
-        self.assertTrue(is_active("USA", at(7, 59)))
+        # USA scores all day, including Korean market hours and session gaps.
+        for hour in range(24):
+            self.assertTrue(is_active("USA", at(hour)))
         self.assertTrue(is_active("KOR", at(8, 0)))
-        self.assertFalse(is_active("USA", at(8, 0)))
         self.assertTrue(is_active("KOR", at(15, 59)))
-        self.assertFalse(is_active("KOR", at(16, 0)))
-        self.assertTrue(is_active("USA", at(16, 0)))
         self.assertFalse(is_active("KOR", at(7, 59)))
-        self.assertFalse(is_active("USA", at(15, 59)))
+        self.assertFalse(is_active("KOR", at(16, 0)))
 
     def test_kor_worker_and_direct_strategy_calls_obey_0800_1600_window(self):
         worker_start = SERVER.index("def kor_session_vwap_thread():")
@@ -73,7 +72,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick_end = REGIME.index("def _market_regime_fetch_usa_snapshot(", tick_start)
         tick = REGIME[tick_start:tick_end]
 
-        self.assertIn('"_market_regime_engine_window_active"', SERVER)
+        self.assertIn('"_market_regime_engine_window_active"', REGIME)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
         self.assertIn("if not window_active:", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
@@ -82,7 +81,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("run_kor_session_vwap_strategy_serialized(", worker)
 
-    def test_usa_worker_and_direct_tick_obey_1600_to_0800_window(self):
+    def test_usa_worker_and_direct_tick_analyze_24_hours(self):
         start = REGIME.index("def usa_market_regime_thread():")
         end = REGIME.index("def install_market_regime_runtime(", start)
         worker = REGIME[start:end]
@@ -93,12 +92,13 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', worker)
         self.assertIn("if not window_active:", worker)
         self.assertIn('get_usa_session(now_kst) == "DAY"', worker)
-        self.assertIn('_fetch_kis_usa_market_regime_snapshot', worker)
+        self.assertIn('_fetch_kis_usa_simple_snapshot', worker)
         self.assertIn("last_daymarket_warmup_bucket", worker)
-        self.assertIn("방향평가=16:00~익일 08:00 KST", worker)
+        self.assertIn("방향평가=24시간 (KOR 분석과 병행)", worker)
+        self.assertIn('if mode == "USA":\n        return True', REGIME)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
-        self.assertIn('range_period = "5d"', tick)
+        self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
         self.assertIn("off_session_intraday_max_age_sec", SCORES)
         self.assertIn("off_session_daily_max_age_sec", SCORES)
         self.assertIn("900.0", SCORES)
@@ -108,7 +108,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
         self.assertIn("if not _market_regime_engine_window_active(mode, now_kst):", REGIME)
-        self.assertIn("if local_clock < entry_start or local_clock >= close_start:", REGIME)
+        self.assertIn("if local_clock >= close_start:", REGIME)
+        self.assertIn("if local_clock < entry_start:", REGIME)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', REGIME + SERVER)
         self.assertIn('if not is_regular_auto_trade_session(mode, "SELL", now_kst):', EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
@@ -127,10 +128,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         notice_end = SERVER.index("def is_usa_open_warmup_active(", notice_start)
         notice = SERVER[notice_start:notice_end]
         self.assertIn("send_telegram_message(", notice)
-        self.assertIn("log_to_sheet_col(COL_SUMM, message", notice)
+        self.assertIn("log_to_sheet_col(", notice)
+        self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
         self.assertIn('("TELEGRAM", "SHEET")', notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
-        self.assertIn("KOR 08:00~16:00 KST / USA 16:00~익일 08:00 KST", SERVER)
+        self.assertIn("KOR 08:00~16:00 KST / USA 24시간 병행", SERVER)
 
     def test_session_and_boot_messages_pass_the_telegram_background_filter(self):
         start = SERVER.index("def send_telegram_message(")
@@ -143,12 +145,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
         self.assertIn("항목별 평가 점수", REGIME)
-        self.assertIn("SOXX 구성종목별 다중시간대 추세구조 점수", REGIME)
-        self.assertIn("거시 항목별 역방향 반영 점수", REGIME)
-        self.assertIn("국내 수급·환율", REGIME)
-        self.assertIn("필수 거시 실제 원값·출처·봉 수", REGIME)
-        self.assertIn("5분봉 {int(bars)}/{int(required_bars or 49)}", REGIME)
-        self.assertIn("/실제점수 제외·참고 평균 보정", REGIME)
+        self.assertIn("미국 10년물 TNX/IEF", REGIME)
+        self.assertIn("원유 CL=F", REGIME)
+        self.assertIn("KOSPI200 선물", REGIME)
+        self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
+        self.assertIn("VIX/VIXY", REGIME)
+        self.assertIn("미수신 입력", REGIME)
         self.assertIn('"raw_rows": {key: dict(value) for key, value in macro_rows.items()}', SCORES)
         self.assertIn('.upper().startswith("KIS")', SCORES)
         self.assertIn("component_scores_by_ticker", SCORES)
