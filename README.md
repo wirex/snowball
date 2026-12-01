@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.15
+## Current production architecture — 12.01.16
+
+**KIS market-data separation — 12.01.16:** `market_data_runtime.py` now owns KIS USA instrument snapshots, macro ETF snapshots, response parsing, DAYMARKET/PREMARKET/REGULAR/AFTER candle retrieval, and market DataFrame adapters. Its functions are rebound to the shared server namespace, preserving existing configuration, cache, request-throttle, archive, and diagnostic state.
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
