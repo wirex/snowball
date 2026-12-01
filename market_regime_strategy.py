@@ -3085,7 +3085,7 @@ def score_usa_decision(snapshot, now_ts=None):
         "status": "READY" if not missing else "PARTIAL",
         "score": score,
         "reason": (
-            "QQQ·SOXX·VIXY·USO·IEF·UUP ETF 추세 종합"
+            "QQQ·SOXX·VIXY·USO·IEF·UUP 완료 5분 추세구조 70% + 1분 모멘텀 30% 종합"
             + ("" if not missing else " | 미수신: " + ", ".join(labels[key] for key in missing))
         ),
         "component_scores": {
