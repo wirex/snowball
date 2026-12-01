@@ -1435,7 +1435,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     )
                     save_usa_buffer()
 
-            # 새 미국 거래일 경계에서는 신호 기준일을 바꾸되, USA DAY SOX 15분 EMA와
+            # 새 미국 거래일 경계에서는 신호 기준일을 바꾸되, USA DAY SOXX 15분 EMA와
             # BOS 구조 계산에 필요한 완료봉 문맥을 보존한다. 세션별 지표는 별도 session key를 사용한다.
             if last_date != current_date:
                 _archive_usa_session_bar(ticker, last)
