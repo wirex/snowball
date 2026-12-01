@@ -3142,3 +3142,283 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
         },
     }
 
+
+# =============================================================================
+# 12.01.10 — Simple Decision Engine inputs and scoring.
+# Active engine uses only KOR KOSPI200 futures/Samsung/SK hynix/US context,
+# and USA Nasdaq futures/SOXX/IEF. Legacy scorers above remain for historical
+# test compatibility; the live DecisionEngine does not call them.
+# =============================================================================
+
+SIMPLE_KOR_WEIGHTS = {
+    "K200F": 40.0,
+    "SAMSUNG": 20.0,
+    "SK_HYNIX": 20.0,
+    "US_MARKET": 20.0,
+}
+SIMPLE_US_WEIGHTS = {"NQ": 40.0, "SOXX": 40.0, "IEF": 20.0}
+
+
+def _simple_factor_score(snapshot, *, now_ts, max_age_sec):
+    """Return a bounded completed-trend score only when its source is fresh."""
+    if not isinstance(snapshot, dict):
+        return None
+    stamp = _number(snapshot.get("timestamp"), None)
+    age = _number(snapshot.get("age_sec"), None)
+    if age is None and stamp is not None and stamp > 0:
+        age = max(0.0, float(now_ts) - stamp)
+    if age is None or age > float(max_age_sec):
+        return None
+    trend = _number(snapshot.get("trend_score"), None)
+    if trend is None:
+        nested = snapshot.get("trend")
+        if isinstance(nested, dict):
+            trend = _number(nested.get("trend_score"), None)
+    if trend is None:
+        return None
+    return _clamp(float(trend) / 100.0)
+
+
+def _simple_factor_row(snapshot, score):
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    return {
+        "score": round(score * 100.0, 2) if score is not None else None,
+        "last_value": _number(snapshot.get("last"), None),
+        "age_sec": _number(snapshot.get("age_sec"), None),
+        "timestamp": _number(snapshot.get("timestamp"), None),
+        "source": str(snapshot.get("source") or ""),
+        "symbol": str(snapshot.get("symbol") or snapshot.get("source_symbol") or ""),
+        "source_frequency": str(snapshot.get("source_frequency") or ""),
+    }
+
+
+def _simple_weighted_score(values, weights):
+    available = [
+        (key, float(weights[key]), float(value))
+        for key, value in values.items()
+        if value is not None and key in weights and float(weights[key]) > 0
+    ]
+    total_weight = sum(item[1] for item in available)
+    if total_weight <= 0:
+        return None
+    return max(-1.0, min(1.0, sum(weight * value for _, weight, value in available) / total_weight))
+
+
+def score_kor_decision(snapshot, now_ts=None):
+    """KOR: KOSPI200 futures 40%, Samsung 20%, SK hynix 20%, US context 20%."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    off_session = bool(snapshot.get("off_session"))
+    domestic_age = 86400.0 if off_session else 180.0
+    us_futures_age = 21600.0 if off_session else 900.0
+    us_cash_age = 604800.0 if off_session else 900.0
+
+    futures = snapshot.get("futures")
+    stocks = snapshot.get("stocks") if isinstance(snapshot.get("stocks"), dict) else {}
+    us_market = snapshot.get("us_market") if isinstance(snapshot.get("us_market"), dict) else {}
+
+    futures_score = _simple_factor_score(
+        futures, now_ts=now_value, max_age_sec=domestic_age
+    )
+    if futures_score is None:
+        return {
+            "status": "DATA_WAIT",
+            "score": None,
+            "reason": "국내 KOSPI200 선물의 신선한 완료봉 추세 데이터가 없어 방향 판정을 보류합니다.",
+            "component_scores": {"K200F": None, "SAMSUNG": None, "SK_HYNIX": None, "US_MARKET": None},
+            "factor_weights": dict(SIMPLE_KOR_WEIGHTS),
+            "factor_rows": {"K200F": _simple_factor_row(futures, None)},
+            "us_market_scores": {},
+            "us_market_weights": dict(SIMPLE_US_WEIGHTS),
+            "missing": ["KOSPI200 선물"],
+        }
+
+    samsung_score = _simple_factor_score(
+        stocks.get("SAMSUNG"), now_ts=now_value, max_age_sec=domestic_age
+    )
+    hynix_score = _simple_factor_score(
+        stocks.get("SK_HYNIX"), now_ts=now_value, max_age_sec=domestic_age
+    )
+    us_limits = {"NQ": us_futures_age, "SOXX": us_cash_age, "IEF": us_cash_age}
+    us_scores = {
+        key: _simple_factor_score(
+            us_market.get(key), now_ts=now_value, max_age_sec=us_limits[key]
+        )
+        for key in ("NQ", "SOXX", "IEF")
+    }
+    us_group_score = _simple_weighted_score(us_scores, SIMPLE_US_WEIGHTS)
+
+    factors = {
+        "K200F": futures_score,
+        "SAMSUNG": samsung_score,
+        "SK_HYNIX": hynix_score,
+        "US_MARKET": us_group_score,
+    }
+    score_unit = _simple_weighted_score(factors, SIMPLE_KOR_WEIGHTS)
+    score = round(score_unit * 100.0, 2) if score_unit is not None else None
+
+    missing = [
+        label for key, label in (
+            ("SAMSUNG", "삼성전자"),
+            ("SK_HYNIX", "SK하이닉스"),
+            ("US_MARKET", "미국시장(NQ/SOXX/IEF)"),
+        )
+        if factors[key] is None
+    ]
+    if us_group_score is not None:
+        missing.extend(
+            f"미국 {key}" for key in ("NQ", "SOXX", "IEF") if us_scores[key] is None
+        )
+    complete = not missing
+    return {
+        "status": "READY" if complete else "PARTIAL",
+        "score": score,
+        "reason": (
+            "국내 선물 추세를 중심으로 삼성전자·하이닉스·미국시장 추세를 반영"
+            + ("" if complete else " | 일부 보조 데이터 미수신: " + ", ".join(missing))
+        ),
+        "component_scores": {
+            key: round(value * 100.0, 2) if value is not None else None
+            for key, value in factors.items()
+        },
+        "factor_weights": dict(SIMPLE_KOR_WEIGHTS),
+        "factor_rows": {
+            "K200F": _simple_factor_row(futures, futures_score),
+            "SAMSUNG": _simple_factor_row(stocks.get("SAMSUNG"), samsung_score),
+            "SK_HYNIX": _simple_factor_row(stocks.get("SK_HYNIX"), hynix_score),
+        },
+        "us_market_scores": {
+            key: round(value * 100.0, 2) if value is not None else None
+            for key, value in us_scores.items()
+        },
+        "us_market_weights": dict(SIMPLE_US_WEIGHTS),
+        "us_market_rows": {
+            key: _simple_factor_row(us_market.get(key), us_scores[key])
+            for key in ("NQ", "SOXX", "IEF")
+        },
+        "missing": missing,
+        "data_key": ":".join(
+            str(int(_number(row.get("timestamp"), 0.0) or 0) // 60)
+            for row in (
+                futures if isinstance(futures, dict) else {},
+                stocks.get("SAMSUNG") if isinstance(stocks.get("SAMSUNG"), dict) else {},
+                stocks.get("SK_HYNIX") if isinstance(stocks.get("SK_HYNIX"), dict) else {},
+                us_market.get("NQ") if isinstance(us_market.get("NQ"), dict) else {},
+                us_market.get("SOXX") if isinstance(us_market.get("SOXX"), dict) else {},
+                us_market.get("IEF") if isinstance(us_market.get("IEF"), dict) else {},
+            )
+        ),
+    }
+
+
+def score_usa_decision(snapshot, now_ts=None):
+    """USA: Nasdaq futures 40%, SOXX 40%, IEF (10Y yield proxy) 20%."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    off_session = bool(snapshot.get("off_session"))
+    limits = {
+        "NQ": 900.0 if off_session else 180.0,
+        "SOXX": 86400.0 if off_session else 180.0,
+        "IEF": 86400.0 if off_session else 180.0,
+    }
+    values = {
+        key: _simple_factor_score(
+            snapshot.get(key), now_ts=now_value, max_age_sec=limits[key]
+        )
+        for key in ("NQ", "SOXX", "IEF")
+    }
+    available = sum(value is not None for value in values.values())
+    if available < 2:
+        missing = [key for key, value in values.items() if value is None]
+        return {
+            "status": "DATA_WAIT",
+            "score": None,
+            "reason": "나스닥 선물·SOXX·IEF 중 유효한 추세 데이터가 2개 미만입니다: " + ", ".join(missing),
+            "component_scores": {
+                key: round(value * 100.0, 2) if value is not None else None
+                for key, value in values.items()
+            },
+            "factor_weights": dict(SIMPLE_US_WEIGHTS),
+            "factor_rows": {
+                key: _simple_factor_row(snapshot.get(key), values[key])
+                for key in ("NQ", "SOXX", "IEF")
+            },
+            "missing": missing,
+        }
+    score_unit = _simple_weighted_score(values, SIMPLE_US_WEIGHTS)
+    missing = [key for key, value in values.items() if value is None]
+    return {
+        "status": "READY" if not missing else "PARTIAL",
+        "score": round(score_unit * 100.0, 2),
+        "reason": (
+            "나스닥 선물·SOXX·미국 10년물(IEF 대용치) 추세 종합"
+            + ("" if not missing else " | 일부 입력 누락: " + ", ".join(missing))
+        ),
+        "component_scores": {
+            key: round(value * 100.0, 2) if value is not None else None
+            for key, value in values.items()
+        },
+        "factor_weights": dict(SIMPLE_US_WEIGHTS),
+        "factor_rows": {
+            key: _simple_factor_row(snapshot.get(key), values[key])
+            for key in ("NQ", "SOXX", "IEF")
+        },
+        "missing": missing,
+        "data_key": ":".join(
+            str(int(_number((snapshot.get(key) or {}).get("timestamp"), 0.0) or 0) // 60)
+            for key in ("NQ", "SOXX", "IEF")
+        ),
+    }
+
+
+def fetch_simple_us_market_snapshot(
+    now_ts=None, max_workers=2, provider_keys=None, kis_snapshot_fetcher=None
+):
+    """Fetch only SOXX and KIS IEF; Nasdaq futures are a separate live input."""
+    now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
+    result = {"NQ": None, "SOXX": None, "IEF": None, "errors": {}, "fetched_at": now_value}
+
+    if callable(kis_snapshot_fetcher):
+        try:
+            kis_data = kis_snapshot_fetcher(now_ts=now_value)
+            if isinstance(kis_data, dict):
+                result["SOXX"] = kis_data.get("SOXX")
+                result["IEF"] = kis_data.get("IEF")
+                if isinstance(kis_data.get("errors"), dict):
+                    result["errors"].update(kis_data["errors"])
+        except Exception as exc:
+            result["errors"]["KIS"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+
+    fetch_symbols = {"NQ": ("NQ=F", "1d")}
+    soxx_issue = _intraday_snapshot_quality_issue(
+        result.get("SOXX"), now_ts=now_value, max_age_sec=180.0, key="SOXX"
+    )
+    if soxx_issue:
+        fetch_symbols["SOXX"] = ("SOXX", "5d")
+
+    with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
+        future_map = {
+            pool.submit(
+                _fetch_intraday_snapshot_with_fallbacks,
+                symbol,
+                key,
+                now_ts=now_value,
+                range_period=period,
+                provider_keys=provider_keys,
+                trend_analyzer=analyze_usa_trend,
+                max_age_sec=180.0,
+                prior_snapshot=result.get(key),
+            ): key
+            for key, (symbol, period) in fetch_symbols.items()
+        }
+        for future in as_completed(future_map):
+            key = future_map[future]
+            try:
+                result[key] = future.result()
+            except Exception as exc:
+                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:180]}"
+
+    if not isinstance(result.get("IEF"), dict):
+        result["errors"].setdefault("IEF", "KIS IEF(미국 10년물 대용치) 데이터 없음")
+    return result
