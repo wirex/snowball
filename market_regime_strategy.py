@@ -2965,7 +2965,7 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 def score_usa_decision(snapshot, now_ts=None):
-    """USA: QQQ 30, SOXX 30, VIXY 15, USO 10, and IEF 15."""
+    """USA: QQQ 30, SOXX 30, VIXY 12, USO 8, IEF 12, and UUP 8."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
@@ -3006,7 +3006,7 @@ def score_usa_decision(snapshot, now_ts=None):
         missing = [key for key, value in values.items() if value is None]
         return {
             "status": "DATA_WAIT", "score": None,
-            "reason": "QQQ와 SOXX, 그리고 VIXY·USO·IEF 보조지표 1개 이상이 필요합니다: " + ", ".join(missing),
+            "reason": "QQQ와 SOXX, 그리고 VIXY·USO·IEF·UUP 보조지표 1개 이상이 필요합니다: " + ", ".join(missing),
             "component_scores": {
                 key: round(value * 100.0, 2) if value is not None else None
                 for key, value in values.items()
@@ -3026,13 +3026,13 @@ def score_usa_decision(snapshot, now_ts=None):
     missing = [key for key, value in values.items() if value is None]
     labels = {
         "QQQ": "QQQ", "SOXX": "SOXX", "VIXY": "VIXY",
-        "USO": "원유 USO ETF", "IEF": "미국채 IEF",
+        "USO": "원유 USO ETF", "IEF": "미국채 IEF", "UUP": "달러 UUP ETF",
     }
     return {
         "status": "READY" if not missing else "PARTIAL",
         "score": score,
         "reason": (
-            "QQQ·SOXX·VIXY·USO·IEF ETF 추세 종합"
+            "QQQ·SOXX·VIXY·USO·IEF·UUP ETF 추세 종합"
             + ("" if not missing else " | 미수신: " + ", ".join(labels[key] for key in missing))
         ),
         "component_scores": {
