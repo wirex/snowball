@@ -166,7 +166,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('openapivts', market_data_source)
         self.assertIn('응답 JSON 파싱 실패', market_data_source)
         self.assertIn('ast.literal_eval(raw_text)', market_data_source)
-        self.assertIn('KIS→2차 공급자 전환', strategy_source)
+        self.assertIn("KIS_ONLY_USA_ETF_KEYS", strategy_source)
         self.assertIn('"trend_bars": int(_number(trend.get("five_minute_bars")', strategy_source)
         self.assertIn('추세 품질 진단', runtime_source)
         self.assertIn('trend_required_bars', runtime_source)
