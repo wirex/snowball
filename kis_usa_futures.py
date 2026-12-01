@@ -147,8 +147,9 @@ def fetch_kis_usa_futures_snapshots(
     snapshot_builder: Callable[..., dict[str, Any]],
     master_zip_bytes: bytes | None = None,
     downloader: Callable[[], bytes] | None = None,
+    products: tuple[str, ...] = ("NQ", "CL"),
 ) -> dict[str, Any]:
-    """Fetch KIS 5-minute completed candles for NQ and WTI (CL).
+    """Fetch KIS 5-minute completed candles for requested futures products.
 
     Returns the two snapshots plus per-input errors. The caller should retain
     successful KIS snapshots and use external providers only for missing/stale
@@ -172,7 +173,14 @@ def fetch_kis_usa_futures_snapshots(
         now_ts, timezone.utc
     ).astimezone(ZoneInfo(KIS_FUTURE_SOURCE_TIMEZONE)).strftime("%Y%m%d")
 
-    for product, result_key in (("NQ", "NQ"), ("CL", "OIL")):
+    product_keys = {"NQ": "NQ", "CL": "OIL"}
+    requested_products = tuple(
+        str(product or "").strip().upper()
+        for product in (products or ())
+        if str(product or "").strip().upper() in product_keys
+    )
+    for product in requested_products:
+        result_key = product_keys[product]
         contract = contracts.get(product) or {}
         contract_code = str(contract.get("contract") or "").strip().upper()
         exchange_code = str(contract.get("exchange") or "").strip().upper()
