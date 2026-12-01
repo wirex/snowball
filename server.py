@@ -3175,29 +3175,28 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if entry_match:
             entry_label = entry_match.group(1).strip().upper()
             entry_label = re.sub(r"\s*\([^)]*\)\s*$", "", entry_label).strip()
-            if "GAINZ" not in entry_label:
-                if "SOX" in entry_label and "PULLBACK" in entry_label:
-                    return "SOX_TREND_PULLBACK"
-                if "EMA520_EARLY_BULLISH" in entry_label:
-                    return "EMA520_EARLY_BULLISH"
-                # Legacy structure labels are aliases only; the actual final
-                # direction authority is the completed 5-minute EMA20 angle.
-                if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
-                    if (
-                        is_trade_signal_row or is_direction_row
-                        or is_start_direction_row or is_final_direction_row
-                        or is_buy_signal_row
-                    ):
-                        return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
-                    return "BOS_CHOCH_WATCH_5M"
-                if entry_label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M", "SESSION_EMA") and (
+            if "SOX" in entry_label and "PULLBACK" in entry_label:
+                return "SOX_TREND_PULLBACK"
+            if "EMA520_EARLY_BULLISH" in entry_label:
+                return "EMA520_EARLY_BULLISH"
+            # Legacy structure labels are aliases only; the actual final
+            # direction authority is the completed 5-minute EMA20 angle.
+            if entry_label in ("SWING30_STRUCTURE_30", "SWING30_BOS_5M", "SWING20_STRUCTURE_20", "EMA520_CROSS_1M") or "BOS" in entry_label:
+                if (
                     is_trade_signal_row or is_direction_row
                     or is_start_direction_row or is_final_direction_row
                     or is_buy_signal_row
                 ):
-                    return entry_label
-                if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
-                    return entry_label
+                    return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
+                return "BOS_CHOCH_WATCH_5M"
+            if entry_label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M", "SESSION_EMA") and (
+                is_trade_signal_row or is_direction_row
+                or is_start_direction_row or is_final_direction_row
+                or is_buy_signal_row
+            ):
+                return entry_label
+            if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
+                return entry_label
 
         # 확정 방향/시작 방향/매매 신호는 활성 세션의 EMA 주기/분봉 엔진으로 기록한다.
         if (
