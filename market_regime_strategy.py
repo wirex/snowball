@@ -2073,7 +2073,7 @@ def _macro_score(key, snapshot):
         return -normalized
     if key == "WTI":
         return _clamp(-0.55 * normalized)
-    if key == "NQ":
+    if key == "QQQ":
         return normalized
     return None
 
