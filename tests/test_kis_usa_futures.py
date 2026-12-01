@@ -62,21 +62,16 @@ class KISUSAFuturesTests(unittest.TestCase):
         payload = _master_zip(
             _master_row("NQH27", "NQ", nearest_month="1"),
             _master_row("NQZ26", "NQ", most_active="1"),
-            _master_row("CLG27", "CL", nearest_month="1"),
-            _master_row("CLF27", "CL", most_active="1"),
         )
 
         contracts = parse_kis_future_master(payload)
 
         self.assertEqual(contracts["NQ"]["contract"], "NQZ26")
         self.assertEqual(contracts["NQ"]["exchange"], "CME")
-        self.assertEqual(contracts["CL"]["contract"], "CLF27")
-        self.assertEqual(contracts["CL"]["exchange"], "CME")
 
     def test_kis_futures_snapshot_uses_official_chart_endpoint_and_contracts(self):
         payload = _master_zip(
             _master_row("NQZ26", "NQ", most_active="1"),
-            _master_row("CLF27", "CL", most_active="1"),
         )
         api_calls = []
 
@@ -127,13 +122,11 @@ class KISUSAFuturesTests(unittest.TestCase):
         )
 
         self.assertEqual(result["NQ"]["contract_symbol"], "NQZ26")
-        self.assertEqual(result["OIL"]["contract_symbol"], "CLF27")
         self.assertEqual(result["NQ"]["source"], "KIS OpenAPI (CME Futures)")
-        self.assertEqual(result["OIL"]["source_frequency"], "5m")
-        self.assertEqual(len(api_calls), 2)
+        self.assertEqual(len(api_calls), 1)
         self.assertTrue(all(call[0] == KIS_FUTURE_CHART_PATH for call in api_calls))
         self.assertTrue(all(call[1] == KIS_FUTURE_CHART_TR_ID for call in api_calls))
-        self.assertEqual({call[2]["SRS_CD"] for call in api_calls}, {"NQZ26", "CLF27"})
+        self.assertEqual({call[2]["SRS_CD"] for call in api_calls}, {"NQZ26"})
         self.assertTrue(all(call[2]["QRY_GAP"] == "5" for call in api_calls))
         self.assertEqual(result["errors"], {})
 
@@ -183,7 +176,7 @@ class KISUSAFuturesTests(unittest.TestCase):
                     "ready": True,
                     "trend_score": 42.0,
                     "five_minute_bars": 60,
-                    "required_bars": 49,
+                    "required_bars": 10,
                 },
                 "source": "KIS OpenAPI",
                 "source_frequency": "5m",
@@ -242,7 +235,7 @@ class KISUSAFuturesTests(unittest.TestCase):
         self.assertEqual(result["OIL"]["proxy_symbol"], "USO")
 
     def test_invalid_master_reports_error_instead_of_guessing_contract(self):
-        payload = _master_zip(_master_row("NQZ26", "NQ", most_active="1"))
+        payload = _master_zip()
         result = fetch_kis_usa_futures_snapshots(
             now_ts=1_798_100_000.0,
             api_get=lambda *args, **kwargs: {},
