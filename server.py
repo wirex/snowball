@@ -5,14 +5,14 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.26
+# Version: 12.01.27
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.26"
+VERSION = "12.01.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12642,8 +12642,8 @@ if __name__ == "__main__":
         )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / "
-        "USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. "
+        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
+        "USA QQQ+SOXX+VIXY+USO+IEF. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."
