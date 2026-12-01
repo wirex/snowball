@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.19
+## Current production architecture — 12.01.20
+
+**Versioned engine-state ownership — 12.01.20:** `engine_state_runtime.py` now owns the `trading_state.json` version-2 document loader, legacy single-market migration, serialized state saver, and existing market-scoped restore routine. The module is rebound into the same shared server namespace; `state_persistence_runtime.py` remains the generic atomic JSON I/O layer. This is a code-ownership move only: startup invocation order, state schema, direction-preservation policy, locks, JSON formatting, and broker position/order recovery behavior are unchanged.
 
 **Shared state persistence and session-state isolation — 12.01.19:** `state_persistence_runtime.py` centralizes JSON reads, atomic `.tmp`/`os.replace` writes, and safe KOR/USA market-bucket updates/removals. State owners retain their own locks, schema defaults, error handling, save throttles, and recovery policies. The `trading_state.json` version-2 schema, legacy single-market migration, last-direction restore, and outer `STATE_SAVE_LOCK` remain unchanged; only its low-level JSON read/write now use the common helper. Broker position/pending-order reconciliation remains unchanged.\n\n**KOR/USA market-data consolidation — 12.01.18:** `market_data_runtime.py` now owns the KOR KIS KOSPI200-futures/Samsung/SK hynix collector, the KOR U.S.-context and USA snapshots, provider-key resolution, and one shared TTL/cache-lock helper. KOR domestic and U.S.-context snapshots retain separate cache slots but share the KOR fetch lock; USA has its own lock. The Decision Engine market-state schema, market-specific sources, exchange routing, completed-bar filters, USA intraday-history file, and order/position safety gates are unchanged.
 
