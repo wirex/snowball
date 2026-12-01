@@ -32,13 +32,15 @@ class AccountRuntimeTests(unittest.TestCase):
                     },
                 }
             },
-            "_kor_vwap_holdings": lambda force=False: {"005930": {"qty": 3}},
-            "_usa_soxx_orb_holdings": lambda force=False: {"SOXL": {"qty": 4}},
-            "_kor_vwap_holding_qty": lambda holdings, ticker: (holdings.get(ticker) or {}).get("qty", 0),
-            "_usa_soxx_orb_qty": lambda holdings, ticker: (holdings.get(str(ticker).upper()) or {}).get("qty", 0),
         }
         self.installed = install_account_runtime(self.namespace)
         self.namespace.update(self.installed)
+        self.namespace["account_balance"] = lambda mode=None, force=False: (
+            500.0,
+            120.0,
+            {"005930": {"qty": 3}} if str(mode).upper() == "KOR"
+            else {"SOXL": {"qty": 4}} if str(mode).upper() == "USA" else {},
+        )
 
     def test_installer_exports_shared_namespace_functions(self):
         self.assertEqual(set(self.installed), EXPECTED)
@@ -68,7 +70,7 @@ class AccountRuntimeTests(unittest.TestCase):
             "timestamp": 123.0,
         })
 
-    def test_market_holdings_adapter_preserves_market_specific_sources(self):
+    def test_market_holdings_adapter_uses_shared_kis_balance_reader(self):
         self.assertEqual(
             self.namespace["_decision_engine_market_holdings"]("KOR"),
             {"005930": {"qty": 3}},
@@ -79,7 +81,7 @@ class AccountRuntimeTests(unittest.TestCase):
         )
         self.assertIsNone(self.namespace["_decision_engine_market_holdings"]("OTHER"))
 
-    def test_holding_quantity_adapter_uses_market_specific_helpers(self):
+    def test_holding_quantity_adapter_normalizes_shared_holdings(self):
         self.assertEqual(
             self.namespace["_decision_engine_holding_qty"](
                 "KOR", {"005930": {"qty": 3}}, "005930"
