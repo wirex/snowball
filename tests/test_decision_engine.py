@@ -258,6 +258,30 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNone(result["score"])
         self.assertTrue(all("momentum" in item for item in result["missing"]))
 
+    def test_kor_momentum_uses_real_elapsed_time_not_row_positions(self):
+        from forecast_engine import momentum_features_from_bars
+
+        bars = [
+            {
+                "timestamp": NOW - (24 - index) * 60.0,
+                "close": 100.0 + index * 0.1,
+            }
+            for index in range(25)
+        ]
+        complete = momentum_features_from_bars(bars)
+        self.assertTrue(all(value is not None for value in complete.values()))
+
+        # Remove the 15m reference candle and its preceding minute. The engine
+        # must not pretend the earlier print is exactly 15 minutes old.
+        missing = {NOW - 900.0, NOW - 960.0}
+        gapped = [
+            row for row in bars if row["timestamp"] not in missing
+        ]
+        partial = momentum_features_from_bars(gapped)
+        self.assertIsNotNone(partial["change_1m_pct"])
+        self.assertIsNotNone(partial["change_5m_pct"])
+        self.assertIsNone(partial["change_15m_pct"])
+
     def test_missing_momentum_is_not_replaced_by_trend_score(self):
         snapshot = {
             key: snap(40.0, key, key if key not in {"QQQ", "SOXX"} else "")
