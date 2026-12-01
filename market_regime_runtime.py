@@ -850,45 +850,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     )
 
 
-def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
-    """Fetch KIS KOSPI200 futures, Samsung and SK hynix for simple scoring."""
-    runtime = KOR_MARKET_REGIME_RUNTIME
-    now_ts = time.time()
-    cached = runtime.get("snapshot")
-    cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-    if not force and isinstance(cached, dict) and now_ts - cached_at < 45.0:
-        return cached
-    with KOR_MARKET_REGIME_FETCH_LOCK:
-        cached = runtime.get("snapshot")
-        cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-        if not force and isinstance(cached, dict) and now_ts - cached_at < 45.0:
-            return cached
-        snapshot = _fetch_kis_kor_decision_snapshot(now_ts=now_ts)
-        runtime["snapshot"] = snapshot
-        runtime["fetched_at"] = now_ts
-        return snapshot
-def _market_regime_fetch_kor_us_context(force=False):
-    """Fetch only the compact US context used by the KOR Decision Engine."""
-    runtime = KOR_MARKET_REGIME_RUNTIME
-    now_ts = time.time()
-    cached = runtime.get("us_market_snapshot")
-    cached_at = _safe_float(runtime.get("us_market_fetched_at"), 0.0)
-    if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
-        return cached
-    with KOR_MARKET_REGIME_FETCH_LOCK:
-        cached = runtime.get("us_market_snapshot")
-        cached_at = _safe_float(runtime.get("us_market_fetched_at"), 0.0)
-        if not force and isinstance(cached, dict) and now_ts - cached_at < 55.0:
-            return cached
-        from market_regime_strategy import fetch_simple_us_market_snapshot
-        snapshot = fetch_simple_us_market_snapshot(
-            now_ts=now_ts,
-            provider_keys=_market_regime_provider_keys(),
-            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
-        )
-        runtime["us_market_snapshot"] = snapshot
-        runtime["us_market_fetched_at"] = now_ts
-        return snapshot
 def _market_regime_kor_result(now_kst, market):
     """Score only KIS KOSPI200 futures, Samsung, Hynix and the compact US context."""
     now_ts = now_kst.timestamp()
@@ -934,56 +895,6 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 
-def _market_regime_provider_keys():
-    """Read provider credentials from server CONFIG (config.json), then environment."""
-    file_config = CONFIG if isinstance(CONFIG, dict) else {}
-    live_config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
-
-    def _credential(name, *aliases):
-        for candidate in (name, *aliases):
-            value = os.environ.get(candidate)
-            if value is None or not str(value).strip():
-                value = file_config.get(candidate)
-            if value is None or not str(value).strip():
-                value = live_config.get(candidate)
-            if value is not None and str(value).strip():
-                return str(value).strip()
-        return ""
-
-    return {
-        "databento_api_key": _credential("DATABENTO_API_KEY"),
-        "databento_dataset": _credential("DATABENTO_DATASET") or "EQUS.MINI",
-        "alpaca_api_key": _credential("ALPACA_API_KEY"),
-        "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
-        "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
-        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
-    }
-
-
-def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="5d"):
-    """Fetch only Nasdaq futures, SOXX, VIX/VIXY, CL=F and TNX/IEF."""
-    runtime = USA_MARKET_REGIME_RUNTIME
-    now_ts = time.time()
-    cached = runtime.get("snapshot")
-    cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-    if not allow_fetch and isinstance(cached, dict):
-        return cached
-    if not force and isinstance(cached, dict) and now_ts - cached_at < 45.0:
-        return cached
-    with USA_MARKET_REGIME_FETCH_LOCK:
-        cached = runtime.get("snapshot")
-        cached_at = _safe_float(runtime.get("fetched_at"), 0.0)
-        if not force and isinstance(cached, dict) and now_ts - cached_at < 45.0:
-            return cached
-        from market_regime_strategy import fetch_simple_us_market_snapshot
-        snapshot = fetch_simple_us_market_snapshot(
-            now_ts=now_ts,
-            provider_keys=_market_regime_provider_keys(),
-            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
-        )
-        runtime["snapshot"] = snapshot
-        runtime["fetched_at"] = now_ts
-        return snapshot
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("USA", now_kst):
@@ -1097,10 +1008,10 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_apply_direction",
-        "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context",
+         
         "_market_regime_kor_result",
-        "_market_regime_kor_tick", "_market_regime_provider_keys",
-        "_market_regime_fetch_usa_snapshot",
+        "_market_regime_kor_tick", 
+        
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
     return {name: bind_server_function(globals()[name], namespace) for name in names}
