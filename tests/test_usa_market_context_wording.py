@@ -33,7 +33,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("Every configured input", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertNotIn('"READY", "PARTIAL"', self.runtime)
         self.assertIn('if status not in {"READY"}:', self.runtime)
-        self.assertIn('if "PARTIAL" == status:', decision)
+        self.assertIn('if status == "PARTIAL":', decision)
 
     def test_both_market_profiles_wait_instead_of_rescaling_missing_factors(self):
         forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
