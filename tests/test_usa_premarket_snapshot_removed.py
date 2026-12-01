@@ -40,7 +40,7 @@ class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
             Path(__file__).resolve().parents[1] / "market_regime_strategy.py"
         ).read_text(encoding="utf-8")
         self.assertIn('"NQ": "NQ=F"', strategy_source)
-        self.assertIn('"WTI": "CL=F"', strategy_source)
+        self.assertIn('"WTI": "USO"', strategy_source)
         self.assertIn('"SOXX"', strategy_source)
         self.assertNotIn("ZN=F", strategy_source)
 

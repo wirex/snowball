@@ -280,7 +280,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "last": 21.7, "trend_score": -32.0, "source": "StockData/API",
             "source_frequency": "1m", "source_delay_minutes": 15,
             "age_sec": 60.0,
-            "trend": {"ready": True, "trend_score": -32.0, "five_minute_bars": 60, "required_bars": 49},
+            "trend": {"ready": True, "trend_score": -32.0, "five_minute_bars": 60, "required_bars": 10},
         }
         with patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
@@ -358,7 +358,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         snap["source_frequency"] = "5m"
         snap["trend"] = {
             "ready": True, "trend_score": 20.0,
-            "five_minute_bars": 60, "required_bars": 49,
+            "five_minute_bars": 60, "required_bars": 10,
         }
         kis_payload = {
             "components": {},
@@ -403,7 +403,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             **self.snapshot(),
             "source": "Yahoo Finance",
             "trend": {"ready": True, "trend_score": 20.0,
-                      "five_minute_bars": 60, "required_bars": 49},
+                      "five_minute_bars": 60, "required_bars": 10},
         }
         for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "WTI"), ("DX-Y.NYB", "DXY")):
             with self.subTest(symbol=symbol), patch.object(
@@ -434,8 +434,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 24, "required_bars": 49,
-                "reason": "5분 추세 분석 데이터 부족(24/49)",
+                "five_minute_bars": 6, "required_bars": 10,
+                "reason": "5분 추세 분석 데이터 부족(6/10)",
             },
         }
         for symbol, key in (("IEF", "US10Y"), ("VIXY", "VIX")):
@@ -447,7 +447,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "source_frequency": "1m",
                 "trend": {
                     "ready": True, "trend_score": 32.0,
-                    "five_minute_bars": 60, "required_bars": 49,
+                    "five_minute_bars": 60, "required_bars": 10,
                 },
             }
             with self.subTest(symbol=symbol), patch.object(
@@ -467,7 +467,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             self.assertEqual(result["proxy_symbol"], symbol)
             self.assertEqual(result["proxy_for"], key)
             self.assertIn("KIS OpenAPI", result["fallback_reason"])
-            self.assertIn("24/49", result["fallback_reason"])
+            self.assertIn("6/10", result["fallback_reason"])
 
     def test_usa_snapshot_schedules_same_symbol_fallback_for_missing_ief_vixy(self):
         kis_partial = {
@@ -477,8 +477,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 24, "required_bars": 49,
-                "reason": "5분 추세 분석 데이터 부족(24/49)",
+                "five_minute_bars": 6, "required_bars": 10,
+                "reason": "5분 추세 분석 데이터 부족(6/10)",
             },
         }
         kis_payload = {
@@ -508,7 +508,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "proxy_for": key,
                 "trend": {
                     "ready": True, "trend_score": 32.0,
-                    "five_minute_bars": 60, "required_bars": 49,
+                    "five_minute_bars": 60, "required_bars": 10,
                 },
             }
 
@@ -642,8 +642,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 34, "required_bars": 49,
-                "reason": "5m 추세 분석 데이터 부족(34/49)",
+                "five_minute_bars": 8, "required_bars": 10,
+                "reason": "5m 추세 분석 데이터 부족(8/10)",
             },
         }
         usable = {
@@ -653,7 +653,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": 48.0,
             "trend": {
                 "ready": True, "trend_score": 48.0,
-                "five_minute_bars": 55, "required_bars": 49,
+                "five_minute_bars": 55, "required_bars": 10,
             },
         }
         with patch.object(
@@ -676,7 +676,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         yahoo_backup.assert_not_called()
         self.assertEqual(result["source"], "Yahoo Finance")
         self.assertIn("StockData/API", result["fallback_reason"])
-        self.assertIn("34/49", result["fallback_reason"])
+        self.assertIn("8/10", result["fallback_reason"])
 
 
     def test_fallback_keeps_kis_partial_when_yahoo_has_fewer_completed_bars(self):
@@ -687,8 +687,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 38, "required_bars": 49,
-                "reason": "5m 추세 분석 데이터 부족(38/49)",
+                "five_minute_bars": 8, "required_bars": 10,
+                "reason": "5m 추세 분석 데이터 부족(8/10)",
             },
         }
         yahoo_partial = {
@@ -698,8 +698,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 7, "required_bars": 49,
-                "reason": "5m 추세 분석 데이터 부족(7/49)",
+                "five_minute_bars": 7, "required_bars": 10,
+                "reason": "5m 추세 분석 데이터 부족(7/10)",
             },
         }
         backup_partial = {**yahoo_partial, "source": "Yahoo Finance backup"}
@@ -721,10 +721,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
             )
 
         self.assertEqual(result["source"], "KIS OpenAPI (partial)")
-        self.assertEqual(result["trend"]["five_minute_bars"], 38)
+        self.assertEqual(result["trend"]["five_minute_bars"], 8)
         self.assertFalse(result["trend"]["ready"])
         self.assertIn("Yahoo Finance", result["fallback_reason"])
-        self.assertIn("7/49", result["fallback_reason"])
+        self.assertIn("7/10", result["fallback_reason"])
 
     def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
         snap = self.snapshot()
@@ -938,8 +938,27 @@ class MarketRegimeScoringTests(unittest.TestCase):
         result = strategy.analyze_usa_trend(bars)
         self.assertFalse(result["ready"])
         self.assertEqual(result["five_minute_bars"], 2)
-        self.assertEqual(result["required_bars"], 49)
+        self.assertEqual(result["required_bars"], 10)
 
+
+    def test_usa_trend_is_ready_after_ten_completed_five_minute_bars(self):
+        base_ts = (1_795_000_000 // 300) * 300
+        bars = []
+        for index in range(50):
+            price = 100.0 + index * 0.03
+            bars.append({
+                "timestamp": base_ts + index * 60,
+                "close": price,
+                "high": price + 0.02,
+                "low": price - 0.02,
+            })
+
+        result = strategy.analyze_usa_trend(bars)
+
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 10)
+        self.assertEqual(result["required_bars"], 10)
+        self.assertIn("45m", result["horizon_returns_pct"])
 
     def test_usa_daymarket_premarket_regular_history_is_one_trade_cycle(self):
         kst = ZoneInfo("Asia/Seoul")
@@ -986,7 +1005,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             merged, input_interval_minutes=5
         )
         self.assertTrue(trend["ready"])
-        self.assertEqual(trend["required_bars"], 49)
+        self.assertEqual(trend["required_bars"], 10)
 
         # Snapshot quote metadata may contain only the live exchange response;
         # the trend still uses the merged same-cycle candles.
@@ -1073,10 +1092,11 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "high": 100.1 + index * 0.01,
                 "low": 99.9 + index * 0.01,
             }
-            for index in range(240)
+            for index in range(45)
         ]
         result = strategy.analyze_usa_trend(bars)
         self.assertFalse(result["ready"])
+        self.assertLess(result["five_minute_bars"], 10)
         self.assertIsNone(result["trend_score"])
         self.assertEqual(result["trend_direction"], "WAIT")
 
@@ -1240,18 +1260,18 @@ class MarketRegimeScoringTests(unittest.TestCase):
         good["source"] = "KIS OpenAPI"
         good["source_frequency"] = "5m"
         good["trend"] = {"ready": True, "trend_score": 70.0,
-                         "five_minute_bars": 60, "required_bars": 49}
+                         "five_minute_bars": 60, "required_bars": 10}
         ief = {
             **good, "last": 94.12, "symbol": "IEF", "proxy_symbol": "IEF",
             "source_exchange": "NAS",
             "trend": {"ready": False, "trend_score": None,
-                      "five_minute_bars": 24, "required_bars": 49},
+                      "five_minute_bars": 6, "required_bars": 10},
         }
         vixy = {
             **good, "last": 20.75, "symbol": "VIXY", "proxy_symbol": "VIXY",
             "source_exchange": "AMS",
             "trend": {"ready": False, "trend_score": None,
-                      "five_minute_bars": 27, "required_bars": 49},
+                      "five_minute_bars": 8, "required_bars": 10},
         }
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 100.0},
@@ -1270,19 +1290,19 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_WAIT")
         self.assertEqual(result["macro"]["US10Y"]["last_value"], 94.12)
         self.assertEqual(result["macro"]["US10Y"]["source"], "KIS OpenAPI")
-        self.assertEqual(result["macro"]["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(result["macro"]["US10Y"]["five_minute_bars"], 6)
         self.assertEqual(result["macro"]["VIX"]["last_value"], 20.75)
         self.assertEqual(result["macro"]["VIX"]["source"], "KIS OpenAPI")
-        self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 27)
+        self.assertEqual(result["macro"]["VIX"]["five_minute_bars"], 8)
         self.assertFalse(result["macro"]["US10Y"]["scoring_ready"])
         self.assertFalse(result["macro"]["VIX"]["scoring_ready"])
         raw_rows = result["data_diagnostics"]["macro"]["raw_rows"]
         self.assertEqual(raw_rows["US10Y"]["last_value"], 94.12)
         self.assertEqual(raw_rows["US10Y"]["source"], "KIS OpenAPI")
-        self.assertEqual(raw_rows["US10Y"]["five_minute_bars"], 24)
+        self.assertEqual(raw_rows["US10Y"]["five_minute_bars"], 6)
         self.assertEqual(raw_rows["VIX"]["last_value"], 20.75)
         self.assertEqual(raw_rows["VIX"]["source_exchange"], "AMS")
-        self.assertEqual(raw_rows["VIX"]["five_minute_bars"], 27)
+        self.assertEqual(raw_rows["VIX"]["five_minute_bars"], 8)
 
     def test_usa_score_weights_direct_soxx_ahead_of_constituent_basket(self):
         snap = self.snapshot()
@@ -1343,7 +1363,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
         self.assertTrue(result["ready"])
         self.assertEqual(result["five_minute_bars"], 60)
-        self.assertEqual(result["required_bars"], 49)
+        self.assertEqual(result["required_bars"], 10)
         self.assertEqual(result["trend_direction"], "BULLISH")
         self.assertEqual(result["basis"], "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
@@ -1506,7 +1526,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "ready": False,
                 "trend_score": None,
                 "five_minute_bars": 24,
-                "required_bars": 49,
+                "required_bars": 10,
             },
         }
         self.assertIsNone(strategy._component_score(incomplete))

@@ -22,7 +22,7 @@ class ExternalMacroInputsAndRetiredWorkersTests(unittest.TestCase):
 
     def test_usa_macro_futures_and_etf_proxies_are_active_inputs(self):
         self.assertIn('"NQ": "NQ=F"', self.strategy)
-        self.assertIn('"WTI": "CL=F"', self.strategy)
+        self.assertIn('"WTI": "USO"', self.strategy)
         self.assertIn("IEF", self.strategy)
         self.assertIn("VIXY", self.strategy)
         self.assertIn("SOXX", self.strategy)

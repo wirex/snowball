@@ -154,7 +154,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
         self.assertIn("항목별 평가 점수", REGIME)
         self.assertIn("미국 10년물 TNX/IEF", REGIME)
-        self.assertIn("원유 CL=F", REGIME)
+        self.assertIn("원유 USO ETF", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
         self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
         self.assertIn("VIX/VIXY", REGIME)
