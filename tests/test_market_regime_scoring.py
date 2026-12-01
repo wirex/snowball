@@ -23,7 +23,6 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         ) as external_fallback:
             result = strategy.fetch_simple_us_market_snapshot(
                 now_ts=1_795_000_100.0,
-                provider_keys={"alpaca_api_key": "ignored"},
                 kis_snapshot_fetcher=lambda **kwargs: {
                     **kis_rows, "source": "KIS OpenAPI", "errors": {},
                 },
