@@ -1231,7 +1231,7 @@ def _intraday_snapshot_quality_issue(
     age_sec = _number(snapshot.get("age_sec"), 1e9)
     source_delay = max(0.0, _number(snapshot.get("source_delay_minutes"), 0.0))
     frequency = str(snapshot.get("source_frequency") or "1m").lower()
-    macro_keys = {"SOX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    macro_keys = {"SOXX", "QQQ", "US10Y", "VIX", "DXY", "WTI"}
     completion_grace = 120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
     allowed_age = (
         max(1.0, _number(max_age_sec, 180.0))
@@ -1262,7 +1262,7 @@ def _intraday_snapshot_progress(
         0.0, _number(snapshot.get("source_delay_minutes"), 0.0)
     ) * 60.0
     frequency = str(snapshot.get("source_frequency") or "1m").lower()
-    macro_keys = {"SOX", "SOXX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    macro_keys = {"SOXX", "QQQ", "US10Y", "VIX", "DXY", "WTI"}
     completion_grace = (
         120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
     )
@@ -2138,7 +2138,7 @@ def score_usa_market_regime(snapshot, params=None):
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     off_session = bool(snapshot.get("off_session"))
     # One-minute quotes used for live/pre-market direction must be recent.
-    # Daily FRED observations remain a separate, explicitly-labelled context.
+    # Daily ETF observations remain a separate, explicitly-labelled context.
     off_session_intraday_max_age_sec = max(
         max_data_age_sec,
         _number(params.get("off_session_intraday_max_age_sec"), 900.0),
@@ -2807,9 +2807,6 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     )
     if bool(market.get("off_session")):
         us_market_max_age_sec = max(us_market_max_age_sec, 604800.0)
-    us_futures_max_age_sec = max(
-        60.0, _number(params.get("us_futures_max_age_sec"), KOR_US_FUTURES_MAX_AGE_SEC)
-    )
     min_us_market_weight_coverage = max(
         0.0,
         _number(
@@ -3187,12 +3184,6 @@ def _simple_directional_score(key, snapshot, *, now_ts, max_age_sec):
     )
     if raw is None:
         return None
-    proxy = str(
-        (snapshot or {}).get("proxy_symbol")
-        or (snapshot or {}).get("symbol")
-        or (snapshot or {}).get("source_symbol")
-        or ""
-    ).upper()
     if key in {"VIXY", "USO", "UUP"}:
         return -raw
     if key == "IEF":
