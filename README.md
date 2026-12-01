@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.28
+## Current production architecture — 12.01.29
+
+**USA NEUTRAL exit — 12.01.29:** For a held SOXL/SOXS position, the first distinct completed READY/PARTIAL NEUTRAL sample keeps the existing ETF. A second consecutive distinct NEUTRAL sample requests liquidation to cash. A renewed BULLISH/BEARISH sample or a DATA_WAIT sample breaks the neutral sequence. If an opposite ETF flip is already pending after the held ETF is flat, one NEUTRAL sample preserves the pending target; two consecutive distinct NEUTRAL samples cancel the new-side entry and leave the account in cash. Actual sells remain subject to `/auto on`, regular-session, balance-verification, and manual-position protection gates. KOR transition rules are unchanged.
 
 **ETF-only market data — 12.01.28:** Active U.S. market collectors use listed ETFs only: QQQ, SOXX, VIXY, USO, IEF, and UUP. The USA Decision Engine weights are QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8%. QQQ/SOXX/IEF use direct trend scores; VIXY/USO/UUP are inverse risk factors. Missing or stale inputs are excluded under the existing freshness rules; QQQ and SOXX must be available or the result is DATA_WAIT.
 
@@ -40,7 +42,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. SOXX/QQQ/VIXY/USO/IEF/UUP ETF context.
 - **USA profile:** dynamically weighted SOXX constituents' trend scores plus IEF (Treasury-price proxy), VIXY (volatility), UUP (dollar strength), and USO (crude oil) ETF trends.
 - **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
-- **Orders and direction transitions:** `/auto on` enables automatic orders. `NEUTRAL → BULLISH` opens the leveraged ETF; `BULLISH → NEUTRAL` means WAIT and keeps the leveraged ETF. `NEUTRAL → BEARISH` sells the leveraged ETF first, verifies the account is flat, then buys the inverse ETF. The reverse sequence is symmetric. A flip requires two distinct completed one-minute samples; no separate ±35 strong-regime threshold is used beyond the Decision Engine's BULLISH/BEARISH classification. `NEUTRAL` and `DATA_WAIT` never trigger liquidation.
+- **Orders and direction transitions:** `/auto on` enables automatic orders. When holding SOXL/SOXS, the first distinct completed `NEUTRAL` sample keeps the ETF; the second consecutive distinct `NEUTRAL` sample requests a sale and waits in cash. A renewed BULLISH/BEARISH sample or DATA_WAIT breaks the neutral sequence. `NEUTRAL → BULLISH` and `NEUTRAL → BEARISH` open the mapped ETF only after the existing entry/session/order gates. An opposite BULLISH/BEARISH flip sells the held ETF, verifies the account is flat, then buys the opposite ETF; a single temporary NEUTRAL preserves a pending flip, while two consecutive NEUTRAL samples cancel the new-side entry. A flip requires two distinct completed samples; no separate ±35 strong-regime threshold is used.
 - **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, the independent SOXL accumulation/INVEST watcher, and the EMA-whipsaw/resistance-breakout side paths do not create orders or user alerts. The retired `runtime_loop.py`, standalone `kor_session_vwap_strategy.py`, and unused strategy modules have been deleted; only the KOR/USA Decision Engine workers evaluate automatic direction.
 - **Source pruning — 12.01.15:** Removed eight unreferenced legacy strategy modules and their module-only tests. Also removed uncalled server-side strategy/order helpers and stale EMA/session observers. KOR investor-flow and USD/KRW data collectors, KIS balance adapters used by Decision Engine, broker execution, pending-order reconciliation, and independent position-exit protection remain active.
 - **Exit:** Decision Engine trend reversal is the strategy exit. KOR 15:15 KST and USA 15:50 New York end-of-day liquidation remain as safeguards.
@@ -347,7 +349,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.01.07 — verified in decision_engine.py as VERSION = "12.01.07".
+12.01.29 — verified in server.py and decision_engine.py as VERSION = "12.01.29".
 
 
 ## Legacy market-tag compatibility — 11.30.01
