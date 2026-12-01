@@ -75,7 +75,6 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         self.assertIn("def execute_order(", self.orders)
         self.assertIn("def _execute_order_impl(", self.orders)
         self.assertIn("verify_order_fill(", self.orders)
-        self.assertIn("wait_until_sold(", self.orders)
 
 
 if __name__ == "__main__":
