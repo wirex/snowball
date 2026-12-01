@@ -9,6 +9,7 @@ class ExternalMacroInputsAndRetiredWorkersTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = (ROOT / "server.py").read_text(encoding="utf-8")
+        cls.market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         cls.strategy = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.order = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
@@ -25,7 +26,7 @@ class ExternalMacroInputsAndRetiredWorkersTests(unittest.TestCase):
         self.assertIn("IEF", self.strategy)
         self.assertIn("VIXY", self.strategy)
         self.assertIn("SOXX", self.strategy)
-        self.assertIn("inquire-time-futurechartprice", self.server)
+        self.assertIn("inquire-time-futurechartprice", self.market_data)
 
     def test_retired_auxiliary_trade_filters_and_ai_workers_are_absent(self):
         for marker in (

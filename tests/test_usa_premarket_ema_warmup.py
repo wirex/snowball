@@ -7,9 +7,11 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server_path = Path(__file__).resolve().parents[1] / "server.py"
-        cls.source = cls.server_path.read_text(encoding="utf-8")
-        cls.tree = ast.parse(cls.source)
+        server_source = cls.server_path.read_text(encoding="utf-8")
         root = cls.server_path.parent
+        cls.market_data_source = (root / "market_data_runtime.py").read_text(encoding="utf-8")
+        cls.source = server_source + "\\n" + cls.market_data_source
+        cls.tree = ast.parse(server_source)
         cls.strategy_source = (root / "market_regime_strategy.py").read_text(encoding="utf-8")
         cls.runtime_source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
 
@@ -72,7 +74,7 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
 
 
     def test_usa_premarket_history_uses_same_completed_five_minute_cycle(self):
-        self.assertIn("_usa_market_regime_history_merge(", self.source)
+        self.assertIn("_usa_market_regime_history_merge(", self.market_data_source)
         self.assertIn("trend_history_bars=trend_history", self.source)
         self.assertIn("KIS DAYMARKET+PREMARKET+REGULAR", self.source)
         self.assertIn("def build_usa_intraday_snapshot_from_bars(", self.strategy_source)
