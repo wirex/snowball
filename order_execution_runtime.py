@@ -1634,33 +1634,16 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     is_usa = mode == "USA"
 
-    # 세션 종료 10분 전에는 일반 자동 BUY/SELL을 막고 전량 청산 주문만 허용한다.
-    # KOR: 15:20~15:30 KST, USA DAY 종료 전 10분, USA AFTER: KST 06:50~07:00.
-    if not is_manual and not is_market_close:
-        close_window = False
-        close_label = ""
-        try:
-            if mode == "USA":
-                _close_now_kst = _as_kst_datetime()
-                if is_usa_after_market_close_window_kst(_close_now_kst):
-                    close_window = True
-                    close_label = usa_after_market_close_window_label_kst(_close_now_kst)
-                else:
-                    close_window = is_usa_daymarket_close_window_kst(_close_now_kst)
-                    close_label = usa_daymarket_close_window_label_kst(_close_now_kst)
-            else:
-                _kst_now = _as_kst_datetime()
-                _kst_hm = _kst_now.hour * 100 + _kst_now.minute
-                close_window = 1520 <= _kst_hm < 1530
-                close_label = f"KST {_kst_now.strftime('%H:%M')} (15:20~15:30)"
-        except Exception as _close_gate_error:
-            log_to_file(f"⚠️ [CLOSE_GATE] 시간 확인 실패 — 자동 주문 안전 차단: {_close_gate_error}")
-            return False
-
-        if close_window:
+    # KOR retains its final 10-minute BUY/SELL guard.
+    # USA has no session-close cutoff: supported DAY/PREMARKET/REGULAR/AFTER
+    # sessions may open or close positions until KIS reports GAP/CLOSED.
+    if not is_manual and not is_market_close and mode == "KOR":
+        _kst_now = _as_kst_datetime()
+        _kst_hm = _kst_now.hour * 100 + _kst_now.minute
+        if 1520 <= _kst_hm < 1530:
             log_to_file(
-                f"🛑 [CLOSE_GATE] 장 종료 전 10분 구간 일반 자동주문 차단: "
-                f"{ticker} {side} | {close_label} | 강제청산 주문만 허용"
+                f"🛑 [CLOSE_GATE] KOR 장 종료 전 10분 구간 자동주문 차단: "
+                f"{ticker} {side} | KST {_kst_now:%H:%M} (15:20~15:30)"
             )
             return False
 
