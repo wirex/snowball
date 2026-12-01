@@ -51,6 +51,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
     def test_kor_and_usa_share_one_completed_bar_trend_analyzer(self):
         from forecast_engine import analyze_completed_trend
 
+        self.assertIs(strategy.analyze_usa_trend, analyze_completed_trend)
         base_ts = (1_795_000_000 // 300) * 300
 
         def minute_bars(prices):
