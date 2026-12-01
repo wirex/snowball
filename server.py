@@ -8,7 +8,7 @@ are installed from focused runtime modules.
 # Version: 12.01.27
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
-# 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
+# 12.01.24: Legacy Nasdaq-futures feed; retired for ETF-only market inputs in 12.01.27.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
