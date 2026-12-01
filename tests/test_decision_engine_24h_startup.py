@@ -73,7 +73,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick_end = REGIME.index("def _market_regime_fetch_usa_snapshot(", tick_start)
         tick = REGIME[tick_start:tick_end]
 
-        self.assertIn('"_market_regime_engine_window_active"', SERVER)
+        self.assertIn('"_market_regime_engine_window_active"', REGIME)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
         self.assertIn("if not window_active:", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
@@ -108,7 +108,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
         self.assertIn("if not _market_regime_engine_window_active(mode, now_kst):", REGIME)
-        self.assertIn("if local_clock < entry_start or local_clock >= close_start:", REGIME)
+        self.assertIn("if local_clock >= close_start:", REGIME)
+        self.assertIn("if local_clock < entry_start:", REGIME)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', REGIME + SERVER)
         self.assertIn('if not is_regular_auto_trade_session(mode, "SELL", now_kst):', EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
@@ -127,7 +128,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         notice_end = SERVER.index("def is_usa_open_warmup_active(", notice_start)
         notice = SERVER[notice_start:notice_end]
         self.assertIn("send_telegram_message(", notice)
-        self.assertIn("log_to_sheet_col(COL_SUMM, message", notice)
+        self.assertIn("log_to_sheet_col(", notice)
+        self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
         self.assertIn('("TELEGRAM", "SHEET")', notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
         self.assertIn("KOR 08:00~16:00 KST / USA 16:00~익일 08:00 KST", SERVER)
