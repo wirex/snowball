@@ -291,7 +291,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     "databento_api_key": "db-test",
                     "alpaca_api_key": "alpaca-test",
                     "alpaca_api_secret": "secret-test",
-                    "twelve_data_api_key": "twelve-test",
                 },
             )
         called_symbols = {call.args[0] for call in fallback.call_args_list}
@@ -314,8 +313,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
             with self.subTest(symbol=symbol), patch.object(
                 strategy, "_fetch_alpaca_intraday_snapshot",
             ) as alpaca, patch.object(
-                strategy, "_fetch_twelvedata_intraday_snapshot",
-            ) as twelve, patch.object(
                 strategy, "fetch_yahoo_intraday_snapshot",
                 return_value=dict(yahoo_snapshot),
             ):
@@ -329,7 +326,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     },
                 )
                 alpaca.assert_not_called()
-                twelve.assert_not_called()
 
     def test_ief_vixy_use_same_symbol_external_fallback_when_kis_history_is_incomplete(self):
         kis_partial = {
@@ -627,9 +623,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
         with patch.object(
             strategy, "_fetch_alpaca_intraday_snapshot",
             return_value=dict(stale_alpaca),
-        ), patch.object(
-            strategy, "_fetch_twelvedata_intraday_snapshot",
-            side_effect=ConnectionError("Twelve Data 403"),
         ), patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
             return_value=dict(stale_yahoo),
