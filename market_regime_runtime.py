@@ -1064,4 +1064,12 @@ def install_market_regime_runtime(namespace):
         "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",
     )
-    return {name: bind_server_function(globals()[name], namespace) for name in names}
+    # Rebound functions resolve globals from server.py, not this module.
+    # Export the shared input-key constant into that same namespace.
+    return {
+        "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
+        **{
+            name: bind_server_function(globals()[name], namespace)
+            for name in names
+        },
+    }
