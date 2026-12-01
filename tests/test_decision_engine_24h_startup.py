@@ -176,7 +176,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
         send_start = TELEGRAM.index("def send_telegram_message(")
         send_end = TELEGRAM.index("def ", send_start + 10)
-        send_fn = SERVER[send_start:send_end]
+        send_fn = TELEGRAM[send_start:send_end]
         self.assertIn("execution_fill=False", send_fn)
         self.assertIn("bool(execution_fill)", send_fn)
         self.assertIn('side_kor=("🟢▶️ [수동] 매수"', TRADES)
