@@ -23,12 +23,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "age_sec": age,
         }
 
-    def test_usa_50_30_20_profile_uses_nq_as_reference_only(self):
+    def test_usa_50_30_20_profile_uses_qqq_as_reference_only(self):
         snap = self.snapshot()
         macro = {
             "US10Y": {**snap, "last": 4.1, "previous_close": 4.0},
             "VIX": {**snap, "day_change_pct": -6.0, "change_15m_pct": -1.0},
-            "NQ": snap,
+            "QQQ": snap,
         }
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 100.0},
@@ -46,8 +46,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "max_data_age_sec": 180.0,
         })
         self.assertEqual(result["status"], "READY")
-        self.assertIn("NQ", result["reference_macro_scores"])
-        self.assertNotIn("NQ", result["macro_scores"])
+        self.assertIn("QQQ", result["reference_macro_scores"])
+        self.assertNotIn("QQQ", result["macro_scores"])
         effective_macro_weights = result["macro_effective_weights"]
         expected_coverage = effective_macro_weights["US10Y"] + effective_macro_weights["VIX"]
         self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=1)
@@ -228,101 +228,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("US10Y", result["reason"])
         self.assertIn("Yahoo HTTP 503", result["data_diagnostics"]["fetch_errors"]["US10Y"])
 
-    def test_fred_vix_fallback_builds_daily_close_trend_snapshot(self):
-        first_date = datetime(2026, 1, 1)
-        rows = ["observation_date,VIXCLS"]
-        for index in range(80):
-            observation_date = (first_date + timedelta(days=index)).strftime("%Y-%m-%d")
-            rows.append(f"{observation_date},{18.0 + index * 0.12:.2f}")
-        response = Mock()
-        response.text = "\n".join(rows)
-        response.raise_for_status.return_value = None
-        now_ts = datetime(2026, 3, 25, 22, 0, tzinfo=timezone.utc).timestamp()
-
-        with patch.object(strategy.requests, "get", return_value=response):
-            snapshot = strategy._fetch_fred_daily_snapshot(
-                "VIXCLS", now_ts=now_ts, lookback_days=220
-            )
-
-        self.assertEqual(snapshot["source"], "FRED/VIXCLS")
-        self.assertEqual(snapshot["source_frequency"], "1d")
-        self.assertEqual(snapshot["completed_bars"], 80)
-        self.assertEqual(snapshot["last"], 27.48)
-        self.assertIsNotNone(snapshot["trend_score"])
-        self.assertGreater(snapshot["age_sec"], 0)
-
-    def test_critical_vix_falls_back_to_fred_after_both_yahoo_hosts_fail(self):
-        fred_snapshot = {
-            "last": 22.4, "trend_score": 35.0, "source": "FRED/VIXCLS",
-            "source_frequency": "1d", "data_date": "2026-11-27",
-        }
-        with patch.object(
-            strategy, "fetch_yahoo_intraday_snapshot",
-            side_effect=ConnectionError("primary unavailable"),
-        ), patch.object(
-            strategy, "_fetch_yahoo_backup_intraday_snapshot",
-            side_effect=TimeoutError("backup unavailable"),
-        ), patch.object(
-            strategy, "_fetch_fred_daily_snapshot",
-            return_value=dict(fred_snapshot),
-        ):
-            result = strategy._fetch_critical_macro_snapshot(
-                "VIX", "^VIX", now_ts=1_795_000_100, range_period="1d"
-            )
-
-        self.assertEqual(result["source"], "FRED/VIXCLS")
-        self.assertEqual(result["source_frequency"], "1d")
-        self.assertIn("primary unavailable", result["fallback_reason"])
-        self.assertIn("backup unavailable", result["fallback_reason"])
-
-    def test_stockdata_vix_intraday_is_used_before_fred_when_key_is_available(self):
-        stockdata_snapshot = {
-            "last": 21.7, "trend_score": -32.0, "source": "StockData/API",
-            "source_frequency": "1m", "source_delay_minutes": 15,
-            "age_sec": 60.0,
-            "trend": {"ready": True, "trend_score": -32.0, "five_minute_bars": 60, "required_bars": 10},
-        }
-        with patch.object(
-            strategy, "fetch_yahoo_intraday_snapshot",
-        ) as yahoo, patch.object(
-            strategy, "_fetch_yahoo_backup_intraday_snapshot",
-        ) as yahoo_backup, patch.object(
-            strategy, "_fetch_stockdata_intraday_snapshot",
-            return_value=dict(stockdata_snapshot),
-        ) as stockdata, patch.object(
-            strategy, "_fetch_fred_daily_snapshot",
-        ) as fred:
-            result = strategy._fetch_critical_macro_snapshot(
-                "VIX", "^VIX", now_ts=1_795_000_100,
-                range_period="1d", provider_api_key="test-api-key",
-            )
-
-        stockdata.assert_called_once()
-        yahoo.assert_not_called()
-        yahoo_backup.assert_not_called()
-        fred.assert_not_called()
-        self.assertEqual(result["source"], "StockData/API")
-        self.assertEqual(result["source_delay_minutes"], 15)
-        self.assertFalse(result.get("fallback_reason"))
-
-    def test_critical_vix_reports_all_provider_failures(self):
-        with patch.object(
-            strategy, "fetch_yahoo_intraday_snapshot",
-            side_effect=ConnectionError("primary unavailable"),
-        ), patch.object(
-            strategy, "_fetch_yahoo_backup_intraday_snapshot",
-            side_effect=TimeoutError("backup unavailable"),
-        ), patch.object(
-            strategy, "_fetch_fred_daily_snapshot",
-            side_effect=ValueError("FRED unavailable"),
-        ):
-            with self.assertRaisesRegex(RuntimeError, "VIX 모든 데이터 공급자 실패"):
-                strategy._fetch_critical_macro_snapshot(
-                    "VIX", "^VIX", now_ts=1_795_000_100, range_period="1d"
-                )
-
-
-
     def test_ief_proxy_reverses_the_raw_ten_year_yield_sign(self):
         self.assertGreater(
             strategy._macro_score("US10Y", {"trend_score": 40.0, "proxy_symbol": "IEF"}),
@@ -362,7 +267,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         }
         kis_payload = {
             "components": {},
-            "reference": {"SOXX": dict(snap), "SOX": dict(snap)},
+            "reference": {"SOXX": dict(snap)},
             "macro": {
                 "US10Y": {**snap, "symbol": "IEF", "proxy_symbol": "IEF", "proxy_for": "US10Y"},
                 "VIX": {**snap, "symbol": "VIXY", "proxy_symbol": "VIXY", "proxy_for": "VIX"},
@@ -386,7 +291,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     "databento_api_key": "db-test",
                     "alpaca_api_key": "alpaca-test",
                     "alpaca_api_secret": "secret-test",
-                    "twelve_data_api_key": "twelve-test",
                 },
             )
         called_symbols = {call.args[0] for call in fallback.call_args_list}
@@ -409,8 +313,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
             with self.subTest(symbol=symbol), patch.object(
                 strategy, "_fetch_alpaca_intraday_snapshot",
             ) as alpaca, patch.object(
-                strategy, "_fetch_twelvedata_intraday_snapshot",
-            ) as twelve, patch.object(
                 strategy, "fetch_yahoo_intraday_snapshot",
                 return_value=dict(yahoo_snapshot),
             ):
@@ -420,11 +322,9 @@ class MarketRegimeScoringTests(unittest.TestCase):
                     provider_keys={
                         "alpaca_api_key": "alpaca-test",
                         "alpaca_api_secret": "secret-test",
-                        "twelve_data_api_key": "twelve-test",
                     },
                 )
                 alpaca.assert_not_called()
-                twelve.assert_not_called()
 
     def test_ief_vixy_use_same_symbol_external_fallback_when_kis_history_is_incomplete(self):
         kis_partial = {
@@ -575,43 +475,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
         fallback = strategy._apply_sndk_substitution({"AMD": 9.1})
         self.assertEqual(fallback["SNDK"], 2.80)
 
-    def test_fred_daily_macro_is_reference_only_during_regular_session(self):
-        snap = self.snapshot()
-        daily_macro = {
-            "US10Y": {**snap, "trend_score": 35.0, "last": 4.2, "age_sec": 10_000,
-                      "source": "FRED/DGS10", "source_frequency": "1d"},
-            "VIX": {**snap, "trend_score": -42.0, "last": 19.8, "age_sec": 10_000,
-                    "source": "FRED/VIXCLS", "source_frequency": "1d"},
-        }
-        base = {
-            "weights": {"AAA": 100.0},
-            "components": {"AAA": snap},
-            "reference": {"SOXX": snap},
-            "macro": daily_macro,
-            "errors": {},
-        }
-        params = {
-            "soxx_weight": 50.0,
-            "constituent_weight": 30.0,
-            "macro_weights": {"US10Y": 10.0, "VIX": 5.0, "DXY": 3.0, "WTI": 2.0},
-            "min_macro_weight_coverage": 15.0,
-            "required_macro_keys": ("US10Y", "VIX"),
-            "max_data_age_sec": 180.0,
-        }
-
-        regular_result = strategy.score_usa_market_regime(
-            {**base, "off_session": False}, params=params
-        )
-        self.assertEqual(regular_result["status"], "DATA_WAIT")
-        self.assertFalse(regular_result["required_macro_ready"])
-        self.assertIn("정규장 실시간 자료 필요", regular_result["reason"])
-
-        off_session_result = strategy.score_usa_market_regime(
-            {**base, "off_session": True}, params=params
-        )
-        self.assertEqual(off_session_result["status"], "READY")
-        self.assertTrue(off_session_result["required_macro_ready"])
-
     def test_off_session_intraday_quotes_older_than_fifteen_minutes_are_rejected(self):
         stale = self.snapshot(age=3600.0)
         result = strategy.score_usa_market_regime({
@@ -760,9 +623,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
             strategy, "_fetch_alpaca_intraday_snapshot",
             return_value=dict(stale_alpaca),
         ), patch.object(
-            strategy, "_fetch_twelvedata_intraday_snapshot",
-            side_effect=ConnectionError("Twelve Data 403"),
-        ), patch.object(
             strategy, "fetch_yahoo_intraday_snapshot",
             return_value=dict(stale_yahoo),
         ), patch.object(
@@ -776,7 +636,6 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 provider_keys={
                     "alpaca_api_key": "alpaca-test",
                     "alpaca_api_secret": "secret-test",
-                    "twelve_data_api_key": "twelve-test",
                 },
             )
 
@@ -848,12 +707,11 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertNotIn("VIX3M", result["macro"])
         daily_fetch.assert_not_called()
 
-    def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
+    def test_kor_uses_soxx_and_qqq_etf_context(self):
         stock = self.snapshot()
         us = {
-            "SOX": self.snapshot(day=1.8, intraday=0.5, age=20_000),
             "SOXX": self.snapshot(day=1.5, intraday=0.4, age=20_000),
-            "NQ": self.snapshot(day=0.7, intraday=0.3, age=25),
+            "QQQ": self.snapshot(day=0.7, intraday=0.3, age=25),
             "US10Y": self.snapshot(day=0.1, intraday=0.0, age=20_000),
             "VIX": self.snapshot(day=-3.0, intraday=-0.5, age=20_000),
         }
@@ -885,9 +743,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             params={
                 "flow_context_weight": 40.0, "samsung_weight": 20.0,
                 "hynix_weight": 20.0, "us_market_weight": 20.0,
-                "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
+                "us_market_weights": {"SOXX": 12.0, "QQQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
                 "us_market_max_age_sec": 259200.0,
-                "us_futures_max_age_sec": 180.0,
                 "min_us_market_weight_coverage": 6.0,
                 "max_data_age_sec": 180.0,
             },
@@ -895,8 +752,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertIn("US_MARKET", result["component_scores"])
         self.assertEqual(result["us_market_coverage_points"], 20.0)
-        self.assertIn("SOX", result["us_market_scores"])
-        self.assertIn("NQ", result["us_market_scores"])
+        self.assertIn("SOXX", result["us_market_scores"])
+        self.assertIn("QQQ", result["us_market_scores"])
         self.assertIn("US10Y", result["us_market_scores"])
         self.assertIn("VIX", result["us_market_scores"])
 
@@ -905,7 +762,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertAlmostEqual(effective_factors["SK_HYNIX"], 40.0 * 2.0 / 3.5, places=2)
         self.assertAlmostEqual(sum(result["effective_us_market_weights"].values()), 20.0, places=2)
         self.assertGreater(result["effective_us_market_weights"]["SOXX"],
-                           result["effective_us_market_weights"]["SOX"])
+                           result["effective_us_market_weights"]["QQQ"])
         self.assertEqual(result["v18_weighting"]["usdkrw_multiplier"], 1.5)
 
 
@@ -927,7 +784,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             },
             "params": {
                 "min_us_market_weight_coverage": 6.0,
-                "us_market_weights": {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0},
+                "us_market_weights": {"SOXX": 4.0, "QQQ": 4.0, "US10Y": 6.0, "VIX": 6.0},
             },
         }
         result = strategy.score_kor_market_regime(**common)
@@ -1526,7 +1383,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "AAA": dict(kis_snapshot),
                 "BBB": {**kis_snapshot, "age_sec": 1200.0},
             },
-            "reference": {"SOXX": dict(kis_snapshot), "SOX": dict(kis_snapshot)},
+            "reference": {"SOXX": dict(kis_snapshot)},
             "macro": {
                 "US10Y": {
                     **kis_snapshot, "symbol": "IEF",
@@ -1535,6 +1392,18 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "VIX": {
                     **kis_snapshot, "symbol": "VIXY",
                     "proxy_symbol": "VIXY", "proxy_for": "VIX",
+                },
+                "DXY": {
+                    **kis_snapshot, "symbol": "UUP",
+                    "proxy_symbol": "UUP", "proxy_for": "DXY",
+                },
+                "WTI": {
+                    **kis_snapshot, "symbol": "USO",
+                    "proxy_symbol": "USO", "proxy_for": "WTI",
+                },
+                "QQQ": {
+                    **kis_snapshot, "symbol": "QQQ",
+                    "proxy_symbol": "QQQ",
                 },
             },
             "errors": {},
@@ -1576,7 +1445,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["source_health"]["kis_fallback_count"], 1)
         self.assertIn("FALLBACK:BBB", result["kis_errors"])
         self.assertTrue(result["source_health"]["kis_soxx"])
-        self.assertTrue(result["source_health"]["kis_sox"])
+        self.assertTrue(result["source_health"]["kis_qqq"])
         self.assertTrue(result["source_health"]["kis_vix"])
 
 

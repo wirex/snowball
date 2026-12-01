@@ -5,14 +5,14 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.26
+# Version: 12.01.27
 # 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
-# 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
+# 12.01.24: Legacy Nasdaq-futures feed; retired for ETF-only market inputs in 12.01.27.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.26"
+VERSION = "12.01.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -539,7 +539,7 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
-    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    # 12.01.27: Raw SOX index input retired; Decision Engine uses the SOXX ETF.
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
@@ -12137,7 +12137,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
 # KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
-# USA = Nasdaq futures + SOXX + VIX/VIXY + USO ETF + TNX/IEF.
+# USA = QQQ + SOXX + VIXY + USO + IEF ETFs.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
@@ -12642,8 +12642,8 @@ if __name__ == "__main__":
         )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
-        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US context / "
-        "USA NQ+SOXX+VIX/VIXY+USO+TNX/IEF. "
+        "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
+        "USA QQQ+SOXX+VIXY+USO+IEF. "
         "KOR and USA analysis run concurrently; USA analysis runs 24 hours. "
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST and USA 15:50 NY forced liquidation."

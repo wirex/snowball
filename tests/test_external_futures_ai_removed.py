@@ -20,13 +20,16 @@ class ExternalMacroInputsAndRetiredWorkersTests(unittest.TestCase):
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
 
-    def test_usa_macro_futures_and_etf_proxies_are_active_inputs(self):
-        self.assertIn('"NQ": "NQ=F"', self.strategy)
-        self.assertIn('"WTI": "USO"', self.strategy)
-        self.assertIn("IEF", self.strategy)
-        self.assertIn("VIXY", self.strategy)
-        self.assertIn("SOXX", self.strategy)
-        self.assertIn("inquire-time-futurechartprice", self.market_data)
+    def test_usa_macro_uses_etfs_only_and_retires_index_and_futures_inputs(self):
+        for ticker in ('"QQQ"', '"SOXX"', '"VIXY"', '"USO"', '"IEF"', '"UUP"'):
+            with self.subTest(ticker=ticker):
+                self.assertIn(ticker, self.strategy + self.market_data)
+        for raw_symbol in ("^VIX", "^TNX", "^SOX", "NQ=F", "CL=F", "DX-Y.NYB"):
+            with self.subTest(raw_symbol=raw_symbol):
+                self.assertNotIn(raw_symbol, self.strategy)
+                self.assertNotIn(raw_symbol, self.market_data)
+        self.assertNotIn("inquire-time-futurechartprice", self.market_data)
+        self.assertNotIn("kis_usa_futures", self.server + self.runtime)
 
     def test_retired_auxiliary_trade_filters_and_ai_workers_are_absent(self):
         for marker in (

@@ -35,7 +35,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
                 "DATABENTO_DATASET": "EQUS.MINI",
                 "ALPACA_API_KEY": "alpaca-config",
                 "ALPACA_API_SECRET": "alpaca-secret",
-                "TWELVE_DATA_API_KEY": "twelve-config",
             },
             "LIVE_CONFIG": {},
             "os": __import__("os"),
@@ -46,7 +45,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(keys["databento_api_key"], "db-config")
         self.assertEqual(keys["alpaca_api_key"], "alpaca-config")
         self.assertEqual(keys["alpaca_api_secret"], "alpaca-secret")
-        self.assertEqual(keys["twelve_data_api_key"], "twelve-config")
         self.assertEqual(keys["databento_dataset"], "EQUS.MINI")
 
     def test_kor_0800_1600_and_usa_1800_to_1700_windows(self):
