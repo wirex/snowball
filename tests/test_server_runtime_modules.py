@@ -16,7 +16,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.01.11"', source)
+        self.assertIn('VERSION = "12.01.12"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
@@ -76,15 +76,20 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
-        self.assertIn('VERSION = "12.01.11"', decision_source)
+        self.assertIn('VERSION = "12.01.12"', decision_source)
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
         self.assertIn("def _fetch_kis_usa_simple_snapshot(", server_source)
         self.assertIn('"005930"', server_source)
         self.assertIn('"000660"', server_source)
         self.assertIn("inquire-time-fuopchartprice", server_source)
         self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', server_source)
-        self.assertIn('("US10Y", "IEF")', server_source)
-        self.assertIn('("VIX", "VIXY")', server_source)
+        self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', server_source)
+        self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', server_source)
+        self.assertIn('exchanges = ("BAQ", "NAS") if session == "DAY"', server_source)
+        self.assertIn('openapivts', server_source)
+        self.assertIn('응답 JSON 파싱 실패', server_source)
+        self.assertIn('ast.literal_eval(raw_text)', server_source)
+        self.assertIn('KIS→2차 공급자 전환', strategy_source)
 
         self.assertIn('"K200F": 40.0', strategy_source)
         self.assertIn('"SAMSUNG": 20.0', strategy_source)
