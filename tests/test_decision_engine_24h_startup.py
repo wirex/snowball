@@ -132,7 +132,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
         self.assertIn('("TELEGRAM", "SHEET")', notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
-        self.assertIn("KOR 08:00~16:00 KST / USA 16:00~익일 08:00 KST", SERVER)
+        self.assertIn("KOR 08:00~16:00 KST / USA 24시간 병행", SERVER)
 
     def test_session_and_boot_messages_pass_the_telegram_background_filter(self):
         start = SERVER.index("def send_telegram_message(")
