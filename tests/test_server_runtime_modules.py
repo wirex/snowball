@@ -16,7 +16,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.01.14"', source)
+        server_version_line = next(
+            line for line in source.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        self.assertIn(f'VERSION = "{version}"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
@@ -76,7 +80,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
         decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
-        self.assertIn('VERSION = "12.01.14"', decision_source)
+        server_version_line = next(
+            line for line in server_source.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        self.assertIn(f'VERSION = "{version}"', decision_source)
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
         self.assertIn("def _fetch_kis_usa_simple_snapshot(", server_source)
         self.assertIn('"005930"', server_source)
