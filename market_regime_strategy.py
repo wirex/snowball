@@ -1235,32 +1235,16 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
+    # IEF and VIXY are strict same-instrument proxies. The caller must request
+    # these exact tickers; fallback providers may supply the same ETF only.
     key_text = str(key or "").strip().upper()
     symbol_text = str(symbol or "").strip().upper()
-    kis_only_proxy = (
-        (key_text == "US10Y" and symbol_text == "IEF")
-        or (key_text == "VIX" and symbol_text == "VIXY")
-    )
-    if kis_only_proxy:
-        if not isinstance(prior_snapshot, dict):
-            raise RuntimeError(
-                f"{key_text} {symbol_text}: KIS ETF 직접조회 전용 — KIS 분봉 데이터가 없습니다."
-            )
-        prior = dict(prior_snapshot)
-        prior_source = str(prior.get("source") or "").strip()
-        if not prior_source.upper().startswith("KIS"):
-            raise RuntimeError(
-                f"{key_text} {symbol_text}: KIS ETF 직접조회 전용 — "
-                f"비 KIS 공급자({prior_source or 'unknown'}) 사용을 차단했습니다."
-            )
-        prior_issue = _intraday_snapshot_quality_issue(
-            prior, now_ts=now_ts, max_age_sec=max_age_sec, key=key
+    expected_proxy = {"US10Y": "IEF", "VIX": "VIXY"}.get(key_text)
+    if expected_proxy and symbol_text != expected_proxy:
+        raise ValueError(
+            f"{key_text} requires the same-symbol ETF proxy {expected_proxy}; "
+            f"refusing {symbol_text or 'empty symbol'}"
         )
-        if prior_issue:
-            prior["original_source"] = prior_source
-            prior["source"] = "KIS OpenAPI (partial)"
-            prior["fallback_reason"] = f"KIS ETF 직접조회 전용: {prior_issue}"
-        return prior
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
@@ -1836,17 +1820,25 @@ def fetch_usa_market_snapshot(
 
     def _record_kis_fallback(section, key):
         item = snapshots[section].get(key)
-        if not isinstance(item, dict) or _trend_ready(item):
+        if isinstance(item, dict) and _trend_ready(item, key):
             return
-        age_sec = _number(item.get("age_sec"), 1e9)
-        trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
-        if age_sec > 900.0:
-            reason = f"KIS 자료 노후({age_sec:.0f}s, 허용 900s)"
+        if not isinstance(item, dict):
+            source_error = str(
+                snapshots["kis_errors"].get(key)
+                or snapshots["kis_errors"].get(f"ETF:{'IEF' if key == 'US10Y' else 'VIXY'}")
+                or ""
+            ).strip()
+            reason = f"KIS 자료 없음 ({source_error[:220]})" if source_error else "KIS 자료 없음"
         else:
-            reason = str(
-                trend.get("reason")
-                or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
-            )
+            age_sec = _number(item.get("age_sec"), 1e9)
+            trend = item.get("trend") if isinstance(item.get("trend"), dict) else {}
+            if age_sec > 900.0:
+                reason = f"KIS 자료 노후({age_sec:.0f}s, 허용 900s)"
+            else:
+                reason = str(
+                    trend.get("reason")
+                    or f"KIS 완성 5분봉 부족({trend.get('five_minute_bars', 0)}/49)"
+                )
         snapshots["kis_errors"][f"FALLBACK:{key}"] = reason
 
     # KIS feeds are preferred only when they provide a usable completed-bar trend.
@@ -1870,9 +1862,12 @@ def fetch_usa_market_snapshot(
             if observed_proxy != expected_proxy:
                 snapshots["macro"].pop(macro_key, None)
         if not _trend_ready(snapshots["macro"].get(macro_key), macro_key):
-            # IEF/VIXY must come from KIS; keep them missing/partial for DATA_WAIT
-            # instead of substituting another vendor's price series.
+            # Keep the financial instrument identical: IEF can only be replaced
+            # by IEF and VIXY only by VIXY, never by a raw yield or spot-VIX feed.
+            # Secondary 1m feeds are aggregated into complete 5m candles and
+            # accepted only after the same freshness + 49-bar quality gate.
             _record_kis_fallback("macro", macro_key)
+            symbols[macro_key] = expected_proxy
     if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
         _record_kis_fallback("reference", "SOX")
         symbols["SOX"] = "^SOX"
