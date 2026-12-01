@@ -59,6 +59,18 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("if reset_due:", rollover)
         self.assertNotIn('LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0', rollover)
 
+    def test_versioned_engine_state_uses_shared_io_without_changing_restore_schema(self):
+        loader = self.functions["_load_engine_state_document"]
+        saver = self.functions["save_engine_state"]
+        self.assertIn("read_json_state_file(STATE_PATH)", loader)
+        self.assertIn('sessions = data.get("sessions")', loader)
+        self.assertIn('legacy_mode = str(data.get("CURRENT_MODE")', loader)
+        self.assertIn('"version": 2', loader)
+        self.assertIn("write_json_state_file_atomic(", saver)
+        self.assertIn('"sessions"] = sessions', saver)
+        self.assertIn("with STATE_SAVE_LOCK:", saver)
+        self.assertIn("preserve_last_direction", saver)
+
     def test_manual_reset_still_uses_explicit_reset_path(self):
         reset = self.functions["reset_market_signal_state"]
         self.assertIn("reset_engine_session(mode, reason)", reset)
