@@ -54,8 +54,7 @@ def _market_regime_state_load():
         state = _market_regime_state_default()
         try:
             if os.path.exists(MARKET_REGIME_STATE_PATH):
-                with open(MARKET_REGIME_STATE_PATH, "r", encoding="utf-8") as handle:
-                    loaded = json.load(handle)
+                loaded = read_json_state_file(MARKET_REGIME_STATE_PATH)
                 if not isinstance(loaded, dict):
                     raise ValueError("market-regime state root is not an object")
                 state.update(loaded)
@@ -77,20 +76,20 @@ def _market_regime_state_load():
         MARKET_REGIME_STATE = state
         return state
 
-
 def _market_regime_state_save():
     state = MARKET_REGIME_STATE
     if not isinstance(state, dict):
         return False
     with MARKET_REGIME_STATE_LOCK:
         try:
-            os.makedirs(os.path.dirname(MARKET_REGIME_STATE_PATH) or SYS_DIR, exist_ok=True)
-            temp_path = MARKET_REGIME_STATE_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, separators=(",", ":"))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, MARKET_REGIME_STATE_PATH)
+            write_json_state_file_atomic(
+                MARKET_REGIME_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=None,
+                separators=(",", ":"),
+                fsync=True,
+            )
             return True
         except Exception as exc:
             log_event_keepalive(
@@ -99,7 +98,6 @@ def _market_regime_state_save():
                 interval_sec=300,
             )
             return False
-
 
 def _market_regime_market_state(mode, session_date):
     state = _market_regime_state_load()
