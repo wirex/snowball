@@ -12,6 +12,8 @@ import math
 
 VERSION = "12.02.06"
 
+USA_TREND_MIN_COMPLETED_5M_BARS = 10
+
 # The two markets have separate input profiles, but use exactly the same
 # scoring and confidence calculation below.
 SIMPLE_KOR_WEIGHTS = {
@@ -67,6 +69,256 @@ def _pct_change(current, previous):
     if current is None or previous is None or previous <= 0:
         return None
     return (current / previous - 1.0) * 100.0
+
+
+def _aggregate_completed_five_minute_bars(values):
+    """Aggregate only five-minute buckets containing all five completed 1m candles."""
+    grouped = []
+    for index, item in enumerate(list(values or [])[-3000:]):
+        if isinstance(item, dict):
+            close = _number(item.get("close"))
+            high = _number(item.get("high"), close)
+            low = _number(item.get("low"), close)
+            stamp = _number(item.get("timestamp"))
+        else:
+            close = _number(item)
+            high = low = close
+            stamp = None
+        if close is None or close <= 0:
+            continue
+        high = max(close, high if high is not None else close)
+        low = min(close, low if low is not None else close)
+        bucket = int(stamp // 300.0) if stamp is not None else index // 5
+        minute_offset = (
+            int((int(stamp) % 300) // 60) if stamp is not None else index % 5
+        )
+        if grouped and grouped[-1]["bucket"] == bucket:
+            grouped[-1]["high"] = max(grouped[-1]["high"], high)
+            grouped[-1]["low"] = min(grouped[-1]["low"], low)
+            grouped[-1]["close"] = close
+            grouped[-1]["minute_count"] += 1
+            grouped[-1]["minute_offsets"].add(minute_offset)
+        else:
+            grouped.append({
+                "bucket": bucket,
+                "timestamp": stamp,
+                "high": high,
+                "low": low,
+                "close": close,
+                "minute_count": 1,
+                "minute_offsets": {minute_offset},
+            })
+
+    # A missing 1m source candle makes the whole 5m bucket incomplete.
+    complete = []
+    for candle in grouped:
+        if candle["minute_offsets"] == {0, 1, 2, 3, 4}:
+            candle.pop("minute_offsets", None)
+            complete.append(candle)
+    return complete[-120:]
+
+
+def _normalize_native_five_minute_bars(values):
+    """Normalize KIS-native 5m OHLC candles without pretending they are 1m bars."""
+    by_bucket = {}
+    for item in list(values or [])[-1200:]:
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        high = _number(item.get("high"), close)
+        low = _number(item.get("low"), close)
+        bucket = int(stamp // 300.0)
+        by_bucket[bucket] = {
+            "bucket": bucket,
+            "timestamp": stamp,
+            "high": max(close, high if high is not None else close),
+            "low": min(close, low if low is not None else close),
+            "close": close,
+            "minute_count": 5,
+        }
+    return [by_bucket[key] for key in sorted(by_bucket)][-120:]
+
+
+
+def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
+    """Score completed-bar trends with multi-horizon returns and HH/HL vs LH/LL structure.
+
+    Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
+    into complete 5-minute candles) or native KIS 5-minute OHLC bars. The score
+    intentionally does not use EMA or a single daily percentage change.
+    Daily ETF history uses 5/10/20/40-day returns and range progression.
+    """
+    if daily:
+        closes = [
+            _number(value.get("close") if isinstance(value, dict) else value)
+            for value in list(values or [])[-220:]
+        ]
+        candles = [
+            {"high": value, "low": value, "close": value}
+            for value in closes if value is not None and value > 0
+        ]
+        horizons = (
+            ("5d", 5, 0.8, 10.0),
+            ("10d", 10, 1.5, 20.0),
+            ("20d", 20, 3.0, 25.0),
+            ("40d", 40, 6.0, 25.0),
+        )
+        minimum_bars = 55
+        segment_width = 20
+        bar_label = "daily"
+    else:
+        interval = max(1, int(_number(input_interval_minutes, 1)))
+        candles = (
+            _normalize_native_five_minute_bars(values)
+            if interval == 5 else _aggregate_completed_five_minute_bars(values)
+        )
+        # DAYMARKET -> PREMARKET -> REGULAR bars from the same trade cycle are
+        # intentionally joined. Real missing buckets and excluded GAP/CLOSED
+        # periods still break continuity; no synthetic bars are created.
+        contiguous = []
+        for candle in candles:
+            if contiguous and candle["bucket"] != contiguous[-1]["bucket"] + 1:
+                contiguous = []
+            contiguous.append(candle)
+        candles = contiguous[-96:]
+        count = len(candles)
+        minimum_bars = USA_TREND_MIN_COMPLETED_5M_BARS
+        # Start scoring after 10 contiguous completed 5m candles. Expand the
+        # lookback horizons as more bars arrive; never pretend unavailable
+        # 1h/2h/4h history exists during the initial warm-up.
+        if count >= 49:
+            horizons = (
+                ("15m", 3, 0.30, 10.0),
+                ("1h", 12, 0.60, 20.0),
+                ("2h", 24, 1.00, 25.0),
+                ("4h", 48, 1.80, 25.0),
+            )
+        elif count >= 25:
+            horizons = (
+                ("15m", 3, 0.30, 10.0),
+                ("30m", 6, 0.45, 15.0),
+                ("1h", 12, 0.60, 20.0),
+                ("2h", 24, 1.00, 35.0),
+            )
+        elif count >= 13:
+            horizons = (
+                ("15m", 3, 0.30, 20.0),
+                ("30m", 6, 0.45, 25.0),
+                ("1h", 12, 0.60, 35.0),
+            )
+        else:
+            horizons = (
+                ("15m", 3, 0.30, 20.0),
+                ("30m", 6, 0.45, 25.0),
+                ("45m", 9, 0.60, 35.0),
+            )
+        # Use three equal, populated structure blocks at every warm-up stage.
+        segment_width = min(16, max(3, count // 3))
+        bar_label = "5m"
+
+    count = len(candles)
+    if count < minimum_bars:
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "COMMON_MULTI_HORIZON_STRUCTURE",
+            "five_minute_bars": count if not daily else None,
+            "daily_bars": count if daily else None,
+            "required_bars": minimum_bars,
+            "reason": f"{bar_label} 추세 분석 데이터 부족({count}/{minimum_bars})",
+        }
+
+    closes = [float(item["close"]) for item in candles]
+    horizon_returns = {}
+    horizon_score = 0.0
+    for label, periods, scale_pct, weight in horizons:
+        change = _pct_change(closes[-1], closes[-1 - periods])
+        if change is None:
+            return {
+                "ready": False,
+                "trend_score": None,
+                "trend_direction": "WAIT",
+                "basis": "COMMON_MULTI_HORIZON_STRUCTURE",
+                "reason": f"{label} 추세 변화율 계산 불가",
+            }
+        horizon_returns[label] = round(change, 4)
+        horizon_score += weight * math.tanh(change / scale_pct)
+
+    # Compare the high and low ranges of three consecutive blocks. Rising
+    # highs AND rising lows indicate HH/HL; falling highs AND lows indicate LH/LL.
+    required_structure_bars = segment_width * 3
+    structure_candles = candles[-required_structure_bars:]
+    segments = [
+        structure_candles[index:index + segment_width]
+        for index in range(0, required_structure_bars, segment_width)
+    ]
+    segment_ranges = [
+        {
+            "high": max(item["high"] for item in segment),
+            "low": min(item["low"] for item in segment),
+        }
+        for segment in segments
+    ]
+
+    def _step_direction(current, previous):
+        delta = _pct_change(current, previous)
+        if delta is None or abs(delta) < 0.05:
+            return 0.0
+        return 1.0 if delta > 0 else -1.0
+
+    high_progression = (
+        _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
+        + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
+    ) / 2.0
+    low_progression = (
+        _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
+        + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
+    ) / 2.0
+    structure_score = (high_progression + low_progression) / 2.0
+    score = horizon_score + structure_score * 20.0
+
+    # A rapid counter-move changes the decision only when the broader one-hour
+    # move and the high/low structure confirm it; a routine pullback is not a trend flip.
+    if not daily:
+        return_15m = horizon_returns.get("15m", 0.0)
+        return_1h = horizon_returns.get("1h")
+        # A 1h confirmation is unavailable during the 10–12 bar warm-up.
+        # Never substitute a neutral zero for a horizon that has not formed.
+        if return_1h is not None:
+            if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
+                score = min(score, -24.0)
+            elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
+                score = max(score, 24.0)
+
+    score = max(-100.0, min(100.0, score))
+    direction = (
+        "BULLISH" if score >= 18.0
+        else "BEARISH" if score <= -18.0
+        else "WAIT"
+    )
+    return {
+        "ready": True,
+        "trend_score": round(score, 2),
+        "trend_direction": direction,
+        "basis": "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE",
+        "horizon_returns_pct": horizon_returns,
+        "high_progression": round(high_progression, 3),
+        "low_progression": round(low_progression, 3),
+        "structure_score": round(structure_score * 100.0, 2),
+        "five_minute_bars": count if not daily else None,
+        "daily_bars": count if daily else None,
+        "bars_used": count,
+        "required_bars": minimum_bars,
+        "last_bar_timestamp": (
+            candles[-1].get("timestamp") if not daily and candles else None
+        ),
+        "segment_ranges": segment_ranges,
+    }
+
 
 
 def momentum_features_from_closes(values):
