@@ -127,7 +127,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("limit = 86400.0", SCORES)
         self.assertIn('elif key == "SOXX":', SCORES)
         self.assertIn("source_delay", SCORES)
-        self.assertIn("minute_offsets", STRATEGY)
+        self.assertIn("minute_offsets", SCORES)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
         self.assertIn("minute_key = now_ny.strftime", REGIME)
