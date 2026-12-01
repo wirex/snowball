@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.31
+## Current production architecture — 12.01.32
+
+**Runtime namespace fix — 12.01.32:** The market-regime installer now exports the shared USA ETF input-key tuple together with its rebound functions. This prevents the USA status/evaluation path from raising `NameError` when it reads the six ETF keys after module installation. A regression test verifies the exported constant is present in the exact namespace used by the rebound functions.
 
 **USA one-minute Decision Engine — 12.01.31:** During the 18:00~17:00 KST analysis window, each distinct completed KIS 1-minute ETF candle can trigger a fresh USA score. The live score blends 70% native completed 5-minute trend structure with 30% completed 1-minute/5-minute/15-minute momentum. Native 5-minute history is refreshed on each five-minute bucket and remains the longer-horizon HH/HL and LH/LL filter; forming candles are never scored. The USA snapshot cache is shortened so a prior minute cannot suppress the next evaluation. The existing two-distinct-sample reversal/NEUTRAL confirmation, six ETF weights, KIS freshness gates, session/order checks, and position safety paths remain in place.
 **USA AUTO overnight holding — 12.01.30:** With `/auto on`, automatic BUY/SELL is allowed across the supported KIS USA DAY, PREMARKET, REGULAR, and AFTER sessions while the Decision Engine is active (18:00 KST~17:00 KST). The bot no longer forces a sale at the DAY/AFTER boundary, NY 15:50, or a New York calendar-date change; SOXL/SOXS may remain in the account overnight and across dates. The KIS GAP (07:00~10:00 KST), engine pause (17:00~18:00 KST), weekends, and market holidays remain non-tradable. Strategy exits (confirmed direction reversal / two consecutive NEUTRAL samples) and genuine risk exits remain active. KOR trading policy is unchanged.
