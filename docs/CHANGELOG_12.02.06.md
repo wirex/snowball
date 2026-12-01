@@ -3,7 +3,8 @@
 ## Architecture
 
 - Added `forecast_engine.py` as the single KOR/USA forecast scoring authority.
-- Kept KOR and USA KIS collection paths separate; both now provide the standardized completed-trend and 1m/5m/15m momentum inputs consumed by the common engine.
+- Kept KOR and USA KIS collection paths separate, but standardized their trend features: both normalize completed 1m OHLC bars, aggregate only complete 5m buckets, and call the same multi-horizon return + HH/HL/LH/LL completed-bar analyzer.
+- Removed the separate KOR EMA20/50 trend scorer from the active data path. KOR futures, Samsung, Hynix, and USA ETFs now share the same completed-bar trend algorithm.
 - Applied the same blend to every factor: 70% completed-bar trend + 30% 1m/5m/15m momentum.
 - Kept market-specific source weights and directional transforms in the input profiles:
   - KOR: KOSPI200 futures 40%, Samsung 20%, SK hynix 20%, the six-ETF U.S. group 20%.
@@ -15,6 +16,7 @@
 - KOR U.S. context now requires all six ETFs and limits their age to 72 hours.
 - USA keeps its session-specific freshness windows but now requires all six ETFs, not just QQQ/SOXX plus one risk ETF.
 - Removed trend-only fallback when momentum is missing.
+- Momentum inputs must originate from an actual completed 1m snapshot. A 5m-only fallback cannot be relabeled as 1m/5m/15m momentum.
 - `PARTIAL` results are normalized to `DATA_WAIT`; Telegram direction-change notifications and automatic direction application accept `READY` only.
 - Direction still needs a score of at least +10 / at most -10 and at least 60% weighted factor consensus in the same direction.
 - The displayed consensus ratio is not a probability estimate; calibration requires a separate historical out-of-sample backtest.
