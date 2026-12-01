@@ -387,7 +387,10 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
 
 
-## Decision Engine scoring profiles — 12.01.28
+## Historical Decision Engine scoring profiles — 12.01.28 (superseded by 12.02.06)
+
+> The following is retained as historical context only. Current KOR/USA scoring uses the shared `forecast_engine.py` and strict complete-input `DATA_WAIT` policy documented at the top of this README.
+
 
 ### USA
 
