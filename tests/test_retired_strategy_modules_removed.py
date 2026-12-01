@@ -13,12 +13,18 @@ RETIRED_MODULES = (
     "sox_bos_source.py",
     "usa_sox_trend_strategy.py",
     "whipsaw_observation.py",
-)
+    "snowball_gainz_context.py",
+
 
 RETIRED_SERVER_FUNCTIONS = (
     "_kor_vwap_submit_entry",
     "_kor_vwap_try_pending_entry",
     "_kor_vwap_submit_exit",
+    "_kor_vwap_collect_flow",
+    "_kor_vwap_fetch_usdkrw_state",
+    "calculate_gainzalgo_python_signal",
+    "run_kor_session_vwap_strategy",
+    "run_kor_session_vwap_strategy_serialized",
     "_force_ema_whipsaw_auto_off_and_liquidate",
     "_evaluate_usa_resistance_breakout_1m",
     "_detect_usa_deep_reversal",
@@ -46,6 +52,12 @@ class RetiredStrategyPruningTests(unittest.TestCase):
         for name in RETIRED_SERVER_FUNCTIONS:
             with self.subTest(name=name):
                 self.assertNotIn(f"def {name}(", self.server)
+
+    def test_unused_vwap_state_and_gainz_entry_scaffolding_are_absent(self):
+        self.assertNotIn("KOR_VWAP_FLOW_POLL_SEC", self.server)
+        self.assertNotIn("KOR_VWAP_FX_POLL_SEC", self.server)
+        self.assertNotIn("build_completed_5m_context", self.server)
+        self.assertIn("def _legacy_kor_position_state_load(", self.server)
 
     def test_decision_engine_order_and_position_protection_remain(self):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)

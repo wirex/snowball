@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.01
-# 12.02.01: Set direction boundaries to ±10 and require two-sample initial entry confirmation.
+# Version: 12.02.02
+# 12.02.02: Remove unused Gainz/VWAP paths and stop recording Telegram commands as trade-sheet rows.
 # 12.01.34: Enforce KIS-only sourcing for every U.S. ETF input.
 # 12.01.33: Prefer KIS NYSE routing and completed-minute aggregation for UUP.
 # 12.01.32: Export USA ETF input keys into the shared runtime namespace.
@@ -19,7 +19,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.01"
+VERSION = "12.02.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -62,9 +62,6 @@ MARKET_REGIME_TRADING_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
 DECISION_ENGINE_TREND = "DECISION_ENGINE"
-_GAINZALGO_LOCAL_STATE = {}
-_GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
-
 # Telegram command replies are isolated to the polling thread so background alerts
 # cannot accidentally inherit the manual-command bypass during USA GAP.
 _TELEGRAM_THREAD_CONTEXT = threading.local()
@@ -110,10 +107,6 @@ KOR_SWITCH_POST_MILESTONES_MIN = (1, 3, 5, 10, 15, 30)
 import numpy as np
 import pandas as pd
 
-from snowball_gainz_context import (
-    build_completed_5m_context,
-    should_release_first_session_direction,
-)
 from usa_direction_state import resolve_usa_quant_direction
 from sell_balance_verification import observe_sell_balance_snapshot
 from usa_market_time import (
@@ -133,7 +126,6 @@ from usa_market_time import (
 from strategy_liquidation import strategy_sell_retry_prices
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
-    should_run_kor_vwap_worker,
     normalize_sheet_current_mode,
 )
 from market_regime_strategy import (
@@ -144,116 +136,7 @@ from market_regime_strategy import (
     usa_market_cycle_key,
     merge_usa_market_session_bars,
 )
-from market_regime_strategy import analyze_trend as analyze_market_trend
 
-
-def kor_vwap_default_state(session_date=""):
-    """Minimal KOR flow/FX history state retained for the Decision Engine input collector."""
-    return {
-        "version": 1,
-        "session_date": str(session_date or ""),
-        "minute_bars": [],
-        "history_gap": False,
-        "preopen_context": None,
-        "position": None,
-        "overnight_position": False,
-        "flow_history": [],
-        "flow_last_poll_ts": 0.0,
-        "flow_status": "NOT_COLLECTED",
-        "fx_points": [],
-        "fx_last_poll_ts": 0.0,
-        "state_load_error": False,
-    }
-
-
-def kor_vwap_reset_for_session(state, session_date):
-    """Reset KOR market-input history for a new session while preserving old holdings."""
-    current = dict(state or kor_vwap_default_state())
-    new_date = str(session_date or "")
-    if current.get("session_date") == new_date:
-        current.setdefault("minute_bars", [])
-        current.setdefault("flow_history", [])
-        current.setdefault("fx_points", [])
-        return current
-    next_state = kor_vwap_default_state(new_date)
-    old_position = current.get("position")
-    if isinstance(old_position, dict) and _safe_float(old_position.get("qty"), 0.0) > 0:
-        next_state["position"] = dict(old_position)
-        next_state["overnight_position"] = True
-
-    # Session counters/positions reset at the calendar boundary, but the
-    # Decision Engine still needs the last completed KOR flow and FX samples
-    # during nights, weekends and holidays. Preserve a bounded 7-day window.
-    cutoff_ts = time.time() - 7.0 * 86400.0
-    old_flow = current.get("flow_history")
-    if isinstance(old_flow, list):
-        next_state["flow_history"] = [
-            dict(item) for item in old_flow
-            if isinstance(item, dict)
-            and _safe_float(item.get("timestamp"), 0.0) >= cutoff_ts
-        ][-120:]
-    old_fx = current.get("fx_points")
-    if isinstance(old_fx, list):
-        next_state["fx_points"] = [
-            dict(item) for item in old_fx
-            if isinstance(item, dict)
-            and _safe_float(item.get("timestamp"), 0.0) >= cutoff_ts
-        ][-180:]
-    next_state["flow_last_poll_ts"] = _safe_float(
-        current.get("flow_last_poll_ts"), 0.0
-    )
-    next_state["fx_last_poll_ts"] = _safe_float(
-        current.get("fx_last_poll_ts"), 0.0
-    )
-    next_state["flow_status"] = str(
-        current.get("flow_status") or "NOT_COLLECTED"
-    )
-    next_state["state_load_error"] = bool(current.get("state_load_error", False))
-    return next_state
-
-
-def kor_vwap_analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
-    """Return a fresh USD/KRW completed-minute trend snapshot for KOR scoring."""
-    clean = []
-    for item in points or []:
-        if not isinstance(item, dict):
-            continue
-        timestamp = _safe_float(item.get("timestamp"), None)
-        close = _safe_float(item.get("close"), None)
-        if timestamp is not None and close is not None and close > 0:
-            clean.append((float(timestamp), float(close)))
-    clean.sort(key=lambda item: item[0])
-    if not clean:
-        return {"status": "DATA_WAIT", "down_stable": False, "up_stable": False,
-                "last": None, "points": []}
-    latest_ts, latest = clean[-1]
-    age = max(0.0, float(now_ts) - latest_ts)
-    recent_15 = [item for item in clean if latest_ts - item[0] <= 15 * 60]
-    recent_5 = [item for item in clean if latest_ts - item[0] <= 5 * 60]
-    trend = analyze_market_trend([value for _, value in clean[-240:]])
-    if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
-        return {
-            "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
-            "last": latest, "age_sec": age, "sample_count_15m": len(recent_15),
-            "trend": trend, "trend_score": trend.get("trend_score"), "points": [
-                {"timestamp": ts, "close": value} for ts, value in clean[-180:]
-            ],
-        }
-    first_15 = recent_15[0][1]
-    change_15 = (latest / first_15 - 1.0) * 100.0
-    five_min_values = [value for _, value in recent_5]
-    five_min_range = (max(five_min_values) / min(five_min_values) - 1.0) * 100.0
-    stable = five_min_range <= 0.08
-    return {
-        "status": "READY",
-        "down_stable": bool(change_15 <= -0.02 and stable),
-        "up_stable": bool(change_15 >= 0.02 and stable),
-        "last": latest, "age_sec": age,
-        "change_15m_pct": change_15, "range_5m_pct": five_min_range,
-        "stable_5m": stable, "sample_count_15m": len(recent_15),
-        "trend": trend, "trend_score": trend.get("trend_score"),
-        "points": [{"timestamp": ts, "close": value} for ts, value in clean[-180:]],
-    }
 
 
 from decision_engine import DECISION_ENGINE
@@ -308,12 +191,9 @@ USA_MARKET_REGIME_HISTORY_PATH = os.path.join(SYS_DIR, "usa_market_regime_intrad
 USA_MARKET_REGIME_HISTORY = None
 USA_MARKET_REGIME_HISTORY_LOCK = threading.RLock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
-KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
-KOR_VWAP_STATE = None
-KOR_VWAP_STATE_LOCK = threading.RLock()
-# Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
-KOR_VWAP_ENGINE_LOCK = threading.RLock()
-KOR_VWAP_DAILY_RANGE_CACHE = {}
+LEGACY_KOR_POSITION_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
+LEGACY_KOR_POSITION_STATE = None
+LEGACY_KOR_POSITION_STATE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
@@ -456,19 +336,8 @@ LIVE_CONFIG = {
     "RESERVE_CASH_USD": 10.0,
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
-    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
-    "KOR_SESSION_VWAP_ENABLED": False,
-    # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
+    # Dual market routing remains active; each market has its own Decision Engine worker.
     "DUAL_MARKET_MONITOR_ENABLED": True,
-    "KOR_VWAP_ALLOCATION_PCT": 95.0,
-    "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
-    "KOR_VWAP_STOP_LOSS_PCT": 0.40,
-    "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
-    "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
-    "KOR_VWAP_FLOW_POLL_SEC": 60.0,
-    "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
-    "KOR_VWAP_FX_POLL_SEC": 60.0,
-    "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "DECISION_ENGINE_KOR_ALLOC_PCT": 95.0,
     "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
     "MAX_CONSECUTIVE_LOSS": 3,
@@ -10917,351 +10786,68 @@ def telegram_command_thread():
 
 
 # ==============================================================================
-# 11.26.13: KOR-only opening-range / VWAP strategy
+# KOR Decision Engine worker and read-only legacy-position migration
 # ==============================================================================
-def _kor_vwap_state_load():
-    global KOR_VWAP_STATE
-    with KOR_VWAP_STATE_LOCK:
-        if isinstance(KOR_VWAP_STATE, dict):
-            return KOR_VWAP_STATE
+def _legacy_kor_position_state_load():
+    """Read the retired KOR strategy ledger only to protect/migrate old positions.
+
+    The old file is deliberately not rewritten. New orders and live position state
+    belong exclusively to the shared Decision Engine ledger.
+    """
+    global LEGACY_KOR_POSITION_STATE
+    with LEGACY_KOR_POSITION_STATE_LOCK:
+        if isinstance(LEGACY_KOR_POSITION_STATE, dict):
+            return LEGACY_KOR_POSITION_STATE
         try:
-            if os.path.exists(KOR_VWAP_STATE_PATH):
-                loaded = read_json_state_file(KOR_VWAP_STATE_PATH)
+            if os.path.exists(LEGACY_KOR_POSITION_STATE_PATH):
+                loaded = read_json_state_file(LEGACY_KOR_POSITION_STATE_PATH)
                 if not isinstance(loaded, dict):
-                    raise ValueError("state root is not an object")
-                state = kor_vwap_default_state()
-                state.update(loaded)
-                for key in ("minute_bars", "flow_history", "fx_points"):
-                    if not isinstance(state.get(key), list):
-                        state[key] = []
-                KOR_VWAP_STATE = state
+                    raise ValueError("legacy KOR state root is not an object")
+                LEGACY_KOR_POSITION_STATE = loaded
             else:
-                KOR_VWAP_STATE = kor_vwap_default_state()
+                LEGACY_KOR_POSITION_STATE = {}
         except Exception as exc:
-            KOR_VWAP_STATE = kor_vwap_default_state()
-            KOR_VWAP_STATE["state_load_error"] = True
+            LEGACY_KOR_POSITION_STATE = {"state_load_error": True}
             log_to_file(
-                f"⚠️ [KOR VWAP STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
+                f"⚠️ [LEGACY KOR STATE] 기존 포지션 상태 파일 읽기 실패 — 인수·신규진입 보류 "
                 f"| {type(exc).__name__}: {exc}"
             )
-        return KOR_VWAP_STATE
-
-def _kor_vwap_state_save(force=False):
-    state = _kor_vwap_state_load()
-    now_ts = time.time()
-    if not force and now_ts - float(state.get("last_save_ts", 0) or 0) < 20.0:
-        return True
-    try:
-        state["last_save_ts"] = now_ts
-        write_json_state_file_atomic(
-            KOR_VWAP_STATE_PATH,
-            state,
-            ensure_ascii=False,
-            indent=2,
-            default=str,
-            fsync=True,
-        )
-        return True
-    except Exception as exc:
-        log_to_file(
-            f"⚠️ [KOR VWAP STATE] 상태 저장 실패 "
-            f"| {type(exc).__name__}: {exc}"
-        )
-        return False
-
-def _kor_vwap_fetch_investor_row(market_code, sector_code):
-    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market"
-    headers = build_headers("FHPTJ04030000")
-    if not headers:
-        return None
-    params = {
-        "FID_INPUT_ISCD": str(market_code),
-        "FID_INPUT_ISCD_2": str(sector_code),
-    }
-    response = kis_request(
-        "GET", url, headers=headers, params=params, timeout=6
-    ).json()
-    if str(response.get("rt_cd") or "") != "0":
-        raise ValueError(
-            f"investor time API {market_code}/{sector_code}: "
-            f"{response.get('msg_cd')} {response.get('msg1')}"
-        )
-    output = response.get("output") or []
-    if isinstance(output, dict):
-        return output if output else None
-    if isinstance(output, list):
-        for row in output:
-            if isinstance(row, dict) and row:
-                return row
-    return None
+        return LEGACY_KOR_POSITION_STATE
 
 
-def _kor_vwap_fetch_program_flow():
-    """Return only an explicit total row; do not sum investor rows or infer a total."""
-    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/investor-program-trade-today"
-    headers = build_headers("HHPPG046600C1")
-    if not headers:
-        return None
-    response = kis_request(
-        "GET", url, headers=headers,
-        params={"MRKT_DIV_CLS_CODE": "1"}, timeout=6
-    ).json()
-    if str(response.get("rt_cd") or "") != "0":
-        raise ValueError(
-            f"program flow API: {response.get('msg_cd')} {response.get('msg1')}"
-        )
-    rows = response.get("output1") or []
-    if isinstance(rows, dict):
-        rows = [rows]
-    if not isinstance(rows, list) or not rows:
-        return None
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        code = str(row.get("invr_cls_code") or "").strip().upper()
-        name = str(row.get("invr_cls_name") or "").strip()
-        if "전체" in name or code in ("0", "00", "0000", "ALL", "TOTAL"):
-            value = _safe_float(row.get("all_ntby_amt"), None)
-            if value is not None:
-                return float(value)
-    if len(rows) == 1 and isinstance(rows[0], dict):
-        value = _safe_float(rows[0].get("all_ntby_amt"), None)
-        return float(value) if value is not None else None
-    return None
-
-
-def _kor_vwap_collect_flow(force=False):
-    state = _kor_vwap_state_load()
-    now_ts = time.time()
-    interval = max(
-        60.0,
-        _safe_float(LIVE_CONFIG.get("KOR_VWAP_FLOW_POLL_SEC"), 180.0),
-    )
-    last_poll = float(state.get("flow_last_poll_ts", 0.0) or 0.0)
-    history = state.get("flow_history") or []
-    if not force and now_ts - last_poll < interval:
-        return history[-1] if history else None
-
-    state["flow_last_poll_ts"] = now_ts
-    if "openapivts" in str(CONFIG.get("URL_BASE") or "").lower():
-        state["flow_status"] = "MOCK_UNSUPPORTED"
-        log_event_keepalive(
-            "KOR_VWAP_FLOW_MOCK_UNSUPPORTED",
-            "⚠️ [KOR VWAP FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
-            "| 실전 API 수급 확인 전까지 신규 진입 근거로 사용하지 않음",
-            interval_sec=600,
-        )
-        return None
-
-    futures_row = None
-    spot_row = None
-    program_amount = None
-    errors = []
-    try:
-        # K2I/F001 = KOSPI200 futures; KSP/0001 = KOSPI composite spot market.
-        futures_row = _kor_vwap_fetch_investor_row("K2I", "F001")
-    except Exception as exc:
-        errors.append(f"선물:{type(exc).__name__}:{str(exc)[:100]}")
-    try:
-        spot_row = _kor_vwap_fetch_investor_row("KSP", "0001")
-    except Exception as exc:
-        errors.append(f"현물:{type(exc).__name__}:{str(exc)[:100]}")
-    try:
-        program_amount = _kor_vwap_fetch_program_flow()
-    except Exception as exc:
-        errors.append(f"프로그램:{type(exc).__name__}:{str(exc)[:100]}")
-
-    def _field(row, key):
-        if not isinstance(row, dict):
-            return None
-        return _safe_float(row.get(key), None)
-
-    futures_foreign = _field(futures_row, "frgn_ntby_qty")
-    spot_foreign = _field(spot_row, "frgn_ntby_qty")
-    sample = {
-        "timestamp": now_ts,
-        "futures_foreign_net_qty": futures_foreign,
-        "futures_foreign_net_amount": _field(futures_row, "frgn_ntby_tr_pbmn"),
-        "futures_institution_net_qty": _field(futures_row, "orgn_ntby_qty"),
-        "futures_individual_net_qty": _field(futures_row, "prsn_ntby_qty"),
-        "spot_foreign_net_qty": spot_foreign,
-        "spot_institution_net_qty": _field(spot_row, "orgn_ntby_qty"),
-        "spot_individual_net_qty": _field(spot_row, "prsn_ntby_qty"),
-        "program_net_buy_amt": program_amount,
-        "futures_ok": futures_foreign is not None,
-        "spot_ok": spot_foreign is not None,
-        "program_ok": program_amount is not None,
-        "errors": errors,
-    }
-    if sample["futures_ok"] or sample["spot_ok"] or sample["program_ok"]:
-        history = state.get("flow_history")
-        if not isinstance(history, list):
-            history = []
-        history.append(sample)
-        state["flow_history"] = history[-120:]
-        state["flow_status"] = (
-            "READY" if sample["futures_ok"] and sample["spot_ok"] else "PARTIAL"
-        )
-        log_to_file(
-            "📡 [KOR VWAP FLOW] 수급 표본 저장 "
-            f"| futures_foreign={sample['futures_foreign_net_qty']} "
-            f"| futures_institution={sample['futures_institution_net_qty']} "
-            f"| spot_foreign={sample['spot_foreign_net_qty']} "
-            f"| spot_institution={sample['spot_institution_net_qty']} "
-            f"| program={sample['program_net_buy_amt']} "
-            f"| errors={','.join(errors) or '-'}"
-        )
-        _kor_vwap_state_save(force=True)
-        return sample
-
-    state["flow_status"] = "DATA_UNAVAILABLE"
-    log_event_keepalive(
-        "KOR_VWAP_FLOW_UNAVAILABLE",
-        "⚠️ [KOR VWAP FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
-        f"| errors={','.join(errors) or '빈 응답'} | 수급 기반 신규진입 보류",
-        interval_sec=180,
-    )
-    return None
-
-
-def _kor_vwap_fetch_usdkrw_state(force=False):
-    """Yahoo KRW=X intraday points are context only; stale/missing quotes fail closed."""
-    state = _kor_vwap_state_load()
-    now_ts = time.time()
-    interval = max(
-        30.0,
-        _safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_POLL_SEC"), 60.0),
-    )
-    last_poll = float(state.get("fx_last_poll_ts", 0.0) or 0.0)
-    points = state.get("fx_points") or []
-    if not force and points and now_ts - last_poll < interval:
-        return kor_vwap_analyze_usdkrw_series(
-            points,
-            now_ts=now_ts,
-            max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
-        )
-    state["fx_last_poll_ts"] = now_ts
-    try:
-        response = requests.get(
-            "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X",
-            params={"range": "1d", "interval": "1m"},
-            headers={"User-Agent": "Mozilla/5.0 Snowball/11.26.13"},
-            timeout=(4, 8),
-        )
-        response.raise_for_status()
-        payload = response.json()
-        result = ((payload.get("chart") or {}).get("result") or [None])[0]
-        if not isinstance(result, dict):
-            raise ValueError("Yahoo FX chart result missing")
-        timestamps = result.get("timestamp") or []
-        quote_rows = (((result.get("indicators") or {}).get("quote") or [{}])[0] or {})
-        closes = quote_rows.get("close") or []
-        new_points = []
-        for timestamp, close in zip(timestamps, closes):
-            value = _safe_float(close, None)
-            if value is not None and value > 0:
-                new_points.append({"timestamp": float(timestamp), "close": float(value)})
-        if not new_points:
-            raise ValueError("Yahoo FX chart returned no valid close points")
-        state["fx_points"] = new_points[-180:]
-        fx = kor_vwap_analyze_usdkrw_series(
-            state["fx_points"],
-            now_ts=now_ts,
-            max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
-        )
-        _kor_vwap_state_save(force=True)
-        return fx
-    except Exception as exc:
-        log_event_keepalive(
-            "KOR_VWAP_FX_ERROR",
-            f"⚠️ [KOR VWAP FX] USD/KRW 1분 데이터 조회 실패 "
-            f"| {type(exc).__name__}: {exc} | 환율 점수 미반영",
-            interval_sec=300,
-        )
-        return {
-            "status": "DATA_WAIT", "down_stable": False, "up_stable": False,
-            "last": None, "reason": type(exc).__name__,
-        }
-
-
-def _kor_vwap_holdings(force=False):
+def _kor_account_holdings(force=False):
+    """Return the current KIS KOR holdings for Decision Engine order safeguards."""
     try:
         _, _, holdings = account_balance(mode="KOR", force=force)
         return holdings if isinstance(holdings, dict) else {}
     except Exception as exc:
         log_event_keepalive(
-            "KOR_VWAP_BALANCE_ERROR",
-            f"⚠️ [KOR VWAP] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
+            "KOR_ACCOUNT_BALANCE_ERROR",
+            f"⚠️ [KOR ACCOUNT] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
         return None
 
 
-def _kor_vwap_holding_qty(holdings, ticker):
+def _kor_holding_qty(holdings, ticker):
     info = (holdings or {}).get(str(ticker)) or {}
     return max(0.0, _safe_float(info.get("qty"), 0.0))
 
 
-def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=False):
-    """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
-    global KOR_VWAP_STATE
+def run_kor_decision_engine_tick(now_kst=None):
+    """Evaluate one KOR Decision Engine sample without retired VWAP inputs."""
     now = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
-    is_kor_trading_calendar_day = (
-        now.weekday() < 5 and now.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
-    )
-
-    session_date = now.strftime("%Y-%m-%d")
-    state = _kor_vwap_state_load()
-    if state.get("session_date") != session_date:
-        state = kor_vwap_reset_for_session(state, session_date)
-        with KOR_VWAP_STATE_LOCK:
-            KOR_VWAP_STATE = state
-        _kor_vwap_state_save(force=True)
-
-    # Investor futures/spot flow and USD/KRW trend are Decision Engine inputs only.
-    if (
-        is_kor_trading_calendar_day
-        and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
-    ):
-        _kor_vwap_collect_flow(force=False)
-    _kor_vwap_fetch_usdkrw_state(force=False)
-
-    state = _kor_vwap_state_load()
-    history = state.get("flow_history") or []
-    current_flow = history[-1] if history else None
-    market = {
-        "ready": bool(
-            isinstance(current_flow, dict)
-            and current_flow.get("futures_ok")
-            and current_flow.get("spot_ok")
-        ),
-        "last_bar_key": (
-            str(int(float(current_flow.get("timestamp") or 0)))
-            if isinstance(current_flow, dict) else ""
-        ),
-    }
-
-    # Score every minute, including nights, weekends and holidays. The
-    # market-regime router independently blocks orders outside KOR regular hours.
-    return _market_regime_kor_tick(now_kst=now, market=market)
+    return _market_regime_kor_tick(now_kst=now)
 
 
-def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
-    """Serialize the KOR VWAP state machine across AUTO and manual-KOR routes."""
-    with KOR_VWAP_ENGINE_LOCK:
-        return run_kor_session_vwap_strategy(
-            df_lev, now_kst=now_kst, allow_new_entries=allow_new_entries
-        )
-
-
-def kor_session_vwap_thread():
-    """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
+def kor_decision_engine_thread():
+    """Run the KOR Decision Engine from 08:00 through 16:00 KST."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
         "| 실행시간=08:00~16:00 KST "
-        "| 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 "
+        "| 1분마다 KIS KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 추세 평가 "
         "| 실제 주문은 KOR 정규장 + /auto on에서만 허용"
     )
     last_minute_key = ""
@@ -11287,7 +10873,7 @@ def kor_session_vwap_thread():
 
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
-                # Keep the pre-open KOSPI200 futures sample as an extra input.
+                # Keep the KOSPI200 futures source warm before the cash-session open.
                 if (
                     now_kst.weekday() < 5
                     and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
@@ -11295,11 +10881,7 @@ def kor_session_vwap_thread():
                 ):
                     collect_kor_premarket_futures_snapshot(now_kst)
 
-                result = run_kor_session_vwap_strategy_serialized(
-                    None,
-                    now_kst=now_kst,
-                    allow_new_entries=False,
-                )
+                result = run_kor_decision_engine_tick(now_kst=now_kst)
                 if isinstance(result, dict):
                     log_event_keepalive(
                         f"KOR_MARKET_REGIME_{result.get('direction')}_{result.get('status')}",
@@ -11314,12 +10896,13 @@ def kor_session_vwap_thread():
             time.sleep(1.0)
         except Exception as exc:
             log_event_keepalive(
-                "KOR_DECISION_DATA_THREAD_ERROR",
+                "KOR_DECISION_ENGINE_THREAD_ERROR",
                 f"⚠️ [KOR DECISION ENGINE] 평가 오류 "
                 f"| {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
             time.sleep(5.0)
+
 
 DECISION_EXIT_POLL_LOCK = threading.RLock()
 DECISION_EXIT_LAST_POLL = {"KOR": "", "USA": ""}
@@ -11466,7 +11049,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     legacy_position = None
     legacy_source = ""
     if mode == "KOR":
-        legacy_state = _kor_vwap_state_load()
+        legacy_state = _legacy_kor_position_state_load()
         if bool(legacy_state.get("state_load_error")):
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_KOR_LEGACY_STATE_WAIT",
@@ -11917,7 +11500,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     if mode == "KOR":
         if ticker not in (KOR_LEV, KOR_INV):
             return False
-        legacy = _kor_vwap_state_load()
+        legacy = _legacy_kor_position_state_load()
         if (
             isinstance(legacy.get("position"), dict)
             or isinstance(legacy.get("pending_entry"), dict)
@@ -11935,7 +11518,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
             100.0,
             max(1.0, _safe_float(
                 LIVE_CONFIG.get("DECISION_ENGINE_KOR_ALLOC_PCT",
-                                LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT", 95.0)),
+                                95.0),
                 95.0,
             )),
         )
@@ -12265,352 +11848,7 @@ def _usa_soxx_orb_reconcile_pending(state):
     return "WAIT"
 
 
-# 11.30.17: Legacy EMA/QUANT/BOS data_thread retired; market_regime_runtime owns automatic decisions.def calculate_gainzalgo_python_signal(source_df, market="USA"):
-    """Return one new, confirmed 1-minute GainzAlgo-style BUY/SELL event.
-
-    Uses completed 1-minute bars and:
-      - base momentum threshold 0.01%, ATR(14)-adjusted
-      - completed 5-minute EMA20 + session VWAP direction filter
-      - volume > SMA(volume, 50) OR rising SMA(volume, 5)
-      - fresh close crossover above/below the previous 3-bar high/low
-      - minimum 5-bar signal distance; fresh same-direction setups may signal again
-      - execution and stop/re-entry safety gates remain in the order-management layer
-
-    Uses Snowball/KIS candles directly. No webhook, tunnel, or separate server
-    is required. Small differences from TradingView candles/volume can change
-    exact signal timestamps and should be expected.
-    """
-    market = str(market or "").upper().strip()
-    if market not in ("KOR", "USA") or source_df is None or getattr(source_df, "empty", True):
-        return None
-
-    tz_name = "America/New_York" if market == "USA" else "Asia/Seoul"
-    try:
-        raw = source_df.copy().reset_index(drop=False)
-        if raw.empty:
-            return None
-
-        def _pick_numeric(candidates, fallback=None):
-            for name in candidates:
-                if name in raw.columns:
-                    return pd.to_numeric(
-                        raw[name].astype(str).str.replace(",", "", regex=False),
-                        errors="coerce",
-                    )
-            if fallback is not None:
-                return pd.Series(fallback, index=raw.index, dtype="float64")
-            return pd.Series(float("nan"), index=raw.index, dtype="float64")
-
-        close = _pick_numeric(["close", "stck_prpr", "last", "Close"])
-        open_ = _pick_numeric(["open", "stck_oprc", "Open"], fallback=close)
-        high = _pick_numeric(["high", "stck_hgpr", "High"], fallback=close)
-        low = _pick_numeric(["low", "stck_lwpr", "Low"], fallback=close)
-        volume = _pick_numeric(["volume", "cntg_vol", "acml_vol", "tvol", "Volume"], fallback=0.0)
-
-        def _parse_timestamp(row, fallback_index):
-            minute_key = str(row.get("minute_key", "") or "").strip()
-            if minute_key and minute_key.lower() not in ("nan", "none", "nat"):
-                digits = re.sub(r"\D", "", minute_key)
-                if len(digits) >= 12:
-                    parsed = pd.to_datetime(digits[:12], format="%Y%m%d%H%M", errors="coerce")
-                    if not pd.isna(parsed):
-                        return parsed
-
-            date_text = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))
-            time_text = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
-            if date_text and date_text.lower() not in ("nan", "none") and time_text and time_text.lower() not in ("nan", "none"):
-                date_text = date_text[:8].zfill(8)
-                if len(time_text) <= 4:
-                    parsed = pd.to_datetime(
-                        date_text + time_text.zfill(4),
-                        format="%Y%m%d%H%M",
-                        errors="coerce",
-                    )
-                else:
-                    parsed = pd.to_datetime(
-                        date_text + time_text[:6].zfill(6),
-                        format="%Y%m%d%H%M%S",
-                        errors="coerce",
-                    )
-                if not pd.isna(parsed):
-                    return parsed
-
-            for name in ("datetime", "timestamp", "time", "index"):
-                value = row.get(name, None)
-                if value is not None and str(value).lower() not in ("nan", "none", "nat", ""):
-                    parsed = pd.to_datetime(value, errors="coerce")
-                    if not pd.isna(parsed):
-                        if getattr(parsed, "tzinfo", None) is not None:
-                            parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
-                        return parsed
-
-            try:
-                parsed = pd.to_datetime(fallback_index, errors="coerce")
-                if not pd.isna(parsed):
-                    if getattr(parsed, "tzinfo", None) is not None:
-                        parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
-                    return parsed
-            except Exception:
-                pass
-            return pd.NaT
-
-        timestamps = [
-            _parse_timestamp(row, raw.iloc[i, 0] if len(raw.columns) else None)
-            for i, (_, row) in enumerate(raw.iterrows())
-        ]
-        session_values = (
-            raw["session"].astype(str).values
-            if "session" in raw.columns else [""] * len(raw)
-        )
-        session_date_values = (
-            raw["session_date"].astype(str).values
-            if "session_date" in raw.columns else [""] * len(raw)
-        )
-        bars = pd.DataFrame({
-            "ts": pd.to_datetime(timestamps, errors="coerce"),
-            "open": open_.values,
-            "high": high.values,
-            "low": low.values,
-            "close": close.values,
-            "volume": volume.values,
-            "session": session_values,
-            "session_date": session_date_values,
-        })
-        bars = bars.dropna(subset=["ts", "close", "high", "low"]).copy()
-        if bars.empty:
-            return None
-        bars["ts"] = bars["ts"].dt.floor("min")
-        bars["volume"] = pd.to_numeric(bars["volume"], errors="coerce").fillna(0.0).clip(lower=0.0)
-        bars = bars.sort_values("ts").drop_duplicates(subset=["ts"], keep="last").reset_index(drop=True)
-
-        def _session_key_for_row(row):
-            _session = str(row.get("session") or "").upper().strip()
-            _session_date = str(row.get("session_date") or "").strip()
-            if _session.lower() in ("nan", "none", "nat"):
-                _session = ""
-            if _session_date.lower() in ("nan", "none", "nat"):
-                _session_date = ""
-            if _session in ("DAY", "PRE", "REG", "AFTER") and _session_date:
-                return f"{_session_date}|{_session}"
-            return f"LEGACY|{row['ts'].strftime('%Y%m%d')}"
-
-        bars["session_key"] = bars.apply(_session_key_for_row, axis=1)
-
-        # Convert source-zone bar timestamps to KST for the forming-bar comparison.
-        # Keep bars["ts"] in its original exchange timezone for source/session keys.
-        source_bar_times = pd.to_datetime(bars["ts"], errors="coerce")
-        if source_bar_times.dt.tz is None:
-            source_bar_times_kst = (
-                source_bar_times.dt.tz_localize(
-                    ZoneInfo(tz_name),
-                    ambiguous="NaT",
-                    nonexistent="shift_forward",
-                )
-                .dt.tz_convert(ZoneInfo("Asia/Seoul"))
-            )
-        else:
-            source_bar_times_kst = source_bar_times.dt.tz_convert(
-                ZoneInfo("Asia/Seoul")
-            )
-        comparison_times_kst = source_bar_times_kst.dt.tz_localize(None)
-        now_kst_naive = (
-            _as_kst_datetime()
-            .replace(second=0, microsecond=0, tzinfo=None)
-        )
-        bars = bars[comparison_times_kst < now_kst_naive].reset_index(drop=True)
-        # Pine barstate.isconfirmed equivalent: never evaluate a forming 1-minute bar.
-        # Prior sessions remain in bars only for ATR/EMA history; current-session
-        # volume and breakout comparisons are isolated below.
-        if len(bars) < 55:
-            return None
-
-        signal_row = bars.iloc[-1]
-        current_session_key = str(signal_row.get("session_key") or "")
-        session_bars = bars[bars["session_key"] == current_session_key].reset_index(drop=True)
-        # Require enough new-session 1-minute bars to build a genuine 3-bar crossover
-        # and a rising 5-bar volume average; this is minutes, not a fresh 100-minute EMA warmup.
-        if len(session_bars) < 5:
-            return None
-        signal_ts = signal_row["ts"]
-        signal_key = signal_ts.strftime("%Y%m%d%H%M")
-        state = _GAINZALGO_LOCAL_STATE.setdefault(
-            market,
-            {
-                "last_processed_bar_key": "",
-                "processed_bar_count": 0,
-                "last_signal": "Neutral",
-                "last_signal_bar_count": -6,
-                "last_trend": 0,
-            },
-        )
-
-        # Do not replay an old candle signal when Snowball starts/restarts.
-        if not state.get("last_processed_bar_key"):
-            state["last_processed_bar_key"] = signal_key
-            state["processed_bar_count"] = 0
-            state["last_signal"] = "Neutral"
-            state["last_signal_bar_count"] = -6
-            state["last_trend"] = 0
-            return None
-        if str(state.get("last_processed_bar_key")) == signal_key:
-            return None
-
-        previous_key = str(state.get("last_processed_bar_key") or "")
-        previous_positions = bars.index[
-            bars["ts"].dt.strftime("%Y%m%d%H%M") == previous_key
-        ].tolist()
-        steps = max(1, (len(bars) - 1) - previous_positions[-1]) if previous_positions else 1
-        state["processed_bar_count"] = int(state.get("processed_bar_count", 0) or 0) + steps
-        current_bar_count = int(state["processed_bar_count"])
-        state["last_processed_bar_key"] = signal_key
-
-        # ATR uses prior completed history for a stable volatility estimate.
-        close_s = bars["close"].astype("float64")
-        high_s = bars["high"].astype("float64")
-        low_s = bars["low"].astype("float64")
-        true_range = pd.concat(
-            [
-                high_s - low_s,
-                (high_s - close_s.shift(1)).abs(),
-                (low_s - close_s.shift(1)).abs(),
-            ],
-            axis=1,
-        ).max(axis=1)
-        atr = true_range.ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean().iloc[-1]
-
-        # Momentum comparisons must be made against the prior bar in this session,
-        # not against the DAY/AFTER close that preceded the PREMARKET open.
-        session_close_s = session_bars["close"].astype("float64")
-        session_high_s = session_bars["high"].astype("float64")
-        session_low_s = session_bars["low"].astype("float64")
-        volume_s = session_bars["volume"].astype("float64")
-        prev_close = session_close_s.shift(1).iloc[-1]
-        if pd.isna(prev_close) or float(prev_close) <= 0:
-            return None
-        current_close = float(session_close_s.iloc[-1])
-        price_change_pct = (current_close / float(prev_close) - 1.0) * 100.0
-        if pd.isna(atr) or current_close <= 0:
-            return None
-        volatility_factor = float(atr) / current_close
-        momentum_threshold_pct = 0.01 * (1.0 + volatility_factor * 2.0)
-        early_buy = price_change_pct > momentum_threshold_pct
-        early_sell = price_change_pct < -momentum_threshold_pct
-
-        vol_sma50 = volume_s.rolling(50, min_periods=50).mean()
-        vol_sma5 = volume_s.rolling(5, min_periods=5).mean()
-        volume_above_sma50 = (
-            not pd.isna(vol_sma50.iloc[-1])
-            and float(volume_s.iloc[-1]) > float(vol_sma50.iloc[-1])
-        )
-        volume_sma5_rising = (
-            not pd.isna(vol_sma5.iloc[-1])
-            and not pd.isna(vol_sma5.iloc[-2])
-            and float(vol_sma5.iloc[-1]) > float(vol_sma5.iloc[-2])
-        )
-        # Ease the AND gate: relative volume OR a rising short-term volume average.
-        volume_condition = volume_above_sma50 or volume_sma5_rising
-
-        previous_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(1).iloc[-1]
-        previous_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(1).iloc[-1]
-        prior_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(2).iloc[-1]
-        prior_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(2).iloc[-1]
-        # Signal only on a fresh crossover, not on every candle that stays beyond the level.
-        breakout_buy = (
-            not pd.isna(previous_3bar_high)
-            and not pd.isna(prior_3bar_high)
-            and current_close > float(previous_3bar_high)
-            and float(prev_close) <= float(prior_3bar_high)
-        )
-        breakout_sell = (
-            not pd.isna(previous_3bar_low)
-            and not pd.isna(prior_3bar_low)
-            and current_close < float(previous_3bar_low)
-            and float(prev_close) >= float(prior_3bar_low)
-        )
-
-        # 5-minute EMA20 is continuous across the DAY→PREMARKET boundary, but VWAP
-        # resets by the explicit trading session (DAY/PRE/REG/AFTER), not midnight.
-        completed_five = build_completed_5m_context(
-            bars,
-            signal_ts=signal_ts,
-            current_session_key=current_session_key,
-        )
-        if len(completed_five) < 20 or completed_five.empty:
-            return None
-        htf = completed_five.iloc[-1]
-        if pd.isna(htf["ema20"]) or pd.isna(htf["vwap"]):
-            return None
-
-        if current_close > float(htf["ema20"]) and current_close > float(htf["vwap"]):
-            trend_5m = 1
-        elif current_close < float(htf["ema20"]) and current_close < float(htf["vwap"]):
-            trend_5m = -1
-        else:
-            trend_5m = 0
-
-        min_signal_distance = 5
-        distance_ok = (
-            current_bar_count - int(state.get("last_signal_bar_count", -6) or -6)
-        ) >= min_signal_distance
-
-        # No permanent same-direction lock: the setup must freshly cross its 3-bar
-        # level, and the common 5-bar cooldown still limits duplicate signals.
-        buy_condition = bool(
-            early_buy and distance_ok and trend_5m == 1
-            and volume_condition and breakout_buy
-        )
-        sell_condition = bool(
-            early_sell and distance_ok and trend_5m == -1
-            and volume_condition and breakout_sell
-        )
-        if not buy_condition and not sell_condition:
-            return None
-
-        signal = "BUY" if buy_condition else "SELL"
-        direction = "BULLISH" if signal == "BUY" else "BEARISH"
-        state["last_signal"] = "Buy" if signal == "BUY" else "Sell"
-        state["last_signal_bar_count"] = current_bar_count
-        state["last_trend"] = trend_5m
-
-        try:
-            signal_bar_dt = signal_ts.to_pydatetime()
-            if signal_bar_dt.tzinfo is None:
-                signal_bar_dt = signal_bar_dt.replace(tzinfo=ZoneInfo(tz_name))
-            signal_bar_kst = signal_bar_dt.astimezone(ZoneInfo("Asia/Seoul"))
-            bar_close_dt_kst = signal_bar_kst + timedelta(minutes=1)
-            bar_close_time_ms = int(bar_close_dt_kst.timestamp() * 1000)
-        except Exception:
-            bar_close_time_ms = int(time.time() * 1000)
-
-        symbol = "SOXL" if market == "USA" else "069500"
-        event_key_raw = f"GAINZALGO_PYTHON|{market}|{symbol}|{signal}|1|{signal_key}"
-        event_key = hashlib.sha256(event_key_raw.encode("utf-8")).hexdigest()
-        return {
-            "market": market,
-            "symbol": symbol,
-            "signal": signal,
-            "direction": direction,
-            "interval": "1",
-            "price": current_close,
-            "bar_close_time_ms": bar_close_time_ms,
-            "event_key": event_key,
-            "source": "GAINZALGO_PYTHON",
-            "price_change_pct": price_change_pct,
-            "momentum_threshold_pct": momentum_threshold_pct,
-            "trend_5m": trend_5m,
-        }
-    except Exception as exc:
-        try:
-            log_event_keepalive(
-                f"GAINZALGO_PYTHON_ERROR_{market}",
-                f"⚠️ [GAINZALGO PYTHON] {market} 계산 실패: {type(exc).__name__}: {exc}",
-                interval_sec=120,
-            )
-        except Exception:
-            pass
-        return None
-
-
+# Uncalled GainzAlgo and its session-VWAP helper have been removed.
 
 # 11.30.17: Retired SOXL/SOXS INVEST and SPLIT observer subsystem removed.
 
@@ -12637,7 +11875,7 @@ if __name__ == "__main__":
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
 
     )
-    t_kor_decision = threading.Thread(target=kor_session_vwap_thread, name="KorDecisionDataThread", daemon=True)
+    t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngine", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)

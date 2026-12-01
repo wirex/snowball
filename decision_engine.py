@@ -7,7 +7,7 @@ from threading import RLock
 from typing import Any, Callable, Mapping
 
 
-VERSION = "12.02.01"
+VERSION = "12.02.02"
 # Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0

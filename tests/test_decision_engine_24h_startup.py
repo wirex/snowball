@@ -78,25 +78,27 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
 
 
-    def test_kor_worker_and_direct_strategy_calls_obey_0800_1600_window(self):
-        worker_start = SERVER.index("def kor_session_vwap_thread():")
+    def test_kor_decision_worker_and_direct_tick_obey_0800_1600_window(self):
+        worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
-        strategy_start = SERVER.index("def run_kor_session_vwap_strategy(")
-        strategy_end = SERVER.index("def run_kor_session_vwap_strategy_serialized(", strategy_start)
-        strategy = SERVER[strategy_start:strategy_end]
-        tick_start = REGIME.index("def _market_regime_kor_tick(")
-        tick_end = REGIME.index("def _market_regime_usa_tick(", tick_start)
-        tick = REGIME[tick_start:tick_end]
+        tick_start = SERVER.index("def run_kor_decision_engine_tick(")
+        tick_end = SERVER.index("def kor_decision_engine_thread(", tick_start)
+        tick = SERVER[tick_start:tick_end]
+        regime_tick_start = REGIME.index("def _market_regime_kor_tick(")
+        regime_tick_end = REGIME.index("def _market_regime_usa_tick(", regime_tick_start)
+        regime_tick = REGIME[regime_tick_start:regime_tick_end]
 
-        self.assertIn('"_market_regime_engine_window_active"', REGIME)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
         self.assertIn("if not window_active:", worker)
-        self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
-        self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
-        self.assertIn("_market_regime_engine_window_wait_result", strategy)
-        self.assertIn("_market_regime_engine_window_wait_result", tick)
-        self.assertIn("run_kor_session_vwap_strategy_serialized(", worker)
+        self.assertIn("run_kor_decision_engine_tick(now_kst=now_kst)", worker)
+        self.assertIn('_market_regime_engine_window_active("KOR", now)', tick)
+        self.assertIn("_market_regime_kor_tick(now_kst=now)", tick)
+        self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', regime_tick)
+        self.assertIn("_market_regime_engine_window_wait_result", regime_tick)
+        self.assertNotIn("_kor_vwap_collect_flow", SERVER)
+        self.assertNotIn("_kor_vwap_fetch_usdkrw_state", SERVER)
+        self.assertNotIn("run_kor_session_vwap_strategy", SERVER)
 
     def test_usa_worker_and_direct_tick_use_fixed_1800_1700_window(self):
         start = REGIME.index("def usa_market_regime_thread():")
