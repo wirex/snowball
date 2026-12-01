@@ -1,12 +1,14 @@
 # SnowBall
 
+**Unified KOR/USA forecast engine — 12.02.06:** KOR and USA now delegate direction scoring to `forecast_engine.py`. The two market data paths remain separate, but the forecast calculation is shared: completed-bar trend 70% + completed 1m/5m/15m momentum 30%, with the same ±10 score boundary and a 60% weighted directional-consensus gate. Every configured input is required and must be fresh KIS data; missing, stale, non-KIS, or incomplete trend/momentum inputs return `DATA_WAIT` with no score. `PARTIAL` is diagnostic-only and is normalized to `DATA_WAIT`; notification and automatic direction application accept `READY` only. The displayed consensus is a weighted agreement ratio, not a calibrated probability. Existing order submission, fill verification, account/position recovery, and manual position protection modules remain separate and unchanged.
+
 **KIS USA ETF timezone regression fix — 12.02.05:** Restored `timezone` in the `server.py` shared namespace. `market_data_runtime` functions are rebound to that namespace, so the missing import caused every USA ETF snapshot collector to fail before the KIS request with `NameError: timezone is not defined`. Added a regression test that exercises the rebound collector preflight for QQQ, SOXX, VIXY, USO, IEF, and UUP without issuing live KIS requests.
 
 **KIS-only test alignment — 12.02.04:** Replaced an obsolete startup test that expected the retired `_market_regime_provider_keys` loader. The active market-data installer continues to expose KIS snapshot adapters only; the old external-provider credential helper is not restored.
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.05
+## Current production architecture — 12.02.06
 
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The active KOR data collector keeps its historical VWAP name but only supplies futures/flow/FX context to the shared Decision Engine. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
