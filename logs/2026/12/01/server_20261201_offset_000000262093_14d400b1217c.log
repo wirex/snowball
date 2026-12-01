@@ -1,0 +1,2034 @@
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: +23.1점 (50%)
+  - SOXX 구성종목 종합: +22.0점 (30%)
+  - 거시경제 종합: +53.9점 (20%)
+  - 구성종목 강도/상승·하락 확산: +15.9/+36.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🟢 BULLISH 🟢 | SnowBall 매매 판단: 🟢 BULLISH 🟢
+• SOXX 직접 시세: 138.89
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.36
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +54(9.3%(6.8%×1.5)) | AVGO +44(7.7%) | NXPI +60(3.7%) | TXN +42(4.9%) | MRVL +57(3.0%)
+  - MPWR +42(3.8%) | INTC +27(5.9%) | NVDA +12(12.5%(6.9%×2)) | AMD -15(8.2%) | LRCX -39(2.9%)
+  - KLAC -29(3.7%) | TSM -35(3.0%) | ASML -70(1.4%) | AMAT -27(3.2%) | QCOM -17(4.8%)
+  - ALAB +42(1.9%) | ON +47(1.6%) | ADI +12(4.4%) | MCHP +23(2.0%) | ENTG +36(1.3%)
+  - CBRS +70(0.6%) | MTSI +37(0.9%) | ASX -33(0.8%) | SNDK(샌디스크) +5(2.5%) | TER +6(2.2%)
+  - ARM +16(0.4%) | STM +14(0.4%) | UMC -8(0.5%) | TSEM +3(0.9%) | CRDO -2(1.2%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +29.1점 (8.5%)
+  - VIX: +78.7점 (8.5%/V18×2)
+  - ~DXY: +53.9점 (2.5%)
+  - ~WTI: +53.9점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 58/49/점수 반영] | VIX VIXY $20.36 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 61/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +53.9점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(525s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(525s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:06:23] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:09:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:11:22] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟢 BULLISH → 🟡 NEUTRAL
+[2026-12-01 04:11:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +17.43/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:11:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(59/49) | VIXY=KIS 완료(62/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: +10.7점 (50%)
+  - SOXX 구성종목 종합: +8.2점 (30%)
+  - 거시경제 종합: +48.2점 (20%)
+  - 구성종목 강도/상승·하락 확산: +5.6/+14.0점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.81
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.37
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +43(9.3%(6.8%×1.5)) | AVGO +45(7.7%) | AMD -28(8.2%) | NXPI +45(3.7%) | TXN +33(4.9%)
+  - QCOM -33(4.8%) | MPWR +36(3.8%) | KLAC -34(3.7%) | LRCX -41(2.9%) | AMAT -37(3.2%)
+  - ASML -63(1.4%) | INTC +14(5.9%) | TSM -27(3.0%) | MRVL +24(3.0%) | MCHP +35(2.0%)
+  - ON +37(1.6%) | ALAB +21(1.9%) | ADI +9(4.4%) | ASX -47(0.8%) | CRDO -29(1.2%)
+  - SNDK(샌디스크) -13(2.5%) | NVDA -2(12.5%(6.9%×2)) | CBRS +36(0.6%) | ENTG +15(1.3%) | MTSI +19(0.9%)
+  - TSEM -20(0.9%) | UMC -22(0.5%) | ARM +26(0.4%) | TER -4(2.2%) | STM +4(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +29.3점 (8.5%)
+  - VIX: +67.0점 (8.5%/V18×2)
+  - ~DXY: +48.2점 (2.5%)
+  - ~WTI: +48.2점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.65 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 59/49/점수 반영] | VIX VIXY $20.37 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 62/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +48.2점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:12:20] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:15:20] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:16:22] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:16:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +34.83/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:16:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(60/49) | VIXY=KIS 완료(63/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: +28.2점 (50%)
+  - SOXX 구성종목 종합: +29.7점 (30%)
+  - 거시경제 종합: +59.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: +23.5/+44.2점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🟢 BULLISH 🟢 | SnowBall 매매 판단: 🟢 BULLISH 🟢
+• SOXX 직접 시세: 138.91
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +68(9.3%(6.8%×1.5)) | AVGO +63(7.7%) | TXN +45(4.9%) | MPWR +52(3.8%) | NXPI +50(3.7%)
+  - MRVL +51(3.0%) | INTC +24(5.9%) | NVDA +11(12.5%(6.9%×2)) | AMD -15(8.2%) | MCHP +56(2.0%)
+  - ADI +25(4.4%) | ALAB +47(1.9%) | SNDK(샌디스크) +33(2.5%) | LRCX -27(2.9%) | ON +41(1.6%)
+  - QCOM -14(4.8%) | ENTG +47(1.3%) | AMAT -19(3.2%) | ASML -44(1.4%) | KLAC -13(3.7%)
+  - CBRS +71(0.6%) | MTSI +40(0.9%) | TER +15(2.2%) | ASX -27(0.8%) | ARM +30(0.4%)
+  - STM +24(0.4%) | CRDO -6(1.2%) | TSM -1(3.0%) | TSEM -1(0.9%) | UMC -1(0.5%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +29.0점 (8.5%)
+  - VIX: +89.2점 (8.5%/V18×2)
+  - ~DXY: +59.1점 (2.5%)
+  - ~WTI: +59.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 60/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 63/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +59.1점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(520s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:16:22] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:18:20] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:21:22] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟢 BULLISH → 🟡 NEUTRAL
+[2026-12-01 04:21:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +3.33/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:21:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(61/49) | VIXY=KIS 완료(64/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -7.4점 (50%)
+  - SOXX 구성종목 종합: -8.8점 (30%)
+  - 거시경제 종합: +48.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -4.3/-19.3점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.72
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +44(9.3%(6.8%×1.5)) | AMD -39(8.2%) | AVGO +36(7.7%) | QCOM -40(4.8%) | NVDA -12(12.5%(6.9%×2))
+  - AMAT -46(3.2%) | LRCX -45(2.9%) | KLAC -34(3.7%) | TXN +20(4.9%) | NXPI +22(3.7%)
+  - ASML -56(1.4%) | INTC -13(5.9%) | TER -31(2.2%) | MCHP +31(2.0%) | ASX -51(0.8%)
+  - TSM -13(3.0%) | CRDO -31(1.2%) | MRVL +12(3.0%) | MTSI +30(0.9%) | SNDK(샌디스크) -9(2.5%)
+  - TSEM -26(0.9%) | ADI +5(4.4%) | UMC -30(0.5%) | MPWR +3(3.8%) | CBRS +19(0.6%)
+  - ALAB -6(1.9%) | ENTG +6(1.3%) | ARM -11(0.4%) | STM -6(0.4%) | ON +0(1.6%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +27.0점 (8.5%)
+  - VIX: +69.7점 (8.5%/V18×2)
+  - ~DXY: +48.4점 (2.5%)
+  - ~WTI: +48.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.62 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 61/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 64/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +48.4점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:21:22] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:26:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -0.82/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:26:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(62/49) | VIXY=KIS 완료(65/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -15.1점 (50%)
+  - SOXX 구성종목 종합: -11.7점 (30%)
+  - 거시경제 종합: +51.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: -9.9/-15.7점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.54
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.32
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - AMD -50(8.2%) | MU +38(9.3%(6.8%×1.5)) | AVGO +35(7.7%) | QCOM -48(4.8%) | KLAC -46(3.7%)
+  - LRCX -55(2.9%) | AMAT -47(3.2%) | INTC -24(5.9%) | ASML -59(1.4%) | TER -34(2.2%)
+  - NXPI +19(3.7%) | NVDA -4(12.5%(6.9%×2)) | CRDO -37(1.2%) | ASX -53(0.8%) | MCHP +15(2.0%)
+  - TSM -9(3.0%) | TSEM -28(0.9%) | SNDK(샌디스크) +9(2.5%) | ADI -5(4.4%) | MPWR -6(3.8%)
+  - ON -12(1.6%) | UMC -31(0.5%) | ALAB -7(1.9%) | TXN -2(4.9%) | MTSI -11(0.9%)
+  - ENTG -8(1.3%) | CBRS +14(0.6%) | STM -16(0.4%) | ARM -16(0.4%) | MRVL +1(3.0%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +27.5점 (8.5%)
+  - VIX: +74.8점 (8.5%/V18×2)
+  - ~DXY: +51.1점 (2.5%)
+  - ~WTI: +51.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.63 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 62/49/점수 반영] | VIX VIXY $20.32 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 65/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +51.1점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(520s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(519s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:28:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:32:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +10.16/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:32:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(63/49) | VIXY=KIS 완료(66/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -0.6점 (50%)
+  - SOXX 구성종목 종합: +3.5점 (30%)
+  - 거시경제 종합: +47.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: +3.1/+4.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.69
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.34
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +54(9.3%(6.8%×1.5)) | AVGO +50(7.7%) | AMD -25(8.2%) | KLAC -42(3.7%) | AMAT -47(3.2%)
+  - NXPI +37(3.7%) | LRCX -47(2.9%) | QCOM -25(4.8%) | TXN +16(4.9%) | ASML -54(1.4%)
+  - MCHP +30(2.0%) | ADI +12(4.4%) | TER -21(2.2%) | NVDA +4(12.5%(6.9%×2)) | CRDO -30(1.2%)
+  - INTC -6(5.9%) | ASX -37(0.8%) | SNDK(샌디스크) +12(2.5%) | MRVL +8(3.0%) | ENTG -16(1.3%)
+  - MPWR +5(3.8%) | TSEM -15(0.9%) | UMC -24(0.5%) | CBRS +15(0.6%) | ARM +14(0.4%)
+  - ON +3(1.6%) | MTSI -3(0.9%) | STM +6(0.4%) | ALAB +1(1.9%) | TSM -0(3.0%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +26.2점 (8.5%)
+  - VIX: +68.0점 (8.5%/V18×2)
+  - ~DXY: +47.1점 (2.5%)
+  - ~WTI: +47.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.63 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 63/49/점수 반영] | VIX VIXY $20.34 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 66/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +47.1점
+• 거시 데이터 진단: DXY:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s) | WTI:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:35:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:36:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:36:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +28.95/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:36:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(64/49) | VIXY=KIS 완료(67/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: +16.9점 (50%)
+  - SOXX 구성종목 종합: +30.8점 (30%)
+  - 거시경제 종합: +56.3점 (20%)
+  - 구성종목 강도/상승·하락 확산: +21.3/+52.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟢 BULLISH 🟢
+• SOXX 직접 시세: 138.90
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.28
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +56(9.3%(6.8%×1.5)) | AVGO +50(7.7%) | NVDA +27(12.5%(6.9%×2)) | TXN +50(4.9%) | INTC +34(5.9%)
+  - NXPI +50(3.7%) | ADI +42(4.4%) | SNDK(샌디스크) +66(2.5%) | KLAC -35(3.7%) | LRCX -41(2.9%)
+  - AMAT -37(3.2%) | MPWR +26(3.8%) | MCHP +47(2.0%) | MRVL +30(3.0%) | ASML -52(1.4%)
+  - ALAB +27(1.9%) | ON +26(1.6%) | TSM +13(3.0%) | TER -17(2.2%) | CRDO -29(1.2%)
+  - AMD -4(8.2%) | CBRS +52(0.6%) | QCOM -5(4.8%) | MTSI +17(0.9%) | ARM +33(0.4%)
+  - ASX -15(0.8%) | ENTG -6(1.3%) | UMC -16(0.5%) | STM +10(0.4%) | TSEM +2(0.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +26.0점 (8.5%)
+  - VIX: +86.7점 (8.5%/V18×2)
+  - ~DXY: +56.3점 (2.5%)
+  - ~WTI: +56.3점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.63 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 64/49/점수 반영] | VIX VIXY $20.28 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 67/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +56.3점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(520s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(520s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(520s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:36:23] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:42:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +21.28/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:42:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(65/49) | VIXY=KIS 완료(68/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: +7.9점 (50%)
+  - SOXX 구성종목 종합: +18.7점 (30%)
+  - 거시경제 종합: +58.6점 (20%)
+  - 구성종목 강도/상승·하락 확산: +11.1/+36.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟢 BULLISH 🟢
+• SOXX 직접 시세: 138.76
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.29
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +69(9.3%(6.8%×1.5)) | NVDA +16(12.5%(6.9%×2)) | SNDK(샌디스크) +80(2.5%) | AMAT -50(3.2%) | KLAC -42(3.7%)
+  - QCOM -27(4.8%) | TXN +25(4.9%) | MRVL +38(3.0%) | NXPI +30(3.7%) | LRCX -34(2.9%)
+  - INTC +15(5.9%) | ASML -59(1.4%) | MCHP +30(2.0%) | TER -28(2.2%) | MPWR +15(3.8%)
+  - TSM +15(3.0%) | AVGO +6(7.7%) | CRDO -27(1.2%) | CBRS +49(0.6%) | ALAB +15(1.9%)
+  - ADI +6(4.4%) | ON +13(1.6%) | ASX -26(0.8%) | AMD +2(8.2%) | MTSI +13(0.9%)
+  - TSEM +14(0.9%) | ARM +30(0.4%) | UMC -16(0.5%) | ENTG +2(1.3%) | STM +6(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +31.4점 (8.5%)
+  - VIX: +85.9점 (8.5%/V18×2)
+  - ~DXY: +58.6점 (2.5%)
+  - ~WTI: +58.6점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 65/49/점수 반영] | VIX VIXY $20.29 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 68/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +58.6점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(524s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(524s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 상승 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:42:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 04:44:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:46:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟢 BULLISH → 🟡 NEUTRAL
+[2026-12-01 04:46:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +14.06/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:46:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(66/49) | VIXY=KIS 완료(69/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -1.6점 (50%)
+  - SOXX 구성종목 종합: +12.4점 (30%)
+  - 거시경제 종합: +55.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: +5.5/+28.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.81
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +66(9.3%(6.8%×1.5)) | SNDK(샌디스크) +77(2.5%) | QCOM -39(4.8%) | AMAT -51(3.2%) | NVDA +12(12.5%(6.9%×2))
+  - KLAC -34(3.7%) | AMD +13(8.2%) | INTC -18(5.9%) | LRCX -35(2.9%) | NXPI +21(3.7%)
+  - MRVL +24(3.0%) | ASML -48(1.4%) | TXN +10(4.9%) | MPWR +13(3.8%) | MCHP +24(2.0%)
+  - TER -21(2.2%) | TSM +11(3.0%) | AVGO -3(7.7%) | ASX -31(0.8%) | ADI -5(4.4%)
+  - CBRS +38(0.6%) | CRDO -16(1.2%) | MTSI +15(0.9%) | ON +7(1.6%) | ARM +28(0.4%)
+  - ALAB +5(1.9%) | TSEM -9(0.9%) | UMC -15(0.5%) | ENTG -5(1.3%) | STM -6(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +31.3점 (8.5%)
+  - VIX: +80.1점 (8.5%/V18×2)
+  - ~DXY: +55.7점 (2.5%)
+  - ~WTI: +55.7점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.66 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 66/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 69/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +55.7점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(519s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:47:20] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:50:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:52:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +6.09/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:52:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(67/49) | VIXY=KIS 완료(70/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -9.1점 (50%)
+  - SOXX 구성종목 종합: -0.8점 (30%)
+  - 거시경제 종합: +54.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -1.6/+1.1점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.63
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +48(9.3%(6.8%×1.5)) | AMAT -66(3.2%) | QCOM -43(4.8%) | SNDK(샌디스크) +82(2.5%) | KLAC -53(3.7%)
+  - LRCX -57(2.9%) | NVDA +13(12.5%(6.9%×2)) | AVGO -19(7.7%) | NXPI +34(3.7%) | AMD +12(8.2%)
+  - ADI -22(4.4%) | INTC -16(5.9%) | ASML -53(1.4%) | TER -31(2.2%) | MCHP +26(2.0%)
+  - CRDO -24(1.2%) | ASX -25(0.8%) | TXN +4(4.9%) | MRVL +6(3.0%) | CBRS +28(0.6%)
+  - TSM -4(3.0%) | ARM +26(0.4%) | MPWR +2(3.8%) | ENTG -7(1.3%) | ON +5(1.6%)
+  - ALAB -4(1.9%) | UMC -8(0.5%) | MTSI -3(0.9%) | STM +6(0.4%) | TSEM +3(0.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +31.5점 (8.5%)
+  - VIX: +77.3점 (8.5%/V18×2)
+  - ~DXY: +54.4점 (2.5%)
+  - ~WTI: +54.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 67/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 70/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +54.4점
+• 거시 데이터 진단: DXY:데이터 노후(526s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(526s, 허용 300s) | Yahoo Finance backup: 데이터 노후(526s, 허용 300s) | WTI:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 04:53:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:56:22] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 04:58:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +8.57/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 04:58:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(68/49) | VIXY=KIS 완료(71/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -4.7점 (50%)
+  - SOXX 구성종목 종합: +5.4점 (30%)
+  - 거시경제 종합: +46.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: +1.4/+14.6점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.88
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.32
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU +32(9.3%(6.8%×1.5)) | NVDA +22(12.5%(6.9%×2)) | AMAT -69(3.2%) | SNDK(샌디스크) +85(2.5%) | QCOM -40(4.8%)
+  - KLAC -51(3.7%) | LRCX -56(2.9%) | NXPI +39(3.7%) | AVGO -17(7.7%) | MCHP +40(2.0%)
+  - ASML -46(1.4%) | TXN +12(4.9%) | TER -24(2.2%) | AMD -5(8.2%) | MRVL +14(3.0%)
+  - INTC +6(5.9%) | ALAB +16(1.9%) | CRDO -20(1.2%) | ON +14(1.6%) | TSM +6(3.0%)
+  - ADI -4(4.4%) | ASX -17(0.8%) | CBRS +23(0.6%) | MPWR +3(3.8%) | ARM +31(0.4%)
+  - ENTG -9(1.3%) | STM +8(0.4%) | MTSI +2(0.9%) | UMC -5(0.5%) | TSEM -1(0.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +29.5점 (8.5%)
+  - VIX: +63.4점 (8.5%/V18×2)
+  - ~DXY: +46.5점 (2.5%)
+  - ~WTI: +46.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.66 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 68/49/점수 반영] | VIX VIXY $20.32 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 71/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +46.5점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(524s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(524s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:00:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:03:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:03:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -1.28/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:03:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(69/49) | VIXY=KIS 완료(72/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -11.0점 (50%)
+  - SOXX 구성종목 종합: -12.0점 (30%)
+  - 거시경제 종합: +39.0점 (20%)
+  - 구성종목 강도/상승·하락 확산: -7.0/-23.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.58
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.37
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - QCOM -45(4.8%) | AMD -25(8.2%) | SNDK(샌디스크) +80(2.5%) | AMAT -60(3.2%) | LRCX -58(2.9%)
+  - KLAC -46(3.7%) | TXN +31(4.9%) | AVGO -17(7.7%) | MCHP +52(2.0%) | INTC -15(5.9%)
+  - NVDA -5(12.5%(6.9%×2)) | TER -25(2.2%) | NXPI +13(3.7%) | MRVL +16(3.0%) | ASML -35(1.4%)
+  - MU +4(9.3%(6.8%×1.5)) | MPWR +8(3.8%) | CRDO -25(1.2%) | TSM -10(3.0%) | ALAB +10(1.9%)
+  - ASX -19(0.8%) | ARM +33(0.4%) | ON +8(1.6%) | MTSI +12(0.9%) | CBRS +19(0.6%)
+  - ADI +2(4.4%) | TSEM +10(0.9%) | ENTG +6(1.3%) | UMC -16(0.5%) | STM +0(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +30.9점 (8.5%)
+  - VIX: +47.0점 (8.5%/V18×2)
+  - ~DXY: +39.0점 (2.5%)
+  - ~WTI: +39.0점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.69 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 69/49/점수 반영] | VIX VIXY $20.37 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 72/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +39.0점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(527s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(527s, 허용 300s) | Yahoo Finance backup: 데이터 노후(527s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:06:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:09:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:09:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +2.29/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:09:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(70/49) | VIXY=KIS 완료(73/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -6.4점 (50%)
+  - SOXX 구성종목 종합: -8.5점 (30%)
+  - 거시경제 종합: +40.3점 (20%)
+  - 구성종목 강도/상승·하락 확산: -3.4/-20.6점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.72
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.34
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - QCOM -59(4.8%) | SNDK(샌디스크) +86(2.5%) | NVDA -17(12.5%(6.9%×2)) | AMAT -56(3.2%) | MRVL +49(3.0%)
+  - LRCX -50(2.9%) | KLAC -32(3.7%) | TXN +23(4.9%) | AMD -13(8.2%) | MCHP +50(2.0%)
+  - MU +11(9.3%(6.8%×1.5)) | AVGO -12(7.7%) | ASML -30(1.4%) | INTC +7(5.9%) | CRDO -32(1.2%)
+  - MPWR +9(3.8%) | CBRS +59(0.6%) | NXPI +9(3.7%) | ALAB +15(1.9%) | TSEM +28(0.9%)
+  - TER -10(2.2%) | ARM +43(0.4%) | ASX -19(0.8%) | ON +7(1.6%) | TSM +4(3.0%)
+  - MTSI +11(0.9%) | ADI -1(4.4%) | UMC -12(0.5%) | STM +9(0.4%) | ENTG -1(1.3%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +30.4점 (8.5%)
+  - VIX: +50.2점 (8.5%/V18×2)
+  - ~DXY: +40.3점 (2.5%)
+  - ~WTI: +40.3점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 70/49/점수 반영] | VIX VIXY $20.34 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 73/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +40.3점
+• 거시 데이터 진단: DXY:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s) | WTI:데이터 노후(524s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(524s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:11:22] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:11:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -30.05/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:11:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(71/49) | VIXY=KIS 완료(74/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -40.9점 (50%)
+  - SOXX 구성종목 종합: -51.0점 (30%)
+  - 거시경제 종합: +28.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -36.4/-84.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 138.15
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.38
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -52(12.5%(6.9%×2)) | AMD -48(8.2%) | QCOM -72(4.8%) | AVGO -39(7.7%) | AMAT -82(3.2%)
+  - LRCX -90(2.9%) | KLAC -69(3.7%) | INTC -29(5.9%) | ADI -34(4.4%) | SNDK(샌디스크) +56(2.5%)
+  - TER -61(2.2%) | MPWR -31(3.8%) | MU -12(9.3%(6.8%×1.5)) | CRDO -72(1.2%) | ASML -64(1.4%)
+  - TSM -26(3.0%) | ALAB -36(1.9%) | TXN -11(4.9%) | ENTG -41(1.3%) | ASX -61(0.8%)
+  - ON -28(1.6%) | NXPI -9(3.7%) | MTSI -30(0.9%) | CBRS +47(0.6%) | UMC -47(0.5%)
+  - TSEM -24(0.9%) | MRVL -5(3.0%) | MCHP +6(2.0%) | STM -27(0.4%) | ARM -20(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +26.1점 (8.5%)
+  - VIX: +30.7점 (8.5%/V18×2)
+  - ~DXY: +28.4점 (2.5%)
+  - ~WTI: +28.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 71/49/점수 반영] | VIX VIXY $20.38 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 74/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +28.4점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(527s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(527s, 허용 300s) | Yahoo Finance backup: 데이터 노후(527s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:11:22] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:12:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:15:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:17:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -32.76/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:17:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(72/49) | VIXY=KIS 완료(75/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -45.9점 (50%)
+  - SOXX 구성종목 종합: -55.3점 (30%)
+  - 거시경제 종합: +34.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: -39.8/-91.7점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 138.11
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.34
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -51(12.5%(6.9%×2)) | AMD -57(8.2%) | QCOM -76(4.8%) | AVGO -42(7.7%) | LRCX -94(2.9%)
+  - AMAT -84(3.2%) | KLAC -69(3.7%) | INTC -31(5.9%) | MPWR -40(3.8%) | TER -67(2.2%)
+  - ADI -29(4.4%) | MU -13(9.3%(6.8%×1.5)) | ASML -71(1.4%) | CRDO -76(1.2%) | SNDK(샌디스크) +37(2.5%)
+  - ENTG -63(1.3%) | ALAB -42(1.9%) | ON -41(1.6%) | TXN -11(4.9%) | MRVL -18(3.0%)
+  - ASX -66(0.8%) | NXPI -11(3.7%) | TSM -14(3.0%) | MTSI -41(0.9%) | CBRS +56(0.6%)
+  - UMC -56(0.5%) | TSEM -29(0.9%) | STM -30(0.4%) | MCHP +6(2.0%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +22.9점 (8.5%)
+  - VIX: +45.2점 (8.5%/V18×2)
+  - ~DXY: +34.1점 (2.5%)
+  - ~WTI: +34.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 72/49/점수 반영] | VIX VIXY $20.34 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 75/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +34.0점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:17:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:18:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:22:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:23:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -33.42/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:23:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(73/49) | VIXY=KIS 완료(76/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 1개 | Yahoo Finance backup 3개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -43.7점 (50%)
+  - SOXX 구성종목 종합: -52.8점 (30%)
+  - 거시경제 종합: +21.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -38.8/-85.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 138.25
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.35
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -44(12.5%(6.9%×2)) | AMD -55(8.2%) | AVGO -42(7.7%) | QCOM -65(4.8%) | AMAT -89(3.2%)
+  - LRCX -95(2.9%) | KLAC -73(3.7%) | MPWR -44(3.8%) | INTC -28(5.9%) | TER -72(2.2%)
+  - MU -14(9.3%(6.8%×1.5)) | ADI -27(4.4%) | CRDO -81(1.2%) | ALAB -49(1.9%) | TXN -18(4.9%)
+  - ASML -61(1.4%) | MRVL -25(3.0%) | ON -37(1.6%) | ENTG -46(1.3%) | SNDK(샌디스크) +19(2.5%)
+  - TSEM -55(0.9%) | MTSI -50(0.9%) | ASX -49(0.8%) | UMC -50(0.5%) | MCHP +10(2.0%)
+  - TSM +4(3.0%) | STM -29(0.4%) | ARM -26(0.4%) | NXPI -1(3.7%) | CBRS +3(0.6%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +23.1점 (8.5%)
+  - VIX: +19.9점 (8.5%/V18×2)
+  - ~DXY: +21.5점 (2.5%)
+  - ~WTI: +21.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.66 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 73/49/점수 반영] | VIX VIXY $20.35 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 76/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +21.5점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:23:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:25:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:26:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 05:26:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -2.14/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:26:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(74/49) | VIXY=KIS 완료(77/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -11.9점 (50%)
+  - SOXX 구성종목 종합: -15.1점 (30%)
+  - 거시경제 종합: +41.8점 (20%)
+  - 구성종목 강도/상승·하락 확산: -13.5/-18.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.47
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -29(12.5%(6.9%×2)) | QCOM -61(4.8%) | LRCX -89(2.9%) | AMAT -76(3.2%) | KLAC -50(3.7%)
+  - AVGO -19(7.7%) | AMD -14(8.2%) | MU +12(9.3%(6.8%×1.5)) | TER -46(2.2%) | INTC +15(5.9%)
+  - MPWR -24(3.8%) | ADI +20(4.4%) | MCHP +39(2.0%) | TSM +26(3.0%) | CRDO -59(1.2%)
+  - TXN +14(4.9%) | SNDK(샌디스크) +27(2.5%) | NXPI +18(3.7%) | ALAB -27(1.9%) | ASML -29(1.4%)
+  - MRVL +11(3.0%) | TSEM -36(0.9%) | CBRS +50(0.6%) | ON -12(1.6%) | MTSI -17(0.9%)
+  - ENTG -8(1.3%) | ASX -11(0.8%) | UMC -13(0.5%) | ARM -8(0.4%) | STM -5(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +24.8점 (8.5%)
+  - VIX: +58.9점 (8.5%/V18×2)
+  - ~DXY: +41.8점 (2.5%)
+  - ~WTI: +41.8점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 74/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 77/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +41.8점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:28:20] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:31:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:31:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -23.06/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:31:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(75/49) | VIXY=KIS 완료(78/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -30.4점 (50%)
+  - SOXX 구성종목 종합: -37.9점 (30%)
+  - 거시경제 종합: +17.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -26.1/-65.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 138.07
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.44
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -32(12.5%(6.9%×2)) | QCOM -66(4.8%) | LRCX -93(2.9%) | AVGO -34(7.7%) | AMAT -80(3.2%)
+  - KLAC -61(3.7%) | TER -69(2.2%) | INTC -25(5.9%) | MPWR -37(3.8%) | MU -10(9.3%(6.8%×1.5))
+  - CRDO -62(1.2%) | MRVL -22(3.0%) | ASML -42(1.4%) | MCHP +26(2.0%) | ON -30(1.6%)
+  - TSEM -55(0.9%) | ALAB -21(1.9%) | SNDK(샌디스크) +15(2.5%) | ASX -37(0.8%) | NXPI +7(3.7%)
+  - MTSI -27(0.9%) | TSM +7(3.0%) | ENTG -14(1.3%) | AMD -2(8.2%) | UMC -30(0.5%)
+  - STM -32(0.4%) | ADI -3(4.4%) | TXN -2(4.9%) | CBRS +8(0.6%) | ARM -5(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +24.4점 (8.5%)
+  - VIX: +10.6점 (8.5%/V18×2)
+  - ~DXY: +17.5점 (2.5%)
+  - ~WTI: +17.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 75/49/점수 반영] | VIX VIXY $20.44 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 78/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +17.5점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(524s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(524s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:31:23] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 05:31:23] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:35:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:36:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🔴 BEARISH → 🟡 NEUTRAL
+[2026-12-01 05:36:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -8.05/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:36:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(76/49) | VIXY=KIS 완료(79/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -12.7점 (50%)
+  - SOXX 구성종목 종합: -21.2점 (30%)
+  - 거시경제 종합: +23.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -13.9/-38.3점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.46
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.40
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA -20(12.5%(6.9%×2)) | QCOM -53(4.8%) | LRCX -84(2.9%) | AMAT -68(3.2%) | KLAC -40(3.7%)
+  - TER -52(2.2%) | SNDK(샌디스크) +32(2.5%) | INTC -13(5.9%) | MCHP +33(2.0%) | AVGO -9(7.7%)
+  - MPWR -16(3.8%) | CBRS +91(0.6%) | ON -30(1.6%) | NXPI +11(3.7%) | MU +4(9.3%(6.8%×1.5))
+  - CRDO -26(1.2%) | TSEM -36(0.9%) | ASML -20(1.4%) | AMD -3(8.2%) | MTSI -25(0.9%)
+  - ADI -4(4.4%) | ENTG -14(1.3%) | ALAB -10(1.9%) | TXN +3(4.9%) | ASX -19(0.8%)
+  - MRVL +4(3.0%) | TSM +2(3.0%) | STM -12(0.4%) | ARM +10(0.4%) | UMC -5(0.5%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +25.7점 (8.5%)
+  - VIX: +21.0점 (8.5%/V18×2)
+  - ~DXY: +23.4점 (2.5%)
+  - ~WTI: +23.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.69 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 76/49/점수 반영] | VIX VIXY $20.40 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 79/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +23.4점
+• 거시 데이터 진단: DXY:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s) | WTI:데이터 노후(525s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(525s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:41:21] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:42:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -8.77/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:42:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(77/49) | VIXY=KIS 완료(80/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -21.0점 (50%)
+  - SOXX 구성종목 종합: -16.4점 (30%)
+  - 거시경제 종합: +33.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -13.2/-23.8점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.48
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - QCOM -60(4.8%) | LRCX -81(2.9%) | AMAT -70(3.2%) | INTC -32(5.9%) | TER -60(2.2%)
+  - AMD -16(8.2%) | AVGO +13(7.7%) | MRVL -29(3.0%) | NXPI +21(3.7%) | KLAC -21(3.7%)
+  - ON -43(1.6%) | MCHP +28(2.0%) | CBRS +89(0.6%) | TSEM -56(0.9%) | SNDK(샌디스크) +17(2.5%)
+  - ASML -26(1.4%) | MU -3(9.3%(6.8%×1.5)) | MPWR -7(3.8%) | ALAB -9(1.9%) | NVDA -1(12.5%(6.9%×2))
+  - ASX -19(0.8%) | CRDO -11(1.2%) | TXN +2(4.9%) | MTSI -9(0.9%) | STM -19(0.4%)
+  - ADI -2(4.4%) | UMC -14(0.5%) | ARM +14(0.4%) | TSM +1(3.0%) | ENTG -3(1.3%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +20.3점 (8.5%)
+  - VIX: +46.4점 (8.5%/V18×2)
+  - ~DXY: +33.4점 (2.5%)
+  - ~WTI: +33.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.65 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 77/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 80/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +33.4점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(525s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(525s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(520s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:45:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:48:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:48:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +10.96/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:48:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(78/49) | VIXY=KIS 완료(81/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -4.0점 (50%)
+  - SOXX 구성종목 종합: +6.9점 (30%)
+  - 거시경제 종합: +54.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -0.2/+23.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.74
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.17
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - QCOM -46(4.8%) | LRCX -68(2.9%) | AVGO +26(7.7%) | AMAT -61(3.2%) | NVDA +13(12.5%(6.9%×2))
+  - TXN +25(4.9%) | MCHP +51(2.0%) | TER -45(2.2%) | NXPI +25(3.7%) | ADI +17(4.4%)
+  - AMD -9(8.2%) | TSM +23(3.0%) | KLAC -18(3.7%) | SNDK(샌디스크) +24(2.5%) | CBRS +84(0.6%)
+  - INTC -7(5.9%) | TSEM -43(0.9%) | MRVL -9(3.0%) | ALAB +13(1.9%) | CRDO -20(1.2%)
+  - ASML -13(1.4%) | MPWR +4(3.8%) | ENTG +8(1.3%) | MU +1(9.3%(6.8%×1.5)) | ARM +15(0.4%)
+  - MTSI -6(0.9%) | UMC -6(0.5%) | STM -6(0.4%) | ON -1(1.6%) | ASX -1(0.8%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +19.2점 (8.5%)
+  - VIX: +89.7점 (8.5%/V18×2)
+  - ~DXY: +54.4점 (2.5%)
+  - ~WTI: +54.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.65 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 78/49/점수 반영] | VIX VIXY $20.17 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 81/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +54.5점
+• 거시 데이터 진단: DXY:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s) | WTI:데이터 노후(527s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(527s, 허용 300s) | Yahoo Finance backup: 데이터 노후(527s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:54:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -10.08/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:54:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(79/49) | VIXY=KIS 완료(82/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -26.9점 (50%)
+  - SOXX 구성종목 종합: -24.8점 (30%)
+  - 거시경제 종합: +53.9점 (20%)
+  - 구성종목 강도/상승·하락 확산: -19.6/-36.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.37
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.18
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -42(9.3%(6.8%×1.5)) | QCOM -70(4.8%) | AMAT -84(3.2%) | LRCX -85(2.9%) | AMD -28(8.2%)
+  - MPWR -47(3.8%) | KLAC -43(3.7%) | TER -59(2.2%) | AVGO +16(7.7%) | MCHP +35(2.0%)
+  - MRVL -21(3.0%) | SNDK(샌디스크) -25(2.5%) | ASML -42(1.4%) | ON -31(1.6%) | CBRS +78(0.6%)
+  - NXPI +11(3.7%) | TSEM -44(0.9%) | TXN +7(4.9%) | INTC -5(5.9%) | CRDO -21(1.2%)
+  - ADI +5(4.4%) | ALAB +10(1.9%) | STM -35(0.4%) | ARM -34(0.4%) | ASX -14(0.8%)
+  - UMC -23(0.5%) | NVDA +1(12.5%(6.9%×2)) | TSM -3(3.0%) | ENTG -1(1.3%) | MTSI -1(0.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +17.4점 (8.5%)
+  - VIX: +90.4점 (8.5%/V18×2)
+  - ~DXY: +53.9점 (2.5%)
+  - ~WTI: +53.9점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.65 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 79/49/점수 반영] | VIX VIXY $20.18 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 82/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +53.9점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(523s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 05:58:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 05:59:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +2.15/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: READY | 세션: REGULAR | 평가 시각: 2026-12-01 05:59:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(80/49) | VIXY=KIS 완료(83/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 2개 | Yahoo Finance backup 2개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -13.2점 (50%)
+  - SOXX 구성종목 종합: -9.2점 (30%)
+  - 거시경제 종합: +57.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -3.1/-23.3점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 138.78
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.12
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA +60(12.5%(6.9%×2)) | QCOM -82(4.8%) | AVGO -34(7.7%) | INTC +44(5.9%) | AMD -26(8.2%)
+  - AMAT -59(3.2%) | MU -19(9.3%(6.8%×1.5)) | NXPI +43(3.7%) | MCHP +69(2.0%) | MRVL -44(3.0%)
+  - TXN -21(4.9%) | ADI -23(4.4%) | LRCX -28(2.9%) | TER -37(2.2%) | MPWR -19(3.8%)
+  - SNDK(샌디스크) +26(2.5%) | ON -39(1.6%) | ENTG +48(1.3%) | ALAB +31(1.9%) | KLAC +15(3.7%)
+  - CBRS +89(0.6%) | ASML -36(1.4%) | MTSI +24(0.9%) | STM -36(0.4%) | ARM -29(0.4%)
+  - TSM +3(3.0%) | CRDO -7(1.2%) | TSEM +9(0.9%) | UMC +3(0.5%) | ASX -1(0.8%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +20.6점 (8.5%)
+  - VIX: +94.3점 (8.5%/V18×2)
+  - ~DXY: +57.5점 (2.5%)
+  - ~WTI: +57.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.67 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 80/49/점수 반영] | VIX VIXY $20.12 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 83/49/점수 반영]
+• 거시 누락값 평균 보정: DXY, WTI | 대체 평균 +57.5점
+• 거시 데이터 진단: DXY:데이터 노후(522s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s) | WTI:데이터 노후(521s, 허용 300s) / 수집오류=Yahoo Finance: 데이터 노후(528s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: 구성종목과 거시지표의 우위가 충분히 벌어지지 않음 | 누락 거시항목 DXY, WTI 참고용 평균 대체
+• 실제 주문: /auto ON 및 리스크·중복주문 조건 통과 시에만 허용
+[2026-12-01 06:00:01] ✅ [SESSION NOTICE] USA END TELEGRAM 전송 성공 | session=AFTER key=USA:2026-11-30:AFTER
+[2026-12-01 06:00:01] ✅ [SESSION NOTICE] USA END SHEET 전송 성공 | session=AFTER key=USA:2026-11-30:AFTER
+[2026-12-01 06:00:02] ✅ [SESSION NOTICE] USA START TELEGRAM 전송 성공 | session=AFTER key=USA:2026-11-30:AFTER
+[2026-12-01 06:00:02] ✅ [SESSION NOTICE] USA START SHEET 전송 성공 | session=AFTER key=USA:2026-11-30:AFTER
+[2026-12-01 06:00:02] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=END,START | session=AFTER key=USA:2026-11-30:AFTER
+[2026-12-01 06:01:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:01:23] ✅ [DECISION ENGINE] USA 상태 변경 Telegram 전송 | 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:01:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -34.42/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:01:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(81/49) | VIXY=KIS 완료(84/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -60.2점 (50%)
+  - SOXX 구성종목 종합: -37.9점 (30%)
+  - 거시경제 종합: +35.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: -32.3/-50.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.76
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.28
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - AMD -79(8.2%) | NVDA +49(12.5%(6.9%×2)) | MU -57(9.3%(6.8%×1.5)) | AVGO -64(7.7%) | QCOM -88(4.8%)
+  - TXN -69(4.9%) | ADI -71(4.4%) | AMAT -81(3.2%) | INTC +39(5.9%) | MPWR -50(3.8%)
+  - MRVL -46(3.0%) | TER -59(2.2%) | ON -73(1.6%) | MCHP +52(2.0%) | NXPI -25(3.7%)
+  - TSM -31(3.0%) | LRCX -31(2.9%) | KLAC -24(3.7%) | ASML -57(1.4%) | TSEM -81(0.9%)
+  - CBRS +84(0.6%) | MTSI -46(0.9%) | ENTG +30(1.3%) | ASX -49(0.8%) | UMC -68(0.5%)
+  - CRDO -23(1.2%) | STM -67(0.4%) | SNDK(샌디스크) +9(2.5%) | ARM -30(0.4%) | ALAB +3(1.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +15.9점 (8.5%)
+  - VIX: +61.7점 (8.5%/V18×2)
+  - DXY: +14.3점 (2.5%)
+  - WTI: +16.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 81/49/점수 반영] | VIX VIXY $20.28 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 84/49/점수 반영]
+• 나스닥 선물 참고: 당일 +1.68% / 15분 +0.31% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 +1.68%/15분 +0.31% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:01:23] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:04:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:07:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -34.42/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:07:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(81/49) | VIXY=KIS 완료(84/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -60.2점 (50%)
+  - SOXX 구성종목 종합: -37.9점 (30%)
+  - 거시경제 종합: +35.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: -32.3/-50.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.76
+• SOXX 변화율: 일부 구간 데이터 부족
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.28
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - AMD -79(8.2%) | NVDA +49(12.5%(6.9%×2)) | MU -57(9.3%(6.8%×1.5)) | AVGO -64(7.7%) | QCOM -88(4.8%)
+  - TXN -69(4.9%) | ADI -71(4.4%) | AMAT -81(3.2%) | INTC +39(5.9%) | MPWR -50(3.8%)
+  - MRVL -46(3.0%) | TER -59(2.2%) | ON -73(1.6%) | MCHP +52(2.0%) | NXPI -25(3.7%)
+  - TSM -31(3.0%) | LRCX -31(2.9%) | KLAC -24(3.7%) | ASML -57(1.4%) | TSEM -81(0.9%)
+  - CBRS +84(0.6%) | MTSI -46(0.9%) | ENTG +30(1.3%) | ASX -49(0.8%) | UMC -68(0.5%)
+  - CRDO -23(1.2%) | STM -67(0.4%) | SNDK(샌디스크) +9(2.5%) | ARM -30(0.4%) | ALAB +3(1.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +15.9점 (8.5%)
+  - VIX: +61.7점 (8.5%/V18×2)
+  - DXY: +14.3점 (2.5%)
+  - WTI: +16.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.64 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 81/49/점수 반영] | VIX VIXY $20.28 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 84/49/점수 반영]
+• 나스닥 선물 참고: 당일 +1.68% / 15분 +0.31% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 +1.68%/15분 +0.31% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:07:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:13:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:13:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -44.11/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:13:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(83/49) | VIXY=KIS 완료(86/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -74.7점 (50%)
+  - SOXX 구성종목 종합: -44.7점 (30%)
+  - 거시경제 종합: +33.2점 (20%)
+  - 구성종목 강도/상승·하락 확산: -39.7/-56.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.50
+• SOXX 변화율: 당일 -0.19% / 15분 -0.92% / 1시간 -0.47%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.15
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -68(9.3%(6.8%×1.5)) | AMD -73(8.2%) | AVGO -77(7.7%) | QCOM -89(4.8%) | TXN -64(4.9%)
+  - MPWR -75(3.8%) | NVDA +18(12.5%(6.9%×2)) | AMAT -52(3.2%) | TER -75(2.2%) | ON -93(1.6%)
+  - MRVL -49(3.0%) | ADI -29(4.4%) | LRCX -41(2.9%) | NXPI -30(3.7%) | TSM -31(3.0%)
+  - SNDK(샌디스크) -34(2.5%) | TSEM -86(0.9%) | ASML -54(1.4%) | MCHP +32(2.0%) | KLAC -17(3.7%)
+  - MTSI -35(0.9%) | ENTG +25(1.3%) | UMC -60(0.5%) | CBRS +38(0.6%) | CRDO -11(1.2%)
+  - STM +25(0.4%) | ASX +12(0.8%) | INTC -1(5.9%) | ALAB -2(1.9%) | ARM -1(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -2.2점 (8.5%)
+  - VIX: +76.5점 (8.5%/V18×2)
+  - DXY: +8.8점 (2.5%)
+  - WTI: +23.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 83/49/점수 반영] | VIX VIXY $20.15 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 86/49/점수 반영]
+• 나스닥 선물 참고: 당일 -0.15% / 15분 -0.49% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(541s, 허용 300s) | Yahoo Finance backup: 데이터 노후(541s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 -0.15%/15분 -0.49% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:13:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:17:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:18:21] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -47.09/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:18:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(84/49) | VIXY=KIS 완료(87/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -70.7점 (50%)
+  - SOXX 구성종목 종합: -53.1점 (30%)
+  - 거시경제 종합: +21.0점 (20%)
+  - 구성종목 강도/상승·하락 확산: -42.9/-76.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.44
+• SOXX 변화율: 당일 -0.24% / 15분 -0.24% / 1시간 -0.49%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.27
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -84(9.3%(6.8%×1.5)) | AVGO -80(7.7%) | AMD -60(8.2%) | QCOM -82(4.8%) | ADI -76(4.4%)
+  - TXN -54(4.9%) | MPWR -51(3.8%) | MRVL -56(3.0%) | AMAT -52(3.2%) | LRCX -50(2.9%)
+  - ON -75(1.6%) | SNDK(샌디스크) -47(2.5%) | INTC -19(5.9%) | KLAC -25(3.7%) | TSM -30(3.0%)
+  - NVDA +7(12.5%(6.9%×2)) | TER -36(2.2%) | MCHP +35(2.0%) | ASML -52(1.4%) | NXPI -15(3.7%)
+  - TSEM -62(0.9%) | CRDO -32(1.2%) | STM -85(0.4%) | CBRS +48(0.6%) | UMC -54(0.5%)
+  - MTSI -26(0.9%) | ENTG +17(1.3%) | ARM -28(0.4%) | ASX -3(0.8%) | ALAB +1(1.9%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -5.2점 (8.5%)
+  - VIX: +52.8점 (8.5%/V18×2)
+  - DXY: +4.1점 (2.5%)
+  - WTI: +13.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.53 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 84/49/점수 반영] | VIX VIXY $20.27 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 87/49/점수 반영]
+• 나스닥 선물 참고: 당일 -0.05% / 15분 -0.55% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(840s, 허용 300s) | Yahoo Finance backup: 데이터 노후(840s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(520s, 허용 300s) | Yahoo Finance backup: 데이터 노후(520s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(534s, 허용 300s) | Yahoo Finance backup: 데이터 노후(534s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 -0.05%/15분 -0.55% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:18:21] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:20:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:23:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:24:20] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -26.83/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:24:00 KST
+• KIS 수집 현황: 구성종목 30/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(85/49) | VIXY=KIS 완료(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 0개
+• 실제 선택 공급자: KIS OpenAPI 33개 | Yahoo Finance 3개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -40.5점 (50%)
+  - SOXX 구성종목 종합: -38.5점 (30%)
+  - 거시경제 종합: +24.8점 (20%)
+  - 구성종목 강도/상승·하락 확산: -30.8/-56.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.90
+• SOXX 변화율: 당일 +0.10% / 15분 +0.37% / 1시간 -0.25%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -70(9.3%(6.8%×1.5)) | AVGO -49(7.7%) | QCOM -77(4.8%) | NVDA +29(12.5%(6.9%×2)) | ADI -82(4.4%)
+  - TXN -66(4.9%) | AMD -33(8.2%) | MPWR -43(3.8%) | AMAT -47(3.2%) | TER -64(2.2%)
+  - ON -78(1.6%) | MRVL -40(3.0%) | INTC -17(5.9%) | NXPI -20(3.7%) | ASML -49(1.4%)
+  - TSEM -62(0.9%) | MCHP +24(2.0%) | KLAC -11(3.7%) | CBRS +62(0.6%) | MTSI -29(0.9%)
+  - STM -65(0.4%) | ASX -32(0.8%) | UMC -52(0.5%) | TSM -7(3.0%) | ENTG +16(1.3%)
+  - CRDO -16(1.2%) | ALAB +7(1.9%) | SNDK(샌디스크) -4(2.5%) | LRCX -2(2.9%) | ARM -3(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +0.4점 (8.5%)
+  - VIX: +55.8점 (8.5%/V18×2)
+  - DXY: +4.6점 (2.5%)
+  - WTI: +16.7점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.54 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 85/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 88/49/점수 반영]
+• 나스닥 선물 참고: 당일 -0.05% / 15분 -0.35% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(1141s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1141s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(533s, 허용 300s) | Yahoo Finance backup: 데이터 노후(533s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 -0.05%/15분 -0.35% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:24:20] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:26:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:29:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -31.33/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:29:00 KST
+• KIS 수집 현황: 구성종목 26/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(86/49) | VIXY=KIS 부분(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 5개
+• 실제 선택 공급자: KIS OpenAPI 29개 | KIS OpenAPI (partial) 4개 | Yahoo Finance 4개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:MPWR: KIS 완성 5분봉 부족(88/49) | FALLBACK:ENTG: KIS 완성 5분봉 부족(83/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -49.0점 (50%)
+  - SOXX 구성종목 종합: -39.9점 (30%)
+  - 거시경제 종합: +25.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: -31.3/-60.0점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.80
+• SOXX 변화율: 당일 +0.02% / 15분 +0.22% / 1시간 -0.48%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -68(9.3%(6.8%×1.5)) | AVGO -60(7.7%) | NVDA +35(12.5%(6.9%×2)) | QCOM -79(4.8%) | AMD -40(8.2%)
+  - ADI -76(4.4%) | TXN -65(4.9%) | MRVL -61(3.0%) | MPWR -43(3.8%) | AMAT -41(3.2%)
+  - INTC -19(5.9%) | ON -68(1.6%) | ASML -56(1.4%) | TER -33(2.2%) | NXPI -19(3.7%)
+  - SNDK(샌디스크) -25(2.5%) | MCHP +31(2.0%) | TSEM -62(0.9%) | KLAC -13(3.7%) | CBRS +75(0.6%)
+  - TSM -13(3.0%) | ASX -32(0.8%) | UMC -54(0.5%) | CRDO -20(1.2%) | MTSI -24(0.9%)
+  - ALAB +11(1.9%) | ENTG +16(1.3%) | STM -43(0.4%) | LRCX +3(2.9%) | ARM -6(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: +1.2점 (8.5%)
+  - VIX: +55.8점 (8.5%/V18×2)
+  - DXY: +9.1점 (2.5%)
+  - WTI: +14.6점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.54 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 86/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 88/49/점수 반영]
+• 나스닥 선물 참고: 당일 -0.10% / 15분 -0.00% (점수 가중치 중복 반영 없음)
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(1440s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1440s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(537s, 허용 300s) | Yahoo Finance backup: 데이터 노후(537s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: ENTG — KIS OpenAPI: 데이터 노후(300s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ENTG&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 데이터 노후(300s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TSEM — KIS OpenAPI: 데이터 노후(300s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TSEM&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 데이터 노후(300s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | NQ 참고 -0.10%/15분 -0.00% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:29:22] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:30:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:33:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:34:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -30.97/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: AFTER | 평가 시각: 2026-12-01 06:34:00 KST
+• KIS 수집 현황: 구성종목 26/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(87/49) | VIXY=KIS 부분(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 5개
+• 실제 선택 공급자: KIS OpenAPI 29개 | KIS OpenAPI (partial) 1개 | Alpaca/IEX 1개 | Yahoo Finance 6개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:MPWR: 5m 추세 분석 데이터 부족(1/49) | FALLBACK:ENTG: 5m 추세 분석 데이터 부족(1/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -48.0점 (50%)
+  - SOXX 구성종목 종합: -39.0점 (30%)
+  - 거시경제 종합: +23.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: -32.7/-53.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🔴 BEARISH 🔴
+• SOXX 직접 시세: 137.60
+• SOXX 변화율: 당일 -0.12% / 15분 +0.12% / 1시간 -0.34%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -66(9.3%(6.8%×1.5)) | AVGO -64(7.7%) | QCOM -90(4.8%) | AMD -50(8.2%) | ADI -80(4.4%)
+  - NVDA +25(12.5%(6.9%×2)) | TXN -63(4.9%) | NXPI -44(3.7%) | AMAT -41(3.2%) | ~MPWR -33(3.8%)
+  - ON -75(1.6%) | INTC -17(5.9%) | MRVL -28(3.0%) | ASML -53(1.4%) | MCHP +34(2.0%)
+  - SNDK(샌디스크) -27(2.5%) | TSEM -62(0.9%) | TER -25(2.2%) | ~ENTG -33(1.3%) | CBRS +61(0.6%)
+  - MTSI -35(0.9%) | ~ASX -33(0.8%) | TSM +8(3.0%) | UMC -49(0.5%) | ALAB +7(1.9%)
+  - STM -16(0.4%) | CRDO -4(1.2%) | ARM +8(0.4%) | LRCX -1(2.9%) | KLAC +1(3.7%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -3.8점 (8.5%)
+  - VIX: +55.8점 (8.5%/V18×2)
+  - DXY: +9.6점 (2.5%)
+  - WTI: +17.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 87/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.2h/5분봉 88/49/점수 반영]
+• 나스닥 선물 참고: 당일 +0.04% / 15분 +0.14% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 3개 종목 | 대체 평균 -32.7점 | 실제 수집 비중 93.5%
+• SOXX 데이터 진단: MPWR:데이터 노후(1800s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | ENTG:데이터 노후(960s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | ASX:데이터 노후(1244s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(1740s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1740s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(525s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(521s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: TSEM — KIS OpenAPI: 데이터 노후(600s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TSEM&interval=1min&outputsize=5000&o
+• 데이터 기준: 최근 완료 데이터 기준 / 개별 누락값은 평균 보정 | 근거: SOXX 직접 추세와 주요 구성종목 흐름이 하락 우위 | 구성종목 누락 3개는 참고용 가용 종목 가중평균 -32.7점으로 대체 | NQ 참고 +0.04%/15분 +0.14% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:34:22] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🔴 BEARISH
+[2026-12-01 06:36:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:39:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:39:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: AFTER | 평가 시각: 2026-12-01 06:39:00 KST
+• KIS 수집 현황: 구성종목 25/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(88/49) | VIXY=KIS 부분(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 6개
+• 실제 선택 공급자: KIS OpenAPI 28개 | KIS OpenAPI (partial) 1개 | Yahoo Finance 7개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:MPWR: 5m 추세 분석 데이터 부족(2/49) | FALLBACK:ENTG: 5m 추세 분석 데이터 부족(1/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -69.9점 (50%)
+  - SOXX 구성종목 종합: -57.5점 (30%)
+  - 거시경제 종합: -3.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: -47.8/-79.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.42
+• SOXX 변화율: 당일 -0.25% / 15분 -0.35% / 1시간 -0.75%
+• VIX 위험 판정: UNAVAILABLE
+  - VIXY $20.23
+  - VIXY ETF 자료가 없거나 오래되어 변동성 방향 판단 불가
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -78(9.3%(6.8%×1.5)) | AVGO -85(7.7%) | AMD -64(8.2%) | QCOM -93(4.8%) | TXN -64(4.9%)
+  - ADI -71(4.4%) | AMAT -77(3.2%) | INTC -34(5.9%) | MRVL -63(3.0%) | ~MPWR -48(3.8%)
+  - SNDK(샌디스크) -61(2.5%) | ON -87(1.6%) | KLAC -35(3.7%) | TER -43(2.2%) | ASML -67(1.4%)
+  - NXPI -21(3.7%) | ~ENTG -48(1.3%) | ALAB -31(1.9%) | LRCX -14(2.9%) | ~TSEM -48(0.9%)
+  - ~ASX -48(0.8%) | NVDA +3(12.5%(6.9%×2)) | STM -87(0.4%) | MTSI -35(0.9%) | UMC -61(0.5%)
+  - CBRS +44(0.6%) | MCHP +7(2.0%) | ARM -33(0.4%) | CRDO -10(1.2%) | TSM +1(3.0%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -8.9점 (8.5%)
+  - ~VIX: -3.7점 (8.5%/V18×2)
+  - DXY: +9.0점 (2.5%)
+  - WTI: +20.3점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.52 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 88/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.3h/5분봉 88/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.01% / 15분 +0.04% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 4개 종목 | 대체 평균 -47.8점 | 실제 수집 비중 92.5%
+• SOXX 데이터 진단: MPWR:데이터 노후(1381s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | ENTG:5분 추세 분석봉 부족(26/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(1681s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | ASX:데이터 노후(1725s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: VIX | 대체 평균 -3.7점
+• 거시 데이터 진단: VIX:데이터 노후(1081s, 허용 1020s)
+• 필수 거시 데이터 실시간 기준 미충족: VIX
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(2221s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2221s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(529s, 허용 300s) | Yahoo Finance backup: 데이터 노후(529s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(525s, 허용 300s) | Yahoo Finance backup: 데이터 노후(525s, 허용 300s)
+• 추가 데이터 수집 오류: MTSI — KIS OpenAPI: 데이터 노후(481s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MTSI&interval=1min&outputsize=5000&o
+• 참고 합산점수: -52.93 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: 필수 거시지표 실시간 기준 미충족: VIX | 구성종목 누락 4개는 참고용 가용 종목 가중평균 -47.8점으로 대체 | 누락 거시항목 VIX 참고용 평균 대체 | NQ 참고 -0.01%/15분 +0.04% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:42:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:45:22] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: AFTER | 평가 시각: 2026-12-01 06:45:00 KST
+• KIS 수집 현황: 구성종목 25/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(89/49) | VIXY=KIS 부분(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 6개
+• 실제 선택 공급자: KIS OpenAPI 28개 | Yahoo Finance 8개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:MPWR: 5m 추세 분석 데이터 부족(3/49) | FALLBACK:ENTG: 5m 추세 분석 데이터 부족(1/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -59.0점 (50%)
+  - SOXX 구성종목 종합: -52.8점 (30%)
+  - 거시경제 종합: -3.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: -45.0/-70.8점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.65
+• SOXX 변화율: 당일 -0.08% / 15분 -0.11% / 1시간 -0.60%
+• VIX 위험 판정: UNAVAILABLE
+  - VIXY $20.23
+  - VIXY ETF 자료가 없거나 오래되어 변동성 방향 판단 불가
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -79(9.3%(6.8%×1.5)) | AVGO -79(7.7%) | AMD -54(8.2%) | QCOM -91(4.8%) | ADI -77(4.4%)
+  - TXN -59(4.9%) | NXPI -58(3.7%) | INTC -31(5.9%) | ~MPWR -45(3.8%) | TER -75(2.2%)
+  - AMAT -48(3.2%) | SNDK(샌디스크) -59(2.5%) | ON -78(1.6%) | MRVL -33(3.0%) | ASML -62(1.4%)
+  - ~ENTG -45(1.3%) | ~MTSI -45(0.9%) | ALAB -22(1.9%) | ~TSEM -45(0.9%) | UMC -81(0.5%)
+  - ~ASX -45(0.8%) | KLAC -9(3.7%) | CBRS +49(0.6%) | NVDA -2(12.5%(6.9%×2)) | MCHP +9(2.0%)
+  - STM -39(0.4%) | CRDO -10(1.2%) | LRCX -3(2.9%) | TSM +2(3.0%) | ARM +4(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -8.8점 (8.5%)
+  - ~VIX: -3.7점 (8.5%/V18×2)
+  - DXY: +9.9점 (2.5%)
+  - WTI: +12.8점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 89/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.4h/5분봉 88/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.03% / 15분 -0.01% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 5개 종목 | 대체 평균 -45.0점 | 실제 수집 비중 91.5%
+• SOXX 데이터 진단: MPWR:데이터 노후(1621s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | ENTG:5분 추세 분석봉 부족(26/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:5분 추세 분석봉 부족(5/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:5분 추세 분석봉 부족(4/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | ASX:데이터 노후(1981s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: VIX | 대체 평균 -3.7점
+• 거시 데이터 진단: VIX:데이터 노후(1321s, 허용 1020s)
+• 필수 거시 데이터 실시간 기준 미충족: VIX
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(2461s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2461s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(524s, 허용 300s) | Yahoo Finance backup: 데이터 노후(524s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(530s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 참고 합산점수: -46.06 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: 필수 거시지표 실시간 기준 미충족: VIX | 구성종목 누락 5개는 참고용 가용 종목 가중평균 -45.0점으로 대체 | 누락 거시항목 VIX 참고용 평균 대체 | NQ 참고 -0.03%/15분 -0.01% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:46:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:49:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:50:23] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: AFTER | 평가 시각: 2026-12-01 06:50:00 KST
+• KIS 수집 현황: 구성종목 25/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 완료(90/49) | VIXY=KIS 부분(88/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 6개
+• 실제 선택 공급자: KIS OpenAPI 28개 | Yahoo Finance 8개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:MPWR: 5m 추세 분석 데이터 부족(3/49) | FALLBACK:ENTG: 5m 추세 분석 데이터 부족(2/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -69.8점 (50%)
+  - SOXX 구성종목 종합: -63.8점 (30%)
+  - 거시경제 종합: -4.2점 (20%)
+  - 구성종목 강도/상승·하락 확산: -51.9/-91.5점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.35
+• SOXX 변화율: 당일 -0.30% / 15분 -0.18% / 1시간 -1.00%
+• VIX 위험 판정: UNAVAILABLE
+  - VIXY $20.23
+  - VIXY ETF 자료가 없거나 오래되어 변동성 방향 판단 불가
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -79(9.3%(6.8%×1.5)) | AVGO -73(7.7%) | AMD -56(8.2%) | QCOM -94(4.8%) | ADI -73(4.4%)
+  - TXN -61(4.9%) | NVDA -22(12.5%(6.9%×2)) | NXPI -54(3.7%) | MPWR -53(3.8%) | MRVL -62(3.0%)
+  - AMAT -58(3.2%) | SNDK(샌디스크) -66(2.5%) | KLAC -46(3.7%) | TER -75(2.2%) | INTC -27(5.9%)
+  - ON -90(1.6%) | ALAB -42(1.9%) | ASML -54(1.4%) | ~ENTG -52(1.3%) | CRDO -42(1.2%)
+  - ~MTSI -52(0.9%) | TSM -16(3.0%) | ~TSEM -52(0.9%) | MCHP +19(2.0%) | ASX -47(0.8%)
+  - UMC -68(0.5%) | STM -68(0.4%) | LRCX -9(2.9%) | CBRS +36(0.6%) | ARM -23(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -7.7점 (8.5%)
+  - ~VIX: -4.2점 (8.5%/V18×2)
+  - DXY: +4.6점 (2.5%)
+  - WTI: +8.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.52 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 90/49/점수 반영] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.5h/5분봉 88/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.03% / 15분 -0.03% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 3개 종목 | 대체 평균 -51.9점 | 실제 수집 비중 96.6%
+• SOXX 데이터 진단: ENTG:5분 추세 분석봉 부족(26/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(1305s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:5분 추세 분석봉 부족(4/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: VIX | 대체 평균 -4.2점
+• 거시 데이터 진단: VIX:데이터 노후(1741s, 허용 1020s)
+• 필수 거시 데이터 실시간 기준 미충족: VIX
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(2881s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2881s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(529s, 허용 300s) | Yahoo Finance backup: 데이터 노후(529s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(3/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 참고 합산점수: -54.90 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: 필수 거시지표 실시간 기준 미충족: VIX | 구성종목 누락 3개는 참고용 가용 종목 가중평균 -51.9점으로 대체 | 누락 거시항목 VIX 참고용 평균 대체 | NQ 참고 -0.03%/15분 -0.03% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:52:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:55:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 06:55:24] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: AFTER | 평가 시각: 2026-12-01 06:55:00 KST
+• KIS 수집 현황: 구성종목 20/30개 | SOXX=KIS | SOX=KIS 미사용/외부 | IEF=KIS 부분(90/49) | VIXY=KIS 부분(2/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 12개
+• 실제 선택 공급자: KIS OpenAPI 23개 | KIS OpenAPI (partial) 6개 | Yahoo Finance 7개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:VIXY: KIS VIXY 5분 추세봉 부족(2/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용 | FALLBACK:ADI: KIS 완성 5분봉 부족(96/49)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: -62.5점 (50%)
+  - SOXX 구성종목 종합: -55.6점 (30%)
+  - 거시경제 종합: -3.7점 (20%)
+  - 구성종목 강도/상승·하락 확산: -44.8/-80.7점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: 🔴 BEARISH 🔴 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.63
+• SOXX 변화율: 당일 -0.10% / 15분 -0.02% / 1시간 -0.83%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.30
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -81(9.3%(6.8%×1.5)) | AMD -57(8.2%) | QCOM -90(4.8%) | TXN -78(4.9%) | AVGO -50(7.7%)
+  - ADI -64(4.4%) | INTC -37(5.9%) | NXPI -54(3.7%) | MPWR -53(3.8%) | SNDK(샌디스크) -64(2.5%)
+  - NVDA -10(12.5%(6.9%×2)) | ON -73(1.6%) | AMAT -30(3.2%) | TER -43(2.2%) | ALAB -39(1.9%)
+  - ~ENTG -45(1.3%) | ASML -42(1.4%) | MRVL -19(3.0%) | CRDO -39(1.2%) | KLAC -12(3.7%)
+  - ~MTSI -45(0.9%) | ~TSEM -45(0.9%) | ASX -47(0.8%) | LRCX -12(2.9%) | UMC -59(0.5%)
+  - CBRS +38(0.6%) | STM -53(0.4%) | MCHP -6(2.0%) | ARM -31(0.4%) | TSM -3(3.0%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - US10Y: -7.7점 (8.5%)
+  - ~VIX: -3.7점 (8.5%/V18×2)
+  - DXY: +5.2점 (2.5%)
+  - WTI: +17.6점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.52 [KIS OpenAPI/5m/NAS/경과 0.2h/5분봉 90/49/점수 반영] | VIX VIXY $20.30 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 2/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.06% / 15분 -0.00% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 3개 종목 | 대체 평균 -44.8점 | 실제 수집 비중 96.6%
+• SOXX 데이터 진단: ENTG:데이터 노후(1069s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(1665s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(1/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:5분 추세 분석봉 부족(5/49) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(5/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: VIX | 대체 평균 -3.7점
+• 거시 데이터 진단: VIX:5분 거시 추세 분석봉 부족(2/49)
+• 필수 거시 데이터 실시간 기준 미충족: VIX
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(3241s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3241s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(521s, 허용 300s)
+• 추가 데이터 수집 오류: ADI — KIS OpenAPI: 데이터 노후(301s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ADI&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(523s, 허용 300s) | Yahoo Finance backup: 데이터 노후(523s, 허용 300s)
+• 추가 데이터 수집 오류: ON — KIS OpenAPI: 데이터 노후(301s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ON&interval=1min&outputsize=5000&ord
+• 추가 데이터 수집 오류: UMC — KIS OpenAPI: 데이터 노후(301s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=UMC&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: NXPI — KIS OpenAPI: 데이터 노후(601s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=NXPI&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(2/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: STM — KIS OpenAPI: 데이터 노후(301s, 허용 300s) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=STM&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(5/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 참고 합산점수: -48.64 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: 필수 거시지표 실시간 기준 미충족: VIX | 구성종목 누락 3개는 참고용 가용 종목 가중평균 -44.8점으로 대체 | 누락 거시항목 VIX 참고용 평균 대체 | NQ 참고 -0.06%/15분 -0.00% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 06:59:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:00:01] ✅ [SESSION NOTICE] USA END TELEGRAM 전송 성공 | session=GAP key=USA:2026-11-30:GAP
+[2026-12-01 07:00:01] ✅ [SESSION NOTICE] USA END SHEET 전송 성공 | session=GAP key=USA:2026-11-30:GAP
+[2026-12-01 07:00:02] ✅ [SESSION NOTICE] USA START TELEGRAM 전송 성공 | session=GAP key=USA:2026-11-30:GAP
+[2026-12-01 07:00:02] ✅ [SESSION NOTICE] USA START SHEET 전송 성공 | session=GAP key=USA:2026-11-30:GAP
+[2026-12-01 07:00:02] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=END,START | session=GAP key=USA:2026-11-30:GAP
+[2026-12-01 07:00:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:00:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 26개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -32.6점 (30%)
+  - 거시경제 종합: +6.9점 (20%)
+  - 구성종목 강도/상승·하락 확산: -24.4/-51.6점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.29
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -57(9.3%(6.8%×1.5)) | AMD -47(8.2%) | AMAT -79(3.2%) | INTC +36(5.9%) | MPWR -53(3.8%)
+  - ~AVGO -24(7.7%) | TER -59(2.2%) | ~TXN -24(4.9%) | ~QCOM -24(4.8%) | ~ADI -24(4.4%)
+  - NVDA +8(12.5%(6.9%×2)) | ~NXPI -24(3.7%) | LRCX -31(2.9%) | KLAC -24(3.7%) | ~MRVL -24(3.0%)
+  - ~TSM -24(3.0%) | ~MCHP -24(2.0%) | ~ALAB -24(1.9%) | CBRS +69(0.6%) | ~ON -24(1.6%)
+  - ASX -47(0.8%) | ~ASML -24(1.4%) | UMC -68(0.5%) | ~ENTG -24(1.3%) | CRDO -22(1.2%)
+  - ~MTSI -24(0.9%) | ~TSEM -24(0.9%) | SNDK(샌디스크) +8(2.5%) | ARM -27(0.4%) | ~STM -24(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +6.9점 (8.5%)
+  - ~VIX: +6.9점 (8.5%/V18×2)
+  - DXY: +5.1점 (2.5%)
+  - WTI: +15.9점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.55 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.29 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.07% / 15분 -0.02% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 15개 종목 | 대체 평균 -24.4점 | 실제 수집 비중 53.5%
+• SOXX 데이터 진단: AVGO:데이터 노후(3600s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3600s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(1920s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(3600s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(2340s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(1368s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(2760s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(1920s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(1984s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(3600s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(1407s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(3600s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(1368s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(1964s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(1101s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | STM:데이터 노후(1317s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX | 대체 평균 +6.9점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: CRDO — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CRDO&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(3540s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3540s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(516s, 허용 300s) | Yahoo Finance backup: 데이터 노후(516s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(518s, 허용 300s) | Yahoo Finance backup: 데이터 노후(518s, 허용 300s)
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(515s, 허용 300s) | Yahoo Finance backup: 데이터 노후(515s, 허용 300s)
+• 추가 데이터 수집 오류: UMC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=UMC&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -8.38 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 15개는 참고용 가용 종목 가중평균 -24.4점으로 대체 | 누락 거시항목 US10Y, VIX 참고용 평균 대체 | NQ 참고 -0.07%/15분 -0.02% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:02:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:05:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:06:32] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:06:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 8개 | Yahoo Finance 26개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -18.3점 (30%)
+  - 거시경제 종합: +6.6점 (20%)
+  - 구성종목 강도/상승·하락 확산: -11.7/-33.8점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.31
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA +26(12.5%(6.9%×2)) | AMAT -79(3.2%) | MU -26(9.3%(6.8%×1.5)) | INTC +36(5.9%) | MPWR -53(3.8%)
+  - TER -59(2.2%) | AMD -15(8.2%) | LRCX -31(2.9%) | ~AVGO -12(7.7%) | KLAC -24(3.7%)
+  - ~TXN -12(4.9%) | ~QCOM -12(4.8%) | ~ADI -12(4.4%) | ~NXPI -12(3.7%) | CBRS +69(0.6%)
+  - ASX -47(0.8%) | ~MRVL -12(3.0%) | ~TSM -12(3.0%) | SNDK(샌디스크) -13(2.5%) | CRDO -22(1.2%)
+  - ~MCHP -12(2.0%) | ~ALAB -12(1.9%) | ~ON -12(1.6%) | ~ASML -12(1.4%) | ~ENTG -12(1.3%)
+  - ~MTSI -12(0.9%) | ARM -27(0.4%) | ~TSEM -12(0.9%) | ~UMC -12(0.5%) | ~STM -12(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +6.6점 (8.5%)
+  - ~VIX: +6.6점 (8.5%/V18×2)
+  - DXY: +4.8점 (2.5%)
+  - WTI: +15.9점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.63 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.31 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 -0.03% / 15분 +0.03% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 16개 종목 | 대체 평균 -11.7점 | 실제 수집 비중 53.0%
+• SOXX 데이터 진단: AVGO:데이터 노후(3961s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3961s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(2281s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(3961s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(2701s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(1729s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(3121s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(2281s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(2345s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(3961s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(1768s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(3961s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(1729s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(2325s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(1462s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(1002s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(1678s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX | 대체 평균 +6.6점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: INTC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(421s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=INTC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(3901s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3901s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(537s, 허용 300s) | Yahoo Finance backup: 데이터 노후(537s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(516s, 허용 300s) | Yahoo Finance backup: 데이터 노후(516s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(515s, 허용 300s) | Yahoo Finance backup: 데이터 노후(514s, 허용 300s)
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -4.17 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 16개는 참고용 가용 종목 가중평균 -11.7점으로 대체 | 누락 거시항목 US10Y, VIX 참고용 평균 대체 | NQ 참고 -0.03%/15분 +0.03% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:09:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:12:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:12:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:12:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 26개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -16.7점 (30%)
+  - 거시경제 종합: +6.0점 (20%)
+  - 구성종목 강도/상승·하락 확산: -13.9/-23.3점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.31
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - AMAT -79(3.2%) | MU -25(9.3%(6.8%×1.5)) | INTC +36(5.9%) | NVDA +16(12.5%(6.9%×2)) | MPWR -53(3.8%)
+  - TER -59(2.2%) | ~AMD -14(8.2%) | ~AVGO -14(7.7%) | LRCX -31(2.9%) | KLAC -24(3.7%)
+  - ~TXN -14(4.9%) | ~QCOM -14(4.8%) | ~ADI -14(4.4%) | ~NXPI -14(3.7%) | SNDK(샌디스크) -17(2.5%)
+  - ~MRVL -14(3.0%) | ~TSM -14(3.0%) | CBRS +69(0.6%) | ASX -47(0.8%) | ~MCHP -14(2.0%)
+  - STM -67(0.4%) | CRDO -22(1.2%) | ~ALAB -14(1.9%) | ~ON -14(1.6%) | ~ASML -14(1.4%)
+  - ~ENTG -14(1.3%) | ~MTSI -14(0.9%) | ~TSEM -14(0.9%) | ARM -27(0.4%) | ~UMC -14(0.5%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +6.0점 (8.5%)
+  - ~VIX: +6.0점 (8.5%/V18×2)
+  - DXY: +4.5점 (2.5%)
+  - WTI: +13.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.55 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.31 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• 나스닥 선물 참고: 당일 +0.01% / 15분 +0.07% (점수 가중치 중복 반영 없음)
+• SOXX 누락값 평균 보정: 16개 종목 | 대체 평균 -13.9점 | 실제 수집 비중 44.3%
+• SOXX 데이터 진단: AMD:데이터 노후(900s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(900s, 허용 180s) | Twelve Data: HTTPErro | AVGO:데이터 노후(4320s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(4320s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(2640s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(4320s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(3060s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(2088s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(3480s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(2640s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(2704s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(4320s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(2127s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(4320s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(2088s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(2684s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(1821s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(1361s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: US10Y, VIX | 대체 평균 +6.0점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: INTC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(780s, 허용 180s) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=INTC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: LRCX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=LRCX&interval=1min&outputsize=5000&
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(4260s, 허용 300s) | Yahoo Finance backup: 데이터 노후(4260s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(522s, 허용 300s) | Yahoo Finance backup: 데이터 노후(522s, 허용 300s)
+• 추가 데이터 수집 오류: WTI — Yahoo Finance: 데이터 노후(661s, 허용 300s) | Yahoo Finance backup: 데이터 노후(661s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(661s, 허용 300s) | Yahoo Finance backup: 데이터 노후(661s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -3.82 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 16개는 참고용 가용 종목 가중평균 -13.9점으로 대체 | 누락 거시항목 US10Y, VIX 참고용 평균 대체 | NQ 참고 +0.01%/15분 +0.07% (별도 가중치 미적용)
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:15:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:18:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:18:29] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:18:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -25.1점 (30%)
+  - 거시경제 종합: +4.8점 (20%)
+  - 구성종목 강도/상승·하락 확산: -18.3/-40.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.31
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - NVDA +31(12.5%(6.9%×2)) | ADI -71(4.4%) | AMAT -79(3.2%) | MPWR -53(3.8%) | ~AMD -18(8.2%)
+  - ~AVGO -18(7.7%) | TER -59(2.2%) | MU -13(9.3%(6.8%×1.5)) | ~INTC -18(5.9%) | LRCX -31(2.9%)
+  - ~TXN -18(4.9%) | ~QCOM -18(4.8%) | ~NXPI -18(3.7%) | ~KLAC -18(3.7%) | ~MRVL -18(3.0%)
+  - ~TSM -18(3.0%) | CBRS +69(0.6%) | ASX -47(0.8%) | ~MCHP -18(2.0%) | ~ALAB -18(1.9%)
+  - ~ON -18(1.6%) | STM -67(0.4%) | CRDO -22(1.2%) | SNDK(샌디스크) -10(2.5%) | ~ASML -18(1.4%)
+  - ~ENTG -18(1.3%) | ~MTSI -18(0.9%) | ~TSEM -18(0.9%) | ARM -27(0.4%) | ~UMC -18(0.5%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +4.8점 (8.5%)
+  - ~VIX: +4.8점 (8.5%/V18×2)
+  - DXY: +4.8점 (2.5%)
+  - ~WTI: +4.8점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.54 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.31 [KIS OpenAPI/5m/AMS/경과 0.2h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 17개 종목 | 대체 평균 -18.3점 | 실제 수집 비중 38.6%
+• SOXX 데이터 진단: AMD:데이터 노후(1260s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1260s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(4680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(4680s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(1140s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1140s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(1260s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(4680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | NXPI:데이터 노후(2448s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | KLAC:데이터 노후(950s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(3840s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(3000s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(3064s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(4680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(2487s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(4680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(2448s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(3044s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(2181s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(1721s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +4.8점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(1021s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(1021s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1021s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: LRCX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=LRCX&interval=1min&outputsize=5000&
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(4620s, 허용 300s) | Yahoo Finance backup: 데이터 노후(4620s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(516s, 허용 300s) | Yahoo Finance backup: 데이터 노후(515s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(1021s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1021s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: STM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=STM&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -6.56 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 17개는 참고용 가용 종목 가중평균 -18.3점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:22:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:23:29] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:23:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 26개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -32.1점 (30%)
+  - 거시경제 종합: +4.8점 (20%)
+  - 구성종목 강도/상승·하락 확산: -27.7/-42.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - TXN -69(4.9%) | ADI -71(4.4%) | AMAT -79(3.2%) | ~AMD -28(8.2%) | ~AVGO -28(7.7%)
+  - MU -23(9.3%(6.8%×1.5)) | NVDA +16(12.5%(6.9%×2)) | ~INTC -28(5.9%) | ~QCOM -28(4.8%) | TER -59(2.2%)
+  - ~MPWR -28(3.8%) | ~NXPI -28(3.7%) | ~KLAC -28(3.7%) | LRCX -31(2.9%) | ~MRVL -28(3.0%)
+  - ~TSM -28(3.0%) | SNDK(샌디스크) -24(2.5%) | ~MCHP -28(2.0%) | ~ALAB -28(1.9%) | ~ON -28(1.6%)
+  - CBRS +69(0.6%) | ~ASML -28(1.4%) | ASX -47(0.8%) | ~ENTG -28(1.3%) | STM -67(0.4%)
+  - CRDO -22(1.2%) | ~MTSI -28(0.9%) | ~TSEM -28(0.9%) | ~UMC -28(0.5%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +4.8점 (8.5%)
+  - ~VIX: +4.8점 (8.5%/V18×2)
+  - DXY: +4.8점 (2.5%)
+  - ~WTI: +4.8점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.54 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 17개 종목 | 대체 평균 -27.7점 | 실제 수집 비중 39.8%
+• SOXX 데이터 진단: AMD:데이터 노후(1560s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1560s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(4980s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(4980s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(1440s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1440s, 허용 180s) | Twelve Data: HTTPErr | QCOM:데이터 노후(4980s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MPWR:데이터 노후(900s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(2748s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | KLAC:데이터 노후(1260s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(4140s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(3300s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(3420s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(4980s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(2787s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(4980s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(2748s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(3344s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(2481s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(2021s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +4.8점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(1321s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(1321s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1321s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: TXN — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TXN&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ADI — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ADI&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(4920s, 허용 300s) | Yahoo Finance backup: 데이터 노후(4920s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(1321s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1321s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(515s, 허용 300s) | Yahoo Finance backup: 데이터 노후(515s, 허용 300s)
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: STM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=STM&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -8.67 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 17개는 참고용 가용 종목 가중평균 -27.7점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:25:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:28:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:29:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:29:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -37.4점 (30%)
+  - 거시경제 종합: -1.4점 (20%)
+  - 구성종목 강도/상승·하락 확산: -32.3/-49.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - TXN -69(4.9%) | ADI -71(4.4%) | MU -31(9.3%(6.8%×1.5)) | ~AMD -32(8.2%) | AMAT -79(3.2%)
+  - ~AVGO -32(7.7%) | MPWR -53(3.8%) | ~INTC -32(5.9%) | NVDA +13(12.5%(6.9%×2)) | ~QCOM -32(4.8%)
+  - TER -59(2.2%) | SNDK(샌디스크) -48(2.5%) | ~NXPI -32(3.7%) | ~MRVL -32(3.0%) | ~TSM -32(3.0%)
+  - LRCX -31(2.9%) | KLAC -24(3.7%) | ~MCHP -32(2.0%) | ~ALAB -32(1.9%) | ~ON -32(1.6%)
+  - ~ASML -32(1.4%) | ~ENTG -32(1.3%) | CBRS +69(0.6%) | ~MTSI -32(0.9%) | ~TSEM -32(0.9%)
+  - CRDO -22(1.2%) | ~ASX -32(0.8%) | ~UMC -32(0.5%) | ~STM -32(0.4%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: -1.4점 (8.5%)
+  - ~VIX: -1.4점 (8.5%/V18×2)
+  - DXY: -1.4점 (2.5%)
+  - ~WTI: -1.4점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.63 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.2h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 17개 종목 | 대체 평균 -32.3점 | 실제 수집 비중 46.7%
+• SOXX 데이터 진단: AMD:데이터 노후(1921s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1921s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(5341s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(5341s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(1801s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(1801s, 허용 180s) | Twelve Data: HTTPErr | QCOM:데이터 노후(5341s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | NXPI:데이터 노후(3109s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(4501s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(3661s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(3781s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(5341s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(3148s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(5341s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(3109s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(3705s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(2842s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | ASX:데이터 노후(1004s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr | UMC:데이터 노후(2382s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(1044s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 -1.4점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(1682s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(1682s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1682s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TXN — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TXN&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ADI — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ADI&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(5281s, 허용 300s) | Yahoo Finance backup: 데이터 노후(5281s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(517s, 허용 300s) | Yahoo Finance backup: 데이터 노후(514s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(1682s, 허용 300s) | Yahoo Finance backup: 데이터 노후(1682s, 허용 300s)
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -11.50 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 17개는 참고용 가용 종목 가중평균 -32.3점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:32:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:35:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:35:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:35:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 26개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -37.4점 (30%)
+  - 거시경제 종합: -0.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -31.9/-50.1점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.23
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -42(9.3%(6.8%×1.5)) | TXN -69(4.9%) | ADI -71(4.4%) | ~AMD -32(8.2%) | AMAT -79(3.2%)
+  - ~AVGO -32(7.7%) | NVDA +19(12.5%(6.9%×2)) | MPWR -53(3.8%) | ~INTC -32(5.9%) | ~QCOM -32(4.8%)
+  - TER -59(2.2%) | ~NXPI -32(3.7%) | ~MRVL -32(3.0%) | ~TSM -32(3.0%) | LRCX -31(2.9%)
+  - KLAC -24(3.7%) | SNDK(샌디스크) -28(2.5%) | ~MCHP -32(2.0%) | ~ALAB -32(1.9%) | ~ON -32(1.6%)
+  - ~ASML -32(1.4%) | ~ENTG -32(1.3%) | CBRS +69(0.6%) | ASX -47(0.8%) | ~MTSI -32(0.9%)
+  - ~TSEM -32(0.9%) | CRDO -22(1.2%) | ~UMC -32(0.5%) | ~STM -32(0.4%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: -0.5점 (8.5%)
+  - ~VIX: -0.5점 (8.5%/V18×2)
+  - DXY: -0.5점 (2.5%)
+  - ~WTI: -0.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.3h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 16개 종목 | 대체 평균 -31.9점 | 실제 수집 비중 47.6%
+• SOXX 데이터 진단: AMD:데이터 노후(2281s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2281s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(5701s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(5701s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(2161s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2161s, 허용 180s) | Twelve Data: HTTPErr | QCOM:데이터 노후(5701s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | NXPI:데이터 노후(3469s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(4861s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(4021s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | MCHP:데이터 노후(4141s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(5701s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(3508s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(5701s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(3469s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(4065s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(3202s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(2742s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(1404s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 -0.5점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(2042s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(2042s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2042s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ADI — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ADI&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: TXN — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TXN&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: TER — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=TER&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: LRCX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=LRCX&interval=1min&outputsize=5000&
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(5641s, 허용 300s) | Yahoo Finance backup: 데이터 노후(5641s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(518s, 허용 300s) | Yahoo Finance backup: 데이터 노후(518s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(2042s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2042s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -11.30 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 16개는 참고용 가용 종목 가중평균 -31.9점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:41:29] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:41:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -25.4점 (30%)
+  - 거시경제 종합: +0.8점 (20%)
+  - 구성종목 강도/상승·하락 확산: -20.1/-37.9점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: UNAVAILABLE
+  - VIXY $20.23
+  - VIXY ETF 자료가 없거나 오래되어 변동성 방향 판단 불가
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -40(9.3%(6.8%×1.5)) | ADI -71(4.4%) | NVDA +25(12.5%(6.9%×2)) | MPWR -53(3.8%) | ~AMD -20(8.2%)
+  - ~AVGO -20(7.7%) | ~INTC -20(5.9%) | ~TXN -20(4.9%) | ~QCOM -20(4.8%) | LRCX -31(2.9%)
+  - KLAC -24(3.7%) | ~NXPI -20(3.7%) | ~AMAT -20(3.2%) | SNDK(샌디스크) -24(2.5%) | ~MRVL -20(3.0%)
+  - ~TSM -20(3.0%) | ~TER -20(2.2%) | ~MCHP -20(2.0%) | CBRS +69(0.6%) | ASX -47(0.8%)
+  - ~ALAB -20(1.9%) | ~ON -20(1.6%) | ~ASML -20(1.4%) | CRDO -22(1.2%) | ~ENTG -20(1.3%)
+  - ~MTSI -20(0.9%) | ~TSEM -20(0.9%) | ARM -27(0.4%) | ~UMC -20(0.5%) | ~STM -20(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +0.8점 (8.5%)
+  - ~VIX: +0.8점 (8.5%/V18×2)
+  - DXY: +0.8점 (2.5%)
+  - ~WTI: +0.8점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.54 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.23 [KIS OpenAPI/5m/AMS/경과 0.4h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 19개 종목 | 대체 평균 -20.1점 | 실제 수집 비중 36.2%
+• SOXX 데이터 진단: AMD:데이터 노후(2641s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2641s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(6061s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(6061s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(2521s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2521s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(1012s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(6061s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | NXPI:데이터 노후(3841s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | AMAT:데이터 노후(1012s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(5221s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(4381s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | TER:데이터 노후(1012s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | MCHP:데이터 노후(4501s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(6061s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(3868s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(6061s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(3829s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(4425s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(3562s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(3102s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(1764s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +0.8점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:데이터 노후(1261s, 허용 1020s) | WTI:데이터 노후(2402s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(2402s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2402s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ADI — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ADI&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: LRCX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=LRCX&interval=1min&outputsize=5000&
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(6001s, 허용 300s) | Yahoo Finance backup: 데이터 노후(6001s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(516s, 허용 300s) | Yahoo Finance backup: 데이터 노후(515s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(2402s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2402s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -7.47 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 19개는 참고용 가용 종목 가중평균 -20.1점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:45:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:46:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:46:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -40.9점 (30%)
+  - 거시경제 종합: +1.6점 (20%)
+  - 구성종목 강도/상승·하락 확산: -29.8/-66.6점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.24
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -57(9.3%(6.8%×1.5)) | AMAT -79(3.2%) | ~AMD -30(8.2%) | ~AVGO -30(7.7%) | MPWR -53(3.8%)
+  - ~INTC -30(5.9%) | ~TXN -30(4.9%) | ~QCOM -30(4.8%) | SNDK(샌디스크) -56(2.5%) | ~ADI -30(4.4%)
+  - NVDA +9(12.5%(6.9%×2)) | ~NXPI -30(3.7%) | LRCX -31(2.9%) | ~MRVL -30(3.0%) | ~TSM -30(3.0%)
+  - KLAC -24(3.7%) | ~TER -30(2.2%) | ~MCHP -30(2.0%) | ~ALAB -30(1.9%) | ~ON -30(1.6%)
+  - ~ASML -30(1.4%) | CBRS +69(0.6%) | ~ENTG -30(1.3%) | ASX -47(0.8%) | ~MTSI -30(0.9%)
+  - CRDO -22(1.2%) | ~TSEM -30(0.9%) | ~UMC -30(0.5%) | ~STM -30(0.4%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +1.6점 (8.5%)
+  - ~VIX: +1.6점 (8.5%/V18×2)
+  - DXY: +1.6점 (2.5%)
+  - ~WTI: +1.6점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.24 [KIS OpenAPI/5m/AMS/경과 0.0h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 19개 종목 | 대체 평균 -29.8점 | 실제 수집 비중 34.9%
+• SOXX 데이터 진단: AMD:데이터 노후(2940s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2940s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(6360s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(6360s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(2820s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(2820s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(1311s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(6360s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(969s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(4140s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(5520s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(4680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | TER:데이터 노후(1311s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | MCHP:데이터 노후(1311s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(6360s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(4167s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(6360s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(4128s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(4724s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(3861s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | UMC:데이터 노후(3401s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(2100s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +1.6점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(2701s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(2701s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2701s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: MPWR — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=MPWR&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(6300s, 허용 300s) | Yahoo Finance backup: 데이터 노후(6300s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(514s, 허용 300s) | Yahoo Finance backup: 데이터 노후(514s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(2701s, 허용 300s) | Yahoo Finance backup: 데이터 노후(2701s, 허용 300s)
+• 추가 데이터 수집 오류: ASX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ASX&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -11.94 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 19개는 참고용 가용 종목 가중평균 -29.8점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:48:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:51:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:52:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:52:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -24.9점 (30%)
+  - 거시경제 종합: +0.5점 (20%)
+  - 구성종목 강도/상승·하락 확산: -23.3/-28.8점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.24
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -52(9.3%(6.8%×1.5)) | AMAT -79(3.2%) | NVDA +16(12.5%(6.9%×2)) | ~AMD -23(8.2%) | ~AVGO -23(7.7%)
+  - ~INTC -23(5.9%) | SNDK(샌디스크) -46(2.5%) | ~TXN -23(4.9%) | ~QCOM -23(4.8%) | ~ADI -23(4.4%)
+  - LRCX -31(2.9%) | ~MPWR -23(3.8%) | KLAC -24(3.7%) | ~NXPI -23(3.7%) | ~MRVL -23(3.0%)
+  - ~TSM -23(3.0%) | ~TER -23(2.2%) | ~MCHP -23(2.0%) | ~ALAB -23(1.9%) | CBRS +69(0.6%)
+  - ~ON -23(1.6%) | ~ASML -23(1.4%) | ~ENTG -23(1.3%) | STM -67(0.4%) | CRDO -22(1.2%)
+  - ~MTSI -23(0.9%) | ~TSEM -23(0.9%) | ~ASX -23(0.8%) | ~UMC -23(0.5%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +0.5점 (8.5%)
+  - ~VIX: +0.5점 (8.5%/V18×2)
+  - DXY: +0.5점 (2.5%)
+  - ~WTI: +0.5점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.51 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.24 [KIS OpenAPI/5m/AMS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 20개 종목 | 대체 평균 -23.3점 | 실제 수집 비중 30.3%
+• SOXX 데이터 진단: AMD:데이터 노후(3300s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3300s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(6720s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(6720s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(3180s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3180s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(1671s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(6720s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(1329s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | MPWR:데이터 노후(1247s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(4500s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(5880s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(5040s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | TER:데이터 노후(1680s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | MCHP:데이터 노후(1671s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(6720s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(4527s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(6720s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(4488s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(5084s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(4221s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | ASX:데이터 노후(989s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr | UMC:데이터 노후(3761s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +0.5점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(3061s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(3061s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3061s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: LRCX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=LRCX&interval=1min&outputsize=5000&
+• 추가 데이터 수집 오류: CRDO — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CRDO&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(6660s, 허용 300s) | Yahoo Finance backup: 데이터 노후(6660s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(3061s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3061s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(516s, 허용 300s) | Yahoo Finance backup: 데이터 노후(514s, 허용 300s)
+• 추가 데이터 수집 오류: STM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=STM&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -7.38 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 20개는 참고용 가용 종목 가중평균 -23.3점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 07:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:58:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 07:58:30] 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 +0.00/100 (참고점수·판정 보류) | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: GAP | 평가 시각: 2026-12-01 07:58:00 KST
+• KIS 수집 현황: 구성종목 0/30개 | SOXX=외부 보완 | SOX=KIS 미사용/외부 | IEF=KIS 부분(0/49) | VIXY=KIS 부분(0/49) | NQ=외부 보완 | WTI=외부 보완 | KIS 부족/노후 33개
+• 실제 선택 공급자: KIS OpenAPI 2개 | Alpaca/IEX 9개 | Yahoo Finance 25개 | Yahoo Finance backup 1개
+• 대체 API 키: Databento 설정 | Alpaca 설정(IEX) | Twelve Data 설정
+• KIS 미수집 항목: ETF:IEF: KIS IEF 5분 추세봉 부족(0/49) | ETF:VIXY: KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty | INDEX:SOX: KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - SOXX 자체 추세: N/A (50%)
+  - SOXX 구성종목 종합: -39.5점 (30%)
+  - 거시경제 종합: +0.1점 (20%)
+  - 구성종목 강도/상승·하락 확산: -29.7/-62.4점 (강도 70% / 확산 30%, 실제 수집 종목만 계산)
+• SOXX 자체 추세 방향: WAIT 🟡 | SnowBall 매매 판단: 🟡 NEUTRAL 🟡
+• SOXX 직접 시세: 137.71
+• SOXX 변화율: 당일 -0.08% / 15분 +0.26% / 1시간 -0.08%
+• VIX 위험 판정: PROXY_ONLY
+  - VIXY $20.24
+  - VIXY ETF 추세는 VIX 거시 점수에만 반영; 현물 VIX/VIX3M 기간구조와 현물 VIX 급등 임계치는 VIXY 가격에 적용하지 않음
+• SOXX 구성종목별 다중시간대 추세구조 점수 (5분 OHLC/V18 상대가중치 편입비중)
+  - MU -59(9.3%(6.8%×1.5)) | AMAT -79(3.2%) | ~AMD -30(8.2%) | ~AVGO -30(7.7%) | ~INTC -30(5.9%)
+  - ~TXN -30(4.9%) | ~QCOM -30(4.8%) | ~ADI -30(4.4%) | SNDK(샌디스크) -49(2.5%) | ~MPWR -30(3.8%)
+  - ~NXPI -30(3.7%) | LRCX -31(2.9%) | ~MRVL -30(3.0%) | ~TSM -30(3.0%) | KLAC -24(3.7%)
+  - ~TER -30(2.2%) | ~MCHP -30(2.0%) | ~ALAB -30(1.9%) | ~ON -30(1.6%) | ~ASML -30(1.4%)
+  - CBRS +69(0.6%) | ~ENTG -30(1.3%) | ~MTSI -30(0.9%) | CRDO -22(1.2%) | ~TSEM -30(0.9%)
+  - ~ASX -30(0.8%) | NVDA +2(12.5%(6.9%×2)) | ~UMC -30(0.5%) | ~STM -30(0.4%) | ARM -27(0.4%)
+• 거시 항목별 역방향 반영 점수 (~표시는 평균 대체)
+  - ~US10Y: +0.1점 (8.5%)
+  - ~VIX: +0.1점 (8.5%/V18×2)
+  - DXY: +0.1점 (2.5%)
+  - ~WTI: +0.1점 (0.5%/V18×0.3)
+• 필수 거시 실제 원값·출처·봉 수: US10Y IEF $91.53 [KIS OpenAPI/5m/NAS/경과 0.1h/5분봉 0/49/실제점수 제외·참고 평균 보정] | VIX VIXY $20.24 [KIS OpenAPI/5m/AMS/경과 0.2h/5분봉 0/49/실제점수 제외·참고 평균 보정]
+• SOXX 누락값 평균 보정: 21개 종목 | 대체 평균 -29.7점 | 실제 수집 비중 29.8%
+• SOXX 데이터 진단: AMD:데이터 노후(3661s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3661s, 허용 180s) | Twelve Data: HTTPErr | AVGO:데이터 노후(7081s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(7081s, 허용 180s) | Twelve Data: HTTPErr | INTC:데이터 노후(3541s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 데이터 노후(3541s, 허용 180s) | Twelve Data: HTTPErr | TXN:데이터 노후(2032s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(25/49) | Twelve Data: HTTPErr | QCOM:데이터 노후(7081s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ADI:데이터 노후(1690s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(8/49) | Twelve Data: HTTPErro | MPWR:데이터 노후(1608s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | NXPI:데이터 노후(4861s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(3/49) | Twelve Data: HTTPErro | MRVL:데이터 노후(6241s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(18/49) | Twelve Data: HTTPErr | TSM:데이터 노후(5401s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | TER:데이터 노후(2041s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | MCHP:데이터 노후(2032s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | ALAB:데이터 노후(7081s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr | ON:데이터 노후(4888s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPErro | ASML:데이터 노후(7081s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(13/49) | Twelve Data: HTTPErr | ENTG:데이터 노후(4849s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPErro | MTSI:데이터 노후(5445s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(1/49) | Twelve Data: HTTPErro | TSEM:데이터 노후(4582s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(2/49) | Twelve Data: HTTPErro | ASX:데이터 노후(1100s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(21/49) | Twelve Data: HTTPErr | UMC:데이터 노후(4122s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPErro | STM:데이터 노후(984s, 허용 900s) / 수집오류=KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(10/49) | Twelve Data: HTTPErr
+• 거시 누락값 평균 보정: US10Y, VIX, WTI | 대체 평균 +0.1점
+• 거시 데이터 진단: US10Y:5분 거시 추세 분석봉 부족(0/49) | VIX:5분 거시 추세 분석봉 부족(0/49) | WTI:데이터 노후(3422s, 허용 1020s) / 수집오류=Yahoo Finance: 데이터 노후(3422s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3422s, 허용 300s)
+• 필수 거시 데이터 실시간 기준 미충족: US10Y, VIX
+• 추가 데이터 수집 오류: KLAC — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(5/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=KLAC&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: AMAT — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(7/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=AMAT&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: SOX — Yahoo Finance: 데이터 노후(7021s, 허용 300s) | Yahoo Finance backup: 데이터 노후(7021s, 허용 300s)
+• 추가 데이터 수집 오류: DXY — Yahoo Finance: 데이터 노후(519s, 허용 300s) | Yahoo Finance backup: 데이터 노후(516s, 허용 300s)
+• 추가 데이터 수집 오류: NQ — Yahoo Finance: 데이터 노후(3422s, 허용 300s) | Yahoo Finance backup: 데이터 노후(3422s, 허용 300s)
+• 추가 데이터 수집 오류: CBRS — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=CBRS&interval=1min&outputsize=5000&o
+• 추가 데이터 수집 오류: ARM — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(6/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=ARM&interval=1min&outputsize=5000&or
+• 추가 데이터 수집 오류: SOXX — KIS OpenAPI: 5m 추세 분석 데이터 부족(0/49) | Alpaca: 5m 추세 분석 데이터 부족(11/49) | Twelve Data: HTTPError: 429 Client Error: Too Many Requests for url: https://api.twelvedata.com/time_series?symbol=SOXX&interval=1min&outputsize=5000&
+• 참고 합산점수: -11.84 (실제 구성종목 데이터 기준 미달로 방향 판정에 사용하지 않음)
+• 데이터 기준: 필수 데이터 누락 — 참고점수만 표시, 방향 판정 유보 | 근거: SOXX 직접 추세 데이터 부족 또는 노후 — 구성종목 평균으로 대체하지 않고 방향 판정 보류 | 구성종목 누락 21개는 참고용 가용 종목 가중평균 -29.7점으로 대체 | 누락 거시항목 US10Y, VIX, WTI 참고용 평균 대체
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:00:00] 🇰🇷 [KOR DECISION ENGINE] ACTIVE | 허용시간=08:00~16:00 KST | 현재=08:00:00
+[2026-12-01 08:00:00] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-01 08:00:00] 🇺🇸 [USA DECISION ENGINE] SUSPENDED | 방향평가=16:00~익일 08:00 KST | 현재=08:00:00
+[2026-12-01 08:00:01] 🔎 [K200F PREV] A01612 기준일=20261130 정규장 종가=808.20
+[2026-12-01 08:00:01] 🌙 [K200F NIGHT] A01612 야간마감=813.90 기준가=808.20 변화=+5.70pt (+0.71%)
+[2026-12-01 08:00:01] 📡 [K200F PREOPEN] A01612 | 세션=NIGHT_CLOSE 현재=813.90 | 주간선물대비=N/A% | 야간변화=0.7052709725315431% | 5분=N/A% | 10분=N/A%
+[2026-12-01 08:00:06] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:00:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +2.0 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:00:06] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:00:06] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:01:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:02:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:03:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:04:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:05:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:06:05] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:06:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: -2.5 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:06:05] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:07:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:07:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:09:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:10:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:11:06] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:11:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +0.8 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:11:06] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:11:06] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:13:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:14:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:15:06] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:17:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:17:05] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:17:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +2.5 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:17:05] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:17:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:19:04] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:20:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:20:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:22:06] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:22:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +2.9 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:22:06] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:22:06] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:23:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:24:04] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:26:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:26:04] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:28:07] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:28:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +1.5 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:28:07] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
+[2026-12-01 08:28:07] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:30:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:30:00] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-01 08:30:00] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-01 08:30:00] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-01 08:30:02] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-01 08:30:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:31:05] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:33:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-01 08:33:04] 🇰🇷 [KOR DECISION ENGINE] 🟢 BULLISH | score=42.36 | status=READY | 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+[2026-12-01 08:34:05] 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 +42.36/100 | 현재 상태: 🟢 BULLISH 🟢
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-01 08:34:00 KST
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+  - 국내 수급·환율: +50.0점 (40%)
+  - 삼성전자: +71.7점 (17%)
+  - SK하이닉스: +58.0점 (23%)
+  - 미국 반도체·매크로: -15.9점 (20%)
+• 미국 세부 항목: SOX -57.3(5.6%)
+• 미국 시장 데이터 수집 오류: ETF:IEF — KIS IEF 5분 추세봉 부족(0/49)
+• 미국 시장 데이터 수집 오류: ETF:VIXY — KIS VIXY 5분 추세봉 부족(0/49) | NAS: ValueError: KIS completed 5m bars empty
+• 수급 원자료: 선물 외국인 +42 / 기관 +0 | 현물 외국인 +4775 / 기관 -4316 | 프로그램 +0
+• USD/KRW EMA 추세 점수: +1.7 (V18 역방향 가중 1.5배)
+• 데이터 기준: 최근 완료 데이터 기준 | 근거: 미국시장 SOX EMA 추세점수 -57.3 / 삼성전자 EMA 추세점수 +71.7 / SK하이닉스 EMA 추세점수 +58.0 / 삼성전자 거래량/최근20분 0.00배 / 하이닉스 거래량/최근20분 0.00배
+• 실제 주문: 정규장 외 감시 전용·주문 없음
+[2026-12-01 08:34:05] 🧭 [TRADING_SHEET_DIRECTION] event override 🟡 NEUTRAL → 🟢 BULLISH
