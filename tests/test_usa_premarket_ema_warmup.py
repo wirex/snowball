@@ -9,6 +9,9 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
         cls.server_path = Path(__file__).resolve().parents[1] / "server.py"
         cls.source = cls.server_path.read_text(encoding="utf-8")
         cls.tree = ast.parse(cls.source)
+        root = cls.server_path.parent
+        cls.strategy_source = (root / "market_regime_strategy.py").read_text(encoding="utf-8")
+        cls.runtime_source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
 
     def _load_helpers(self):
         helper_names = {
@@ -67,37 +70,27 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
         self.assertIsNone(result["eta_minutes"])
         self.assertIn("연속 데이터 확인", helpers["_format_ema_warmup_eta"](None))
 
-    def test_usa_premarket_loads_only_prior_premarket_archive_for_ema_context(self):
-        ema_node = next(
-            node for node in self.tree.body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "_calculate_session_ema_direction"
-        )
-        ema_source = ast.get_source_segment(self.source, ema_node)
-        self.assertIn('session in ("DAY", "PREMARKET")', ema_source)
-        self.assertIn('"PRE" if session == "PREMARKET" else "DAY"', ema_source)
-        self.assertIn('work["_ts"].dt.strftime("%Y%m%d") == expected_ny_date', ema_source)
-        self.assertIn('_prior_session_ema_frame["_is_current_session"] = False', ema_source)
-        self.assertIn("과거 봉은 EMA 워밍업 전용", ema_source)
 
-    def test_archived_bars_do_not_advance_today_direction_confirmation(self):
-        ema_node = next(
-            node for node in self.tree.body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "_calculate_session_ema_direction"
-        )
-        ema_source = ast.get_source_segment(self.source, ema_node)
-        self.assertIn(
-            'complete_mask & grouped["current_count"].eq(interval_minutes)',
-            ema_source,
-        )
-        self.assertIn("bar_key in current_completed_bar_keys", ema_source)
+    def test_usa_premarket_history_uses_same_completed_five_minute_cycle(self):
+        self.assertIn("_usa_market_regime_history_merge(", self.source)
+        self.assertIn("trend_history_bars=trend_history", self.source)
+        self.assertIn("KIS DAYMARKET+PREMARKET+REGULAR", self.source)
+        self.assertIn("def build_usa_intraday_snapshot_from_bars(", self.strategy_source)
 
-    def test_old_waiting_label_is_replaced_with_progress_and_eta(self):
-        self.assertNotIn("현재 세션 데이터 준비 중", self.source)
-        self.assertIn("진행률 {_quant_5m_progress_percent}%", self.source)
-        self.assertIn("남은 시간 {_quant_5m_eta_text}", self.source)
 
+    def test_incomplete_completed_bar_history_is_not_scoreable(self):
+        self.assertIn("def analyze_usa_trend(", self.strategy_source)
+        self.assertIn("five_minute_bars", self.strategy_source)
+        self.assertIn("required_bars", self.strategy_source)
+        self.assertIn("trend_ready", self.runtime_source)
+        self.assertIn("trend_required_bars", self.runtime_source)
+
+
+    def test_wait_status_exposes_completed_bar_progress_and_reason(self):
+        self.assertIn("추세 품질 진단", self.runtime_source)
+        self.assertIn("trend_bars", self.runtime_source)
+        self.assertIn("trend_required_bars", self.runtime_source)
+        self.assertNotIn("_quant_5m_progress_percent", self.source)
 
 if __name__ == "__main__":
     unittest.main()

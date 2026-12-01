@@ -34,18 +34,15 @@ class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.source)
 
-    def test_nq_soxx_zn_and_cl_risk_context_is_removed(self):
-        for marker in (
-            "NQ=F",
-            "SOXX_TOP10_COMPONENTS",
-            "SEMICON_REVERSAL_CACHE",
-            "ZN=F",
-            "CL=F",
-            "SEMICON_REVERSAL_BREADTH_THRESHOLD",
-            "SEMICON_REVERSAL_WEIGHTED_THRESHOLD",
-        ):
-            with self.subTest(marker=marker):
-                self.assertNotIn(marker, self.source)
+
+    def test_nq_and_crude_oil_are_active_usa_macro_inputs(self):
+        strategy_source = (
+            Path(__file__).resolve().parents[1] / "market_regime_strategy.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"NQ": "NQ=F"', strategy_source)
+        self.assertIn('"WTI": "CL=F"', strategy_source)
+        self.assertIn('"SOXX"', strategy_source)
+        self.assertNotIn("ZN=F", strategy_source)
 
     def test_premarket_task_remains_notice_only(self):
         start = self.source.index("def check_pre_market_time():")

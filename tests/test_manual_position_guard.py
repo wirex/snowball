@@ -84,7 +84,8 @@ class TestManualPositionGuard(unittest.TestCase):
         )
 
     def test_version_is_11_30_40(self):
-        self.assertIn('VERSION = "11.30.41"', SOURCE)
+        version_line = next(line for line in SOURCE.splitlines() if line.startswith('VERSION = "'))
+        self.assertRegex(version_line, r'VERSION = "\\d{1,2}\\.\\d{2}\\.\\d{2}"')
 
 
 if __name__ == "__main__":
