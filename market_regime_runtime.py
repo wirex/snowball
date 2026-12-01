@@ -555,6 +555,32 @@ def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
     return count >= required
 
 
+def _market_regime_initial_entry_confirmation(
+    market_state, direction, required_samples=2
+):
+    """Require consecutive, distinct valid samples before a first market entry."""
+    if not isinstance(market_state, dict):
+        return False
+    target = str(direction or "").upper().strip()
+    if target not in ("BULLISH", "BEARISH"):
+        market_state["candidate_direction"] = ""
+        market_state["candidate_count"] = 0
+        return False
+    try:
+        required = max(1, int(required_samples))
+    except (TypeError, ValueError, OverflowError):
+        required = 2
+    candidate = str(market_state.get("candidate_direction") or "").upper().strip()
+    try:
+        count = int(market_state.get("candidate_count") or 0)
+    except (TypeError, ValueError, OverflowError):
+        count = 0
+    count = count + 1 if candidate == target else 1
+    market_state["candidate_direction"] = target
+    market_state["candidate_count"] = min(required, count)
+    return market_state["candidate_count"] >= required
+
+
 def _market_regime_apply_direction(mode, result, now_kst=None):
     """Apply directions; USA trades can carry across sessions and NY calendar dates."""
 
@@ -873,7 +899,24 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             market_state, f"{mode}:{session_date}:REGIME_REENTRY:{source_key}:{direction}"
         )
 
-    # First entry after the observation window. AUTO OFF records the signal only.
+    # A first entry needs two distinct completed 1-minute samples in the same direction.
+    if not _market_regime_initial_entry_confirmation(
+        market_state, direction, MARKET_REGIME_REVERSAL_CONFIRM_MINUTES
+    ):
+        count = int(market_state.get("candidate_count") or 1)
+        log_event_keepalive(
+            f"MARKET_REGIME_INITIAL_CONFIRM_{mode}",
+            f"⏳ [{mode}] 최초 진입 {direction} {count}/"
+            f"{MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 확인 — 매수 대기",
+            interval_sec=60,
+        )
+        _market_regime_state_save()
+        return False
+    market_state["candidate_direction"] = ""
+    market_state["candidate_count"] = 0
+    _market_regime_state_save()
+
+    # First entry after two distinct completed samples. AUTO OFF records the signal only.
     if is_observation_mode():
         if market_state.get("pending_initial_direction") != direction:
             market_state["pending_initial_direction"] = direction
@@ -1059,7 +1102,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
-        "_market_regime_usa_neutral_confirmation", "_market_regime_apply_direction",
+        "_market_regime_usa_neutral_confirmation",
+        "_market_regime_initial_entry_confirmation", "_market_regime_apply_direction",
         "_market_regime_kor_result",
         "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",
