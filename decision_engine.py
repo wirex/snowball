@@ -102,25 +102,45 @@ class DecisionEngine:
         kor_scorer: Callable[..., Mapping[str, Any]] | None = None,
         usa_scorer: Callable[..., Mapping[str, Any]] | None = None,
     ) -> None:
-        if kor_scorer is None or usa_scorer is None:
-            from forecast_engine import score_kor_decision, score_usa_decision
-            kor_scorer = kor_scorer or score_kor_decision
-            usa_scorer = usa_scorer or score_usa_decision
-        self._kor_scorer = kor_scorer
-        self._usa_scorer = usa_scorer
+        # Production uses one shared scorer with market-specific input profiles.
+        # Explicit per-market scorers remain available for isolated unit tests.
+        if kor_scorer is None and usa_scorer is None:
+            from forecast_engine import score_market_forecast
+            self._forecast_scorer = score_market_forecast
+            self._kor_scorer = None
+            self._usa_scorer = None
+        else:
+            from forecast_engine import score_market_forecast
+            self._forecast_scorer = None
+            self._kor_scorer = kor_scorer or (
+                lambda snapshot: score_market_forecast("KOR", snapshot)
+            )
+            self._usa_scorer = usa_scorer or (
+                lambda snapshot: score_market_forecast("USA", snapshot)
+            )
         self._lock = RLock()
         self._last_bar_key: dict[str, str] = {}
         self._last_result: dict[str, dict[str, Any]] = {}
 
     def evaluate_kor(self, *, snapshot: Mapping[str, Any]) -> dict[str, Any]:
         try:
-            return _normalize_result("KOR", self._kor_scorer(snapshot))
+            raw = (
+                self._forecast_scorer("KOR", snapshot)
+                if self._forecast_scorer is not None
+                else self._kor_scorer(snapshot)
+            )
+            return _normalize_result("KOR", raw)
         except Exception as exc:
             return _error_result("KOR", exc)
 
     def evaluate_usa(self, *, snapshot: Mapping[str, Any]) -> dict[str, Any]:
         try:
-            return _normalize_result("USA", self._usa_scorer(snapshot))
+            raw = (
+                self._forecast_scorer("USA", snapshot)
+                if self._forecast_scorer is not None
+                else self._usa_scorer(snapshot)
+            )
+            return _normalize_result("USA", raw)
         except Exception as exc:
             return _error_result("USA", exc)
 
