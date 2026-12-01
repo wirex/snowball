@@ -452,11 +452,14 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     # move and the high/low structure confirm it; a routine pullback is not a trend flip.
     if not daily:
         return_15m = horizon_returns.get("15m", 0.0)
-        return_1h = horizon_returns.get("1h", 0.0)
-        if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
-            score = min(score, -24.0)
-        elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
-            score = max(score, 24.0)
+        return_1h = horizon_returns.get("1h")
+        # A 1h confirmation is unavailable during the 10–12 bar warm-up.
+        # Never substitute a neutral zero for a horizon that has not formed.
+        if return_1h is not None:
+            if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
+                score = min(score, -24.0)
+            elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
+                score = max(score, 24.0)
 
     score = max(-100.0, min(100.0, score))
     direction = (
