@@ -9446,6 +9446,21 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     global TODAY_LOSS_COUNT, CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS, TODAY_CUMULATIVE_LOSS_PCT
 
+    # USA volatility blackout: continue detecting/reporting risk, but do not
+    # submit even hard/soft-stop orders until the no-trade window ends.
+    if str(bal_mode or "").upper().strip() == "USA":
+        _stop_now_kst = _as_kst_datetime()
+        _stop_blackout_reason = usa_auto_trade_blackout_reason(_stop_now_kst)
+        if _stop_blackout_reason:
+            log_event_keepalive(
+                f"USA_STOP_LOSS_BLACKOUT_{_stop_blackout_reason}",
+                f"⏸️ [USA RISK ORDER PAUSE] {ticker} 손절 조건 감지 "
+                f"| KST={_stop_now_kst:%H:%M} | {_stop_blackout_reason} "
+                "| 위험 신호 감시는 유지하고 청산 주문은 금지 시간 종료 후 재평가",
+                interval_sec=300,
+            )
+            return False
+
     if is_observation_mode():
         log_to_all(COL_SUMM, f"👁️ [관망 모드] {ticker} 하드/소프트스탑 조건 도달했으나 실주문 및 손절 카운트 차단됨")
         return False
