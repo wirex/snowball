@@ -41,16 +41,16 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn('"_ENGINE_RESET_DATE"', reset)
         self.assertIn('"ENGINE_RESET_DATE": engine_reset_date', saver)
 
-    def test_session_ema_state_can_cross_one_market_date(self):
-        restore = self.functions["apply_saved_engine_state"]
-        ema = self.functions["_calculate_session_ema_direction"]
-        self.assertIn("_engine_reset_age_days", ema)
-        self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", ema)
-        self.assertIn('engine_name = f"EMA{ema_period}_{interval_minutes}M"', ema)
-        self.assertIn('state["session_date"] = session_date', ema)
-        self.assertIn("_saved_anchor_age_days", restore)
-        self.assertIn("and _saved_anchor_age_days < ENGINE_SESSION_RESET_INTERVAL_DAYS", restore)
 
+    def test_decision_engine_direction_memory_is_saved_and_restored_per_market(self):
+        restore = self.functions["apply_saved_engine_state"]
+        saver = self.functions["save_engine_state"]
+        remember = self.functions["_remember_last_directional_target"]
+        self.assertIn('"LAST_DIRECTIONAL_TARGET": _saved_directional_target', saver)
+        self.assertIn('saved.get("LAST_DIRECTIONAL_TARGET")', restore)
+        self.assertIn("_LAST_DIRECTIONAL_TARGET_BY_MODE", remember)
+        self.assertIn("ENGINE_SESSION_RESET_INTERVAL_DAYS", self.source)
+        self.assertNotIn("def _calculate_session_ema_direction(", self.source)
 
     def test_same_date_restart_does_not_clear_market_close_state(self):
         rollover = self.functions["maybe_rollover_engine_session"]

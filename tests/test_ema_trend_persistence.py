@@ -134,39 +134,19 @@ class EMATrendPersistenceTests(unittest.TestCase):
         self.assertNotEqual(result["status"], "CONFIRMED")
         self.assertFalse(result["entry_allowed"])
 
-    def test_server_keeps_direction_separate_and_applies_entry_only_gate(self):
+
+    def test_live_direction_and_execution_use_decision_engine_separation(self):
         source = SERVER.read_text(encoding="utf-8")
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         order_source = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        order_tree = ast.parse(order_source)
-        functions = {
-            node.name: ast.get_source_segment(source, node)
-            for node in tree.body
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        }
-        functions.update({
-            node.name: ast.get_source_segment(order_source, node)
-            for node in order_tree.body
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        })
-        calculate = functions["_calculate_session_ema_direction"]
-        execute = functions["execute_decision"]
-        self.assertIn('"TREND_DIRECTION": published_direction', calculate)
-        self.assertIn('"SESSION_EMA_DIRECTION": published_direction', calculate)
-        self.assertIn('"SESSION_EMA_PRIMARY_DIRECTION": direction', calculate)
-        self.assertIn('"EMA20_1M_ANGLE_DEG": entry_angle_degrees', calculate)
-        self.assertIn('"EMA_TREND_PERSISTENCE_ENTRY_ALLOWED"', calculate)
-        self.assertIn("angle_degrees=entry_angle_degrees", calculate)
-        self.assertIn("resolve_ema_published_direction(", calculate)
-        self.assertIn("classify_ema_direction_alignment", source)
-        self.assertIn('"EMA_TREND_DIRECTION_ALIGNMENT": _ema_direction_alignment', calculate)
-        self.assertIn("_ema_1m_direction_aligned", calculate)
-        self.assertIn('"EMA_TREND_PERSISTENCE"', execute)
-        self.assertIn("not exit_only", execute)
-        self.assertIn('get("EMA_TREND_DIRECTION_ALIGNMENT") or "DATA_WAIT"', execute)
-        self.assertIn('get("EMA20_1M_DIRECTION") or "NEUTRAL"', execute)
-
-
+        exit_source = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
+        self.assertNotIn("def _calculate_session_ema_direction(", source)
+        self.assertIn("DECISION_ENGINE.evaluate_minute(", runtime)
+        self.assertIn("def _market_regime_notify_direction_change(", runtime)
+        self.assertIn("def evaluate_minute(", decision)
+        self.assertIn("def execute_order(", order_source)
+        self.assertIn("def _decision_engine_process_exit(", exit_source)
 
     def test_5m_bearish_and_1m_neutral_is_neutral_entry_wait(self):
         result = classify_ema_direction_alignment(
