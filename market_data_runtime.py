@@ -302,8 +302,7 @@ def _usa_market_regime_history_load():
         state = _usa_market_regime_history_default()
         try:
             if os.path.exists(USA_MARKET_REGIME_HISTORY_PATH):
-                with open(USA_MARKET_REGIME_HISTORY_PATH, "r", encoding="utf-8") as handle:
-                    loaded = json.load(handle)
+                loaded = read_json_state_file(USA_MARKET_REGIME_HISTORY_PATH)
                 if not isinstance(loaded, dict):
                     raise ValueError("USA market history root is not an object")
                 state.update(loaded)
@@ -327,7 +326,6 @@ def _usa_market_regime_history_load():
         USA_MARKET_REGIME_HISTORY = state
         return USA_MARKET_REGIME_HISTORY
 
-
 def _usa_market_regime_history_save(force=False):
     state = _usa_market_regime_history_load()
     now_ts = time.time()
@@ -336,14 +334,15 @@ def _usa_market_regime_history_save(force=False):
         if not force and now_ts - last_save < 15.0:
             return True
         try:
-            os.makedirs(os.path.dirname(USA_MARKET_REGIME_HISTORY_PATH), exist_ok=True)
             state["last_save_ts"] = now_ts
-            temp_path = USA_MARKET_REGIME_HISTORY_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, separators=(",", ":"))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, USA_MARKET_REGIME_HISTORY_PATH)
+            write_json_state_file_atomic(
+                USA_MARKET_REGIME_HISTORY_PATH,
+                state,
+                ensure_ascii=False,
+                indent=None,
+                separators=(",", ":"),
+                fsync=True,
+            )
             return True
         except Exception as exc:
             log_event_keepalive(
@@ -353,7 +352,6 @@ def _usa_market_regime_history_save(force=False):
                 interval_sec=120,
             )
             return False
-
 
 def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
     trade_date = usa_market_cycle_key(now_ts)
