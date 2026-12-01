@@ -24,10 +24,6 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         )
 
     target_symbol = str(target_symbol).strip().upper()
-    if (not is_manual) and is_session_open_quiet(mode):
-        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
-        log_to_file(f"⏳ [BUY] 시초 {qmin}분 관망 — 자동 매수 생략 {target_symbol}")
-        return False
 
     bought_any = False
     accumulated_bought_qty = 0
