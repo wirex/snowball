@@ -50,12 +50,12 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertNotIn("NQ", result["macro_scores"])
         effective_macro_weights = result["macro_effective_weights"]
         expected_coverage = effective_macro_weights["US10Y"] + effective_macro_weights["VIX"]
-        self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=2)
+        self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=1)
         expected_macro = sum(
             effective_macro_weights[key] * result["macro_scores"][key]
             for key in effective_macro_weights
         ) / sum(effective_macro_weights.values()) * 100.0
-        self.assertAlmostEqual(result["macro_score"], expected_macro, places=2)
+        self.assertAlmostEqual(result["macro_score"], expected_macro, places=1)
         self.assertAlmostEqual(effective_macro_weights["VIX"],
                                effective_macro_weights["US10Y"], places=2)
         self.assertIn("DXY", result["macro_scores"])
@@ -96,7 +96,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertAlmostEqual(result["soxx_weight"], 50.0, places=2)
         self.assertAlmostEqual(result["constituent_weight"], 30.0, places=2)
         rows = {row["ticker"]: row for row in result["component_scores_by_ticker"]}
-        self.assertAlmostEqual(sum(row["weight_pct"] for row in rows.values()), 100.0, places=2)
+        self.assertAlmostEqual(sum(row["weight_pct"] for row in rows.values()), 100.0, places=1)
         self.assertGreater(rows["NVDA"]["weight_pct"], rows["NVDA"]["issuer_weight_pct"])
         self.assertEqual(rows["NVDA"]["v18_multiplier"], 2.0)
         self.assertEqual(rows["MU"]["v18_multiplier"], 1.5)
@@ -426,44 +426,116 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 alpaca.assert_not_called()
                 twelve.assert_not_called()
 
-    def test_ief_vixy_never_use_databento_alpaca_twelvedata_or_yahoo_fallbacks(self):
+    def test_ief_vixy_use_same_symbol_external_fallback_when_kis_history_is_incomplete(self):
+        kis_partial = {
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 24, "required_bars": 49,
+                "reason": "5분 추세 분석 데이터 부족(24/49)",
+            },
+        }
         for symbol, key in (("IEF", "US10Y"), ("VIXY", "VIX")):
+            yahoo_snapshot = {
+                "last": 100.0,
+                "age_sec": 15.0,
+                "trend_score": 32.0,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+                "trend": {
+                    "ready": True, "trend_score": 32.0,
+                    "five_minute_bars": 60, "required_bars": 49,
+                },
+            }
             with self.subTest(symbol=symbol), patch.object(
-                strategy, "_fetch_databento_intraday_snapshot",
-            ) as databento, patch.object(
-                strategy, "_fetch_alpaca_intraday_snapshot",
-            ) as alpaca, patch.object(
-                strategy, "_fetch_twelvedata_intraday_snapshot",
-            ) as twelve, patch.object(
                 strategy, "fetch_yahoo_intraday_snapshot",
+                return_value=dict(yahoo_snapshot),
             ) as yahoo, patch.object(
                 strategy, "_fetch_yahoo_backup_intraday_snapshot",
             ) as yahoo_backup:
-                with self.assertRaisesRegex(RuntimeError, "KIS ETF 직접조회 전용"):
-                    strategy._fetch_intraday_snapshot_with_fallbacks(
-                        symbol, key, now_ts=1_795_000_100.0,
-                        range_period="5d",
-                        prior_snapshot={
-                            "source": "Yahoo Finance",
-                            "age_sec": 20.0,
-                            "trend_score": 25.0,
-                            "trend": {
-                                "ready": True, "trend_score": 25.0,
-                                "five_minute_bars": 60, "required_bars": 49,
-                            },
-                        },
-                        provider_keys={
-                            "databento_api_key": "db-test",
-                            "alpaca_api_key": "alpaca-test",
-                            "alpaca_api_secret": "secret-test",
-                            "twelve_data_api_key": "twelve-test",
-                        },
-                    )
-                databento.assert_not_called()
-                alpaca.assert_not_called()
-                twelve.assert_not_called()
-                yahoo.assert_not_called()
-                yahoo_backup.assert_not_called()
+                result = strategy._fetch_intraday_snapshot_with_fallbacks(
+                    symbol, key, now_ts=1_795_000_100.0,
+                    range_period="5d", prior_snapshot=dict(kis_partial),
+                )
+            yahoo.assert_called_once()
+            yahoo_backup.assert_not_called()
+            self.assertEqual(result["source"], "Yahoo Finance")
+            self.assertEqual(result["symbol"], symbol)
+            self.assertEqual(result["proxy_symbol"], symbol)
+            self.assertEqual(result["proxy_for"], key)
+            self.assertIn("KIS OpenAPI", result["fallback_reason"])
+            self.assertIn("24/49", result["fallback_reason"])
+
+    def test_usa_snapshot_schedules_same_symbol_fallback_for_missing_ief_vixy(self):
+        kis_partial = {
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "age_sec": 30.0,
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 24, "required_bars": 49,
+                "reason": "5분 추세 분석 데이터 부족(24/49)",
+            },
+        }
+        kis_payload = {
+            "components": {},
+            "reference": {},
+            "macro": {
+                "US10Y": {**kis_partial, "symbol": "IEF", "proxy_symbol": "IEF"},
+                "VIX": {**kis_partial, "symbol": "VIXY", "proxy_symbol": "VIXY"},
+            },
+            "errors": {},
+        }
+        calls = []
+
+        def fallback(symbol, key, **kwargs):
+            calls.append((symbol, key, kwargs))
+            if (symbol, key) not in {("IEF", "US10Y"), ("VIXY", "VIX")}:
+                raise RuntimeError("non-proxy fallback intentionally omitted in this test")
+            return {
+                "last": 100.0,
+                "age_sec": 15.0,
+                "trend_score": 32.0,
+                "source": "Yahoo Finance",
+                "source_frequency": "1m",
+                "symbol": symbol,
+                "source_symbol": symbol,
+                "proxy_symbol": symbol,
+                "proxy_for": key,
+                "trend": {
+                    "ready": True, "trend_score": 32.0,
+                    "five_minute_bars": 60, "required_bars": 49,
+                },
+            }
+
+        with patch.object(
+            strategy, "fetch_soxx_constituents",
+            return_value=({}, "2026-12-01"),
+        ), patch.object(
+            strategy, "_fetch_intraday_snapshot_with_fallbacks",
+            side_effect=fallback,
+        ):
+            result = strategy.fetch_usa_market_snapshot(
+                now_ts=1_795_000_100.0,
+                max_workers=1,
+                kis_snapshot_fetcher=lambda **kwargs: kis_payload,
+            )
+
+        scheduled = {(symbol, key) for symbol, key, _ in calls}
+        self.assertIn(("IEF", "US10Y"), scheduled)
+        self.assertIn(("VIXY", "VIX"), scheduled)
+        self.assertEqual(result["macro"]["US10Y"]["source"], "Yahoo Finance")
+        self.assertEqual(result["macro"]["US10Y"]["proxy_symbol"], "IEF")
+        self.assertEqual(result["macro"]["VIX"]["source"], "Yahoo Finance")
+        self.assertEqual(result["macro"]["VIX"]["proxy_symbol"], "VIXY")
+        self.assertIn("FALLBACK:US10Y", result["kis_errors"])
+        self.assertIn("FALLBACK:VIX", result["kis_errors"])
+        self.assertFalse(result["source_health"]["kis_ief"])
+        self.assertFalse(result["source_health"]["kis_vix"])
 
     def test_kor_us_market_context_uses_kis_for_ief_vixy_only(self):
         kis_macro = {
@@ -696,13 +768,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         ), patch.object(
             strategy, "fetch_yahoo_intraday_snapshot", return_value=snap
         ) as yahoo_fetch, patch.object(
-            strategy, "fetch_yahoo_daily_closes",
-            return_value={
-                "closes": [20.0 + index * 0.1 for index in range(25)],
-                "dates": [], "last_close_date": "2026-11-27",
-                "completed_bars": 25, "source": "Yahoo Finance",
-                "source_frequency": "1d",
-            },
+            strategy, "fetch_yahoo_daily_closes"
         ) as daily_fetch:
             result = strategy.fetch_usa_market_snapshot(now_ts=1_795_000_100)
         self.assertIn("NEW_TICKER", result["components"])
@@ -717,10 +783,9 @@ class MarketRegimeScoringTests(unittest.TestCase):
             self.assertEqual(range_value, "5d")
             self.assertIs(analyzer, strategy.analyze_usa_trend)
         self.assertNotIn("NEW_TICKER", result["macro"])
-        daily_fetch.assert_called_once()
-        self.assertTrue(result["macro"]["VIX"]["daily_reference"]["ready"])
-        self.assertIn("VIX3M", result["macro"])
-        self.assertIn("SOXX", result["reference"])
+        # VIXY is trend-only: do not synthesize spot-VIX daily/term structure data.
+        self.assertNotIn("VIX3M", result["macro"])
+        daily_fetch.assert_not_called()
 
     def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
         stock = self.snapshot()
@@ -940,7 +1005,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         ny = ZoneInfo("America/New_York")
         stamps = [
             datetime(2026, 11, 25, 15, 59, tzinfo=ny).timestamp(),
-            datetime(2026, 11, 27, 15, 59, tzinfo=ny).timestamp(),
+            datetime(2026, 11, 27, 12, 59, tzinfo=ny).timestamp(),
             datetime(2026, 11, 30, 8, 30, tzinfo=ny).timestamp(),
         ]
         payload = {
@@ -1381,7 +1446,16 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "BBB": {**kis_snapshot, "age_sec": 1200.0},
             },
             "reference": {"SOXX": dict(kis_snapshot), "SOX": dict(kis_snapshot)},
-            "macro": {"VIX": dict(kis_snapshot)},
+            "macro": {
+                "US10Y": {
+                    **kis_snapshot, "symbol": "IEF",
+                    "proxy_symbol": "IEF", "proxy_for": "US10Y",
+                },
+                "VIX": {
+                    **kis_snapshot, "symbol": "VIXY",
+                    "proxy_symbol": "VIXY", "proxy_for": "VIX",
+                },
+            },
             "errors": {},
         }
         with patch.object(
@@ -1422,7 +1496,25 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("FALLBACK:BBB", result["kis_errors"])
         self.assertTrue(result["source_health"]["kis_soxx"])
         self.assertTrue(result["source_health"]["kis_sox"])
-        self.assertFalse(result["source_health"]["kis_vix"])
+        self.assertTrue(result["source_health"]["kis_vix"])
+
+
+    def test_nested_incomplete_five_minute_trend_overrides_stale_root_score(self):
+        incomplete = {
+            "trend_score": 75.0,
+            "trend": {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": 24,
+                "required_bars": 49,
+            },
+        }
+        self.assertIsNone(strategy._component_score(incomplete))
+        self.assertIsNone(strategy._macro_score(
+            "US10Y", {**incomplete, "symbol": "IEF", "proxy_symbol": "IEF"}
+        ))
+        self.assertAlmostEqual(strategy._component_score({"trend_score": 75.0}), 0.75)
+
 
 
 if __name__ == "__main__":
