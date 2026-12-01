@@ -140,7 +140,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"005930"', market_data_source)
         self.assertIn('"000660"', market_data_source)
         self.assertIn("inquire-time-fuopchartprice", market_data_source)
-        self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', market_data_source)
+        self.assertIn("ticker, exchanges, now_ts, stock_path", market_data_source)
         self.assertIn('("US10Y", "IEF", "BAQ", ("NAS",))', market_data_source)
         self.assertIn('("VIX", "VIXY", "BAA", ("AMS", "NAS"))', market_data_source)
         self.assertIn('exchanges = ("BAQ", "NAS") if session == "DAY"', market_data_source)
