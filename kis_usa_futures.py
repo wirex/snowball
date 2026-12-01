@@ -152,7 +152,7 @@ def fetch_kis_usa_futures_snapshots(
 
     Returns the two snapshots plus per-input errors. The caller should retain
     successful KIS snapshots and use external providers only for missing/stale
-    values.
+    values. KIS timestamp timezone is inferred from the freshest returned candle.
     """
     now_ts = float(now_ts)
     result: dict[str, Any] = {"NQ": None, "OIL": None, "errors": {}, "contracts": {}}
@@ -202,7 +202,8 @@ def fetch_kis_usa_futures_snapshots(
             bars = parse_bars(
                 payload,
                 is_index=False,
-                source_timezone=KIS_FUTURE_SOURCE_TIMEZONE,
+                source_timezone="AUTO",
+                now_ts=now_ts,
             )
             if not bars:
                 raise ValueError("KIS 해외선물 완료 5분봉 응답이 비어 있습니다.")
@@ -219,6 +220,7 @@ def fetch_kis_usa_futures_snapshots(
             if not isinstance(snapshot, dict):
                 raise ValueError("KIS 해외선물 추세 스냅샷 생성 결과가 올바르지 않습니다.")
             snapshot = dict(snapshot)
+            detected_timezone = str(bars[-1].get("_source_timezone") or "AUTO")
             snapshot.update({
                 "symbol": contract_code,
                 "source_symbol": contract_code,
@@ -227,6 +229,7 @@ def fetch_kis_usa_futures_snapshots(
                 "source_exchange": exchange_code,
                 "source": "KIS OpenAPI (CME Futures)",
                 "source_frequency": "5m",
+                "source_timezone": detected_timezone,
             })
             result[result_key] = snapshot
         except Exception as exc:
