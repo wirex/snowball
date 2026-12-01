@@ -263,8 +263,14 @@ def _ready_result(
     data_key,
     reason,
     extra=None,
+    consensus_values=None,
+    consensus_weights=None,
 ):
     score, direction, confidence = _weighted_summary(values, weights)
+    if isinstance(consensus_values, dict) and isinstance(consensus_weights, dict):
+        _, direction, confidence = _weighted_summary(
+            consensus_values, consensus_weights
+        )
     result = {
         "market": market,
         "status": "READY",
@@ -396,6 +402,21 @@ def score_kor_decision(snapshot, now_ts=None):
             "KOSPI200 40% · 삼성전자 20% · SK하이닉스 20% · 미국 ETF 묶음 20%"
         ),
         extra=extra,
+        consensus_values={
+            "K200F": top_values["K200F"],
+            "SAMSUNG": top_values["SAMSUNG"],
+            "SK_HYNIX": top_values["SK_HYNIX"],
+            **{f"US_{key}": us_values[key] for key in SIMPLE_US_WEIGHTS},
+        },
+        consensus_weights={
+            "K200F": 40.0,
+            "SAMSUNG": 20.0,
+            "SK_HYNIX": 20.0,
+            **{
+                f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * inner_weight / 100.0
+                for key, inner_weight in SIMPLE_US_WEIGHTS.items()
+            },
+        },
     )
 
 
