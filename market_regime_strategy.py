@@ -3344,7 +3344,7 @@ def score_usa_decision(snapshot, now_ts=None):
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
     limits = {
-        "NQ": 900.0 if off_session else 180.0,
+        "NQ": 7200.0 if off_session else 180.0,
         "SOXX": 86400.0 if off_session else 180.0,
         "VIX": 86400.0 if off_session else 180.0,
         "OIL": 21600.0 if off_session else 180.0,
@@ -3460,21 +3460,27 @@ def fetch_simple_us_market_snapshot(
                 result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:180]}"
 
     # Explicit proxy fallback rules. Keep source identity visible in status output.
-    if _intraday_snapshot_quality_issue(
-        result.get("VIX"), now_ts=now_value, max_age_sec=86400.0, key="VIX"
-    ):
+    vix_score_ready = _simple_factor_score(
+        result.get("VIX"), now_ts=now_value, max_age_sec=86400.0
+    ) is not None
+    if not vix_score_ready:
         vixy = result.get("_VIXY")
-        if isinstance(vixy, dict):
+        if _simple_factor_score(
+            vixy, now_ts=now_value, max_age_sec=86400.0
+        ) is not None:
             result["VIX"] = dict(vixy)
             result["VIX"].update({
                 "symbol": "VIXY", "source_symbol": "VIXY",
                 "proxy_symbol": "VIXY", "proxy_for": "VIX",
             })
-    if _intraday_snapshot_quality_issue(
-        result.get("TNX"), now_ts=now_value, max_age_sec=86400.0, key="TNX"
-    ):
+    tnx_score_ready = _simple_factor_score(
+        result.get("TNX"), now_ts=now_value, max_age_sec=86400.0
+    ) is not None
+    if not tnx_score_ready:
         ief = result.get("_IEF")
-        if isinstance(ief, dict):
+        if _simple_factor_score(
+            ief, now_ts=now_value, max_age_sec=86400.0
+        ) is not None:
             result["TNX"] = dict(ief)
             result["TNX"].update({
                 "symbol": "IEF", "source_symbol": "IEF",
