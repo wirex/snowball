@@ -28,8 +28,6 @@ EXPECTED = {
     "_fetch_kis_usa_instrument_snapshot",
     "_fetch_kis_usa_macro_etf_snapshots",
     "_fetch_kis_usa_simple_snapshot",
-    "_fetch_kis_usa_market_regime_snapshot",
-    "_market_regime_provider_keys",
     "_market_regime_fetch_kor_bluechips",
     "_market_regime_fetch_kor_us_context",
     "_market_regime_fetch_usa_snapshot",
