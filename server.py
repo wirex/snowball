@@ -9360,7 +9360,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """KIS only: fetch the two USA cash inputs used by the simple Decision Engine."""
+    """KIS: SOXX plus explicit IEF/VIXY proxies for 10Y yield and volatility."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -9369,27 +9369,35 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
-    result = {"SOXX": None, "IEF": None, "errors": {}, "source": "KIS OpenAPI"}
-    for key, symbol in (("SOXX", "SOXX"), ("IEF", "IEF")):
-        try:
-            snapshot, errors = _fetch_kis_usa_instrument_snapshot(
-                symbol, exchanges, now_ts, stock_path
-            )
-            if snapshot is None:
-                result["errors"][key] = (
-                    "KIS 분봉 조회 실패"
-                    + (f" | {'; '.join(errors)}" if errors else "")
-                )
-                continue
-            snapshot.update({
-                "symbol": symbol,
-                "source_symbol": symbol,
-                "proxy_symbol": symbol if key == "IEF" else "",
-                "proxy_for": "US10Y" if key == "IEF" else "",
-            })
-            result[key] = snapshot
-        except Exception as exc:
-            result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    result = {
+        "SOXX": None, "IEF": None, "VIXY": None,
+        "errors": {}, "source": "KIS OpenAPI",
+    }
+    try:
+        snapshot, errors = _fetch_kis_usa_instrument_snapshot(
+            "SOXX", exchanges, now_ts, stock_path
+        )
+        if snapshot is not None:
+            snapshot.update({"symbol": "SOXX", "source_symbol": "SOXX"})
+            result["SOXX"] = snapshot
+        elif errors:
+            result["errors"]["SOXX"] = "; ".join(errors)
+    except Exception as exc:
+        result["errors"]["SOXX"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+
+    # KIS proxy pair: IEF ~= inverse yield direction, VIXY ~= volatility direction.
+    try:
+        macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
+        rows = macro.get("macro") if isinstance(macro, dict) else {}
+        errors = macro.get("errors") if isinstance(macro, dict) else {}
+        for key, target in (("US10Y", "IEF"), ("VIX", "VIXY")):
+            item = rows.get(key) if isinstance(rows, dict) else None
+            if isinstance(item, dict):
+                result[target] = item
+            elif isinstance(errors, dict) and errors.get(f"ETF:{target}"):
+                result["errors"][target] = errors[f"ETF:{target}"]
+    except Exception as exc:
+        result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
 
 
