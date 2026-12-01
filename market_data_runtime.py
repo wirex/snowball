@@ -235,7 +235,7 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
         )
     if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
         raise RuntimeError(
-            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY/USO 5분봉을 받을 수 없습니다. "
+            "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 QQQ/SOXX/IEF/VIXY/USO/UUP ETF 5분봉을 받을 수 없습니다. "
             "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
         )
 
@@ -460,6 +460,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         # VIXY and USO use the AMEX/NYSE-Arca route: BAA for DAY, AMS otherwise.
         ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
         ("WTI", "USO", "BAA", ("AMS",)),
+        ("DXY", "UUP", "BAA", ("AMS",)),
     )
     for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
         exchanges = (
@@ -492,7 +493,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """Fetch KIS-supported USA ETF inputs; NQ futures are sourced externally."""
+    """Fetch listed USA ETF inputs through KIS overseas-stock minute charts only."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -502,34 +503,32 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
     result = {
-        "NQ": None, "OIL": None, "SOXX": None,
-        "IEF": None, "VIXY": None,
+        "QQQ": None, "OIL": None, "SOXX": None,
+        "IEF": None, "VIXY": None, "UUP": None,
         "errors": {}, "source": "KIS OpenAPI",
     }
 
-    # Nasdaq futures use Yahoo Finance NQ=F as the primary source.
-    # Do not call the KIS CME endpoint: this account does not have CME SUB permission.
-    # EUREX instruments are not substituted because they are not the same CME NQ contract.
-
-    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY/USO ETF inputs.
-    try:
-        snapshot, errors = _fetch_kis_usa_instrument_snapshot(
-            "SOXX", exchanges, now_ts, stock_path
-        )
-        if snapshot is not None:
-            snapshot.update({"symbol": "SOXX", "source_symbol": "SOXX"})
-            result["SOXX"] = snapshot
-        elif errors:
-            result["errors"]["SOXX"] = "; ".join(errors)
-    except Exception as exc:
-        result["errors"]["SOXX"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    # Nasdaq and semiconductor market context use the actual ETF instruments.
+    for ticker in ("QQQ", "SOXX"):
+        try:
+            snapshot, errors = _fetch_kis_usa_instrument_snapshot(
+                ticker, exchanges, now_ts, stock_path
+            )
+            if snapshot is not None:
+                snapshot.update({"symbol": ticker, "source_symbol": ticker})
+                result[ticker] = snapshot
+            elif errors:
+                result["errors"][ticker] = "; ".join(errors)
+        except Exception as exc:
+            result["errors"][ticker] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
     try:
         macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
         rows = macro.get("macro") if isinstance(macro, dict) else {}
         errors = macro.get("errors") if isinstance(macro, dict) else {}
         for key, target in (
-            ("US10Y", "IEF"), ("VIX", "VIXY"), ("WTI", "OIL"),
+            ("US10Y", "IEF"), ("VIX", "VIXY"),
+            ("WTI", "OIL"), ("DXY", "UUP"),
         ):
             item = rows.get(key) if isinstance(rows, dict) else None
             error_symbol = "USO" if target == "OIL" else target
@@ -546,6 +545,8 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     except Exception as exc:
         result["errors"]["KIS_MACRO_ETFS"] = f"{type(exc).__name__}: {str(exc)[:160]}"
     return result
+
+
 
 
 def _fetch_kis_kor_decision_snapshot(now_ts=None):
@@ -738,7 +739,6 @@ def _market_regime_provider_keys():
         "alpaca_api_key": _credential("ALPACA_API_KEY"),
         "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
         "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
-        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
     }
 
 
