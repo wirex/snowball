@@ -278,7 +278,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 item += f" ({reason[:70]})"
             quality_items.append(item)
         if quality_items:
-            lines.append("• 데이터 신선도/추세 진단: " + " | ".join(quality_items)[:900])
+            lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:900])
 
     # Show actual feed provenance so KIS data and external fallbacks are visible.
     source_rows = us_rows if mode == "KOR" else rows
