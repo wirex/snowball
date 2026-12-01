@@ -82,7 +82,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"005930"', server_source)
         self.assertIn('"000660"', server_source)
         self.assertIn("inquire-time-fuopchartprice", server_source)
-        self.assertIn('("SOXX", "SOXX")', server_source)
+        self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', server_source)
         self.assertIn('("US10Y", "IEF")', server_source)
         self.assertIn('("VIX", "VIXY")', server_source)
 
