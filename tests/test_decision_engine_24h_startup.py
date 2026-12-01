@@ -10,9 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+FORECAST = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
-SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+SCORES = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+STRATEGY = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
 
@@ -26,6 +28,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(len(version_parts), 3)
         self.assertTrue(all(part.isdigit() for part in version_parts))
         self.assertIn(f'VERSION = "{version}"', DECISION)
+        self.assertIn(f'VERSION = "{version}"', FORECAST)
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
@@ -120,12 +123,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
-        # Active simple scorer gates: QQQ allows 2h off-session; the other
-        # ETF context inputs allow up to 24h outside the active session.
-        self.assertIn('"QQQ": 7200.0 if off_session else 180.0', SCORES)
-        self.assertIn('"VIXY": 86400.0 if off_session else 180.0', SCORES)
-        self.assertIn('"USO": 86400.0 if off_session else 180.0', SCORES)
-        self.assertIn("soxx_max_age_sec", SCORES)
+        # The shared forecast engine retains per-source freshness windows.
+        self.assertIn('if key == "QQQ":', SCORES)
+        self.assertIn("limit = 7200.0", SCORES)
+        self.assertIn("limit = 86400.0", SCORES)
+        self.assertIn('elif key == "SOXX":', SCORES)
+        self.assertIn("source_delay", SCORES)
         self.assertIn("minute_offsets", SCORES)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
@@ -134,9 +137,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('"NMIN": "1"', MARKET_DATA)
         self.assertIn('"NMIN": "5"', MARKET_DATA)
         self.assertIn("current_5m_bucket", MARKET_DATA)
-        self.assertIn('"change_1m_pct": change_1m', SCORES)
-        self.assertIn("_simple_usa_directional_score(", SCORES)
-        self.assertIn("0.70 * trend_score + 0.30 * momentum_score", SCORES)
+        self.assertIn('"change_1m_pct": change_1m', STRATEGY)
+        self.assertIn("def _factor_signal(", SCORES)
+        self.assertIn("TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum", SCORES)
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
@@ -234,8 +237,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("미수신 입력", REGIME)
         self.assertIn('"component_scores":', SCORES)
         self.assertIn('"factor_rows":', SCORES)
-        self.assertIn('.upper().startswith("KIS")', SCORES)
-        self.assertIn('"data_key": _simple_data_key', SCORES)
+        self.assertIn('source.startswith("KIS")', SCORES)
+        self.assertIn("data_key=_data_key", SCORES)
 
     def test_telegram_direction_changes_are_confirmed_and_window_independent(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")

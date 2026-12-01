@@ -38,11 +38,15 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("DAILY_EQUITY_BASELINE", rollover)
         self.assertIn("ENGINE STATE KEEP", rollover)
 
-    def test_kor_open_and_close_do_not_reset_engine_every_day(self):
-        boundary = self.functions["_process_market_session_boundaries_for_mode"]
-        self.assertNotIn('reset_engine_session(mode, "정규장 시작")', boundary)
-        self.assertNotIn('reset_engine_session(mode, "정규장 종료")', boundary)
-        self.assertIn("방향/EMA/구조 데이터 유지", boundary)
+    def test_kor_session_notice_does_not_reset_engine_every_day(self):
+        notice = self.functions["notify_market_session_boundaries"]
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertNotIn("reset_engine_session(", notice)
+        self.assertNotIn("reset_daily_variables(", notice)
+        self.assertIn("_engine_reset_interval_due(mode, saved_reset_date, today)", rollover)
+        self.assertIn("if reset_due:", rollover)
+        self.assertRegex(rollover, r"reset_engine_session\(\s*mode,")
+        self.assertIn("ENGINE STATE KEEP", rollover)
 
     def test_reset_date_is_persisted_per_market(self):
         reset = self.functions["_reset_engine_session_for_mode"]
