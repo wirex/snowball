@@ -5,14 +5,14 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.26
-# 12.01.26: Restrict USA Decision Engine analysis to 18:00~17:00 KST.
+# Version: 12.01.27
+# 12.01.27: Use ETF-only USA market inputs; remove Twelve Data and index/futures fallbacks.
 # 12.01.25: Reject stale SOXX from live scoring and report factor data ages.
 # 12.01.24: Use Yahoo NQ=F as primary and disable unlicensed KIS CME futures requests.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.26"
+VERSION = "12.01.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -539,7 +539,7 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
-    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    # 11.10.02: Legacy USA BOS context uses SOXX ETF candles; this path is disabled.
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
@@ -560,7 +560,7 @@ LIVE_CONFIG = {
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_KOR": 0.90,
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_KOR": 2.00,
     # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
-    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": False,
+    "USA_DAY_SOXX_TREND_PULLBACK_ENABLED": False,
     "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
     "USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN": 3.0,
     "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
