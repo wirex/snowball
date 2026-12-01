@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.02.02
+**Decision Engine scorer restoration — 12.02.03:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
+
+## Current production architecture — 12.02.03
 
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The active KOR data collector keeps its historical VWAP name but only supplies futures/flow/FX context to the shared Decision Engine. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
