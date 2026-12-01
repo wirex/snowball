@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 REGIME = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
 DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+FORECAST = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
 EXIT = (ROOT / "position_exit_runtime.py").read_text(encoding="utf-8")
 TRADES = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 SCORES = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
@@ -27,6 +28,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertEqual(len(version_parts), 3)
         self.assertTrue(all(part.isdigit() for part in version_parts))
         self.assertIn(f'VERSION = "{version}"', DECISION)
+        self.assertIn(f'VERSION = "{version}"', FORECAST)
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
