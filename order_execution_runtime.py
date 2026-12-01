@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
+from usa_market_time import usa_auto_trade_blackout_reason
 
 def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None, is_daily_strategy=False, single_attempt=False):
     """매수 실행.
@@ -1591,18 +1592,51 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         )
         return False
 
-    # 10.21.14: 자동주문은 세션별 is_regular_auto_trade_session() 정책을 따른다.
-    # 수동 Telegram 주문(is_manual=True)은 시간 게이트를 우회하며, 손절/위험 게이트는 그대로 유지한다.
-    # 장마감 강제청산(is_market_close=True)은 마지막 거래 세션 종료 10분 구간에서 실행한다.
+    # USA blackout timetable applies to both AUTO and manual BUY/SELL commands.
+    # Emergency risk exits remain available: hard/soft stop, range guard, and explicit
+    # market-close/early-reversal liquidation must not be disabled by a volatility pause.
+    if mode == "USA":
+        _usa_blackout_now = _as_kst_datetime()
+        _usa_blackout_reason = usa_auto_trade_blackout_reason(_usa_blackout_now)
+        _usa_emergency_exit = (
+            side == "SELL"
+            and (
+                bool(STOP_LOSS_IN_PROGRESS)
+                or bool(is_range_guard)
+                or bool(is_market_close)
+                or bool(is_early_reversal_exit)
+            )
+        )
+        if _usa_blackout_reason and not _usa_emergency_exit:
+            LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                "ticker": ticker,
+                "side": side,
+                "requested_qty": float(qty or 0),
+                "filled_qty": 0.0,
+                "avg_fill_price": 0.0,
+                "order_no": "",
+                "status": "BLOCKED",
+                "fully_filled": False,
+                "reason": f"USA_TRADE_BLACKOUT: {_usa_blackout_reason}",
+            }
+            log_event_keepalive(
+                f"USA_ORDER_BLACKOUT_{_usa_blackout_reason}_{side}",
+                f"⛔ [USA NO-TRADE WINDOW] {'수동' if is_manual else '자동'} {side} 차단 "
+                f"| KST={_usa_blackout_now:%H:%M} | {_usa_blackout_reason}",
+                interval_sec=60,
+            )
+            return False
+
+    # General automatic orders also require a supported open USA/KOR session.
+    # Manual commands retain their normal session behavior outside the blackout table.
     if (
         not is_manual
         and not is_observation_mode()
         and not is_regular_auto_trade_session(mode, side)
     ):
         log_to_file(
-            f"🛑 [EXECUTE] 정규장 이외 자동주문 차단: {ticker} {side} "
-            f"| mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')} "
-            "| 자동 BUY/SELL/강제청산 모두 차단, 시장 감시만 유지"
+            f"🛑 [EXECUTE] 거래 가능 세션 밖 자동주문 차단: {ticker} {side} "
+            f"| mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
         )
         return False
 
