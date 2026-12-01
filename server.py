@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.34
+# Version: 12.02.01
+# 12.02.01: Set direction boundaries to ±10 and require two-sample initial entry confirmation.
 # 12.01.34: Enforce KIS-only sourcing for every U.S. ETF input.
 # 12.01.33: Prefer KIS NYSE routing and completed-minute aggregation for UUP.
 # 12.01.32: Export USA ETF input keys into the shared runtime namespace.
@@ -18,7 +19,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.01.34"
+VERSION = "12.02.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
