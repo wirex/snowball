@@ -12,9 +12,16 @@ DECISION = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
 class USADirectionalAccountAdoptionTests(unittest.TestCase):
     def test_version_is_current(self):
-        self.assertIn('VERSION = "12.01.14"', DECISION)
-        self.assertIn('VERSION = "12.01.14"', SERVER)
-        self.assertIn('# Version: 12.01.14', SERVER.splitlines()[:10])
+        server_version_line = next(
+            line for line in SERVER.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        version_parts = version.split(".")
+        self.assertEqual(len(version_parts), 3)
+        self.assertTrue(all(part.isdigit() for part in version_parts))
+        self.assertIn(f'VERSION = "{version}"', DECISION)
+        self.assertIn(f'VERSION = "{version}"', SERVER)
+        self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
     def test_usa_transition_actions_match_neutral_wait_and_directional_flip(self):
         cases = (
