@@ -72,7 +72,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
     def test_day_end_and_premarket_start_are_two_separate_messages(self):
         namespace, sent, sheet_rows, _clock, _live = self._namespace([True, True])
         namespace["notify_market_session_boundaries"]()
-        self.assertEqual(len(sent), 2, f"delivery exception: {keepalive}")
+        self.assertEqual(len(sent), 2)
         self.assertIn("[SESSION] END", sent[0])
         self.assertNotIn("[SESSION] START", sent[0])
         self.assertIn("[SESSION] START", sent[1])
