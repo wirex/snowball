@@ -77,7 +77,6 @@ STOCKDATA_CHART_BASE = "https://api.stockdataapi.com/v8/finance/chart/"
 CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
 DATABENTO_TIMESERIES_URL = "https://hist.databento.com/v0/timeseries.get_range"
 ALPACA_STOCK_BARS_URL = "https://data.alpaca.markets/v2/stocks"
-TWELVE_DATA_TIMESERIES_URL = "https://api.twelvedata.com/time_series"
 
 
 def _number(value, default=None):
@@ -1170,49 +1169,6 @@ def _fetch_alpaca_intraday_snapshot(
     )
 
 
-def _fetch_twelvedata_intraday_snapshot(
-    symbol, api_key, key, now_ts=None, timeout=(5, 12),
-    trend_analyzer=None,
-):
-    """Fetch Twelve Data 1-minute bars including pre/post-market where the plan allows it."""
-    api_key = str(api_key or "").strip()
-    if not api_key:
-        raise ValueError("TWELVE_DATA_API_KEY 미설정")
-    symbol = str(symbol or "").strip().upper()
-    if not symbol:
-        raise ValueError("empty Twelve Data symbol")
-    now_value = float(
-        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
-    )
-    response = requests.get(
-        TWELVE_DATA_TIMESERIES_URL,
-        params={
-            "symbol": symbol,
-            "interval": "1min",
-            "outputsize": 5000,
-            "order": "asc",
-            "timezone": "UTC",
-            "prepost": "true",
-            "format": "JSON",
-            "apikey": api_key,
-        },
-        headers={"User-Agent": "Mozilla/5.0 SnowBall TwelveData/1"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    payload = response.json() if response is not None else {}
-    if not isinstance(payload, dict) or str(payload.get("status") or "").lower() == "error":
-        message = payload.get("message") if isinstance(payload, dict) else "invalid response"
-        code = payload.get("code") if isinstance(payload, dict) else ""
-        raise ValueError(f"Twelve Data {code}: {message or 'invalid response'}")
-    rows = payload.get("values")
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("Twelve Data time_series 값 없음")
-    return _provider_rows_to_snapshot(
-        rows, symbol, "Twelve Data", now_ts=now_value,
-        trend_analyzer=trend_analyzer, proxy_key=key,
-    )
-
 def _intraday_snapshot_quality_issue(
     snapshot, now_ts=None, max_age_sec=180.0, key=None
 ):
@@ -1301,7 +1257,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
     # continue through the configured external providers as explicit fallbacks.
 
     attempts = []
-    # Alpaca and Twelve Data stock endpoints are used only for listed stocks and ETFs.
+    # Alpaca's stock endpoint is used only for listed stocks and ETFs.
     stock_or_etf_symbol = bool(symbol) and all(
         character.isalnum() or character == "."
         for character in str(symbol).upper().strip()
@@ -1315,16 +1271,6 @@ def _fetch_intraday_snapshot_with_fallbacks(
                 symbol, alpaca_key, alpaca_secret, key,
                 now_ts=now_ts, range_period=range_period,
                 feed=provider_keys.get("alpaca_data_feed") or "iex",
-                timeout=(5, 12),
-                trend_analyzer=trend_analyzer or analyze_usa_trend,
-            ),
-        ))
-    twelve_key = str(provider_keys.get("twelve_data_api_key") or "").strip()
-    if stock_or_etf_symbol and twelve_key:
-        attempts.append((
-            "Twelve Data",
-            lambda: _fetch_twelvedata_intraday_snapshot(
-                symbol, twelve_key, key, now_ts=now_ts,
                 timeout=(5, 12),
                 trend_analyzer=trend_analyzer or analyze_usa_trend,
             ),
