@@ -168,6 +168,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn('close_all_positions_at_market_close(close_reason="USA_AFTER")', close_router)
 
 
+    def test_first_entry_requires_two_distinct_same_direction_samples(self):
+        installed = install_market_regime_runtime({})
+        confirm = installed["_market_regime_initial_entry_confirmation"]
+        state = {}
+        self.assertFalse(confirm(state, "BULLISH", 2))
+        self.assertEqual(state["candidate_count"], 1)
+        self.assertTrue(confirm(state, "BULLISH", 2))
+        self.assertEqual(state["candidate_count"], 2)
+
+        # A direction change restarts confirmation at sample one.
+        self.assertFalse(confirm(state, "BEARISH", 2))
+        self.assertEqual(state["candidate_count"], 1)
+        self.assertTrue(confirm(state, "BEARISH", 2))
+        self.assertFalse(confirm(state, "NEUTRAL", 2))
+        self.assertEqual(state["candidate_count"], 0)
+
+        apply_start = REGIME.index("def _market_regime_apply_direction(")
+        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
+        apply_direction = REGIME[apply_start:apply_end]
+        self.assertIn("_market_regime_initial_entry_confirmation(", apply_direction)
+        self.assertIn("MARKET_REGIME_INITIAL_CONFIRM_", apply_direction)
+
     def test_position_exit_monitor_remains_independent_of_scoring_windows(self):
         start = SERVER.index("def decision_engine_exit_monitor_thread():")
         end = SERVER.index("def ", start + 10)
