@@ -99,7 +99,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
-        self.assertNotIn("OIL", result["missing"])
+        self.assertNotIn("USO", result["missing"])
         self.assertEqual(result["component_scores"]["USO"], 25.0)
 
     def test_usa_off_session_rejects_stale_soxx_from_current_score(self):
@@ -147,7 +147,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         }, now_ts=NOW)
 
         self.assertEqual(result["status"], "PARTIAL")
-        self.assertIn("OIL", result["missing"])
+        self.assertIn("USO", result["missing"])
 
     def test_usa_bearish_risk_factors_reduce_score(self):
         result = score_usa_decision({
