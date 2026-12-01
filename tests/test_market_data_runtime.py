@@ -24,7 +24,6 @@ EXPECTED = {
     "_market_regime_fetch_kor_bluechips",
     "_market_regime_fetch_kor_us_context",
     "_market_regime_fetch_usa_snapshot",
-    "fetch_usa_kis_minute_dataframe",
     "fetch_market_dataframe",
 }
 
