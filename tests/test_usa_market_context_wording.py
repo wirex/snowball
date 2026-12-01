@@ -20,10 +20,14 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
         self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
 
-    def test_usa_macro_keeps_nq_oil_semiconductor_and_same_symbol_proxies(self):
-        for marker in ('"NQ": "NQ=F"', '"WTI": "USO"', '"SOXX"', "IEF", "VIXY"):
+    def test_usa_macro_uses_etf_tickers_and_never_substitutes_raw_indices(self):
+        for marker in ('"QQQ"', '"SOXX"', '"VIXY"', '"USO"', '"IEF"', '"UUP"'):
             with self.subTest(marker=marker):
-                self.assertIn(marker, self.strategy)
+                self.assertIn(marker, self.strategy + self.market_data)
+        for raw_symbol in ("^VIX", "^TNX", "^SOX", "NQ=F", "CL=F", "DX-Y.NYB"):
+            with self.subTest(raw_symbol=raw_symbol):
+                self.assertNotIn(raw_symbol, self.strategy)
+                self.assertNotIn(raw_symbol, self.market_data)
         self.assertIn("proxy_symbol", self.strategy)
         self.assertIn("required_bars", self.strategy)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)

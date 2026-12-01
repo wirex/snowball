@@ -47,9 +47,9 @@ USA_MACRO_WEIGHTS = {
 USA_V18_CONSTITUENT_MULTIPLIERS = {"NVDA": 2.0, "MU": 1.5, "WDC": 1.0, "STX": 1.0}
 USA_V18_MACRO_MULTIPLIERS = {"US10Y": 1.0, "VIX": 2.0, "DXY": 1.0, "WTI": 0.3}
 KOR_V18_BLUECHIP_MULTIPLIERS = {"SAMSUNG": 1.5, "SK_HYNIX": 2.0}
-# QQQ's 1.2 factor is represented by the available Nasdaq futures (NQ) feed.
+# Nasdaq exposure is represented by the listed QQQ ETF.
 KOR_V18_US_MARKET_MULTIPLIERS = {
-    "SOXX": 2.5, "NQ": 1.2, "US10Y": 1.0, "VIX": 2.0,
+    "SOXX": 2.5, "QQQ": 1.2, "US10Y": 1.0, "VIX": 2.0,
 }
 KOR_V18_USDKRW_MULTIPLIER = 1.5
 USA_SOXX_WEIGHT = 50.0
@@ -67,20 +67,16 @@ VIX_SPIKE_TERM_RATIO = 1.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
-# KOR also uses the previous US semiconductor session and live Nasdaq futures.
-KOR_US_MARKET_WEIGHTS = {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0}
+# KOR uses completed U.S. cash-session ETF data without double-counting SOX/SOXX.
+KOR_US_MARKET_WEIGHTS = {"SOXX": 12.0, "QQQ": 4.0, "US10Y": 2.0, "VIX": 2.0}
 KOR_US_MARKET_MAX_AGE_SEC = 259200.0
-KOR_US_FUTURES_MAX_AGE_SEC = 180.0
 KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
 YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 YAHOO_CHART_BACKUP_BASE = "https://query2.finance.yahoo.com/v8/finance/chart/"
-FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 STOCKDATA_CHART_BASE = "https://api.stockdataapi.com/v8/finance/chart/"
-CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}  # Legacy helper only; live scoring uses IEF/VIXY ETFs.
 CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
 DATABENTO_TIMESERIES_URL = "https://hist.databento.com/v0/timeseries.get_range"
 ALPACA_STOCK_BARS_URL = "https://data.alpaca.markets/v2/stocks"
-TWELVE_DATA_TIMESERIES_URL = "https://api.twelvedata.com/time_series"
 
 
 def _number(value, default=None):
@@ -316,7 +312,7 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
     into complete 5-minute candles) or native KIS 5-minute OHLC bars. The score
     intentionally does not use EMA or a single daily percentage change.
-    Daily FRED fallback uses 5/10/20/40-day returns and range progression.
+    Daily ETF history uses 5/10/20/40-day returns and range progression.
     """
     if daily:
         closes = [
@@ -1173,49 +1169,6 @@ def _fetch_alpaca_intraday_snapshot(
     )
 
 
-def _fetch_twelvedata_intraday_snapshot(
-    symbol, api_key, key, now_ts=None, timeout=(5, 12),
-    trend_analyzer=None,
-):
-    """Fetch Twelve Data 1-minute bars including pre/post-market where the plan allows it."""
-    api_key = str(api_key or "").strip()
-    if not api_key:
-        raise ValueError("TWELVE_DATA_API_KEY 미설정")
-    symbol = str(symbol or "").strip().upper()
-    if not symbol:
-        raise ValueError("empty Twelve Data symbol")
-    now_value = float(
-        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
-    )
-    response = requests.get(
-        TWELVE_DATA_TIMESERIES_URL,
-        params={
-            "symbol": symbol,
-            "interval": "1min",
-            "outputsize": 5000,
-            "order": "asc",
-            "timezone": "UTC",
-            "prepost": "true",
-            "format": "JSON",
-            "apikey": api_key,
-        },
-        headers={"User-Agent": "Mozilla/5.0 SnowBall TwelveData/1"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    payload = response.json() if response is not None else {}
-    if not isinstance(payload, dict) or str(payload.get("status") or "").lower() == "error":
-        message = payload.get("message") if isinstance(payload, dict) else "invalid response"
-        code = payload.get("code") if isinstance(payload, dict) else ""
-        raise ValueError(f"Twelve Data {code}: {message or 'invalid response'}")
-    rows = payload.get("values")
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("Twelve Data time_series 값 없음")
-    return _provider_rows_to_snapshot(
-        rows, symbol, "Twelve Data", now_ts=now_value,
-        trend_analyzer=trend_analyzer, proxy_key=key,
-    )
-
 def _intraday_snapshot_quality_issue(
     snapshot, now_ts=None, max_age_sec=180.0, key=None
 ):
@@ -1234,7 +1187,7 @@ def _intraday_snapshot_quality_issue(
     age_sec = _number(snapshot.get("age_sec"), 1e9)
     source_delay = max(0.0, _number(snapshot.get("source_delay_minutes"), 0.0))
     frequency = str(snapshot.get("source_frequency") or "1m").lower()
-    macro_keys = {"SOX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    macro_keys = {"SOXX", "QQQ", "US10Y", "VIX", "DXY", "WTI"}
     completion_grace = 120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
     allowed_age = (
         max(1.0, _number(max_age_sec, 180.0))
@@ -1265,7 +1218,7 @@ def _intraday_snapshot_progress(
         0.0, _number(snapshot.get("source_delay_minutes"), 0.0)
     ) * 60.0
     frequency = str(snapshot.get("source_frequency") or "1m").lower()
-    macro_keys = {"SOX", "SOXX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    macro_keys = {"SOXX", "QQQ", "US10Y", "VIX", "DXY", "WTI"}
     completion_grace = (
         120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
     )
@@ -1304,8 +1257,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
     # continue through the configured external providers as explicit fallbacks.
 
     attempts = []
-    # Alpaca and Twelve Data stock endpoints must not be called for index,
-    # futures, or FX symbols (e.g. ^SOX, NQ=F, DX-Y.NYB).
+    # Alpaca's stock endpoint is used only for listed stocks and ETFs.
     stock_or_etf_symbol = bool(symbol) and all(
         character.isalnum() or character == "."
         for character in str(symbol).upper().strip()
@@ -1319,16 +1271,6 @@ def _fetch_intraday_snapshot_with_fallbacks(
                 symbol, alpaca_key, alpaca_secret, key,
                 now_ts=now_ts, range_period=range_period,
                 feed=provider_keys.get("alpaca_data_feed") or "iex",
-                timeout=(5, 12),
-                trend_analyzer=trend_analyzer or analyze_usa_trend,
-            ),
-        ))
-    twelve_key = str(provider_keys.get("twelve_data_api_key") or "").strip()
-    if stock_or_etf_symbol and twelve_key:
-        attempts.append((
-            "Twelve Data",
-            lambda: _fetch_twelvedata_intraday_snapshot(
-                symbol, twelve_key, key, now_ts=now_ts,
                 timeout=(5, 12),
                 trend_analyzer=trend_analyzer or analyze_usa_trend,
             ),
@@ -1371,7 +1313,8 @@ def _fetch_intraday_snapshot_with_fallbacks(
             snapshot.setdefault("source", source_name)
             snapshot.setdefault("source_frequency", "1m")
             proxy_symbols = {
-                "US10Y": "IEF", "VIX": "VIXY", "WTI": "USO", "OIL": "USO",
+                "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP",
+                "WTI": "USO", "OIL": "USO", "QQQ": "QQQ",
             }
             if str(key).upper() in proxy_symbols:
                 proxy_symbol = proxy_symbols[str(key).upper()]
@@ -1406,85 +1349,21 @@ def _fetch_intraday_snapshot_with_fallbacks(
     )
 
 
-def _fetch_fred_daily_snapshot(
-    series_id, now_ts=None, lookback_days=220, timeout=(4, 12), trend_analyzer=None
-):
-    """Build a clearly labelled daily-close trend snapshot from FRED CSV."""
-    now_dt = datetime.fromtimestamp(
-        float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()),
-        tz=timezone.utc,
-    )
-    start_date = (now_dt.date() - timedelta(days=max(120, int(lookback_days)))).isoformat()
-    end_date = now_dt.date().isoformat()
-    response = requests.get(
-        FRED_GRAPH_CSV_URL,
-        params={"id": str(series_id).upper(), "cosd": start_date, "coed": end_date},
-        headers={"User-Agent": "Mozilla/5.0 SnowBall MacroBackup/1"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    reader = csv.DictReader(str(response.text or "").splitlines())
-    values = []
-    for row in reader:
-        observation_date = str(
-            row.get("observation_date") or row.get("DATE") or row.get("date") or ""
-        ).strip()
-        value = _number(row.get(str(series_id).upper()))
-        if value is None or value <= 0:
-            continue
-        try:
-            parsed_date = datetime.strptime(observation_date, "%Y-%m-%d").date()
-        except ValueError:
-            continue
-        values.append((parsed_date, float(value)))
-
-    if len(values) < 55:
-        raise ValueError(
-            f"FRED {series_id} 유효 일별 데이터 부족: {len(values)}개 (최소 55개 필요)"
-        )
-    values.sort(key=lambda item: item[0])
-    last_date, last_value = values[-1]
-    analyzer = trend_analyzer or analyze_trend
-    if analyzer is analyze_usa_trend:
-        trend = analyzer([value for _, value in values], daily=True)
-    else:
-        trend = analyzer([value for _, value in values])
-    if not trend.get("ready") or trend.get("trend_score") is None:
-        raise ValueError(f"FRED {series_id} 일별 추세 계산 실패")
-
-    # FRED/CBOE observations are daily closes; make their frequency and age explicit.
-    close_dt = datetime.combine(last_date, datetime.min.time()).replace(
-        hour=16, tzinfo=ZoneInfo("America/New_York")
-    )
-    close_ts = close_dt.timestamp()
-    previous_value = values[-2][1] if len(values) >= 2 else None
-    return {
-        "last": last_value,
-        "previous_close": previous_value,
-        "day_change_pct": _pct_change(last_value, previous_value),
-        "change_5m_pct": None,
-        "change_15m_pct": None,
-        "timestamp": close_ts,
-        "age_sec": max(0.0, float(now_dt.timestamp()) - close_ts),
-        "completed_bars": len(values),
-        "trend": trend,
-        "trend_score": trend.get("trend_score"),
-        "trend_direction": trend.get("trend_direction"),
-        "source": f"FRED/{series_id}",
-        "source_frequency": "1d",
-        "data_date": last_date.isoformat(),
-    }
-
-
 def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
     trend_analyzer=None, prior_snapshot=None,
 ):
-    """Use fresh StockData/Yahoo intraday data; FRED daily is off-session reference only."""
-    errors = []
+    """Fetch a macro proxy only through its designated listed ETF."""
+    key = str(key or "").strip().upper()
+    expected_symbols = {
+        "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP", "WTI": "USO",
+    }
+    expected_symbol = expected_symbols.get(key)
+    if not expected_symbol:
+        raise ValueError(f"ETF proxy not configured for macro key: {key}")
     try:
         snapshot = _fetch_intraday_snapshot_with_fallbacks(
-            symbol,
+            expected_symbol,
             key,
             now_ts=now_ts,
             range_period=range_period,
@@ -1496,29 +1375,21 @@ def _fetch_critical_macro_snapshot(
         issue = _intraday_snapshot_quality_issue(
             snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
         )
-        if not issue:
-            return snapshot
-        errors.append(
-            str(snapshot.get("fallback_reason") or f"실시간 공급자 데이터 부적합: {issue}")
-        )
-    except Exception as exc:
-        errors.append(f"실시간 공급자: {type(exc).__name__}: {str(exc)[:500]}")
-
-    series_id = CRITICAL_MACRO_FRED_SERIES.get(str(key).upper())
-    if not series_id:
-        raise ValueError(f"critical macro FRED series not configured: {key}")
-    try:
-        snapshot = _fetch_fred_daily_snapshot(
-            series_id, now_ts=now_ts, trend_analyzer=trend_analyzer or analyze_usa_trend
-        )
-        snapshot["fallback_reason"] = " | ".join(errors)[:1200]
+        if issue:
+            raise RuntimeError(str(snapshot.get("fallback_reason") or issue))
+        snapshot = dict(snapshot)
+        snapshot.update({
+            "symbol": expected_symbol,
+            "source_symbol": expected_symbol,
+            "proxy_symbol": expected_symbol,
+            "proxy_for": key,
+        })
         return snapshot
     except Exception as exc:
-        errors.append(f"FRED/{series_id}: {type(exc).__name__}: {str(exc)[:180]}")
         raise RuntimeError(
-            f"{key} 모든 데이터 공급자 실패: " + " || ".join(errors)
+            f"{key} ETF({expected_symbol}) 데이터 공급자 실패: "
+            f"{type(exc).__name__}: {str(exc)[:300]}"
         ) from exc
-
 
 def _vix_daily_reference_metrics(daily_closes):
     """Calculate VIX's 10-day SMA and 20-day two-sigma upper Bollinger band."""
@@ -1836,7 +1707,10 @@ def fetch_usa_market_snapshot(
     snapshots = {
         "components": {}, "reference": {}, "macro": {}, "errors": {},
         "kis_errors": {}, "weights": constituents, "weights_as_of": holdings_as_of,
-        "proxy_symbols": {"US10Y": "IEF", "VIX": "VIXY"},
+        "proxy_symbols": {
+            "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP",
+            "WTI": "USO", "QQQ": "QQQ",
+        },
     }
     if _SOXX_HOLDINGS_LAST_ERROR:
         snapshots["errors"]["SOXX_HOLDINGS"] = _SOXX_HOLDINGS_LAST_ERROR
@@ -1872,7 +1746,10 @@ def fetch_usa_market_snapshot(
         if isinstance(item, dict) and _trend_ready(item, key):
             return
         if not isinstance(item, dict):
-            expected_symbol = {"US10Y": "IEF", "VIX": "VIXY"}.get(key, key)
+            expected_symbol = {
+                "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP",
+                "WTI": "USO", "QQQ": "QQQ",
+            }.get(key, key)
             source_error = str(
                 snapshots["kis_errors"].get(key)
                 or snapshots["kis_errors"].get(expected_symbol)
@@ -1902,8 +1779,11 @@ def fetch_usa_market_snapshot(
     if not _trend_ready(snapshots["reference"].get("SOXX"), "SOXX"):
         _record_kis_fallback("reference", "SOXX")
         symbols["SOXX"] = "SOXX"
-    # Never reuse native-yield or spot-index values as the requested ETF proxies.
-    for macro_key, expected_proxy in (("US10Y", "IEF"), ("VIX", "VIXY")):
+    # Reject stale raw series and accept only the designated ETF for each factor.
+    for macro_key, expected_proxy in (
+        ("US10Y", "IEF"), ("VIX", "VIXY"),
+        ("DXY", "UUP"), ("WTI", "USO"), ("QQQ", "QQQ"),
+    ):
         prior_macro = snapshots["macro"].get(macro_key)
         if isinstance(prior_macro, dict):
             observed_proxy = str(
@@ -1919,13 +1799,10 @@ def fetch_usa_market_snapshot(
             # accepted only after the same freshness + 10-bar quality gate.
             _record_kis_fallback("macro", macro_key)
             symbols[macro_key] = expected_proxy
-    if not _trend_ready(snapshots["reference"].get("SOX"), "SOX"):
-        _record_kis_fallback("reference", "SOX")
-        symbols["SOX"] = "^SOX"
     external_symbols = {
-        "DXY": "DX-Y.NYB",
+        "DXY": "UUP",
         "WTI": "USO",
-        "NQ": "NQ=F",
+        "QQQ": "QQQ",
     }
     for key, symbol in external_symbols.items():
         if not _trend_ready(snapshots["macro"].get(key), key):
@@ -1938,7 +1815,7 @@ def fetch_usa_market_snapshot(
                 snapshots["components"].get(key)
                 if key in constituents
                 else snapshots["reference"].get(key)
-                if key in ("SOXX", "SOX")
+                if key == "SOXX"
                 else snapshots["macro"].get(key)
             )
             future = pool.submit(
@@ -1974,14 +1851,12 @@ def fetch_usa_market_snapshot(
                     snapshots["components"][key] = snap
                 elif key == "SOXX":
                     snapshots["reference"]["SOXX"] = snap
-                elif key == "SOX":
-                    snapshots["reference"]["SOX"] = snap
                 else:
                     snapshots["macro"][key] = snap
             except Exception as exc:
                 snapshots["errors"][key] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
-    # Do not mix spot-VIX or FRED daily observations with the VIXY/IEF ETF proxies.
+    # Only designated ETF data are retained; raw index/yield observations are excluded.
     provider_counts = {}
     for section_name in ("components", "reference", "macro"):
         section_values = snapshots.get(section_name)
@@ -2001,7 +1876,6 @@ def fetch_usa_market_snapshot(
             and str(provider_keys.get("alpaca_api_secret") or "").strip()
         ),
         "alpaca_data_feed": str(provider_keys.get("alpaca_data_feed") or "iex").lower(),
-        "twelve_data_api_key_configured": bool(str(provider_keys.get("twelve_data_api_key") or "").strip()),
         "kis_component_count": sum(
             1 for ticker, item in snapshots["components"].items()
             if str((item or {}).get("source") or "").upper() == "KIS OPENAPI"
@@ -2011,10 +1885,6 @@ def fetch_usa_market_snapshot(
         "kis_soxx": (
             str((snapshots["reference"].get("SOXX") or {}).get("source") or "").upper() == "KIS OPENAPI"
             and _trend_ready(snapshots["reference"].get("SOXX"), "SOXX")
-        ),
-        "kis_sox": (
-            str((snapshots["reference"].get("SOX") or {}).get("source") or "").upper() == "KIS OPENAPI"
-            and _trend_ready(snapshots["reference"].get("SOX"), "SOX")
         ),
         "kis_ief_source": str((snapshots["macro"].get("US10Y") or {}).get("source") or ""),
         "kis_vix_source": str((snapshots["macro"].get("VIX") or {}).get("source") or ""),
@@ -2049,8 +1919,9 @@ def fetch_usa_market_snapshot(
         "kis_vix_required_bars": _number(
             (((snapshots["macro"].get("VIX") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
-        "kis_nq": str((snapshots["macro"].get("NQ") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_qqq": str((snapshots["macro"].get("QQQ") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_wti": str((snapshots["macro"].get("WTI") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_dxy": str((snapshots["macro"].get("DXY") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_fallback_count": sum(
             1 for key in snapshots["kis_errors"] if str(key).startswith("FALLBACK:")
         ),
@@ -2065,17 +1936,15 @@ def fetch_kor_us_market_snapshot(
     now_ts=None, max_workers=3, provider_api_key=None, provider_keys=None,
     kis_macro_snapshot_fetcher=None,
 ):
-    """Fetch US semiconductor, Nasdaq futures, Treasury-yield and VIX context.
+    """Fetch U.S. market context using listed ETFs only.
 
-    SOX, SOXX, US10Y and VIX use a five-day 1-minute window so the previous
-    completed US cash session remains available during Korean daytime/weekends.
-    Nasdaq futures use a one-day window and must be fresh at scoring time.
+    SOXX and QQQ use a five-day window so completed cash-session data
+    remain available during Korean daytime and weekends.
     """
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
     symbols = {
-        "SOX": ("^SOX", "5d"),
         "SOXX": ("SOXX", "5d"),
-        "NQ": ("NQ=F", "1d"),
+        "QQQ": ("QQQ", "5d"),
     }
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     result = {"errors": {}, "fetched_at": now_value}
@@ -2149,7 +2018,7 @@ def _macro_score(key, snapshot):
         return -normalized
     if key == "WTI":
         return _clamp(-0.55 * normalized)
-    if key == "NQ":
+    if key == "QQQ":
         return normalized
     return None
 
@@ -2214,7 +2083,7 @@ def score_usa_market_regime(snapshot, params=None):
     max_data_age_sec = max(1.0, _number(params.get("max_data_age_sec"), 180.0))
     off_session = bool(snapshot.get("off_session"))
     # One-minute quotes used for live/pre-market direction must be recent.
-    # Daily FRED observations remain a separate, explicitly-labelled context.
+    # Daily ETF observations remain a separate, explicitly-labelled context.
     off_session_intraday_max_age_sec = max(
         max_data_age_sec,
         _number(params.get("off_session_intraday_max_age_sec"), 900.0),
@@ -2502,8 +2371,8 @@ def score_usa_market_regime(snapshot, params=None):
         source_frequency = str(
             (macro.get(key) or {}).get("source_frequency") or "1m"
         ).lower()
-        # FRED daily close is an acceptable off-session reference, but it must
-        # never authorize regular-session direction/order decisions as if live.
+        # A daily ETF close is an off-session reference only; it cannot
+        # authorize regular-session direction/order decisions as if live.
         if not bool(snapshot.get("off_session")) and source_frequency in {"1d", "daily"}:
             required_macro_missing.append(f"{key}(정규장 실시간 자료 필요)")
     required_macro = not required_macro_missing
@@ -2514,10 +2383,10 @@ def score_usa_market_regime(snapshot, params=None):
         if configured_macro_weight > 0 else 0.0
     )
 
-    # Nasdaq futures remain visible as a market reference, but are not scored twice.
+    # QQQ remains visible as an ETF market reference, but is not scored twice.
     reference_macro_scores = {}
     reference_macro = {}
-    for key in ("NQ",):
+    for key in ("QQQ",):
         snap = macro.get(key)
         reference_score = _macro_score(key, snap)
         reference_delay = max(
@@ -2644,11 +2513,11 @@ def score_usa_market_regime(snapshot, params=None):
     if imputed_macro_keys:
         reason += " | 누락 거시항목 " + ", ".join(imputed_macro_keys) + " 참고용 평균 대체"
 
-    nq_reference = reference_macro.get("NQ")
-    if nq_reference:
+    qqq_reference = reference_macro.get("QQQ")
+    if qqq_reference:
         reason += (
-            f" | NQ 참고 {nq_reference.get('day_change_pct', 0.0):+.2f}%"
-            f"/15분 {nq_reference.get('change_15m_pct', 0.0):+.2f}%"
+            f" | QQQ 참고 {qqq_reference.get('day_change_pct', 0.0):+.2f}%"
+            f"/15분 {qqq_reference.get('change_15m_pct', 0.0):+.2f}%"
             " (별도 가중치 미적용)"
         )
 
@@ -2815,7 +2684,7 @@ def _kor_bluechip_score(snapshot, max_data_age_sec=180.0):
 
 
 def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, params=None):
-    """Score KOR domestic flow/leaders with US SOX, SOXX, NQ, US10Y and VIX context."""
+    """Score KOR domestic flow/leaders with SOXX, QQQ, IEF and VIXY ETF context."""
     params = params if isinstance(params, dict) else {}
     flow_weight = max(0.0, _number(params.get("flow_context_weight"), 40.0))
     samsung_weight = max(0.0, _number(params.get("samsung_weight"), 20.0))
@@ -2883,9 +2752,6 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     )
     if bool(market.get("off_session")):
         us_market_max_age_sec = max(us_market_max_age_sec, 604800.0)
-    us_futures_max_age_sec = max(
-        60.0, _number(params.get("us_futures_max_age_sec"), KOR_US_FUTURES_MAX_AGE_SEC)
-    )
     min_us_market_weight_coverage = max(
         0.0,
         _number(
@@ -2952,7 +2818,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     available_base_us_market_weight = 0.0
     for key, weight in us_market_weights.items():
         snap = us_market.get(key)
-        max_age = us_futures_max_age_sec if key == "NQ" else us_market_max_age_sec
+        max_age = us_market_max_age_sec
         if not isinstance(snap, dict):
             continue
         if str(snap.get("source_frequency") or "").lower() in {"1d", "daily"}:
@@ -2961,7 +2827,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             continue
         value = (
             _macro_score(key, snap)
-            if key in ("NQ", "US10Y", "VIX")
+            if key in ("QQQ", "US10Y", "VIX")
             else _component_score(snap)
         )
         if value is None:
@@ -2984,9 +2850,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "fallback_reason": str(snap.get("fallback_reason") or ""),
         }
 
-    has_us_semiconductor_source = any(
-        key in us_market_scores for key in ("SOX", "SOXX")
-    )
+    has_us_semiconductor_source = "SOXX" in us_market_scores
     if (
         not has_us_semiconductor_source
         or available_base_us_market_weight < min_us_market_weight_coverage
@@ -2996,7 +2860,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
             "score": 0.0,
             "status": "DATA_WAIT",
             "reason": (
-                "미국 시장자료 부족: SOX 또는 SOXX의 직전 정규장 데이터와 "
+                "미국 시장자료 부족: SOXX의 직전 정규장 데이터와 "
                 "최소 미국시장 비중 커버리지가 필요"
             ),
             "bull_score": 0.0,
@@ -3074,7 +2938,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     samsung_component_score = samsung_score * 100.0
     hynix_component_score = hynix_score * 100.0
     configured_us_market_weight = sum(us_market_weights.values())
-    # A missing SOX/SOXX/NQ source leaves only its own share neutral; it does
+    # A missing SOXX/QQQ source leaves only its own share neutral; it does
     # not inflate the weight of the remaining US-market inputs.
     us_market_score = (
         us_market_weighted_total / configured_us_market_weight
@@ -3115,7 +2979,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     if hynix_vol is not None:
         reasons.append(f"하이닉스 거래량/최근20분 {hynix_vol:.2f}배")
     us_parts = []
-    for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX"):
+    for key in ("SOXX", "QQQ", "US10Y", "VIX"):
         snap = us_market.get(key)
         if key in us_market_scores and isinstance(snap, dict):
             us_parts.append(f"{key} EMA 추세점수 {us_market_scores[key]:+.1f}")
@@ -3132,7 +2996,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
     hynix_ts = int(_number((hynix or {}).get("timestamp"), 0.0) or 0)
     us_keys = ":".join(
         f"{key}={int(_number((us_market.get(key) or {}).get('timestamp'), 0.0) or 0) // 60}"
-        for key in ("SOX", "SOXX", "NQ", "US10Y", "VIX")
+        for key in ("SOXX", "QQQ", "US10Y", "VIX")
     )
     bar_key = str(market.get("last_three_minute_bar_key") or market.get("last_bar_key") or "")
     data_key = (
@@ -3210,8 +3074,8 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
 # =============================================================================
 # 12.01.10 — Compact Decision Engine inputs and scoring.
 # KOR: KOSPI200 futures 40 / Samsung 20 / SK hynix 20 / US context 20.
-# USA: Nasdaq futures 30 / SOXX 30 / VIX 15 / crude oil 10 / 10Y yields 15.
-# VIX/USO/TNX are contrarian risk factors; VIXY, USO and IEF are ETF proxies.
+# USA: QQQ 30 / SOXX 30 / VIXY 15 / USO 10 / IEF 15.
+# VIXY and USO are inverse risk factors; IEF is a direct Treasury-price factor.
 # =============================================================================
 
 SIMPLE_KOR_WEIGHTS = {
@@ -3221,11 +3085,11 @@ SIMPLE_KOR_WEIGHTS = {
     "US_MARKET": 20.0,
 }
 SIMPLE_US_WEIGHTS = {
-    "NQ": 30.0,
+    "QQQ": 30.0,
     "SOXX": 30.0,
-    "VIX": 15.0,
-    "OIL": 10.0,
-    "TNX": 15.0,
+    "VIXY": 15.0,
+    "USO": 10.0,
+    "IEF": 15.0,
 }
 
 
@@ -3265,18 +3129,11 @@ def _simple_directional_score(key, snapshot, *, now_ts, max_age_sec):
     )
     if raw is None:
         return None
-    proxy = str(
-        (snapshot or {}).get("proxy_symbol")
-        or (snapshot or {}).get("symbol")
-        or (snapshot or {}).get("source_symbol")
-        or ""
-    ).upper()
-    if key in {"VIX", "OIL"}:
+    if key in {"VIXY", "USO", "UUP"}:
         return -raw
-    if key == "TNX":
-        # TNX rising means yields rising (normally negative for risk assets).
-        # IEF rising means Treasury prices rising/yields falling (positive).
-        return raw if proxy == "IEF" else -raw
+    if key == "IEF":
+        # IEF rising means Treasury prices rising and yields falling.
+        return raw
     return raw
 
 
@@ -3334,8 +3191,7 @@ def score_kor_decision(snapshot, now_ts=None):
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
     domestic_age = 86400.0 if off_session else 180.0
-    # During KOR cash hours the latest US cash-market close is a valid context;
-    # Nasdaq futures remain the fresher continuously-traded input.
+    # During KOR cash hours the latest completed U.S. ETF close is valid context.
     us_intraday_age = 86400.0
     us_cash_age = 604800.0
 
@@ -3364,8 +3220,8 @@ def score_kor_decision(snapshot, now_ts=None):
         stocks.get("SK_HYNIX"), now_ts=now_value, max_age_sec=domestic_age
     )
     us_limits = {
-        "NQ": us_intraday_age, "SOXX": us_cash_age,
-        "VIX": us_intraday_age, "OIL": us_intraday_age, "TNX": us_intraday_age,
+        "QQQ": us_intraday_age, "SOXX": us_cash_age,
+        "VIXY": us_intraday_age, "USO": us_intraday_age, "IEF": us_intraday_age,
     }
     us_scores = {
         key: _simple_directional_score(
@@ -3428,7 +3284,7 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 def score_usa_decision(snapshot, now_ts=None):
-    """USA: Nasdaq futures 30, SOXX 30, VIX 15, crude oil 10, US10Y 15."""
+    """USA: QQQ 30, SOXX 30, VIXY 15, USO 10, and IEF 15."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     off_session = bool(snapshot.get("off_session"))
@@ -3448,11 +3304,11 @@ def score_usa_decision(snapshot, now_ts=None):
     soxx_completion_grace = 120.0 if soxx_frequency == "5m" else 0.0
     soxx_max_age_sec = 180.0 + soxx_delay_sec + soxx_completion_grace
     limits = {
-        "NQ": 7200.0 if off_session else 180.0,
+        "QQQ": 7200.0 if off_session else 180.0,
         "SOXX": soxx_max_age_sec,
-        "VIX": 86400.0 if off_session else 180.0,
-        "OIL": 86400.0 if off_session else 180.0,
-        "TNX": 86400.0 if off_session else 180.0,
+        "VIXY": 86400.0 if off_session else 180.0,
+        "USO": 86400.0 if off_session else 180.0,
+        "IEF": 86400.0 if off_session else 180.0,
     }
     values = {
         key: _simple_directional_score(
@@ -3463,12 +3319,12 @@ def score_usa_decision(snapshot, now_ts=None):
     }
     # Require the two primary market anchors and at least one of the risk inputs.
     available = sum(value is not None for value in values.values())
-    primary_ready = values.get("NQ") is not None and values.get("SOXX") is not None
+    primary_ready = values.get("QQQ") is not None and values.get("SOXX") is not None
     if not primary_ready or available < 3:
         missing = [key for key, value in values.items() if value is None]
         return {
             "status": "DATA_WAIT", "score": None,
-            "reason": "나스닥 선물과 SOXX, 그리고 위험·금리 보조지표 1개 이상이 필요합니다: " + ", ".join(missing),
+            "reason": "QQQ와 SOXX, 그리고 VIXY·USO·IEF 보조지표 1개 이상이 필요합니다: " + ", ".join(missing),
             "component_scores": {
                 key: round(value * 100.0, 2) if value is not None else None
                 for key, value in values.items()
@@ -3487,14 +3343,14 @@ def score_usa_decision(snapshot, now_ts=None):
     score = round(_simple_weighted_score(values, SIMPLE_US_WEIGHTS) * 100.0, 2)
     missing = [key for key, value in values.items() if value is None]
     labels = {
-        "NQ": "나스닥 선물", "SOXX": "SOXX", "VIX": "VIX/VIXY",
-        "OIL": "원유 USO ETF", "TNX": "미국 10년물 TNX/IEF",
+        "QQQ": "QQQ", "SOXX": "SOXX", "VIXY": "VIXY",
+        "USO": "원유 USO ETF", "IEF": "미국채 IEF",
     }
     return {
         "status": "READY" if not missing else "PARTIAL",
         "score": score,
         "reason": (
-            "나스닥 선물·SOXX·변동성·원유·미국 10년물 추세 종합"
+            "QQQ·SOXX·VIXY·USO·IEF ETF 추세 종합"
             + ("" if not missing else " | 미수신: " + ", ".join(labels[key] for key in missing))
         ),
         "component_scores": {
@@ -3518,125 +3374,78 @@ def score_usa_decision(snapshot, now_ts=None):
 def fetch_simple_us_market_snapshot(
     now_ts=None, max_workers=6, provider_keys=None, kis_snapshot_fetcher=None
 ):
-    """KIS-first: use KIS NQ/SOXX/USO/VIXY/IEF; fall back only on missing/stale inputs."""
+    """KIS-first ETF-only USA snapshot; fallback always requests the same ETF ticker."""
     now_value = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
     provider_keys = provider_keys if isinstance(provider_keys, dict) else {}
+    etf_keys = tuple(SIMPLE_US_WEIGHTS)
     result = {
-        "NQ": None, "SOXX": None, "VIX": None, "OIL": None, "TNX": None,
+        **{key: None for key in etf_keys},
         "errors": {}, "fetched_at": now_value,
     }
+    proxy_for = {"IEF": "US10Y", "VIXY": "VIX", "USO": "WTI"}
 
-    def _proxy_snapshot(snapshot, symbol, proxy_for):
+    def _tag_etf(snapshot, ticker):
         if not isinstance(snapshot, dict):
             return None
-        proxy = dict(snapshot)
-        proxy.update({
-            "symbol": symbol,
-            "source_symbol": symbol,
-            "proxy_symbol": symbol,
-            "proxy_for": proxy_for,
-        })
-        return proxy
+        tagged = dict(snapshot)
+        tagged.update({"symbol": ticker, "source_symbol": ticker})
+        if ticker in proxy_for:
+            tagged.update({"proxy_symbol": ticker, "proxy_for": proxy_for[ticker]})
+        return tagged
 
-    # KIS is always queried first. A healthy KIS candle is returned directly by
-    # _fetch_intraday_snapshot_with_fallbacks without contacting external vendors.
     if callable(kis_snapshot_fetcher):
         try:
             kis_data = kis_snapshot_fetcher(now_ts=now_value)
             if isinstance(kis_data, dict):
-                for key in ("NQ", "SOXX", "OIL"):
-                    if isinstance(kis_data.get(key), dict):
-                        result[key] = dict(kis_data[key])
-                # KIS provides ETF proxies for VIX and the 10-year yield.
-                result["_VIXY"] = _proxy_snapshot(kis_data.get("VIXY"), "VIXY", "VIX")
-                result["_IEF"] = _proxy_snapshot(kis_data.get("IEF"), "IEF", "TNX")
-                direct_vix = kis_data.get("VIX")
-                direct_tnx = kis_data.get("TNX")
-                result["VIX"] = (
-                    dict(direct_vix) if isinstance(direct_vix, dict)
-                    else result["_VIXY"]
-                )
-                result["TNX"] = (
-                    dict(direct_tnx) if isinstance(direct_tnx, dict)
-                    else result["_IEF"]
-                )
+                for ticker in etf_keys:
+                    if isinstance(kis_data.get(ticker), dict):
+                        result[ticker] = _tag_etf(kis_data[ticker], ticker)
                 if isinstance(kis_data.get("errors"), dict):
                     result["errors"].update(kis_data["errors"])
         except Exception as exc:
             result["errors"]["KIS"] = f"{type(exc).__name__}: {str(exc)[:180]}"
 
     specs = {
-        "NQ": ("NQ=F", "1d"),
-        "VIX": ("^VIX", "5d"),
-        "OIL": ("USO", "5d"),
-        "TNX": ("^TNX", "5d"),
-        "SOXX": ("SOXX", "5d"),
+        "QQQ": "5d",
+        "SOXX": "5d",
+        "VIXY": "5d",
+        "USO": "5d",
+        "IEF": "5d",
     }
-    # Run freshness checks for every factor. Valid KIS snapshots short-circuit
-    # immediately; only missing/stale KIS values reach Alpaca/TwelveData/Yahoo.
-    fetch_keys = tuple(specs.keys())
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
             pool.submit(
                 _fetch_intraday_snapshot_with_fallbacks,
-                specs[key][0], key,
+                ticker,
+                ticker,
                 now_ts=now_value,
-                range_period=specs[key][1],
+                range_period=range_period,
                 provider_keys=provider_keys,
                 trend_analyzer=analyze_usa_trend,
                 max_age_sec=180.0,
-                prior_snapshot=result.get(key),
-            ): key
-            for key in fetch_keys
+                prior_snapshot=result.get(ticker),
+            ): ticker
+            for ticker, range_period in specs.items()
         }
         for future in as_completed(future_map):
-            key = future_map[future]
+            ticker = future_map[future]
             try:
-                result[key] = future.result()
+                result[ticker] = _tag_etf(future.result(), ticker)
             except Exception as exc:
-                result["errors"][key] = f"{type(exc).__name__}: {str(exc)[:240]}"
+                result["errors"][ticker] = f"{type(exc).__name__}: {str(exc)[:240]}"
 
-    # Preserve the reason a KIS value was rejected when a secondary provider
-    # eventually supplied a snapshot; otherwise the published source hides it.
-    for factor_key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
-        snapshot = result.get(factor_key)
+    for ticker in etf_keys:
+        snapshot = result.get(ticker)
         fallback_reason = (
             str(snapshot.get("fallback_reason") or "").strip()
             if isinstance(snapshot, dict) else ""
         )
         if fallback_reason:
+            existing = str(result["errors"].get(ticker) or "").strip()
             detail = f"KIS→2차 공급자 전환: {fallback_reason[:260]}"
-            existing = str(result["errors"].get(factor_key) or "").strip()
-            result["errors"][factor_key] = (
+            result["errors"][ticker] = (
                 f"{existing} | {detail}" if existing else detail
             )[:520]
-
-    # Keep the proxy fallback explicit in the published symbol/source fields.
-    vix_score_ready = _simple_factor_score(
-        result.get("VIX"), now_ts=now_value, max_age_sec=86400.0
-    ) is not None
-    if not vix_score_ready:
-        vixy = result.get("_VIXY")
-        if _simple_factor_score(
-            vixy, now_ts=now_value, max_age_sec=86400.0
-        ) is not None:
-            result["VIX"] = dict(vixy)
-    tnx_score_ready = _simple_factor_score(
-        result.get("TNX"), now_ts=now_value, max_age_sec=86400.0
-    ) is not None
-    if not tnx_score_ready:
-        ief = result.get("_IEF")
-        if _simple_factor_score(
-            ief, now_ts=now_value, max_age_sec=86400.0
-        ) is not None:
-            result["TNX"] = dict(ief)
-
-    for key, label in (
-        ("NQ", "나스닥 선물 NQ=F"), ("SOXX", "SOXX"),
-        ("VIX", "VIX/VIXY"), ("OIL", "원유 USO ETF"),
-        ("TNX", "10년물 TNX/IEF"),
-    ):
-        if not isinstance(result.get(key), dict):
-            result["errors"].setdefault(key, f"{label} 데이터 없음")
+        if not isinstance(snapshot, dict):
+            result["errors"].setdefault(ticker, f"{ticker} ETF 데이터 없음")
     return result
-
