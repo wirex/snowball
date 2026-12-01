@@ -161,6 +161,66 @@ class MarketDataRuntimeTests(unittest.TestCase):
             ["QQQ", "SOXX"],
         )
 
+    def test_uup_kis_routes_prefer_nyse_and_keep_amex_fallback(self):
+        calls = []
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "usa_session_from_kst": lambda _value: "PREMARKET",
+            "_fetch_kis_usa_instrument_snapshot": (
+                lambda ticker, exchanges, now_ts, path: (
+                    calls.append((ticker, tuple(exchanges))) or (
+                        {
+                            "last": 29.0, "timestamp": now_ts - 60.0,
+                            "age_sec": 60.0,
+                            "trend": {"ready": True, "trend_score": 0.2,
+                                      "five_minute_bars": 10, "required_bars": 10},
+                        },
+                        [],
+                    )
+                )
+            ),
+        })
+        self.installed["_fetch_kis_usa_macro_etf_snapshots"](
+            now_ts=1_800_000_000.0
+        )
+        uup_call = next(call for call in calls if call[0] == "UUP")
+        self.assertEqual(uup_call[1], ("NYS", "AMS"))
+
+    def test_uup_daymarket_tries_nyse_and_amex_day_routes(self):
+        calls = []
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "usa_session_from_kst": lambda _value: "DAY",
+            "_fetch_kis_usa_instrument_snapshot": (
+                lambda ticker, exchanges, now_ts, path: (
+                    calls.append((ticker, tuple(exchanges))) or (
+                        {
+                            "last": 29.0, "timestamp": now_ts - 60.0,
+                            "age_sec": 60.0,
+                            "trend": {"ready": True, "trend_score": 0.2,
+                                      "five_minute_bars": 10, "required_bars": 10},
+                        },
+                        [],
+                    )
+                )
+            ),
+        })
+        self.installed["_fetch_kis_usa_macro_etf_snapshots"](
+            now_ts=1_800_000_000.0
+        )
+        uup_call = next(call for call in calls if call[0] == "UUP")
+        self.assertEqual(uup_call[1], ("BAY", "BAA", "NYS", "AMS"))
+
+    def test_usa_kis_instrument_uses_larger_completed_minute_aggregate_for_trend(self):
+        source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('"completed_1m_aggregated_5m"', source)
+        self.assertIn('"five_minute_bars"', source)
+        self.assertIn('minute_snapshot["trend"] = dict(selected_trend)', source)
+
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
         class FakeResponse:
             text = '{rt_cd:""1"",""msg1"":""CME SUB거래소 신청 계좌가 아닙니다."",""msg_cd"":""EGW00550""}'
