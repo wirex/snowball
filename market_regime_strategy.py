@@ -1235,16 +1235,7 @@ def _fetch_intraday_snapshot_with_fallbacks(
     """Try configured market-data APIs first, then Yahoo; retain the best partial source."""
     errors = []
     candidates = []
-    # IEF and VIXY are strict same-instrument proxies. The caller must request
-    # these exact tickers; fallback providers may supply the same ETF only.
     key_text = str(key or "").strip().upper()
-    symbol_text = str(symbol or "").strip().upper()
-    expected_proxy = {"US10Y": "IEF", "VIX": "VIXY"}.get(key_text)
-    if expected_proxy and symbol_text != expected_proxy:
-        raise ValueError(
-            f"{key_text} requires the same-symbol ETF proxy {expected_proxy}; "
-            f"refusing {symbol_text or 'empty symbol'}"
-        )
     if isinstance(prior_snapshot, dict):
         prior = dict(prior_snapshot)
         prior_source = str(prior.get("source") or "기존 공급자")
