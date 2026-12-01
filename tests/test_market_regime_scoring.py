@@ -280,29 +280,46 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["macro"]["VIXY"]["source"], "KIS OpenAPI")
         self.assertEqual(result["macro"]["VIXY"]["proxy_symbol"], "VIXY")
 
-    def test_stock_and_etf_fallback_apis_skip_index_future_and_fx_symbols(self):
+    def test_generic_fallback_skips_raw_indexes_and_blocks_kis_only_etfs(self):
         yahoo_snapshot = {
             **self.snapshot(),
             "source": "Yahoo Finance",
             "trend": {"ready": True, "trend_score": 20.0,
                       "five_minute_bars": 60, "required_bars": 10},
         }
-        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "USO"), ("DX-Y.NYB", "UUP")):
+        for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ")):
             with self.subTest(symbol=symbol), patch.object(
                 strategy, "_fetch_alpaca_intraday_snapshot",
             ) as alpaca, patch.object(
                 strategy, "fetch_yahoo_intraday_snapshot",
                 return_value=dict(yahoo_snapshot),
             ):
-                strategy._fetch_intraday_snapshot_with_fallbacks(
+                result = strategy._fetch_intraday_snapshot_with_fallbacks(
                     symbol, key, now_ts=1_795_000_100.0,
                     range_period="5d",
-                    provider_keys={
-                        "alpaca_api_key": "alpaca-test",
-                        "alpaca_api_secret": "secret-test",
-                    },
                 )
+                self.assertEqual(result["source"], "Yahoo Finance")
                 alpaca.assert_not_called()
+
+        for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"):
+            with self.subTest(ticker=ticker), patch.object(
+                strategy, "_fetch_alpaca_intraday_snapshot",
+            ) as alpaca, patch.object(
+                strategy, "fetch_yahoo_intraday_snapshot",
+            ) as yahoo, patch.object(
+                strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            ) as yahoo_backup, patch.object(
+                strategy, "_fetch_stockdata_intraday_snapshot",
+            ) as stockdata:
+                with self.assertRaisesRegex(RuntimeError, "KIS OpenAPI 전용"):
+                    strategy._fetch_intraday_snapshot_with_fallbacks(
+                        ticker, ticker, now_ts=1_795_000_100.0,
+                        range_period="5d",
+                    )
+                alpaca.assert_not_called()
+                yahoo.assert_not_called()
+                yahoo_backup.assert_not_called()
+                stockdata.assert_not_called()
 
     def test_us_etfs_never_use_external_fallback_when_kis_history_is_incomplete(self):
         kis_partial = {
