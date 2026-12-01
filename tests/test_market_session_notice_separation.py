@@ -47,7 +47,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "_MARKET_SESSION_NOTICE_STATE": {"USA": previous},
         }
         clock = FakeClock(1000.0)
-        def send(message):
+        def send(message, apply_direction_light=True):
             sent.append(message)
             return send_results.pop(0) if send_results else True
         namespace = {
@@ -72,7 +72,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
     def test_day_end_and_premarket_start_are_two_separate_messages(self):
         namespace, sent, sheet_rows, _clock, _live = self._namespace([True, True])
         namespace["notify_market_session_boundaries"]()
-        self.assertEqual(len(sent), 2)
+        self.assertEqual(len(sent), 2, f"delivery exception: {keepalive}")
         self.assertIn("[SESSION] END", sent[0])
         self.assertNotIn("[SESSION] START", sent[0])
         self.assertIn("[SESSION] START", sent[1])
