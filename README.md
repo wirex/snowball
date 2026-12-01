@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.20
+## Current production architecture — 12.01.21
+
+**TRADING worksheet MARKET column — 12.01.21:** TRADING column F is labeled `MARKET` and stores the event's `USA` or `KOR` market tag. This is a display/logging change only; `SETTING.HARD_STOP_PERCENT`, `SETTING.HARD_STOP_PERCENT_USA`, and all actual Hard Stop monitoring and order behavior remain unchanged. Historical TRADING rows are not rewritten.
 
 **Versioned engine-state ownership — 12.01.20:** `engine_state_runtime.py` now owns the `trading_state.json` version-2 document loader, legacy single-market migration, serialized state saver, and existing market-scoped restore routine. The module is rebound into the same shared server namespace; `state_persistence_runtime.py` remains the generic atomic JSON I/O layer. This is a code-ownership move only: startup invocation order, state schema, direction-preservation policy, locks, JSON formatting, and broker position/order recovery behavior are unchanged.
 
