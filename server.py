@@ -6305,8 +6305,7 @@ def _load_engine_state_document():
         return default_state
 
     try:
-        with open(STATE_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        data = read_json_state_file(STATE_PATH)
 
         if not isinstance(data, dict):
             return default_state
@@ -6330,7 +6329,8 @@ def _load_engine_state_document():
                         "TREND_DIRECTION": data.get("TREND_DIRECTION", "NEUTRAL"),
                         "AI_TREND_DIRECTION": data.get("AI_TREND_DIRECTION", data.get("AI_FINAL_DIRECTION", "NEUTRAL")),
                         "AI_FINAL_DIRECTION": data.get("AI_FINAL_DIRECTION", data.get("AI_TREND_DIRECTION", "NEUTRAL")),
-                        "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),                        "PENDING_COUNT": data.get("PENDING_COUNT", 0),
+                        "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),
+                        "PENDING_COUNT": data.get("PENDING_COUNT", 0),
                         "PENDING_BAR_KEY": data.get("PENDING_BAR_KEY"),
                         "ST_FLIP_TS": data.get("ST_FLIP_TS", 0),
                         "LAST_CONFIRMED_SIGNAL": data.get("LAST_CONFIRMED_SIGNAL"),
@@ -6346,8 +6346,6 @@ def _load_engine_state_document():
     except Exception as e:
         log_to_file(f"⚠️ [STATE] 읽기 실패 → 빈 상태 사용: {e}")
         return default_state
-
-
 
 def save_engine_state(preserve_last_direction=True):
     """KOR/USA 확정 신호를 저장한다.
@@ -6578,16 +6576,13 @@ def save_engine_state(preserve_last_direction=True):
                 ZoneInfo("Asia/Seoul")
             ).isoformat()
             state["sessions"] = sessions
-            tmp = STATE_PATH + ".tmp"
-            os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(
-                    state,
-                    f,
-                    ensure_ascii=False,
-                    indent=2,
-                )
-            os.replace(tmp, STATE_PATH)
+            write_json_state_file_atomic(
+                STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                fsync=False,
+            )
         except Exception as e:
             log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
