@@ -556,7 +556,7 @@ def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
 
 
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply directions; USA holdings exit after two distinct consecutive NEUTRAL samples."""
+    """Apply directions; USA trades can carry across sessions and NY calendar dates."""
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
@@ -587,13 +587,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     if mode == "KOR":
         entry_start, close_start = dtime(10, 30), dtime(15, 15)
+        # KOR keeps its existing entry start and scheduled liquidation cutoff.
+        if local_clock >= close_start:
+            _market_regime_state_save()
+            return False
     else:
-        entry_start, close_start = dtime(10, 0), dtime(15, 50)
-    # Entry observation window applies to BUY only; exits remain available
-    # from the first regular-session minute.
-    if local_clock >= close_start:
-        _market_regime_state_save()
-        return False
+        # USA entries/exits are eligible throughout the 23-hour engine window.
+        # The final order gate separately blocks KIS GAP and unsupported sessions.
+        entry_start = None
 
     fast_state = _decision_engine_trade_state_load()
     if bool(fast_state.get("state_load_error")):
@@ -677,7 +678,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         # A renewed non-neutral target breaks any pending neutral sequence.
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
-        if local_clock < entry_start:
+        if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
@@ -854,7 +855,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
-        if local_clock < entry_start:
+        if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
         if mode == "USA" and _daily_single_trade_adopt_matching_account_holding(
@@ -886,7 +887,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    if local_clock < entry_start:
+    if mode == "KOR" and local_clock < entry_start:
         _market_regime_state_save()
         return False
     signal_key = f"{mode}:{session_date}:REGIME_INITIAL:{source_key}:{direction}"
