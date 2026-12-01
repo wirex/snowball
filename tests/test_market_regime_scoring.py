@@ -358,7 +358,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         snap["source_frequency"] = "5m"
         snap["trend"] = {
             "ready": True, "trend_score": 20.0,
-            "five_minute_bars": 60, "required_bars": 49,
+            "five_minute_bars": 60, "required_bars": 10,
         }
         kis_payload = {
             "components": {},
@@ -403,7 +403,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             **self.snapshot(),
             "source": "Yahoo Finance",
             "trend": {"ready": True, "trend_score": 20.0,
-                      "five_minute_bars": 60, "required_bars": 49},
+                      "five_minute_bars": 60, "required_bars": 10},
         }
         for symbol, key in (("^SOX", "SOX"), ("NQ=F", "NQ"), ("CL=F", "WTI"), ("DX-Y.NYB", "DXY")):
             with self.subTest(symbol=symbol), patch.object(
@@ -434,7 +434,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 6, "required_bars": 49,
+                "five_minute_bars": 6, "required_bars": 10,
                 "reason": "5분 추세 분석 데이터 부족(6/10)",
             },
         }
@@ -447,7 +447,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "source_frequency": "1m",
                 "trend": {
                     "ready": True, "trend_score": 32.0,
-                    "five_minute_bars": 60, "required_bars": 49,
+                    "five_minute_bars": 60, "required_bars": 10,
                 },
             }
             with self.subTest(symbol=symbol), patch.object(
@@ -477,8 +477,8 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 24, "required_bars": 49,
-                "reason": "5분 추세 분석 데이터 부족(24/49)",
+                "five_minute_bars": 6, "required_bars": 10,
+                "reason": "5분 추세 분석 데이터 부족(6/10)",
             },
         }
         kis_payload = {
@@ -508,7 +508,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "proxy_for": key,
                 "trend": {
                     "ready": True, "trend_score": 32.0,
-                    "five_minute_bars": 60, "required_bars": 49,
+                    "five_minute_bars": 60, "required_bars": 10,
                 },
             }
 
@@ -642,7 +642,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 8, "required_bars": 49,
+                "five_minute_bars": 8, "required_bars": 10,
                 "reason": "5m 추세 분석 데이터 부족(8/10)",
             },
         }
@@ -653,7 +653,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": 48.0,
             "trend": {
                 "ready": True, "trend_score": 48.0,
-                "five_minute_bars": 55, "required_bars": 49,
+                "five_minute_bars": 55, "required_bars": 10,
             },
         }
         with patch.object(
@@ -687,7 +687,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 8, "required_bars": 49,
+                "five_minute_bars": 8, "required_bars": 10,
                 "reason": "5m 추세 분석 데이터 부족(8/10)",
             },
         }
@@ -698,7 +698,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             "trend_score": None,
             "trend": {
                 "ready": False, "trend_score": None,
-                "five_minute_bars": 7, "required_bars": 49,
+                "five_minute_bars": 7, "required_bars": 10,
                 "reason": "5m 추세 분석 데이터 부족(7/10)",
             },
         }
@@ -721,7 +721,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             )
 
         self.assertEqual(result["source"], "KIS OpenAPI (partial)")
-        self.assertEqual(result["trend"]["five_minute_bars"], 38)
+        self.assertEqual(result["trend"]["five_minute_bars"], 8)
         self.assertFalse(result["trend"]["ready"])
         self.assertIn("Yahoo Finance", result["fallback_reason"])
         self.assertIn("7/10", result["fallback_reason"])
@@ -1259,18 +1259,18 @@ class MarketRegimeScoringTests(unittest.TestCase):
         good["source"] = "KIS OpenAPI"
         good["source_frequency"] = "5m"
         good["trend"] = {"ready": True, "trend_score": 70.0,
-                         "five_minute_bars": 60, "required_bars": 49}
+                         "five_minute_bars": 60, "required_bars": 10}
         ief = {
             **good, "last": 94.12, "symbol": "IEF", "proxy_symbol": "IEF",
             "source_exchange": "NAS",
             "trend": {"ready": False, "trend_score": None,
-                      "five_minute_bars": 24, "required_bars": 49},
+                      "five_minute_bars": 6, "required_bars": 10},
         }
         vixy = {
             **good, "last": 20.75, "symbol": "VIXY", "proxy_symbol": "VIXY",
             "source_exchange": "AMS",
             "trend": {"ready": False, "trend_score": None,
-                      "five_minute_bars": 27, "required_bars": 49},
+                      "five_minute_bars": 8, "required_bars": 10},
         }
         result = strategy.score_usa_market_regime({
             "weights": {"AAA": 100.0},
@@ -1362,7 +1362,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         )
         self.assertTrue(result["ready"])
         self.assertEqual(result["five_minute_bars"], 60)
-        self.assertEqual(result["required_bars"], 49)
+        self.assertEqual(result["required_bars"], 10)
         self.assertEqual(result["trend_direction"], "BULLISH")
         self.assertEqual(result["basis"], "USA_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
@@ -1525,7 +1525,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "ready": False,
                 "trend_score": None,
                 "five_minute_bars": 24,
-                "required_bars": 49,
+                "required_bars": 10,
             },
         }
         self.assertIsNone(strategy._component_score(incomplete))
