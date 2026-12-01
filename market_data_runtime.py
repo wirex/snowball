@@ -874,31 +874,6 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
 
 
 
-def _market_regime_provider_keys():
-    """Read provider credentials from server CONFIG (config.json), then environment."""
-    file_config = CONFIG if isinstance(CONFIG, dict) else {}
-    live_config = LIVE_CONFIG if isinstance(LIVE_CONFIG, dict) else {}
-
-    def _credential(name, *aliases):
-        for candidate in (name, *aliases):
-            value = os.environ.get(candidate)
-            if value is None or not str(value).strip():
-                value = file_config.get(candidate)
-            if value is None or not str(value).strip():
-                value = live_config.get(candidate)
-            if value is not None and str(value).strip():
-                return str(value).strip()
-        return ""
-
-    return {
-        "databento_api_key": _credential("DATABENTO_API_KEY"),
-        "databento_dataset": _credential("DATABENTO_DATASET") or "EQUS.MINI",
-        "alpaca_api_key": _credential("ALPACA_API_KEY"),
-        "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
-        "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
-    }
-
-
 def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
     """Fetch cached KIS KOSPI200 futures, Samsung and SK hynix snapshots."""
     return _market_data_cached_snapshot(
@@ -917,7 +892,6 @@ def _market_regime_fetch_kor_us_context(force=False):
         from market_regime_strategy import fetch_simple_us_market_snapshot
         return fetch_simple_us_market_snapshot(
             now_ts=now_ts,
-            provider_keys=_market_regime_provider_keys(),
             kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
         )
 
@@ -937,7 +911,6 @@ def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_perio
         from market_regime_strategy import fetch_simple_us_market_snapshot
         return fetch_simple_us_market_snapshot(
             now_ts=now_ts,
-            provider_keys=_market_regime_provider_keys(),
             kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
         )
 
@@ -1887,7 +1860,6 @@ def install_market_data_runtime(namespace):
         "_fetch_kis_usa_macro_etf_snapshots",
         "_fetch_kis_usa_simple_snapshot",
         "_fetch_kis_usa_market_regime_snapshot",
-        "_market_regime_provider_keys",
         "_market_regime_fetch_kor_bluechips",
         "_market_regime_fetch_kor_us_context",
         "_market_regime_fetch_usa_snapshot",
