@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from server_runtime_binding import bind_server_function
+from state_persistence_runtime import install_state_persistence_runtime
 from market_data_runtime import install_market_data_runtime
 from telegram_commands_runtime import install_telegram_commands
 from market_regime_runtime import install_market_regime_runtime
@@ -51,6 +52,23 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
         self.assertIs(rebound.__globals__, server_namespace)
         self.assertEqual(rebound(), "server")
+
+    def test_state_persistence_runtime_installs_shared_helpers(self):
+        namespace = {}
+        installed = install_state_persistence_runtime(namespace)
+        self.assertEqual(
+            set(installed),
+            {
+                "read_json_state_file",
+                "write_json_state_file_atomic",
+                "set_market_state_bucket",
+                "remove_market_state_bucket",
+            },
+        )
+        namespace.update(installed)
+        self.assertTrue(
+            all(function.__globals__ is namespace for function in installed.values())
+        )
 
     def test_telegram_module_installs_command_handler(self):
         installed = install_telegram_commands({})
