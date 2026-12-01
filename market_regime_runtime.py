@@ -207,6 +207,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     lines = [
         f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+        "• 항목별 평가 점수 (요인점수 / 전체 가중치)",
         "• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)",
     ]
 
