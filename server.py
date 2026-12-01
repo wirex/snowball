@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.10
+# Version: 12.01.11
+# 12.01.11: Prefer KIS first for USA inputs; resolve NQ/CL CME futures dynamically from the KIS master.
 # 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
@@ -611,7 +612,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.10"
+VERSION = "12.01.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9360,7 +9361,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """KIS: SOXX plus explicit IEF/VIXY proxies for 10Y yield and volatility."""
+    """Fetch every KIS-supported USA Decision Engine input before external fallbacks."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -9370,9 +9371,33 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     exchanges = ("BAA", "NAS") if session == "DAY" else ("NAS",)
     result = {
-        "SOXX": None, "IEF": None, "VIXY": None,
+        "NQ": None, "OIL": None, "SOXX": None,
+        "IEF": None, "VIXY": None,
         "errors": {}, "source": "KIS OpenAPI",
     }
+
+    # KIS overseas-futures API: NQ and WTI (CL), using the current active
+    # contract from ffcode.mst rather than a hard-coded expiry month.
+    try:
+        from kis_usa_futures import fetch_kis_usa_futures_snapshots
+        futures = fetch_kis_usa_futures_snapshots(
+            now_ts=now_ts,
+            api_get=_kis_market_regime_api_get,
+            parse_bars=_kis_market_regime_parse_bars,
+            history_merge=_usa_market_regime_history_merge,
+            snapshot_builder=build_usa_intraday_snapshot_from_bars,
+        )
+        for key in ("NQ", "OIL"):
+            if isinstance(futures.get(key), dict):
+                result[key] = futures[key]
+        if isinstance(futures.get("errors"), dict):
+            result["errors"].update(futures["errors"])
+    except Exception as exc:
+        result["errors"]["KIS_FUTURES"] = (
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
+
+    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY ETF proxies.
     try:
         snapshot, errors = _fetch_kis_usa_instrument_snapshot(
             "SOXX", exchanges, now_ts, stock_path
@@ -9385,7 +9410,6 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     except Exception as exc:
         result["errors"]["SOXX"] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
-    # KIS proxy pair: IEF ~= inverse yield direction, VIXY ~= volatility direction.
     try:
         macro = _fetch_kis_usa_macro_etf_snapshots(now_ts=now_ts)
         rows = macro.get("macro") if isinstance(macro, dict) else {}
