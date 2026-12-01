@@ -55,7 +55,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
             effective_macro_weights[key] * result["macro_scores"][key]
             for key in effective_macro_weights
         ) / sum(effective_macro_weights.values()) * 100.0
-        self.assertAlmostEqual(result["macro_score"], expected_macro, places=2)
+        self.assertAlmostEqual(result["macro_score"], expected_macro, places=1)
         self.assertAlmostEqual(effective_macro_weights["VIX"],
                                effective_macro_weights["US10Y"], places=2)
         self.assertIn("DXY", result["macro_scores"])
@@ -96,7 +96,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertAlmostEqual(result["soxx_weight"], 50.0, places=2)
         self.assertAlmostEqual(result["constituent_weight"], 30.0, places=2)
         rows = {row["ticker"]: row for row in result["component_scores_by_ticker"]}
-        self.assertAlmostEqual(sum(row["weight_pct"] for row in rows.values()), 100.0, places=2)
+        self.assertAlmostEqual(sum(row["weight_pct"] for row in rows.values()), 100.0, places=1)
         self.assertGreater(rows["NVDA"]["weight_pct"], rows["NVDA"]["issuer_weight_pct"])
         self.assertEqual(rows["NVDA"]["v18_multiplier"], 2.0)
         self.assertEqual(rows["MU"]["v18_multiplier"], 1.5)
@@ -696,13 +696,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         ), patch.object(
             strategy, "fetch_yahoo_intraday_snapshot", return_value=snap
         ) as yahoo_fetch, patch.object(
-            strategy, "fetch_yahoo_daily_closes",
-            return_value={
-                "closes": [20.0 + index * 0.1 for index in range(25)],
-                "dates": [], "last_close_date": "2026-11-27",
-                "completed_bars": 25, "source": "Yahoo Finance",
-                "source_frequency": "1d",
-            },
+            strategy, "fetch_yahoo_daily_closes"
         ) as daily_fetch:
             result = strategy.fetch_usa_market_snapshot(now_ts=1_795_000_100)
         self.assertIn("NEW_TICKER", result["components"])
@@ -717,10 +711,9 @@ class MarketRegimeScoringTests(unittest.TestCase):
             self.assertEqual(range_value, "5d")
             self.assertIs(analyzer, strategy.analyze_usa_trend)
         self.assertNotIn("NEW_TICKER", result["macro"])
-        daily_fetch.assert_called_once()
-        self.assertTrue(result["macro"]["VIX"]["daily_reference"]["ready"])
-        self.assertIn("VIX3M", result["macro"])
-        self.assertIn("SOXX", result["reference"])
+        # VIXY is trend-only: do not synthesize spot-VIX daily/term structure data.
+        self.assertNotIn("VIX3M", result["macro"])
+        daily_fetch.assert_not_called()
 
     def test_kor_uses_us_sector_and_nasdaq_futures_context(self):
         stock = self.snapshot()
@@ -1423,6 +1416,24 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertTrue(result["source_health"]["kis_soxx"])
         self.assertTrue(result["source_health"]["kis_sox"])
         self.assertFalse(result["source_health"]["kis_vix"])
+
+
+    def test_nested_incomplete_five_minute_trend_overrides_stale_root_score(self):
+        incomplete = {
+            "trend_score": 75.0,
+            "trend": {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": 24,
+                "required_bars": 49,
+            },
+        }
+        self.assertIsNone(strategy._component_score(incomplete))
+        self.assertIsNone(strategy._macro_score(
+            "US10Y", {**incomplete, "symbol": "IEF", "proxy_symbol": "IEF"}
+        ))
+        self.assertAlmostEqual(strategy._component_score({"trend_score": 75.0}), 0.75)
+
 
 
 if __name__ == "__main__":

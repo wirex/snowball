@@ -214,7 +214,7 @@ def normalize_telegram_market_title(message: Any) -> str:
         # Plain market-first headings without a bracketed category, e.g. "USA market open".
         if not market:
             match = re.match(
-                r"^(?P<prefix>[^\\w\\[\\]\\r\\n]*?)(?P<market>USA|KOR)\\b[ \\t]+(?P<tail>.+)$",
+                r"^(?P<prefix>[^\w\[\]\r\n]*?)(?P<market>USA|KOR)\b[ \t]+(?P<tail>.+)$",
                 clean, flags=re.IGNORECASE,
             )
             if match:

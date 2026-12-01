@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 12.01.12
-# 12.01.12: Correct KIS DAY exchange routing; diagnose VTS intraday API limits and preserve KIS fallback reasons.
+# Version: 12.01.13
+# 12.01.13: Fix completed-trend readiness, KIS proxy routing and session diagnostics.
 # 12.01.11: Prefer KIS first for USA inputs; resolve NQ/CL CME futures dynamically from the KIS master.
 # 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
@@ -613,7 +613,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
 # 11.23.03: Add exact 5m EMA aggregation diagnostics; do not change trend or entry decisions.
-VERSION = "12.01.12"
+VERSION = "12.01.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1872,7 +1872,7 @@ def notify_market_session_boundaries():
                     part_attempt_key = f"{transition_key}:{part_id}:{channel}"
                     last_attempt = float(attempts.get(part_attempt_key, 0) or 0)
                     now_ts = time.time()
-                    if now_ts - last_attempt < 30.0:
+                    if last_attempt > 0 and now_ts - last_attempt < 30.0:
                         continue
                     attempts[part_attempt_key] = now_ts
 
@@ -14266,7 +14266,7 @@ def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC)
     """반복 상태 이벤트는 일정 간격으로만 남긴다."""
     now_ts = time.time()
     last_ts = _LAST_EVENT_KEEPALIVE_LOG.get(key, 0.0)
-    if now_ts - last_ts < interval_sec:
+    if last_ts > 0 and now_ts - last_ts < interval_sec:
         return
     _LAST_EVENT_KEEPALIVE_LOG[key] = now_ts
     log_to_file(msg)
