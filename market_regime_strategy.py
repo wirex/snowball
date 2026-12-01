@@ -3094,6 +3094,7 @@ def fetch_simple_us_market_snapshot(
         "VIXY": "5d",
         "USO": "5d",
         "IEF": "5d",
+        "UUP": "5d",
     }
     with ThreadPoolExecutor(max_workers=max(1, int(max_workers))) as pool:
         future_map = {
