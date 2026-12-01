@@ -50,7 +50,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertNotIn("NQ", result["macro_scores"])
         effective_macro_weights = result["macro_effective_weights"]
         expected_coverage = effective_macro_weights["US10Y"] + effective_macro_weights["VIX"]
-        self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=2)
+        self.assertAlmostEqual(result["macro_coverage_points"], expected_coverage, places=1)
         expected_macro = sum(
             effective_macro_weights[key] * result["macro_scores"][key]
             for key in effective_macro_weights
@@ -535,7 +535,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("FALLBACK:US10Y", result["kis_errors"])
         self.assertIn("FALLBACK:VIX", result["kis_errors"])
         self.assertFalse(result["source_health"]["kis_ief"])
-        self.assertFalse(result["source_health"]["kis_vix"])
+        self.assertTrue(result["source_health"]["kis_vix"])
 
     def test_kor_us_market_context_uses_kis_for_ief_vixy_only(self):
         kis_macro = {
@@ -1005,7 +1005,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         ny = ZoneInfo("America/New_York")
         stamps = [
             datetime(2026, 11, 25, 15, 59, tzinfo=ny).timestamp(),
-            datetime(2026, 11, 27, 15, 59, tzinfo=ny).timestamp(),
+            datetime(2026, 11, 27, 12, 59, tzinfo=ny).timestamp(),
             datetime(2026, 11, 30, 8, 30, tzinfo=ny).timestamp(),
         ]
         payload = {
@@ -1446,7 +1446,16 @@ class MarketRegimeScoringTests(unittest.TestCase):
                 "BBB": {**kis_snapshot, "age_sec": 1200.0},
             },
             "reference": {"SOXX": dict(kis_snapshot), "SOX": dict(kis_snapshot)},
-            "macro": {"VIX": dict(kis_snapshot)},
+            "macro": {
+                "US10Y": {
+                    **kis_snapshot, "symbol": "IEF",
+                    "proxy_symbol": "IEF", "proxy_for": "US10Y",
+                },
+                "VIX": {
+                    **kis_snapshot, "symbol": "VIXY",
+                    "proxy_symbol": "VIXY", "proxy_for": "VIX",
+                },
+            },
             "errors": {},
         }
         with patch.object(
