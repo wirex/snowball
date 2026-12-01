@@ -171,9 +171,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
         # KOR market inputs are collected directly from KIS by the active
         # market-data runtime; the old parallel scoring weights are retired.
-        self.assertIn('"K200F": None', market_data_source)
-        self.assertIn('"SAMSUNG": None', market_data_source)
-        self.assertIn('"SK_HYNIX": None', market_data_source)
+        self.assertIn('"futures": None', market_data_source)
+        self.assertIn('"stocks": {"SAMSUNG": None, "SK_HYNIX": None}', market_data_source)
+        self.assertIn('"K200F"', market_data_source)
         self.assertIn('("SAMSUNG", "005930")', market_data_source)
         self.assertIn('("SK_HYNIX", "000660")', market_data_source)
         self.assertIn('def fetch_simple_us_market_snapshot(', strategy_source)
