@@ -3510,6 +3510,30 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
         f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
     )
 
+_MARKET_RUNTIME_SHARED_KEYS = (
+    "CURRENT_MODE",
+    "TREND_DIRECTION",
+    "FINAL_SIGNAL_DIRECTION",
+    "AI_TREND_DIRECTION",
+    "AI_FINAL_DIRECTION",
+    "PENDING_SIGNAL",
+    "PENDING_COUNT",
+    "PENDING_BAR_KEY",
+    "ST_FLIP_TS",
+    "LAST_CONFIRMED_SIGNAL",
+    "_LAST_FLAT_FILL",
+    "_STATE_RESTORED",
+    "_STATE_RESTORED_DIRECTION",
+    "_STATE_RESTORED_SESSION_DATE",
+    "_STATE_RESTORED_TS",
+    "MARKET_CLOSE_DONE",
+    "MARKET_CLOSE_NOTIFIED",
+    "MARKET_CLOSE_IN_PROGRESS",
+    "_ENGINE_SESSION",
+    "_LAST_OBS_DECISION",
+)
+
+
 def _run_in_market_runtime_mode(mode: str, callback):
     """Run a market reset/save without leaking shared scalar state to the other market."""
     mode = str(mode or "").upper().strip()
