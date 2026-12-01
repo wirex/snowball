@@ -35,7 +35,7 @@ class AccountRuntimeTests(unittest.TestCase):
         }
         self.installed = install_account_runtime(self.namespace)
         self.namespace.update(self.installed)
-        self.namespace["account_balance"] = lambda mode=None, force=False: (
+        self.namespace["_account_balance_impl"] = lambda mode=None, force=False: (
             500.0,
             120.0,
             {"005930": {"qty": 3}} if str(mode).upper() == "KOR"
