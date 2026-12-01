@@ -403,6 +403,7 @@ def _factor_signal(
         "symbol": str((snapshot or {}).get("symbol") or (snapshot or {}).get("source_symbol") or "") if isinstance(snapshot, dict) else "",
         "proxy_symbol": str((snapshot or {}).get("proxy_symbol") or "") if isinstance(snapshot, dict) else "",
         "source_frequency": str((snapshot or {}).get("source_frequency") or "") if isinstance(snapshot, dict) else "",
+        "trend_source_frequency": str((snapshot or {}).get("trend_source_frequency") or "") if isinstance(snapshot, dict) else "",
         "trend_ready": False,
         "trend_bars": 0,
         "trend_required_bars": 0,
@@ -691,7 +692,7 @@ def score_usa_decision(snapshot, now_ts=None):
     missing = []
     for key in SIMPLE_US_WEIGHTS:
         item = snapshot.get(key)
-        source_frequency = str((item or {}).get("source_frequency") or "1m").lower() if isinstance(item, dict) else "1m"
+        source_frequency = str((item or {}).get("trend_source_frequency") or (item or {}).get("source_frequency") or "1m").lower() if isinstance(item, dict) else "1m"
         source_delay = max(
             0.0,
             _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
