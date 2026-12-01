@@ -235,7 +235,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("미수신 입력", REGIME)
         self.assertIn('"component_scores":', SCORES)
         self.assertIn('"factor_rows":', SCORES)
-        self.assertIn('.upper().startswith("KIS")', SCORES)
+        self.assertIn('source.startswith("KIS")', SCORES)
         self.assertIn("data_key=_data_key", SCORES)
 
     def test_telegram_direction_changes_are_confirmed_and_window_independent(self):
