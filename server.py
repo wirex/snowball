@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.02.02
-# 12.02.02: Remove unused Gainz/VWAP paths and stop recording Telegram commands as trade-sheet rows.
+# 12.02.02: Remove unused KOR VWAP/Gainz paths; retain read-only legacy position migration.
 # 12.01.34: Enforce KIS-only sourcing for every U.S. ETF input.
 # 12.01.33: Prefer KIS NYSE routing and completed-minute aggregation for UUP.
 # 12.01.32: Export USA ETF input keys into the shared runtime namespace.
