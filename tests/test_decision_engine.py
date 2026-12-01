@@ -102,6 +102,40 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertNotIn("OIL", result["missing"])
         self.assertEqual(result["component_scores"]["OIL"], 25.0)
 
+    def test_usa_off_session_rejects_stale_soxx_from_current_score(self):
+        result = score_usa_decision({
+            "off_session": True,
+            "NQ": snap(10, "NQ=F"),
+            "SOXX": snap(-34.8, "SOXX", age=37297.0),
+            "VIX": snap(30, "VIXY", "VIXY"),
+            "OIL": snap(-25, "USO", "USO"),
+            "TNX": snap(10, "IEF", "IEF"),
+        }, now_ts=NOW)
+
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertIn("SOXX", result["missing"])
+        self.assertEqual(result["factor_rows"]["SOXX"]["age_sec"], 37297.0)
+        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
+        self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
+
+    def test_usa_soxx_five_minute_bar_uses_completion_grace(self):
+        soxx = snap(-20, "SOXX", age=250.0)
+        soxx["source_frequency"] = "5m"
+        result = score_usa_decision({
+            "off_session": True,
+            "NQ": snap(10, "NQ=F"),
+            "SOXX": soxx,
+            "VIX": snap(30, "VIXY", "VIXY"),
+            "OIL": snap(-25, "USO", "USO"),
+            "TNX": snap(10, "IEF", "IEF"),
+        }, now_ts=NOW)
+
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 300.0)
+        self.assertTrue(result["factor_rows"]["SOXX"]["freshness_ok"])
+
     def test_usa_regular_session_still_rejects_stale_uso(self):
         result = score_usa_decision({
             "off_session": False,

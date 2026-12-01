@@ -1,6 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.24
+## Current production architecture — 12.01.25
+
+**SOXX direct ETF quote and stale-provider rejection — 12.01.25:** The USA Decision Engine uses the KIS SOXX ETF price/candles as its primary input and prefers a fresh KIS snapshot over stale third-party history even when KIS has fewer completed 5-minute bars. SOXX scoring requires a fresh quote (180 seconds for 1-minute data or 300 seconds for 5-minute data, plus reported provider delay); stale SOXX is excluded and the primary-anchor check returns DATA_WAIT. The status log displays the actual SOXX ETF price separately from its trend score and shows each factor's data age.
 
 **TRADING worksheet MARKET column — 12.01.21:** TRADING column F is labeled `MARKET` and stores the event's `USA` or `KOR` market tag. This is a display/logging change only; `SETTING.HARD_STOP_PERCENT`, `SETTING.HARD_STOP_PERCENT_USA`, and all actual Hard Stop monitoring and order behavior remain unchanged. Historical TRADING rows are not rewritten.\n\n**NQ Yahoo primary and USO off-session freshness — 12.01.24:** Nasdaq futures use Yahoo Finance `NQ=F` as the primary source; the active Decision Engine no longer calls KIS CME futures endpoints because the account lacks CME SUB permission. No EUREX contract is substituted for CME NQ. SOXX, USO, VIXY and IEF continue to use their existing KIS ETF routes and quality-checked fallbacks. USO accepts up to 24-hour-old prior-session completed candles during off-session monitoring; regular-session freshness remains 180 seconds. KIS non-standard error bodies are normalized so permission failures are reported as business errors rather than JSON parsing failures.
 
