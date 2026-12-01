@@ -146,8 +146,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         exit_start = EXIT.index("def _decision_engine_process_exit(")
         exit_end = EXIT.index("def install_position_exit_runtime(", exit_start)
         exit_manager = EXIT[exit_start:exit_end]
-        self.assertNotIn('position["exit_reason"] = "EOD_15_50"', exit_manager)
-        self.assertNotIn('position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"', exit_manager)
+        self.assertNotIn('now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50)', exit_manager)
+        self.assertIn('if mode == "KOR":\n        entry_session_date', exit_manager)
         self.assertIn('position["exit_reason"] = "EOD_15_15"', exit_manager)
 
         close_start = SERVER.index("def check_market_time():")
