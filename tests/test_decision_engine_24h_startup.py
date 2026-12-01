@@ -147,7 +147,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("원유 CL=F", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
         self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
-        self.assertIn("미장 추가 요인", REGIME)
+        self.assertIn("VIX/VIXY", REGIME)
         self.assertIn("미수신 입력", REGIME)
         self.assertIn('"raw_rows": {key: dict(value) for key, value in macro_rows.items()}', SCORES)
         self.assertIn('.upper().startswith("KIS")', SCORES)
