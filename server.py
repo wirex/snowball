@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 12.01.10
-# 12.01.10: Replace active Decision Engine inputs with K200F/Samsung/Hynix/US and NQ/SOXX/IEF scoring.
+# 12.01.10: Simplify KOR to K200F/Samsung/Hynix/US; USA to NQ/SOXX/VIX-or-VIXY/CL=F/TNX-or-IEF.
 # 12.01.09: Make USA NEUTRAL a hold state; enter/flip on the Decision Engine BULLISH/BEARISH classification.
 # Version: 12.01.08
 # 12.01.08: Warm USA Decision Engine with persisted DAYMARKET→PREMARKET→REGULAR completed 5m history.
@@ -18456,8 +18456,8 @@ def _fetch_kis_kor_decision_snapshot(now_ts=None):
 
 # ==============================================================================
 # 11.30.12: One-minute market-regime execution.
-# KOR = KOSPI200 investor flow + VWAP/OR + USDKRW.
-# USA = weighted SOXX constituents + US10Y/WTI/DXY/VIX/Nasdaq futures.
+# KOR = KOSPI200 futures + Samsung + SK hynix + compact US context.
+# USA = Nasdaq futures + SOXX + VIX/VIXY + CL=F + TNX/IEF.
 # EMA/Stochastic/5m BOS do not create or reverse positions; completed 3m
 # Bearish BOS remains an independent exit-only trigger.
 # ==============================================================================
