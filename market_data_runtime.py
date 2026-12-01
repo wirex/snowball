@@ -228,11 +228,6 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
 
     # KIS's public API availability matrix does not list overseas minute-chart
     # endpoints as VTS-supported. Fail clearly instead of parsing the VTS error page.
-    if is_mock and path_text.endswith("/inquire-time-futurechartprice"):
-        raise RuntimeError(
-            "KIS VTS는 해외선물 분봉조회 미지원으로 확인되어 NQ/CL 5분봉을 받을 수 없습니다. "
-            "실전 URL/계좌에서는 재시도하고, VTS에서는 2차 시세 공급자를 사용합니다."
-        )
     if is_mock and path_text.endswith("/inquire-time-itemchartprice"):
         raise RuntimeError(
             "KIS VTS는 해외주식 분봉조회 미지원으로 확인되어 SOXX/IEF/VIXY/USO 5분봉을 받을 수 없습니다. "
@@ -445,7 +440,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
 
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
-    """Fetch IEF, VIXY and USO ETF proxies directly from KIS."""
+    """Fetch QQQ, IEF, VIXY, UUP and USO ETF proxies directly from KIS."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -455,10 +450,12 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
     etf_proxy_specs = (
-        # IEF is NASDAQ-listed: use BAQ for the US daytime session.
+        # QQQ and IEF are NASDAQ-listed: BAQ for U.S. daytime candles.
+        ("NQ", "QQQ", "BAQ", ("NAS",)),
         ("US10Y", "IEF", "BAQ", ("NAS",)),
-        # VIXY and USO use the AMEX/NYSE-Arca route: BAA for DAY, AMS otherwise.
+        # VIXY, UUP and USO use the AMEX/NYSE-Arca route.
         ("VIX", "VIXY", "BAA", ("AMS", "NAS")),
+        ("DXY", "UUP", "BAA", ("AMS", "NAS")),
         ("WTI", "USO", "BAA", ("AMS",)),
     )
     for macro_key, symbol, daytime_exchange, standard_exchanges in etf_proxy_specs:
@@ -492,7 +489,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
 
 
 def _fetch_kis_usa_simple_snapshot(now_ts=None):
-    """Fetch KIS-supported USA ETF inputs; NQ futures are sourced externally."""
+    """Fetch KIS-supported QQQ/SOXX/VIXY/IEF/USO ETF inputs directly."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
@@ -503,15 +500,12 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
     result = {
         "NQ": None, "OIL": None, "SOXX": None,
-        "IEF": None, "VIXY": None,
+        "IEF": None, "VIXY": None, "UUP": None,
         "errors": {}, "source": "KIS OpenAPI",
     }
 
-    # Nasdaq futures use Yahoo Finance NQ=F as the primary source.
-    # Do not call the KIS CME endpoint: this account does not have CME SUB permission.
-    # EUREX instruments are not substituted because they are not the same CME NQ contract.
-
-    # KIS overseas-stock endpoint: SOXX plus IEF/VIXY/USO ETF inputs.
+    # QQQ replaces Nasdaq futures; the decision engine uses the ETF's own price/candles.
+    # KIS overseas-stock endpoint: SOXX plus QQQ/IEF/VIXY/UUP/USO ETF inputs.
     try:
         snapshot, errors = _fetch_kis_usa_instrument_snapshot(
             "SOXX", exchanges, now_ts, stock_path
@@ -529,16 +523,27 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         rows = macro.get("macro") if isinstance(macro, dict) else {}
         errors = macro.get("errors") if isinstance(macro, dict) else {}
         for key, target in (
-            ("US10Y", "IEF"), ("VIX", "VIXY"), ("WTI", "OIL"),
+            ("NQ", "NQ"), ("US10Y", "IEF"), ("VIX", "VIXY"),
+            ("DXY", "UUP"), ("WTI", "OIL"),
         ):
             item = rows.get(key) if isinstance(rows, dict) else None
-            error_symbol = "USO" if target == "OIL" else target
+            error_symbol = {"NQ": "QQQ", "UUP": "UUP", "OIL": "USO"}.get(target, target)
             if isinstance(item, dict):
+                item = dict(item)
                 if target == "OIL":
-                    item = dict(item)
                     item.update({
                         "symbol": "USO", "source_symbol": "USO",
                         "proxy_symbol": "USO", "proxy_for": "OIL",
+                    })
+                elif target == "NQ":
+                    item.update({
+                        "symbol": "QQQ", "source_symbol": "QQQ",
+                        "proxy_symbol": "QQQ", "proxy_for": "NQ",
+                    })
+                elif target == "UUP":
+                    item.update({
+                        "symbol": "UUP", "source_symbol": "UUP",
+                        "proxy_symbol": "UUP", "proxy_for": "DXY",
                     })
                 result[target] = item
             elif isinstance(errors, dict) and errors.get(f"ETF:{error_symbol}"):
@@ -733,12 +738,9 @@ def _market_regime_provider_keys():
         return ""
 
     return {
-        "databento_api_key": _credential("DATABENTO_API_KEY"),
-        "databento_dataset": _credential("DATABENTO_DATASET") or "EQUS.MINI",
         "alpaca_api_key": _credential("ALPACA_API_KEY"),
         "alpaca_api_secret": _credential("ALPACA_API_SECRET", "ALPACA_SECRET_KEY"),
         "alpaca_data_feed": _credential("ALPACA_DATA_FEED") or "iex",
-        "twelve_data_api_key": _credential("TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"),
     }
 
 
