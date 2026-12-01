@@ -20,7 +20,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             line for line in SERVER.splitlines() if line.startswith('VERSION = "')
         )
         version = server_version_line.split('"')[1]
-        self.assertRegex(version, r"^\\d{1,2}\\.\\d{2}\\.\\d{2}$")
+        version_parts = version.split(".")
+        self.assertEqual(len(version_parts), 3)
+        self.assertTrue(all(part.isdigit() for part in version_parts))
         self.assertIn(f'VERSION = "{version}"', DECISION)
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
