@@ -726,6 +726,67 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("Yahoo Finance", result["fallback_reason"])
         self.assertIn("7/10", result["fallback_reason"])
 
+    def test_fallback_prefers_fresh_kis_soxx_price_over_stale_longer_history(self):
+        kis_partial = {
+            "last": 123.45,
+            "timestamp": 1_795_000_055.0,
+            "age_sec": 45.0,
+            "source": "KIS OpenAPI",
+            "source_frequency": "5m",
+            "trend_score": None,
+            "trend": {
+                "ready": False, "trend_score": None,
+                "five_minute_bars": 3, "required_bars": 10,
+                "reason": "5분 추세 분석 데이터 부족(3/10)",
+            },
+        }
+        stale_alpaca = {
+            "last": 120.10,
+            "age_sec": 37297.0,
+            "source": "Alpaca/IEX",
+            "source_frequency": "1m",
+            "trend_score": 35.0,
+            "trend": {
+                "ready": True, "trend_score": 35.0,
+                "five_minute_bars": 60, "required_bars": 10,
+            },
+        }
+        stale_yahoo = {
+            **stale_alpaca,
+            "source": "Yahoo Finance",
+            "age_sec": 38000.0,
+        }
+        with patch.object(
+            strategy, "_fetch_alpaca_intraday_snapshot",
+            return_value=dict(stale_alpaca),
+        ), patch.object(
+            strategy, "_fetch_twelvedata_intraday_snapshot",
+            side_effect=ConnectionError("Twelve Data 403"),
+        ), patch.object(
+            strategy, "fetch_yahoo_intraday_snapshot",
+            return_value=dict(stale_yahoo),
+        ), patch.object(
+            strategy, "_fetch_yahoo_backup_intraday_snapshot",
+            return_value={**stale_yahoo, "source": "Yahoo Finance backup"},
+        ):
+            result = strategy._fetch_intraday_snapshot_with_fallbacks(
+                "SOXX", "SOXX", now_ts=1_795_000_100.0,
+                range_period="5d", max_age_sec=180.0,
+                prior_snapshot=kis_partial,
+                provider_keys={
+                    "alpaca_api_key": "alpaca-test",
+                    "alpaca_api_secret": "secret-test",
+                    "twelve_data_api_key": "twelve-test",
+                },
+            )
+
+        self.assertEqual(result["source"], "KIS OpenAPI (partial)")
+        self.assertEqual(result["last"], 123.45)
+        self.assertEqual(result["trend"]["five_minute_bars"], 3)
+        self.assertFalse(result["trend"]["ready"])
+        self.assertIn("Alpaca", result["fallback_reason"])
+        self.assertIn("37297s", result["fallback_reason"])
+
     def test_stockdata_vix_15_minute_delay_is_accounted_for_in_regular_session(self):
         snap = self.snapshot()
         macro = {
