@@ -245,6 +245,18 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             self.assertEqual(result["decision"], "WAIT")
             self.assertIsNone(result["score"])
 
+    def test_native_5m_fallback_cannot_masquerade_as_1m_momentum(self):
+        snapshot = {
+            key: snap(40.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for row in snapshot.values():
+            row["source_frequency"] = "5m"
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertTrue(all("momentum" in item for item in result["missing"]))
+
     def test_missing_momentum_is_not_replaced_by_trend_score(self):
         snapshot = {
             key: snap(40.0, key, key if key not in {"QQQ", "SOXX"} else "")
