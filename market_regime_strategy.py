@@ -1588,36 +1588,36 @@ def fetch_usa_market_snapshot(
             and _trend_ready(snapshots["reference"].get("SOXX"), "SOXX")
         ),
         "kis_ief_source": str((snapshots["macro"].get("IEF") or {}).get("source") or ""),
-        "kis_vix_source": str((snapshots["macro"].get("VIXY") or {}).get("source") or ""),
+        "kis_vixy_source": str((snapshots["macro"].get("VIXY") or {}).get("source") or ""),
         # The selected partial provider is still KIS data; completeness is a separate flag.
         "kis_ief": str((snapshots["macro"].get("IEF") or {}).get("source") or "").upper().startswith("KIS"),
-        "kis_vix": str((snapshots["macro"].get("VIXY") or {}).get("source") or "").upper().startswith("KIS"),
+        "kis_vixy": str((snapshots["macro"].get("VIXY") or {}).get("source") or "").upper().startswith("KIS"),
         "kis_ief_last": _number((snapshots["macro"].get("IEF") or {}).get("last")),
-        "kis_vix_last": _number((snapshots["macro"].get("VIXY") or {}).get("last")),
+        "kis_vixy_last": _number((snapshots["macro"].get("VIXY") or {}).get("last")),
         "kis_ief_symbol": str(
             (snapshots["macro"].get("IEF") or {}).get("symbol")
             or (snapshots["macro"].get("IEF") or {}).get("proxy_symbol") or "IEF"
         ),
-        "kis_vix_symbol": str(
+        "kis_vixy_symbol": str(
             (snapshots["macro"].get("VIXY") or {}).get("symbol")
             or (snapshots["macro"].get("VIXY") or {}).get("proxy_symbol") or "VIXY"
         ),
         "kis_ief_exchange": str((snapshots["macro"].get("IEF") or {}).get("source_exchange") or ""),
-        "kis_vix_exchange": str((snapshots["macro"].get("VIXY") or {}).get("source_exchange") or ""),
+        "kis_vixy_exchange": str((snapshots["macro"].get("VIXY") or {}).get("source_exchange") or ""),
         "kis_ief_frequency": str((snapshots["macro"].get("IEF") or {}).get("source_frequency") or ""),
-        "kis_vix_frequency": str((snapshots["macro"].get("VIXY") or {}).get("source_frequency") or ""),
+        "kis_vixy_frequency": str((snapshots["macro"].get("VIXY") or {}).get("source_frequency") or ""),
         "kis_ief_trend_ready": _trend_ready(snapshots["macro"].get("IEF"), "IEF"),
-        "kis_vix_trend_ready": _trend_ready(snapshots["macro"].get("VIXY"), "VIXY"),
+        "kis_vixy_trend_ready": _trend_ready(snapshots["macro"].get("VIXY"), "VIXY"),
         "kis_ief_bars": _number(
             (((snapshots["macro"].get("IEF") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
         ),
-        "kis_vix_bars": _number(
+        "kis_vixy_bars": _number(
             (((snapshots["macro"].get("VIXY") or {}).get("trend") or {}).get("five_minute_bars")), 0.0
         ),
         "kis_ief_required_bars": _number(
             (((snapshots["macro"].get("IEF") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
-        "kis_vix_required_bars": _number(
+        "kis_vixy_required_bars": _number(
             (((snapshots["macro"].get("VIXY") or {}).get("trend") or {}).get("required_bars")), 10.0
         ),
         "kis_qqq": str((snapshots["macro"].get("QQQ") or {}).get("source") or "").upper().startswith("KIS"),
