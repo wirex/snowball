@@ -1,5 +1,6 @@
 """Unit tests for shared JSON persistence and market state bucket helpers."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from state_persistence_runtime import install_state_persistence_runtime
 
 class StatePersistenceRuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.namespace = {}
+        self.namespace = {"json": json, "os": os}
         self.functions = install_state_persistence_runtime(self.namespace)
         self.namespace.update(self.functions)
 
