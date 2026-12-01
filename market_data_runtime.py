@@ -445,7 +445,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
 
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
-    """Fetch IEF, VIXY and USO ETF proxies directly from KIS."""
+    """Fetch IEF, VIXY, USO and UUP ETF proxies directly from KIS."""
     now_ts = float(now_ts if now_ts is not None else time.time())
     session = usa_session_from_kst(
         datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
