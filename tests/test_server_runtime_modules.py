@@ -125,8 +125,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"OIL": 10.0', strategy_source)
         self.assertIn('"TNX": 15.0', strategy_source)
 
-        self.assertIn("fetch_simple_us_market_snapshot(", runtime_source)
-        self.assertIn("_fetch_kis_kor_decision_snapshot(", runtime_source)
+        self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
+        self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
+        self.assertIn("_fetch_kis_usa_simple_snapshot", market_data_source)
         self.assertIn("_fetch_kis_usa_simple_snapshot", runtime_source)
 
     def test_market_workers_use_completed_minute_decision_api(self):
