@@ -75,23 +75,18 @@ def _aggregate_completed_five_minute_bars(values):
     """Aggregate only five-minute buckets containing all five completed 1m candles."""
     grouped = []
     for index, item in enumerate(list(values or [])[-3000:]):
-        if isinstance(item, dict):
-            close = _number(item.get("close"))
-            high = _number(item.get("high"), close)
-            low = _number(item.get("low"), close)
-            stamp = _number(item.get("timestamp"))
-        else:
-            close = _number(item)
-            high = low = close
-            stamp = None
-        if close is None or close <= 0:
+        if not isinstance(item, dict):
+            continue
+        close = _number(item.get("close"))
+        high = _number(item.get("high"), close)
+        low = _number(item.get("low"), close)
+        stamp = _number(item.get("timestamp"))
+        if close is None or close <= 0 or stamp is None or stamp <= 0:
             continue
         high = max(close, high if high is not None else close)
         low = min(close, low if low is not None else close)
-        bucket = int(stamp // 300.0) if stamp is not None else index // 5
-        minute_offset = (
-            int((int(stamp) % 300) // 60) if stamp is not None else index % 5
-        )
+        bucket = int(stamp // 300.0)
+        minute_offset = int((int(stamp) % 300) // 60)
         if grouped and grouped[-1]["bucket"] == bucket:
             grouped[-1]["high"] = max(grouped[-1]["high"], high)
             grouped[-1]["low"] = min(grouped[-1]["low"], low)
