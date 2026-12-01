@@ -1,6 +1,6 @@
 # SnowBall
 
-## Current production architecture — 12.01.14
+## Current production architecture — 12.01.15
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars (typically 1-minute; native KIS USA equity data is 5-minute) and scores **trend structure**, not a simple rise/fall in the latest price.
 
@@ -22,7 +22,8 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **USA profile:** dynamically weighted SOXX constituents' trend scores plus Treasury-yield, VIX, DXY and WTI trend context.
 - **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
 - **Orders and direction transitions:** `/auto on` enables automatic orders. `NEUTRAL → BULLISH` opens the leveraged ETF; `BULLISH → NEUTRAL` means WAIT and keeps the leveraged ETF. `NEUTRAL → BEARISH` sells the leveraged ETF first, verifies the account is flat, then buys the inverse ETF. The reverse sequence is symmetric. A flip requires two distinct completed one-minute samples; no separate ±35 strong-regime threshold is used beyond the Decision Engine's BULLISH/BEARISH classification. `NEUTRAL` and `DATA_WAIT` never trigger liquidation.
-- **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, and the independent SOXL accumulation/INVEST watcher do not create orders or user alerts. The retired `runtime_loop.py` and standalone `kor_session_vwap_strategy.py` files have been deleted; only the KOR/USA Decision Engine workers evaluate automatic direction.
+- **Retired strategy paths:** BOS, Stochastic, KOR VWAP entry/exit, the independent SOXL accumulation/INVEST watcher, and the EMA-whipsaw/resistance-breakout side paths do not create orders or user alerts. The retired `runtime_loop.py`, standalone `kor_session_vwap_strategy.py`, and unused strategy modules have been deleted; only the KOR/USA Decision Engine workers evaluate automatic direction.
+- **Source pruning — 12.01.15:** Removed eight unreferenced legacy strategy modules and their module-only tests. Also removed uncalled server-side strategy/order helpers and stale EMA/session observers. KOR investor-flow and USD/KRW data collectors, KIS balance adapters used by Decision Engine, broker execution, pending-order reconciliation, and independent position-exit protection remain active.
 - **Exit:** Decision Engine trend reversal is the strategy exit. KOR 15:15 KST and USA 15:50 New York end-of-day liquidation remain as safeguards.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
