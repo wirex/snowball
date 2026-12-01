@@ -1,8 +1,8 @@
 # SnowBall
 
-## Current production architecture — 12.01.27
+## Current production architecture — 12.01.28
 
-**ETF-only market data — 12.01.27:** Active U.S. market collectors use listed ETFs only: QQQ for Nasdaq, SOXX for semiconductors, VIXY for volatility, USO for crude oil, IEF for Treasury-price/rate context, and UUP for U.S. dollar strength. Raw index, futures, and FX symbols are not used as market-data inputs. Score direction is direct for QQQ/SOXX/IEF and inverse for VIXY/USO/UUP.
+**ETF-only market data — 12.01.28:** Active U.S. market collectors use listed ETFs only: QQQ, SOXX, VIXY, USO, IEF, and UUP. The USA Decision Engine weights are QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8%. QQQ/SOXX/IEF use direct trend scores; VIXY/USO/UUP are inverse risk factors. Missing or stale inputs are excluded under the existing freshness rules; QQQ and SOXX must be available or the result is DATA_WAIT.
 
 **USA analysis window — 12.01.26:** KOR Decision Engine analysis remains 08:00~16:00 KST. USA Decision Engine analysis runs from 18:00 KST to 17:00 KST on the following day; it is suspended from 17:00 through 17:59:59 KST. Actual USA automatic orders remain restricted to the U.S. REGULAR session and `/auto on`.\n\n**SOXX direct ETF quote and stale-provider rejection — 12.01.25:** The USA Decision Engine uses the KIS SOXX ETF price/candles as its primary input and prefers a fresh KIS snapshot over stale third-party history even when KIS has fewer completed 5-minute bars. SOXX scoring requires a fresh quote (180 seconds for 1-minute data or 300 seconds for 5-minute data, plus reported provider delay); stale SOXX is excluded and the primary-anchor check returns DATA_WAIT. The status log displays the actual SOXX ETF price separately from its trend score and shows each factor's data age.
 
@@ -31,13 +31,13 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **USA off-session freshness:** premarket/after-hours intraday ETF and equity observations older than 15 minutes after candle completion are excluded. IEF/VIXY must be completed intraday ETF bars; FRED daily yield/VIX observations are not substituted for these ETF proxies.
 - **Constituent breadth:** 70% of the constituent factor measures the weight-adjusted trend strength and 30% measures advancing/declining breadth using only actually observed constituents; missing names are not assumed to be advancing or declining.
 - **Early closes:** U.S. regular-session close detection accounts for Black Friday and weekday Christmas Eve early closes, so post-market bars are not selected as the cash-session close.
-- **Volatility proxy:** VIXY trend is used as a directional volatility-risk factor only. Spot-VIX thresholds, VIX/VIX3M backwardation, and the automatic Risk-Off override are disabled for VIXY because an ETF price is not the spot index or its term structure.
+- **Volatility proxy:** VIXY contributes only its own completed ETF-price trend. No separate volatility index, VIX3M term structure, spot-volatility threshold, or emergency direction override is used.
 - **Daily return reference:** intraday day-change is derived from the latest completed regular-session close in the multi-day bars, rather than Yahoo's range-level chartPreviousClose field.
 - **Position protection:** stop-loss monitoring, registered-position protection, and the independent position-exit manager continue separately from the scoring windows. The schedule pauses scoring for the inactive market, not protective position management.
 
 - **Trend model:** EMA20/EMA50 alignment, completed-bar EMA slopes, and a fast-EMA bend that can flag a sharp trend reversal before the slower EMA relationship crosses.
-- **V18 relative weighting:** Preserve the existing USA 50/30/20 SOXX/constituent/macro budgets and KOR 40/20/20/20 flow/blue-chip/U.S.-context budgets. Apply V18 tilts only inside those groups: USA NVDA ×2.0, MU ×1.5, VIXY ×2.0, IEF ×1.0 and WTI/USO ×0.3; KOR Samsung ×1.5, SK hynix ×2.0, SOXX ×2.5, QQQ ×1.2, IEF ×1.0, VIXY ×2.0 and USD/KRW trend votes ×1.5. Tilted weights are normalized back to the original group totals. Minimum data-coverage gates continue to use original issuer/sector weights, so V18 tilts cannot make incomplete data appear more complete. Completed-bar, freshness and DATA_WAIT gates remain unchanged. Factors not currently collected as distinct SnowBall inputs (SPY, BTC and USD/JPY) are not fabricated or double-counted.
-- **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. SOXX/QQQ/IEF/VIXY ETF context.
+- **V18 relative weighting:** Preserve the existing USA 50/30/20 SOXX/constituent/macro budgets and KOR 40/20/20/20 flow/blue-chip/U.S.-context budgets. Apply V18 tilts only inside those groups: USA NVDA ×2.0, MU ×1.5, VIXY ×2.0, IEF ×1.0 and USO ×0.3; KOR Samsung ×1.5, SK hynix ×2.0, SOXX ×2.5, QQQ ×1.2, IEF ×1.0, VIXY ×2.0, USO ×0.3 and UUP ×1.0. Tilted weights are normalized back to the original group totals. Minimum data-coverage gates continue to use original issuer/sector weights, so V18 tilts cannot make incomplete data appear more complete. Completed-bar, freshness and DATA_WAIT gates remain unchanged. Factors not currently collected as distinct SnowBall inputs (SPY, BTC and USD/JPY) are not fabricated or double-counted.
+- **KOR profile:** Korean futures/spot investor flow, Samsung Electronics and SK hynix trend scores, USD/KRW trend, and U.S. SOXX/QQQ/VIXY/USO/IEF/UUP ETF context.
 - **USA profile:** dynamically weighted SOXX constituents' trend scores plus IEF (Treasury-price proxy), VIXY (volatility), UUP (dollar strength), and USO (crude oil) ETF trends.
 - **Decision contract:** `direction`, `weight`, `score`, `decision`, `status`, and `reason`. Missing/stale trend inputs return `WAIT`.
 - **Orders and direction transitions:** `/auto on` enables automatic orders. `NEUTRAL → BULLISH` opens the leveraged ETF; `BULLISH → NEUTRAL` means WAIT and keeps the leveraged ETF. `NEUTRAL → BEARISH` sells the leveraged ETF first, verifies the account is flat, then buys the inverse ETF. The reverse sequence is symmetric. A flip requires two distinct completed one-minute samples; no separate ±35 strong-regime threshold is used beyond the Decision Engine's BULLISH/BEARISH classification. `NEUTRAL` and `DATA_WAIT` never trigger liquidation.
@@ -310,23 +310,9 @@ When the USA 5-minute primary direction is already active and the 1-minute/persi
 - The old `현재 세션 데이터 준비 중` label is replaced by progress and ETA wording.
 - No 1-minute entry rules, 5-minute trend authority, reversal-watch conditions, order execution rules, or risk limits are changed.
 
-## Independent SOXL daily accumulation watcher — 11.25.10
+## Legacy SOXL daily accumulation watcher — retired from current runtime
 
-The SOXL staged-accumulation watcher is a separate observation-only process. It does not read or modify the intraday BOS/CHoCH final direction, the EMA20 trading gate, AUTO, holdings, or KIS order execution.
-
-- **Data:** KIS split-adjusted daily history for SOXL and SOXX, Yahoo Finance daily OHLC history for the actual PHLX Semiconductor Index (`^SOX`), and KIS SOXL monthly bars for seasonality. The report runs after the U.S. regular and extended sessions have ended (KST 10:30 or later), at most once for each New York calendar date.
-- **Warm-up:** At least 220 completed SOXL daily bars and 25 daily bars each for SOXX and PHLX SOX are required for a complete score. Missing SOX data does not suppress the daily report; its 12-point component is shown as unavailable and BUY3 remains blocked until the index confirms.
-- **100-point accumulation score:** Drawdown 20, RSI oversold 15, RSI recovery/low stabilization 10, price structure 10, EMA20 slope 8, EMA20 reclaim 8, SMA50 reclaim 8, PHLX SOX index trend -6 to +12, SOXX ETF trend 0 to +6, and monthly seasonality -3 to +3. The final score is clipped to 0–100; it is a weighted reference score, not a purchase probability.
-- **PHLX SOX index score:** +4 each when the index is above EMA20, EMA20 is rising versus five sessions earlier, and three-session momentum is positive. Each opposite condition contributes -2. All three bullish conditions are required for SOX confirmation.
-- **SOXX confirmation:** +2 each for trading above EMA20, a rising EMA20, and positive three-session momentum. It remains a separate ETF cross-check, not a substitute for the SOX index.
-- **WATCH / no buy:** Enter the watch state when the 252-session high drawdown reaches 25% or more, or when RSI14 is deeply oversold while the drawdown is at least 15%. This state is an observation alert, not a buy signal.
-- **BUY1 / 25% of the planned SOXL accumulation budget:** Requires at least a 25% drawdown, RSI14 recovering for two sessions, no fresh low over the recent two-session checks, two higher closes, and a close above the previous three-session high. A volatility shock blocks this tranche.
-- **BUY2 / 35%:** Requires three completed daily closes above EMA20 and a rising EMA20 slope. A volatility shock blocks the tranche.
-- **BUY3 / 40%:** Requires a close above a rising SMA50 and simultaneous bullish confirmation from both PHLX SOX and SOXX. A volatility shock blocks the tranche.
-- **Volatility guard:** A daily ATR% ratio of 1.85 or higher versus its recent median, or a single-session SOXL loss of 15% or more, blocks new stage confirmations until conditions cool.
-- **Displayed prices:** The alert shows a dynamic watch band around the recent 20-session low, the prior three-session high for BUY1, EMA20 for BUY2, and SMA50 for BUY3. These are condition levels, not guaranteed fills or fixed price predictions.
-- **Seasonality:** Monthly returns are calculated from KIS SOXL monthly bars. Median return and positive-month frequency are ranked over the next 12 calendar months; the current month receives only a small informational score. Seasonal ranking never triggers a buy by itself.
-- **Notifications only:** 25% / 35% / 40% are percentages of a separately planned SOXL accumulation budget, not of the total account. The watcher never submits orders. Its stage and alert-date latch are persisted to prevent repeated notifications after restart.
+The historical 11.25.x staged-accumulation observer is not part of the current active Decision Engine. Its former PHLX SOX index feed and associated raw-index confirmation are retired. The current U.S. semiconductor market input is the SOXX ETF's own completed-bar trend; no separate `^SOX` series is fetched or scored.
 
 ## Startup trend restoration notice — 11.24.19
 
@@ -390,22 +376,18 @@ The SOXL staged-accumulation watcher is a separate observation-only process. It 
 - Old `SOXL_LOOP_*` rows in the vertical `SETTING` worksheet are no longer read and may be deleted. On first startup, only `watch_states` are migrated from `soxl_loop_state.json` into `soxl_accumulation_state.json`; trade-cycle/order state is ignored and the old file is left untouched.
 
 
-## Decision Engine scoring profiles — 11.30.16
+## Decision Engine scoring profiles — 12.01.28
 
 ### USA
 
-- SOXX live constituents: **80 points**. Each constituent is evaluated from completed one-minute data using its daily move and latest 15-minute move (5-minute fallback), then aggregated by current issuer holding weight and market breadth.
-- Macro risk context: **20 points** — IEF Treasury ETF trend as the US10Y proxy 10, VIXY short-term volatility-futures ETF trend as the VIX proxy 5, DXY 3, WTI (USO ETF) 2.
-- Nasdaq futures (NQ) remains fetched and shown as a reference, but is not added again to the score because the constituent basket already reflects much of the broad technology-market move.
-- Minimum constituent coverage remains 80%. The macro group requires at least 15 of 20 points, including US10Y and VIX. Missing macro inputs remain neutral; the remaining sources do not inherit their points.
-- Dynamic holding tickers are classified using the freshly fetched holdings dictionary, not the fallback hard-coded holdings list.
+- The six active market inputs are listed ETFs only. The fixed weights are QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8%.
+- QQQ and SOXX are the two required primary anchors. At least one of VIXY, USO, IEF, or UUP must also be fresh; if either anchor or that minimum risk-factor coverage is missing, the result is DATA_WAIT.
+- QQQ/SOXX/IEF rising trends contribute positively. VIXY/USO/UUP rising trends contribute negatively. Every source must be that ETF's own completed bars; no index, future, spot-volatility, yield series, or FX pair is substituted.
+- KIS is the primary quote source. The external fallback chain requests the same ticker only. Trend scoring uses complete five-minute candles; forming candles are excluded. Freshness and minimum history gates remain enforced.
+- The completed-bar fingerprint includes all six ETF timestamps so any new ETF sample can trigger one new evaluation without rescoring duplicate samples.
 
 ### KOR
 
-- Domestic futures/spot flow, VWAP, opening-range and USD/KRW context: **40 points**.
-- Samsung Electronics: **20 points**.
-- SK hynix: **20 points**.
-- US market context: **20 points** — PHLX Semiconductor Index (SOX) 8, SOXX ETF 4, Nasdaq futures (NQ) 4, IEF Treasury ETF proxy 2, VIXY volatility ETF proxy 2.
-- SOX/SOXX/US10Y/VIX use a five-day one-minute window so the last completed US cash session remains available during Korean daytime. Their snapshots may be up to 72 hours old (covering ordinary weekends and US-market holidays). NQ futures use a one-day one-minute window and a 180-second freshness limit.
-- KOR requires at least one valid US semiconductor source (SOX or SOXX) and at least 6 points of US-context coverage. If neither sector source is available or fresh, the result is DATA_WAIT rather than a domestic-only directional decision.
-- Every new US-context source timestamp is included in the completed-bar key so a changed US input can trigger one new evaluation without rescoring a duplicate source sample.
+- KOSPI200 futures: **40 points**; Samsung Electronics: **20 points**; SK hynix: **20 points**; U.S. ETF context: **20 points**.
+- The 20-point U.S. context group uses the same six-ETF trend mix as the USA scorer: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, and UUP 8% within that group. Raw U.S. semiconductor indexes, Nasdaq futures, spot VIX, yield series, and dollar index symbols are not inputs.
+- Domestic KOSPI200 futures, Korean stock trends, investor flow, and USD/KRW remain domestic inputs. This ETF-only change applies to U.S. market context; it does not replace domestic futures with U.S. ETFs.

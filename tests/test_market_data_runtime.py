@@ -130,7 +130,15 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 )
             ),
             "_fetch_kis_usa_macro_etf_snapshots": (
-                lambda now_ts: {"macro": {}, "errors": {}}
+                lambda now_ts: {
+                    "macro": {
+                        "UUP": {
+                            "last": 28.0, "timestamp": now_ts - 60.0,
+                            "age_sec": 60.0, "trend": {"ready": True, "trend_score": 22.0},
+                        },
+                    },
+                    "errors": {},
+                }
             ),
         })
 
@@ -140,6 +148,12 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
         self.assertIsNone(result["QQQ"])
         self.assertIsNone(result["SOXX"])
+        self.assertIsNone(result["VIXY"])
+        self.assertIsNone(result["USO"])
+        self.assertIsNone(result["IEF"])
+        self.assertEqual(result["UUP"]["proxy_symbol"], "UUP")
+        self.assertEqual(result["UUP"]["symbol"], "UUP")
+        self.assertEqual(set(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")).issubset(result), True)
         self.assertNotIn("NQ", result)
         self.assertFalse(any(call[0] == "futures" for call in calls))
         self.assertEqual(
