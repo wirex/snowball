@@ -35,14 +35,16 @@ class TestPremarketSnapshotCollectorsRemoved(unittest.TestCase):
                 self.assertNotIn(marker, self.source)
 
 
-    def test_nq_and_crude_oil_are_active_usa_macro_inputs(self):
+    def test_nasdaq_and_crude_oil_use_etfs_not_futures(self):
         strategy_source = (
             Path(__file__).resolve().parents[1] / "market_regime_strategy.py"
         ).read_text(encoding="utf-8")
-        self.assertIn('"NQ": "NQ=F"', strategy_source)
-        self.assertIn('"WTI": "USO"', strategy_source)
-        self.assertIn('"SOXX"', strategy_source)
-        self.assertNotIn("ZN=F", strategy_source)
+        for ticker in ('"QQQ"', '"SOXX"', '"VIXY"', '"USO"', '"IEF"', '"UUP"'):
+            with self.subTest(ticker=ticker):
+                self.assertIn(ticker, strategy_source)
+        for raw_symbol in ("^VIX", "^TNX", "^SOX", "NQ=F", "CL=F", "DX-Y.NYB", "ZN=F"):
+            with self.subTest(raw_symbol=raw_symbol):
+                self.assertNotIn(raw_symbol, strategy_source)
 
     def test_premarket_task_remains_notice_only(self):
         start = self.source.index("def check_pre_market_time():")
