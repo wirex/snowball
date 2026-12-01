@@ -69,25 +69,21 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertFalse(is_active("KOR", at(7, 59)))
         self.assertFalse(is_active("KOR", at(16, 0)))
 
-    def test_kor_worker_and_direct_strategy_calls_obey_0800_1600_window(self):
-        worker_start = SERVER.index("def kor_session_vwap_thread():")
+    def test_kor_worker_runs_only_the_shared_decision_engine_0800_1600(self):
+        worker_start = SERVER.index("def kor_market_regime_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
-        strategy_start = SERVER.index("def run_kor_session_vwap_strategy(")
-        strategy_end = SERVER.index("def run_kor_session_vwap_strategy_serialized(", strategy_start)
-        strategy = SERVER[strategy_start:strategy_end]
         tick_start = REGIME.index("def _market_regime_kor_tick(")
         tick_end = REGIME.index("def _market_regime_usa_tick(", tick_start)
         tick = REGIME[tick_start:tick_end]
 
-        self.assertIn('"_market_regime_engine_window_active"', REGIME)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
-        self.assertIn("if not window_active:", worker)
-        self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
+        self.assertIn("if window_active:", worker)
+        self.assertIn("_market_regime_kor_tick(now_kst=now_kst)", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
-        self.assertIn("_market_regime_engine_window_wait_result", strategy)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
-        self.assertIn("run_kor_session_vwap_strategy_serialized(", worker)
+        self.assertNotIn("VWAP", worker.upper())
+        self.assertNotIn("run_kor_session_vwap_strategy", SERVER)
 
     def test_usa_worker_and_direct_tick_analyze_24_hours(self):
         start = REGIME.index("def usa_market_regime_thread():")
@@ -191,15 +187,14 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("direction_changed = _market_regime_notify_direction_change", publish)
         self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
 
-    def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
-        start = SERVER.index("def kor_vwap_reset_for_session(")
-        end = SERVER.index("def kor_vwap_analyze_usdkrw_series(", start)
-        rollover = SERVER[start:end]
-        self.assertIn("cutoff_ts = time.time() - 7.0 * 86400.0", rollover)
-        self.assertIn('next_state["flow_history"]', rollover)
-        self.assertIn('next_state["fx_points"]', rollover)
-        self.assertIn('next_state["flow_last_poll_ts"]', rollover)
-        self.assertIn('next_state["fx_last_poll_ts"]', rollover)
+    def test_kor_legacy_state_is_read_only_for_position_migration(self):
+        helper_start = SERVER.index("def _load_legacy_kor_vwap_state():")
+        helper_end = SERVER.index("def kor_market_regime_thread():", helper_start)
+        helper = SERVER[helper_start:helper_end]
+        self.assertIn("read_json_state_file(KOR_VWAP_STATE_PATH)", helper)
+        self.assertIn('return {"state_load_error": True}', helper)
+        self.assertNotIn("def kor_vwap_reset_for_session(", SERVER)
+        self.assertNotIn("def run_kor_session_vwap_strategy(", SERVER)
 
 
 if __name__ == "__main__":
