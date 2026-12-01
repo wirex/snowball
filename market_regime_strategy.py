@@ -1246,14 +1246,36 @@ def _intraday_snapshot_quality_issue(
     return ""
 
 
-def _intraday_snapshot_progress(snapshot):
-    """Rank incomplete provider responses by completed 5m history, then freshness."""
+def _intraday_snapshot_progress(
+    snapshot, *, now_ts=None, max_age_sec=180.0, key=None
+):
+    """Prefer fresh quotes first, then completed-bar history and age."""
     if not isinstance(snapshot, dict):
-        return (-1, -1e12)
+        return (0, -1, -1e12)
     trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
     bars = int(_number(trend.get("five_minute_bars"), 0.0) or 0)
-    age_sec = _number(snapshot.get("age_sec"), 1e9)
-    return (bars, -age_sec)
+    age_sec = _number(snapshot.get("age_sec"), None)
+    if age_sec is None:
+        stamp = _number(snapshot.get("timestamp"), None)
+        if stamp is not None and stamp > 0 and now_ts is not None:
+            age_sec = max(0.0, float(now_ts) - stamp)
+    if age_sec is not None:
+        age_sec = max(0.0, float(age_sec))
+    source_delay = max(
+        0.0, _number(snapshot.get("source_delay_minutes"), 0.0)
+    ) * 60.0
+    frequency = str(snapshot.get("source_frequency") or "1m").lower()
+    macro_keys = {"SOX", "SOXX", "US10Y", "VIX", "VIX3M", "DXY", "WTI", "NQ"}
+    completion_grace = (
+        120.0 if frequency == "5m" or str(key or "").upper() in macro_keys else 0.0
+    )
+    allowed_age = (
+        max(1.0, _number(max_age_sec, 180.0))
+        + source_delay + completion_grace
+    )
+    freshness_ok = int(age_sec is not None and age_sec <= allowed_age)
+    age_rank = -age_sec if age_sec is not None else -1e12
+    return (freshness_ok, bars, age_rank)
 
 
 def _fetch_intraday_snapshot_with_fallbacks(
@@ -1371,7 +1393,12 @@ def _fetch_intraday_snapshot_with_fallbacks(
             errors.append(f"{source_name}: {type(exc).__name__}: {str(exc)[:160]}")
 
     if candidates:
-        best = max(candidates, key=_intraday_snapshot_progress)
+        best = max(
+            candidates,
+            key=lambda item: _intraday_snapshot_progress(
+                item, now_ts=now_ts, max_age_sec=max_age_sec, key=key
+            ),
+        )
         best["fallback_reason"] = " | ".join(errors)[:1200]
         return best
     raise RuntimeError(
