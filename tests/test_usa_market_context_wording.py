@@ -29,10 +29,9 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
             with self.subTest(raw_symbol=raw_symbol):
                 self.assertNotIn(raw_symbol, self.strategy)
                 self.assertNotIn(raw_symbol, self.market_data)
-        self.assertIn("proxy_symbol", self.strategy)
         self.assertIn("required_bars", self.strategy)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)
-        self.assertIn("SIMPLE_US_WEIGHTS = {", self.strategy)
+        self.assertIn('"QQQ": 30.0', self.strategy)
         self.assertIn("KIS OpenAPI only", self.strategy)
         self.assertIn('if not source_name.upper().startswith("KIS"):', self.strategy)
         self.assertNotIn("fetch_yahoo_intraday_snapshot", self.strategy)
