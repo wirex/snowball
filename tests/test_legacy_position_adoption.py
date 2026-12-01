@@ -24,7 +24,8 @@ class LegacyPositionAdoptionTests(unittest.TestCase):
         start = SOURCE.index("def _daily_single_trade_adopt_legacy_position(")
         end = SOURCE.index("def _decision_engine_poll_positions(", start)
         helper = SOURCE[start:end]
-        self.assertIn('_kor_vwap_state_load()', helper)
+        self.assertIn('_load_legacy_kor_vwap_state()', helper)
+        self.assertIn('legacy_state.get("state_load_error")', SOURCE)
         self.assertIn('_usa_soxx_orb_load_state()', helper)
         self.assertIn('_usa_soxx_orb_reconcile_pending(legacy_state)', helper)
 
