@@ -410,10 +410,10 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertEqual(result["macro"]["IEF"]["proxy_symbol"], "IEF")
         self.assertEqual(result["macro"]["VIXY"]["source"], "Yahoo Finance")
         self.assertEqual(result["macro"]["VIXY"]["proxy_symbol"], "VIXY")
-        self.assertIn("FALLBACK:US10Y", result["kis_errors"])
-        self.assertIn("FALLBACK:VIX", result["kis_errors"])
+        self.assertIn("FALLBACK:IEF", result["kis_errors"])
+        self.assertIn("FALLBACK:VIXY", result["kis_errors"])
         self.assertFalse(result["source_health"]["kis_ief"])
-        self.assertFalse(result["source_health"]["kis_vix"])
+        self.assertFalse(result["source_health"]["kis_vixy"])
 
     def test_kor_us_market_context_uses_kis_for_ief_vixy_only(self):
         kis_macro = {
@@ -1230,7 +1230,7 @@ class MarketRegimeScoringTests(unittest.TestCase):
         self.assertIn("FALLBACK:BBB", result["kis_errors"])
         self.assertTrue(result["source_health"]["kis_soxx"])
         self.assertTrue(result["source_health"]["kis_qqq"])
-        self.assertTrue(result["source_health"]["kis_vix"])
+        self.assertTrue(result["source_health"]["kis_vixy"])
 
 
     def test_nested_incomplete_five_minute_trend_overrides_stale_root_score(self):
