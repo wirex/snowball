@@ -467,7 +467,8 @@ def _market_regime_usa_transition_action(held_direction, direction):
 
 
 def _market_regime_apply_direction(mode, result, now_kst=None):
-    """Apply READY directions; USA NEUTRAL holds and opposite directions flip ETFs."""
+    """Apply READY/PARTIAL directions; USA NEUTRAL holds and opposite directions flip ETFs."""
+
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
         return False
@@ -971,8 +972,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         f"| DAYMARKET 이력수집=10:00~17:00/18:00 KST "
         f"| 방향평가=16:00~익일 08:00 KST "
-        f"| SOXX 구성종목 {len(MARKET_REGIME_SOXX_CONSTITUENTS)}개 "
-        f"| 비중자료={MARKET_REGIME_SOXX_WEIGHTS_AS_OF} "
+        "| 입력=NQ/SOXX/VIX(VIXY)/CL=F/TNX(IEF) "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
