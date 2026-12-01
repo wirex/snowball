@@ -7706,7 +7706,7 @@ def _manual_position_session(mode):
     if mode == "USA":
         is_open, _reason = is_trading_day(mode="USA")
         session = get_usa_session(now_kst)
-        return bool(is_open and session in ("DAY", "PREMARKET", "REGULAR", "AFTER")), session
+        return bool(is_open and session in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP")), session
     if mode == "KOR":
         is_open, _reason = is_trading_day(mode="KOR")
         hm = now_kst.hour * 100 + now_kst.minute
@@ -8821,7 +8821,7 @@ def stop_loss_thread():
                     bal_mode = "KOR"
                 else:
                     _auto_usa_session = get_usa_session(now)
-                    if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                    if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP"):
                         bal_mode = "USA"
                     else:
                         time.sleep(10)
@@ -8838,7 +8838,7 @@ def stop_loss_thread():
             usa_session = ""
             if bal_mode == "USA":
                 usa_session = get_usa_session()
-                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP"):
                     time.sleep(10)
                     continue
             _stop_monitor_session = f"{bal_mode}:{usa_session or 'REGULAR'}"
