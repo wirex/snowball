@@ -614,8 +614,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
-    # Discard legacy CASH requests from the previous weak/neutral liquidation rule.
-    # NEUTRAL is now a hold/wait state, not an instruction to exit a position.
+    # Discard legacy CASH requests; neutral exits use the two-sample confirmation below.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
     if pending_flip == "CASH":
         market_state["pending_flip_direction"] = ""
@@ -1051,7 +1050,8 @@ def install_market_regime_runtime(namespace):
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
-        "_market_regime_try_buy", "_market_regime_apply_direction",
+        "_market_regime_try_buy", "_market_regime_usa_transition_action",
+        "_market_regime_usa_neutral_confirmation", "_market_regime_apply_direction",
         "_market_regime_kor_result",
         "_market_regime_kor_tick",
         "_market_regime_usa_tick", "usa_market_regime_thread",
