@@ -5,10 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.01.18
-# 12.01.18: Unify KOR/USA market-data collection, snapshot caching, and per-market locks.
+# Version: 12.01.19
+# 12.01.19: Unify JSON state persistence and market-scoped session bucket resets.
 
-VERSION = "12.01.18"
+VERSION = "12.01.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2383,8 +2383,7 @@ def _trade_journal_load():
     try:
         if not os.path.exists(TRADE_JOURNAL_PATH):
             return _trade_journal_default()
-        with open(TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        data = read_json_state_file(TRADE_JOURNAL_PATH)
         if not isinstance(data, dict):
             return _trade_journal_default()
         data.setdefault("version", 1)
@@ -2406,21 +2405,21 @@ def _trade_journal_load():
         log_to_file(f"⚠️ [TRADE JOURNAL] 읽기 실패 → 빈 저널 사용: {e}")
         return _trade_journal_default()
 
-
 def _trade_journal_save(data):
-    """저널을 임시 파일에 저장한 뒤 원자적으로 교체한다."""
+    """저널을 공통 원자적 JSON 저장기로 기록한다."""
     try:
-        os.makedirs(os.path.dirname(TRADE_JOURNAL_PATH), exist_ok=True)
         data["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
-        temp_path = TRADE_JOURNAL_PATH + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(temp_path, TRADE_JOURNAL_PATH)
+        write_json_state_file_atomic(
+            TRADE_JOURNAL_PATH,
+            data,
+            ensure_ascii=False,
+            indent=2,
+            fsync=False,
+        )
         return True
     except Exception as e:
         log_to_file(f"⚠️ [TRADE JOURNAL] 저장 실패: {e}")
         return False
-
 
 def _trade_journal_context_from_live():
     """진입 당시의 Quant 방향 및 상태를 보존한다. 수동 주문이면 참고 정보로만 저장한다."""
@@ -3330,17 +3329,11 @@ def reset_daily_variables(mode=None):
             }
 
         whipsaw_states = LIVE_CONFIG.get("_EMA520_WHIPSAW_GUARD_STATE") or {}
-        if not isinstance(whipsaw_states, dict):
-            whipsaw_states = {}
-        else:
-            whipsaw_states = dict(whipsaw_states)
         for _mode in reset_modes:
-            whipsaw_states.pop(_mode, None)
+            whipsaw_states = remove_market_state_bucket(whipsaw_states, _mode)
         LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = whipsaw_states
 
         pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
-        if not isinstance(pending_map, dict):
-            pending_map = {}
         pending_remains = bool(pending_map)
         LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = pending_remains
         if pending_remains:
@@ -3355,7 +3348,6 @@ def reset_daily_variables(mode=None):
         + suffix
     )
     return True
-
 
 def arm_reentry_wait(mode: str, blocked_direction: str, ticker: str = "", reason: str = "SELL"):
     """전량 매도 후 동일 방향 자동 재진입을 잠근다."""
@@ -3423,22 +3415,16 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     if mode not in ("KOR", "USA"):
         return
 
-    _engine_reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
-    if not isinstance(_engine_reset_dates, dict):
-        _engine_reset_dates = {}
-    else:
-        _engine_reset_dates = dict(_engine_reset_dates)
-    _engine_reset_dates[mode] = _session_date(mode)
-    LIVE_CONFIG["_ENGINE_RESET_DATE"] = _engine_reset_dates
+    LIVE_CONFIG["_ENGINE_RESET_DATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_ENGINE_RESET_DATE"), mode, _session_date(mode)
+    )
     _clear_directional_display_memory(mode)
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
-    _primary_trend_states = LIVE_CONFIG.get("_PRIMARY_TREND_STATE") or {}
-    if not isinstance(_primary_trend_states, dict):
-        _primary_trend_states = {}
-    _primary_trend_states.pop(mode, None)
-    LIVE_CONFIG["_PRIMARY_TREND_STATE"] = _primary_trend_states
+    LIVE_CONFIG["_PRIMARY_TREND_STATE"] = remove_market_state_bucket(
+        LIVE_CONFIG.get("_PRIMARY_TREND_STATE"), mode
+    )
     LIVE_CONFIG["AI_TREND_DIRECTION"] = "NEUTRAL"
     _set_ai_final_direction("NEUTRAL")
     LIVE_CONFIG["PENDING_SIGNAL"] = None
@@ -3452,68 +3438,60 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     LIVE_CONFIG["_STATE_RESTORED_SESSION_DATE"] = ""
     LIVE_CONFIG["_STATE_RESTORED_TS"] = 0.0
 
-    _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
-    if not isinstance(_final_direction_event_states, dict):
-        _final_direction_event_states = {}
-    _final_direction_event_states[mode] = {}
-    LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _final_direction_event_states
+    LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE"), mode, {}
+    )
+    LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE"),
+        mode,
+        {
+            "price": None, "bar_key": "", "direction": "NEUTRAL",
+            "session_date": _session_date(mode),
+        },
+    )
+    LIVE_CONFIG["_PRICE_PATTERN_STATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_PRICE_PATTERN_STATE"),
+        mode,
+        {
+            "candidate": None, "extreme_price": None, "candidate_bar": None,
+            "watch_bars": 0, "last_bar_key": None, "direction": "NEUTRAL",
+            "bias_direction": None, "bias_count": 0,
+            "rapid_direction": None, "rapid_count": 0, "rapid_candidate": None,
+        },
+    )
+    LIVE_CONFIG["_MAJOR_SWING_3M_STATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_MAJOR_SWING_3M_STATE"),
+        mode,
+        {
+            "direction": "NEUTRAL", "last_bar_key": None, "last_confirmed_key": None,
+            "session_date": "", "bars": {}, "structure_high_label": None,
+            "structure_low_label": None, "structure_pending_direction": "",
+            "structure_pending_break_level": None,
+            "structure_pending_extreme_price": None,
+            "structure_pending_confirm_i": -1, "structure_pending_key": "",
+            "structure_break_key": None,
+        },
+    )
+    LIVE_CONFIG["_MA10_DIRECTION_STATE"] = set_market_state_bucket(
+        LIVE_CONFIG.get("_EMA520_CROSS_STATE"),
+        mode,
+        {
+            "session_date": _session_date(mode), "direction": "NEUTRAL",
+            "pending_direction": "", "pending_count": 0, "last_bar_key": "",
+            "last_signal_bar_key": "", "last_trigger": "EMA520_SESSION_RESET",
+        },
+    )
 
-    # 10.16.09: 새 세션에서는 이전 거래일의 종가 기준을 폐기한다.
-    _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
-    _close_anchor_states[mode] = {
-        "price": None, "bar_key": "", "direction": "NEUTRAL",
-        "session_date": _session_date(mode),
-    }
-    LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = _close_anchor_states
-
-    # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
-    pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
-    pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
-    swing_state=LIVE_CONFIG.get("_MAJOR_SWING_3M_STATE") or {}
-    swing_state[mode]={
-        "direction":"NEUTRAL",
-        "last_bar_key":None,
-        "last_confirmed_key":None,
-        "session_date":"",
-        "bars":{},
-        "structure_high_label":None,
-        "structure_low_label":None,
-        "structure_pending_direction":"",
-        "structure_pending_break_level":None,
-        "structure_pending_extreme_price":None,
-        "structure_pending_confirm_i":-1,
-        "structure_pending_key":"",
-        "structure_break_key":None,
-    }
-    LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
-    LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
-    ma10_states = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
-    if not isinstance(ma10_states, dict):
-        ma10_states = {}
-    ma10_states[mode] = {
-        "session_date": _session_date(mode),
-        "direction": "NEUTRAL",
-        "pending_direction": "",
-        "pending_count": 0,
-        "last_bar_key": "",
-        "last_signal_bar_key": "",
-        "last_trigger": "EMA520_SESSION_RESET",
-    }
-    LIVE_CONFIG["_MA10_DIRECTION_STATE"] = ma10_states
-
-    # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
-    # 9.30.19: KOR 후보 상태도 USA와 분리해 초기화한다.
     if mode == "KOR":
         LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
 
-    # 장마감 상태는 시장별 세션마다 새로 시작
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
     LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
     LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
@@ -3523,7 +3501,6 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
     }
 
     try:
-        # 새 거래일 세션의 의도적인 NEUTRAL 초기화는 그대로 저장한다.
         save_engine_state(preserve_last_direction=False)
     except Exception:
         pass
@@ -3532,30 +3509,6 @@ def _reset_engine_session_for_mode(mode: str, reason: str):
         COL_SUMM,
         f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
     )
-
-_MARKET_RUNTIME_SHARED_KEYS = (
-    "CURRENT_MODE",
-    "TREND_DIRECTION",
-    "FINAL_SIGNAL_DIRECTION",
-    "AI_TREND_DIRECTION",
-    "AI_FINAL_DIRECTION",
-    "PENDING_SIGNAL",
-    "PENDING_COUNT",
-    "PENDING_BAR_KEY",
-    "ST_FLIP_TS",
-    "LAST_CONFIRMED_SIGNAL",
-    "_LAST_FLAT_FILL",
-    "_STATE_RESTORED",
-    "_STATE_RESTORED_DIRECTION",
-    "_STATE_RESTORED_SESSION_DATE",
-    "_STATE_RESTORED_TS",
-    "MARKET_CLOSE_DONE",
-    "MARKET_CLOSE_NOTIFIED",
-    "MARKET_CLOSE_IN_PROGRESS",
-    "_ENGINE_SESSION",
-    "_LAST_OBS_DECISION",
-)
-
 
 def _run_in_market_runtime_mode(mode: str, callback):
     """Run a market reset/save without leaking shared scalar state to the other market."""
@@ -3598,8 +3551,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
     snapshot = {}
     keys = (
         "CURRENT_MODE", "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
-        "_LAST_BUY_SIGNAL_NOTICE",
-        "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS", "_PRICE_PATTERN_STATE",
+        "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
         "_STATE_RESTORED_SESSION_DATE", "_STATE_RESTORED_TS",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
@@ -3735,7 +3687,6 @@ def process_market_session_boundaries(mode: str):
 def maybe_rollover_engine_session(mode: str):
     """매일 위험관리 세션은 갱신하고, 방향/EMA/구조 엔진 상태는 2일마다 초기화한다."""
     mode = str(mode or "").upper().strip()
-
     if mode not in ("KOR", "USA"):
         return False
 
@@ -3744,7 +3695,6 @@ def maybe_rollover_engine_session(mode: str):
         if now.hour < 8 or (now.hour == 8 and now.minute < 30):
             return False
     else:
-        # USA는 KIS DAY 종료 KST 17:00(DST) / 18:00(표준시) 이후 새 거래일로 전환한다.
         now_kst = _as_kst_datetime()
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         day_end_hm = "1700" if bool(now_ny.dst()) else "1800"
@@ -3753,7 +3703,6 @@ def maybe_rollover_engine_session(mode: str):
 
     today = _session_date(mode)
     key = f"{mode}:{today}"
-
     if LIVE_CONFIG.get("_ENGINE_SESSION") == key:
         return False
 
@@ -3769,21 +3718,15 @@ def maybe_rollover_engine_session(mode: str):
         saved.get("ENGINE_RESET_DATE") or saved_date or today
     ).strip() or today
 
-    # Keep the two markets' reset clocks independent.
-    _reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
-    if not isinstance(_reset_dates, dict):
-        _reset_dates = {}
-    else:
-        _reset_dates = dict(_reset_dates)
-    _reset_dates[mode] = saved_reset_date
-    LIVE_CONFIG["_ENGINE_RESET_DATE"] = _reset_dates
+    reset_dates = LIVE_CONFIG.get("_ENGINE_RESET_DATE") or {}
+    LIVE_CONFIG["_ENGINE_RESET_DATE"] = set_market_state_bucket(
+        reset_dates, mode, saved_reset_date
+    )
 
     def _sync_current_market_session_key():
-        # Same-date restart: reconnect the session key without reopening close state.
         LIVE_CONFIG["_ENGINE_SESSION"] = key
 
     def _mark_current_market_session():
-        # A new market date starts a new daily close/notification cycle.
         LIVE_CONFIG["_ENGINE_SESSION"] = key
         LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
@@ -3792,8 +3735,6 @@ def maybe_rollover_engine_session(mode: str):
     reset_age_days = _engine_reset_age_days(mode, saved_reset_date, today)
     reset_due = _engine_reset_interval_due(mode, saved_reset_date, today)
 
-    # A restart within the same market date is not a daily rollover.
-    # Still enforce the two-calendar-day full reset if that date is now due.
     if saved_date == today or saved_sess == key:
         if reset_due:
             reset_engine_session(
@@ -3809,24 +3750,15 @@ def maybe_rollover_engine_session(mode: str):
         _run_in_market_runtime_mode(mode, _sync_current_market_session_key)
         return False
 
-    # Daily account-equity baselines are still refreshed for each market date.
-    baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
-    current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
-    loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
-    session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
-    last_sample_map = LIVE_CONFIG.get("DAILY_EQUITY_LAST_SAMPLE_TS") or {}
-
-    baseline_map.pop(mode, None)
-    current_map.pop(mode, None)
-    loss_map.pop(mode, None)
-    session_map.pop(mode, None)
-    last_sample_map.pop(mode, None)
-
-    LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
-    LIVE_CONFIG["DAILY_EQUITY_CURRENT"] = current_map
-    LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"] = loss_map
-    LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
-    LIVE_CONFIG["DAILY_EQUITY_LAST_SAMPLE_TS"] = last_sample_map
+    equity_maps = (
+        "DAILY_EQUITY_BASELINE", "DAILY_EQUITY_CURRENT",
+        "DAILY_EQUITY_LOSS_PCT", "DAILY_EQUITY_SESSION",
+        "DAILY_EQUITY_LAST_SAMPLE_TS",
+    )
+    for config_key in equity_maps:
+        LIVE_CONFIG[config_key] = remove_market_state_bucket(
+            LIVE_CONFIG.get(config_key), mode
+        )
 
     _run_in_market_runtime_mode(mode, _mark_current_market_session)
 
@@ -3851,10 +3783,8 @@ def maybe_rollover_engine_session(mode: str):
             f"| {age_text} | 2일 경과 시 초기화",
         )
 
-    # Keep the existing daily trade/loss/equity risk cadence; only engine memory is two-day.
     reset_daily_variables(mode=mode)
     return True
-
 
 def ensure_session_equity_baseline():
     """
@@ -7295,6 +7225,8 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
 
 # KIS market-data acquisition is isolated from the server entry point.
+from state_persistence_runtime import install_state_persistence_runtime as _install_state_persistence_runtime
+globals().update(_install_state_persistence_runtime(globals()))
 from market_data_runtime import install_market_data_runtime as _install_market_data_runtime
 globals().update(_install_market_data_runtime(globals()))
 
@@ -8712,8 +8644,7 @@ def _manual_position_load_state():
         try:
             if not os.path.exists(MANUAL_POSITION_STATE_PATH):
                 return _manual_position_default_state()
-            with open(MANUAL_POSITION_STATE_PATH, "r", encoding="utf-8") as handle:
-                state = json.load(handle)
+            state = read_json_state_file(MANUAL_POSITION_STATE_PATH)
             if not isinstance(state, dict):
                 return _manual_position_default_state()
             if not isinstance(state.get("positions"), dict):
@@ -8728,23 +8659,22 @@ def _manual_position_load_state():
             )
             return _manual_position_default_state()
 
-
 def _manual_position_save_state(state):
     if not isinstance(state, dict):
         return False
     with MANUAL_POSITION_STATE_LOCK:
         try:
-            os.makedirs(os.path.dirname(MANUAL_POSITION_STATE_PATH), exist_ok=True)
             state["version"] = 1
             state["updated_at"] = datetime.now(
                 ZoneInfo("Asia/Seoul")
             ).isoformat(timespec="seconds")
-            temp_path = MANUAL_POSITION_STATE_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, indent=2)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, MANUAL_POSITION_STATE_PATH)
+            write_json_state_file_atomic(
+                MANUAL_POSITION_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                fsync=True,
+            )
             LIVE_CONFIG["_MANUAL_POSITION_STATE"] = state
             return True
         except Exception as exc:
@@ -8753,7 +8683,6 @@ def _manual_position_save_state(state):
                 f"{type(exc).__name__}: {exc}"
             )
             return False
-
 
 def _manual_position_get_state():
     state = LIVE_CONFIG.get("_MANUAL_POSITION_STATE")
@@ -8813,8 +8742,7 @@ def _range_guard_load_state():
         try:
             if not os.path.exists(RANGE_GUARD_STATE_PATH):
                 return _range_guard_default_state()
-            with open(RANGE_GUARD_STATE_PATH, "r", encoding="utf-8") as handle:
-                state = json.load(handle)
+            state = read_json_state_file(RANGE_GUARD_STATE_PATH)
             if not isinstance(state, dict):
                 return _range_guard_default_state()
             state.setdefault("version", 1)
@@ -8848,23 +8776,22 @@ def _range_guard_load_state():
             )
             return _range_guard_default_state()
 
-
 def _range_guard_save_state(state):
     if not isinstance(state, dict):
         return False
     with RANGE_GUARD_STATE_LOCK:
         try:
-            os.makedirs(os.path.dirname(RANGE_GUARD_STATE_PATH), exist_ok=True)
             state["version"] = 1
             state["updated_at"] = datetime.now(
                 ZoneInfo("Asia/Seoul")
             ).isoformat(timespec="seconds")
-            temp_path = RANGE_GUARD_STATE_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, indent=2)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, RANGE_GUARD_STATE_PATH)
+            write_json_state_file_atomic(
+                RANGE_GUARD_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                fsync=True,
+            )
             LIVE_CONFIG["_RANGE_GUARD_STATE"] = state
             return True
         except Exception as exc:
@@ -8873,7 +8800,6 @@ def _range_guard_save_state(state):
                 f"{type(exc).__name__}: {exc}"
             )
             return False
-
 
 def _range_guard_get_state():
     state = LIVE_CONFIG.get("_RANGE_GUARD_STATE")
@@ -11802,8 +11728,7 @@ def _kor_vwap_state_load():
             return KOR_VWAP_STATE
         try:
             if os.path.exists(KOR_VWAP_STATE_PATH):
-                with open(KOR_VWAP_STATE_PATH, "r", encoding="utf-8") as handle:
-                    loaded = json.load(handle)
+                loaded = read_json_state_file(KOR_VWAP_STATE_PATH)
                 if not isinstance(loaded, dict):
                     raise ValueError("state root is not an object")
                 state = kor_vwap_default_state()
@@ -11823,21 +11748,21 @@ def _kor_vwap_state_load():
             )
         return KOR_VWAP_STATE
 
-
 def _kor_vwap_state_save(force=False):
     state = _kor_vwap_state_load()
     now_ts = time.time()
     if not force and now_ts - float(state.get("last_save_ts", 0) or 0) < 20.0:
         return True
     try:
-        os.makedirs(os.path.dirname(KOR_VWAP_STATE_PATH), exist_ok=True)
         state["last_save_ts"] = now_ts
-        temp_path = KOR_VWAP_STATE_PATH + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as handle:
-            json.dump(state, handle, ensure_ascii=False, indent=2, default=str)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_path, KOR_VWAP_STATE_PATH)
+        write_json_state_file_atomic(
+            KOR_VWAP_STATE_PATH,
+            state,
+            ensure_ascii=False,
+            indent=2,
+            default=str,
+            fsync=True,
+        )
         return True
     except Exception as exc:
         log_to_file(
@@ -11845,7 +11770,6 @@ def _kor_vwap_state_save(force=False):
             f"| {type(exc).__name__}: {exc}"
         )
         return False
-
 
 def _kor_vwap_fetch_investor_row(market_code, sector_code):
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market"
@@ -12643,8 +12567,7 @@ def _decision_engine_trade_state_load():
         state = _decision_engine_trade_state_default()
         try:
             if os.path.exists(DECISION_ENGINE_TRADE_STATE_PATH):
-                with open(DECISION_ENGINE_TRADE_STATE_PATH, "r", encoding="utf-8") as handle:
-                    loaded = json.load(handle)
+                loaded = read_json_state_file(DECISION_ENGINE_TRADE_STATE_PATH)
                 if isinstance(loaded, dict):
                     state.update(loaded)
         except Exception as exc:
@@ -12672,18 +12595,19 @@ def _decision_engine_trade_state_load():
         DECISION_ENGINE_TRADE_STATE = state
         return state
 
-
 def _decision_engine_trade_state_save():
     state = DECISION_ENGINE_TRADE_STATE
     if not isinstance(state, dict):
         return False
     with DECISION_ENGINE_TRADE_STATE_LOCK:
         try:
-            os.makedirs(os.path.dirname(DECISION_ENGINE_TRADE_STATE_PATH), exist_ok=True)
-            temp_path = DECISION_ENGINE_TRADE_STATE_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, indent=2)
-            os.replace(temp_path, DECISION_ENGINE_TRADE_STATE_PATH)
+            write_json_state_file_atomic(
+                DECISION_ENGINE_TRADE_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                fsync=False,
+            )
             return True
         except Exception as exc:
             log_event_keepalive(
@@ -12692,7 +12616,6 @@ def _decision_engine_trade_state_save():
                 interval_sec=300,
             )
             return False
-
 
 def _decision_engine_reconcile_pending(mode, state, holdings=None):
     mode = str(mode or "").upper().strip()
@@ -13018,8 +12941,7 @@ def _usa_soxx_orb_load_state():
         try:
             if not os.path.exists(USA_SOXX_ORB_STATE_PATH):
                 return _usa_soxx_orb_default_state()
-            with open(USA_SOXX_ORB_STATE_PATH, "r", encoding="utf-8") as handle:
-                raw = json.load(handle)
+            raw = read_json_state_file(USA_SOXX_ORB_STATE_PATH)
             if not isinstance(raw, dict):
                 raise ValueError("SOXX ORB state root is not an object")
             state = _usa_soxx_orb_default_state()
@@ -13035,19 +12957,19 @@ def _usa_soxx_orb_load_state():
             )
             return _usa_soxx_orb_default_state()
 
-
 def _usa_soxx_orb_save_state(state):
     with USA_SOXX_ORB_STATE_LOCK:
         try:
             if not isinstance(state, dict):
                 return False
-            os.makedirs(os.path.dirname(USA_SOXX_ORB_STATE_PATH), exist_ok=True)
-            temp_path = USA_SOXX_ORB_STATE_PATH + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as handle:
-                json.dump(state, handle, ensure_ascii=False, indent=2, default=str)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, USA_SOXX_ORB_STATE_PATH)
+            write_json_state_file_atomic(
+                USA_SOXX_ORB_STATE_PATH,
+                state,
+                ensure_ascii=False,
+                indent=2,
+                default=str,
+                fsync=True,
+            )
             LIVE_CONFIG["_USA_SOXX_ORB_STATE"] = state
             return True
         except Exception as exc:
@@ -13057,7 +12979,6 @@ def _usa_soxx_orb_save_state(state):
                 interval_sec=300,
             )
             return False
-
 
 def _usa_soxx_orb_holdings(force=False):
     try:
