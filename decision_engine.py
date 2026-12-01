@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from threading import RLock
 from typing import Any, Callable, Mapping
 
+from forecast_engine import MIN_DIRECTION_CONFIDENCE
 
-VERSION = "12.02.05"
+
+VERSION = "12.02.06"
 # Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0
@@ -29,34 +31,44 @@ def _normalize_result(
 ) -> dict[str, Any]:
     raw = raw if isinstance(raw, Mapping) else {}
     status = str(raw.get("status") or "DATA_WAIT").upper()
+    # PARTIAL is diagnostic-only. It must never become a tradeable direction.
+    if status == "PARTIAL":
+        status = "DATA_WAIT"
     score_value = raw.get("score")
     score = _number(score_value, 0.0)
+    confidence_value = raw.get("confidence")
+    confidence = max(0.0, min(100.0, _number(confidence_value, 100.0)))
 
-    if status not in {"READY", "PARTIAL"} or score_value is None:
+    score_is_usable = status == "READY" and score_value is not None
+    if not score_is_usable:
         direction = "NEUTRAL"
         weight = 0.0
         decision = "WAIT"
         if status not in {"ERROR", "DATA_ERROR"}:
             status = "DATA_WAIT"
-    elif score >= BULLISH_THRESHOLD:
-        direction = "BULLISH"
-        weight = round(min(100.0, abs(score)), 2)
-        decision = "BULLISH"
-    elif score <= BEARISH_THRESHOLD:
-        direction = "BEARISH"
-        weight = round(min(100.0, abs(score)), 2)
-        decision = "BEARISH"
     else:
-        direction = "NEUTRAL"
-        weight = 0.0
-        decision = "WAIT"
+        supplied_direction = str(raw.get("direction") or "").upper().strip()
+        if supplied_direction in {"BULLISH", "BEARISH", "NEUTRAL"}:
+            direction = supplied_direction
+        elif score >= BULLISH_THRESHOLD:
+            direction = "BULLISH"
+        elif score <= BEARISH_THRESHOLD:
+            direction = "BEARISH"
+        else:
+            direction = "NEUTRAL"
+
+        if direction in {"BULLISH", "BEARISH"} and confidence < MIN_DIRECTION_CONFIDENCE:
+            direction = "NEUTRAL"
+        weight = round(min(100.0, abs(score)), 2) if direction != "NEUTRAL" else 0.0
+        decision = direction if direction in {"BULLISH", "BEARISH"} else "WAIT"
 
     return {
         "version": VERSION,
         "market": market,
         "direction": direction,
         "weight": weight,
-        "score": round(score, 2) if score_value is not None else None,
+        "score": round(score, 2) if score_is_usable else None,
+        "confidence": round(confidence, 2) if score_is_usable else 0.0,
         "decision": decision,
         "status": status,
         "reason": str(raw.get("reason") or "판단 근거 없음"),
@@ -66,10 +78,9 @@ def _normalize_result(
         "details": {
             key: deepcopy(value)
             for key, value in raw.items()
-            if key not in {"direction", "score", "status", "reason", "data_key"}
+            if key not in {"direction", "score", "status", "reason", "data_key", "confidence"}
         },
     }
-
 
 def _error_result(market: str, exc: Exception) -> dict[str, Any]:
     return _normalize_result(
@@ -92,7 +103,7 @@ class DecisionEngine:
         usa_scorer: Callable[..., Mapping[str, Any]] | None = None,
     ) -> None:
         if kor_scorer is None or usa_scorer is None:
-            from market_regime_strategy import score_kor_decision, score_usa_decision
+            from forecast_engine import score_kor_decision, score_usa_decision
             kor_scorer = kor_scorer or score_kor_decision
             usa_scorer = usa_scorer or score_usa_decision
         self._kor_scorer = kor_scorer
