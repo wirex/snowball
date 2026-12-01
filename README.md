@@ -2,7 +2,7 @@
 
 ## Current production architecture — 12.02.02
 
-**Unused strategy and command-sheet cleanup — 12.02.02:** Removed the uncalled GainzAlgo/session-VWAP implementation and obsolete KOR VWAP investor-flow/USD-KRW polling code. The KOR worker now calls the shared Decision Engine directly. The prior KOR VWAP JSON ledger is retained as a read-only migration source so any already-tracked legacy holding or pending order cannot be orphaned. Telegram commands still execute and receive chat replies, but no longer create `TELEGRAM_COMMAND` rows in the Google Sheets `DECISION` column; actual trade/fill records remain unchanged.
+**Unused strategy cleanup — 12.02.02:** Removed the uncalled GainzAlgo/session-VWAP implementation and obsolete KOR VWAP investor-flow/USD-KRW polling code. The KOR worker now calls the shared Decision Engine directly. The prior KOR VWAP JSON ledger is retained as a read-only migration source so any already-tracked legacy holding or pending order cannot be orphaned.
 
 **Direction thresholds and first-entry confirmation — 12.02.01:** Both KOR and USA use one shared score boundary: `score >= +10` is BULLISH, `score <= -10` is BEARISH, and values strictly between -10 and +10 are NEUTRAL. A first entry now requires two consecutive distinct completed 1-minute samples in the same direction before the signal or order path proceeds. The existing two-sample reversal and NEUTRAL-exit confirmations, KIS-only USA ETF inputs, position carry, and broker/session safety gates are unchanged.
 
