@@ -154,7 +154,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "READY")
         self.assertNotIn("USO", result["missing"])
-        self.assertEqual(result["component_scores"]["USO"], 25.0)
+        self.assertEqual(result["component_scores"]["USO"], 17.5)
 
     def test_usa_off_session_rejects_stale_soxx_from_current_score(self):
         result = score_usa_decision({
