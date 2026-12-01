@@ -45,7 +45,7 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertNotIn("reset_daily_variables(", notice)
         self.assertIn("_engine_reset_interval_due(mode, saved_reset_date, today)", rollover)
         self.assertIn("if reset_due:", rollover)
-        self.assertIn("reset_engine_session(mode,", rollover)
+        self.assertRegex(rollover, r"reset_engine_session\(\s*mode,")
         self.assertIn("ENGINE STATE KEEP", rollover)
 
     def test_reset_date_is_persisted_per_market(self):
