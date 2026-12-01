@@ -230,17 +230,17 @@ def _market_regime_status_message(mode, result, now_kst=None):
         us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
     else:
         names = {
-            "NQ": "나스닥 선물", "SOXX": "SOXX", "VIX": "VIX/VIXY",
-            "OIL": "원유 USO ETF", "TNX": "미국 10년물 TNX/IEF",
+            "QQQ": "나스닥 선물", "SOXX": "SOXX", "VIXY": "VIXY/VIXY",
+            "USO": "원유 USO ETF", "IEF": "미국 10년물 IEF/IEF",
         }
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF"):
             value = _safe_float(factors.get(key), None)
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
             price_suffix = (
-                f" | 실제 ETF 가격 ${price:,.2f}"
-                if key == "SOXX" and price is not None else ""
+                f" | ETF 가격 ${price:,.2f}"
+                if price is not None else ""
             )
             lines.append(
                 f"  - {names[key]}: {suffix} "
@@ -252,7 +252,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF"):
             value = _safe_float(us_scores.get(key), None)
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
             proxy = str(row.get("proxy_symbol") or row.get("symbol") or "")
@@ -263,7 +263,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     # Show freshness for every factor, including factors that contributed a score.
     if mode == "USA":
         quality_items = []
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF"):
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             age_sec = _safe_float(row.get("age_sec"), None)
@@ -297,7 +297,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     source_rows = us_rows if mode == "KOR" else rows
     if isinstance(source_rows, dict):
         source_items = []
-        for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+        for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF"):
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
             source = str(row.get("source") or "").strip()
             symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
@@ -309,7 +309,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     source_errors = details.get("source_errors")
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
-        for key in ("FUTURES_MASTER", "NQ", "SOXX", "VIXY", "IEF", "OIL", "KIS", "KIS_FUTURES"):
+        for key in ("QQQ", "SOXX", "VIXY", "IEF", "USO", "UUP", "KIS"):
             message = str(source_errors.get(key) or "").strip()
             if message:
                 diagnostic_items.append(f"{key}: {message[:180]}")
@@ -592,63 +592,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     result_details = result.get("details") if isinstance(result.get("details"), dict) else {}
     vix_risk = result_details.get("vix_risk") if isinstance(result_details.get("vix_risk"), dict) else {}
 
-    # Confirmed VIX panic bypasses ordinary direction/strength confirmation.
-    vix_emergency = bool(
-        mode == "USA"
-        and status in {"READY", "PARTIAL"}
-        and vix_risk.get("risk_off")
-        and direction == "BEARISH"
-    )
-    pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
-    if vix_emergency:
-        market_state["pending_flip_direction"] = "BEARISH"
-        market_state["pending_flip_reason"] = (
-            "VIX SPIKE + VIX/VIX3M 기간구조 역전 — " + str(vix_risk.get("reason") or "긴급 Risk-Off")
-        )
-        market_state["candidate_direction"] = ""
-        market_state["candidate_count"] = 0
-        _market_regime_state_save()
-
-        if not isinstance(position, dict):
-            if _daily_single_trade_adopt_matching_account_holding(
-                mode, fast_state, "BEARISH", now_kst
-            ):
-                position = (fast_state.get("positions") or {}).get(mode)
-                held_direction = _market_regime_position_direction(position)
-
-        if isinstance(position, dict):
-            # Keep an already-held SOXS position; liquidate only the opposite
-            # managed ETF, then reconcile flat before acquiring SOXS.
-            if held_direction == "BEARISH":
-                # A renewed confirmed Risk-Off regime cancels a stale weak-regime
-                # cash-out request on the already-held SOXS position.
-                position["exit_requested"] = False
-                position["exit_reason"] = ""
-                position["exit_source"] = ""
-                fast_state["positions"]["USA"] = position
-                _decision_engine_trade_state_save()
-                market_state["pending_flip_direction"] = ""
-                market_state["pending_flip_reason"] = ""
-                market_state["candidate_direction"] = ""
-                market_state["candidate_count"] = 0
-                _market_regime_state_save()
-                return False
-            ticker = str(position.get("ticker") or "").upper().strip()
-            _decision_engine_process_exit(
-                mode, ticker, "VIX_SPIKE_RISK_OFF_TO_BEARISH", now_kst
-            )
-            _market_regime_state_save()
-            return False
-
-        if local_clock < entry_start:
-            _market_regime_state_save()
-            return False
-        signal_key = f"{mode}:{session_date}:VIX_SPIKE:{source_key}:BEARISH"
-        return _market_regime_try_buy(
-            mode, "BEARISH", market_state["pending_flip_reason"],
-            now_kst, market_state, signal_key,
-        )
-
     # Discard legacy CASH requests from the previous weak/neutral liquidation rule.
     # NEUTRAL is now a hold/wait state, not an instruction to exit a position.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
@@ -895,7 +838,7 @@ def _market_regime_kor_result(now_kst, market):
         snapshot.get("futures"),
         snapshot["stocks"].get("SAMSUNG"),
         snapshot["stocks"].get("SK_HYNIX"),
-        *(snapshot["us_market"].get(key) for key in ("NQ", "SOXX", "VIX", "OIL", "TNX")),
+        *(snapshot["us_market"].get(key) for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF")),
     ):
         stamp = _safe_float((item or {}).get("timestamp"), 0.0)
         key_parts.append(str(int(stamp) // 60) if stamp > 0 else "NA")
@@ -928,7 +871,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
     snapshot["off_session"] = session != "REGULAR"
     latest = []
-    for key in ("NQ", "SOXX", "VIX", "OIL", "TNX"):
+    for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF"):
         item = snapshot.get(key)
         if isinstance(item, dict):
             stamp = _safe_float(item.get("timestamp"), 0.0)
@@ -950,7 +893,7 @@ def usa_market_regime_thread():
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
         f"| 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) "
         f"| DAYMARKET 세션 연속 데이터 사용 "
-        "| 입력=NQ/SOXX/VIX(VIXY)/USO(ETF)/TNX(IEF) "
+        "| 입력=QQQ/SOXX/VIXY/USO/IEF ETF 완료봉 "
         "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
