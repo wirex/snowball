@@ -16,8 +16,13 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.01.14"', DECISION)
-        self.assertIn('# Version: 12.01.14', SERVER.splitlines()[:10])
+        server_version_line = next(
+            line for line in SERVER.splitlines() if line.startswith('VERSION = "')
+        )
+        version = server_version_line.split('"')[1]
+        self.assertRegex(version, r"^\\d{1,2}\\.\\d{2}\\.\\d{2}$")
+        self.assertIn(f'VERSION = "{version}"', DECISION)
+        self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
     def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
