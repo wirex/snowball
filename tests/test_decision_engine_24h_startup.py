@@ -128,11 +128,34 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
         self.assertIn("if not _market_regime_engine_window_active(mode, now_kst):", REGIME)
-        self.assertIn("if local_clock >= close_start:", REGIME)
-        self.assertIn("if local_clock < entry_start:", REGIME)
+        self.assertIn('if mode == "KOR":\n        entry_start, close_start', REGIME)
+        self.assertIn('if mode == "KOR" and local_clock < entry_start:', REGIME)
+        self.assertNotIn("if local_clock < entry_start:", REGIME)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', REGIME + SERVER)
         self.assertIn('if not is_regular_auto_trade_session(mode, "SELL", now_kst):', EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
+
+    def test_usa_positions_have_no_scheduled_eod_or_calendar_rollover_exit(self):
+        poll_start = SERVER.index("def _decision_engine_poll_positions(")
+        poll_end = SERVER.index("def decision_engine_exit_monitor_thread(", poll_start)
+        poller = SERVER[poll_start:poll_end]
+        self.assertNotIn("EOD_15_50", poller)
+        self.assertIn('if mode == "KOR":', poller)
+        self.assertIn('EOD_15_15', poller)
+
+        exit_start = EXIT.index("def _decision_engine_process_exit(")
+        exit_end = EXIT.index("def install_position_exit_runtime(", exit_start)
+        exit_manager = EXIT[exit_start:exit_end]
+        self.assertNotIn('position["exit_reason"] = "EOD_15_50"', exit_manager)
+        self.assertNotIn('position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"', exit_manager)
+        self.assertIn('position["exit_reason"] = "EOD_15_15"', exit_manager)
+
+        close_start = SERVER.index("def check_market_time():")
+        close_end = SERVER.find("\ndef ", close_start + 10)
+        close_router = SERVER[close_start:close_end]
+        self.assertNotIn('close_all_positions_at_market_close(close_reason="USA_DAY")', close_router)
+        self.assertNotIn('close_all_positions_at_market_close(close_reason="USA_AFTER")', close_router)
+
 
     def test_position_exit_monitor_remains_independent_of_scoring_windows(self):
         start = SERVER.index("def decision_engine_exit_monitor_thread():")
