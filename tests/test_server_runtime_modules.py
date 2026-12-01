@@ -16,7 +16,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
 
     def test_boot_and_session_notifications_reach_both_channels(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "12.01.05"', source)
+        self.assertIn('VERSION = "12.01.10"', source)
         self.assertIn('log_to_sheet_col(COL_SUMM, _system_start_msg', source)
         self.assertIn('send_telegram_message(_system_start_msg', source)
         self.assertGreaterEqual(source.count("notify_market_session_boundaries()"), 3)
@@ -70,24 +70,34 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("_market_regime_apply_direction", installed)
         self.assertIn("usa_market_regime_thread", installed)
 
-    def test_usa_decision_engine_uses_kis_stocks_and_external_index_providers(self):
+    def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
-        self.assertIn("def _fetch_kis_usa_market_regime_snapshot(", server_source)
-        self.assertIn("/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice", server_source)
-        self.assertIn('"HHDFS76950200"', server_source)
-        self.assertNotIn("/uapi/overseas-price/v1/quotations/inquire-time-indexchartprice", server_source)
-        self.assertNotIn('"FHKST03030200"', server_source)
-        self.assertIn('("US10Y", "IEF", ("NAS",))', server_source)
-        self.assertIn('("VIX", "VIXY", ("AMS", "NAS"))', server_source)
-        self.assertIn("def _fetch_kis_usa_macro_etf_snapshots(", server_source)
-        self.assertIn('result["macro"][macro_key] = best_snapshot', server_source)
-        self.assertIn('SOX 지수는 외부 지수 공급자 사용', server_source)
-        self.assertNotIn('ETF 대체지표는 Databento', server_source)
-        self.assertIn('kis_snapshot_fetcher=_fetch_kis_usa_market_regime_snapshot', runtime_source)
-        # Dated NQ/WTI contracts and their exchange timezones are not guessed.
-        self.assertNotIn("KIS_USA_NQ_FUTURE_CODE", server_source)
-        self.assertNotIn("KIS_USA_WTI_FUTURE_CODE", server_source)
+        strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+        decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+
+        self.assertIn('VERSION = "12.01.10"', decision_source)
+        self.assertIn("def _fetch_kis_kor_decision_snapshot(", server_source)
+        self.assertIn("def _fetch_kis_usa_simple_snapshot(", server_source)
+        self.assertIn('"005930"', server_source)
+        self.assertIn('"000660"', server_source)
+        self.assertIn("inquire-time-fuopchartprice", server_source)
+        self.assertIn('_fetch_kis_usa_instrument_snapshot(\n            "SOXX"', server_source)
+        self.assertIn('("US10Y", "IEF")', server_source)
+        self.assertIn('("VIX", "VIXY")', server_source)
+
+        self.assertIn('"K200F": 40.0', strategy_source)
+        self.assertIn('"SAMSUNG": 20.0', strategy_source)
+        self.assertIn('"SK_HYNIX": 20.0', strategy_source)
+        self.assertIn('"NQ": 30.0', strategy_source)
+        self.assertIn('"SOXX": 30.0', strategy_source)
+        self.assertIn('"VIX": 15.0', strategy_source)
+        self.assertIn('"OIL": 10.0', strategy_source)
+        self.assertIn('"TNX": 15.0', strategy_source)
+
+        self.assertIn("fetch_simple_us_market_snapshot(", runtime_source)
+        self.assertIn("_fetch_kis_kor_decision_snapshot(", runtime_source)
+        self.assertIn("_fetch_kis_usa_simple_snapshot", runtime_source)
 
     def test_market_workers_use_completed_minute_decision_api(self):
         source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")

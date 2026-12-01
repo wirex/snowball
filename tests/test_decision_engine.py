@@ -1,119 +1,144 @@
-"""Tests for the shared KOR/USA Decision Engine contract."""
+"""Tests for the simplified, order-free Decision Engine."""
 import unittest
 
-from decision_engine import DecisionEngine, KOR_PARAMETERS, USA_PARAMETERS
+from decision_engine import DecisionEngine
+from market_regime_strategy import (
+    SIMPLE_KOR_WEIGHTS,
+    SIMPLE_US_WEIGHTS,
+    score_kor_decision,
+    score_usa_decision,
+)
 
 
-class DecisionEngineTests(unittest.TestCase):
-    def test_profiles_are_independent(self):
-        self.assertIsNot(KOR_PARAMETERS, USA_PARAMETERS)
-        self.assertIsNot(KOR_PARAMETERS, USA_PARAMETERS.get("macro_weights"))
-        self.assertEqual(KOR_PARAMETERS["flow_context_weight"], 40.0)
-        self.assertEqual(KOR_PARAMETERS["samsung_weight"], 20.0)
-        self.assertEqual(KOR_PARAMETERS["hynix_weight"], 20.0)
-        self.assertEqual(KOR_PARAMETERS["us_market_weight"], 20.0)
-        self.assertEqual(USA_PARAMETERS["constituent_weight"], 30.0)
-        self.assertEqual(USA_PARAMETERS["bullish_threshold"], 18.0)
-        self.assertEqual(USA_PARAMETERS["bearish_threshold"], -18.0)
-        self.assertEqual(sum(USA_PARAMETERS["macro_weights"].values()), 20.0)
+NOW = 1_800_000_000.0
 
-    def test_shared_output_contract_and_market_specific_parameters(self):
-        seen = {}
 
-        def kor_scorer(*args, params=None):
-            seen["kor"] = params
-            return {"status": "READY", "score": 32.5, "reason": "kor ok", "data_key": "k1"}
+def snap(score, symbol="TEST", proxy="", age=10.0):
+    return {
+        "timestamp": NOW - age,
+        "age_sec": age,
+        "last": 100.0,
+        "trend_score": float(score),
+        "source": "KIS OpenAPI",
+        "symbol": symbol,
+        "proxy_symbol": proxy,
+        "source_frequency": "1m",
+    }
 
-        def usa_scorer(*args, params=None):
-            seen["usa"] = params
-            return {"status": "READY", "score": -41.25, "reason": "usa ok", "data_key": "u1"}
 
+class SimpleDecisionEngineTests(unittest.TestCase):
+    def test_fixed_weights_are_simple_and_sum_to_100(self):
+        self.assertEqual(SIMPLE_KOR_WEIGHTS, {
+            "K200F": 40.0, "SAMSUNG": 20.0,
+            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+        })
+        self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
+        self.assertEqual(SIMPLE_US_WEIGHTS, {
+            "NQ": 30.0, "SOXX": 30.0, "VIX": 15.0,
+            "OIL": 10.0, "TNX": 15.0,
+        })
+
+    def test_kor_kis_futures_can_set_bullish_direction_without_optional_inputs(self):
+        result = score_kor_decision({
+            "futures": snap(80, "KOSPI200 FUTURES"),
+            "stocks": {},
+            "us_market": {},
+        }, now_ts=NOW)
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertGreaterEqual(result["score"], 30.0)
         engine = DecisionEngine(
-            kor_scorer=kor_scorer,
-            usa_scorer=usa_scorer,
-            kor_bluechip_fetcher=lambda: {},
-            usa_snapshot_fetcher=lambda: {},
+            kor_scorer=lambda snapshot: result,
+            usa_scorer=lambda snapshot: {"status": "READY", "score": 0.0},
         )
-        kor = engine.evaluate_kor(
-            market={}, current_flow={}, previous_flow={}, fx={}, bluechips={}
-        )
-        usa = engine.evaluate_usa(snapshot={})
+        normalized = engine.evaluate_kor(snapshot={})
+        self.assertEqual(normalized["direction"], "BULLISH")
 
-        expected = {"market", "direction", "weight", "score", "decision", "status", "reason"}
-        self.assertTrue(expected.issubset(kor))
-        self.assertTrue(expected.issubset(usa))
-        self.assertEqual(kor["direction"], "BULLISH")
-        self.assertEqual(kor["weight"], 32.5)
-        self.assertEqual(kor["score"], 32.5)
-        self.assertEqual(usa["direction"], "BEARISH")
-        self.assertEqual(usa["weight"], 41.25)
-        self.assertEqual(usa["score"], -41.25)
-        self.assertEqual(seen["kor"]["profile"], "KOR")
-        self.assertEqual(seen["usa"]["profile"], "USA")
+    def test_kor_uses_only_four_primary_factor_groups(self):
+        result = score_kor_decision({
+            "futures": snap(70, "KOSPI200"),
+            "stocks": {
+                "SAMSUNG": snap(50, "005930"),
+                "SK_HYNIX": snap(40, "000660"),
+            },
+            "us_market": {
+                "NQ": snap(40, "NQ=F"),
+                "SOXX": snap(50, "SOXX"),
+                "VIX": snap(-30, "VIX"),
+                "OIL": snap(-20, "CL=F"),
+                "TNX": snap(-20, "TNX"),
+            },
+        }, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertGreater(result["score"], 18.0)
+        self.assertEqual(set(result["component_scores"]), {
+            "K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"
+        })
 
-    def test_neutral_score_returns_wait_and_zero_weight(self):
-        engine = DecisionEngine(
-            kor_scorer=lambda *args, params=None: {
-                "status": "READY", "score": 12.0, "reason": "weak edge"
-            },
-            usa_scorer=lambda *args, params=None: {
-                "status": "READY", "score": 12.0, "reason": "weak edge"
-            },
-            kor_bluechip_fetcher=lambda: {},
-            usa_snapshot_fetcher=lambda: {},
-        )
-        result = engine.evaluate_usa(snapshot={})
-        self.assertEqual(result["direction"], "NEUTRAL")
-        self.assertEqual(result["decision"], "WAIT")
-        self.assertEqual(result["weight"], 0.0)
+    def test_usa_risk_factor_directions_are_inverted_and_proxies_are_supported(self):
+        result = score_usa_decision({
+            "NQ": snap(60, "NQ=F"),
+            "SOXX": snap(60, "SOXX"),
+            "VIX": snap(-40, "VIXY", "VIXY"),
+            "OIL": snap(-30, "CL=F"),
+            "TNX": snap(30, "IEF", "IEF"),
+        }, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertGreater(result["score"], 18.0)
+        self.assertGreater(result["component_scores"]["VIX"], 0.0)
+        self.assertGreater(result["component_scores"]["OIL"], 0.0)
+        self.assertGreater(result["component_scores"]["TNX"], 0.0)
 
-    def test_data_wait_never_publishes_direction_or_weight(self):
-        engine = DecisionEngine(
-            kor_scorer=lambda *args, params=None: {
-                "status": "DATA_WAIT", "score": 85.0, "reason": "stale data"
-            },
-            usa_scorer=lambda *args, params=None: {
-                "status": "DATA_WAIT", "score": 85.0, "reason": "stale data"
-            },
-            kor_bluechip_fetcher=lambda: {},
-            usa_snapshot_fetcher=lambda: {},
-        )
-        result = engine.evaluate_usa(snapshot={})
-        self.assertEqual(result["direction"], "NEUTRAL")
-        self.assertEqual(result["weight"], 0.0)
-        self.assertEqual(result["decision"], "WAIT")
+    def test_usa_bearish_risk_factors_reduce_score(self):
+        result = score_usa_decision({
+            "NQ": snap(-60, "NQ=F"),
+            "SOXX": snap(-50, "SOXX"),
+            "VIX": snap(70, "VIX"),
+            "OIL": snap(50, "CL=F"),
+            "TNX": snap(60, "TNX"),
+        }, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertLess(result["score"], -18.0)
+        self.assertEqual(result["direction"] if "direction" in result else "derived", "derived")
+
+    def test_missing_primary_usa_anchors_returns_data_wait(self):
+        result = score_usa_decision({
+            "NQ": None, "SOXX": snap(50), "VIX": snap(20),
+        }, now_ts=NOW)
         self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+
+    def test_partial_result_can_publish_direction(self):
+        engine = DecisionEngine(
+            kor_scorer=lambda snapshot: {
+                "status": "PARTIAL", "score": 35.0, "reason": "some optional factors missing"
+            },
+            usa_scorer=lambda snapshot: {
+                "status": "PARTIAL", "score": -35.0, "reason": "some optional factors missing"
+            },
+        )
+        self.assertEqual(engine.evaluate_kor(snapshot={})["direction"], "BULLISH")
+        self.assertEqual(engine.evaluate_usa(snapshot={})["direction"], "BEARISH")
 
     def test_same_completed_bar_is_evaluated_once_per_market(self):
-        calls = {"usa": 0, "kor": 0}
+        calls = {"kor": 0, "usa": 0}
 
-        def usa_scorer(*args, params=None):
-            calls["usa"] += 1
-            return {"status": "READY", "score": 25.0, "reason": "ok", "data_key": "u"}
-
-        def kor_scorer(*args, params=None):
+        def kor_scorer(snapshot):
             calls["kor"] += 1
-            return {"status": "READY", "score": -25.0, "reason": "ok", "data_key": "k"}
+            return {"status": "READY", "score": 25.0}
 
-        engine = DecisionEngine(
-            kor_scorer=kor_scorer,
-            usa_scorer=usa_scorer,
-            kor_bluechip_fetcher=lambda: {},
-            usa_snapshot_fetcher=lambda: {},
-        )
-        first = engine.evaluate_minute("USA", "20261130-1000", snapshot={})
-        duplicate = engine.evaluate_minute("USA", "20261130-1000", snapshot={})
-        kor = engine.evaluate_minute(
-            "KOR", "20261130-1000",
-            market={}, current_flow={}, previous_flow={}, fx={}, bluechips={}
-        )
+        def usa_scorer(snapshot):
+            calls["usa"] += 1
+            return {"status": "READY", "score": -25.0}
 
+        engine = DecisionEngine(kor_scorer=kor_scorer, usa_scorer=usa_scorer)
+        first = engine.evaluate_minute("USA", "20261201-1000", snapshot={})
+        duplicate = engine.evaluate_minute("USA", "20261201-1000", snapshot={})
+        kor = engine.evaluate_minute("KOR", "20261201-1000", snapshot={})
         self.assertTrue(first["evaluated"])
         self.assertFalse(duplicate["evaluated"])
         self.assertTrue(duplicate["duplicate_bar"])
-        self.assertEqual(calls["usa"], 1)
-        self.assertEqual(calls["kor"], 1)
-        self.assertEqual(kor["direction"], "BEARISH")
+        self.assertEqual(calls, {"kor": 1, "usa": 1})
+        self.assertEqual(kor["direction"], "BULLISH")
 
 
 if __name__ == "__main__":
