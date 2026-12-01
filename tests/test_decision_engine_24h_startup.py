@@ -16,8 +16,8 @@ SCORES = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
 
 class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_all_runtime_versions_are_aligned(self):
-        self.assertIn('VERSION = "12.01.09"', DECISION)
-        self.assertIn('# Version: 12.01.09', SERVER.splitlines()[:10])
+        self.assertIn('VERSION = "12.01.10"', DECISION)
+        self.assertIn('# Version: 12.01.10', SERVER.splitlines()[:10])
 
 
     def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
@@ -143,10 +143,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
         self.assertIn("항목별 평가 점수", REGIME)
-        self.assertIn("SOXX 구성종목별 다중시간대 추세구조 점수", REGIME)
-        self.assertIn("거시 항목별 역방향 반영 점수", REGIME)
-        self.assertIn("국내 수급·환율", REGIME)
-        self.assertIn("필수 거시 실제 원값·출처·봉 수", REGIME)
+        self.assertIn("미국 10년물 TNX/IEF", REGIME)
+        self.assertIn("원유 CL=F", REGIME)
+        self.assertIn("KOSPI200 선물", REGIME)
+        self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
         self.assertIn("5분봉 {int(bars)}/{int(required_bars or 49)}", REGIME)
         self.assertIn("/실제점수 제외·참고 평균 보정", REGIME)
         self.assertIn('"raw_rows": {key: dict(value) for key, value in macro_rows.items()}', SCORES)
