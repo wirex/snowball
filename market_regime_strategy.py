@@ -2383,7 +2383,7 @@ def score_usa_market_regime(snapshot, params=None):
                 "reason": issue,
                 "fetch_error": str(errors.get(key) or "")[:180],
             })
-            # Keep the actual KIS ETF quote visible even when 49-bar readiness
+            # Keep the actual KIS ETF quote visible even when 10-bar readiness
             # blocks scoring; this metadata does not authorize a score.
             macro_rows[key] = {
                 "last_value": _number((snap or {}).get("last")),
@@ -3181,7 +3181,7 @@ def score_kor_market_regime(market, current_flow, previous_flow, fx, bluechips, 
 # 12.01.10 — Compact Decision Engine inputs and scoring.
 # KOR: KOSPI200 futures 40 / Samsung 20 / SK hynix 20 / US context 20.
 # USA: Nasdaq futures 30 / SOXX 30 / VIX 15 / crude oil 10 / 10Y yields 15.
-# VIX/CL=F/TNX are contrarian risk factors; VIXY and IEF are explicit proxies.
+# VIX/USO/TNX are contrarian risk factors; VIXY, USO and IEF are ETF proxies.
 # =============================================================================
 
 SIMPLE_KOR_WEIGHTS = {
