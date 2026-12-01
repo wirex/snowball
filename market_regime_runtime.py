@@ -208,11 +208,18 @@ def _market_regime_status_message(mode, result, now_kst=None):
         "NEUTRAL": "NEUTRAL 🟡",
     }
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
+    confidence = _safe_float(result.get("confidence"), None)
+    confidence_text = (
+        f"{confidence:.0f}%"
+        if status == "READY" and confidence is not None
+        else "산출 보류"
+    )
     lines = [
         f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+        f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
         "• 항목별 평가 점수 (요인점수 / 전체 가중치)",
-        "• 계산 방식: 완료봉 추세점수 × 고정 가중치 (미수신 항목은 0점 처리)",
+        "• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 1m/5m/15m 모멘텀 30% | 필수 데이터 누락 시 DATA_WAIT",
     ]
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
@@ -329,7 +336,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     """Telegram state updates are 24/7; reversals require two fresh completed samples."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
-    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() not in {"READY", "PARTIAL"}:
+    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() not in {"READY"}:
         return False
     direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -663,7 +670,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        if status not in {"READY", "PARTIAL"}:
+        if status not in {"READY"}:
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
@@ -724,7 +731,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         )
 
     # Only fresh READY samples participate in position decisions.
-    if status not in {"READY", "PARTIAL"}:
+    if status not in {"READY"}:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
