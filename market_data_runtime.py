@@ -858,7 +858,7 @@ def _fetch_kis_usa_market_regime_snapshot(now_ts=None, constituents=None):
     result["errors"].update(etf_data.get("errors") or {})
 
     # KIS's overseas-index minute endpoint has not returned enough completed
-    # history for the required 49-bar model. Only the SOX index stays external.
+    # history for the required 10-bar start threshold. Only the SOX index stays external.
     result["errors"]["INDEX:SOX"] = (
         "KIS 지수 분봉 이력 부족 — SOX 지수는 외부 지수 공급자 사용"
     )
