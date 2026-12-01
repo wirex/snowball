@@ -177,7 +177,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
     def test_usa_soxx_five_minute_bar_uses_completion_grace(self):
         soxx = snap(-20, "SOXX", age=250.0)
-        soxx["source_frequency"] = "5m"
+        soxx["source_frequency"] = "1m"
+        soxx["trend_source_frequency"] = "5m"
         result = score_usa_decision({
             "off_session": True,
             "QQQ": snap(10, "QQQ"),
