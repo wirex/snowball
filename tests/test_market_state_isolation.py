@@ -41,10 +41,12 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertIn("_run_in_market_runtime_mode(", reset)
         self.assertIn("_reset_engine_session_for_mode(mode, reason)", reset)
 
-    def test_kor_and_usa_boundary_reset_runs_inside_target_market_context(self):
-        boundary = self.functions["process_market_session_boundaries"]
-        self.assertIn("_run_in_market_runtime_mode(", boundary)
-        self.assertIn("_process_market_session_boundaries_for_mode(mode)", boundary)
+    def test_session_rollover_has_no_separate_boundary_reset_worker(self):
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertIn("reset_engine_session(mode", rollover)
+        self.assertIn("reset_daily_variables(mode=mode)", rollover)
+        self.assertNotIn("process_market_session_boundaries", self.source)
+        self.assertNotIn("_process_market_session_boundaries_for_mode", self.source)
 
     def test_market_scoped_daily_reset_cannot_clear_other_market_risk_state(self):
         reset = self.functions["reset_daily_variables"]
