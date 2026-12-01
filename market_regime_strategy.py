@@ -47,9 +47,9 @@ USA_MACRO_WEIGHTS = {
 USA_V18_CONSTITUENT_MULTIPLIERS = {"NVDA": 2.0, "MU": 1.5, "WDC": 1.0, "STX": 1.0}
 USA_V18_MACRO_MULTIPLIERS = {"US10Y": 1.0, "VIX": 2.0, "DXY": 1.0, "WTI": 0.3}
 KOR_V18_BLUECHIP_MULTIPLIERS = {"SAMSUNG": 1.5, "SK_HYNIX": 2.0}
-# QQQ's 1.2 factor is represented by the available Nasdaq futures (NQ) feed.
+# Nasdaq exposure is represented by the listed QQQ ETF.
 KOR_V18_US_MARKET_MULTIPLIERS = {
-    "SOXX": 2.5, "NQ": 1.2, "US10Y": 1.0, "VIX": 2.0,
+    "SOXX": 2.5, "QQQ": 1.2, "US10Y": 1.0, "VIX": 2.0,
 }
 KOR_V18_USDKRW_MULTIPLIER = 1.5
 USA_SOXX_WEIGHT = 50.0
@@ -67,16 +67,13 @@ VIX_SPIKE_TERM_RATIO = 1.0
 USA_MIN_MACRO_WEIGHT_COVERAGE = 15.0
 USA_REQUIRED_MACRO_KEYS = ("US10Y", "VIX")
 
-# KOR also uses the previous US semiconductor session and live Nasdaq futures.
-KOR_US_MARKET_WEIGHTS = {"SOX": 8.0, "SOXX": 4.0, "NQ": 4.0, "US10Y": 2.0, "VIX": 2.0}
+# KOR uses completed U.S. cash-session ETF data without double-counting SOX/SOXX.
+KOR_US_MARKET_WEIGHTS = {"SOXX": 12.0, "QQQ": 4.0, "US10Y": 2.0, "VIX": 2.0}
 KOR_US_MARKET_MAX_AGE_SEC = 259200.0
-KOR_US_FUTURES_MAX_AGE_SEC = 180.0
 KOR_MIN_US_MARKET_WEIGHT_COVERAGE = 6.0
 YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart/"
 YAHOO_CHART_BACKUP_BASE = "https://query2.finance.yahoo.com/v8/finance/chart/"
-FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 STOCKDATA_CHART_BASE = "https://api.stockdataapi.com/v8/finance/chart/"
-CRITICAL_MACRO_FRED_SERIES = {"US10Y": "DGS10", "VIX": "VIXCLS"}  # Legacy helper only; live scoring uses IEF/VIXY ETFs.
 CRITICAL_MACRO_DAILY_MAX_AGE_SEC = 604800.0
 DATABENTO_TIMESERIES_URL = "https://hist.databento.com/v0/timeseries.get_range"
 ALPACA_STOCK_BARS_URL = "https://data.alpaca.markets/v2/stocks"
@@ -316,7 +313,7 @@ def analyze_usa_trend(values, daily=False, input_interval_minutes=1):
     Intraday inputs may be completed 1-minute OHLC bars (strictly aggregated
     into complete 5-minute candles) or native KIS 5-minute OHLC bars. The score
     intentionally does not use EMA or a single daily percentage change.
-    Daily FRED fallback uses 5/10/20/40-day returns and range progression.
+    Daily ETF history uses 5/10/20/40-day returns and range progression.
     """
     if daily:
         closes = [
@@ -1371,7 +1368,8 @@ def _fetch_intraday_snapshot_with_fallbacks(
             snapshot.setdefault("source", source_name)
             snapshot.setdefault("source_frequency", "1m")
             proxy_symbols = {
-                "US10Y": "IEF", "VIX": "VIXY", "WTI": "USO", "OIL": "USO",
+                "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP",
+                "WTI": "USO", "OIL": "USO", "QQQ": "QQQ",
             }
             if str(key).upper() in proxy_symbols:
                 proxy_symbol = proxy_symbols[str(key).upper()]
@@ -1406,85 +1404,21 @@ def _fetch_intraday_snapshot_with_fallbacks(
     )
 
 
-def _fetch_fred_daily_snapshot(
-    series_id, now_ts=None, lookback_days=220, timeout=(4, 12), trend_analyzer=None
-):
-    """Build a clearly labelled daily-close trend snapshot from FRED CSV."""
-    now_dt = datetime.fromtimestamp(
-        float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()),
-        tz=timezone.utc,
-    )
-    start_date = (now_dt.date() - timedelta(days=max(120, int(lookback_days)))).isoformat()
-    end_date = now_dt.date().isoformat()
-    response = requests.get(
-        FRED_GRAPH_CSV_URL,
-        params={"id": str(series_id).upper(), "cosd": start_date, "coed": end_date},
-        headers={"User-Agent": "Mozilla/5.0 SnowBall MacroBackup/1"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    reader = csv.DictReader(str(response.text or "").splitlines())
-    values = []
-    for row in reader:
-        observation_date = str(
-            row.get("observation_date") or row.get("DATE") or row.get("date") or ""
-        ).strip()
-        value = _number(row.get(str(series_id).upper()))
-        if value is None or value <= 0:
-            continue
-        try:
-            parsed_date = datetime.strptime(observation_date, "%Y-%m-%d").date()
-        except ValueError:
-            continue
-        values.append((parsed_date, float(value)))
-
-    if len(values) < 55:
-        raise ValueError(
-            f"FRED {series_id} 유효 일별 데이터 부족: {len(values)}개 (최소 55개 필요)"
-        )
-    values.sort(key=lambda item: item[0])
-    last_date, last_value = values[-1]
-    analyzer = trend_analyzer or analyze_trend
-    if analyzer is analyze_usa_trend:
-        trend = analyzer([value for _, value in values], daily=True)
-    else:
-        trend = analyzer([value for _, value in values])
-    if not trend.get("ready") or trend.get("trend_score") is None:
-        raise ValueError(f"FRED {series_id} 일별 추세 계산 실패")
-
-    # FRED/CBOE observations are daily closes; make their frequency and age explicit.
-    close_dt = datetime.combine(last_date, datetime.min.time()).replace(
-        hour=16, tzinfo=ZoneInfo("America/New_York")
-    )
-    close_ts = close_dt.timestamp()
-    previous_value = values[-2][1] if len(values) >= 2 else None
-    return {
-        "last": last_value,
-        "previous_close": previous_value,
-        "day_change_pct": _pct_change(last_value, previous_value),
-        "change_5m_pct": None,
-        "change_15m_pct": None,
-        "timestamp": close_ts,
-        "age_sec": max(0.0, float(now_dt.timestamp()) - close_ts),
-        "completed_bars": len(values),
-        "trend": trend,
-        "trend_score": trend.get("trend_score"),
-        "trend_direction": trend.get("trend_direction"),
-        "source": f"FRED/{series_id}",
-        "source_frequency": "1d",
-        "data_date": last_date.isoformat(),
-    }
-
-
 def _fetch_critical_macro_snapshot(
     key, symbol, now_ts=None, range_period="1d", provider_api_key=None,
     trend_analyzer=None, prior_snapshot=None,
 ):
-    """Use fresh StockData/Yahoo intraday data; FRED daily is off-session reference only."""
-    errors = []
+    """Fetch a macro proxy only through its designated listed ETF."""
+    key = str(key or "").strip().upper()
+    expected_symbols = {
+        "US10Y": "IEF", "VIX": "VIXY", "DXY": "UUP", "WTI": "USO",
+    }
+    expected_symbol = expected_symbols.get(key)
+    if not expected_symbol:
+        raise ValueError(f"ETF proxy not configured for macro key: {key}")
     try:
         snapshot = _fetch_intraday_snapshot_with_fallbacks(
-            symbol,
+            expected_symbol,
             key,
             now_ts=now_ts,
             range_period=range_period,
@@ -1496,29 +1430,21 @@ def _fetch_critical_macro_snapshot(
         issue = _intraday_snapshot_quality_issue(
             snapshot, now_ts=now_ts, max_age_sec=180.0, key=key
         )
-        if not issue:
-            return snapshot
-        errors.append(
-            str(snapshot.get("fallback_reason") or f"실시간 공급자 데이터 부적합: {issue}")
-        )
-    except Exception as exc:
-        errors.append(f"실시간 공급자: {type(exc).__name__}: {str(exc)[:500]}")
-
-    series_id = CRITICAL_MACRO_FRED_SERIES.get(str(key).upper())
-    if not series_id:
-        raise ValueError(f"critical macro FRED series not configured: {key}")
-    try:
-        snapshot = _fetch_fred_daily_snapshot(
-            series_id, now_ts=now_ts, trend_analyzer=trend_analyzer or analyze_usa_trend
-        )
-        snapshot["fallback_reason"] = " | ".join(errors)[:1200]
+        if issue:
+            raise RuntimeError(str(snapshot.get("fallback_reason") or issue))
+        snapshot = dict(snapshot)
+        snapshot.update({
+            "symbol": expected_symbol,
+            "source_symbol": expected_symbol,
+            "proxy_symbol": expected_symbol,
+            "proxy_for": key,
+        })
         return snapshot
     except Exception as exc:
-        errors.append(f"FRED/{series_id}: {type(exc).__name__}: {str(exc)[:180]}")
         raise RuntimeError(
-            f"{key} 모든 데이터 공급자 실패: " + " || ".join(errors)
+            f"{key} ETF({expected_symbol}) 데이터 공급자 실패: "
+            f"{type(exc).__name__}: {str(exc)[:300]}"
         ) from exc
-
 
 def _vix_daily_reference_metrics(daily_closes):
     """Calculate VIX's 10-day SMA and 20-day two-sigma upper Bollinger band."""
