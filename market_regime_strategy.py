@@ -1876,7 +1876,6 @@ def fetch_usa_market_snapshot(
             and str(provider_keys.get("alpaca_api_secret") or "").strip()
         ),
         "alpaca_data_feed": str(provider_keys.get("alpaca_data_feed") or "iex").lower(),
-        "twelve_data_api_key_configured": bool(str(provider_keys.get("twelve_data_api_key") or "").strip()),
         "kis_component_count": sum(
             1 for ticker, item in snapshots["components"].items()
             if str((item or {}).get("source") or "").upper() == "KIS OPENAPI"
