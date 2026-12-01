@@ -28,7 +28,6 @@ jobs:
           - order_execution_runtime.py
           - decision_engine.py
           - market_regime_strategy.py
-          - kis_usa_futures.py
           - dual_market_routing.py
     steps:
       - name: Checkout
@@ -51,7 +50,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile remaining modules and extraction tests
-        run: python -m py_compile snowball_gainz_context.py tests/test_decision_engine.py tests/test_kis_usa_futures.py tests/test_server_runtime_modules.py tests/test_gainz_session_context.py tests/test_retired_strategy_modules_removed.py tests/test_market_data_runtime.py tests/test_account_runtime.py tests/test_state_persistence_runtime.py tests/test_engine_state_runtime.py
+        run: python -m py_compile snowball_gainz_context.py tests/test_decision_engine.py tests/test_server_runtime_modules.py tests/test_gainz_session_context.py tests/test_retired_strategy_modules_removed.py tests/test_market_data_runtime.py tests/test_account_runtime.py tests/test_state_persistence_runtime.py tests/test_engine_state_runtime.py
       - name: Install test dependencies
         run: python -m pip install pandas requests
       - name: Run simplified Decision Engine tests
