@@ -29,24 +29,24 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn(f"# Version: {version}", SERVER.splitlines()[:10])
 
 
-    def test_provider_keys_load_from_config_json_and_installer_exports_helper(self):
+    def test_kis_only_market_data_runtime_does_not_install_retired_provider_loader(self):
         namespace = {
             "CONFIG": {
-                "DATABENTO_API_KEY": "db-config",
-                "DATABENTO_DATASET": "EQUS.MINI",
-                "ALPACA_API_KEY": "alpaca-config",
-                "ALPACA_API_SECRET": "alpaca-secret",
+                "DATABENTO_API_KEY": "retired-db-config",
+                "ALPACA_API_KEY": "retired-alpaca-config",
+                "ALPACA_API_SECRET": "retired-alpaca-secret",
             },
             "LIVE_CONFIG": {},
             "os": __import__("os"),
         }
         installed = install_market_data_runtime(namespace)
-        self.assertIn("_market_regime_provider_keys", installed)
-        keys = installed["_market_regime_provider_keys"]()
-        self.assertEqual(keys["databento_api_key"], "db-config")
-        self.assertEqual(keys["alpaca_api_key"], "alpaca-config")
-        self.assertEqual(keys["alpaca_api_secret"], "alpaca-secret")
-        self.assertEqual(keys["databento_dataset"], "EQUS.MINI")
+
+        # The active Decision Engine uses KIS ETF snapshots only. External
+        # provider credential loading/fallback was deliberately retired.
+        self.assertNotIn("_market_regime_provider_keys", installed)
+        self.assertIn("_fetch_kis_usa_simple_snapshot", installed)
+        self.assertIn("_fetch_kis_usa_instrument_snapshot", installed)
+        self.assertTrue(callable(installed["_fetch_kis_usa_simple_snapshot"]))
 
     def test_kor_0800_1600_and_usa_1800_to_1700_windows(self):
         namespace = {
@@ -120,10 +120,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
-        self.assertIn("off_session_intraday_max_age_sec", SCORES)
-        self.assertIn("off_session_daily_max_age_sec", SCORES)
-        self.assertIn("900.0", SCORES)
-        self.assertIn("604800.0", SCORES)
+        # Active simple scorer gates: QQQ allows 2h off-session; the other
+        # ETF context inputs allow up to 24h outside the active session.
+        self.assertIn('"QQQ": 7200.0 if off_session else 180.0', SCORES)
+        self.assertIn('"VIXY": 86400.0 if off_session else 180.0', SCORES)
+        self.assertIn('"USO": 86400.0 if off_session else 180.0', SCORES)
+        self.assertIn("soxx_max_age_sec", SCORES)
         self.assertIn("minute_offsets", SCORES)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
@@ -230,9 +232,10 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("KOSPI200 선물", REGIME)
         self.assertIn("KIS 핵심 ETF 완료 5분봉 저장", REGIME)
         self.assertIn("미수신 입력", REGIME)
-        self.assertIn('"raw_rows": {key: dict(value) for key, value in macro_rows.items()}', SCORES)
+        self.assertIn('"component_scores":', SCORES)
+        self.assertIn('"factor_rows":', SCORES)
         self.assertIn('.upper().startswith("KIS")', SCORES)
-        self.assertIn("component_scores_by_ticker", SCORES)
+        self.assertIn('"data_key": _simple_data_key', SCORES)
 
     def test_telegram_direction_changes_are_confirmed_and_window_independent(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
