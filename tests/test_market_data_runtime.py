@@ -13,6 +13,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
     def test_installer_exports_all_kis_data_adapters(self):
         namespace = {"CONFIG": {"URL_BASE": "https://example.invalid"}}
         installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
         self.assertEqual(set(installed), EXPECTED)
         self.assertTrue(all(callable(function) for function in installed.values()))
         self.assertTrue(
@@ -20,7 +21,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
 
     def test_pure_kis_row_helpers(self):
-        installed = install_market_data_runtime({})
+        namespace = {}
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
         pick = installed["_kis_market_regime_pick"]
         to_float = installed["_kis_market_regime_float"]
         self.assertEqual(pick({"SYMB": "SOXX"}, ["symb"]), "SOXX")
