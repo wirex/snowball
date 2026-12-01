@@ -3188,6 +3188,7 @@ def _simple_directional_score(key, snapshot, *, now_ts, max_age_sec):
 
 def _simple_factor_row(snapshot, score):
     snapshot = snapshot if isinstance(snapshot, dict) else {}
+    trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
     return {
         "score": round(score * 100.0, 2) if score is not None else None,
         "last_value": _number(snapshot.get("last"), None),
@@ -3197,6 +3198,10 @@ def _simple_factor_row(snapshot, score):
         "symbol": str(snapshot.get("symbol") or snapshot.get("source_symbol") or ""),
         "proxy_symbol": str(snapshot.get("proxy_symbol") or ""),
         "source_frequency": str(snapshot.get("source_frequency") or ""),
+        "trend_ready": bool(trend.get("ready")),
+        "trend_bars": int(_number(trend.get("five_minute_bars"), 0.0) or 0),
+        "trend_required_bars": int(_number(trend.get("required_bars"), 49.0) or 49),
+        "trend_reason": str(trend.get("reason") or ""),
     }
 
 
