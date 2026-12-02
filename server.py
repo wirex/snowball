@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.22
+# Version: 12.02.23
+# 12.02.23: Require fresh USA ETF inputs in every session and de-duplicate confirmed neutral exit alerts.
 # 12.02.22: Preserve sparse trend wait reasons and use DECISION_ENGINE for all direction rows.
 # 12.02.21: Score sparse completed ETF candles with elapsed-time horizons; retain real gaps.
 # 12.02.20: Restore fixed-weight KOR/USA PARTIAL scoring, trend-only fallback and quality-complete DAY context.
@@ -36,7 +37,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.22"
+VERSION = "12.02.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
