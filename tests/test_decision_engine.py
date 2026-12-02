@@ -301,6 +301,33 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             places=2,
         )
 
+    def test_vixy_expired_trend_without_current_momentum_is_not_a_core_signal(self):
+        snapshot = {
+            key: snap(
+                40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
+                key, key if key not in {"QQQ", "SOXX"} else "",
+                age=5.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["source_frequency"] = "5m"
+        snapshot["VIXY"]["usa_support_trend"] = {
+            "ready": True,
+            "trend_score": -40.0,
+            "trend_direction": "BEARISH",
+            "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            "five_minute_bars": 4,
+            "required_bars": 4,
+            "regression_r2": 1.0,
+        }
+        snapshot["VIXY"]["usa_support_trend_age_sec"] = 901.0
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertTrue(any("VIXY" in item for item in result["missing"]))
+
     def test_vixy_latest_momentum_can_contribute_while_sparse_trend_is_waiting(self):
         snapshot = {
             key: snap(
