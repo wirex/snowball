@@ -18,3 +18,17 @@
 
 ## Validation
 - Source-level rename assertions added. Local full test suite must pass before merge.
+
+
+## USA 24-hour analysis and centralized order blackouts
+
+- Keep USA analysis and position monitoring active 24 hours a day.
+- Block BUY and SELL orders, including protective and risk-management orders, during all three centralized blackout windows.
+- Preserve KST 07:00~10:00, KST 11:20~12:20, and New York 08:30~10:30 ET (DST-aware).
+- Notify Telegram and Google Sheets independently when each blackout starts and ends.
+- Preserve the KOR Decision Engine context-collector naming cleanup.
+
+## Validation
+
+- Python compilation passed.
+- Full test suite: 326 tests passed.
