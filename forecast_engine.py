@@ -1290,7 +1290,7 @@ def _usa_support_freshness_profile(age_sec):
 
 
 def score_usa_decision(snapshot, now_ts=None):
-    """USA: keep QQQ/SOXX strict; age-decay supporting ETF context for up to 15m."""
+    """USA: require QQQ/SOXX/VIXY; decay stale context and sparse-fit trend quality."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
