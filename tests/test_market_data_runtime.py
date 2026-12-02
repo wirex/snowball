@@ -7,7 +7,6 @@ import threading
 import unittest
 from unittest.mock import patch
 from pathlib import Path
-from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -389,6 +388,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(route("USO", "REGULAR"), ("NYS",))
         self.assertEqual(route("UUP", "DAY"), ("BAY",))
         self.assertEqual(route("UUP", "REGULAR"), ("NYS",))
+
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
         # The production installer rebinds this function into server.py's
         # namespace. Its strategy helpers must therefore be imported locally,
@@ -589,6 +589,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 "GET", "https://kis.invalid/minute", timeout=8, attempts=2,
             )
         self.assertEqual(len(calls), 1)
+
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({
             "datetime": datetime,
