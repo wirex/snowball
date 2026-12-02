@@ -265,7 +265,15 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('"component_scores":', SCORES)
         self.assertIn('"factor_rows":', SCORES)
         self.assertIn('source.startswith("KIS")', SCORES)
-        self.assertIn("data_key=_data_key", SCORES)
+        kor_score_start = SCORES.index("def score_kor_decision(")
+        usa_score_start = SCORES.index("def score_usa_decision(", kor_score_start)
+        public_score_start = SCORES.index("def score_market_forecast(", usa_score_start)
+        kor_score = SCORES[kor_score_start:usa_score_start]
+        usa_score = SCORES[usa_score_start:public_score_start]
+        # Both scorers may bind the generated key to a local variable before
+        # passing it to READY/PARTIAL results; do not require one whitespace style.
+        self.assertRegex(kor_score, r"data_key\s*=\s*_data_key\s*\(")
+        self.assertRegex(usa_score, r"data_key\s*=\s*_data_key\s*\(")
 
     def test_telegram_direction_changes_are_confirmed_and_window_independent(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
