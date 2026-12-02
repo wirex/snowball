@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.56
+# Version: 12.03.01
+# 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
 # 12.02.56: Extend NY regular-open order blackout to 08:40~10:00 local time.
 # 12.02.52: Change KOR GAP order blackout to 08:50~10:30 KST.
 # 12.02.52: Change KOR GAP order blackout to 08:50~10:30 KST.
@@ -53,7 +54,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.56"
+VERSION = "12.03.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -90,6 +91,7 @@ from telegram_html import escape_telegram_html
 MARKET_REGIME_TRADING_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
+MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC = 60.0
 DECISION_ENGINE_TREND = "DECISION_ENGINE"
 
 # Telegram command replies are isolated to the polling thread so background alerts
