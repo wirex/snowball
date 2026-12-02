@@ -522,28 +522,23 @@ class MarketDataRuntimeTests(unittest.TestCase):
         ).timestamp()
         calls = []
 
-        def fake_api_get(_path, _tr_id, params, timeout=7):
+        def fake_api_get(_path, _tr_id, params, timeout=7, tr_cont=""):
             del timeout
             copied = dict(params)
+            copied["tr_cont"] = tr_cont
             calls.append(copied)
             interval = int(params["NMIN"])
             page = 1 if params["NEXT"] == "" else 2
-            first_stamp = base + (10 if page == 1 else 8) * interval * 60.0
+            page_count = 6 if interval == 5 else 11
+            first_offset = 20 if page == 1 else 20 - page_count
             bars = [{
-                "timestamp": first_stamp,
+                "timestamp": base + (first_offset - index) * interval * 60.0,
                 "open": 100.0,
                 "high": 101.0,
                 "low": 99.0,
                 "close": 100.5,
                 "volume": 100.0,
-            }, {
-                "timestamp": first_stamp - interval * 60.0,
-                "open": 100.5,
-                "high": 101.5,
-                "low": 99.5,
-                "close": 101.0,
-                "volume": 120.0,
-            }]
+            } for index in range(page_count)]
             return {
                 "output2": [{"xymd": "20261201", "xhms": "100000"}],
                 "parsed": bars,
@@ -581,9 +576,84 @@ class MarketDataRuntimeTests(unittest.TestCase):
         stored_5m = self.installed["_symbol_market_db_get_bars"](
             "QQQ", 5, now_ts=now_ts
         )
-        self.assertEqual(len(stored_1m), 4)
-        self.assertEqual(len(stored_5m), 4)
+        self.assertEqual(len(stored_1m), 22)
+        self.assertEqual(len(stored_5m), 12)
         self.assertTrue(all(row["_source_session"] == "REGULAR" for row in stored_1m))
+        self.assertEqual(
+            [
+                row["tr_cont"]
+                for row in calls
+                if row["NMIN"] == "5"
+            ],
+            ["", "N"],
+        )
+        self.assertEqual(
+            [
+                row["tr_cont"]
+                for row in calls
+                if row["NMIN"] == "1"
+            ],
+            ["", "N"],
+        )
+        request_cycle = "KOR_CONTEXT:2026-12-02"
+        for interval in (1, 5):
+            state = self.installed["_symbol_market_db_get_fetch_state"](
+                "QQQ", interval, "NAS", "KOR_CONTEXT_V2", request_cycle
+            )
+            self.assertTrue(state["success"])
+
+
+    def test_kor_context_partial_history_is_not_cached_as_success(self):
+        now_ts = datetime(
+            2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        base = datetime(
+            2026, 12, 1, 10, 0, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        calls = []
+
+        def fake_api_get(_path, _tr_id, params, timeout=7, tr_cont=""):
+            del timeout
+            calls.append((dict(params), tr_cont))
+            interval = int(params["NMIN"])
+            return {
+                "output2": [{"xymd": "20261201", "xhms": "100000"}],
+                "parsed": [{
+                    "timestamp": base + interval * 60.0,
+                    "open": 100.0,
+                    "high": 101.0,
+                    "low": 99.0,
+                    "close": 100.5,
+                    "volume": 100.0,
+                }],
+                "_kis_tr_cont": "",
+                "msg_cd": "MCA00000",
+                "msg1": "정상처리 되었습니다.",
+            }
+
+        self.namespace.update({
+            "_kis_market_regime_api_get": fake_api_get,
+            "_kis_market_regime_parse_bars": (
+                lambda payload, **_kwargs: payload.get("parsed") or []
+            ),
+        })
+        errors = self.installed["_fetch_kis_usa_kor_context_history"](
+            now_ts=now_ts, symbols=("QQQ",)
+        )
+        self.assertIn("QQQ", errors)
+        self.assertEqual(len(calls), 2)
+        request_cycle = "KOR_CONTEXT:2026-12-02"
+        for interval in (1, 5):
+            state = self.installed["_symbol_market_db_get_fetch_state"](
+                "QQQ", interval, "NAS", "KOR_CONTEXT_V2", request_cycle
+            )
+            self.assertFalse(state["success"])
+
+        # An incomplete response can be retried after the five-minute cooldown.
+        self.installed["_fetch_kis_usa_kor_context_history"](
+            now_ts=now_ts + 301.0, symbols=("QQQ",)
+        )
+        self.assertEqual(len(calls), 4)
 
     def test_kis_etf_exchange_routes_are_session_specific(self):
         routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
@@ -1085,17 +1155,25 @@ class MarketDataRuntimeTests(unittest.TestCase):
                     "output2": [],
                 }
 
+        request_headers = {}
+
+        def fake_request(_method, _url, **kwargs):
+            request_headers.update(kwargs.get("headers") or {})
+            return FakeResponse()
+
         self.namespace.update({
             "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
             "build_headers": lambda _tr_id: {"authorization": "Bearer test"},
-            "kis_request": lambda *args, **kwargs: FakeResponse(),
+            "kis_request": fake_request,
         })
         payload = self.installed["_kis_market_regime_api_get"](
             "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
             "HHDFS76950200",
             {"EXCD": "NAS", "SYMB": "QQQ"},
+            tr_cont="N",
         )
         self.assertEqual(payload["_kis_tr_cont"], "M")
+        self.assertEqual(request_headers["tr_cont"], "N")
 
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
         class FakeResponse:
