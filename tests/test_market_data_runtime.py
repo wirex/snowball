@@ -511,7 +511,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             "volume": 500.0,
         } for index in range(8)]
         upsert(
-            "IEF", 5, native_bars, source_exchange="AMS",
+            "IEF", 5, native_bars, source_exchange="NAS",
             source_timezone="America/New_York", fetched_at=now_ts,
             source_session="REGULAR", cycle_key="2026-12-01",
         )
@@ -541,7 +541,30 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 "volume": 100.0,
             })
         upsert(
-            "IEF", 1, minute_bars, source_exchange="AMS",
+            "IEF", 1, minute_bars, source_exchange="NAS",
+            source_timezone="America/New_York", fetched_at=now_ts,
+            source_session="REGULAR", cycle_key="2026-12-01",
+        )
+
+        # Legacy rows saved under the old, incorrect AMEX route must not leak
+        # into IEF's NASDAQ slow-context history.
+        upsert(
+            "IEF", 5, [{
+                "timestamp": base - 300.0,
+                "open": 80.0, "high": 81.0, "low": 79.0,
+                "close": 80.5, "volume": 100.0,
+            }],
+            source_exchange="AMS", source_timezone="America/New_York",
+            fetched_at=now_ts, source_session="REGULAR",
+            cycle_key="2026-12-01",
+        )
+        old_venue_minutes = [{
+            "timestamp": base - 600.0 + offset * 60.0,
+            "open": 70.0, "high": 71.0, "low": 69.0,
+            "close": 70.5, "volume": 50.0,
+        } for offset in range(5)]
+        upsert(
+            "IEF", 1, old_venue_minutes, source_exchange="AMS",
             source_timezone="America/New_York", fetched_at=now_ts,
             source_session="REGULAR", cycle_key="2026-12-01",
         )
@@ -884,8 +907,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(routes("SOXX", "DAY"), ("BAQ",))
         self.assertEqual(routes("QQQ", "PREMARKET"), ("NAS",))
         self.assertEqual(routes("SOXX", "AFTER"), ("NAS",))
-        self.assertEqual(routes("IEF", "DAY"), ("BAA",))
-        self.assertEqual(routes("IEF", "PREMARKET"), ("AMS",))
+        self.assertEqual(routes("IEF", "DAY"), ("BAQ",))
+        self.assertEqual(routes("IEF", "PREMARKET"), ("NAS",))
         self.assertEqual(routes("VIXY", "DAY"), ("BAA",))
         self.assertEqual(routes("VIXY", "REGULAR"), ("AMS", "NAS"))
         self.assertEqual(routes("USO", "DAY"), ("BAA",))
@@ -1152,6 +1175,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertIn('source="KIS OpenAPI per-symbol SQLite"', collector)
         self.assertIn('"symbol_db_completed_1m_aggregated_5m"', collector)
+        self.assertIn("source_exchange_filter = (", collector)
+        self.assertIn("source_exchange=source_exchange_filter", collector)
         self.assertIn("analyze_support_sparse_intraday_trend", collector)
         self.assertIn('ticker in {"VIXY", "USO", "IEF", "UUP"}', collector)
         self.assertIn('selected_snapshot["usa_support_trend"]', collector)

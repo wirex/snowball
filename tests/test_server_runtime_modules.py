@@ -128,7 +128,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
         expected = {
-            "_market_data_cached_snapshot", "_symbol_market_db_number", "_symbol_market_db_connection", "_symbol_market_db_upsert_snapshot", "_symbol_market_db_upsert_bars", "_symbol_market_db_get_bars", "_symbol_market_db_latest_cycle_key", "_symbol_market_db_get_fetch_state", "_symbol_market_db_should_fetch", "_symbol_market_db_record_fetch", "_symbol_market_db_get_snapshot", "_symbol_market_db_get_snapshots", "_refresh_usa_symbol_market_db", "_fetch_kis_usa_kor_context_history", "_market_regime_read_kor_us_context_snapshot", "_market_regime_fetch_shared_usa_snapshot", "_market_regime_read_usa_symbol_db_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_kis_market_data_request_with_timeout_retry", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_usa_kis_pinc_for_session", "_usa_kis_exchange_routes_for_symbol", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+            "_market_data_cached_snapshot", "_symbol_market_db_number", "_symbol_market_db_connection", "_symbol_market_db_get_slow_5m_history", "_symbol_market_db_upsert_trend_context", "_symbol_market_db_get_trend_context", "_symbol_market_db_upsert_snapshot", "_symbol_market_db_upsert_bars", "_symbol_market_db_get_bars", "_symbol_market_db_latest_cycle_key", "_symbol_market_db_get_fetch_state", "_symbol_market_db_should_fetch", "_symbol_market_db_record_fetch", "_symbol_market_db_get_snapshot", "_symbol_market_db_get_snapshots", "_refresh_usa_symbol_market_db", "_fetch_kis_usa_kor_context_history", "_market_regime_read_kor_us_context_snapshot", "_market_regime_fetch_shared_usa_snapshot", "_market_regime_read_usa_symbol_db_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_kis_market_data_request_with_timeout_retry", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_usa_kis_pinc_for_session", "_usa_kis_exchange_routes_for_symbol", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
         }
         self.assertEqual(set(installed), expected)
         namespace.update(installed)
@@ -146,6 +146,18 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         fetch_current_price_source = server_source[start:end]
         self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
         self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
+
+    def test_kis_token_is_persisted_securely_and_403_diagnostics_are_detailed(self):
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        token_store_source = (ROOT / "kis_token_store.py").read_text(encoding="utf-8")
+        self.assertIn("def _restore_kis_access_token_from_disk(", server_source)
+        self.assertIn("load_kis_cached_access_token(", server_source)
+        self.assertIn("save_kis_cached_access_token(", server_source)
+        self.assertIn("describe_kis_http_error(", server_source)
+        self.assertIn('"Retry-After"', token_store_source)
+        self.assertIn("os.fchmod(fd, 0o600)", token_store_source)
+        self.assertIn("os.chmod(directory, 0o700)", token_store_source)
+        self.assertIn(".kis_auth/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
@@ -167,10 +179,13 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("ticker, exchanges, now_ts, stock_path", market_data_source)
         self.assertIn('"QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
         self.assertIn('"SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
-        self.assertIn('"IEF":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
+        self.assertIn('"IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
         self.assertIn('"VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")}', market_data_source)
         self.assertIn('"USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
         self.assertIn('"UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
+        self.assertIn('"IEF": ("NAS", "BAQ")', market_data_source)
+        self.assertIn('"UUP": ("AMS", "BAA")', market_data_source)
+        self.assertIn('source_exchange=exchange', market_data_source)
         self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)', market_data_source)
         self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
         self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)

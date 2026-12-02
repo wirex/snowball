@@ -225,6 +225,45 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_market_regime_initial_entry_confirmation(", apply_direction)
         self.assertIn("MARKET_REGIME_INITIAL_CONFIRM_", apply_direction)
 
+    def test_usa_neutral_exit_uses_direction_aware_score_deterioration(self):
+        installed = install_market_regime_runtime({})
+        confirm = installed["_market_regime_usa_neutral_score_exit_confirmation"]
+
+        bullish = {}
+        self.assertFalse(confirm(bullish, "BULLISH", 5.0))
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # rebound: keep holding
+        self.assertEqual(bullish["neutral_reference_score"], 8.0)
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # unchanged: keep holding
+        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # falling score: exit
+        self.assertTrue(confirm(bullish, "BULLISH", 6.0))   # sticky until exit completes
+
+        bearish = {}
+        self.assertFalse(confirm(bearish, "BEARISH", -5.0))
+        self.assertFalse(confirm(bearish, "BEARISH", -8.0))  # more bearish: keep holding
+        self.assertEqual(bearish["neutral_reference_score"], -8.0)
+        self.assertFalse(confirm(bearish, "BEARISH", -8.0))  # unchanged: keep holding
+        self.assertTrue(confirm(bearish, "BEARISH", -7.0))   # rising score: exit
+        self.assertTrue(confirm(bearish, "BEARISH", -6.0))   # sticky until exit completes
+
+        # Missing/non-finite scores reset the comparison instead of causing an exit.
+        self.assertFalse(confirm(bearish, "BEARISH", None))
+        self.assertIsNone(bearish["neutral_reference_score"])
+        self.assertFalse(bearish["neutral_score_exit_triggered"])
+
+        # Recovery to the held direction clears the rolling neutral comparison.
+        clear = installed["_market_regime_clear_usa_neutral_score_state"]
+        clear(bullish)
+        self.assertIsNone(bullish["neutral_reference_score"])
+        self.assertFalse(bullish["neutral_score_exit_triggered"])
+
+        apply_start = REGIME.index("def _market_regime_apply_direction(")
+        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
+        apply_direction = REGIME[apply_start:apply_end]
+        self.assertIn("_market_regime_usa_neutral_score_exit_confirmation(", apply_direction)
+        self.assertIn("MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION", apply_direction)
+        self.assertIn("if not isinstance(position, dict):", apply_direction)
+        self.assertIn("_market_regime_clear_usa_neutral_score_state(market_state)", apply_direction)
+
     def test_position_exit_monitor_remains_independent_of_scoring_windows(self):
         start = SERVER.index("def decision_engine_exit_monitor_thread():")
         end = SERVER.index("def ", start + 10)

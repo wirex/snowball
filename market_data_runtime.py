@@ -325,14 +325,21 @@ def _symbol_market_db_get_bars(
 
 
 def _symbol_market_db_get_slow_5m_history(symbol, now_ts=None, max_bars=720):
-    """Merge native 5m bars with only fully completed 5m buckets from stored 1m bars.
+    """Merge slow-context bars only from the ETF's configured KIS exchanges.
 
-    Native KIS 5m candles take precedence when both sources contain the same
-    absolute bucket. The 1m path is aggregated only when all five real minute
-    observations (offsets 0..4) exist; missing minutes are never synthesized.
+    Native KIS 5m candles take precedence over complete 1m aggregates. Each
+    exchange is aggregated independently so a 5m bucket can never be assembled
+    from minute candles belonging to different venues. Unconfigured/legacy
+    venue rows are excluded rather than contaminating the slow trend.
     """
     ticker = str(symbol or "").upper().strip()
     if not ticker:
+        return []
+    allowed_exchanges = {
+        "IEF": ("NAS", "BAQ"),
+        "UUP": ("AMS", "BAA"),
+    }.get(ticker, ())
+    if not allowed_exchanges:
         return []
     current_ts = float(now_ts if now_ts is not None else time.time())
     limit = max(1, int(max_bars))
@@ -341,20 +348,29 @@ def _symbol_market_db_get_slow_5m_history(symbol, now_ts=None, max_bars=720):
         _normalize_native_five_minute_bars,
     )
 
-    native_rows = _symbol_market_db_get_bars(
-        ticker, 5, max_bars=limit, now_ts=current_ts, cycle_key=None
-    )
-    minute_rows = _symbol_market_db_get_bars(
-        ticker, 1, max_bars=1200, now_ts=current_ts, cycle_key=None
-    )
-    combined = {}
-    for bar in _normalize_native_five_minute_bars(native_rows):
-        bucket = int(bar["bucket"])
-        combined[bucket] = dict(bar)
-    for bar in _aggregate_completed_five_minute_bars(minute_rows):
-        bucket = int(bar["bucket"])
-        combined.setdefault(bucket, dict(bar))
+    native_by_bucket = {}
+    aggregate_by_bucket = {}
+    for exchange in allowed_exchanges:
+        native_rows = _symbol_market_db_get_bars(
+            ticker, 5, max_bars=limit, now_ts=current_ts,
+            cycle_key=None, source_exchange=exchange,
+        )
+        minute_rows = _symbol_market_db_get_bars(
+            ticker, 1, max_bars=1200, now_ts=current_ts,
+            cycle_key=None, source_exchange=exchange,
+        )
+        # Exchange order is a deterministic preference when the same bucket
+        # was stored by both the regular and daytime feed.
+        for bar in _normalize_native_five_minute_bars(native_rows):
+            bucket = int(bar["bucket"])
+            native_by_bucket.setdefault(bucket, dict(bar))
+        for bar in _aggregate_completed_five_minute_bars(minute_rows):
+            bucket = int(bar["bucket"])
+            aggregate_by_bucket.setdefault(bucket, dict(bar))
 
+    # A native 5m record wins over any 1m-derived record for the same bucket.
+    combined = dict(aggregate_by_bucket)
+    combined.update(native_by_bucket)
     return [
         combined[bucket] for bucket in sorted(combined)
     ][-limit:]
@@ -1133,7 +1149,7 @@ def _usa_kis_pinc_for_session(session):
 _USA_KIS_EXCHANGE_ROUTES = {
     "QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
-    "IEF":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
+    "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
     "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
@@ -1446,14 +1462,23 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             or _symbol_market_db_latest_cycle_key(ticker, 1)
             or effective_cycle_key
         )
+        # When this symbol has one configured venue, exclude legacy rows
+        # written under a previous exchange mapping from both price and trend.
+        # Multi-route symbols continue to merge only their currently configured
+        # route set through the route-specific diagnostics below.
+        source_exchange_filter = (
+            route_list[0] if len(route_list) == 1 else None
+        )
         # The database is the only source used for both trend and momentum.
         history_5m = _symbol_market_db_get_bars(
             ticker, 5, 240, now_ts=now_ts,
             cycle_key=effective_cycle_key or None,
+            source_exchange=source_exchange_filter,
         )
         minute_bars = _symbol_market_db_get_bars(
             ticker, 1, 1200, now_ts=now_ts,
             cycle_key=effective_cycle_key or None,
+            source_exchange=source_exchange_filter,
         )
 
         trend_snapshot = None
