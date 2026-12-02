@@ -1,16 +1,17 @@
-"""Shared KOR/USA forecast calculation and strict input-quality gates.
+"""Shared KOR/USA completed-bar forecast calculation and input-quality gates.
 
 Market-specific collectors provide KIS completed-bar trend and momentum features.
-This module owns the common 70/30 signal blend, weighted score, consensus
-confidence, and DATA_WAIT contract. It never issues orders or falls back to
-missing chart inputs.
+This module owns the common trend/momentum blend, fixed-weight score, consensus
+confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
+contribute zero; a valid trend may be used when minute momentum is unavailable.
+It never issues orders or synthesizes market data.
 """
 from __future__ import annotations
 
 import math
 
 
-VERSION = "12.02.19"
+VERSION = "12.02.20"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -394,12 +395,18 @@ def _momentum_score(snapshot):
     if not isinstance(snapshot, dict):
         return None
     weighted = 0.0
+    total_weight = 0.0
     for field, weight, scale_pct in _MOMENTUM_COMPONENTS:
         change = _number(snapshot.get(field))
         if change is None:
-            return None
+            continue
         weighted += weight * math.tanh(change / scale_pct)
-    return _clamp(weighted)
+        total_weight += weight
+    if total_weight <= 0.0:
+        return None
+    return _clamp(weighted / total_weight)
+
+
 
 
 def _factor_signal(
@@ -409,12 +416,14 @@ def _factor_signal(
     now_ts,
     max_age_sec,
     inverse=False,
+    allow_trend_only=False,
 ):
-    """Return a common 70/30 signal only from a complete fresh KIS input."""
+    """Build a KIS signal; optionally fall back to a valid trend when momentum is absent."""
     row = {
         "score": None,
         "trend_score": None,
         "momentum_score": None,
+        "momentum_fallback": "",
         "last_value": _number((snapshot or {}).get("last")) if isinstance(snapshot, dict) else None,
         "age_sec": _snapshot_age(snapshot, now_ts),
         "freshness_limit_sec": float(max_age_sec),
@@ -459,15 +468,16 @@ def _factor_signal(
     else:
         row["trend_score"] = round(_clamp(trend / 100.0) * 100.0, 2)
 
-    # The three short-horizon returns are defined only on completed 1m bars.
-    # A native 5m-only fallback must not be relabeled as 1m/5m/15m momentum.
     momentum_source_frequency = str(snapshot.get("source_frequency") or "").lower()
     momentum = (
         _momentum_score(snapshot)
         if momentum_source_frequency == "1m" else None
     )
     if momentum is None:
-        row["missing_fields"].append("completed 1m/5m/15m momentum")
+        if allow_trend_only and trend is not None:
+            row["momentum_fallback"] = "TREND_ONLY"
+        else:
+            row["missing_fields"].append("completed 1m/5m/15m momentum")
     else:
         row["momentum_score"] = round(momentum * 100.0, 2)
 
@@ -487,7 +497,7 @@ def _factor_signal(
                 )
             elif trend is None:
                 details.append("완료봉 추세 점수 없음")
-            if momentum is None:
+            if "completed 1m/5m/15m momentum" in row["missing_fields"]:
                 if momentum_source_frequency != "1m":
                     details.append(
                         f"1분봉 기반 모멘텀 없음({momentum_source_frequency or '소스 주기 미상'})"
@@ -509,13 +519,18 @@ def _factor_signal(
         return None, row, reason
 
     trend_signal = _clamp(trend / 100.0)
-    signal = _clamp(
-        TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum
-    )
+    if momentum is None:
+        signal = trend_signal
+    else:
+        signal = _clamp(
+            TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum
+        )
     if inverse or key in _INVERSE_FACTORS:
         signal = -signal
     row["score"] = round(signal * 100.0, 2)
     return signal, row, ""
+
+
 
 
 def _weighted_summary(values, weights):
@@ -605,6 +620,57 @@ def _ready_result(
     return result
 
 
+def _partial_result(
+    market,
+    values,
+    weights,
+    *,
+    component_rows,
+    data_key,
+    reason,
+    missing,
+    extra=None,
+    consensus_values=None,
+    consensus_weights=None,
+):
+    """Score available factors at fixed weights; unavailable factors contribute zero."""
+    weighted_values = {
+        key: _clamp(values.get(key, 0.0))
+        for key in weights
+    }
+    score, direction, confidence = _weighted_summary(weighted_values, weights)
+    if isinstance(consensus_values, dict) and isinstance(consensus_weights, dict):
+        consensus_complete = {
+            key: _clamp(consensus_values.get(key, 0.0))
+            for key in consensus_weights
+        }
+        _, direction, confidence = _weighted_summary(
+            consensus_complete, consensus_weights
+        )
+    result = {
+        "market": market,
+        "status": "PARTIAL",
+        "direction": direction,
+        "score": score,
+        "confidence": confidence,
+        "confidence_threshold": MIN_DIRECTION_CONFIDENCE,
+        "confidence_basis": "weighted_directional_consensus_pct",
+        "reason": reason,
+        "component_scores": {
+            key: round(_clamp(values[key]) * 100.0, 2)
+            if key in values else None
+            for key in weights
+        },
+        "factor_weights": dict(weights),
+        "factor_rows": component_rows,
+        "missing": list(missing),
+        "data_key": str(data_key or ""),
+    }
+    if isinstance(extra, dict):
+        result.update(extra)
+    return result
+
+
 def _data_key(*snapshots):
     stamps = []
     for item in snapshots:
@@ -614,7 +680,7 @@ def _data_key(*snapshots):
 
 
 def score_kor_decision(snapshot, now_ts=None):
-    """KOR adapter: domestic futures/bluechips plus a complete six-ETF US group."""
+    """KOR: KOSPI200 is the anchor; missing supporting factors contribute zero."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
@@ -622,24 +688,28 @@ def score_kor_decision(snapshot, now_ts=None):
         now_value = time.time()
     off_session = bool(snapshot.get("off_session"))
     domestic_limit = 86400.0 if off_session else 180.0
-    # The latest U.S. completed session is context for KOR; allow weekends and
-    # short exchange holidays, but never a week-old ETF candle.
     us_context_limit = 259200.0
-
     stocks = snapshot.get("stocks") if isinstance(snapshot.get("stocks"), dict) else {}
     us_market = snapshot.get("us_market") if isinstance(snapshot.get("us_market"), dict) else {}
+
     missing = []
+    fallbacks = []
     top_values = {}
     top_rows = {}
     all_snapshots = []
 
-    for key, source_snapshot, limit in (
-        ("K200F", snapshot.get("futures"), domestic_limit),
-        ("SAMSUNG", stocks.get("SAMSUNG"), domestic_limit),
-        ("SK_HYNIX", stocks.get("SK_HYNIX"), domestic_limit),
-    ):
+    domestic_inputs = (
+        ("K200F", snapshot.get("futures")),
+        ("SAMSUNG", stocks.get("SAMSUNG")),
+        ("SK_HYNIX", stocks.get("SK_HYNIX")),
+    )
+    for key, source_snapshot in domestic_inputs:
         signal, row, reason = _factor_signal(
-            key, source_snapshot, now_ts=now_value, max_age_sec=limit
+            key,
+            source_snapshot,
+            now_ts=now_value,
+            max_age_sec=domestic_limit,
+            allow_trend_only=True,
         )
         top_rows[key] = row
         all_snapshots.append(source_snapshot)
@@ -647,15 +717,38 @@ def score_kor_decision(snapshot, now_ts=None):
             missing.append(f"{key} ({reason})")
         else:
             top_values[key] = signal
+            if row.get("momentum_fallback"):
+                fallbacks.append(f"{key}: 추세 점수만 사용")
+
+    # KOSPI200 futures remain the indispensable KOR anchor. The other domestic
+    # factors and all U.S. ETF context inputs are supporting factors.
+    if "K200F" not in top_values:
+        component_scores = {
+            key: round(top_values[key] * 100.0, 2) if key in top_values else None
+            for key in SIMPLE_KOR_WEIGHTS
+        }
+        return _missing_result(
+            "KOR",
+            "KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: "
+            + next((item for item in missing if item.startswith("K200F ")), "K200F 데이터 없음"),
+            weights=SIMPLE_KOR_WEIGHTS,
+            component_scores=component_scores,
+            factor_rows=top_rows,
+            missing=missing or ["K200F (필수 선물 입력 없음)"],
+            extra={"source_errors": dict(snapshot.get("errors") or {})},
+        )
 
     us_values = {}
     us_rows = {}
     for key in SIMPLE_US_WEIGHTS:
         source_snapshot = us_market.get(key)
         signal, row, reason = _factor_signal(
-            key, source_snapshot, now_ts=now_value,
+            key,
+            source_snapshot,
+            now_ts=now_value,
             max_age_sec=us_context_limit,
             inverse=key in _INVERSE_FACTORS,
+            allow_trend_only=True,
         )
         us_rows[key] = row
         all_snapshots.append(source_snapshot)
@@ -663,28 +756,40 @@ def score_kor_decision(snapshot, now_ts=None):
             missing.append(f"US_{key} ({reason})")
         else:
             us_values[key] = signal
+            if row.get("momentum_fallback"):
+                fallbacks.append(f"US_{key}: 추세 점수만 사용")
 
-    if len(us_values) == len(SIMPLE_US_WEIGHTS):
-        us_group_score, _us_group_direction, us_group_confidence = _weighted_summary(
-            us_values, SIMPLE_US_WEIGHTS
-        )
-        top_values["US_MARKET"] = us_group_score / 100.0
-        top_rows["US_MARKET"] = {
-            "score": us_group_score,
-            "confidence": us_group_confidence,
-            "members": {key: dict(us_rows[key]) for key in SIMPLE_US_WEIGHTS},
-        }
+    if us_values:
+        us_group_signal = _clamp(sum(
+            float(SIMPLE_US_WEIGHTS[key]) * us_values.get(key, 0.0)
+            for key in SIMPLE_US_WEIGHTS
+        ) / 100.0)
+        top_values["US_MARKET"] = us_group_signal
+        us_group_score = round(us_group_signal * 100.0, 2)
     else:
-        missing_us = [key for key in SIMPLE_US_WEIGHTS if key not in us_values]
+        us_group_score = None
+        missing.append("US_MARKET (0/6개 준비; 미국시장 입력 없음)")
+
+    if us_values and len(us_values) < len(SIMPLE_US_WEIGHTS):
+        missing_us = [
+            key for key in SIMPLE_US_WEIGHTS if key not in us_values
+        ]
         missing.append(
             f"US_MARKET ({len(us_values)}/{len(SIMPLE_US_WEIGHTS)}개 준비; "
             f"누락: {', '.join(missing_us)})"
         )
 
-    component_scores = {
-        key: round(top_values[key] * 100.0, 2) if key in top_values else None
-        for key in SIMPLE_KOR_WEIGHTS
+    top_rows["US_MARKET"] = {
+        "score": us_group_score,
+        "confidence": max(
+            sum(SIMPLE_US_WEIGHTS[key] for key, value in us_values.items() if value > 0),
+            sum(SIMPLE_US_WEIGHTS[key] for key, value in us_values.items() if value < 0),
+        ),
+        "members": {key: dict(us_rows[key]) for key in SIMPLE_US_WEIGHTS},
+        "available_inputs": len(us_values),
+        "required_inputs": len(SIMPLE_US_WEIGHTS),
     }
+
     us_market_scores = {
         key: round(us_values[key] * 100.0, 2) if key in us_values else None
         for key in SIMPLE_US_WEIGHTS
@@ -694,51 +799,76 @@ def score_kor_decision(snapshot, now_ts=None):
         "us_market_weights": dict(SIMPLE_US_WEIGHTS),
         "us_market_rows": us_rows,
         "source_errors": dict(snapshot.get("errors") or {}),
+        "momentum_fallbacks": fallbacks,
     }
-    if missing or len(top_values) != len(SIMPLE_KOR_WEIGHTS):
-        return _missing_result(
+    component_scores = {
+        key: round(top_values[key] * 100.0, 2) if key in top_values else None
+        for key in SIMPLE_KOR_WEIGHTS
+    }
+    data_key = _data_key(
+        snapshot.get("futures"),
+        stocks.get("SAMSUNG"),
+        stocks.get("SK_HYNIX"),
+        *(us_market.get(key) for key in SIMPLE_US_WEIGHTS),
+    )
+    consensus_values = {
+        "K200F": top_values.get("K200F", 0.0),
+        "SAMSUNG": top_values.get("SAMSUNG", 0.0),
+        "SK_HYNIX": top_values.get("SK_HYNIX", 0.0),
+        **{
+            f"US_{key}": us_values.get(key, 0.0)
+            for key in SIMPLE_US_WEIGHTS
+        },
+    }
+    consensus_weights = {
+        "K200F": 40.0,
+        "SAMSUNG": 20.0,
+        "SK_HYNIX": 20.0,
+        **{
+            f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * inner_weight / 100.0
+            for key, inner_weight in SIMPLE_US_WEIGHTS.items()
+        },
+    }
+
+    if missing or fallbacks:
+        reasons = []
+        if missing:
+            reasons.append("일부 입력 누락은 해당 가중치 0점 처리: " + "; ".join(missing))
+        if fallbacks:
+            reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
+        return _partial_result(
             "KOR",
-            "필수 국내/미국 보조 입력이 미완료되어 방향 판정을 보류합니다: "
-            + "; ".join(missing),
-            weights=SIMPLE_KOR_WEIGHTS,
-            component_scores=component_scores,
-            factor_rows=top_rows,
-            missing=missing or ["KOR 필수 입력"],
+            top_values,
+            SIMPLE_KOR_WEIGHTS,
+            component_rows=top_rows,
+            data_key=data_key,
+            reason="공통 예측엔진 KOR 부분 점수 | " + " | ".join(reasons),
+            missing=missing + fallbacks,
             extra=extra,
+            consensus_values=consensus_values,
+            consensus_weights=consensus_weights,
         )
 
-    key = _data_key(*all_snapshots)
     return _ready_result(
         "KOR",
         top_values,
         SIMPLE_KOR_WEIGHTS,
         component_rows=top_rows,
-        data_key=key,
+        data_key=data_key,
         reason=(
             "공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; "
             "KOSPI200 40% · 삼성전자 20% · SK하이닉스 20% · 미국 ETF 묶음 20%"
         ),
         extra=extra,
-        consensus_values={
-            "K200F": top_values["K200F"],
-            "SAMSUNG": top_values["SAMSUNG"],
-            "SK_HYNIX": top_values["SK_HYNIX"],
-            **{f"US_{key}": us_values[key] for key in SIMPLE_US_WEIGHTS},
-        },
-        consensus_weights={
-            "K200F": 40.0,
-            "SAMSUNG": 20.0,
-            "SK_HYNIX": 20.0,
-            **{
-                f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * inner_weight / 100.0
-                for key, inner_weight in SIMPLE_US_WEIGHTS.items()
-            },
-        },
+        consensus_values=consensus_values,
+        consensus_weights=consensus_weights,
     )
 
 
+
+
 def score_usa_decision(snapshot, now_ts=None):
-    """USA adapter: all six KIS ETF inputs pass through the same KOR forecast formula."""
+    """USA: QQQ/SOXX are primary anchors; at least one supporting ETF is required."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
@@ -748,19 +878,29 @@ def score_usa_decision(snapshot, now_ts=None):
     values = {}
     rows = {}
     missing = []
+    fallbacks = []
+
     for key in SIMPLE_US_WEIGHTS:
         item = snapshot.get(key)
-        source_frequency = str((item or {}).get("source_frequency") or "1m").lower() if isinstance(item, dict) else "1m"
+        source_frequency = (
+            str((item or {}).get("source_frequency") or "1m").lower()
+            if isinstance(item, dict) else "1m"
+        )
         source_delay = max(
             0.0,
             _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
         ) * 60.0 if isinstance(item, dict) else 0.0
-        # DAY / PREMARKET / REGULAR / AFTER are live feed sessions and must
-        # use a strict current-bar freshness gate for every ETF. Only GAP and
-        # CLOSED may reuse the previous completed session, for at most 24h.
-        limit = 86400.0 if off_session else 180.0
-        if source_frequency == "5m":
-            limit += 120.0
+
+        # Restore the proven 12.02.01 freshness profile:
+        # QQQ 2h outside NY regular hours; SOXX always current;
+        # macro/risk proxies may use the last completed bar up to 24h
+        # outside regular hours. During REGULAR all six use live freshness.
+        if key == "QQQ":
+            limit = 7200.0 if off_session else 180.0
+        elif key == "SOXX":
+            limit = 180.0 + (120.0 if source_frequency == "5m" else 0.0)
+        else:
+            limit = 86400.0 if off_session else 180.0
         limit += source_delay
 
         signal, row, reason = _factor_signal(
@@ -769,27 +909,64 @@ def score_usa_decision(snapshot, now_ts=None):
             now_ts=now_value,
             max_age_sec=limit,
             inverse=key in _INVERSE_FACTORS,
+            allow_trend_only=True,
         )
         rows[key] = row
         if signal is None:
             missing.append(f"{key} ({reason})")
         else:
             values[key] = signal
+            if row.get("momentum_fallback"):
+                fallbacks.append(f"{key}: 추세 점수만 사용")
 
+    primary_missing = [
+        key for key in ("QQQ", "SOXX") if key not in values
+    ]
+    supporting_available = sum(
+        key in values for key in ("VIXY", "USO", "IEF", "UUP")
+    )
     component_scores = {
         key: round(values[key] * 100.0, 2) if key in values else None
         for key in SIMPLE_US_WEIGHTS
     }
-    extra = {"source_errors": dict(snapshot.get("errors") or {})}
-    if missing or len(values) != len(SIMPLE_US_WEIGHTS):
+    extra = {
+        "source_errors": dict(snapshot.get("errors") or {}),
+        "momentum_fallbacks": fallbacks,
+    }
+    data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
+
+    if primary_missing or supporting_available < 1:
+        required_missing = []
+        if primary_missing:
+            required_missing.append("핵심 입력 누락: " + ", ".join(primary_missing))
+        if supporting_available < 1:
+            required_missing.append("보조 ETF VIXY/USO/IEF/UUP 중 유효 입력 0개")
         return _missing_result(
             "USA",
-            f"필수 ETF {len(values)}/{len(SIMPLE_US_WEIGHTS)}개 준비. "
-            "미완료 입력으로 방향 판정을 보류합니다: " + "; ".join(missing),
+            "USA 방향 판정에 필요한 핵심/보조 입력 부족: "
+            + "; ".join(required_missing)
+            + (" | " + "; ".join(missing) if missing else ""),
             weights=SIMPLE_US_WEIGHTS,
             component_scores=component_scores,
             factor_rows=rows,
-            missing=missing or ["USA 필수 입력"],
+            missing=missing + required_missing,
+            extra=extra,
+        )
+
+    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks:
+        reasons = []
+        if missing:
+            reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
+        if fallbacks:
+            reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
+        return _partial_result(
+            "USA",
+            values,
+            SIMPLE_US_WEIGHTS,
+            component_rows=rows,
+            data_key=data_key,
+            reason="USA 핵심 앵커(QQQ/SOXX) + 보조 ETF 부분 점수 | " + " | ".join(reasons),
+            missing=missing + fallbacks,
             extra=extra,
         )
 
@@ -798,13 +975,15 @@ def score_usa_decision(snapshot, now_ts=None):
         values,
         SIMPLE_US_WEIGHTS,
         component_rows=rows,
-        data_key=_data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS)),
+        data_key=data_key,
         reason=(
             "공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; "
             "QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%"
         ),
         extra=extra,
     )
+
+
 
 
 def score_market_forecast(market, snapshot, now_ts=None):

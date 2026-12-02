@@ -206,7 +206,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
     confidence = _safe_float(result.get("confidence"), None)
     confidence_text = (
         f"{confidence:.0f}%"
-        if status == "READY" and confidence is not None
+        if status in {"READY", "PARTIAL"} and confidence is not None
         else "산출 보류"
     )
     lines = [
@@ -214,7 +214,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
         f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
         "• 항목별 평가 점수 (요인점수 / 전체 가중치)",
-        "• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 1m/5m/15m 모멘텀 30% | 필수 데이터 누락 시 DATA_WAIT",
+        "• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
     ]
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
@@ -383,7 +383,13 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     """Telegram state updates are 24/7; reversals require two fresh completed samples."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
-    if mode not in ("KOR", "USA") or str(result.get("status") or "").upper() not in {"READY"}:
+    if mode not in ("KOR", "USA"):
+        return False
+    notification_status = str(result.get("status") or "").upper()
+    notification_confidence = _safe_float(result.get("confidence"), 0.0)
+    if notification_status not in {"READY", "PARTIAL"} or (
+        notification_status == "PARTIAL" and notification_confidence < 60.0
+    ):
         return False
     direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -420,7 +426,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     now_kst = _as_kst_datetime(now_kst)
     if not previous_direction:
-        # One initial READY result establishes the baseline after first install.
+        # One initial scoreable READY/PARTIAL result establishes the baseline after first install.
         confirmed = True
         candidate_count = 0
         candidate_direction = ""
@@ -692,6 +698,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     direction = str(result.get("direction") or "WAIT").upper().strip()
     status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    scoreable_status = status in {"READY", "PARTIAL"} and (
+        status != "PARTIAL" or confidence >= 60.0
+    )
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
@@ -717,7 +727,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-        if status not in {"READY"}:
+        if not scoreable_status:
             market_state["candidate_direction"] = ""
             market_state["candidate_count"] = 0
             _market_regime_state_save()
@@ -777,8 +787,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
 
-    # Only fresh READY samples participate in position decisions.
-    if status not in {"READY"}:
+    # READY or consensus-qualified PARTIAL samples may participate in decisions.
+    if not scoreable_status:
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         _market_regime_state_save()
@@ -1048,7 +1058,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    snapshot["off_session"] = session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+    # Restore the 12.02.01 freshness profile: DAY/PRE/AFTER may reuse last-known macro ETF bars;
+    # SOXX remains separately strict and QQQ receives the two-hour non-REGULAR limit.
+    snapshot["off_session"] = session != "REGULAR"
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
