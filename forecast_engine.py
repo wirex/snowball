@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.11"
+VERSION = "12.02.12"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
