@@ -483,7 +483,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertIsNotNone(result["component_scores"]["SOXX"])
 
-    def test_usa_soxx_five_minute_fallback_uses_trend_only_with_completion_grace(self):
+    def test_usa_soxx_five_minute_fallback_uses_trend_only_without_age_gate(self):
         soxx = snap(-20, "SOXX", age=250.0)
         soxx["source_frequency"] = "5m"
         result = score_usa_decision({
@@ -498,9 +498,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "PARTIAL")
         self.assertIsNotNone(result["score"])
-        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 300.0)
+        self.assertNotIn("freshness_limit_sec", result["factor_rows"]["SOXX"])
         self.assertEqual(result["factor_rows"]["SOXX"]["momentum_fallback"], "TREND_ONLY")
-
 
     def test_usa_old_uso_data_is_scored_without_age_decay(self):
         result = score_usa_decision({
@@ -706,7 +705,6 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "last_bar_timestamp": NOW - 6 * 3600.0,
             }
             snapshot[key]["usa_support_trend_age_sec"] = 6 * 3600.0
-            # Old 1m momentum must not be replayed for slow macro context.
             snapshot[key]["change_1m_pct"] = 99.0
             snapshot[key]["change_5m_pct"] = 99.0
             snapshot[key]["change_15m_pct"] = 99.0
@@ -718,7 +716,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
             self.assertIsNone(row["momentum_score"])
             self.assertEqual(row["trend_score"], 28.0)
-            self.assertEqual(row["freshness_state"], "CACHED_CONTEXT")
+            self.assertNotIn("freshness_state", row)
             self.assertFalse(any(key in item for item in result["missing"]))
 
     def test_usa_day_session_scores_available_prior_macro_context_without_age_gate(self):
