@@ -219,6 +219,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
     weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
+    effective_weights = (
+        details.get("effective_factor_weights")
+        if isinstance(details.get("effective_factor_weights"), dict) else {}
+    )
     rows = details.get("factor_rows") if isinstance(details.get("factor_rows"), dict) else {}
     if mode == "KOR":
         factor_labels = {
@@ -244,12 +248,21 @@ def _market_regime_status_message(mode, result, now_kst=None):
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
             price_suffix = (
-                f" | 실제 ETF 가격 ${price:,.2f}"
+                f" | 마지막 완료봉 가격 ${price:,.2f}"
                 if price is not None else ""
+            )
+            base_weight = _safe_float(weights.get(key), 0.0)
+            effective_weight = _safe_float(
+                effective_weights.get(key, base_weight), base_weight
+            )
+            weight_label = (
+                f"{base_weight:.0f}%→{effective_weight:.1f}% 유효"
+                if effective_weight + 0.001 < base_weight
+                else f"{base_weight:.0f}%"
             )
             lines.append(
                 f"  - {names[key]}: {suffix} "
-                f"({_safe_float(weights.get(key), 0.0):.0f}%){price_suffix}"
+                f"({weight_label}){price_suffix}"
             )
         us_scores = factors
         us_weights = weights
@@ -290,11 +303,12 @@ def _market_regime_status_message(mode, result, now_kst=None):
             if age_sec is None:
                 freshness = "AGE_N/A"
             elif value is None:
-                freshness = (
-                    freshness_labels.get(freshness_state, "TREND_WAIT")
-                    if freshness_state in {"EXPIRED", "STALE_EXCLUDED"}
-                    else "TREND_WAIT"
-                )
+                if freshness_state in {"EXPIRED", "STALE_EXCLUDED"}:
+                    freshness = freshness_labels.get(freshness_state, "STALE→제외")
+                elif freshness_state in {"DELAYED_80", "DELAYED_50", "DELAYED_25"}:
+                    freshness = "TREND_WAIT/" + freshness_labels[freshness_state]
+                else:
+                    freshness = "TREND_WAIT"
             elif freshness_state in freshness_labels:
                 freshness = freshness_labels[freshness_state]
             elif limit_sec is not None and age_sec > limit_sec:
@@ -326,9 +340,13 @@ def _market_regime_status_message(mode, result, now_kst=None):
                     if route_age is None:
                         route_summary = f"{route_exchange}:{route_status}"
                     else:
+                        route_limit = _safe_float(route.get("freshness_limit_sec"), None)
+                        route_limit_text = (
+                            f"/{route_limit:.0f}s" if route_limit is not None else ""
+                        )
                         route_summary = (
-                            f"{route_exchange}:{route_status}:{route_age:.0f}s/"
-                            f"{route_bars}x5m"
+                            f"{route_exchange}:{route_status}:{route_age:.0f}s"
+                            f"{route_limit_text}/{route_bars}x5m"
                         )
                     for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
                         fetch = route.get(fetch_key)
