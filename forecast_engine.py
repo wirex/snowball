@@ -11,11 +11,12 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.24"
+VERSION = "12.02.25"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_LIVE_ETF_FRESHNESS_SEC = 180.0
 USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
+USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
 USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
 USA_SUPPORT_ETF_MAX_AGE_SEC = 900.0
 USA_SUPPORT_TREND_MIN_5M_BARS = 4
@@ -474,9 +475,11 @@ def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
         if total_sum > 1e-12 else 0.0
     )
     move_30m_pct = (math.exp(max(-5.0, min(5.0, slope))) - 1.0) * 100.0
-    fit_quality = max(0.25, math.sqrt(fit_r2))
+    # Return the raw slope score. The scorer applies sqrt(R²) to the trend
+    # portion only, so real 1m momentum remains usable when sparse regression
+    # fit quality is low.
     score = max(-100.0, min(
-        100.0, 100.0 * math.tanh(move_30m_pct / 0.45) * fit_quality
+        100.0, 100.0 * math.tanh(move_30m_pct / 0.45)
     ))
     direction = (
         "BULLISH" if score >= 18.0
@@ -783,6 +786,8 @@ def _factor_signal(
     max_age_sec,
     inverse=False,
     allow_trend_only=False,
+    trend_quality_factor=1.0,
+    trend_quality_r2=None,
 ):
     """Build a KIS signal; optionally fall back to a valid trend when momentum is absent."""
     row = {
@@ -809,6 +814,11 @@ def _factor_signal(
         "trend_required_bars": 0,
         "trend_reason": "",
         "trend_basis": "",
+        "trend_quality_factor": max(
+            0.0, min(1.0, _number(trend_quality_factor, 1.0) or 0.0)
+        ),
+        "trend_quality_r2": _number(trend_quality_r2, None),
+        "signal_quality_factor": 1.0,
         "missing_fields": [],
     }
     if not isinstance(snapshot, dict):
@@ -894,13 +904,22 @@ def _factor_signal(
             reason = " · ".join(details) or "필수 완료봉 입력 부족"
         return None, row, reason
 
-    trend_signal = _clamp(trend / 100.0)
+    trend_signal = (
+        _clamp(trend / 100.0) * row["trend_quality_factor"]
+    )
     if momentum is None:
         signal = trend_signal
+        row["signal_quality_factor"] = row["trend_quality_factor"]
     else:
         signal = _clamp(
             TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum
         )
+        row["signal_quality_factor"] = (
+            TREND_WEIGHT * row["trend_quality_factor"] + MOMENTUM_WEIGHT
+        )
+    row["trend_quality_adjusted_score"] = round(
+        trend_signal * 100.0, 2
+    )
     if inverse or key in _INVERSE_FACTORS:
         signal = -signal
     row["score"] = round(signal * 100.0, 2)
@@ -1284,6 +1303,7 @@ def score_usa_decision(snapshot, now_ts=None):
     fallbacks = []
     freshness_fallbacks = []
     trend_fallbacks = []
+    signal_quality_fallbacks = []
     consensus_weights = {}
 
     for key in SIMPLE_US_WEIGHTS:
@@ -1310,6 +1330,8 @@ def score_usa_decision(snapshot, now_ts=None):
             limit += source_delay
 
         scoring_item = item
+        trend_quality_factor = 1.0
+        trend_quality_r2 = None
         if is_support and isinstance(item, dict):
             usa_support_trend = item.get("usa_support_trend")
             if isinstance(usa_support_trend, dict) and bool(usa_support_trend.get("ready")):
@@ -1323,6 +1345,15 @@ def score_usa_decision(snapshot, now_ts=None):
                 scoring_item["trend_source_basis"] = item.get(
                     "usa_support_trend_source_basis"
                 ) or "symbol_db_support_sparse_regression"
+                if str(usa_support_trend.get("basis") or "").upper() == (
+                    "SUPPORT_SPARSE_5M_REGRESSION"
+                ):
+                    trend_quality_r2 = _number(
+                        usa_support_trend.get("regression_r2"), 0.0
+                    )
+                    trend_quality_factor = math.sqrt(max(
+                        0.0, min(1.0, trend_quality_r2 or 0.0)
+                    ))
         signal, row, reason = _factor_signal(
             key,
             scoring_item,
@@ -1330,6 +1361,8 @@ def score_usa_decision(snapshot, now_ts=None):
             max_age_sec=limit,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
+            trend_quality_factor=trend_quality_factor,
+            trend_quality_r2=trend_quality_r2,
         )
         age = row.get("age_sec")
         freshness_factor = 1.0
@@ -1401,9 +1434,22 @@ def score_usa_decision(snapshot, now_ts=None):
             row["raw_score"] = round(signal * 100.0, 2)
             row["effective_score"] = round(effective_signal * 100.0, 2)
             row["score"] = row["raw_score"]
-            consensus_weights[key] = (
-                float(SIMPLE_US_WEIGHTS[key]) * freshness_factor
+            signal_quality_factor = max(
+                0.0,
+                min(1.0, _number(row.get("signal_quality_factor"), 1.0) or 0.0),
             )
+            consensus_weights[key] = (
+                float(SIMPLE_US_WEIGHTS[key])
+                * freshness_factor
+                * signal_quality_factor
+            )
+            if signal_quality_factor < 0.9999:
+                r2 = row.get("trend_quality_r2")
+                r2_label = f"R²={r2:.2f}" if r2 is not None else "R²=N/A"
+                signal_quality_fallbacks.append(
+                    f"{key} {r2_label} → 추세 {row['trend_quality_factor'] * 100:.0f}% / "
+                    f"종합신호 {signal_quality_factor * 100:.0f}%"
+                )
             if row.get("momentum_fallback"):
                 fallbacks.append(f"{key}: 추세 점수만 사용")
         else:
@@ -1415,11 +1461,8 @@ def score_usa_decision(snapshot, now_ts=None):
         rows[key] = row
 
     primary_missing = [
-        key for key in ("QQQ", "SOXX") if key not in values
+        key for key in USA_CORE_ETF_KEYS if key not in values
     ]
-    supporting_available = sum(
-        key in values for key in USA_SUPPORT_ETF_KEYS
-    )
     component_scores = {
         key: round(raw_values[key] * 100.0, 2) if key in raw_values else None
         for key in SIMPLE_US_WEIGHTS
@@ -1433,19 +1476,18 @@ def score_usa_decision(snapshot, now_ts=None):
         "momentum_fallbacks": fallbacks,
         "freshness_fallbacks": freshness_fallbacks,
         "trend_fallbacks": trend_fallbacks,
+        "signal_quality_fallbacks": signal_quality_fallbacks,
         "effective_factor_weights": effective_factor_weights,
     }
     data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
 
-    if primary_missing or supporting_available < 1:
-        required_missing = []
-        if primary_missing:
-            required_missing.append("핵심 입력 누락: " + ", ".join(primary_missing))
-        if supporting_available < 1:
-            required_missing.append("보조 ETF VIXY/USO/IEF/UUP 중 유효 입력 0개")
+    if primary_missing:
+        required_missing = [
+            "핵심 ETF 입력 누락: " + ", ".join(primary_missing)
+        ]
         return _missing_result(
             "USA",
-            "USA 방향 판정에 필요한 핵심/보조 입력 부족: "
+            "USA 3대 핵심 ETF(QQQ/SOXX/VIXY) 입력 부족: "
             + "; ".join(required_missing)
             + (" | " + "; ".join(missing) if missing else ""),
             weights=SIMPLE_US_WEIGHTS,
@@ -1455,7 +1497,9 @@ def score_usa_decision(snapshot, now_ts=None):
             extra=extra,
         )
 
-    degraded_inputs = bool(freshness_fallbacks or trend_fallbacks)
+    degraded_inputs = bool(
+        freshness_fallbacks or trend_fallbacks or signal_quality_fallbacks
+    )
     if (
         len(values) < len(SIMPLE_US_WEIGHTS)
         or fallbacks
@@ -1473,6 +1517,11 @@ def score_usa_decision(snapshot, now_ts=None):
             )
         if trend_fallbacks:
             reasons.append("희소 데이터 보완 추세: " + ", ".join(trend_fallbacks))
+        if signal_quality_fallbacks:
+            reasons.append(
+                "희소 회귀 적합도에 따라 추세·합의 가중치 감쇠: "
+                + ", ".join(signal_quality_fallbacks)
+            )
         return _partial_result(
             "USA",
             values,
