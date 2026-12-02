@@ -5306,6 +5306,17 @@ def _usa_exchange_for_ticker(ticker):
     return "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
 
 
+def _usa_kis_quote_exchange_code(ticker, session):
+    """Resolve the quote API EXCD from the same ETF/session route map as candles."""
+    routes = _usa_kis_exchange_routes_for_symbol(ticker, session)
+    if routes:
+        return routes[0]
+    listing = _usa_exchange_for_ticker(ticker)
+    if str(session or "").upper().strip() == "DAY":
+        return {"NASD": "BAQ", "NYSE": "BAY", "AMEX": "BAA"}.get(listing, "")
+    return {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}.get(listing, "")
+
+
 def fetch_current_price(ticker, mode="KOR"):
     headers = build_headers("FHKST01010100" if mode == "KOR" else "HHDFS00000300")
     if not headers:
@@ -5332,16 +5343,18 @@ def fetch_current_price(ticker, mode="KOR"):
     else:
         url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/price"
 
-        # 9.28.14: KIS 미국주식 주간거래(DAY)는 정규 AMEX 코드(AMS)가 아니라
-        # 주간거래용 AMEX 코드(BAA)를 사용해야 한다.
-        # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
-        # (예: SOXL 151.45)가 현재가처럼 잘못 표시될 수 있었다.
-        # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
-        _ticker_exchange = _usa_exchange_for_ticker(ticker_clean)
-        if _ticker_exchange == "AMEX":
-            excd = "BAA" if usa_session == "DAY" else "AMS"
-        else:
-            excd = {"NYSE": "NYS", "NASD": "NAS"}.get(_ticker_exchange, "NAS")
+        # Current-price quotes use the same per-ETF exchange/session routing
+        # as the completed-candle collectors: BAQ/BAY/BAA during DAY and
+        # NAS/NYS/AMS during PREMARKET/REGULAR/AFTER.
+        excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)
+        if not excd:
+            log_event_keepalive(
+                "USA_QUOTE_ROUTE_UNCONFIGURED_" + ticker_clean,
+                "⚠️ [USA QUOTE] " + ticker_clean
+                + " | " + usa_session + " 거래소 시세 경로 미설정 — 이전 경로 미사용",
+                interval_sec=300,
+            )
+            return 0.0
         params = {"AUTH": "", "EXCD": excd, "SYMB": ticker_clean}
 
         # Data-thread polls every 2s, but multiple consumers may ask the same
