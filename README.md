@@ -1,3 +1,5 @@
+**USA route diagnostic test alignment — 12.02.43:** Align the multi-route collector regression with the active age-independent USA scoring policy. The selected snapshot still exposes its selected quote age and chooses the freshest completed minute bars; per-route diagnostics report fetch/trend readiness and do not label old route data as a scoring failure. This is a test/documentation/version alignment only; no trading, scoring, or runtime behavior changes.
+
 # SnowBall
 
 **IEF/UUP runtime binding and KIS route regression — 12.02.42:** Export the persisted slow-trend read/write helpers into the shared server namespace used by rebound market-data functions, preventing runtime NameError while retaining SQLite trend persistence. Align route tests with the corrected IEF/UUP KIS exchange mapping (DAY BAA, standard sessions AMS). No scoring, age policy, order, or risk behavior changes.
