@@ -1014,306 +1014,443 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session):
 
 
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
-    """Return a fresh 1m decision snapshot with the persisted native 5m trend."""
+    """Collect KIS candles into one symbol DB, then calculate from DB reads."""
     from market_regime_strategy import (
         build_usa_intraday_snapshot_from_bars,
         usa_market_cycle_key,
     )
 
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return None, ["symbol is empty"]
     session = usa_session_from_kst(
         datetime.fromtimestamp(float(now_ts), timezone.utc).astimezone(
             ZoneInfo("Asia/Seoul")
         )
     )
-    cycle_key = usa_market_cycle_key(now_ts) or "NO_CYCLE"
+    live_cycle_key = usa_market_cycle_key(now_ts) or ""
     pinc = _usa_kis_pinc_for_session(session)
-    live_config = LIVE_CONFIG
-    trend_cache = live_config.setdefault("_USA_KIS_5M_TREND_CACHE", {})
-    minute_cache = live_config.setdefault("_USA_KIS_1M_BAR_CACHE", {})
-    cache_lock = live_config.setdefault(
-        "_USA_KIS_INTERVAL_CACHE_LOCK", threading.RLock()
+    route_list = tuple(
+        str(exchange).upper().strip()
+        for exchange in (exchanges or ())
+        if str(exchange or "").strip()
     )
-    best_snapshot = None
+    if not route_list:
+        return None, []
+
+    live_config = LIVE_CONFIG
+    locks = live_config.setdefault("_SYMBOL_MARKET_DB_LOCKS", {})
+    if not isinstance(locks, dict):
+        locks = {}
+        live_config["_SYMBOL_MARKET_DB_LOCKS"] = locks
+    symbol_lock = locks.setdefault(ticker, threading.RLock())
     exchange_errors = []
     route_diagnostics = []
 
-    def _snapshot_rank(snapshot):
-        if not isinstance(snapshot, dict):
-            return (float("-inf"), float("-inf"), 0, 0)
-        trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
-        ready = int(bool(trend.get("ready")))
-        bars = int(_safe_float(trend.get("five_minute_bars"), 0) or 0)
-        age = _safe_float(snapshot.get("age_sec"), float("inf"))
-        timestamp = _safe_float(snapshot.get("timestamp"), 0.0)
-        # Freshest completed source bar wins. History length/readiness only
-        # breaks ties; a long but stale BAQ series must not beat a newer NAS row.
-        return (-float(age), float(timestamp), ready, bars)
+    def _rows(value):
+        if isinstance(value, dict):
+            return [value]
+        return value if isinstance(value, list) else []
 
-    def _keep_better_snapshot(candidate):
-        nonlocal best_snapshot
-        if isinstance(candidate, dict) and (
-            best_snapshot is None
-            or _snapshot_rank(candidate) > _snapshot_rank(best_snapshot)
-        ):
-            best_snapshot = candidate
+    def _field_names(value):
+        if isinstance(value, dict):
+            return sorted(str(key) for key in value)
+        rows = _rows(value)
+        if rows and isinstance(rows[0], dict):
+            return sorted(str(key) for key in rows[0])
+        return []
 
-    for exchange in exchanges:
-        cache_key = f"{str(symbol).upper()}:{exchange}:{session}:{cycle_key}"
+    with symbol_lock:
+        # The old JSON file is imported only when this symbol has no stored
+        # 5m rows for the applicable cycle. All new trend reads come from SQLite.
+        effective_cycle_key = (
+            live_cycle_key
+            or _symbol_market_db_latest_cycle_key(ticker, 5)
+            or _symbol_market_db_latest_cycle_key(ticker, 1)
+        )
         try:
-            # Native 5m candles are retained as the structural/long-horizon
-            # source. Refresh this history once in each five-minute bucket; the
-            # current decision snapshot below is independently refreshed
-            # from completed 1m candles.
-            with cache_lock:
-                cached_trend = trend_cache.get(cache_key)
-            trend_snapshot = None
-            trend_history = []
-            cache_age = (
-                float(now_ts) - float(cached_trend.get("fetched_at") or 0.0)
-                if isinstance(cached_trend, dict) else float("inf")
+            existing_5m = _symbol_market_db_get_bars(
+                ticker, 5, 240, now_ts=now_ts,
+                cycle_key=effective_cycle_key or None,
             )
-            current_5m_bucket = int(float(now_ts) // 300.0)
-            if (
-                isinstance(cached_trend, dict)
-                and isinstance(cached_trend.get("snapshot"), dict)
-                and int(cached_trend.get("bucket") or -1) == current_5m_bucket
-            ):
-                trend_snapshot = cached_trend["snapshot"]
-                trend_history = list(cached_trend.get("history") or [])
-            else:
-                try:
-                    payload_5m = _kis_market_regime_api_get(
-                        stock_path,
-                        "HHDFS76950200",
-                        {
-                            "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "5", "PINC": pinc, "NEXT": "", "NREC": "120",
-                            "FILL": "", "KEYB": "",
-                        },
-                    )
-                    bars_5m = _kis_market_regime_parse_bars(payload_5m)
-                    if not bars_5m:
-                        response_detail = str(
-                            payload_5m.get("msg1") or payload_5m.get("msg_cd") or ""
-                        ).strip()
-                        suffix = f" | {response_detail}" if response_detail else ""
-                        raise ValueError(
-                            f"KIS completed 5m bars empty{suffix}"
-                        )
+            if not existing_5m:
+                legacy_state = _usa_market_regime_history_load()
+                legacy_cycle = str(legacy_state.get("trade_date") or "")
+                legacy_map = legacy_state.get("bars")
+                legacy_rows = (
+                    legacy_map.get(ticker, [])
+                    if isinstance(legacy_map, dict) else []
+                )
+                if (
+                    legacy_cycle
+                    and isinstance(legacy_rows, list)
+                    and legacy_rows
+                    and (not live_cycle_key or legacy_cycle == live_cycle_key)
+                ):
+                    legacy_bars = [
+                        dict(row, _cycle_key=legacy_cycle)
+                        for row in legacy_rows if isinstance(row, dict)
+                    ]
                     _symbol_market_db_upsert_bars(
-                        symbol, 5, bars_5m, source_exchange=exchange,
+                        ticker, 5, legacy_bars,
+                        source_exchange="LEGACY",
+                        source_session="LEGACY",
+                        cycle_key=legacy_cycle,
                         fetched_at=now_ts,
                     )
-                    trend_history = _usa_market_regime_history_merge(
-                        symbol, bars_5m, now_ts
-                    )
-                    trend_snapshot = build_usa_intraday_snapshot_from_bars(
-                        bars_5m,
-                        now_ts=now_ts,
-                        bar_interval_minutes=5,
-                        source="KIS OpenAPI",
-                        trend_history_bars=trend_history,
-                    )
-                    with cache_lock:
-                        trend_cache[cache_key] = {
-                            "fetched_at": float(now_ts),
-                            "bucket": current_5m_bucket,
-                            "snapshot": trend_snapshot,
-                            "history": list(trend_history),
-                        }
-                except Exception as trend_exc:
-                    exchange_errors.append(
-                        f"{exchange}/5m: {type(trend_exc).__name__}: {str(trend_exc)[:120]}"
-                    )
-                    # A short-lived previous trend cache is safer than
-                    # discarding all structural context on one transient error.
-                    if (
-                        isinstance(cached_trend, dict)
-                        and isinstance(cached_trend.get("snapshot"), dict)
-                        and 0.0 <= cache_age < 600.0
-                    ):
-                        trend_snapshot = cached_trend["snapshot"]
-                        trend_history = list(cached_trend.get("history") or [])
-
-            minute_key = f"{cache_key}:1m"
-            with cache_lock:
-                cached_minute = minute_cache.get(minute_key)
-            minute_bars = None
-            minute_cache_age = (
-                float(now_ts) - float(cached_minute.get("fetched_at") or 0.0)
-                if isinstance(cached_minute, dict) else float("inf")
+                    effective_cycle_key = legacy_cycle
+        except Exception as migration_exc:
+            exchange_errors.append(
+                "legacy JSON → symbol DB migration: "
+                f"{type(migration_exc).__name__}: {str(migration_exc)[:120]}"
             )
-            if (
-                isinstance(cached_minute, dict)
-                and isinstance(cached_minute.get("bars"), list)
-                and 0.0 <= minute_cache_age < 20.0
-            ):
-                minute_bars = cached_minute["bars"]
-            else:
-                try:
-                    payload_1m = _kis_market_regime_api_get(
-                        stock_path,
-                        "HHDFS76950200",
-                        {
-                            "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "1", "PINC": pinc, "NEXT": "", "NREC": "120",
-                            "FILL": "", "KEYB": "",
-                        },
-                    )
-                    minute_bars = _kis_market_regime_parse_bars(payload_1m)
-                    if not minute_bars:
-                        response_detail = str(
-                            payload_1m.get("msg1") or payload_1m.get("msg_cd") or ""
-                        ).strip()
-                        suffix = f" | {response_detail}" if response_detail else ""
-                        raise ValueError(
-                            f"KIS completed 1m bars empty{suffix}"
+
+        for exchange in route_list:
+            route_state = {}
+            for interval_minutes in (5, 1):
+                bucket_seconds = 300 if interval_minutes == 5 else 60
+                bucket_key = (
+                    f"{session}:{int(float(now_ts) // bucket_seconds)}"
+                )
+                state_cycle_key = (
+                    live_cycle_key or effective_cycle_key or "NO_CYCLE"
+                )
+                fetch_state = _symbol_market_db_get_fetch_state(
+                    ticker,
+                    interval_minutes,
+                    exchange,
+                    session,
+                    state_cycle_key,
+                )
+                needs_fetch = _symbol_market_db_should_fetch(
+                    ticker,
+                    interval_minutes,
+                    exchange,
+                    session,
+                    state_cycle_key,
+                    bucket_key,
+                )
+                if needs_fetch:
+                    payload = None
+                    raw_rows = []
+                    parsed_bars = []
+                    output1 = {}
+                    error_text = ""
+                    try:
+                        payload = _kis_market_regime_api_get(
+                            stock_path,
+                            "HHDFS76950200",
+                            {
+                                "AUTH": "", "EXCD": exchange, "SYMB": ticker,
+                                "NMIN": str(interval_minutes), "PINC": pinc,
+                                "NEXT": "", "NREC": "120", "FILL": "", "KEYB": "",
+                            },
                         )
-                    _symbol_market_db_upsert_bars(
-                        symbol, 1, minute_bars, source_exchange=exchange,
-                        fetched_at=now_ts,
-                    )
-                    with cache_lock:
-                        minute_cache[minute_key] = {
-                            "fetched_at": float(now_ts),
-                            "bars": list(minute_bars),
-                        }
-                except Exception as minute_exc:
+                        raw_rows = _rows(
+                            payload.get("output2") or payload.get("output") or []
+                        )
+                        output1 = payload.get("output1") or {}
+                        parsed_bars = _kis_market_regime_parse_bars(
+                            payload, now_ts=now_ts
+                        )
+                        row_cycle = (
+                            live_cycle_key or effective_cycle_key
+                            or (
+                                usa_market_cycle_key(parsed_bars[-1]["timestamp"])
+                                if parsed_bars else ""
+                            )
+                        )
+                        for bar in parsed_bars:
+                            bar["_cycle_key"] = (
+                                live_cycle_key
+                                or usa_market_cycle_key(bar.get("timestamp"))
+                                or row_cycle
+                            )
+                            bar["_source_session"] = session
+                        stored_count = _symbol_market_db_upsert_bars(
+                            ticker,
+                            interval_minutes,
+                            parsed_bars,
+                            source_exchange=exchange,
+                            source_session=session,
+                            cycle_key=row_cycle or state_cycle_key,
+                            fetched_at=now_ts,
+                        )
+                        actual_state_cycle = (
+                            live_cycle_key
+                            or _symbol_market_db_latest_cycle_key(ticker, 5)
+                            or row_cycle
+                            or state_cycle_key
+                        )
+                        message_code = str(payload.get("msg_cd") or "")
+                        message = str(payload.get("msg1") or "")
+                        _symbol_market_db_record_fetch(
+                            ticker,
+                            interval_minutes,
+                            exchange,
+                            session,
+                            actual_state_cycle,
+                            bucket_key,
+                            now_ts,
+                            bool(stored_count),
+                            raw_rows=len(raw_rows),
+                            parsed_rows=len(parsed_bars),
+                            output1_fields=_field_names(output1),
+                            output2_fields=_field_names(raw_rows),
+                            message_code=message_code,
+                            message=message,
+                        )
+                        state_cycle_key = actual_state_cycle
+                        fetch_state = _symbol_market_db_get_fetch_state(
+                            ticker,
+                            interval_minutes,
+                            exchange,
+                            session,
+                            state_cycle_key,
+                        )
+                        if not stored_count:
+                            error_text = (
+                                f"{exchange}/{interval_minutes}m: KIS returned "
+                                f"empty/invalid candles | rt_cd={payload.get('rt_cd') or '-'} "
+                                f"msg_cd={message_code or '-'} msg1={message or '-'} "
+                                f"| output2_rows={len(raw_rows)} "
+                                f"parsed={len(parsed_bars)} "
+                                f"| output1_fields={','.join(_field_names(output1)) or '-'} "
+                                f"| output2_fields={','.join(_field_names(raw_rows)) or '-'}"
+                            )
+                    except Exception as exc:
+                        error_text = (
+                            f"{exchange}/{interval_minutes}m: "
+                            f"{type(exc).__name__}: {str(exc)[:180]}"
+                        )
+                        try:
+                            _symbol_market_db_record_fetch(
+                                ticker,
+                                interval_minutes,
+                                exchange,
+                                session,
+                                state_cycle_key,
+                                bucket_key,
+                                now_ts,
+                                False,
+                                raw_rows=len(raw_rows),
+                                parsed_rows=len(parsed_bars),
+                                output1_fields=_field_names(output1),
+                                output2_fields=_field_names(raw_rows),
+                                message_code=str((payload or {}).get("msg_cd") or ""),
+                                message=str((payload or {}).get("msg1") or error_text),
+                            )
+                            fetch_state = _symbol_market_db_get_fetch_state(
+                                ticker,
+                                interval_minutes,
+                                exchange,
+                                session,
+                                state_cycle_key,
+                            )
+                        except Exception as record_exc:
+                            error_text += (
+                                f" | fetch-state DB write failed: "
+                                f"{type(record_exc).__name__}: {str(record_exc)[:80]}"
+                            )
+                    if error_text:
+                        exchange_errors.append(error_text)
+                elif fetch_state and not bool(fetch_state.get("success")):
+                    message = str(fetch_state.get("message") or "")
+                    output_fields = str(fetch_state.get("output2_fields") or "[]")
                     exchange_errors.append(
-                        f"{exchange}/1m: {type(minute_exc).__name__}: {str(minute_exc)[:120]}"
+                        f"{exchange}/{interval_minutes}m: previous bucket fetch "
+                        f"empty/invalid | raw={fetch_state.get('raw_rows', 0)} "
+                        f"parsed={fetch_state.get('parsed_rows', 0)} "
+                        f"msg_cd={fetch_state.get('message_code') or '-'} "
+                        f"msg1={message or '-'} fields={output_fields}"
                     )
-                    # No fabricated minute bars: fall back to the 5m snapshot
-                    # and let the normal freshness gate decide whether it is usable.
-                    if isinstance(trend_snapshot, dict):
-                        fallback = dict(trend_snapshot)
-                        fallback.update({
-                            "symbol": str(symbol).upper(),
-                            "source_symbol": str(symbol).upper(),
-                            "source_exchange": exchange,
-                            "trend_source_frequency": "5m",
-                        })
-                        fallback_trend = fallback.get("trend") if isinstance(fallback.get("trend"), dict) else {}
-                        route_diagnostics.append({
-                            "exchange": exchange,
-                            "minute_pinc": pinc,
-                            "trend_pinc": pinc,
-                            "requested_intervals": ["5m", "1m"],
-                            "timestamp": fallback.get("timestamp"),
-                            "age_sec": fallback.get("age_sec"),
-                            "completed_bars": fallback.get("completed_bars"),
-                            "trend_ready": bool(fallback_trend.get("ready")),
-                            "trend_bars": fallback_trend.get("five_minute_bars"),
-                            "status": "TREND_ONLY",
-                        })
-                        _keep_better_snapshot(fallback)
-                    else:
-                        route_diagnostics.append({
-                            "exchange": exchange,
-                            "pinc": pinc,
-                            "requested_intervals": ["5m", "1m"],
-                            "status": "MINUTE_FETCH_FAILED",
-                            "error": str(minute_exc)[:120],
-                        })
-                    continue
+                route_state[interval_minutes] = fetch_state
 
-            minute_snapshot = build_usa_intraday_snapshot_from_bars(
-                minute_bars,
-                now_ts=now_ts,
-                bar_interval_minutes=1,
-                source="KIS OpenAPI",
-            )
-            # Minute momentum is refreshed every minute. For structure, compare
-            # native completed 5m candles with 5m candles strictly aggregated
-            # from five real, completed KIS 1m bars. Never invent missing bars.
-            native_trend = (
-                trend_snapshot.get("trend")
-                if isinstance(trend_snapshot, dict)
-                and isinstance(trend_snapshot.get("trend"), dict)
-                else None
-            )
-            minute_aggregated_trend = (
-                minute_snapshot.get("trend")
-                if isinstance(minute_snapshot.get("trend"), dict)
-                else None
-            )
-            trend_candidates = [
-                ("native_5m", native_trend),
-                ("completed_1m_aggregated_5m", minute_aggregated_trend),
-            ]
-            trend_source, selected_trend = max(
-                trend_candidates,
-                key=lambda pair: (
-                    int(bool((pair[1] or {}).get("ready"))),
-                    int(_safe_float((pair[1] or {}).get("five_minute_bars"), 0) or 0),
-                ),
-            )
-            if selected_trend is not None:
-                minute_snapshot["trend"] = dict(selected_trend)
-                minute_snapshot["trend_score"] = selected_trend.get("trend_score")
-                minute_snapshot["trend_direction"] = selected_trend.get("trend_direction")
-                minute_snapshot["trend_history_bars"] = selected_trend.get(
-                    "five_minute_bars"
-                )
-                minute_snapshot["trend_source_basis"] = trend_source
-            if isinstance(trend_snapshot, dict):
-                minute_snapshot["trend_source_timestamp"] = trend_snapshot.get(
-                    "timestamp"
-                )
-            minute_snapshot.update({
-                "symbol": str(symbol).upper(),
-                "source_symbol": str(symbol).upper(),
-                "source_exchange": exchange,
-                "session": session,
-                "request_pinc": pinc,
-                "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
-                "trend_source_frequency": "5m",
-                "source_frequency": "1m",
-            })
-            trend = (
-                minute_snapshot.get("trend")
-                if isinstance(minute_snapshot.get("trend"), dict) else {}
-            )
             route_diagnostics.append({
                 "exchange": exchange,
                 "minute_pinc": pinc,
                 "trend_pinc": pinc,
                 "requested_intervals": ["5m", "1m"],
-                "timestamp": minute_snapshot.get("timestamp"),
-                "age_sec": minute_snapshot.get("age_sec"),
-                "completed_bars": minute_snapshot.get("completed_bars"),
-                "trend_timestamp": (
-                    trend_snapshot.get("timestamp")
-                    if isinstance(trend_snapshot, dict) else None
-                ),
-                "trend_age_sec": (
-                    trend_snapshot.get("age_sec")
-                    if isinstance(trend_snapshot, dict) else None
-                ),
-                "trend_ready": bool(trend.get("ready")),
-                "trend_bars": trend.get("five_minute_bars"),
+                "five_minute_fetch": route_state.get(5) or {},
+                "one_minute_fetch": route_state.get(1) or {},
+            })
+
+        effective_cycle_key = (
+            live_cycle_key
+            or _symbol_market_db_latest_cycle_key(ticker, 5)
+            or _symbol_market_db_latest_cycle_key(ticker, 1)
+            or effective_cycle_key
+        )
+        # The database is the only source used for both trend and momentum.
+        history_5m = _symbol_market_db_get_bars(
+            ticker, 5, 240, now_ts=now_ts,
+            cycle_key=effective_cycle_key or None,
+        )
+        minute_bars = _symbol_market_db_get_bars(
+            ticker, 1, 1200, now_ts=now_ts,
+            cycle_key=effective_cycle_key or None,
+        )
+
+        trend_snapshot = None
+        if history_5m:
+            try:
+                trend_snapshot = build_usa_intraday_snapshot_from_bars(
+                    history_5m,
+                    now_ts=now_ts,
+                    bar_interval_minutes=5,
+                    source="KIS OpenAPI per-symbol SQLite",
+                    trend_history_bars=history_5m,
+                )
+            except Exception as exc:
+                exchange_errors.append(
+                    f"SQLite 5m trend: {type(exc).__name__}: {str(exc)[:140]}"
+                )
+
+        selected_snapshot = None
+        if minute_bars:
+            try:
+                selected_snapshot = build_usa_intraday_snapshot_from_bars(
+                    minute_bars,
+                    now_ts=now_ts,
+                    bar_interval_minutes=1,
+                    source="KIS OpenAPI per-symbol SQLite",
+                )
+                # Prefer the DB's native 5m structure; if it is unavailable or
+                # incomplete, use only complete 5m buckets formed from stored
+                # real 1m candles. No synthetic or receive-time candles.
+                aggregate_trend = (
+                    selected_snapshot.get("trend")
+                    if isinstance(selected_snapshot.get("trend"), dict) else None
+                )
+                native_trend = (
+                    trend_snapshot.get("trend")
+                    if isinstance(trend_snapshot, dict)
+                    and isinstance(trend_snapshot.get("trend"), dict)
+                    else None
+                )
+                candidates = [
+                    ("symbol_db_native_5m", native_trend),
+                    ("symbol_db_completed_1m_aggregated_5m", aggregate_trend),
+                ]
+                trend_basis, selected_trend = max(
+                    candidates,
+                    key=lambda item: (
+                        int(bool(item[1] and item[1].get("ready"))),
+                        int(_safe_float((item[1] or {}).get("five_minute_bars"), 0) or 0),
+                    ),
+                )
+                if selected_trend is not None:
+                    selected_snapshot["trend"] = dict(selected_trend)
+                    selected_snapshot["trend_score"] = selected_trend.get("trend_score")
+                    selected_snapshot["trend_direction"] = selected_trend.get("trend_direction")
+                    selected_snapshot["trend_history_bars"] = selected_trend.get(
+                        "five_minute_bars"
+                    )
+                    selected_snapshot["trend_source_basis"] = trend_basis
+                latest_1m = minute_bars[-1]
+                latest_5m = history_5m[-1] if history_5m else {}
+                selected_snapshot.update({
+                    "symbol": ticker,
+                    "source_symbol": ticker,
+                    "source_exchange": latest_1m.get("_source_exchange") or "",
+                    "source_session": latest_1m.get("_source_session") or session,
+                    "session": session,
+                    "request_pinc": pinc,
+                    "source_frequency": "1m",
+                    "trend_source_frequency": "5m",
+                    "trend_history_source": "SYMBOL SQLITE: DAY→PREMARKET→REGULAR→AFTER",
+                    "trend_source_timestamp": latest_5m.get("timestamp"),
+                    "trend_age_sec": (
+                        max(0.0, float(now_ts) - (
+                            float(latest_5m["timestamp"]) + 300.0
+                        )) if latest_5m else None
+                    ),
+                })
+            except Exception as exc:
+                exchange_errors.append(
+                    f"SQLite 1m snapshot: {type(exc).__name__}: {str(exc)[:140]}"
+                )
+
+        if selected_snapshot is None and isinstance(trend_snapshot, dict):
+            selected_snapshot = dict(trend_snapshot)
+            latest_5m = history_5m[-1]
+            selected_snapshot.update({
+                "symbol": ticker,
+                "source_symbol": ticker,
+                "source_exchange": latest_5m.get("_source_exchange") or "",
+                "source_session": latest_5m.get("_source_session") or session,
+                "session": session,
+                "source_frequency": "5m",
+                "trend_source_frequency": "5m",
+                "trend_history_source": "SYMBOL SQLITE: 5m-only fallback",
+                "request_pinc": pinc,
+            })
+
+        for route in route_diagnostics:
+            exchange = route["exchange"]
+            route_1m = _symbol_market_db_get_bars(
+                ticker, 1, 1200, now_ts=now_ts,
+                cycle_key=effective_cycle_key or None,
+                source_exchange=exchange,
+            )
+            route_5m = _symbol_market_db_get_bars(
+                ticker, 5, 240, now_ts=now_ts,
+                cycle_key=effective_cycle_key or None,
+                source_exchange=exchange,
+            )
+            route_age = None
+            if route_1m:
+                route_age = max(
+                    0.0,
+                    float(now_ts) - (
+                        float(route_1m[-1]["timestamp"]) + 60.0
+                    ),
+                )
+            route_trend = {}
+            if route_5m:
+                try:
+                    route_trend = build_usa_intraday_snapshot_from_bars(
+                        route_5m,
+                        now_ts=now_ts,
+                        bar_interval_minutes=5,
+                        source="KIS OpenAPI per-symbol SQLite",
+                        trend_history_bars=route_5m,
+                    ).get("trend") or {}
+                except Exception:
+                    route_trend = {}
+            route.update({
+                "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
+                "age_sec": route_age,
+                "completed_bars": len(route_1m),
+                "trend_ready": bool(route_trend.get("ready")),
+                "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (
-                    "STALE" if (
-                        session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
-                        and _safe_float(minute_snapshot.get("age_sec"), float("inf")) > 180.0
-                    ) else ("READY" if bool(trend.get("ready")) else "PARTIAL")
+                    "NO_DATA" if not route_1m and not route_5m
+                    else "STALE" if route_age is not None and route_age > 180.0
+                    else "READY" if route_trend.get("ready")
+                    else "PARTIAL"
                 ),
             })
-            _keep_better_snapshot(minute_snapshot)
-            # Do not stop at the first route with enough history. DAYMARKET
-            # (BAQ/BAA/BAY) and native exchange routes (NAS/AMS/NYS) can return
-            # different timestamps; every configured route must be compared.
-        except Exception as exc:
-            error_text = f"{type(exc).__name__}: {str(exc)[:140]}"
-            exchange_errors.append(f"{exchange}: {error_text}")
-            route_diagnostics.append({
-                "exchange": exchange,
-                "status": "FETCH_ERROR",
-                "error": error_text[:120],
-            })
-    if isinstance(best_snapshot, dict):
-        best_snapshot["exchange_diagnostics"] = route_diagnostics
-        best_snapshot["exchange_errors"] = list(exchange_errors)
-    return best_snapshot, exchange_errors
+
+    if isinstance(selected_snapshot, dict):
+        trend = (
+            selected_snapshot.get("trend")
+            if isinstance(selected_snapshot.get("trend"), dict) else {}
+        )
+        selected_snapshot["exchange_diagnostics"] = route_diagnostics
+        selected_snapshot["exchange_errors"] = list(exchange_errors)
+        selected_snapshot["trend_ready"] = bool(trend.get("ready"))
+        selected_snapshot["trend_bars"] = trend.get("five_minute_bars", 0)
+        selected_snapshot["trend_reason"] = trend.get("reason", "")
+        selected_snapshot["symbol_db"] = {
+            "path": os.path.join(
+                str(SYMBOL_MARKET_DB_DIR), f"{ticker}.sqlite3"
+            ),
+            "cycle_key": effective_cycle_key,
+            "one_minute_rows": len(minute_bars),
+            "five_minute_rows": len(history_5m),
+        }
+    return selected_snapshot, exchange_errors
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     """Fetch IEF, VIXY, USO and UUP ETF proxies directly from KIS."""
