@@ -1310,6 +1310,9 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         )
                         message_code = str(payload.get("msg_cd") or "")
                         message = str(payload.get("msg1") or "")
+                        # Fetch success describes a valid KIS response, not
+                        # whether this response inserted a new completed bar.
+                        response_success = bool(parsed_bars)
                         _symbol_market_db_record_fetch(
                             ticker,
                             interval_minutes,
@@ -1318,7 +1321,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             actual_state_cycle,
                             bucket_key,
                             now_ts,
-                            bool(stored_count),
+                            response_success,
                             raw_rows=len(raw_rows),
                             parsed_rows=len(parsed_bars),
                             output1_fields=_field_names(output1),
@@ -1334,13 +1337,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             session,
                             state_cycle_key,
                         )
-                        if not stored_count:
+                        if not response_success:
                             error_text = (
                                 f"{exchange}/{interval_minutes}m: KIS returned "
-                                f"empty/invalid candles | rt_cd={payload.get('rt_cd') or '-'} "
+                                f"no valid parsed candles | rt_cd={payload.get('rt_cd') or '-'} "
                                 f"msg_cd={message_code or '-'} msg1={message or '-'} "
                                 f"| output2_rows={len(raw_rows)} "
-                                f"parsed={len(parsed_bars)} "
+                                f"parsed={len(parsed_bars)} stored={stored_count} "
                                 f"| output1_fields={','.join(_field_names(output1)) or '-'} "
                                 f"| output2_fields={','.join(_field_names(raw_rows)) or '-'}"
                             )
