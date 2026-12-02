@@ -475,13 +475,26 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         # never use the failed attempt's updated_at as a fresh quote time.
         snapshot["age_sec"] = max(0.0, current_ts - received_at)
         snapshot["price_age_basis"] = "successful_response_received_at"
-    trend_timestamp = _symbol_market_db_number(
-        snapshot.get("trend_source_timestamp"), None
+    trend_received_at = _symbol_market_db_number(
+        snapshot.get("trend_source_received_at"), None
     )
-    if trend_timestamp is not None:
+    if trend_received_at is not None:
+        # Trend freshness is the time this completed-bar dataset was received
+        # by the runtime, not the market candle's original timestamp.
         snapshot["trend_age_sec"] = max(
-            0.0, current_ts - (trend_timestamp + 300.0)
+            0.0, current_ts - trend_received_at
         )
+        snapshot["trend_age_basis"] = "successful_5m_data_received_at"
+    else:
+        # Compatibility for snapshots written before received_at was added.
+        trend_timestamp = _symbol_market_db_number(
+            snapshot.get("trend_source_timestamp"), None
+        )
+        if trend_timestamp is not None:
+            snapshot["trend_age_sec"] = max(
+                0.0, current_ts - (trend_timestamp + 300.0)
+            )
+            snapshot["trend_age_basis"] = "completed_5m_bar_timestamp_legacy"
     snapshot["symbol_db"] = {
         "symbol": ticker,
         "updated_at": float(row["updated_at"] or 0.0),
@@ -1473,10 +1486,11 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     "trend_source_frequency": "5m",
                     "trend_history_source": "SYMBOL SQLITE: DAY→PREMARKET→REGULAR→AFTER",
                     "trend_source_timestamp": latest_5m.get("timestamp"),
+                    "trend_source_received_at": latest_5m.get("_fetched_at"),
                     "trend_age_sec": (
-                        max(0.0, float(now_ts) - (
-                            float(latest_5m["timestamp"]) + 300.0
-                        )) if latest_5m else None
+                        max(0.0, float(now_ts) - float(latest_5m["_fetched_at"]))
+                        if latest_5m and latest_5m.get("_fetched_at") is not None
+                        else None
                     ),
                 })
             except Exception as exc:
@@ -2679,11 +2693,10 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
                     f"SYMBOL SQLITE: {selected_session} {selected_cycle}"
                 ),
                 "trend_source_timestamp": latest_5m.get("timestamp"),
+                "trend_source_received_at": latest_5m.get("_fetched_at"),
                 "trend_age_sec": max(
                     0.0,
-                    current_ts - (
-                        float(latest_5m["timestamp"]) + 300.0
-                    ),
+                    current_ts - float(latest_5m.get("_fetched_at") or current_ts),
                 ),
                 "trend": trend,
                 "trend_score": trend.get("trend_score"),
