@@ -96,6 +96,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             "threading": threading,
             "usa_session_from_kst": lambda _value: "AFTER",
             "LIVE_CONFIG": {},
+            "SYMBOL_MARKET_DB_DIR": os.path.join(os.getcwd(), ".test_symbol_market_db"),
         }
         installed = install_market_data_runtime(namespace)
         namespace.update(installed)
