@@ -1210,6 +1210,155 @@ class MarketDataRuntimeTests(unittest.TestCase):
             {row["_source_exchange"] for row in db_bars}, {"BAY", "BAA"}
         )
 
+    def test_usa_support_trend_freshness_uses_valid_response_when_5m_bar_is_still_forming(self):
+        from market_regime_strategy import usa_market_cycle_key
+
+        now_ts = datetime(
+            2026, 12, 2, 10, 14, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        cycle_key = usa_market_cycle_key(now_ts)
+        namespace = {
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "threading": threading,
+            "usa_session_from_kst": lambda _value: "DAY",
+            "LIVE_CONFIG": {},
+            "SYMBOL_MARKET_DB_DIR": os.path.join(
+                self.db_tempdir.name, "forming-five-minute-bar"
+            ),
+            "_safe_float": lambda value, default=None: (
+                float(value) if value is not None else default
+            ),
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+
+        # Existing completed trend bars were received 37m41s ago.
+        last_completed_stamp = now_ts - 2261.0 - 300.0
+        history = [
+            {
+                "timestamp": last_completed_stamp - (11 - index) * 300.0,
+                "open": 100.0 + index,
+                "high": 101.0 + index,
+                "low": 99.0 + index,
+                "close": 100.5 + index,
+                "volume": 100.0,
+            }
+            for index in range(12)
+        ]
+        inserted = installed["_symbol_market_db_upsert_bars"](
+            "USO",
+            5,
+            history,
+            source_exchange="BAA",
+            source_session="DAY",
+            cycle_key=cycle_key,
+            fetched_at=now_ts - 2261.0,
+        )
+        self.assertEqual(inserted, 12)
+
+        api_calls = []
+
+        def fake_api_get(_path, _tr_id, params, timeout=7):
+            interval = int(params["NMIN"])
+            api_calls.append((params["EXCD"], interval))
+            # The latest 5m candle is still forming, so it is parsed but
+            # intentionally not inserted into the completed-candle database.
+            stamp = now_ts - 120.0 if interval == 5 else now_ts - 65.0
+            bar = {
+                "timestamp": stamp,
+                "open": 112.0,
+                "high": 113.0,
+                "low": 111.0,
+                "close": 112.5,
+                "volume": 25.0,
+            }
+            return {"output2": [{"close": "112.5"}], "bars": [bar]}
+
+        def fake_build(
+            bars, now_ts=None, bar_interval_minutes=1,
+            source="KIS", trend_history_bars=None,
+        ):
+            interval = int(bar_interval_minutes)
+            latest = bars[-1]
+            trend = {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": len(bars),
+                "required_bars": 10,
+            }
+            return {
+                "last": float(latest["close"]),
+                "timestamp": float(latest["timestamp"]),
+                "age_sec": max(
+                    0.0,
+                    float(now_ts) - (
+                        float(latest["timestamp"]) + interval * 60.0
+                    ),
+                ),
+                "completed_bars": len(bars),
+                "trend": trend,
+                "trend_score": None,
+                "source": "KIS OpenAPI",
+                "source_frequency": f"{interval}m",
+            }
+
+        namespace["_kis_market_regime_api_get"] = fake_api_get
+        namespace["_kis_market_regime_parse_bars"] = (
+            lambda payload, **_kwargs: payload["bars"]
+        )
+
+        def fake_sparse_trend(bars, interval_minutes=5, **_kwargs):
+            return {
+                "ready": True,
+                "trend_score": 20.0,
+                "five_minute_bars": len(bars),
+                "required_bars": 4,
+                "time_span_minutes": 55.0,
+                "last_bar_timestamp": bars[-1]["timestamp"],
+                "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            }
+
+        with (
+            patch(
+                "market_regime_strategy.build_usa_intraday_snapshot_from_bars",
+                side_effect=fake_build,
+            ),
+            patch(
+                "forecast_engine.analyze_support_sparse_intraday_trend",
+                side_effect=fake_sparse_trend,
+            ),
+        ):
+            snapshot, errors = installed["_fetch_kis_usa_instrument_snapshot"](
+                "USO",
+                ("BAA",),
+                now_ts,
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            )
+
+        self.assertEqual(errors, [])
+        self.assertEqual(api_calls, [("BAA", 5), ("BAA", 1)])
+        self.assertIsInstance(snapshot.get("usa_support_trend"), dict)
+        self.assertTrue(snapshot["usa_support_trend"]["ready"])
+        self.assertEqual(
+            snapshot["trend_age_basis"],
+            "successful_5m_route_response_received_at",
+        )
+        self.assertEqual(snapshot["trend_age_sec"], 0.0)
+        self.assertEqual(
+            snapshot["usa_support_trend_age_basis"],
+            "successful_5m_route_response_received_at",
+        )
+        self.assertEqual(snapshot["usa_support_trend_age_sec"], 0.0)
+
+        fetch_state = installed["_symbol_market_db_get_fetch_state"](
+            "USO", 5, "BAA", "DAY", cycle_key
+        )
+        self.assertTrue(fetch_state["success"])
+        self.assertEqual(fetch_state["attempted_at"], now_ts)
+        self.assertEqual(fetch_state["parsed_rows"], 1)
+
     def test_kis_market_data_request_retries_once_after_timeout(self):
         calls = []
         delays = []
