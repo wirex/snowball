@@ -110,22 +110,22 @@ class TelegramDirectionLightTests(unittest.TestCase):
 
     def test_session_start_and_end_headers_use_fixed_blue_light(self):
         message = (
-            "🔵 [USA] [SESSION] END — USA REGULAR 종료\\n"
+            "🔵 [USA] [SESSION] END — USA REGULAR 종료\n"
             "🔴 ⚪ [USA] [SESSION] START — USA AFTER 시작"
         )
         expected = (
-            "🔵[USA] [SESSION] END — USA REGULAR 종료\\n"
+            "🔵[USA] [SESSION] END — USA REGULAR 종료\n"
             "🔵[USA] [SESSION] START — USA AFTER 시작"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BULLISH"), expected)
 
     def test_session_end_title_is_bold_and_preserves_blue_before_market(self):
         message = (
-            "🔵[USA] [SESSION] END — USA AFTER 애프터마켓 종료\\n"
+            "🔵[USA] [SESSION] END — USA AFTER 애프터마켓 종료\n"
             "• 세션 시간: NY 16:00~18:00"
         )
         expected = (
-            "<b>🔵[USA] [SESSION] END — USA AFTER 애프터마켓 종료</b>\\n"
+            "<b>🔵[USA] [SESSION] END — USA AFTER 애프터마켓 종료</b>\n"
             "• 세션 시간: NY 16:00~18:00"
         )
         self.assertEqual(normalize_telegram_market_title(message), expected)
