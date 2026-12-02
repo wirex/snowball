@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.10"
+VERSION = "12.02.11"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -423,8 +423,11 @@ def _factor_signal(
         "source": str((snapshot or {}).get("source") or "") if isinstance(snapshot, dict) else "",
         "symbol": str((snapshot or {}).get("symbol") or (snapshot or {}).get("source_symbol") or "") if isinstance(snapshot, dict) else "",
         "proxy_symbol": str((snapshot or {}).get("proxy_symbol") or "") if isinstance(snapshot, dict) else "",
+        "source_exchange": str((snapshot or {}).get("source_exchange") or "") if isinstance(snapshot, dict) else "",
         "source_frequency": str((snapshot or {}).get("source_frequency") or "") if isinstance(snapshot, dict) else "",
         "trend_source_frequency": str((snapshot or {}).get("trend_source_frequency") or "") if isinstance(snapshot, dict) else "",
+        "exchange_diagnostics": list((snapshot or {}).get("exchange_diagnostics") or []) if isinstance(snapshot, dict) else [],
+        "exchange_errors": list((snapshot or {}).get("exchange_errors") or []) if isinstance(snapshot, dict) else [],
         "trend_ready": False,
         "trend_bars": 0,
         "trend_required_bars": 0,
@@ -713,21 +716,18 @@ def score_usa_decision(snapshot, now_ts=None):
     missing = []
     for key in SIMPLE_US_WEIGHTS:
         item = snapshot.get(key)
-        source_frequency = str((item or {}).get("trend_source_frequency") or (item or {}).get("source_frequency") or "1m").lower() if isinstance(item, dict) else "1m"
+        source_frequency = str((item or {}).get("source_frequency") or "1m").lower() if isinstance(item, dict) else "1m"
         source_delay = max(
             0.0,
             _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
         ) * 60.0 if isinstance(item, dict) else 0.0
-        limit = 180.0
-        if off_session:
-            if key == "QQQ":
-                limit = 7200.0
-            elif key == "SOXX":
-                limit = 180.0 + source_delay + (120.0 if source_frequency == "5m" else 0.0)
-            else:
-                limit = 86400.0
-        elif key == "SOXX":
-            limit = 180.0 + source_delay + (120.0 if source_frequency == "5m" else 0.0)
+        # DAY / PREMARKET / REGULAR / AFTER are live feed sessions and must
+        # use a strict current-bar freshness gate for every ETF. Only GAP and
+        # CLOSED may reuse the previous completed session, for at most 24h.
+        limit = 86400.0 if off_session else 180.0
+        if source_frequency == "5m":
+            limit += 120.0
+        limit += source_delay
 
         signal, row, reason = _factor_signal(
             key,
