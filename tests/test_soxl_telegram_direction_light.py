@@ -20,6 +20,8 @@ class TestTelegramDirectionLight(unittest.TestCase):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("normalize_telegram_market_title", source)
         self.assertIn("move_telegram_title_lights_to_front", source)
+        self.assertIn("if _verified_trade_fill:\\n        telegram_msg = str(msg)", source)
+        self.assertIn("if apply_direction_light:", source)
         self.assertIn(
             "telegram_msg = normalize_telegram_market_title(telegram_msg)",
             source,
