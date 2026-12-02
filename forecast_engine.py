@@ -11,18 +11,13 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.39"
+VERSION = "12.02.40"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
-USA_LIVE_ETF_FRESHNESS_SEC = 180.0
-USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
 USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
-USA_SUPPORT_ETF_MAX_AGE_SEC = 1800.0
-# IEF/UUP are slow macro context: retain the last good KIS snapshot for up to 72h.
+# IEF/UUP are low-frequency macro context; use their completed trend only.
 USA_SLOW_CONTEXT_ETF_KEYS = frozenset({"IEF", "UUP"})
-USA_SLOW_CONTEXT_MAX_AGE_SEC = 72.0 * 3600.0
-USA_SLOW_CONTEXT_FULL_WEIGHT_SEC = 24.0 * 3600.0
 USA_SUPPORT_TREND_MIN_5M_BARS = 4
 USA_SUPPORT_TREND_MIN_SPAN_SEC = 900.0
 
@@ -796,15 +791,15 @@ def _factor_signal(
     snapshot,
     *,
     now_ts,
-    max_age_sec,
+    max_age_sec=None,
+    enforce_freshness=True,
     inverse=False,
     allow_trend_only=False,
     allow_momentum_only=False,
     trend_quality_factor=1.0,
     trend_quality_r2=None,
-    trend_freshness_factor=1.0,
 ):
-    """Build a KIS signal; optionally fall back to a valid trend when momentum is absent."""
+    """Build a KIS signal; age gating is optional and never used by USA scoring."""
     row = {
         "score": None,
         "trend_score": None,
@@ -812,8 +807,6 @@ def _factor_signal(
         "momentum_fallback": "",
         "last_value": _number((snapshot or {}).get("last")) if isinstance(snapshot, dict) else None,
         "age_sec": _snapshot_age(snapshot, now_ts),
-        "freshness_limit_sec": float(max_age_sec),
-        "freshness_ok": None,
         "timestamp": _number((snapshot or {}).get("timestamp")) if isinstance(snapshot, dict) else None,
         "source": str((snapshot or {}).get("source") or "") if isinstance(snapshot, dict) else "",
         "symbol": str((snapshot or {}).get("symbol") or (snapshot or {}).get("source_symbol") or "") if isinstance(snapshot, dict) else "",
@@ -833,12 +826,17 @@ def _factor_signal(
             0.0, min(1.0, _number(trend_quality_factor, 1.0) or 0.0)
         ),
         "trend_quality_r2": _number(trend_quality_r2, None),
-        "trend_freshness_factor": max(
-            0.0, min(1.0, _number(trend_freshness_factor, 1.0) or 0.0)
-        ),
         "signal_quality_factor": 1.0,
         "missing_fields": [],
     }
+    if enforce_freshness:
+        if max_age_sec is None:
+            raise ValueError("max_age_sec is required when freshness enforcement is enabled")
+        row["freshness_limit_sec"] = float(max_age_sec)
+        row["freshness_ok"] = (
+            row["age_sec"] is not None
+            and row["age_sec"] <= float(max_age_sec)
+        )
     if not isinstance(snapshot, dict):
         row["missing_fields"] = ["snapshot"]
         return None, row, "데이터 없음"
@@ -847,11 +845,11 @@ def _factor_signal(
     if not source.startswith("KIS"):
         row["missing_fields"].append("KIS source")
     age = row["age_sec"]
-    row["freshness_ok"] = age is not None and age <= float(max_age_sec)
-    if age is None:
-        row["missing_fields"].append("timestamp/age")
-    elif age > float(max_age_sec):
-        row["missing_fields"].append("stale")
+    if enforce_freshness:
+        if age is None:
+            row["missing_fields"].append("timestamp/age")
+        elif age > float(max_age_sec):
+            row["missing_fields"].append("stale")
 
     nested = snapshot.get("trend")
     if isinstance(nested, dict):
@@ -908,7 +906,7 @@ def _factor_signal(
             elif trend is None:
                 details.append("완료봉 추세 점수 없음")
             if "trend quality unavailable" in row["missing_fields"]:
-                details.append("추세 이력 만료 또는 회귀 적합도 0")
+                details.append("회귀 적합도 부족")
             if "completed 1m/5m/15m momentum" in row["missing_fields"]:
                 if momentum_source_frequency != "1m":
                     details.append(
@@ -956,9 +954,6 @@ def _factor_signal(
         signal = -signal
     row["score"] = round(signal * 100.0, 2)
     return signal, row, ""
-
-
-
 
 def _weighted_summary(values, weights):
     score = _clamp(sum(float(weights[key]) * float(values[key]) for key in weights) / 100.0)
@@ -1305,35 +1300,8 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 
-def _usa_support_freshness_profile(age_sec, key=None):
-    """Return freshness multiplier; slow macro ETFs retain recent last-known context."""
-    age = _number(age_sec, None)
-    symbol = str(key or "").upper().strip()
-    if symbol in USA_SLOW_CONTEXT_ETF_KEYS:
-        if age is None or age < 0.0:
-            return 0.0, "AGE_N/A"
-        if age <= USA_SLOW_CONTEXT_FULL_WEIGHT_SEC:
-            return 1.0, "CACHED_CONTEXT" if age > 180.0 else "FRESH"
-        if age <= 48.0 * 3600.0:
-            return 0.75, "CONTEXT_DELAYED_75"
-        if age <= USA_SLOW_CONTEXT_MAX_AGE_SEC:
-            return 0.5, "CONTEXT_DELAYED_50"
-        return 0.0, "EXPIRED"
-    if age is None or age < 0.0:
-        return 0.0, "AGE_N/A"
-    if age <= 180.0:
-        return 1.0, "FRESH"
-    if age <= 300.0:
-        return 0.8, "DELAYED_80"
-    if age <= 600.0:
-        return 0.5, "DELAYED_50"
-    if age <= USA_SUPPORT_ETF_MAX_AGE_SEC:
-        return 0.25, "DELAYED_25"
-    return 0.0, "EXPIRED"
-
-
 def score_usa_decision(snapshot, now_ts=None):
-    """USA: require QQQ/SOXX/VIXY; decay stale context and sparse-fit trend quality."""
+    """USA: score available KIS ETF inputs without age-based exclusion or decay."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
@@ -1344,59 +1312,24 @@ def score_usa_decision(snapshot, now_ts=None):
     rows = {}
     missing = []
     fallbacks = []
-    freshness_fallbacks = []
     trend_fallbacks = []
     signal_quality_fallbacks = []
     consensus_weights = {}
 
     for key in SIMPLE_US_WEIGHTS:
         item = snapshot.get(key)
-        source_frequency = (
-            str((item or {}).get("source_frequency") or "1m").lower()
-            if isinstance(item, dict) else "1m"
-        )
-        source_delay = max(
-            0.0,
-            _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
-        ) * 60.0 if isinstance(item, dict) else 0.0
-        is_support = key in USA_SUPPORT_ETF_KEYS
-
-        # QQQ/SOXX remain strict. Supporting ETFs may contribute stale context
-        # for at most 30 minutes, with a time-based contribution multiplier.
-        limit = (
-            (USA_SLOW_CONTEXT_MAX_AGE_SEC if key in USA_SLOW_CONTEXT_ETF_KEYS else USA_SUPPORT_ETF_MAX_AGE_SEC)
-            if is_support else USA_LIVE_ETF_FRESHNESS_SEC
-        )
-        if key == "SOXX" and source_frequency == "5m":
-            limit += USA_NATIVE_5M_COMPLETION_GRACE_SEC
-        if not is_support:
-            limit += source_delay
-
-        scoring_item = item
-        if key in USA_SLOW_CONTEXT_ETF_KEYS and isinstance(item, dict):
-            # IEF/UUP are macro context, not intraminute triggers; use their last
-            # completed trend only and never replay cached 1m momentum.
+        if not isinstance(item, dict):
+            scoring_item = item
+        else:
             scoring_item = dict(item)
-            scoring_item["source_frequency"] = "5m"
+            if key in USA_SLOW_CONTEXT_ETF_KEYS:
+                # IEF/UUP are low-frequency macro context. Use completed trend
+                # only; never replay a cached minute-momentum value.
+                scoring_item["source_frequency"] = "5m"
+
         trend_quality_factor = 1.0
         trend_quality_r2 = None
-        trend_age = _number(
-            (item or {}).get("usa_support_trend_age_sec")
-            if isinstance(item, dict)
-            and isinstance((item or {}).get("usa_support_trend"), dict)
-            and bool((item or {}).get("usa_support_trend", {}).get("ready"))
-            else (item or {}).get("trend_age_sec"),
-            None,
-        ) if isinstance(item, dict) else None
-        trend_freshness_factor = 1.0
-        trend_effective_age = (
-            trend_age + source_delay if trend_age is not None else None
-        )
-        if key == "VIXY" and trend_effective_age is not None:
-            trend_freshness_factor, _ = _usa_support_freshness_profile(
-                trend_effective_age, key
-            )
-        if is_support and isinstance(item, dict):
+        if key in USA_SUPPORT_ETF_KEYS and isinstance(item, dict):
             usa_support_trend = item.get("usa_support_trend")
             if isinstance(usa_support_trend, dict) and bool(usa_support_trend.get("ready")):
                 scoring_item = dict(item)
@@ -1418,75 +1351,26 @@ def score_usa_decision(snapshot, now_ts=None):
                     trend_quality_factor = math.sqrt(max(
                         0.0, min(1.0, trend_quality_r2 or 0.0)
                     ))
-        trend_fit_quality_factor = trend_quality_factor
-        if key == "VIXY":
-            trend_quality_factor *= trend_freshness_factor
+                if key in USA_SLOW_CONTEXT_ETF_KEYS:
+                    scoring_item["source_frequency"] = "5m"
+
         signal, row, reason = _factor_signal(
             key,
             scoring_item,
             now_ts=now_value,
-            max_age_sec=limit,
+            max_age_sec=None,
+            enforce_freshness=False,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
             allow_momentum_only=(key == "VIXY"),
             trend_quality_factor=trend_quality_factor,
             trend_quality_r2=trend_quality_r2,
-            trend_freshness_factor=trend_freshness_factor,
         )
-        row["trend_fit_quality_factor"] = trend_fit_quality_factor
-        row["trend_effective_age_sec"] = trend_effective_age
-        age = row.get("age_sec")
-        freshness_factor = 1.0
-        freshness_state = "FRESH" if row.get("freshness_ok") else "STALE_EXCLUDED"
-        if is_support:
-            row["price_age_sec"] = age
-            row["trend_age_sec"] = trend_age
-            if key == "VIXY":
-                # VIXY's latest completed quote controls price/momentum freshness.
-                # An older 5m trend history only discounts the trend leg above.
-                effective_age = (
-                    float(age) + source_delay if age is not None else None
-                )
-            else:
-                base_age = max(
-                    float(value) for value in (age, trend_age)
-                    if value is not None
-                ) if age is not None or trend_age is not None else None
-                effective_age = (
-                    base_age + source_delay if base_age is not None else None
-                )
-            row["age_sec"] = effective_age
-            freshness_factor, freshness_state = _usa_support_freshness_profile(
-                effective_age, key
-            )
-            row["freshness_standard_limit_sec"] = USA_LIVE_ETF_FRESHNESS_SEC
-            row["freshness_decay_age_sec"] = effective_age
-            row["freshness_factor"] = freshness_factor
-            row["price_freshness_factor"] = freshness_factor
-            row["trend_freshness_factor"] = trend_freshness_factor
-            row["freshness_state"] = freshness_state
-            row["freshness_usable"] = freshness_factor > 0.0
-            row["freshness_ok"] = freshness_state == "FRESH"
-            if freshness_factor <= 0.0 and signal is not None:
-                signal = None
-                reason = (
-                    f"보조 ETF 데이터 만료({effective_age:.0f}s, "
-                    f"최대 {USA_SUPPORT_ETF_MAX_AGE_SEC:.0f}s)"
-                )
-                if "stale" not in row["missing_fields"]:
-                    row["missing_fields"].append("stale")
-            elif freshness_factor < 1.0 and signal is not None:
-                freshness_fallbacks.append(
-                    f"{key} {effective_age:.0f}s → {freshness_factor * 100:.0f}% 반영"
-                )
-        else:
-            row["freshness_factor"] = 1.0 if signal is not None else 0.0
-            row["freshness_state"] = (
-                "FRESH" if signal is not None and row.get("freshness_ok")
-                else "STALE_EXCLUDED" if age is not None and age > limit
-                else "TREND_WAIT"
-            )
-            row["freshness_usable"] = signal is not None
+        # Keep no age/freshness fields in the USA score contract. Data age does
+        # not block a score, reduce its value, or alter its consensus weight.
+        row.pop("age_sec", None)
+        row.pop("timestamp", None)
+        row["trend_fit_quality_factor"] = trend_quality_factor
 
         nested_trend = (
             scoring_item.get("trend")
@@ -1494,7 +1378,7 @@ def score_usa_decision(snapshot, now_ts=None):
         )
         if signal is not None:
             if (
-                is_support and key not in USA_SLOW_CONTEXT_ETF_KEYS
+                key in USA_SUPPORT_ETF_KEYS
                 and isinstance(nested_trend, dict)
                 and str(nested_trend.get("basis") or "").upper()
                 == "SUPPORT_SPARSE_5M_REGRESSION"
@@ -1503,19 +1387,16 @@ def score_usa_decision(snapshot, now_ts=None):
             ):
                 trend_fallbacks.append(f"{key}: 실측 희소 5m 회귀 추세")
             raw_values[key] = signal
-            effective_signal = signal * freshness_factor
-            values[key] = effective_signal
+            values[key] = signal
             row["raw_score"] = round(signal * 100.0, 2)
-            row["effective_score"] = round(effective_signal * 100.0, 2)
+            row["effective_score"] = row["raw_score"]
             row["score"] = row["raw_score"]
             signal_quality_factor = max(
                 0.0,
                 min(1.0, _number(row.get("signal_quality_factor"), 1.0) or 0.0),
             )
             consensus_weights[key] = (
-                float(SIMPLE_US_WEIGHTS[key])
-                * freshness_factor
-                * signal_quality_factor
+                float(SIMPLE_US_WEIGHTS[key]) * signal_quality_factor
             )
             if signal_quality_factor < 0.9999 and key not in USA_SLOW_CONTEXT_ETF_KEYS:
                 r2 = row.get("trend_quality_r2")
@@ -1525,7 +1406,6 @@ def score_usa_decision(snapshot, now_ts=None):
                     f"종합신호 {signal_quality_factor * 100:.0f}%"
                 )
             if row.get("momentum_fallback") == "TREND_ONLY":
-                # Low-frequency IEF/UUP are expected to contribute cached trend context.
                 if key not in USA_SLOW_CONTEXT_ETF_KEYS:
                     fallbacks.append(f"{key}: 모멘텀 미수신, 추세 점수만 사용")
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
@@ -1554,7 +1434,6 @@ def score_usa_decision(snapshot, now_ts=None):
     extra = {
         "source_errors": dict(snapshot.get("errors") or {}),
         "momentum_fallbacks": fallbacks,
-        "freshness_fallbacks": freshness_fallbacks,
         "trend_fallbacks": trend_fallbacks,
         "signal_quality_fallbacks": signal_quality_fallbacks,
         "effective_factor_weights": effective_factor_weights,
@@ -1577,26 +1456,14 @@ def score_usa_decision(snapshot, now_ts=None):
             extra=extra,
         )
 
-    # PARTIAL describes missing/expired inputs or an actual scoring fallback.
-    # Sparse-regression R² has already reduced the trend and consensus weights;
-    # do not downgrade complete six-factor coverage a second time for quality
-    # attenuation alone.
-    degraded_inputs = bool(freshness_fallbacks)
-    if (
-        len(values) < len(SIMPLE_US_WEIGHTS)
-        or fallbacks
-        or degraded_inputs
-    ):
+    # Missing optional inputs retain zero contribution at their fixed weights.
+    # No time-based decay or age-based confidence adjustment is applied.
+    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks:
         reasons = []
         if missing:
-            reasons.append("미수신/만료 가중치는 0점 처리: " + "; ".join(missing))
+            reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
         if fallbacks:
             reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
-        if freshness_fallbacks:
-            reasons.append(
-                "지연 보조 ETF는 경과시간에 따라 점수·합의도 감쇠: "
-                + ", ".join(freshness_fallbacks)
-            )
         if trend_fallbacks:
             reasons.append("희소 데이터 보완 추세: " + ", ".join(trend_fallbacks))
         if signal_quality_fallbacks:
@@ -1611,7 +1478,7 @@ def score_usa_decision(snapshot, now_ts=None):
             component_rows=rows,
             data_key=data_key,
             reason="USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | " + " | ".join(reasons),
-            missing=missing + fallbacks + freshness_fallbacks + trend_fallbacks,
+            missing=missing + fallbacks + trend_fallbacks,
             extra=extra,
             consensus_values=raw_values,
             consensus_weights=consensus_weights,
@@ -1633,8 +1500,6 @@ def score_usa_decision(snapshot, now_ts=None):
         consensus_weights=consensus_weights,
         component_values=raw_values,
     )
-
-
 
 def score_market_forecast(market, snapshot, now_ts=None):
     """Public single scoring entry point; market modules only select input shape."""
