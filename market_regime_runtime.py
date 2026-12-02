@@ -596,6 +596,13 @@ def _market_regime_usa_transition_action(held_direction, direction):
     return "HOLD" if held == current else "FLIP"
 
 
+def _market_regime_exit_request_matches(position, reason):
+    """Return True only when this exact exit reason is already persisted."""
+    if not isinstance(position, dict) or not bool(position.get("exit_requested")):
+        return False
+    return str(position.get("exit_reason") or "").strip() == str(reason or "").strip()
+
+
 def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
     """Count one already-deduplicated READY sample toward a USA neutral exit."""
     if not isinstance(market_state, dict):
@@ -838,15 +845,22 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
                     return False
 
                 ticker = str(position.get("ticker") or "").upper().strip()
-                log_event_keepalive(
-                    f"MARKET_REGIME_NEUTRAL_EXIT_{mode}",
-                    f"🟡 [{mode}] 뉴트럴 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 연속 확인 "
-                    f"— {ticker or '보유 ETF'} 청산 요청, 현금 대기",
-                    interval_sec=60,
-                )
+                neutral_exit_reason = "MARKET_REGIME_NEUTRAL_2_SAMPLES"
                 if ticker:
+                    # Notify only when the neutral exit request is first recorded.
+                    # Keep retrying the exit manager on later fresh samples so a
+                    # request preserved while /auto OFF can execute after /auto ON.
+                    if not _market_regime_exit_request_matches(
+                        position, neutral_exit_reason
+                    ):
+                        log_event_keepalive(
+                            f"MARKET_REGIME_NEUTRAL_EXIT_{mode}",
+                            f"🟡 [{mode}] 뉴트럴 {MARKET_REGIME_REVERSAL_CONFIRM_MINUTES}회 연속 확인 "
+                            f"— {ticker} 청산 요청 저장, 현금 대기",
+                            interval_sec=300,
+                        )
                     _decision_engine_process_exit(
-                        mode, ticker, "MARKET_REGIME_NEUTRAL_2_SAMPLES", now_kst
+                        mode, ticker, neutral_exit_reason, now_kst
                     )
                 _market_regime_state_save()
                 return False
@@ -1058,9 +1072,9 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    # Restore the 12.02.01 freshness profile: DAY/PRE/AFTER may reuse last-known macro ETF bars;
-    # SOXX remains separately strict and QQQ receives the two-hour non-REGULAR limit.
-    snapshot["off_session"] = session != "REGULAR"
+    # USA analysis runs 24 hours, but all ETF scores require fresh completed
+    # candles. Do not widen freshness for DAY/PREMARKET/AFTER; GAP/CLOSED data
+    # naturally becomes DATA_WAIT once its last completed bar ages out.
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
@@ -1131,6 +1145,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
+        "_market_regime_exit_request_matches",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
