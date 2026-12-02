@@ -14,7 +14,7 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.15
+## Current production architecture — 12.02.16
 
 **Session-specific KIS ETF quote and candle routing — 12.02.12:** DAY requests use only the ETF's daytime ATS route (NASDAQ `BAQ`, NYSE `BAY`, AMEX `BAA`); PREMARKET/REGULAR/AFTER use the corresponding standard exchange route (`NAS/NYS/AMS`). Current-price quotes and completed 1m/5m candle collectors share the same symbol/session routing table. Active-session 1m and native 5m requests both use `PINC=0`; only GAP/CLOSED requests use `PINC=1`. Expired API/cache data is rejected as a current quote; prior completed bars may be retained only as EMA historical context.
 
