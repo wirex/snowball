@@ -5000,7 +5000,7 @@ def get_access_token():
                     expires_in = 86400.0
                 if not token_value:
                     raise ValueError("KIS token response did not include access_token")
-                if expires_in <= 0:
+                if not math.isfinite(expires_in) or expires_in <= 0:
                     expires_in = 86400.0
                 expires_at = time.time() + expires_in
                 ACCESS_TOKEN = token_value
