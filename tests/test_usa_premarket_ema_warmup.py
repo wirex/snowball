@@ -14,8 +14,12 @@ class TestUsaPremarketEmaWarmup(unittest.TestCase):
 
     def test_usa_premarket_history_uses_same_completed_five_minute_cycle(self):
         self.assertIn("_usa_market_regime_history_merge(", self.market_data_source)
-        self.assertIn("trend_history_bars=trend_history", self.source)
-        self.assertIn("KIS DAYMARKET+PREMARKET+REGULAR", self.source)
+        # Legacy JSON history is a one-time import only; live reads use the
+        # per-symbol database for both native trend and completed-minute bars.
+        self.assertIn("_usa_market_regime_history_load()", self.market_data_source)
+        self.assertIn("history_5m = _symbol_market_db_get_bars(", self.market_data_source)
+        self.assertIn("minute_bars = _symbol_market_db_get_bars(", self.market_data_source)
+        self.assertIn("SYMBOL SQLITE: DAY→PREMARKET→REGULAR→AFTER", self.market_data_source)
         self.assertIn("def build_usa_intraday_snapshot_from_bars(", self.strategy_source)
 
     def test_incomplete_completed_bar_history_is_not_scoreable(self):
