@@ -27,6 +27,9 @@ EXPECTED = {
     "_symbol_market_db_upsert_snapshot",
     "_symbol_market_db_upsert_bars",
     "_symbol_market_db_get_bars",
+    "_symbol_market_db_get_slow_5m_history",
+    "_symbol_market_db_upsert_trend_context",
+    "_symbol_market_db_get_trend_context",
     "_symbol_market_db_latest_cycle_key",
     "_symbol_market_db_get_fetch_state",
     "_symbol_market_db_should_fetch",
@@ -174,7 +177,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.db_tempdir.name, "symbols", "QQQ.sqlite3"
         )
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
-        with sqlite3.connect(db_path) as connection:
+        connection = sqlite3.connect(db_path)
+        try:
             connection.execute(
                 """
                 CREATE TABLE symbol_bars (
@@ -192,6 +196,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 )
                 """
             )
+            connection.commit()
+        finally:
+            connection.close()
         connection = self.installed["_symbol_market_db_connection"]("QQQ")
         try:
             columns = {
@@ -490,6 +497,69 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.assertEqual(kor_snapshot[ticker]["symbol_db"]["symbol"], ticker)
             self.assertEqual(usa_snapshot[ticker]["symbol_db"]["symbol"], ticker)
         self.assertNotIn("us_market_snapshot", self.namespace["MARKET_DATA_RUNTIME"]["KOR"])
+    def test_slow_ief_uup_history_merges_native_and_complete_1m_aggregates(self):
+        now_ts = 1_800_000_000.0
+        base = (int(now_ts) // 300 - 100) * 300.0
+        upsert = self.installed["_symbol_market_db_upsert_bars"]
+
+        native_bars = [{
+            "timestamp": base + index * 300.0,
+            "open": 100.0 + index,
+            "high": 101.0 + index,
+            "low": 99.0 + index,
+            "close": 100.5 + index,
+            "volume": 500.0,
+        } for index in range(8)]
+        upsert(
+            "IEF", 5, native_bars, source_exchange="AMS",
+            source_timezone="America/New_York", fetched_at=now_ts,
+            source_session="REGULAR", cycle_key="2026-12-01",
+        )
+
+        minute_bars = []
+        for bucket_index in (8, 9):
+            for minute_offset in range(5):
+                stamp = base + bucket_index * 300.0 + minute_offset * 60.0
+                minute_bars.append({
+                    "timestamp": stamp,
+                    "open": 110.0 + bucket_index + minute_offset * 0.1,
+                    "high": 111.0 + bucket_index + minute_offset * 0.1,
+                    "low": 109.0 + bucket_index + minute_offset * 0.1,
+                    "close": 110.0 + bucket_index + minute_offset * 0.1,
+                    "volume": 100.0,
+                })
+        # This final bucket is intentionally incomplete: minute offset 3 is
+        # missing, so it must not be turned into a synthetic 5m candle.
+        for minute_offset in (0, 1, 2, 4):
+            stamp = base + 10 * 300.0 + minute_offset * 60.0
+            minute_bars.append({
+                "timestamp": stamp,
+                "open": 120.0,
+                "high": 121.0,
+                "low": 119.0,
+                "close": 120.5,
+                "volume": 100.0,
+            })
+        upsert(
+            "IEF", 1, minute_bars, source_exchange="AMS",
+            source_timezone="America/New_York", fetched_at=now_ts,
+            source_session="REGULAR", cycle_key="2026-12-01",
+        )
+
+        history = self.installed["_symbol_market_db_get_slow_5m_history"](
+            "IEF", now_ts=now_ts, max_bars=720
+        )
+        self.assertEqual(len(history), 10)
+        self.assertEqual(
+            [int(row["timestamp"] // 300.0) for row in history],
+            [int((base + index * 300.0) // 300.0) for index in range(10)],
+        )
+        # Real native 5m candles are retained, while the two later buckets
+        # come from complete 1m sets. The incomplete eleventh bucket is absent.
+        self.assertEqual(history[0]["close"], native_bars[0]["close"])
+        self.assertEqual(history[8]["close"], 118.4)
+        self.assertEqual(history[9]["close"], 119.4)
+
     def test_symbol_db_fetch_state_prevents_duplicate_bucket_and_keeps_raw_diagnostics(self):
         record = self.installed["_symbol_market_db_record_fetch"]
         should_fetch = self.installed["_symbol_market_db_should_fetch"]
@@ -814,12 +884,14 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(routes("SOXX", "DAY"), ("BAQ",))
         self.assertEqual(routes("QQQ", "PREMARKET"), ("NAS",))
         self.assertEqual(routes("SOXX", "AFTER"), ("NAS",))
-        self.assertEqual(routes("IEF", "DAY"), ("BAQ",))
+        self.assertEqual(routes("IEF", "DAY"), ("BAA",))
+        self.assertEqual(routes("IEF", "PREMARKET"), ("AMS",))
         self.assertEqual(routes("VIXY", "DAY"), ("BAA",))
         self.assertEqual(routes("VIXY", "REGULAR"), ("AMS", "NAS"))
         self.assertEqual(routes("USO", "DAY"), ("BAA",))
-        self.assertEqual(routes("UUP", "DAY"), ("BAY", "BAA"))
-        self.assertEqual(routes("UUP", "REGULAR"), ("NYS", "AMS"))
+        self.assertEqual(routes("UUP", "DAY"), ("BAA",))
+        self.assertEqual(routes("UUP", "PREMARKET"), ("AMS",))
+        self.assertEqual(routes("UUP", "REGULAR"), ("AMS",))
         self.assertEqual(routes("SOXL", "DAY"), ("BAA",))
         self.assertEqual(routes("SOXL", "REGULAR"), ("AMS",))
         self.assertEqual(routes("UNKNOWN", "DAY"), ())
@@ -969,7 +1041,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual([call[1] for call in stock_calls], ["QQQ", "SOXX"])
         self.assertEqual([call[2] for call in stock_calls], [("BAQ",), ("BAQ",)])
 
-    def test_uup_kis_routes_prefer_nyse_and_keep_amex_fallback(self):
+    def test_uup_kis_routes_use_configured_amex_route(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -994,9 +1066,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("NYS", "AMS"))
+        self.assertEqual(uup_call[1], ("AMS",))
 
-    def test_uup_daymarket_tries_nyse_and_amex_day_routes(self):
+    def test_uup_daymarket_uses_configured_amex_day_route(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -1021,7 +1093,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("BAY", "BAA"))
+        self.assertEqual(uup_call[1], ("BAA",))
 
 
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
@@ -1088,7 +1160,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertNotIn("_USA_KIS_1M_BAR_CACHE", collector)
 
 
-    def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars(self):
+    def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars_without_age_gate(self):
         from market_regime_strategy import build_usa_intraday_snapshot_from_bars as _unused
         del _unused
 
@@ -1183,9 +1255,11 @@ class MarketDataRuntimeTests(unittest.TestCase):
             [row["exchange"] for row in snapshot["exchange_diagnostics"]],
             ["BAY", "BAA"],
         )
+        # Route diagnostics describe fetch/trend readiness; age is not a
+        # scoring gate. The selected snapshot still reports its quote age.
         self.assertEqual(
-            [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
-            [4300.0, 12.0],
+            [row["completed_bars"] for row in snapshot["exchange_diagnostics"]],
+            [1, 1],
         )
         self.assertEqual(
             [row["minute_pinc"] for row in snapshot["exchange_diagnostics"]],
@@ -1193,7 +1267,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(
             [row["status"] for row in snapshot["exchange_diagnostics"]],
-            ["STALE", "READY"],
+            ["READY", "READY"],
         )
         self.assertTrue(all(
             row["trend_pinc"] == "0"
