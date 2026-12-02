@@ -2172,6 +2172,7 @@ def send_telegram_message(
 
     # Direction lights are for market-direction messages. Independent observers
     # such as the SOXL accumulation watcher may explicitly opt out.
+    _telegram_direction = "UNKNOWN"
     if apply_direction_light:
         try:
             _telegram_current_mode = str(
@@ -2206,6 +2207,11 @@ def send_telegram_message(
     # runs afterwards so verified execution alerts follow the same heading contract.
     if _verified_trade_fill:
         telegram_msg = str(msg)
+        if apply_direction_light:
+            telegram_msg = prepend_telegram_direction_light(
+                telegram_msg,
+                _telegram_direction,
+            )
     telegram_msg = normalize_telegram_market_title(telegram_msg)
     telegram_msg = move_telegram_title_lights_to_front(telegram_msg)
 
