@@ -437,11 +437,15 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         last_source_key = str(previous.get("last_source_key") or "")
         candidate_direction = str(previous.get("candidate_direction") or "")
         candidate_count = int(previous.get("candidate_count") or 0)
+        previous_sent_at = str(previous.get("sent_at") or "")
+        previous_sent_at_ts = _safe_float(previous.get("sent_at_ts"), 0.0)
     else:
         previous_direction = str(previous or "").upper()
         last_source_key = ""
         candidate_direction = ""
         candidate_count = 0
+        previous_sent_at = ""
+        previous_sent_at_ts = 0.0
 
     if source_key == last_source_key:
         return False
@@ -460,10 +464,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "last_source_key": source_key,
             "score": result.get("score"),
             "status": result.get("status"),
-            "sent_at": (
-                previous.get("sent_at", "")
-                if isinstance(previous, dict) else ""
-            ),
+            "sent_at": previous_sent_at,
+            "sent_at_ts": previous_sent_at_ts,
         }
         _market_regime_state_save()
         return False
@@ -482,13 +484,37 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                 "last_source_key": source_key,
                 "score": result.get("score"),
                 "status": result.get("status"),
-                "sent_at": (
-                    previous.get("sent_at", "")
-                    if isinstance(previous, dict) else ""
-                ),
+                "sent_at": previous_sent_at,
+                "sent_at_ts": previous_sent_at_ts,
             }
             _market_regime_state_save()
             return False
+
+    # Confirmed direction alerts are never held for the five-minute worksheet
+    # refresh cadence. Keep at most one Telegram direction transition per minute;
+    # an unexpired candidate remains pending and is retried on the next new bar.
+    now_ts = float(now_kst.timestamp())
+    min_interval_sec = max(
+        0.0,
+        _safe_float(MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC, 60.0),
+    )
+    if (
+        previous_direction
+        and previous_sent_at_ts > 0.0
+        and now_ts - previous_sent_at_ts < min_interval_sec
+    ):
+        notifications[mode] = {
+            "direction": previous_direction,
+            "candidate_direction": direction,
+            "candidate_count": candidate_count,
+            "last_source_key": source_key,
+            "score": result.get("score"),
+            "status": result.get("status"),
+            "sent_at": previous_sent_at,
+            "sent_at_ts": previous_sent_at_ts,
+        }
+        _market_regime_state_save()
+        return False
 
     message = _market_regime_status_message(
         mode, result, now_kst=now_kst, include_quality_diagnostics=False
@@ -513,10 +539,8 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "last_source_key": last_source_key,
             "score": result.get("score"),
             "status": result.get("status"),
-            "sent_at": (
-                previous.get("sent_at", "")
-                if isinstance(previous, dict) else ""
-            ),
+            "sent_at": previous_sent_at,
+            "sent_at_ts": previous_sent_at_ts,
         }
         _market_regime_state_save()
         return False
@@ -529,6 +553,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "score": result.get("score"),
         "status": result.get("status"),
         "sent_at": now_kst.isoformat(timespec="seconds"),
+        "sent_at_ts": now_ts,
     }
     _market_regime_state_save()
     log_to_file(
@@ -1198,13 +1223,16 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
+    tick_started = time.perf_counter()
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("USA", now_kst):
         return _market_regime_engine_window_wait_result("USA", now_kst)
     session = get_usa_session(now_kst)
+    fetch_started = time.perf_counter()
     snapshot = _market_regime_fetch_usa_snapshot(
         force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
+    fetch_elapsed = time.perf_counter() - fetch_started
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
     # USA analysis runs 24 hours. Data age does not block or discount scores;
     # only absent snapshots and incomplete trend/momentum inputs remain unavailable.
@@ -1220,12 +1248,44 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         completed_bar_key = (
             "NO_DATA:" + now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d%H%M")
         )
+    score_started = time.perf_counter()
     result = DECISION_ENGINE.evaluate_minute(
         "USA", completed_bar_key, snapshot=snapshot
     )
+    score_elapsed = time.perf_counter() - score_started
+
+    publish_started = time.perf_counter()
     _market_regime_publish_status("USA", result, now_kst=now_kst)
+    publish_elapsed = time.perf_counter() - publish_started
+
+    apply_started = time.perf_counter()
     if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
         _market_regime_apply_direction("USA", result, now_kst=now_kst)
+    apply_elapsed = time.perf_counter() - apply_started
+
+    input_ages = []
+    for input_key in USA_ETF_INPUT_KEYS:
+        row = snapshot.get(input_key)
+        stamp = _safe_float((row or {}).get("timestamp"), 0.0)
+        age_text = (
+            f"{max(0.0, now_kst.timestamp() - stamp):.0f}s"
+            if stamp > 0.0 else "NO_DATA"
+        )
+        input_ages.append(f"{input_key}:{age_text}")
+
+    total_elapsed = time.perf_counter() - tick_started
+    log_to_file(
+        f"⏱️ [USA DECISION ENGINE TIMING] {now_kst:%Y-%m-%d %H:%M:%S} KST "
+        f"| fetch={fetch_elapsed:.2f}s"
+        f" | score={score_elapsed:.2f}s"
+        f" | publish={publish_elapsed:.2f}s"
+        f" | order_check={apply_elapsed:.2f}s"
+        f" | total={total_elapsed:.2f}s"
+        f" | evaluated={bool(result.get('evaluated'))}"
+        f" | status={result.get('status') or '-'}"
+        f" | direction={result.get('direction') or '-'}"
+        f" | inputs={' '.join(input_ages)}"
+    )
     return result
 def usa_market_regime_thread():
     """Run USA Decision Engine analysis continuously, 24 hours a day."""
