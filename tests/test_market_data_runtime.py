@@ -322,6 +322,18 @@ class MarketDataRuntimeTests(unittest.TestCase):
         }
         installed = install_market_data_runtime(namespace)
         namespace.update(installed)
+        # The installer deliberately rebinds production adapters into the shared
+        # namespace; replace those bindings after installation for this isolated test.
+        namespace["_safe_float"] = lambda value, default=None: (
+            float(value) if value is not None else default
+        )
+        namespace["_kis_market_regime_api_get"] = fake_api_get
+        namespace["_kis_market_regime_parse_bars"] = (
+            lambda payload, **kwargs: payload["bars"]
+        )
+        namespace["_usa_market_regime_history_merge"] = (
+            lambda symbol, bars, now_ts: list(bars)
+        )
 
         with patch("market_regime_strategy.build_usa_intraday_snapshot_from_bars",
                    side_effect=fake_build):
