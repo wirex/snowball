@@ -1739,6 +1739,43 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
             ticker, exchanges, now_ts, stock_path
         )
+        # Final macro-ETF scoring boundary: always rebuild IEF/UUP slow trend
+        # directly from all completed 5m rows in the symbol DB. The per-cycle
+        # snapshot can be PARTIAL even when multi-session bars are available.
+        if ticker in {"IEF", "UUP"} and isinstance(best_snapshot, dict):
+            try:
+                slow_history_5m = _symbol_market_db_get_bars(
+                    ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                )
+                from forecast_engine import analyze_support_sparse_intraday_trend
+                slow_trend = analyze_support_sparse_intraday_trend(
+                    slow_history_5m,
+                    interval_minutes=5,
+                    window_minutes=72.0 * 60.0,
+                    max_gap_minutes=72.0 * 60.0,
+                )
+                if (
+                    isinstance(slow_trend, dict)
+                    and bool(slow_trend.get("ready"))
+                    and _symbol_market_db_number(slow_trend.get("trend_score"), None) is not None
+                ):
+                    best_snapshot["usa_support_trend"] = dict(slow_trend)
+                    slow_ts = _symbol_market_db_number(
+                        slow_trend.get("last_bar_timestamp"), None
+                    )
+                    if slow_ts is not None:
+                        best_snapshot["usa_support_trend_age_sec"] = max(
+                            0.0, float(now_ts) - (slow_ts + 300.0)
+                        )
+                    best_snapshot["usa_support_trend_source_basis"] = (
+                        "symbol_db_slow_context_72h_5m_regression"
+                    )
+            except Exception as slow_context_exc:
+                exchange_errors.append(
+                    "macro scoring-boundary 72h trend: "
+                    f"{type(slow_context_exc).__name__}: "
+                    f"{str(slow_context_exc)[:120]}"
+                )
         if best_snapshot is not None:
             best_snapshot.update({
                 "symbol": ticker, "source_symbol": ticker,
