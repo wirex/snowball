@@ -123,6 +123,27 @@ def normalize_telegram_market_title(message: Any) -> str:
 
     first_line = lines[title_index]
     first_plain = re.sub(r"</?b>", "", first_line, flags=re.IGNORECASE).strip()
+
+    # Keep the Decision Engine's confirmed direction light before the compass.
+    if re.match(
+        r"^(?:🟢|🔴|🟡|⚪)[ \t]+🧭[ \t]+\[DIRECTION\][ \t]+"
+        r"\[DECISION ENGINE\][ \t]+\[(?:USA|KOR)\]\b",
+        first_plain,
+        flags=re.IGNORECASE,
+    ):
+        return text
+
+    # Session lifecycle title: keep the blue event light directly adjacent
+    # to the market tag, and bold the whole first line without moving [USA].
+    if re.match(
+        r"^🔵\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
+        r"(?:ACTIVE|START|END)\b",
+        first_plain,
+        flags=re.IGNORECASE,
+    ):
+        lines[title_index] = f"<b>{first_plain}</b>"
+        return "\n".join(lines)
+
     inferred_market = None
     remove_market_line = None
 
@@ -268,9 +289,10 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
 
     # Session lifecycle messages are operational notices, but their first marker
     # still reflects the current market direction whenever that state is known.
-    # Normalize every SESSION title in a combined transition to market + white.
+    # Session lifecycle messages always use one fixed blue event marker,
+    # without a market-direction or white marker.
     session_header_pattern = re.compile(
-        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,3}"
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]*){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
         r"(?:ACTIVE|START|END)\b.*)$",
         re.IGNORECASE,
@@ -278,7 +300,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     for index, line in enumerate(lines):
         session_header = session_header_pattern.match(line.lstrip())
         if session_header:
-            lines[index] = f"{operational_icon} ⚪ {session_header.group('body')}"
+            lines[index] = f"🔵{session_header.group('body')}"
 
     # Statistics / daily report headings are operational notices too.
     # Their first marker follows the market direction when known; preserve the
