@@ -145,14 +145,19 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('DECISION_ENGINE.evaluate_minute(', tick)
         self.assertIn('"USA", completed_bar_key, snapshot=snapshot', tick)
 
-        # Each instrument snapshot uses KIS 1m momentum plus a cached native
-        # completed 5m trend; no retired log wording is required.
+        # Each instrument fetch uses persistent per-symbol DB state and
+        # calculates both momentum and native trend from rows read back from SQLite.
         instrument_start = MARKET_DATA.index("def _fetch_kis_usa_instrument_snapshot(")
-        instrument_end = MARKET_DATA.index("def _fetch_kis_usa_simple_snapshot(", instrument_start)
+        instrument_end = MARKET_DATA.index("def _fetch_kis_usa_macro_etf_snapshots(", instrument_start)
         instrument = MARKET_DATA[instrument_start:instrument_end]
-        self.assertIn('"NMIN": "1"', instrument)
-        self.assertIn('"NMIN": "5"', instrument)
-        self.assertIn("current_5m_bucket", instrument)
+        self.assertIn("for interval_minutes in (5, 1):", instrument)
+        self.assertIn('"NMIN": str(interval_minutes)', instrument)
+        self.assertIn("_symbol_market_db_should_fetch(", instrument)
+        self.assertIn("_symbol_market_db_record_fetch(", instrument)
+        self.assertIn("_symbol_market_db_upsert_bars(", instrument)
+        self.assertIn("_symbol_market_db_get_bars(", instrument)
+        self.assertNotIn("_USA_KIS_5M_TREND_CACHE", instrument)
+        self.assertNotIn("_USA_KIS_1M_BAR_CACHE", instrument)
         self.assertIn("bar_interval_minutes=1", instrument)
         self.assertIn("bar_interval_minutes=5", instrument)
         self.assertIn('"change_1m_pct": change_1m', STRATEGY)
@@ -251,11 +256,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("IEF 미국채 ETF", REGIME)
         self.assertIn("UUP 달러 ETF", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
-        # KIS provenance and native 5m bars belong to the market-data
-        # collector, not the regime/status formatter.
-        self.assertIn('"NMIN": "5"', MARKET_DATA)
-        self.assertIn('source="KIS OpenAPI"', MARKET_DATA)
-        self.assertIn("KIS completed 5m bars empty", MARKET_DATA)
+        # KIS requests are parameterized by interval and written to symbol DBs.
+        self.assertIn("for interval_minutes in (5, 1):", MARKET_DATA)
+        self.assertIn('"NMIN": str(interval_minutes)', MARKET_DATA)
+        self.assertIn("symbol_market_db", SERVER)
+        self.assertIn('source="KIS OpenAPI per-symbol SQLite"', MARKET_DATA)
         self.assertIn("미수신 입력", REGIME)
         self.assertIn('"component_scores":', SCORES)
         self.assertIn('"factor_rows":', SCORES)
