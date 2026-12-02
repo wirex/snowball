@@ -167,7 +167,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("ticker, exchanges, now_ts, stock_path", market_data_source)
         self.assertIn('"QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
         self.assertIn('"SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
-        self.assertIn('"IEF":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
+        self.assertIn('"IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
         self.assertIn('"VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")}', market_data_source)
         self.assertIn('"USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
         self.assertIn('"UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
