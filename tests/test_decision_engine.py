@@ -258,6 +258,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
         self.assertEqual(row["freshness_state"], "EXPIRED")
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
         self.assertIsNone(result["component_scores"]["VIXY"])
         self.assertIn("stale", row["missing_fields"])
 
@@ -299,6 +301,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "regression_r2": 0.01,
         }
         snapshot["VIXY"]["usa_support_trend_age_sec"] = 10.0
+        snapshot["VIXY"].update({
+            "change_1m_pct": 0.20,
+            "change_5m_pct": 0.70,
+            "change_15m_pct": 1.20,
+        })
 
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
@@ -308,9 +315,17 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         # Trend leg: -40 × 10% fit quality × 70%; VIXY reverses the sign.
         self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
         self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.8, places=2)
-        # Confirmed zero 1m momentum still keeps its 30% share of signal quality.
+        # The measured 1m momentum remains unscaled in the 30% blend.
+        self.assertGreater(row["momentum_score"], 0.0)
         self.assertAlmostEqual(row["signal_quality_factor"], 0.37, places=4)
-        self.assertAlmostEqual(row["effective_score"], 2.8, places=2)
+        expected_component = -(
+            0.7 * (-0.40 * 0.10)
+            + 0.3 * (row["momentum_score"] / 100.0)
+        ) * 100.0
+        self.assertAlmostEqual(
+            result["component_scores"]["VIXY"], expected_component, places=2
+        )
+        self.assertAlmostEqual(row["effective_score"], expected_component, places=2)
         self.assertAlmostEqual(
             result["effective_factor_weights"]["VIXY"],
             SIMPLE_US_WEIGHTS["VIXY"] * 0.37,
