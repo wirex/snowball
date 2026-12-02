@@ -285,8 +285,14 @@ def _market_regime_status_message(mode, result, now_kst=None):
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             age_sec = _safe_float(row.get("age_sec"), None)
+            price_age_sec = _safe_float(row.get("price_age_sec"), None)
+            trend_age_sec = _safe_float(row.get("trend_age_sec"), None)
             limit_sec = _safe_float(row.get("freshness_limit_sec"), None)
             age_text = f"{age_sec:.0f}s" if age_sec is not None else "N/A"
+            if price_age_sec is not None and trend_age_sec is not None:
+                age_text += (
+                    f"(가격 {price_age_sec:.0f}s/추세 {trend_age_sec:.0f}s)"
+                )
             limit_text = f"{limit_sec:.0f}s" if limit_sec is not None else "N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
             required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
