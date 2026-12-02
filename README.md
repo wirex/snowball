@@ -8,8 +8,9 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.06
+## Current production architecture — 12.02.07
 
+**USA 24-hour analysis and centralized order blackouts — 12.02.07:** The USA Decision Engine and its market-data/position monitors remain active 24 hours a day (00:00~24:00 KST), including the KIS AFTER-to-DAY GAP. During the 07:00~10:00 KST GAP, the collector may use cached completed market data; if no usable snapshot is available, the result remains DATA_WAIT and no synthetic candle is created. Analysis and risk monitoring continue independently of order permission. A single central timetable blocks every USA BUY and SELL request, including automatic, manual, range-guard, hard-stop, soft-stop, and other risk-management orders, during KST 07:00~10:00, KST 11:20~12:20, and New York 08:30~10:30 ET (DST-aware). The timetable is order-only: outside those blackouts, existing supported KIS session, holiday, /auto, observation, and order-safety gates still apply. Each blackout START and END is reported separately to Telegram and the Google worksheet; a failed channel is retried independently. KOR scheduling and execution rules are unchanged.
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The active KOR data collector keeps its historical VWAP name but only supplies futures/flow/FX context to the shared Decision Engine. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
 
@@ -44,7 +45,7 @@
 
 SnowBall uses one shared **Decision Engine** as the only automatic market-direction authority. It evaluates completed source bars and scores **trend structure plus short-term momentum**, not a simple rise/fall in the latest price. The USA engine evaluates each completed KIS 1-minute ETF candle while retaining native 5-minute trend structure.
 
-- **Engine schedule and USA warm-up (KST):** KOR Decision Engine scoring runs 08:00~16:00. USA Decision Engine scoring runs 18:00~17:00 on the following day, pausing from 17:00~18:00. The USA DAYMARKET/PREMARKET/REGULAR/AFTER completed-bar history continues across sessions. With `/auto on`, USA BUY/SELL is allowed in all supported DAY/PREMARKET/REGULAR/AFTER sessions during this window. KIS GAP 07:00~10:00 and the 17:00~18:00 engine pause remain blocked.
+- **Engine schedule and USA warm-up (KST):** KOR Decision Engine scoring runs 08:00~16:00. USA analysis runs continuously 00:00~24:00, including the KIS GAP; when no usable cached/fresh data exists, it reports DATA_WAIT rather than creating synthetic candles. DAYMARKET/PREMARKET/REGULAR/AFTER completed-bar history remains continuous across supported session handoffs. USA orders still require a supported KIS session and the existing authorization/safety gates, and are always blocked during KST 07:00~10:00, KST 11:20~12:20, and New York 08:30~10:30 ET (DST-aware). The blackout applies to BUY and SELL, including manual and risk-management orders; analysis and monitoring continue.
 - **USA market data providers:** The live Decision Engine uses KIS OpenAPI-only 1-minute candles for QQQ, SOXX, VIXY, USO, IEF, and UUP. During DAYMARKET it uses the daytime exchange route, then each instrument's native exchange route during PREMARKET/REGULAR. Native KIS 5-minute candles are refreshed once per five-minute time bucket, merged by timestamp, and persisted in `usa_market_regime_intraday_history.json`; they remain the long-horizon trend/structure source. Completed 1-minute candles provide current price and short-term momentum. DAYMARKET → PREMARKET → REGULAR → AFTER history shares one trade-cycle key without joining a prior cycle. No Yahoo, Alpaca, StockData, index, futures, yield, spot-VIX, or FX-pair substitute is used for a missing ETF input; incomplete or stale KIS data remains PARTIAL/WAIT. At least 10 completed, contiguous 5-minute candles are required to start scoring. Forming candles are never scored.
 - **Nasdaq / crude oil / dollar:** Nasdaq exposure uses QQQ, crude-oil exposure uses USO, and dollar-strength context uses UUP. All are KIS ETF inputs; missing or stale data remains PARTIAL/WAIT. No futures, index, FX pair, or external quote provider is substituted.
 - **USA candle integrity:** The same KST trade-cycle history carries DAYMARKET, PREMARKET, and REGULAR exchange feeds across the BAQ → NASDAQ and BAA → AMEX handoffs. Only fully completed 5-minute candles are stored. A real missing-data gap still breaks the trend sequence; no synthetic candles bridge it. The scoring minimum is 10 contiguous 5-minute candles; longer 1h/2h/4h structures are added automatically as history reaches 13/25/49 bars.
@@ -54,7 +55,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **Early closes:** U.S. regular-session close detection accounts for Black Friday and weekday Christmas Eve early closes, so post-market bars are not selected as the cash-session close.
 - **Volatility proxy:** VIXY contributes only its own completed ETF-price trend. No separate volatility index, VIX3M term structure, spot-volatility threshold, or emergency direction override is used.
 - **Daily return reference:** intraday day-change is derived from the latest completed regular-session close in the multi-day bars, rather than Yahoo's range-level chartPreviousClose field.
-- **Position protection:** stop-loss monitoring, registered-position protection, and the independent position-exit manager continue separately from the scoring windows. The schedule pauses scoring for the inactive market, not protective position management.
+- **Position protection:** stop-loss monitoring, registered-position protection, range guards, and the independent position-exit manager continue monitoring independently of scoring windows. During a USA blackout, monitoring continues but the centralized final order gate blocks all USA BUY/SELL requests, including protective/risk exits, until the blackout ends.
 
 - **Trend model:** EMA20/EMA50 alignment, completed-bar EMA slopes, and a fast-EMA bend that can flag a sharp trend reversal before the slower EMA relationship crosses.
 - **V18 relative weighting:** Preserve the existing USA 50/30/20 SOXX/constituent/macro budgets and KOR 40/20/20/20 flow/blue-chip/U.S.-context budgets. Apply V18 tilts only inside those groups: USA NVDA ×2.0, MU ×1.5, VIXY ×2.0, IEF ×1.0 and USO ×0.3; KOR Samsung ×1.5, SK hynix ×2.0, SOXX ×2.5, QQQ ×1.2, IEF ×1.0, VIXY ×2.0, USO ×0.3 and UUP ×1.0. Tilted weights are normalized back to the original group totals. Minimum data-coverage gates continue to use original issuer/sector weights, so V18 tilts cannot make incomplete data appear more complete. Completed-bar, freshness and DATA_WAIT gates remain unchanged. Factors not currently collected as distinct SnowBall inputs (SPY, BTC and USD/JPY) are not fabricated or double-counted.
@@ -67,7 +68,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **Exit:** Decision Engine trend reversal and confirmed two-sample NEUTRAL are USA strategy exits. USA has no scheduled 15:50 NY or overnight/date-rollover forced liquidation. KOR 15:15 KST forced liquidation remains unchanged.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
-## Automatic order safety gates — 11.26.24
+## Historical automatic order safety gates — 11.26.24 (superseded by 12.02.07)
 
 `/auto on` is the master automatic-trading switch. USA automatic orders are allowed during every supported KIS session inside the Decision Engine's 18:00~17:00 KST operating window; KOR order times remain unchanged.
 
@@ -78,7 +79,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
 - Manual Telegram orders keep their separate existing authorization and safety checks. The `/b`-registered manual-position hard-stop/take-profit guard also remains independent of `/auto` and this automatic-session gate, as before.
 
-## Independent manual trading mode and /b risk exits — 11.26.12
+## Historical independent manual trading mode and /b risk exits — 11.26.12
 
 - /manual and /man are identical commands. Both support status, on, and off. The default is OFF.
 - /manual on permits new /b, /bu, and /buy entries even when /auto is OFF; /manual off blocks only new manual entries. Existing positions continue to be monitored.
@@ -91,7 +92,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - The global stop monitor skips /b-owned positions to avoid duplicate exits. Market-close bulk liquidation also skips /b-managed positions.
 - Existing /buy and /bu remain unchanged aliases. They are not enrolled in the new /b position guard.
 
-## Automatic mode and stop/profit behavior — 11.26.12
+## Historical automatic mode and stop/profit behavior — 11.26.12 (superseded by 12.02.07)
 
 - Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
 - `/auto on` enables KOR automatic execution during its existing regular session. For USA, it enables BUY/SELL in supported DAY/PREMARKET/REGULAR/AFTER sessions inside the 18:00~17:00 KST Decision Engine window. KIS GAP, the 17:00~18:00 engine pause, CLOSED, weekends, and holidays remain blocked. USA positions may remain overnight; the existing three-minute stop/auto-switch arming delay remains in effect after enabling.
@@ -102,9 +103,9 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 ## Historical fixed-time entry and BOS exit policy — 11.30.11 (superseded)
 
-This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.01.30**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
+This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.02.07**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
 
-## Current production direction engine — 11.26.08
+## Historical production direction engine — 11.26.08 (superseded by the shared Decision Engine)
 
 SnowBall gives the **completed 5-minute BOS/CHoCH structure algorithm the highest directional priority**. Once a confirmed structural direction is latched, EMA20 cannot reverse it; only a later, distinct, completed 5-minute BOS/CHoCH event can change it. EMA remains an entry-timing and risk-management tool: a new or switched position requires the 1-minute EMA direction and two completed closes to align with the BOS direction. An opposite 1-minute EMA reversal watch blocks new entries, and a confirmed countertrend risk signal can request an exit-only sell without selecting the opposite ETF.
 
@@ -209,7 +210,7 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 
 ## Historical direction and execution policy — 11.30.11 (superseded)
 
-This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.01.30**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
+This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.07**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
 
 ## Emergency Hard Stop protection
 
@@ -358,7 +359,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.02.02 — verified in server.py and decision_engine.py as VERSION = "12.02.02".
+12.02.07 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.07".
 
 
 ## Legacy market-tag compatibility — 11.30.01
@@ -376,7 +377,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - SOXL accumulation alerts remain observation-only; no order is submitted.
 
 
-## General KOR/USA automatic execution — 11.26.16
+## Historical general KOR/USA automatic execution — 11.26.16 (superseded by 12.02.07)
 
 - KOR uses the 10:30 KST futures/spot-flow/USD-KRW report for its single daily direction decision.
 - USA uses the current Decision Engine direction and supports automatic BUY/SELL in KIS DAY, PREMARKET, REGULAR, and AFTER sessions inside the 18:00~17:00 KST engine window. USA positions can carry across sessions and NY dates; KIS GAP and the engine pause remain blocked.
