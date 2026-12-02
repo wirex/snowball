@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.08
+# Version: 12.02.09
+# 12.02.09: Fix shared completed-trend import and KOR FX close-only bar adaptation.
 # 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
 
 # 12.02.06: Unify KOR/USA forecast scoring; strict complete inputs and 60% directional consensus.
@@ -26,7 +27,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.08"
+VERSION = "12.02.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -125,7 +126,7 @@ from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
 )
-from market_regime_strategy import analyze_trend as analyze_market_trend
+from market_regime_strategy import analyze_completed_close_points as analyze_market_trend
 
 
 def kor_decision_context_default_state(session_date=""):
@@ -211,7 +212,11 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     age = max(0.0, float(now_ts) - latest_ts)
     recent_15 = [item for item in clean if latest_ts - item[0] <= 15 * 60]
     recent_5 = [item for item in clean if latest_ts - item[0] <= 5 * 60]
-    trend = analyze_market_trend([value for _, value in clean[-240:]])
+    trend_points = [
+        {"timestamp": timestamp, "close": value}
+        for timestamp, value in clean[-240:]
+    ]
+    trend = analyze_market_trend(trend_points, now_ts=now_ts)
     if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
         return {
             "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,

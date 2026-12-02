@@ -19,6 +19,8 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
+        self.assertIn("analyze_completed_close_points as analyze_market_trend", self.server)
+        self.assertNotIn("from market_regime_strategy import analyze_trend", self.server)
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
         self.assertNotIn("from runtime_loop import", self.server)
         self.assertNotIn("t_data.start()", self.server)
