@@ -824,6 +824,19 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
             f"{payload.get('msg_cd') or '-'}: "
             f"{str(payload.get('msg1') or '응답 오류')[:180]}"
         )
+    # KIS continuation state is carried in the HTTP response header, not
+    # output1/output2. Preserve it so historical pages follow the official
+    # NEXT/PINC/KEYB contract rather than silently stopping after 120 rows.
+    response_headers = getattr(response, "headers", {}) or {}
+    try:
+        continuation = str(
+            response_headers.get("tr_cont")
+            or response_headers.get("TR_CONT")
+            or ""
+        ).strip().upper()
+    except Exception:
+        continuation = ""
+    payload["_kis_tr_cont"] = continuation
     return payload
 
 
@@ -1889,17 +1902,409 @@ def _market_regime_fetch_shared_usa_snapshot(
     return _market_regime_read_usa_symbol_db_snapshot(now_ts=current_ts)
 
 
-def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
-    """Read the exact per-symbol database records used by USA scoring."""
-    return _market_regime_fetch_shared_usa_snapshot(
-        force=force, allow_fetch=True, now_ts=now_ts
+def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
+    """Collect previous U.S. REGULAR-session bars for the KOR context profile.
+
+    KOR runs while the U.S. daytime venue is active in Korea. That feed is a
+    separate, thinly traded session and must not be mistaken for the previous
+    U.S. cash-session context. This collector requests standard exchange routes
+    with PINC=1 and follows KIS NEXT/PINC/KEYB pagination. Bars are stored in
+    the same per-symbol databases with the session/cycle derived from each
+    candle's actual timestamp.
+    """
+    import threading
+    from market_regime_strategy import usa_market_cycle_key
+
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    now_kst = datetime.fromtimestamp(
+        current_ts, timezone.utc
+    ).astimezone(ZoneInfo("Asia/Seoul"))
+    request_cycle = f"KOR_CONTEXT:{now_kst.date().isoformat()}"
+    request_bucket = request_cycle
+    stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    tickers = tuple(
+        str(item or "").upper().strip()
+        for item in (symbols or ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))
+        if str(item or "").strip()
     )
+    errors = {}
+
+    live_config = LIVE_CONFIG
+    locks = live_config.setdefault("_SYMBOL_MARKET_DB_LOCKS", {})
+    if not isinstance(locks, dict):
+        locks = {}
+        live_config["_SYMBOL_MARKET_DB_LOCKS"] = locks
+
+    for ticker in tickers:
+        route_list = _usa_kis_exchange_routes_for_symbol(ticker, "REGULAR")
+        if not route_list:
+            errors[ticker] = "KIS 표준 정규장 거래소 경로 미설정"
+            continue
+
+        ticker_errors = []
+        symbol_lock = locks.setdefault(ticker, threading.RLock())
+        with symbol_lock:
+            for exchange in route_list:
+                for interval_minutes in (5, 1):
+                    fetch_state = _symbol_market_db_get_fetch_state(
+                        ticker, interval_minutes, exchange,
+                        "KOR_CONTEXT", request_cycle,
+                    )
+                    if (
+                        fetch_state
+                        and str(fetch_state.get("bucket_key") or "") == request_bucket
+                    ):
+                        if bool(fetch_state.get("success")):
+                            continue
+                        attempted_at = _symbol_market_db_number(
+                            fetch_state.get("attempted_at"), 0.0
+                        ) or 0.0
+                        if attempted_at > 0 and current_ts - attempted_at < 300.0:
+                            continue
+
+                    raw_total = 0
+                    parsed_total = 0
+                    parsed_by_timestamp = {}
+                    output1_fields = set()
+                    output2_fields = set()
+                    message_code = ""
+                    message = ""
+                    page_errors = []
+                    next_flag = ""
+                    pinc = "1"
+                    keyb = ""
+                    previous_oldest = None
+
+                    for page_number in range(8):
+                        params = {
+                            "AUTH": "",
+                            "EXCD": exchange,
+                            "SYMB": ticker,
+                            "NMIN": str(interval_minutes),
+                            "PINC": pinc,
+                            "NEXT": next_flag,
+                            "NREC": "120",
+                            "FILL": "",
+                            "KEYB": keyb,
+                        }
+                        try:
+                            payload = _kis_market_regime_api_get(
+                                stock_path,
+                                "HHDFS76950200",
+                                params,
+                            )
+                            raw_rows = payload.get("output2") or payload.get("output") or []
+                            if isinstance(raw_rows, dict):
+                                raw_rows = [raw_rows]
+                            if not isinstance(raw_rows, list):
+                                raw_rows = []
+                            raw_total += len(raw_rows)
+
+                            output1 = payload.get("output1") or {}
+                            if isinstance(output1, dict):
+                                output1_fields.update(str(key) for key in output1)
+                            if raw_rows and isinstance(raw_rows[0], dict):
+                                output2_fields.update(str(key) for key in raw_rows[0])
+                            message_code = str(payload.get("msg_cd") or message_code)
+                            message = str(payload.get("msg1") or message)
+
+                            page_bars = _kis_market_regime_parse_bars(
+                                payload, now_ts=current_ts, session="REGULAR"
+                            )
+                            parsed_total += len(page_bars)
+                            for bar in page_bars:
+                                stamp = _symbol_market_db_number(
+                                    bar.get("timestamp"), None
+                                )
+                                if stamp is not None:
+                                    parsed_by_timestamp[stamp] = dict(bar)
+
+                            continuation = str(
+                                payload.get("_kis_tr_cont") or ""
+                            ).strip().upper()
+                            if continuation not in {"M", "F"} or not page_bars:
+                                break
+
+                            # Stop once the DB has enough consecutive bars
+                            # for this KOR context input. A full 390-bar 1m
+                            # session is unnecessary just to calculate the
+                            # 15-minute momentum horizons.
+                            regular_stamps = []
+                            for saved_bar in parsed_by_timestamp.values():
+                                saved_stamp = _symbol_market_db_number(
+                                    saved_bar.get("timestamp"), None
+                                )
+                                if saved_stamp is None:
+                                    continue
+                                saved_kst = datetime.fromtimestamp(
+                                    saved_stamp, timezone.utc
+                                ).astimezone(ZoneInfo("Asia/Seoul"))
+                                if usa_session_from_kst(saved_kst) == "REGULAR":
+                                    regular_stamps.append(float(saved_stamp))
+                            regular_stamps.sort()
+                            target_run = 10 if interval_minutes == 5 else 21
+                            longest_run = 0
+                            current_run = 0
+                            prior_stamp = None
+                            for saved_stamp in regular_stamps:
+                                if (
+                                    prior_stamp is not None
+                                    and abs(
+                                        saved_stamp - prior_stamp
+                                        - interval_minutes * 60.0
+                                    ) <= 1.0
+                                ):
+                                    current_run += 1
+                                else:
+                                    current_run = 1
+                                longest_run = max(longest_run, current_run)
+                                prior_stamp = saved_stamp
+                            if longest_run >= target_run:
+                                break
+
+                            oldest_ts = min(
+                                float(bar["timestamp"]) for bar in page_bars
+                                if _symbol_market_db_number(bar.get("timestamp"), None) is not None
+                            )
+                            if previous_oldest is not None and oldest_ts >= previous_oldest:
+                                page_errors.append(
+                                    "KIS continuation stopped: KEYB page did not move backward"
+                                )
+                                break
+                            previous_oldest = oldest_ts
+
+                            # Official KIS guide: KEYB is the previous page's
+                            # oldest candle time minus NMIN minutes.
+                            keyb_dt = datetime.fromtimestamp(
+                                oldest_ts - interval_minutes * 60.0,
+                                timezone.utc,
+                            ).astimezone(ZoneInfo("America/New_York"))
+                            keyb = keyb_dt.strftime("%Y%m%d%H%M%S")
+                            next_flag = "1"
+                            pinc = "1"
+                        except Exception as exc:
+                            page_errors.append(
+                                f"page {page_number + 1}: "
+                                f"{type(exc).__name__}: {str(exc)[:160]}"
+                            )
+                            break
+
+                    parsed_bars = [
+                        parsed_by_timestamp[key]
+                        for key in sorted(parsed_by_timestamp)
+                    ]
+                    stored_bars = []
+                    for bar in parsed_bars:
+                        stamp = _symbol_market_db_number(bar.get("timestamp"), None)
+                        if stamp is None:
+                            continue
+                        bar_dt_kst = datetime.fromtimestamp(
+                            stamp, timezone.utc
+                        ).astimezone(ZoneInfo("Asia/Seoul"))
+                        bar_session = usa_session_from_kst(bar_dt_kst)
+                        bar_cycle = usa_market_cycle_key(stamp)
+                        if not bar_cycle or bar_session in {"GAP", "CLOSED"}:
+                            continue
+                        item = dict(bar)
+                        item["_cycle_key"] = bar_cycle
+                        item["_source_session"] = bar_session
+                        stored_bars.append(item)
+
+                    stored_count = _symbol_market_db_upsert_bars(
+                        ticker,
+                        interval_minutes,
+                        stored_bars,
+                        source_exchange=exchange,
+                        source_timezone="America/New_York",
+                        fetched_at=current_ts,
+                        source_session="KOR_CONTEXT",
+                        cycle_key=request_cycle,
+                        max_rows=1200 if interval_minutes == 1 else 500,
+                    )
+                    _symbol_market_db_record_fetch(
+                        ticker,
+                        interval_minutes,
+                        exchange,
+                        "KOR_CONTEXT",
+                        request_cycle,
+                        request_bucket,
+                        current_ts,
+                        bool(stored_count),
+                        raw_rows=raw_total,
+                        parsed_rows=parsed_total,
+                        output1_fields=output1_fields,
+                        output2_fields=output2_fields,
+                        message_code=message_code,
+                        message=message,
+                    )
+                    if not stored_count:
+                        reason = (
+                            f"{exchange}/{interval_minutes}m: "
+                            f"raw={raw_total}, parsed={parsed_total}, stored=0, "
+                            f"msg_cd={message_code or '-'} msg1={message or '-'}"
+                        )
+                        if page_errors:
+                            reason += " | " + "; ".join(page_errors)
+                        ticker_errors.append(reason)
+                    elif page_errors:
+                        ticker_errors.extend(page_errors)
+
+        if ticker_errors:
+            errors[ticker] = "; ".join(ticker_errors)[:500]
+
+    return errors
+
+
+def _market_regime_read_kor_us_context_snapshot(now_ts=None):
+    """Build KOR's U.S. context from the latest complete U.S. REGULAR session.
+
+    The USA live engine continues to read the current DAY/PREMARKET/REGULAR/
+    AFTER cycle. KOR instead reads the latest standard U.S. REGULAR session
+    stored in the same per-symbol SQLite databases, so sparse DAY prints cannot
+    force the Korean market's U.S.-context group into DATA_WAIT.
+    """
+    from market_regime_strategy import build_usa_intraday_snapshot_from_bars
+
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    result = {
+        **{ticker: None for ticker in tickers},
+        "source": "KIS OpenAPI per-symbol SQLite (latest U.S. REGULAR session)",
+        "errors": {},
+        "fetched_at": current_ts,
+    }
+
+    for ticker in tickers:
+        try:
+            all_1m = _symbol_market_db_get_bars(
+                ticker, 1, 1200, now_ts=current_ts
+            )
+            all_5m = _symbol_market_db_get_bars(
+                ticker, 5, 500, now_ts=current_ts
+            )
+            regular_1m = [
+                row for row in all_1m
+                if str(row.get("_source_session") or "").upper() == "REGULAR"
+                and str(row.get("_cycle_key") or "")
+            ]
+            regular_5m = [
+                row for row in all_5m
+                if str(row.get("_source_session") or "").upper() == "REGULAR"
+                and str(row.get("_cycle_key") or "")
+            ]
+            if not regular_1m or not regular_5m:
+                result["errors"][ticker] = (
+                    f"{ticker} 이전 미국 정규장 DB 데이터 없음 "
+                    f"(1m={len(regular_1m)}, 5m={len(regular_5m)})"
+                )
+                continue
+
+            cycle_candidates = {}
+            for row in regular_5m:
+                cycle = str(row.get("_cycle_key") or "")
+                stamp = _symbol_market_db_number(row.get("timestamp"), None)
+                if cycle and stamp is not None:
+                    cycle_candidates[cycle] = max(
+                        stamp, cycle_candidates.get(cycle, 0.0)
+                    )
+            if not cycle_candidates:
+                result["errors"][ticker] = "이전 미국 정규장 거래일 식별 실패"
+                continue
+            selected_cycle = max(
+                cycle_candidates, key=lambda key: cycle_candidates[key]
+            )
+            minute_bars = [
+                row for row in regular_1m
+                if str(row.get("_cycle_key") or "") == selected_cycle
+            ]
+            five_minute_bars = [
+                row for row in regular_5m
+                if str(row.get("_cycle_key") or "") == selected_cycle
+            ]
+            if not minute_bars or not five_minute_bars:
+                result["errors"][ticker] = (
+                    f"{selected_cycle} 정규장 봉 부족 "
+                    f"(1m={len(minute_bars)}, 5m={len(five_minute_bars)})"
+                )
+                continue
+
+            minute_snapshot = build_usa_intraday_snapshot_from_bars(
+                minute_bars,
+                now_ts=current_ts,
+                bar_interval_minutes=1,
+                source="KIS OpenAPI per-symbol SQLite",
+            )
+            trend_snapshot = build_usa_intraday_snapshot_from_bars(
+                five_minute_bars,
+                now_ts=current_ts,
+                bar_interval_minutes=5,
+                source="KIS OpenAPI per-symbol SQLite",
+                trend_history_bars=five_minute_bars,
+            )
+            latest_1m = minute_bars[-1]
+            latest_5m = five_minute_bars[-1]
+            trend = trend_snapshot.get("trend") or {}
+            minute_snapshot.update({
+                "symbol": ticker,
+                "source_symbol": ticker,
+                "proxy_symbol": ticker,
+                "proxy_for": ticker,
+                "source": "KIS OpenAPI per-symbol SQLite",
+                "source_exchange": latest_1m.get("_source_exchange") or "",
+                "source_session": "REGULAR",
+                "session": "REGULAR",
+                "source_frequency": "1m",
+                "trend_source_frequency": "5m",
+                "trend_history_source": (
+                    f"SYMBOL SQLITE: previous U.S. REGULAR {selected_cycle}"
+                ),
+                "trend_source_timestamp": latest_5m.get("timestamp"),
+                "trend_age_sec": max(
+                    0.0,
+                    current_ts - (
+                        float(latest_5m["timestamp"]) + 300.0
+                    ),
+                ),
+                "trend": trend,
+                "trend_score": trend.get("trend_score"),
+                "trend_direction": trend.get("trend_direction"),
+                "trend_ready": bool(trend.get("ready")),
+                "trend_bars": trend.get("five_minute_bars", 0),
+                "symbol_db": {
+                    "symbol": ticker,
+                    "cycle_key": selected_cycle,
+                    "one_minute_rows": len(minute_bars),
+                    "five_minute_rows": len(five_minute_bars),
+                },
+            })
+            result[ticker] = minute_snapshot
+        except Exception as exc:
+            result["errors"][ticker] = (
+                f"{type(exc).__name__}: {str(exc)[:180]}"
+            )
+
+    return result
+
+
+def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
+    """Read the latest completed U.S. REGULAR context for the KOR scorer."""
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    errors = _fetch_kis_usa_kor_context_history(now_ts=current_ts)
+    snapshot = _market_regime_read_kor_us_context_snapshot(now_ts=current_ts)
+    existing = snapshot.get("errors") if isinstance(snapshot.get("errors"), dict) else {}
+    for key, message in errors.items():
+        existing[key] = (
+            str(existing.get(key) or "") + (" | " if existing.get(key) else "")
+            + str(message)
+        )[:500]
+    snapshot["errors"] = existing
+    return snapshot
 
 
 def _market_regime_fetch_usa_snapshot(
     force=False, allow_fetch=True, range_period="5d", now_ts=None,
 ):
-    """Read the exact per-symbol database records used by KOR scoring."""
+    """Read the current live-session per-symbol database view for USA scoring."""
     return _market_regime_fetch_shared_usa_snapshot(
         force=force, allow_fetch=allow_fetch, now_ts=now_ts
     )
@@ -2850,6 +3255,8 @@ def install_market_data_runtime(namespace):
         "_symbol_market_db_get_snapshot",
         "_symbol_market_db_get_snapshots",
         "_refresh_usa_symbol_market_db",
+        "_fetch_kis_usa_kor_context_history",
+        "_market_regime_read_kor_us_context_snapshot",
         "_market_regime_fetch_shared_usa_snapshot",
         "_market_regime_read_usa_symbol_db_snapshot",
         "_kis_market_regime_pick",
