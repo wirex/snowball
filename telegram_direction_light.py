@@ -124,24 +124,55 @@ def normalize_telegram_market_title(message: Any) -> str:
     first_line = lines[title_index]
     first_plain = re.sub(r"</?b>", "", first_line, flags=re.IGNORECASE).strip()
 
-    # Keep the Decision Engine's confirmed direction light before the compass.
-    if re.match(
-        r"^(?:🟢|🔴|🟡|⚪)[ \t]+🧭[ \t]+\[DIRECTION\][ \t]+"
-        r"\[DECISION ENGINE\][ \t]+\[(?:USA|KOR)\]\b",
+    # Legacy Decision Engine title:
+    # signal light -> market -> message category -> engine label.
+    decision_header = re.match(
+        r"^(?P<light>🟢|🔴|🟡|⚪)[ \t]+(?:🧭[ \t]+)?"
+        r"\[DIRECTION\][ \t]+\[DECISION ENGINE\][ \t]+"
+        r"\[(?P<market>USA|KOR)\](?P<tail>.*)$",
         first_plain,
         flags=re.IGNORECASE,
-    ):
-        return text
+    )
+    if decision_header:
+        lines[title_index] = (
+            f"<b>{decision_header.group('light')} "
+            f"[{decision_header.group('market').upper()}] "
+            f"[DIRECTION] [DECISION ENGINE]{decision_header.group('tail')}</b>"
+        )
+        return "\n".join(lines)
 
-    # Session titles keep the current direction signal first and the fixed
-    # blue session marker directly adjacent to the [USA]/[KOR] tag.
-    if re.match(
-        r"^(?:(?:🟢|🔴|🟡|⚪)[ \t]+)?🔵\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
-        r"(?:ACTIVE|START|END)\b",
+    # Legacy session title: move the fixed blue marker behind the market tag.
+    legacy_session = re.match(
+        r"^(?P<direction>🟢|🔴|🟡|⚪)?[ \t]*🔵[ \t]*"
+        r"(?P<market>\[(?:USA|KOR)\])[ \t]+"
+        r"(?P<category>\[SESSION\][ \t]+(?:ACTIVE|START|END)\b.*)$",
         first_plain,
         flags=re.IGNORECASE,
-    ):
-        lines[title_index] = f"<b>{first_plain}</b>"
+    )
+    if legacy_session:
+        direction = legacy_session.group("direction")
+        market = legacy_session.group("market").upper()
+        category = legacy_session.group("category")
+        prefix = f"{direction} " if direction else "🔵 "
+        event = " 🔵" if direction else ""
+        lines[title_index] = f"<b>{prefix}{market}{event} {category}</b>"
+        return "\n".join(lines)
+
+    canonical_session = re.match(
+        r"^(?P<lights>(?:(?:🟢|🔴|🟡|⚪|🔵)[ \t]+)*)"
+        r"(?P<market>\[(?:USA|KOR)\])[ \t]+"
+        r"(?:(?P<event>🔵)[ \t]+)?"
+        r"(?P<category>\[SESSION\][ \t]+(?:ACTIVE|START|END)\b.*)$",
+        first_plain,
+        flags=re.IGNORECASE,
+    )
+    if canonical_session:
+        lights = re.findall(r"🟢|🔴|🟡|⚪|🔵", canonical_session.group("lights"))
+        market = canonical_session.group("market").upper()
+        category = canonical_session.group("category")
+        primary = lights[0] if lights else "🔵"
+        event = " 🔵" if primary != "🔵" or canonical_session.group("event") else ""
+        lines[title_index] = f"<b>{primary} {market}{event} {category}</b>"
         return "\n".join(lines)
 
     inferred_market = None
@@ -287,9 +318,8 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     if not lines:
         return text
 
-    # The direction light is first whenever the market direction is known.
-    # The fixed blue marker stays immediately beside the market tag to identify
-    # the SESSION lifecycle event. Unknown direction keeps the blue marker alone.
+    # Session title order: signal light -> market -> blue event marker -> category.
+    # If direction is unknown, blue alone is the leading signal light.
     session_header_pattern = re.compile(
         r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]*){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
@@ -299,10 +329,18 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     for index, line in enumerate(lines):
         session_header = session_header_pattern.match(line.lstrip())
         if session_header:
-            if normalized == "UNKNOWN":
-                lines[index] = f"🔵{session_header.group('body')}"
-            else:
-                lines[index] = f"{icon} 🔵{session_header.group('body')}"
+            body_match = re.match(
+                r"(?P<market>\[(?:USA|KOR)\])(?P<rest>[ \t]+\[SESSION\].*)",
+                session_header.group("body"),
+                flags=re.IGNORECASE,
+            )
+            if body_match:
+                market = body_match.group("market").upper()
+                rest = body_match.group("rest").lstrip()
+                if normalized == "UNKNOWN":
+                    lines[index] = f"🔵 {market} {rest}"
+                else:
+                    lines[index] = f"{icon} {market} 🔵 {rest}"
 
     # Statistics / daily report headings are operational notices too.
     # Their first marker follows the market direction when known; preserve the
@@ -443,50 +481,85 @@ _TITLE_SEPARATOR_PATTERN = re.compile(r"[ \t]+[—–|][ \t]+")
 
 
 def move_telegram_title_lights_to_front(message: Any) -> str:
-    """Move title-prefix traffic lights before market/category labels.
+    """Order title markers as signal -> market -> message category.
 
-    Only the heading segment before a title separator is normalized; direction
-    markers in the descriptive suffix remain in place.
+    The first traffic light is the current market signal. Secondary lights stay
+    after the [USA]/[KOR] tag as event/candidate indicators. Body text is preserved.
     """
     text = str(message or "")
     if not text:
         return text
 
     lines = text.splitlines()
-    title_index = next((index for index, line in enumerate(lines) if line.strip()), None)
-    if title_index is None:
+    first_nonempty = next(
+        (index for index, line in enumerate(lines) if line.strip()), None
+    )
+    if first_nonempty is None:
         return text
 
-    line = lines[title_index]
-    leading = line[: len(line) - len(line.lstrip())]
-    body = line.lstrip()
-    opening_tag = ""
-    closing_tag = ""
-    if body.lower().startswith("<b>") and body.lower().endswith("</b>"):
-        opening_tag, closing_tag = body[:3], body[-4:]
-        body = body[3:-4]
+    for index, original_line in enumerate(lines):
+        if not original_line.strip():
+            continue
+        leading = original_line[:len(original_line) - len(original_line.lstrip())]
+        body = original_line.lstrip()
+        if body.startswith(("•", "·", "└", "├", "↳", "- ")):
+            continue
 
-    separator = _TITLE_SEPARATOR_PATTERN.search(body)
-    if separator:
-        title_part, suffix = body[:separator.start()], body[separator.start():]
-    else:
-        title_part, suffix = body, ""
+        opening_tag = ""
+        closing_tag = ""
+        if body.lower().startswith("<b>") and body.lower().endswith("</b>"):
+            opening_tag, closing_tag = body[:3], body[-4:]
+            body = body[3:-4]
 
-    lights = _TITLE_LIGHT_PATTERN.findall(title_part)
-    if not lights:
-        return text
+        separator = _TITLE_SEPARATOR_PATTERN.search(body)
+        if separator:
+            title_part = body[:separator.start()]
+            suffix = body[separator.start():]
+        else:
+            title_part, suffix = body, ""
 
-    remainder = _TITLE_LIGHT_PATTERN.sub("", title_part)
-    remainder = re.sub(r"[ \t]{2,}", " ", remainder).strip()
+        market_match = re.search(r"\[(USA|KOR)\]", title_part, re.IGNORECASE)
+        if market_match:
+            before = title_part[:market_match.start()]
+            after = title_part[market_match.end():]
+            before_lights = _TITLE_LIGHT_PATTERN.findall(before)
+            after_lights = _TITLE_LIGHT_PATTERN.findall(after)
 
-    if lights[-1] == "🔵" and re.match(r"^\[(?:USA|KOR)\]", remainder, re.IGNORECASE):
-        prefix = " ".join(lights[:-1])
-        if prefix:
-            prefix += " "
-        normalized_title = f"{prefix}🔵{remainder}"
-    else:
-        prefix = " ".join(lights)
-        normalized_title = f"{prefix} {remainder}".rstrip() if remainder else prefix
+            if before_lights:
+                primary = before_lights[0]
+                remaining_lights = " ".join(before_lights[1:])
+                remaining_text = _TITLE_LIGHT_PATTERN.sub("", before).strip()
+                if remaining_lights:
+                    remaining_text = " ".join(
+                        part for part in (remaining_lights, remaining_text) if part
+                    )
+                remainder = " ".join(
+                    part for part in (remaining_text, after.strip()) if part
+                )
+            elif after_lights:
+                primary = after_lights[0]
+                remainder = _TITLE_LIGHT_PATTERN.sub("", after, count=1).strip()
+            else:
+                continue
 
-    lines[title_index] = f"{leading}{opening_tag}{normalized_title}{suffix}{closing_tag}"
+            market = market_match.group(1).upper()
+            normalized_title = f"{primary} [{market}]"
+            if remainder:
+                normalized_title += f" {remainder}"
+        elif index == first_nonempty:
+            title_lights = _TITLE_LIGHT_PATTERN.findall(title_part)
+            if not title_lights:
+                continue
+            primary = title_lights[0]
+            remainder = _TITLE_LIGHT_PATTERN.sub("", title_part, count=1).strip()
+            normalized_title = primary
+            if remainder:
+                normalized_title += f" {remainder}"
+        else:
+            continue
+
+        lines[index] = (
+            f"{leading}{opening_tag}{normalized_title}{suffix}{closing_tag}"
+        )
+
     return "\n".join(lines)
