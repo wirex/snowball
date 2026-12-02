@@ -221,6 +221,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             "symbol": "QQQ", "last": 510.25, "timestamp": 1_800.0,
             "source": "KIS OpenAPI", "source_frequency": "1m",
             "trend_source_timestamp": 1_500.0,
+            "trend_source_received_at": 1_950.0,
         }
         soxx = {
             "symbol": "SOXX", "last": 250.50, "timestamp": 1_740.0,
@@ -232,6 +233,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(get_one("QQQ", now_ts=2_100.0)["last"], 510.25)
         self.assertEqual(get_one("SOXX", now_ts=2_100.0)["last"], 250.50)
         self.assertEqual(get_one("QQQ", now_ts=2_100.0)["age_sec"], 240.0)
+        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["trend_age_sec"], 150.0)
+        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["trend_age_basis"], "successful_5m_data_received_at")
         upsert(
             "QQQ", None, fetch_status="NO_DATA",
             last_error="KIS returned an empty candle list", now_ts=2_100.0,
