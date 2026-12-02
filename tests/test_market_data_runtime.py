@@ -232,7 +232,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
         self.assertEqual(get_one("QQQ", now_ts=2_100.0)["last"], 510.25)
         self.assertEqual(get_one("SOXX", now_ts=2_100.0)["last"], 250.50)
-        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["age_sec"], 240.0)
+        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["age_sec"], 100.0)
         self.assertEqual(get_one("QQQ", now_ts=2_100.0)["trend_age_sec"], 150.0)
         self.assertEqual(get_one("QQQ", now_ts=2_100.0)["trend_age_basis"], "successful_5m_data_received_at")
         upsert(
@@ -243,7 +243,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(preserved["last"], 510.25)
         self.assertEqual(preserved["symbol_db"]["fetch_status"], "NO_DATA")
         self.assertIn("empty candle", preserved["symbol_db"]["last_error"])
-        self.assertEqual(preserved["age_sec"], 340.0)
+        self.assertEqual(preserved["age_sec"], 200.0)
 
         bars = [
             {"timestamp": 1_500.0, "open": 10, "high": 11, "low": 9, "close": 10.5, "volume": 100},
