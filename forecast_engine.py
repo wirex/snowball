@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.20"
+VERSION = "12.02.21"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -139,6 +139,234 @@ def _normalize_native_five_minute_bars(values):
 
 
 
+def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
+    """Score sparse but timestamped completed 5m candles without fabricating bars.
+
+    When a low-volume ETF has gaps between prints, use real elapsed-time
+    horizons and three time-based OHLC structure windows. Missing time buckets
+    remain missing; they are never filled with synthetic candles.
+    """
+    candles = list(candles or [])
+    count = len(candles)
+    minimum_bars = USA_TREND_MIN_COMPLETED_5M_BARS
+    interval_seconds = max(1, int(_number(interval_minutes, 5))) * 60.0
+    timestamps = [
+        _number(item.get("timestamp"), None)
+        for item in candles if isinstance(item, dict)
+    ]
+    timestamps = [stamp for stamp in timestamps if stamp is not None]
+    if count < minimum_bars or len(timestamps) != count:
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+            "five_minute_bars": count,
+            "required_bars": minimum_bars,
+            "reason": f"희소 5m 완료봉 부족({count}/{minimum_bars})",
+        }
+
+    latest_ts = timestamps[-1]
+    first_ts = timestamps[0]
+    span_seconds = max(0.0, latest_ts - first_ts)
+    minimum_span_seconds = 45.0 * 60.0
+    if span_seconds < minimum_span_seconds:
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+            "five_minute_bars": count,
+            "required_bars": minimum_bars,
+            "time_span_minutes": round(span_seconds / 60.0, 2),
+            "minimum_span_minutes": 45.0,
+            "reason": (
+                "희소 5m 시간 범위 부족("
+                f"{span_seconds / 60.0:.1f}/45.0분)"
+            ),
+        }
+
+    # Keep the same horizon weights and scales as the dense-bar path. A
+    # horizon contributes only when a real candle exists near its target time.
+    if span_seconds >= 4.0 * 3600.0:
+        horizons = (
+            ("15m", 15, 0.30, 10.0),
+            ("1h", 60, 0.60, 20.0),
+            ("2h", 120, 1.00, 25.0),
+            ("4h", 240, 1.80, 25.0),
+        )
+    elif span_seconds >= 2.0 * 3600.0:
+        horizons = (
+            ("15m", 15, 0.30, 10.0),
+            ("30m", 30, 0.45, 15.0),
+            ("1h", 60, 0.60, 20.0),
+            ("2h", 120, 1.00, 35.0),
+        )
+    elif span_seconds >= 60.0 * 60.0:
+        horizons = (
+            ("15m", 15, 0.30, 20.0),
+            ("30m", 30, 0.45, 25.0),
+            ("1h", 60, 0.60, 35.0),
+        )
+    else:
+        horizons = (
+            ("15m", 15, 0.30, 20.0),
+            ("30m", 30, 0.45, 25.0),
+            ("45m", 45, 0.60, 35.0),
+        )
+
+    horizon_returns = {}
+    horizon_score = 0.0
+    prior_rows = candles[:-1]
+    for label, minutes, scale_pct, weight in horizons:
+        target_ts = latest_ts - minutes * 60.0
+        eligible = [
+            item for item in prior_rows
+            if _number(item.get("timestamp"), latest_ts + 1.0) <= target_ts
+        ]
+        if not eligible:
+            continue
+        prior = eligible[-1]
+        prior_ts = float(prior["timestamp"])
+        # Accept modestly irregular prints, but do not silently substitute a
+        # much older quote for the requested horizon.
+        tolerance_seconds = max(interval_seconds * 2.0, minutes * 60.0 * 0.20)
+        if target_ts - prior_ts > tolerance_seconds:
+            continue
+        change = _pct_change(candles[-1]["close"], prior["close"])
+        if change is None:
+            continue
+        horizon_returns[label] = round(change, 4)
+        horizon_score += weight * math.tanh(change / scale_pct)
+
+    # Require both a short and a wider horizon so a single isolated return
+    # cannot manufacture a trend direction.
+    has_short_horizon = any(key in horizon_returns for key in ("15m", "30m"))
+    has_wide_horizon = any(key in horizon_returns for key in ("45m", "1h", "2h", "4h"))
+    if len(horizon_returns) < 2 or not (has_short_horizon and has_wide_horizon):
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+            "five_minute_bars": count,
+            "required_bars": minimum_bars,
+            "time_span_minutes": round(span_seconds / 60.0, 2),
+            "horizon_returns_pct": horizon_returns,
+            "reason": (
+                "희소 5m 시간 기준 추세 변화율 부족("
+                f"유효 구간 {len(horizon_returns)}/2 이상)"
+            ),
+        }
+
+    # Compare three equal elapsed-time windows over at most the last four
+    # hours. Each window needs at least two real candles for HH/HL or LH/LL.
+    structure_span = min(span_seconds, 4.0 * 3600.0)
+    structure_start = latest_ts - structure_span
+    segment_width_seconds = structure_span / 3.0
+    structure_rows = [
+        item for item in candles
+        if float(item["timestamp"]) >= structure_start
+    ]
+    segments = [[], [], []]
+    for item in structure_rows:
+        offset = float(item["timestamp"]) - structure_start
+        segment_index = min(2, int(offset / segment_width_seconds))
+        segments[segment_index].append(item)
+    segment_counts = [len(segment) for segment in segments]
+    if any(len(segment) < 2 for segment in segments):
+        return {
+            "ready": False,
+            "trend_score": None,
+            "trend_direction": "WAIT",
+            "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+            "five_minute_bars": count,
+            "required_bars": minimum_bars,
+            "time_span_minutes": round(span_seconds / 60.0, 2),
+            "structure_segment_counts": segment_counts,
+            "horizon_returns_pct": horizon_returns,
+            "reason": (
+                "희소 5m 구조 구간 데이터 부족("
+                + "/".join(str(value) for value in segment_counts)
+                + "; 각 구간 2개 이상 필요)"
+            ),
+        }
+
+    segment_ranges = [
+        {
+            "high": max(_number(item.get("high"), item["close"]) for item in segment),
+            "low": min(_number(item.get("low"), item["close"]) for item in segment),
+        }
+        for segment in segments
+    ]
+
+    def _step_direction(current, previous):
+        delta = _pct_change(current, previous)
+        if delta is None or abs(delta) < 0.05:
+            return 0.0
+        return 1.0 if delta > 0 else -1.0
+
+    high_progression = (
+        _step_direction(segment_ranges[1]["high"], segment_ranges[0]["high"])
+        + _step_direction(segment_ranges[2]["high"], segment_ranges[1]["high"])
+    ) / 2.0
+    low_progression = (
+        _step_direction(segment_ranges[1]["low"], segment_ranges[0]["low"])
+        + _step_direction(segment_ranges[2]["low"], segment_ranges[1]["low"])
+    ) / 2.0
+    structure_score = (high_progression + low_progression) / 2.0
+    score = horizon_score + structure_score * 20.0
+
+    return_15m = horizon_returns.get("15m", 0.0)
+    return_1h = horizon_returns.get("1h")
+    if return_1h is not None:
+        if return_15m <= -0.65 and return_1h <= 0.05 and structure_score <= -0.35:
+            score = min(score, -24.0)
+        elif return_15m >= 0.65 and return_1h >= -0.05 and structure_score >= 0.35:
+            score = max(score, 24.0)
+
+    score = max(-100.0, min(100.0, score))
+    direction = (
+        "BULLISH" if score >= 18.0
+        else "BEARISH" if score <= -18.0
+        else "WAIT"
+    )
+    bucket_values = [
+        int(float(item["timestamp"]) // 300.0) for item in candles
+    ]
+    consecutive_tail = 1
+    for index in range(len(bucket_values) - 1, 0, -1):
+        if bucket_values[index] == bucket_values[index - 1] + 1:
+            consecutive_tail += 1
+        else:
+            break
+    return {
+        "ready": True,
+        "trend_score": round(score, 2),
+        "trend_direction": direction,
+        "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+        "horizon_returns_pct": horizon_returns,
+        "horizons_used": list(horizon_returns),
+        "high_progression": round(high_progression, 3),
+        "low_progression": round(low_progression, 3),
+        "structure_score": round(structure_score * 100.0, 2),
+        "five_minute_bars": count,
+        "daily_bars": None,
+        "bars_used": count,
+        "required_bars": minimum_bars,
+        "consecutive_five_minute_bars": consecutive_tail,
+        "gaps_present": consecutive_tail < count,
+        "time_span_minutes": round(span_seconds / 60.0, 2),
+        "structure_segment_counts": segment_counts,
+        "last_bar_timestamp": latest_ts,
+        "segment_ranges": segment_ranges,
+        "reason": (
+            f"희소 5m 완료봉 시간기반 추세 분석({count}개, "
+            f"연속 {consecutive_tail}개, 공백 유지)"
+        ),
+    }
+
+
 def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
     """Score completed-bar trends with multi-horizon returns and HH/HL vs LH/LL structure.
 
@@ -171,20 +399,27 @@ def analyze_completed_trend(values, daily=False, input_interval_minutes=1):
             _normalize_native_five_minute_bars(values)
             if interval == 5 else _aggregate_completed_five_minute_bars(values)
         )
-        # DAYMARKET -> PREMARKET -> REGULAR bars from the same trade cycle are
-        # intentionally joined. Real missing buckets and excluded GAP/CLOSED
-        # periods still break continuity; no synthetic bars are created.
+        # Preserve every real candle in the trade cycle. Dense markets retain
+        # the established consecutive-bar formula; sparse ETFs use a separate
+        # timestamp-based path below instead of discarding older valid candles.
+        all_candles = candles
         contiguous = []
-        for candle in candles:
+        for candle in all_candles:
             if contiguous and candle["bucket"] != contiguous[-1]["bucket"] + 1:
                 contiguous = []
             contiguous.append(candle)
+        consecutive_count = len(contiguous)
+        minimum_bars = USA_TREND_MIN_COMPLETED_5M_BARS
+        if consecutive_count < minimum_bars:
+            sparse_result = _analyze_sparse_intraday_trend(
+                all_candles,
+                interval_minutes=5,
+            )
+            sparse_result["consecutive_five_minute_bars"] = consecutive_count
+            sparse_result.setdefault("gaps_present", consecutive_count < len(all_candles))
+            return sparse_result
         candles = contiguous[-96:]
         count = len(candles)
-        minimum_bars = USA_TREND_MIN_COMPLETED_5M_BARS
-        # Start scoring after 10 contiguous completed 5m candles. Expand the
-        # lookback horizons as more bars arrive; never pretend unavailable
-        # 1h/2h/4h history exists during the initial warm-up.
         if count >= 49:
             horizons = (
                 ("15m", 3, 0.30, 10.0),
