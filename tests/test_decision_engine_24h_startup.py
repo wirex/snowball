@@ -304,11 +304,17 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         confirm = installed["_market_regime_usa_neutral_score_exit_confirmation"]
 
         bullish = {}
+        # The trading algorithm must continue counting NEUTRAL -> NEUTRAL
+        # on distinct completed bars, even though Telegram stays silent.
         self.assertFalse(confirm(bullish, "BULLISH", 5.0))
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # rebound: keep holding
+        self.assertEqual(bullish["candidate_count"], 1)
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # NEUTRAL -> NEUTRAL; rebound keeps holding
+        self.assertEqual(bullish["candidate_count"], 2)
         self.assertEqual(bullish["neutral_reference_score"], 8.0)
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # unchanged: keep holding
-        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # falling score: exit
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # same state/score; keep holding
+        self.assertEqual(bullish["candidate_count"], 3)
+        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # same state, score deteriorates: exit
+        self.assertEqual(bullish["candidate_count"], 4)
         self.assertTrue(confirm(bullish, "BULLISH", 6.0))   # sticky until exit completes
 
         bearish = {}
@@ -445,17 +451,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         self.assertTrue(publish(
             "USA",
-            {"evaluated": True, "bar_key": "bar-1", "direction": "BULLISH"},
+            {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
             start,
         ))
-        # No five-minute or one-minute wall-clock throttle: another distinct
-        # completed sample is recorded immediately.
+        # A second distinct bar with the same NEUTRAL state is still a valid
+        # scoring sample and must be written; only an identical bar is omitted.
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
             start + timedelta(seconds=10),
         ))
-        # A duplicate/unchanged source sample never creates a repeated row.
         self.assertFalse(publish(
             "USA",
             {"evaluated": False, "duplicate_bar": True, "bar_key": "bar-2",
@@ -463,6 +468,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             start + timedelta(seconds=20),
         ))
         self.assertEqual([row[1] for row in sheet_rows], ["USA:bar-1", "USA:bar-2"])
+        self.assertEqual([row[2] for row in sheet_rows], ["NEUTRAL", "NEUTRAL"])
         publish_source_start = REGIME.index("def _market_regime_publish_status(")
         publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
         publish_source = REGIME[publish_source_start:publish_source_end]
