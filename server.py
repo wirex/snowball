@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.11
+# Version: 12.02.12
+# 12.02.12: Use session-aware KIS PINC and report only missing forecast inputs in DATA_WAIT.
 # 12.02.11: Compare all KIS USA ETF exchange routes and apply session-correct freshness gates.
 # 12.02.10: Explain KIS token failures/cooldowns and fix KOR program-flow query parameters.
 # 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
@@ -28,7 +29,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.11"
+VERSION = "12.02.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
