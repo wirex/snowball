@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.02
+# Version: 12.03.03
+# 12.03.03: Put the market-direction light before the blue SESSION marker and title labels.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
 # 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
 # 12.02.56: Extend NY regular-open order blackout to 08:40~10:00 local time.
@@ -55,7 +56,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.02"
+VERSION = "12.03.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -83,6 +84,7 @@ from telegram_direction_light import (
     infer_telegram_market,
     prepend_telegram_direction_light,
     normalize_telegram_market_title,
+    move_telegram_title_lights_to_front,
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
@@ -1283,7 +1285,7 @@ def notify_market_session_boundaries():
                     try:
                         if channel == "TELEGRAM":
                             sent = bool(send_telegram_message(
-                                message, apply_direction_light=False
+                                message, apply_direction_light=True
                             ))
                         else:
                             sent = bool(log_to_sheet_col(
@@ -2201,6 +2203,7 @@ def send_telegram_message(
 
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
     telegram_msg = normalize_telegram_market_title(telegram_msg)
+    telegram_msg = move_telegram_title_lights_to_front(telegram_msg)
     # Purpose/category overlays removed; automatic trade output mirrors worksheet fill history.
 
     # Fill history must remain byte-for-byte identical to the worksheet's SUMMARY text.
