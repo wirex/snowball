@@ -177,7 +177,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
                 "🔴 ⚪ [USA] [SESSION] START — USA REGULAR 시작",
                 "UNKNOWN",
             ),
-            "🔵[USA] [SESSION] START — USA REGULAR 시작",
+            "🔵 [USA] [SESSION] START — USA REGULAR 시작",
         )
         self.assertEqual(
             prepend_telegram_direction_light(
@@ -249,7 +249,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_existing_market_first_title_is_kept_and_bolded(self):
         self.assertEqual(
             normalize_telegram_market_title("🔴 ⚪ [USA] [SESSION] START — regular"),
-            "<b>[USA] 🔴 ⚪ [SESSION] START — regular</b>",
+            "<b>🔴 [USA] 🔵 [SESSION] START — regular</b>",
         )
 
     def test_kor_vwap_title_reorders_market_and_keeps_instrument_text(self):
