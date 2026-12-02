@@ -769,6 +769,15 @@ def score_kor_decision(snapshot, now_ts=None):
         us_group_score = None
         missing.append("US_MARKET (0/6개 준비; 미국시장 입력 없음)")
 
+    if us_values and len(us_values) < len(SIMPLE_US_WEIGHTS):
+        missing_us = [
+            key for key in SIMPLE_US_WEIGHTS if key not in us_values
+        ]
+        missing.append(
+            f"US_MARKET ({len(us_values)}/{len(SIMPLE_US_WEIGHTS)}개 준비; "
+            f"누락: {', '.join(missing_us)})"
+        )
+
     top_rows["US_MARKET"] = {
         "score": us_group_score,
         "confidence": max(
