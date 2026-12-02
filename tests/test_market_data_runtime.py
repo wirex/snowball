@@ -602,11 +602,23 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(len(history_state["bars"]["VIXY"]), 3)
         self.assertEqual(combined[-1]["close"], 20.2)
 
-    def test_usa_kis_instrument_uses_larger_completed_minute_aggregate_for_trend(self):
+    def test_usa_kis_instrument_uses_only_per_symbol_db_rows_for_trend_and_momentum(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
-        self.assertIn('"completed_1m_aggregated_5m"', source)
-        self.assertIn('"five_minute_bars"', source)
-        self.assertIn('minute_snapshot["trend"] = dict(selected_trend)', source)
+        collector_start = source.index("def _fetch_kis_usa_instrument_snapshot(")
+        collector_end = source.index("\ndef _fetch_kis_usa_macro_etf_snapshots(", collector_start)
+        collector = source[collector_start:collector_end]
+        self.assertIn(
+            'history_5m = _symbol_market_db_get_bars(',
+            collector,
+        )
+        self.assertIn(
+            'minute_bars = _symbol_market_db_get_bars(',
+            collector,
+        )
+        self.assertIn('source="KIS OpenAPI per-symbol SQLite"', collector)
+        self.assertIn('"symbol_db_completed_1m_aggregated_5m"', collector)
+        self.assertNotIn("_USA_KIS_5M_TREND_CACHE", collector)
+        self.assertNotIn("_USA_KIS_1M_BAR_CACHE", collector)
 
 
     def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars(self):
