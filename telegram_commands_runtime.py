@@ -493,8 +493,6 @@ def handle_telegram_command(text, chat_id):
                 "USA KIS GAP: KST 07:00~10:00 자동주문 중단 (거래 세션 미지원)\n"
                 "USA 엔진 일시중지: KST 17:00~18:00 자동주문 중단\n"
                 "USA 청산: 확정 추세반전/뉴트럴 2회 및 손절·위험관리 조건에서만 실행\n"
-                "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
-                "삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
