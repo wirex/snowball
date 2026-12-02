@@ -31,9 +31,12 @@ class TestTelegramDirectionLight(unittest.TestCase):
             "telegram_msg = normalize_telegram_market_title(telegram_msg)"
         )
         move_position = source.index("telegram_msg = move_telegram_title_lights_to_front(telegram_msg)")
+        fill_restore_position = source.index("if _verified_trade_fill:")
+        move_position = source.index("telegram_msg = move_telegram_title_lights_to_front(telegram_msg)")
         html_position = source.index("telegram_msg = escape_telegram_html(telegram_msg)")
         self.assertLess(light_position, title_position)
-        self.assertLess(title_position, move_position)
+        self.assertLess(title_position, fill_restore_position)
+        self.assertLess(fill_restore_position, move_position)
         self.assertLess(move_position, html_position)
 
 
