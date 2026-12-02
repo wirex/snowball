@@ -140,7 +140,7 @@ USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
         "end": dtime(12, 20),
     },
     {
-        "name": "New York regular open blackout (08:40~09:40 NY)",
+        "name": "New York regular open blackout (08:40~10:00 NY)",
         "timezone": "NEW_YORK",
         "start": dtime(8, 40),
         "end": dtime(9, 40),
