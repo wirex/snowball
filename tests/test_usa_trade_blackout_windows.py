@@ -43,13 +43,13 @@ class USAAutoTradeBlackoutWindowTests(unittest.TestCase):
         self.assertIn("midday", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 12, 19)).lower())
         self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 12, 20)), "")
 
-    def test_ny_open_blackout_is_one_hour_before_and_one_hour_after_in_dst(self):
+    def test_ny_open_blackout_0840_to_0940_in_dst(self):
         self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 39)), "")
         self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 40)))
         self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 39)))
         self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 40)), "")
 
-    def test_ny_open_blackout_is_one_hour_before_and_one_hour_after_in_standard_time(self):
+    def test_ny_open_blackout_0840_to_0940_in_standard_time(self):
         self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 39)), "")
         self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 40)))
         self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 39)))
