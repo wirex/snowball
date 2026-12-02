@@ -1920,7 +1920,7 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
         current_ts, timezone.utc
     ).astimezone(ZoneInfo("Asia/Seoul"))
     request_cycle = f"KOR_CONTEXT:{now_kst.date().isoformat()}"
-    request_bucket = f"{request_cycle}:{int(current_ts // 900.0)}"
+    request_bucket = request_cycle
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     tickers = tuple(
         str(item or "").upper().strip()
@@ -1954,7 +1954,13 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                         fetch_state
                         and str(fetch_state.get("bucket_key") or "") == request_bucket
                     ):
-                        continue
+                        if bool(fetch_state.get("success")):
+                            continue
+                        attempted_at = _symbol_market_db_number(
+                            fetch_state.get("attempted_at"), 0.0
+                        ) or 0.0
+                        if attempted_at > 0 and current_ts - attempted_at < 300.0:
+                            continue
 
                     raw_total = 0
                     parsed_total = 0
@@ -2298,7 +2304,7 @@ def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
 def _market_regime_fetch_usa_snapshot(
     force=False, allow_fetch=True, range_period="5d", now_ts=None,
 ):
-    """Read the exact per-symbol database records used by KOR scoring."""
+    """Read the current live-session per-symbol database view for USA scoring."""
     return _market_regime_fetch_shared_usa_snapshot(
         force=force, allow_fetch=allow_fetch, now_ts=now_ts
     )
