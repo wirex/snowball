@@ -1,6 +1,6 @@
 # SnowBall
 
-**Unified KOR/USA forecast engine — 12.02.08:** KOR and USA use one common completed-bar trend algorithm in `forecast_engine.py`: both data modules normalize KIS completed 1m OHLC bars, aggregate only complete 5m buckets, and apply the same multi-horizon return + HH/HL/LH/LL structure analysis. The common scorer then blends that trend signal 70% with completed 1m/5m/15m momentum 30%, using the same ±10 score boundary and a 60% weighted directional-consensus gate. KOR no longer uses its separate EMA20/50 scoring algorithm. The data modules retain market-specific KIS instruments, session handling and source timestamps. Momentum is accepted only from an actual 1m snapshot; a 5m-only fallback cannot stand in for it. Every configured input is mandatory and must be fresh KIS data; missing, stale, non-KIS, or incomplete trend/momentum inputs return `DATA_WAIT` with no score. `PARTIAL` is diagnostic-only and is normalized to `DATA_WAIT`; notification and automatic direction application accept `READY` only. The displayed consensus is a weighted agreement ratio, not a calibrated probability or proven forecast accuracy. Historical out-of-sample validation remains required. Existing order submission, fill verification, account/position recovery, and manual position protection modules remain separate and unchanged.
+**Unified KOR/USA forecast engine — 12.02.09:** KOR and USA use one common completed-bar trend algorithm in `forecast_engine.py`: both data modules normalize KIS completed 1m OHLC bars, aggregate only complete 5m buckets, and apply the same multi-horizon return + HH/HL/LH/LL structure analysis. The common scorer then blends that trend signal 70% with completed 1m/5m/15m momentum 30%, using the same ±10 score boundary and a 60% weighted directional-consensus gate. KOR no longer uses its separate EMA20/50 scoring algorithm. The data modules retain market-specific KIS instruments, session handling and source timestamps. Momentum is accepted only from an actual 1m snapshot; a 5m-only fallback cannot stand in for it. Every configured input is mandatory and must be fresh KIS data; missing, stale, non-KIS, or incomplete trend/momentum inputs return `DATA_WAIT` with no score. `PARTIAL` is diagnostic-only and is normalized to `DATA_WAIT`; notification and automatic direction application accept `READY` only. The displayed consensus is a weighted agreement ratio, not a calibrated probability or proven forecast accuracy. Historical out-of-sample validation remains required. Existing order submission, fill verification, account/position recovery, and manual position protection modules remain separate and unchanged.
 
 **KIS USA ETF timezone regression fix — 12.02.05:** Restored `timezone` in the `server.py` shared namespace. `market_data_runtime` functions are rebound to that namespace, so the missing import caused every USA ETF snapshot collector to fail before the KIS request with `NameError: timezone is not defined`. Added a regression test that exercises the rebound collector preflight for QQQ, SOXX, VIXY, USO, IEF, and UUP without issuing live KIS requests.
 
@@ -8,7 +8,9 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.08
+## Current production architecture — 12.02.09
+
+**KOR USD/KRW completed-bar adapter — 12.02.09:** Corrected the server import after the legacy `analyze_trend` symbol was removed during forecast-engine unification. Timestamped close-only KRW=X samples are converted to flat OHLC source candles using their observed closes; forming minute bars are excluded, and the shared scorer still rejects incomplete five-minute buckets. This keeps KOR FX context on the same completed-bar trend engine without recreating the retired trend implementation.
 
 **KOR Decision Engine naming cleanup — 12.02.08:** Renamed the old VWAP-labelled KOR worker and its helpers to describe their actual role: collecting KOSPI200 futures/spot investor flow and USD/KRW trend context, then invoking the shared KOR Decision Engine. The active entry/exit logic remains the shared Decision Engine; this is a naming and maintainability change only. Legacy Google Sheet keys and the historical `kor_vwap_strategy_state.json` filename remain readable for compatibility and old-position migration.
 
@@ -364,7 +366,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.02.07 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.07".
+12.02.09 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.09".
 
 
 ## Legacy market-tag compatibility — 11.30.01
