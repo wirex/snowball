@@ -1647,9 +1647,15 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     )
         selected_snapshot["exchange_diagnostics"] = route_diagnostics
         selected_snapshot["exchange_errors"] = list(exchange_errors)
-        selected_snapshot["trend_ready"] = bool(trend.get("ready"))
-        selected_snapshot["trend_bars"] = trend.get("five_minute_bars", 0)
-        selected_snapshot["trend_reason"] = trend.get("reason", "")
+        effective_trend = (
+            selected_snapshot.get("usa_support_trend")
+            if isinstance(selected_snapshot.get("usa_support_trend"), dict)
+            and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
+            else trend
+        )
+        selected_snapshot["trend_ready"] = bool(effective_trend.get("ready"))
+        selected_snapshot["trend_bars"] = effective_trend.get("five_minute_bars", 0)
+        selected_snapshot["trend_reason"] = effective_trend.get("reason", "")
         selected_snapshot["symbol_db"] = {
             "path": os.path.join(
                 str(SYMBOL_MARKET_DB_DIR), f"{ticker}.sqlite3"
@@ -1689,7 +1695,18 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
             })
             result["macro"][ticker] = best_snapshot
             trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
-            if not bool(trend.get("ready")):
+            cached_support_trend = (
+                best_snapshot.get("usa_support_trend")
+                if isinstance(best_snapshot.get("usa_support_trend"), dict)
+                else {}
+            )
+            trend_usable = bool(trend.get("ready")) or bool(
+                cached_support_trend.get("ready")
+                and _symbol_market_db_number(
+                    cached_support_trend.get("trend_score"), None
+                ) is not None
+            )
+            if not trend_usable:
                 result["errors"][f"ETF:{ticker}"] = (
                     f"KIS {ticker} 5분 추세봉 부족"
                     f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 10)})"
