@@ -170,6 +170,80 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('"change_1m_pct": change_1m', STRATEGY)
         self.assertIn("def _factor_signal(", SCORES)
         self.assertIn("TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum", SCORES)
+        self.assertIn("time.perf_counter()", tick)
+        self.assertIn("[USA DECISION ENGINE TIMING]", tick)
+        self.assertIn("fetch={fetch_elapsed:.2f}s", tick)
+        self.assertIn("order_check={apply_elapsed:.2f}s", tick)
+
+    def test_decision_engine_status_title_starts_with_direction_light(self):
+        start = REGIME.index("def _market_regime_status_message(")
+        end = REGIME.index("def _market_regime_notify_direction_change(", start)
+        builder = REGIME[start:end]
+        self.assertIn('"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"', builder)
+        self.assertIn(
+            'f"{direction_light} 🧭 [DIRECTION] [DECISION ENGINE] [{mode}]',
+            builder,
+        )
+
+    def test_telegram_only_sends_when_confirmed_state_changes(self):
+        messages = []
+        state = {
+            "state_load_error": False,
+            "notifications": {"KOR": None, "USA": None},
+        }
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
+            "_market_regime_status_message": lambda *_args, **_kwargs: "direction status",
+            "send_telegram_message": lambda message, **_kwargs: (messages.append(message) or True),
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+            "log_to_file": lambda *_args, **_kwargs: None,
+            "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
+        }
+        notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
+        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+
+        def result(direction, bar_key):
+            return {
+                "status": "READY",
+                "confidence": 100.0,
+                "direction": direction,
+                "evaluated": True,
+                "bar_key": bar_key,
+                "score": 20.0,
+            }
+
+        # First scoreable sample sets a baseline silently; same state stays silent.
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-1"), start))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-2"), start + timedelta(seconds=10)))
+        self.assertEqual(messages, [])
+        self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
+
+        # A change must be seen on two distinct completed bars. No time-based
+        # Telegram cooldown remains, so the second confirmation sends right away.
+        self.assertFalse(notify("USA", result("BULLISH", "bar-3"), start + timedelta(seconds=20)))
+        self.assertTrue(notify("USA", result("BULLISH", "bar-4"), start + timedelta(seconds=30)))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(state["notifications"]["USA"]["direction"], "BULLISH")
+
+        # Identical state is ignored again; the reverse transition also sends
+        # as soon as its second distinct completed sample confirms it.
+        self.assertFalse(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-6"), start + timedelta(seconds=50)))
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-7"), start + timedelta(seconds=55)))
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
+        self.assertNotIn("MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC", SERVER)
+        self.assertNotIn("sent_at_ts", REGIME)
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
@@ -230,11 +304,17 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         confirm = installed["_market_regime_usa_neutral_score_exit_confirmation"]
 
         bullish = {}
+        # The trading algorithm must continue counting NEUTRAL -> NEUTRAL
+        # on distinct completed bars, even though Telegram stays silent.
         self.assertFalse(confirm(bullish, "BULLISH", 5.0))
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # rebound: keep holding
+        self.assertEqual(bullish["candidate_count"], 1)
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # NEUTRAL -> NEUTRAL; rebound keeps holding
+        self.assertEqual(bullish["candidate_count"], 2)
         self.assertEqual(bullish["neutral_reference_score"], 8.0)
-        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # unchanged: keep holding
-        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # falling score: exit
+        self.assertFalse(confirm(bullish, "BULLISH", 8.0))  # same state/score; keep holding
+        self.assertEqual(bullish["candidate_count"], 3)
+        self.assertTrue(confirm(bullish, "BULLISH", 7.0))   # same state, score deteriorates: exit
+        self.assertEqual(bullish["candidate_count"], 4)
         self.assertTrue(confirm(bullish, "BULLISH", 6.0))   # sticky until exit completes
 
         bearish = {}
@@ -353,12 +433,47 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    def test_detailed_sheet_status_is_throttled_without_delaying_direction_changes(self):
-        start = REGIME.index("def _market_regime_publish_status(")
-        end = REGIME.index("def _market_regime_try_buy(", start)
-        publish = REGIME[start:end]
-        self.assertIn("direction_changed = _market_regime_notify_direction_change", publish)
-        self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
+    def test_detailed_sheet_status_writes_each_distinct_evaluated_bar(self):
+        sheet_rows = []
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value,
+            "_market_regime_notify_direction_change": lambda *_args, **_kwargs: False,
+            "_market_regime_status_message": lambda mode, result, now_kst=None: (
+                f"{mode}:{result.get('bar_key')}"
+            ),
+            "log_to_all": lambda column, message, trend_direction=None: sheet_rows.append(
+                (column, message, trend_direction)
+            ),
+            "COL_SUMM": 14,
+        }
+        publish = install_market_regime_runtime(namespace)["_market_regime_publish_status"]
+        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+
+        self.assertTrue(publish(
+            "USA",
+            {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
+            start,
+        ))
+        # A second distinct bar with the same NEUTRAL state is still a valid
+        # scoring sample and must be written; only an identical bar is omitted.
+        self.assertTrue(publish(
+            "USA",
+            {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
+            start + timedelta(seconds=10),
+        ))
+        self.assertFalse(publish(
+            "USA",
+            {"evaluated": False, "duplicate_bar": True, "bar_key": "bar-2",
+             "direction": "NEUTRAL"},
+            start + timedelta(seconds=20),
+        ))
+        self.assertEqual([row[1] for row in sheet_rows], ["USA:bar-1", "USA:bar-2"])
+        self.assertEqual([row[2] for row in sheet_rows], ["NEUTRAL", "NEUTRAL"])
+        publish_source_start = REGIME.index("def _market_regime_publish_status(")
+        publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
+        publish_source = REGIME[publish_source_start:publish_source_end]
+        self.assertNotIn("300.0", publish_source)
+        self.assertNotIn("_DECISION_ENGINE_STATUS_SHEET_TS", publish_source)
 
     def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
         start = SERVER.index("def kor_decision_context_reset_for_session(")
