@@ -148,6 +148,10 @@ def _symbol_market_db_upsert_snapshot(
     session = ""
     bar_timestamp = None
     if isinstance(snapshot, dict):
+        # Separate response receive time from the market candle timestamp.
+        snapshot = dict(snapshot)
+        if status == "READY":
+            snapshot["received_at"] = updated_at
         snapshot_json = json.dumps(
             snapshot, ensure_ascii=False, separators=(",", ":"), default=str
         )
@@ -457,26 +461,17 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         return None
 
     bar_timestamp = _symbol_market_db_number(row["bar_timestamp"], None)
-    interval_seconds = 60.0
-    if str(snapshot.get("source_frequency") or "").lower() == "5m":
-        interval_seconds = 300.0
-    if bar_timestamp is not None:
-        snapshot["age_sec"] = max(
-            0.0, current_ts - (bar_timestamp + interval_seconds)
-        )
-    # VIXY/USO KIS chart candles can carry a shifted/stale bar timestamp even
-    # when the current-session quote was just refreshed. Per user decision,
-    # treat the latest successfully refreshed symbol snapshot as recent for
-    # price freshness; keep the original bar timestamp for trend diagnostics.
-    # This changes freshness only, not the quote price or trend timestamps.
-    snapshot_updated_at = _symbol_market_db_number(row["updated_at"], None)
+    # Freshness for all symbols is based on successful response receive time.
+    # Original candle timestamps remain untouched for trend/momentum analysis.
+    received_at = _symbol_market_db_number(
+        snapshot.get("received_at"), _symbol_market_db_number(row["updated_at"], None)
+    )
     if (
-        ticker in {"QQQ", "SOXX", "VIXY", "USO"}
-        and str(row["fetch_status"] or "").upper() == "READY"
-        and snapshot_updated_at is not None
+        str(row["fetch_status"] or "").upper() == "READY"
+        and received_at is not None
     ):
-        snapshot["age_sec"] = max(0.0, current_ts - snapshot_updated_at)
-        snapshot["price_age_basis"] = "symbol_db_refresh_time_assumed_recent"
+        snapshot["age_sec"] = max(0.0, current_ts - received_at)
+        snapshot["price_age_basis"] = "successful_response_received_at"
     trend_timestamp = _symbol_market_db_number(
         snapshot.get("trend_source_timestamp"), None
     )
