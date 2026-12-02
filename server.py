@@ -264,6 +264,12 @@ from decision_engine import DECISION_ENGINE
 import requests
 import gspread
 from google.oauth2.service_account import Credentials
+from kis_token_store import (
+    describe_http_error as describe_kis_http_error,
+    load_access_token as load_kis_cached_access_token,
+    save_access_token as save_kis_cached_access_token,
+    token_cache_path as kis_access_token_cache_path,
+)
 
 # 11.10.02: Runtime-only cache; DataFrames are deliberately kept outside LIVE_CONFIG persistence.
 
@@ -4863,7 +4869,24 @@ def kis_request(method, url, **kwargs):
             KIS_REQUEST_COUNT += 1
 
             if response.status_code == 403:
-                log_to_file("🚨 [KIS API] HTTP 403 발생 - 유량 제한 또는 접근 거부 확인 필요")
+                request_target = str(url).split("?", 1)[0]
+                if "://" in request_target:
+                    request_target = request_target.split("://", 1)[1]
+                    request_target = "/" + request_target.split("/", 1)[1] if "/" in request_target else "/"
+                content_type = str(
+                    (getattr(response, "headers", {}) or {}).get("Content-Type") or ""
+                ).split(";", 1)[0]
+                request_id = str(
+                    (getattr(response, "headers", {}) or {}).get("X-Request-Id")
+                    or (getattr(response, "headers", {}) or {}).get("X-Correlation-Id")
+                    or ""
+                )
+                log_to_file(
+                    "🚨 [KIS API] HTTP 403"
+                    f" | method={method} path={request_target}"
+                    f" | content_type={content_type or '-'}"
+                    f" | request_id={request_id[:100] or '-'}"
+                )
 
             return response
 
@@ -4877,12 +4900,52 @@ def kis_request(method, url, **kwargs):
             raise
 
 
+def _restore_kis_access_token_from_disk(now_ts=None):
+    """Restore a still-valid token for this KIS URL/app-key pair after restart."""
+    global ACCESS_TOKEN, TOKEN_EXPIRE_TIME, KIS_TOKEN_RETRY_AFTER
+
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    base_url = str(CONFIG.get("URL_BASE") or "").strip().rstrip("/")
+    app_key = str(CONFIG.get("APP_KEY") or "").strip()
+    if not base_url or not app_key:
+        return False
+    try:
+        cache_path = kis_access_token_cache_path(SYS_DIR, base_url, app_key)
+        cached = load_kis_cached_access_token(
+            cache_path,
+            base_url,
+            app_key,
+            now_ts=current_ts,
+            min_remaining_sec=600.0,
+        )
+    except Exception:
+        return False
+    if not isinstance(cached, dict):
+        return False
+    ACCESS_TOKEN = str(cached.get("access_token") or "").strip()
+    TOKEN_EXPIRE_TIME = float(cached.get("expires_at") or 0.0)
+    if not ACCESS_TOKEN or TOKEN_EXPIRE_TIME <= current_ts + 600.0:
+        ACCESS_TOKEN = ""
+        TOKEN_EXPIRE_TIME = 0.0
+        return False
+    KIS_TOKEN_RETRY_AFTER = 0.0
+    remaining_minutes = int(max(0.0, TOKEN_EXPIRE_TIME - current_ts) // 60.0)
+    log_to_file(
+        "🔐 [AUTH] 저장된 KIS AccessToken 복원 완료"
+        f" | 남은 유효시간={remaining_minutes}분"
+        " | 신규 발급 요청 생략"
+    )
+    return True
+
+
 def get_access_token():
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
     global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS, KIS_TOKEN_LAST_ERROR
 
     now = time.time()
     if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
+        return ACCESS_TOKEN
+    if _restore_kis_access_token_from_disk(now_ts=now):
         return ACCESS_TOKEN
 
     # Fail early and explain missing local config without sending an invalid token request.
@@ -4907,6 +4970,8 @@ def get_access_token():
         now = time.time()
         if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
             return ACCESS_TOKEN
+        if _restore_kis_access_token_from_disk(now_ts=now):
+            return ACCESS_TOKEN
         if now < KIS_TOKEN_RETRY_AFTER:
             return None
 
@@ -4924,41 +4989,64 @@ def get_access_token():
             res = kis_request("POST", url, json=body, timeout=5)
             if res.status_code == 200 and res.text.strip():
                 res_json = res.json()
-                ACCESS_TOKEN = res_json["access_token"]
-                TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
+                token_value = str(res_json.get("access_token") or "").strip()
+                try:
+                    expires_in = float(res_json.get("expires_in", 86400) or 86400)
+                except (TypeError, ValueError, OverflowError):
+                    expires_in = 86400.0
+                if not token_value:
+                    raise ValueError("KIS token response did not include access_token")
+                if expires_in <= 0:
+                    expires_in = 86400.0
+                expires_at = time.time() + expires_in
+                ACCESS_TOKEN = token_value
+                TOKEN_EXPIRE_TIME = expires_at
                 KIS_TOKEN_RETRY_AFTER = 0.0
                 KIS_TOKEN_LAST_ERROR = ""
+                try:
+                    cache_path = kis_access_token_cache_path(
+                        SYS_DIR, base_url, app_key
+                    )
+                    save_kis_cached_access_token(
+                        cache_path,
+                        base_url,
+                        app_key,
+                        ACCESS_TOKEN,
+                        TOKEN_EXPIRE_TIME,
+                    )
+                    log_to_file(
+                        "💾 [AUTH] KIS AccessToken 안전 저장 완료"
+                        " | 저장 위치=.kis_auth/ (파일 권한 0600)"
+                    )
+                except Exception as cache_exc:
+                    # Token use remains available in this process; a failed disk
+                    # write is visible because restart persistence would be lost.
+                    log_to_file(
+                        "⚠️ [AUTH] KIS AccessToken 파일 저장 실패"
+                        f" | {type(cache_exc).__name__}"
+                    )
                 log_to_file("🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료")
                 return ACCESS_TOKEN
 
-            response_payload = {}
-            try:
-                response_payload = res.json()
-            except Exception:
-                response_payload = {}
-            message_code = str(response_payload.get("msg_cd") or "").strip()
-            message_text = str(response_payload.get("msg1") or "").strip()
-            for secret in (app_key, app_secret):
-                if secret:
-                    message_text = message_text.replace(secret, "[REDACTED]")
-            detail = " ".join(
-                part for part in (
-                    f"HTTP {res.status_code}",
-                    message_code,
-                    message_text[:160],
-                ) if part
+            diagnostic, retry_after_seconds = describe_kis_http_error(
+                res,
+                secrets=(app_key, app_secret, ACCESS_TOKEN),
             )
-            KIS_TOKEN_LAST_ERROR = detail or f"HTTP {res.status_code}"
-            KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
+            KIS_TOKEN_LAST_ERROR = diagnostic or f"HTTP {res.status_code}"
+            cooldown_seconds = max(
+                float(KIS_TOKEN_COOLDOWN_SEC),
+                float(retry_after_seconds or 0.0),
+            )
+            KIS_TOKEN_RETRY_AFTER = time.time() + cooldown_seconds
             if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
                 log_to_file(
                     f"⚠️ [AUTH] AccessToken 발급 실패: {KIS_TOKEN_LAST_ERROR} "
-                    f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
+                    f"→ {int(cooldown_seconds)}초 후 재시도"
                 )
                 KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
         except Exception as e:
-            error_text = f"{type(e).__name__}: {str(e)[:140]}"
-            for secret in (app_key, app_secret):
+            error_text = f"{type(e).__name__}: {str(e)[:180]}"
+            for secret in (app_key, app_secret, ACCESS_TOKEN):
                 if secret:
                     error_text = error_text.replace(secret, "[REDACTED]")
             KIS_TOKEN_LAST_ERROR = error_text
