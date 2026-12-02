@@ -39,7 +39,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.25"
+VERSION = "12.02.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12161,7 +12161,7 @@ if __name__ == "__main__":
 
             # 한국장 세션 점검: 08:30 이후 1회 (엔진 상태는 시장별 2일 주기 초기화)
             if (now_kr.hour > 8 or (now_kr.hour == 8 and now_kr.minute >= 30)) and not kr_reset_done_today:
-                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
+                log_to_file("🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
                 _active_mode_for_kor_reset = str(
                     LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
                 ).upper().strip()
