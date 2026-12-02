@@ -1156,7 +1156,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertNotIn("_USA_KIS_1M_BAR_CACHE", collector)
 
 
-    def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars(self):
+    def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars_without_age_gate(self):
         from market_regime_strategy import build_usa_intraday_snapshot_from_bars as _unused
         del _unused
 
@@ -1251,9 +1251,11 @@ class MarketDataRuntimeTests(unittest.TestCase):
             [row["exchange"] for row in snapshot["exchange_diagnostics"]],
             ["BAY", "BAA"],
         )
+        # Route diagnostics describe fetch/trend readiness; age is not a
+        # scoring gate. The selected snapshot still reports its quote age.
         self.assertEqual(
-            [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
-            [4300.0, 12.0],
+            [row["completed_bars"] for row in snapshot["exchange_diagnostics"]],
+            [1, 1],
         )
         self.assertEqual(
             [row["minute_pinc"] for row in snapshot["exchange_diagnostics"]],
@@ -1261,7 +1263,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(
             [row["status"] for row in snapshot["exchange_diagnostics"]],
-            ["STALE", "READY"],
+            ["READY", "READY"],
         )
         self.assertTrue(all(
             row["trend_pinc"] == "0"
