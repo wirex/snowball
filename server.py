@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.25
+# Version: 12.02.27
 # 12.02.25: Require QQQ/SOXX/VIXY core and weight sparse-regression trend quality.
 # 12.02.24: Age-decay stale USA supporting ETF context; keep QQQ/SOXX strict.
 # 12.02.23: Require fresh USA ETF inputs in every session and de-duplicate confirmed neutral exit alerts.
@@ -39,7 +39,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.26"
+VERSION = "12.02.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
