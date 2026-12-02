@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.02.08
-# 12.02.08: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
+# 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
 
 # 12.02.06: Unify KOR/USA forecast scoring; strict complete inputs and 60% directional consensus.
 # 12.02.05: Restore timezone in shared server namespace for KIS USA ETF snapshot collection.
@@ -128,7 +128,7 @@ from dual_market_routing import (
 from market_regime_strategy import analyze_trend as analyze_market_trend
 
 
-def kor_vwap_default_state(session_date=""):
+def kor_decision_context_default_state(session_date=""):
     """Minimal KOR flow/FX history state retained for the Decision Engine input collector."""
     return {
         "version": 1,
@@ -147,16 +147,16 @@ def kor_vwap_default_state(session_date=""):
     }
 
 
-def kor_vwap_reset_for_session(state, session_date):
+def kor_decision_context_reset_for_session(state, session_date):
     """Reset KOR market-input history for a new session while preserving old holdings."""
-    current = dict(state or kor_vwap_default_state())
+    current = dict(state or kor_decision_context_default_state())
     new_date = str(session_date or "")
     if current.get("session_date") == new_date:
         current.setdefault("minute_bars", [])
         current.setdefault("flow_history", [])
         current.setdefault("fx_points", [])
         return current
-    next_state = kor_vwap_default_state(new_date)
+    next_state = kor_decision_context_default_state(new_date)
     old_position = current.get("position")
     if isinstance(old_position, dict) and _safe_float(old_position.get("qty"), 0.0) > 0:
         next_state["position"] = dict(old_position)
@@ -193,7 +193,7 @@ def kor_vwap_reset_for_session(state, session_date):
     return next_state
 
 
-def kor_vwap_analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
+def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     """Return a fresh USD/KRW completed-minute trend snapshot for KOR scoring."""
     clean = []
     for item in points or []:
@@ -289,11 +289,12 @@ USA_MARKET_REGIME_HISTORY_PATH = os.path.join(SYS_DIR, "usa_market_regime_intrad
 USA_MARKET_REGIME_HISTORY = None
 USA_MARKET_REGIME_HISTORY_LOCK = threading.RLock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
-KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
-KOR_VWAP_STATE = None
-KOR_VWAP_STATE_LOCK = threading.RLock()
+# Keep the historical filename so existing KOR strategy-owned positions can still be migrated safely.
+KOR_DECISION_CONTEXT_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
+KOR_DECISION_CONTEXT_STATE = None
+KOR_DECISION_CONTEXT_STATE_LOCK = threading.RLock()
 # Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
-KOR_VWAP_ENGINE_LOCK = threading.RLock()
+KOR_DECISION_ENGINE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
@@ -436,15 +437,18 @@ LIVE_CONFIG = {
     "RESERVE_CASH_USD": 10.0,
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
-    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
+    # Legacy worksheet flag retained for compatibility only; the separate KOR VWAP strategy is retired.
     "KOR_SESSION_VWAP_ENABLED": False,
-    # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
+    # The KOR Decision Engine context worker runs independently while the USA engine is active.
     "DUAL_MARKET_MONITOR_ENABLED": True,
+    # Legacy worksheet alias: retained only as a fallback for old KOR allocation settings.
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    # The following entry/exit parameters are inert legacy worksheet keys.
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
     "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
+    # Legacy worksheet polling keys still control KOR investor-flow / FX context freshness.
     "KOR_VWAP_FLOW_POLL_SEC": 60.0,
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
@@ -9302,7 +9306,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO selects the USA primary loop; the independent KOR VWAP worker runs its own KOR session."""
+    """AUTO selects the USA primary loop; the independent KOR CONTEXT worker runs its own KOR session."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -9323,7 +9327,7 @@ def resolve_session_mode():
 
     now_kst = _as_kst_datetime()
 
-    # 11.26.14: DUAL AUTO routing. KOR VWAP is processed by its own worker;
+    # 11.26.14: DUAL AUTO routing. KOR CONTEXT is processed by its own worker;
     # the legacy data_thread remains dedicated to USA QUANT whenever a USA
     # tradable session is active. DAY intentionally overlaps KOR 09:00~15:30.
     if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)):
@@ -10641,44 +10645,44 @@ def telegram_command_thread():
 
 
 # ==============================================================================
-# 11.26.13: KOR-only opening-range / VWAP strategy
+# KOR Decision Engine context collector: investor flow and USD/KRW trend
 # ==============================================================================
-def _kor_vwap_state_load():
-    global KOR_VWAP_STATE
-    with KOR_VWAP_STATE_LOCK:
-        if isinstance(KOR_VWAP_STATE, dict):
-            return KOR_VWAP_STATE
+def _kor_decision_context_state_load():
+    global KOR_DECISION_CONTEXT_STATE
+    with KOR_DECISION_CONTEXT_STATE_LOCK:
+        if isinstance(KOR_DECISION_CONTEXT_STATE, dict):
+            return KOR_DECISION_CONTEXT_STATE
         try:
-            if os.path.exists(KOR_VWAP_STATE_PATH):
-                loaded = read_json_state_file(KOR_VWAP_STATE_PATH)
+            if os.path.exists(KOR_DECISION_CONTEXT_STATE_PATH):
+                loaded = read_json_state_file(KOR_DECISION_CONTEXT_STATE_PATH)
                 if not isinstance(loaded, dict):
                     raise ValueError("state root is not an object")
-                state = kor_vwap_default_state()
+                state = kor_decision_context_default_state()
                 state.update(loaded)
                 for key in ("minute_bars", "flow_history", "fx_points"):
                     if not isinstance(state.get(key), list):
                         state[key] = []
-                KOR_VWAP_STATE = state
+                KOR_DECISION_CONTEXT_STATE = state
             else:
-                KOR_VWAP_STATE = kor_vwap_default_state()
+                KOR_DECISION_CONTEXT_STATE = kor_decision_context_default_state()
         except Exception as exc:
-            KOR_VWAP_STATE = kor_vwap_default_state()
-            KOR_VWAP_STATE["state_load_error"] = True
+            KOR_DECISION_CONTEXT_STATE = kor_decision_context_default_state()
+            KOR_DECISION_CONTEXT_STATE["state_load_error"] = True
             log_to_file(
-                f"⚠️ [KOR VWAP STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
+                f"⚠️ [KOR CONTEXT STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
                 f"| {type(exc).__name__}: {exc}"
             )
-        return KOR_VWAP_STATE
+        return KOR_DECISION_CONTEXT_STATE
 
-def _kor_vwap_state_save(force=False):
-    state = _kor_vwap_state_load()
+def _kor_decision_context_state_save(force=False):
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     if not force and now_ts - float(state.get("last_save_ts", 0) or 0) < 20.0:
         return True
     try:
         state["last_save_ts"] = now_ts
         write_json_state_file_atomic(
-            KOR_VWAP_STATE_PATH,
+            KOR_DECISION_CONTEXT_STATE_PATH,
             state,
             ensure_ascii=False,
             indent=2,
@@ -10688,12 +10692,12 @@ def _kor_vwap_state_save(force=False):
         return True
     except Exception as exc:
         log_to_file(
-            f"⚠️ [KOR VWAP STATE] 상태 저장 실패 "
+            f"⚠️ [KOR CONTEXT STATE] 상태 저장 실패 "
             f"| {type(exc).__name__}: {exc}"
         )
         return False
 
-def _kor_vwap_fetch_investor_row(market_code, sector_code):
+def _fetch_kor_investor_flow_row(market_code, sector_code):
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market"
     headers = build_headers("FHPTJ04030000")
     if not headers:
@@ -10720,7 +10724,7 @@ def _kor_vwap_fetch_investor_row(market_code, sector_code):
     return None
 
 
-def _kor_vwap_fetch_program_flow():
+def _fetch_kor_program_flow():
     """Return only an explicit total row; do not sum investor rows or infer a total."""
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/investor-program-trade-today"
     headers = build_headers("HHPPG046600C1")
@@ -10754,8 +10758,8 @@ def _kor_vwap_fetch_program_flow():
     return None
 
 
-def _kor_vwap_collect_flow(force=False):
-    state = _kor_vwap_state_load()
+def _collect_kor_market_flow(force=False):
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     interval = max(
         60.0,
@@ -10770,8 +10774,8 @@ def _kor_vwap_collect_flow(force=False):
     if "openapivts" in str(CONFIG.get("URL_BASE") or "").lower():
         state["flow_status"] = "MOCK_UNSUPPORTED"
         log_event_keepalive(
-            "KOR_VWAP_FLOW_MOCK_UNSUPPORTED",
-            "⚠️ [KOR VWAP FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
+            "KOR_CONTEXT_FLOW_MOCK_UNSUPPORTED",
+            "⚠️ [KOR CONTEXT FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
             "| 실전 API 수급 확인 전까지 신규 진입 근거로 사용하지 않음",
             interval_sec=600,
         )
@@ -10783,15 +10787,15 @@ def _kor_vwap_collect_flow(force=False):
     errors = []
     try:
         # K2I/F001 = KOSPI200 futures; KSP/0001 = KOSPI composite spot market.
-        futures_row = _kor_vwap_fetch_investor_row("K2I", "F001")
+        futures_row = _fetch_kor_investor_flow_row("K2I", "F001")
     except Exception as exc:
         errors.append(f"선물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
-        spot_row = _kor_vwap_fetch_investor_row("KSP", "0001")
+        spot_row = _fetch_kor_investor_flow_row("KSP", "0001")
     except Exception as exc:
         errors.append(f"현물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
-        program_amount = _kor_vwap_fetch_program_flow()
+        program_amount = _fetch_kor_program_flow()
     except Exception as exc:
         errors.append(f"프로그램:{type(exc).__name__}:{str(exc)[:100]}")
 
@@ -10827,7 +10831,7 @@ def _kor_vwap_collect_flow(force=False):
             "READY" if sample["futures_ok"] and sample["spot_ok"] else "PARTIAL"
         )
         log_to_file(
-            "📡 [KOR VWAP FLOW] 수급 표본 저장 "
+            "📡 [KOR CONTEXT FLOW] 수급 표본 저장 "
             f"| futures_foreign={sample['futures_foreign_net_qty']} "
             f"| futures_institution={sample['futures_institution_net_qty']} "
             f"| spot_foreign={sample['spot_foreign_net_qty']} "
@@ -10835,22 +10839,22 @@ def _kor_vwap_collect_flow(force=False):
             f"| program={sample['program_net_buy_amt']} "
             f"| errors={','.join(errors) or '-'}"
         )
-        _kor_vwap_state_save(force=True)
+        _kor_decision_context_state_save(force=True)
         return sample
 
     state["flow_status"] = "DATA_UNAVAILABLE"
     log_event_keepalive(
-        "KOR_VWAP_FLOW_UNAVAILABLE",
-        "⚠️ [KOR VWAP FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
+        "KOR_CONTEXT_FLOW_UNAVAILABLE",
+        "⚠️ [KOR CONTEXT FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
         f"| errors={','.join(errors) or '빈 응답'} | 수급 기반 신규진입 보류",
         interval_sec=180,
     )
     return None
 
 
-def _kor_vwap_fetch_usdkrw_state(force=False):
+def _fetch_kor_usdkrw_trend(force=False):
     """Yahoo KRW=X intraday points are context only; stale/missing quotes fail closed."""
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     interval = max(
         30.0,
@@ -10859,7 +10863,7 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
     last_poll = float(state.get("fx_last_poll_ts", 0.0) or 0.0)
     points = state.get("fx_points") or []
     if not force and points and now_ts - last_poll < interval:
-        return kor_vwap_analyze_usdkrw_series(
+        return analyze_kor_usdkrw_trend(
             points,
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
@@ -10888,17 +10892,17 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
         if not new_points:
             raise ValueError("Yahoo FX chart returned no valid close points")
         state["fx_points"] = new_points[-180:]
-        fx = kor_vwap_analyze_usdkrw_series(
+        fx = analyze_kor_usdkrw_trend(
             state["fx_points"],
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
         )
-        _kor_vwap_state_save(force=True)
+        _kor_decision_context_state_save(force=True)
         return fx
     except Exception as exc:
         log_event_keepalive(
-            "KOR_VWAP_FX_ERROR",
-            f"⚠️ [KOR VWAP FX] USD/KRW 1분 데이터 조회 실패 "
+            "KOR_CONTEXT_FX_ERROR",
+            f"⚠️ [KOR CONTEXT FX] USD/KRW 1분 데이터 조회 실패 "
             f"| {type(exc).__name__}: {exc} | 환율 점수 미반영",
             interval_sec=300,
         )
@@ -10908,27 +10912,27 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
         }
 
 
-def _kor_vwap_holdings(force=False):
+def _kor_decision_engine_holdings(force=False):
     try:
         _, _, holdings = account_balance(mode="KOR", force=force)
         return holdings if isinstance(holdings, dict) else {}
     except Exception as exc:
         log_event_keepalive(
-            "KOR_VWAP_BALANCE_ERROR",
-            f"⚠️ [KOR VWAP] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
+            "KOR_CONTEXT_BALANCE_ERROR",
+            f"⚠️ [KOR CONTEXT] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
         return None
 
 
-def _kor_vwap_holding_qty(holdings, ticker):
+def _kor_decision_engine_holding_qty(holdings, ticker):
     info = (holdings or {}).get(str(ticker)) or {}
     return max(0.0, _safe_float(info.get("qty"), 0.0))
 
 
-def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=False):
+def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=False):
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
-    global KOR_VWAP_STATE
+    global KOR_DECISION_CONTEXT_STATE
     now = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
@@ -10937,22 +10941,22 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     )
 
     session_date = now.strftime("%Y-%m-%d")
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     if state.get("session_date") != session_date:
-        state = kor_vwap_reset_for_session(state, session_date)
-        with KOR_VWAP_STATE_LOCK:
-            KOR_VWAP_STATE = state
-        _kor_vwap_state_save(force=True)
+        state = kor_decision_context_reset_for_session(state, session_date)
+        with KOR_DECISION_CONTEXT_STATE_LOCK:
+            KOR_DECISION_CONTEXT_STATE = state
+        _kor_decision_context_state_save(force=True)
 
     # Investor futures/spot flow and USD/KRW trend are Decision Engine inputs only.
     if (
         is_kor_trading_calendar_day
         and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
     ):
-        _kor_vwap_collect_flow(force=False)
-    _kor_vwap_fetch_usdkrw_state(force=False)
+        _collect_kor_market_flow(force=False)
+    _fetch_kor_usdkrw_trend(force=False)
 
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     history = state.get("flow_history") or []
     current_flow = history[-1] if history else None
     market = {
@@ -10972,15 +10976,15 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     return _market_regime_kor_tick(now_kst=now, market=market)
 
 
-def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
-    """Serialize the KOR VWAP state machine across AUTO and manual-KOR routes."""
-    with KOR_VWAP_ENGINE_LOCK:
-        return run_kor_session_vwap_strategy(
+def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entries=True):
+    """Serialize the KOR CONTEXT state machine across AUTO and manual-KOR routes."""
+    with KOR_DECISION_ENGINE_LOCK:
+        return run_kor_decision_engine_tick(
             df_lev, now_kst=now_kst, allow_new_entries=allow_new_entries
         )
 
 
-def kor_session_vwap_thread():
+def kor_decision_engine_thread():
     """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
@@ -11019,7 +11023,7 @@ def kor_session_vwap_thread():
                 ):
                     collect_kor_premarket_futures_snapshot(now_kst)
 
-                result = run_kor_session_vwap_strategy_serialized(
+                result = run_kor_decision_engine_tick_serialized(
                     None,
                     now_kst=now_kst,
                     allow_new_entries=False,
@@ -11190,7 +11194,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     legacy_position = None
     legacy_source = ""
     if mode == "KOR":
-        legacy_state = _kor_vwap_state_load()
+        legacy_state = _kor_decision_context_state_load()
         if bool(legacy_state.get("state_load_error")):
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_KOR_LEGACY_STATE_WAIT",
@@ -11207,7 +11211,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
             )
             return False
         legacy_position = legacy_state.get("position")
-        legacy_source = "KOR_VWAP"
+        legacy_source = "KOR_DECISION_CONTEXT"
         allowed_tickers = (KOR_LEV, KOR_INV)
     else:
         legacy_state = _usa_soxx_orb_load_state()
@@ -11641,7 +11645,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     if mode == "KOR":
         if ticker not in (KOR_LEV, KOR_INV):
             return False
-        legacy = _kor_vwap_state_load()
+        legacy = _kor_decision_context_state_load()
         if (
             isinstance(legacy.get("position"), dict)
             or isinstance(legacy.get("pending_entry"), dict)
@@ -11650,7 +11654,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         ):
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_KOR_LEGACY_POSITION_BLOCK",
-                "🛡️ [DAILY SINGLE TRADE] 기존 KOR VWAP 보유/미체결 상태 존재 — 중복진입 차단",
+                "🛡️ [DAILY SINGLE TRADE] 기존 KOR CONTEXT 보유/미체결 상태 존재 — 중복진입 차단",
                 interval_sec=120,
             )
             return False
@@ -12014,7 +12018,7 @@ if __name__ == "__main__":
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
 
     )
-    t_kor_decision = threading.Thread(target=kor_session_vwap_thread, name="KorDecisionDataThread", daemon=True)
+    t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
