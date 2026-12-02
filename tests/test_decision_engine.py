@@ -279,6 +279,47 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["five_minute_bars"], 6)
         self.assertEqual(result["required_bars"], 4)
         self.assertGreater(result["trend_score"], 0.0)
+        self.assertAlmostEqual(result["regression_r2"], 1.0, places=4)
+
+    def test_usa_sparse_regression_r2_reduces_trend_leg_but_keeps_vixy_momentum(self):
+        snapshot = {
+            key: snap(
+                -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
+                key, key if key not in {"QQQ", "SOXX"} else "",
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["usa_support_trend"] = {
+            "ready": True,
+            "trend_score": -40.0,
+            "trend_direction": "BEARISH",
+            "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            "five_minute_bars": 4,
+            "required_bars": 4,
+            "regression_r2": 0.01,
+        }
+        snapshot["VIXY"]["usa_support_trend_age_sec"] = 10.0
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertAlmostEqual(row["trend_quality_r2"], 0.01, places=4)
+        self.assertAlmostEqual(row["trend_quality_factor"], 0.10, places=4)
+        # Trend leg: -40 × 10% fit quality × 70%; VIXY reverses the sign.
+        self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
+        self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.8, places=2)
+        # Confirmed zero 1m momentum still keeps its 30% share of signal quality.
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.37, places=4)
+        self.assertAlmostEqual(row["effective_score"], 2.8, places=2)
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["VIXY"],
+            SIMPLE_US_WEIGHTS["VIXY"] * 0.37,
+            places=2,
+        )
+        self.assertTrue(any(
+            "VIXY" in item and "R²=0.01" in item
+            for item in result["signal_quality_fallbacks"]
+        ))
 
     def test_usa_support_sparse_trend_fallback_rejects_one_bar(self):
         result = analyze_support_sparse_intraday_trend(
@@ -466,7 +507,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
 
 
-    def test_usa_requires_primary_anchors_and_one_supporting_etf(self):
+    def test_usa_requires_qqq_soxx_vixy_core_and_treats_other_etfs_as_optional(self):
         complete = {
             key: snap(35.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -476,7 +517,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 incomplete = {key: dict(value) for key, value in complete.items()}
                 incomplete[missing_key] = None
                 result = score_usa_decision(incomplete, now_ts=NOW)
-                if missing_key in {"QQQ", "SOXX"}:
+                if missing_key in {"QQQ", "SOXX", "VIXY"}:
                     self.assertEqual(result["status"], "DATA_WAIT")
                     self.assertIsNone(result["score"])
                 else:
@@ -484,19 +525,27 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                     self.assertIsNotNone(result["score"])
                 self.assertTrue(any(missing_key in item for item in result["missing"]))
 
-        no_support = {key: dict(value) for key, value in complete.items()}
-        for key in ("VIXY", "USO", "IEF", "UUP"):
-            no_support[key] = None
-        unavailable = score_usa_decision(no_support, now_ts=NOW)
+        core_only = {key: dict(value) for key, value in complete.items()}
+        for key in ("USO", "IEF", "UUP"):
+            core_only[key] = None
+        core_result = score_usa_decision(core_only, now_ts=NOW)
+        self.assertEqual(core_result["status"], "PARTIAL")
+        self.assertIsNotNone(core_result["score"])
+        self.assertIsNotNone(core_result["component_scores"]["VIXY"])
+
+        missing_vixy = {key: dict(value) for key, value in complete.items()}
+        missing_vixy["VIXY"] = None
+        unavailable = score_usa_decision(missing_vixy, now_ts=NOW)
         self.assertEqual(unavailable["status"], "DATA_WAIT")
         self.assertIsNone(unavailable["score"])
+        self.assertTrue(any("VIXY" in item for item in unavailable["missing"]))
 
     def test_usa_day_session_excludes_previous_session_macro_bar(self):
         result = score_usa_decision({
             "off_session": True,
             "QQQ": snap(10, "QQQ", age=30.0),
             "SOXX": snap(-20, "SOXX", age=30.0),
-            "VIXY": None,
+            "VIXY": snap(30, "VIXY", "VIXY", age=30.0),
             "USO": snap(-25, "USO", "USO", age=30.0),
             "IEF": snap(25, "IEF", "IEF", age=14_400.0),
             "UUP": None,
