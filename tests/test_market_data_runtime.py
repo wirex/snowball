@@ -261,6 +261,48 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertIn('"five_minute_bars"', source)
         self.assertIn('minute_snapshot["trend"] = dict(selected_trend)', source)
 
+    def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "CONFIG": {
+                "URL_BASE": "https://openapi.koreainvestment.com:9443",
+                "APP_KEY": "configured",
+                "APP_SECRET": "configured",
+            },
+            "build_headers": lambda _tr_id: None,
+            "KIS_TOKEN_RETRY_AFTER": time.time() + 45.0,
+            "KIS_TOKEN_LAST_ERROR": "HTTP 403 EGW00123 token issuance temporarily denied",
+        })
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"AccessToken 재발급 대기 .*직전 발급 결과: HTTP 403",
+        ):
+            self.installed["_kis_market_regime_api_get"](
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+                "HHDFS76950200",
+                {},
+            )
+
+    def test_kis_header_failure_names_missing_local_auth_settings(self):
+        self.namespace.update({
+            "CONFIG": {
+                "URL_BASE": "https://openapi.koreainvestment.com:9443",
+                "APP_KEY": "",
+                "APP_SECRET": "configured",
+            },
+            "build_headers": lambda _tr_id: None,
+            "KIS_TOKEN_RETRY_AFTER": 0.0,
+            "KIS_TOKEN_LAST_ERROR": "CONFIG_MISSING:APP_KEY",
+        })
+        with self.assertRaisesRegex(RuntimeError, r"인증 설정 누락: APP_KEY"):
+            self.installed["_kis_market_regime_api_get"](
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+                "HHDFS76950200",
+                {},
+            )
+
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
         class FakeResponse:
             text = '{rt_cd:""1"",""msg1"":""CME SUB거래소 신청 계좌가 아닙니다."",""msg_cd"":""EGW00550""}'
