@@ -30,16 +30,18 @@ class KisTokenStoreTests(unittest.TestCase):
         self.base_dir = self.tempdir.name
         self.url_base = "https://openapi.koreainvestment.com:9443"
         self.app_key = "APP_KEY_SECRET_TEST"
+        self.app_secret = "APP_SECRET_VALUE_TEST"
 
     def tearDown(self):
         self.tempdir.cleanup()
 
     def test_token_is_persisted_atomically_with_owner_only_permissions(self):
-        path = token_cache_path(self.base_dir, self.url_base, self.app_key)
+        path = token_cache_path(self.base_dir, self.url_base, self.app_key, self.app_secret)
         saved_path = save_access_token(
             path,
             self.url_base,
             self.app_key,
+            self.app_secret,
             "opaque-access-token",
             20_000.0,
             now_ts=1_000.0,
@@ -49,7 +51,7 @@ class KisTokenStoreTests(unittest.TestCase):
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
         loaded = load_access_token(
-            path, self.url_base, self.app_key,
+            path, self.url_base, self.app_key, self.app_secret,
             now_ts=1_100.0, min_remaining_sec=600.0,
         )
         self.assertEqual(
@@ -65,6 +67,7 @@ class KisTokenStoreTests(unittest.TestCase):
             self.base_dir,
             "https://openapivts.koreainvestment.com:29443",
             self.app_key,
+            self.app_secret,
         )
         other_key_path = token_cache_path(
             self.base_dir, self.url_base, "ANOTHER_APP_KEY"
@@ -72,13 +75,13 @@ class KisTokenStoreTests(unittest.TestCase):
         self.assertNotEqual(prod_path, paper_path)
         self.assertNotEqual(prod_path, other_key_path)
         save_access_token(
-            prod_path, self.url_base, self.app_key,
+            prod_path, self.url_base, self.app_key, self.app_secret,
             "production-token", 20_000.0, now_ts=1_000.0,
         )
         # Reusing the same file path with a different app key fails closed.
         self.assertIsNone(
             load_access_token(
-                prod_path, self.url_base, "ANOTHER_APP_KEY",
+                prod_path, self.url_base, "ANOTHER_APP_KEY", self.app_secret,
                 now_ts=1_100.0,
             )
         )
@@ -91,7 +94,7 @@ class KisTokenStoreTests(unittest.TestCase):
         )
         self.assertIsNone(
             load_access_token(
-                path, self.url_base, self.app_key,
+                path, self.url_base, self.app_key, self.app_secret,
                 now_ts=1_000.0, min_remaining_sec=600.0,
             )
         )
