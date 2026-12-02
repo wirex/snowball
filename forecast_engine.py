@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.29"
+VERSION = "12.02.30"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_LIVE_ETF_FRESHNESS_SEC = 180.0
@@ -1577,9 +1577,11 @@ def score_usa_decision(snapshot, now_ts=None):
             extra=extra,
         )
 
-    degraded_inputs = bool(
-        freshness_fallbacks or trend_fallbacks or signal_quality_fallbacks
-    )
+    # PARTIAL describes missing/expired inputs or an actual scoring fallback.
+    # Sparse-regression R² has already reduced the trend and consensus weights;
+    # do not downgrade complete six-factor coverage a second time for quality
+    # attenuation alone.
+    degraded_inputs = bool(freshness_fallbacks)
     if (
         len(values) < len(SIMPLE_US_WEIGHTS)
         or fallbacks
