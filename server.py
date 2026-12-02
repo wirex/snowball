@@ -437,17 +437,18 @@ LIVE_CONFIG = {
     "RESERVE_CASH_USD": 10.0,
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
-    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
+    # Legacy worksheet flag retained for compatibility only; the separate KOR VWAP strategy is retired.
     "KOR_SESSION_VWAP_ENABLED": False,
-    # 11.26.14: Independently monitor KOR CONTEXT while the USA QUANT loop runs in overlapping sessions.
+    # The KOR Decision Engine context worker runs independently while the USA engine is active.
     "DUAL_MARKET_MONITOR_ENABLED": True,
-    # Legacy worksheet alias: the active KOR path uses this only for migration fallback compatibility.
+    # Legacy worksheet alias: retained only as a fallback for old KOR allocation settings.
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
     # The following entry/exit parameters are inert legacy worksheet keys.
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
     "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
+    # Legacy worksheet polling keys still control KOR investor-flow / FX context freshness.
     "KOR_VWAP_FLOW_POLL_SEC": 60.0,
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
