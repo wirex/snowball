@@ -49,7 +49,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.47"
+VERSION = "12.02.48"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1438,7 +1438,7 @@ def notify_usa_trade_blackout_boundaries():
             phase = str(event.get("phase") or "").upper()
             window_label = _usa_trade_blackout_window_label(reason, now_kst)
             if phase == "START":
-                headline = "⛔ [USA 매매중단 시작]"
+                headline = "⛔ [SESSION] [USA 매매중단 시작]"
                 boot_text = " (서버 시작 시 중단 상태 감지)" if event.get("boot") else ""
                 message = "\n".join([
                     f"{headline}{boot_text} — {reason}",
@@ -1449,7 +1449,7 @@ def notify_usa_trade_blackout_boundaries():
                 ])
             elif phase == "END":
                 message = "\n".join([
-                    f"✅ [USA 매매중단 종료] — {reason}",
+                    f"✅ [SESSION] [USA 매매중단 종료] — {reason}",
                     f"• 중단 시간: {window_label}",
                     "• 매매 금지 시간 종료 — 주문은 지원 세션·/auto 및 기존 안전조건 확인 후 가능",
                     "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
