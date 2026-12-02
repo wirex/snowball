@@ -25,17 +25,17 @@ class USAAutoTradeBlackoutWindowTests(unittest.TestCase):
             [(w["timezone"], w["start"].strftime("%H:%M"), w["end"].strftime("%H:%M"))
              for w in USA_AUTO_TRADE_BLACKOUT_WINDOWS],
             [
-                ("KST", "08:00", "10:00"),
+                ("KST", "08:50", "10:30"),
                 ("KST", "11:20", "12:20"),
                 ("NEW_YORK", "08:40", "09:40"),
             ],
         )
 
     def test_kis_after_to_day_gap_is_blocked_but_boundaries_are_exclusive(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 7, 59)), "")
-        self.assertIn("KIS", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 8, 0)))
-        self.assertIn("KIS", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 9, 59)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 10, 0)), "")
+        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 8, 49)), "")
+        self.assertIn("KIS", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 8, 50)))
+        self.assertIn("KIS", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 10, 29)))
+        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 10, 30)), "")
 
     def test_kst_midday_pause_is_blocked_only_from_1120_until_1220(self):
         self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 11, 19)), "")
