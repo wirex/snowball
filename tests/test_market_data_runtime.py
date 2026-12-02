@@ -23,6 +23,7 @@ EXPECTED = {
     "_kis_market_regime_float",
     "_kis_market_regime_parse_bars",
     "_kis_market_regime_api_get",
+    "_kis_market_data_request_with_timeout_retry",
     "_usa_market_regime_history_default",
     "_usa_market_regime_history_load",
     "_usa_market_regime_history_save",
@@ -378,6 +379,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         uup_call = next(call for call in calls if call[0] == "UUP")
         self.assertEqual(uup_call[1], ("BAY", "BAA"))
 
+
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
         # The production installer rebinds this function into server.py's
         # namespace. Its strategy helpers must therefore be imported locally,
@@ -507,7 +509,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(
             api_calls,
-            [("BAY", 5, "1"), ("BAY", 1, "0"), ("BAA", 5, "1"), ("BAA", 1, "0")],
+            [("BAY", 5, "0"), ("BAY", 1, "0"), ("BAA", 5, "0"), ("BAA", 1, "0")],
         )
         self.assertEqual(snapshot["source_exchange"], "BAA")
         self.assertEqual(snapshot["age_sec"], 12.0)
@@ -528,10 +530,56 @@ class MarketDataRuntimeTests(unittest.TestCase):
             ["STALE", "READY"],
         )
         self.assertTrue(all(
-            row["trend_pinc"] == "1"
+            row["trend_pinc"] == "0"
             and row["requested_intervals"] == ["5m", "1m"]
             for row in snapshot["exchange_diagnostics"]
         ))
+
+    def test_kis_market_data_request_retries_once_after_timeout(self):
+        calls = []
+        delays = []
+
+        class ReadTimeout(Exception):
+            pass
+
+        expected_response = object()
+
+        def fake_request(method, url, **kwargs):
+            calls.append((method, url, dict(kwargs)))
+            if len(calls) == 1:
+                raise ReadTimeout("Read timed out (read timeout=8)")
+            return expected_response
+
+        self.namespace.update({
+            "kis_request": fake_request,
+            "log_to_file": lambda _message: None,
+            "time": SimpleNamespace(sleep=lambda delay: delays.append(delay)),
+        })
+        response = self.installed["_kis_market_data_request_with_timeout_retry"](
+            "GET", "https://kis.invalid/minute", timeout=8, attempts=2,
+        )
+        self.assertIs(response, expected_response)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][2]["timeout"], 8)
+        self.assertEqual(delays, [0.35])
+
+    def test_kis_market_data_request_does_not_retry_non_timeout_errors(self):
+        calls = []
+
+        def fake_request(method, url, **kwargs):
+            calls.append((method, url))
+            raise RuntimeError("KIS HTTP 403 permission denied")
+
+        self.namespace.update({
+            "kis_request": fake_request,
+            "log_to_file": lambda _message: None,
+            "time": SimpleNamespace(sleep=lambda _delay: self.fail("unexpected retry")),
+        })
+        with self.assertRaisesRegex(RuntimeError, "403"):
+            self.installed["_kis_market_data_request_with_timeout_retry"](
+                "GET", "https://kis.invalid/minute", timeout=8, attempts=2,
+            )
+        self.assertEqual(len(calls), 1)
 
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({
