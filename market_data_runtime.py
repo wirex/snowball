@@ -1497,15 +1497,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     ).get("trend") or {}
                 except Exception:
                     route_trend = {}
+            route_freshness_limit = (
+                900.0 if ticker in {"VIXY", "USO", "IEF", "UUP"} else 180.0
+            )
             route.update({
                 "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
                 "age_sec": route_age,
+                "freshness_limit_sec": route_freshness_limit,
                 "completed_bars": len(route_1m),
                 "trend_ready": bool(route_trend.get("ready")),
                 "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (
                     "NO_DATA" if not route_1m and not route_5m
-                    else "STALE" if route_age is not None and route_age > 180.0
+                    else "STALE" if route_age is not None and route_age > route_freshness_limit
                     else "READY" if route_trend.get("ready")
                     else "PARTIAL"
                 ),
