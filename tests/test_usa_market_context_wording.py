@@ -79,6 +79,11 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn('("SK_HYNIX", "000660")', self.market_data)
         self.assertIn("fetch_simple_us_market_snapshot", self.market_data)
         self.assertIn("def _market_regime_fetch_kor_us_context(", self.market_data)
+        self.assertIn("def _refresh_usa_symbol_market_db(", self.market_data)
+        self.assertIn("def _market_regime_fetch_shared_usa_snapshot(", self.market_data)
+        self.assertIn("_market_regime_fetch_shared_usa_snapshot(", self.market_data)
+        self.assertNotIn('"us_market_snapshot"', self.market_data)
+        self.assertIn("symbol_market_db", self.server)
 
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
         for marker in (
