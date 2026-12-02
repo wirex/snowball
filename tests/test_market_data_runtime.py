@@ -26,6 +26,7 @@ EXPECTED = {
     "_usa_market_regime_history_load",
     "_usa_market_regime_history_save",
     "_usa_market_regime_history_merge",
+    "_usa_kis_pinc_for_session",
     "_fetch_kis_kor_decision_snapshot",
     "_fetch_kis_usa_instrument_snapshot",
     "_fetch_kis_usa_macro_etf_snapshots",
@@ -151,6 +152,15 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(domestic["generated_at"], 2000.0)
         self.assertEqual(us_context["generated_at"], 2000.0)
 
+    def test_usa_kis_pinc_uses_current_day_only_for_live_sessions(self):
+        pinc = self.installed["_usa_kis_pinc_for_session"]
+        for session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+            with self.subTest(session=session):
+                self.assertEqual(pinc(session), "0")
+        for session in ("GAP", "CLOSED", "", None):
+            with self.subTest(session=session):
+                self.assertEqual(pinc(session), "1")
+
     def test_pure_kis_row_helpers(self):
         pick = self.installed["_kis_market_regime_pick"]
         to_float = self.installed["_kis_market_regime_float"]
@@ -275,7 +285,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             interval = int(params["NMIN"])
             age = 4300.0 if exchange == "BAQ" else 12.0
             stamp = now_ts - age - interval * 60.0
-            api_calls.append((exchange, interval))
+            api_calls.append((exchange, interval, params["PINC"]))
             return {"bars": [{
                 "timestamp": stamp,
                 "open": 100.0, "high": 101.0,
@@ -345,7 +355,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(
             api_calls,
-            [("BAQ", 5), ("BAQ", 1), ("NAS", 5), ("NAS", 1)],
+            [("BAQ", 5, "0"), ("BAQ", 1, "0"), ("NAS", 5, "0"), ("NAS", 1, "0")],
         )
         self.assertEqual(snapshot["source_exchange"], "NAS")
         self.assertEqual(snapshot["age_sec"], 12.0)
@@ -357,6 +367,18 @@ class MarketDataRuntimeTests(unittest.TestCase):
             [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
             [4300.0, 12.0],
         )
+        self.assertEqual(
+            [row["pinc"] for row in snapshot["exchange_diagnostics"]],
+            ["0", "0"],
+        )
+        self.assertEqual(
+            [row["status"] for row in snapshot["exchange_diagnostics"]],
+            ["STALE", "READY"],
+        )
+        self.assertTrue(all(
+            row["requested_intervals"] == ["5m", "1m"]
+            for row in snapshot["exchange_diagnostics"]
+        ))
 
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({
