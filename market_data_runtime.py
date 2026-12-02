@@ -1510,6 +1510,12 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "source_frequency": "5m",
                 "trend_source_frequency": "5m",
                 "trend_history_source": "SYMBOL SQLITE: 5m-only fallback",
+                "trend_source_timestamp": latest_5m.get("timestamp"),
+                "trend_source_received_at": latest_5m.get("_fetched_at"),
+                "trend_age_sec": (
+                    max(0.0, float(now_ts) - float(latest_5m["_fetched_at"]))
+                    if latest_5m.get("_fetched_at") is not None else None
+                ),
                 "request_pinc": pinc,
             })
 
