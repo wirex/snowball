@@ -210,6 +210,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                     40.0 * factor, places=2
                 )
                 self.assertAlmostEqual(
+                    result["score"],
+                    40.0 - 40.0 * SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor) / 100.0,
+                    places=2,
+                )
+                self.assertAlmostEqual(
                     result["effective_factor_weights"]["VIXY"],
                     SIMPLE_US_WEIGHTS["VIXY"] * factor,
                     places=2,
