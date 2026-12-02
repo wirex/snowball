@@ -172,7 +172,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
 
         self.assertEqual(result["status"], "READY")
-        self.assertEqual(result["weights"], SIMPLE_US_WEIGHTS)
+        self.assertEqual(result["factor_weights"], SIMPLE_US_WEIGHTS)
         self.assertEqual(result["effective_factor_weights"]["QQQ"], 30.0)
         self.assertEqual(result["effective_factor_weights"]["SOXX"], 30.0)
         self.assertIsNotNone(result["component_scores"]["VIXY"])
