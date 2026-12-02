@@ -311,6 +311,38 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
     return payload
 
 
+def _kis_market_data_request_with_timeout_retry(
+    method, url, attempts=2, retry_delay=0.35, **kwargs
+):
+    """Retry a read-only market-data request once after a network timeout.
+
+    This helper is deliberately not used for orders or other write requests.
+    Non-timeout errors are surfaced immediately, and the final timeout is
+    propagated so callers retain the normal DATA_WAIT/fail-closed behavior.
+    """
+    total_attempts = max(1, int(attempts))
+    for attempt in range(total_attempts):
+        try:
+            return kis_request(method, url, **kwargs)
+        except Exception as exc:
+            exception_name = type(exc).__name__.lower()
+            error_text = str(exc).lower()
+            is_timeout = (
+                "timeout" in exception_name
+                or "timeout" in error_text
+                or "timed out" in error_text
+            )
+            if not is_timeout or attempt + 1 >= total_attempts:
+                raise
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"[KIS DATA] {method} timeout; retry {attempt + 2}/{total_attempts}: "
+                    f"{str(exc)[:140]}"
+                )
+            time.sleep(max(0.0, float(retry_delay)))
+    raise RuntimeError("KIS market-data retry loop ended unexpectedly")
+
 def _usa_market_regime_history_default():
     return {
         "version": 1,
@@ -427,8 +459,8 @@ _USA_KIS_EXCHANGE_ROUTES = {
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
-    "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
-    "UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")},
+    "USO":  {"DAY": ("BAY",), "STANDARD": ("NYS",)},
+    "UUP":  {"DAY": ("BAY",), "STANDARD": ("NYS",)},
     "SOXL": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXS": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
 }
@@ -540,13 +572,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "HHDFS76950200",
                         {
                             "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
+                            "NMIN": "5", "PINC": pinc, "NEXT": "", "NREC": "120",
                             "FILL": "", "KEYB": "",
                         },
                     )
                     bars_5m = _kis_market_regime_parse_bars(payload_5m)
                     if not bars_5m:
-                        raise ValueError("KIS completed 5m bars empty")
+                        response_detail = str(
+                            payload_5m.get("msg1") or payload_5m.get("msg_cd") or ""
+                        ).strip()
+                        suffix = f" | {response_detail}" if response_detail else ""
+                        raise ValueError(
+                            f"KIS completed 5m bars empty{suffix}"
+                        )
                     trend_history = _usa_market_regime_history_merge(
                         symbol, bars_5m, now_ts
                     )
@@ -605,7 +643,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     )
                     minute_bars = _kis_market_regime_parse_bars(payload_1m)
                     if not minute_bars:
-                        raise ValueError("KIS completed 1m bars empty")
+                        response_detail = str(
+                            payload_1m.get("msg1") or payload_1m.get("msg_cd") or ""
+                        ).strip()
+                        suffix = f" | {response_detail}" if response_detail else ""
+                        raise ValueError(
+                            f"KIS completed 1m bars empty{suffix}"
+                        )
                     with cache_lock:
                         minute_cache[minute_key] = {
                             "fetched_at": float(now_ts),
@@ -1454,13 +1498,15 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 "inquire-time-dailychartprice"
             )
 
-            res = kis_request(
+            response = _kis_market_data_request_with_timeout_retry(
                 "GET",
                 url,
                 headers=headers,
                 params=params,
-                timeout=5,
-            ).json()
+                timeout=8,
+                attempts=2,
+            )
+            res = response.json() if response is not None else {}
 
             if res.get("rt_cd") == "0" and res.get("output2"):
                 df = pd.DataFrame(res["output2"])
@@ -2066,6 +2112,7 @@ def install_market_data_runtime(namespace):
         "_kis_market_regime_float",
         "_kis_market_regime_parse_bars",
         "_kis_market_regime_api_get",
+        "_kis_market_data_request_with_timeout_retry",
         "_usa_market_regime_history_default",
         "_usa_market_regime_history_load",
         "_usa_market_regime_history_save",
