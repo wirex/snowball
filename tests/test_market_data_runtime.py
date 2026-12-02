@@ -325,7 +325,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual([call[1] for call in stock_calls], ["QQQ", "SOXX"])
         self.assertEqual([call[2] for call in stock_calls], [("BAQ",), ("BAQ",)])
 
-    def test_uup_kis_routes_use_nyse_arca_mapping_only(self):
+    def test_uup_kis_routes_prefer_nyse_and_keep_amex_fallback(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -350,9 +350,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("NYS",))
+        self.assertEqual(uup_call[1], ("NYS", "AMS"))
 
-    def test_uup_daymarket_uses_nyse_day_route_only(self):
+    def test_uup_daymarket_tries_nyse_and_amex_day_routes(self):
         calls = []
         self.namespace.update({
             "datetime": datetime,
@@ -377,7 +377,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("BAY",))
+        self.assertEqual(uup_call[1], ("BAY", "BAA"))
 
 
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
