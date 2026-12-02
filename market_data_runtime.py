@@ -1474,10 +1474,10 @@ def _market_regime_fetch_shared_usa_snapshot(
     force=False, allow_fetch=True, now_ts=None,
 ):
     """One synchronized USA ETF collection/cache used by both KOR and USA scorers."""
-    def _fetch(fetch_ts):
+    def _fetch(now_ts):
         from market_regime_strategy import fetch_simple_us_market_snapshot
         return fetch_simple_us_market_snapshot(
-            now_ts=fetch_ts,
+            now_ts=now_ts,
             kis_snapshot_fetcher=_refresh_usa_symbol_market_db,
         )
 
