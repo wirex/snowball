@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.21"
+VERSION = "12.02.22"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -676,6 +676,8 @@ def _factor_signal(
         "trend_ready": False,
         "trend_bars": 0,
         "trend_required_bars": 0,
+        "trend_reason": "",
+        "trend_basis": "",
         "missing_fields": [],
     }
     if not isinstance(snapshot, dict):
@@ -697,6 +699,8 @@ def _factor_signal(
         row["trend_ready"] = bool(nested.get("ready", True))
         row["trend_bars"] = int(_number(nested.get("five_minute_bars"), 0) or 0)
         row["trend_required_bars"] = int(_number(nested.get("required_bars"), 0) or 0)
+        row["trend_reason"] = str(nested.get("reason") or "").strip()
+        row["trend_basis"] = str(nested.get("basis") or "").strip()
     trend = _snapshot_trend_score(snapshot)
     if trend is None:
         row["missing_fields"].append("completed trend score")
@@ -727,9 +731,15 @@ def _factor_signal(
             details = []
             if not row["trend_ready"]:
                 required = row["trend_required_bars"] or USA_TREND_MIN_COMPLETED_5M_BARS
-                details.append(
-                    f"추세 완료봉 부족({row['trend_bars']}/{required})"
-                )
+                if row["trend_reason"]:
+                    details.append(
+                        f"추세 대기(실측 {row['trend_bars']}봉, 기준 {required}봉): "
+                        f"{row['trend_reason']}"
+                    )
+                else:
+                    details.append(
+                        f"추세 완료봉 부족({row['trend_bars']}/{required})"
+                    )
             elif trend is None:
                 details.append("완료봉 추세 점수 없음")
             if "completed 1m/5m/15m momentum" in row["missing_fields"]:
