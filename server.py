@@ -4907,14 +4907,16 @@ def _restore_kis_access_token_from_disk(now_ts=None):
     current_ts = float(now_ts if now_ts is not None else time.time())
     base_url = str(CONFIG.get("URL_BASE") or "").strip().rstrip("/")
     app_key = str(CONFIG.get("APP_KEY") or "").strip()
-    if not base_url or not app_key:
+    app_secret = str(CONFIG.get("APP_SECRET") or "").strip()
+    if not base_url or not app_key or not app_secret:
         return False
     try:
-        cache_path = kis_access_token_cache_path(SYS_DIR, base_url, app_key)
+        cache_path = kis_access_token_cache_path(SYS_DIR, base_url, app_key, app_secret)
         cached = load_kis_cached_access_token(
             cache_path,
             base_url,
             app_key,
+            app_secret,
             now_ts=current_ts,
             min_remaining_sec=600.0,
         )
@@ -5005,12 +5007,13 @@ def get_access_token():
                 KIS_TOKEN_LAST_ERROR = ""
                 try:
                     cache_path = kis_access_token_cache_path(
-                        SYS_DIR, base_url, app_key
+                        SYS_DIR, base_url, app_key, app_secret
                     )
                     save_kis_cached_access_token(
                         cache_path,
                         base_url,
                         app_key,
+                        app_secret,
                         ACCESS_TOKEN,
                         TOKEN_EXPIRE_TIME,
                     )
