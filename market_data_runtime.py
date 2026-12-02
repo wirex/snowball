@@ -1701,14 +1701,6 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 cycle_key=effective_cycle_key or None,
                 source_exchange=exchange,
             )
-            route_age = None
-            if route_1m:
-                route_age = max(
-                    0.0,
-                    float(now_ts) - (
-                        float(route_1m[-1]["timestamp"]) + 60.0
-                    ),
-                )
             route_trend = {}
             if route_5m:
                 try:
@@ -1721,19 +1713,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     ).get("trend") or {}
                 except Exception:
                     route_trend = {}
-            route_freshness_limit = (
-                900.0 if ticker in {"VIXY", "USO", "IEF", "UUP"} else 180.0
-            )
             route.update({
                 "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
-                "age_sec": route_age,
-                "freshness_limit_sec": route_freshness_limit,
                 "completed_bars": len(route_1m),
                 "trend_ready": bool(route_trend.get("ready")),
                 "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (
                     "NO_DATA" if not route_1m and not route_5m
-                    else "STALE" if route_age is not None and route_age > route_freshness_limit
                     else "READY" if route_trend.get("ready")
                     else "PARTIAL"
                 ),
@@ -1784,7 +1770,9 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     else max(0.0, float(now_ts) - (trend_bar_ts + 300.0))
                     if trend_bar_ts is not None else None
                 )
-                if trend_age_sec is not None and trend_age_sec <= 72.0 * 3600.0:
+                if bool(cached_trend.get("ready")):
+                    # Retain the last persisted completed trend regardless of
+                    # elapsed time. USA scoring no longer expires this context.
                     selected_snapshot["usa_support_trend"] = dict(cached_trend)
                     selected_snapshot["usa_support_trend_age_sec"] = trend_age_sec
                     selected_snapshot["usa_support_trend_cached"] = (
