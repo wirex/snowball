@@ -227,7 +227,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertEqual(candles[0]["bucket"], base_ts // 300)
 
 
-    def test_usa_trend_does_not_join_bars_across_a_no_trade_gap(self):
+    def test_usa_trend_waits_when_no_recent_short_horizon_exists_after_gap(self):
         base_ts = (1_795_000_000 // 300) * 300
         bars = []
         for index in range(60 * 5):
@@ -246,7 +246,16 @@ class MarketRegimeStrategyTests(unittest.TestCase):
             })
         result = strategy.analyze_usa_trend(bars)
         self.assertFalse(result["ready"])
-        self.assertEqual(result["five_minute_bars"], 2)
+        # Sparse diagnostics count every real candle; continuity is reported separately.
+        self.assertEqual(result["five_minute_bars"], 62)
+        self.assertEqual(result["consecutive_five_minute_bars"], 2)
+        self.assertTrue(result["gaps_present"])
+        self.assertEqual(
+            result["basis"], "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE"
+        )
+        self.assertFalse(
+            {"15m", "30m"} & set(result.get("horizon_returns_pct", {}))
+        )
         self.assertEqual(result["required_bars"], 10)
 
 
