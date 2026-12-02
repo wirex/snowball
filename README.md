@@ -8,9 +8,9 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.07
+## Current production architecture — 12.02.08
 
-**USA 24-hour analysis and centralized order blackouts — 12.02.07:** The USA Decision Engine and its market-data/position monitors remain active 24 hours a day (00:00~24:00 KST), including the KIS AFTER-to-DAY GAP. During the 07:00~10:00 KST GAP, the collector may use cached completed market data; if no usable snapshot is available, the result remains DATA_WAIT and no synthetic candle is created. Analysis and risk monitoring continue independently of order permission. A single central timetable blocks every USA BUY and SELL request, including automatic, manual, range-guard, hard-stop, soft-stop, and other risk-management orders, during KST 07:00~10:00, KST 11:20~12:20, and New York 08:30~10:30 ET (DST-aware). The timetable is order-only: outside those blackouts, existing supported KIS session, holiday, /auto, observation, and order-safety gates still apply. Each blackout START and END is reported separately to Telegram and the Google worksheet; a failed channel is retried independently. KOR scheduling and execution rules are unchanged.
+**USA 24-hour analysis and centralized order blackouts — 12.02.08:** The USA Decision Engine and its market-data/position monitors remain active 24 hours a day (00:00~24:00 KST), including the KIS AFTER-to-DAY GAP. During the 07:00~10:00 KST GAP, the collector may use cached completed market data; if no usable snapshot is available, the result remains DATA_WAIT and no synthetic candle is created. Analysis and risk monitoring continue independently of order permission. A single central timetable blocks every USA BUY and SELL request, including automatic, manual, range-guard, hard-stop, soft-stop, and other risk-management orders, during KST 07:00~10:00, KST 11:20~12:20, and New York 08:30~10:30 ET (DST-aware). The timetable is order-only: outside those blackouts, existing supported KIS session, holiday, /auto, observation, and order-safety gates still apply. Each blackout START and END is reported separately to Telegram and the Google worksheet; a failed channel is retried independently. KOR scheduling and execution rules are unchanged.
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The active KOR data collector keeps its historical VWAP name but only supplies futures/flow/FX context to the shared Decision Engine. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
 
@@ -68,7 +68,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **Exit:** Decision Engine trend reversal and confirmed two-sample NEUTRAL are USA strategy exits. USA has no scheduled 15:50 NY or overnight/date-rollover forced liquidation. KOR 15:15 KST forced liquidation remains unchanged.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
-## Historical automatic order safety gates — 11.26.24 (superseded by 12.02.07)
+## Historical automatic order safety gates — 11.26.24 (superseded by 12.02.08)
 
 `/auto on` is the master automatic-trading switch. USA automatic orders are allowed during every supported KIS session inside the Decision Engine's 18:00~17:00 KST operating window; KOR order times remain unchanged.
 
@@ -92,7 +92,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - The global stop monitor skips /b-owned positions to avoid duplicate exits. Market-close bulk liquidation also skips /b-managed positions.
 - Existing /buy and /bu remain unchanged aliases. They are not enrolled in the new /b position guard.
 
-## Historical automatic mode and stop/profit behavior — 11.26.12 (superseded by 12.02.07)
+## Historical automatic mode and stop/profit behavior — 11.26.12 (superseded by 12.02.08)
 
 - Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
 - `/auto on` enables KOR automatic execution during its existing regular session. For USA, it enables BUY/SELL in supported DAY/PREMARKET/REGULAR/AFTER sessions inside the 18:00~17:00 KST Decision Engine window. KIS GAP, the 17:00~18:00 engine pause, CLOSED, weekends, and holidays remain blocked. USA positions may remain overnight; the existing three-minute stop/auto-switch arming delay remains in effect after enabling.
@@ -103,7 +103,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 ## Historical fixed-time entry and BOS exit policy — 11.30.11 (superseded)
 
-This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.02.07**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
+This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.02.08**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
 
 ## Historical production direction engine — 11.26.08 (superseded by the shared Decision Engine)
 
@@ -210,7 +210,7 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 
 ## Historical direction and execution policy — 11.30.11 (superseded)
 
-This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.07**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
+This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.08**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
 
 ## Emergency Hard Stop protection
 
@@ -359,7 +359,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.02.07 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.07".
+12.02.08 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.08".
 
 
 ## Legacy market-tag compatibility — 11.30.01
@@ -377,7 +377,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 - SOXL accumulation alerts remain observation-only; no order is submitted.
 
 
-## Historical general KOR/USA automatic execution — 11.26.16 (superseded by 12.02.07)
+## Historical general KOR/USA automatic execution — 11.26.16 (superseded by 12.02.08)
 
 - KOR uses the 10:30 KST futures/spot-flow/USD-KRW report for its single daily direction decision.
 - USA uses the current Decision Engine direction and supports automatic BUY/SELL in KIS DAY, PREMARKET, REGULAR, and AFTER sessions inside the 18:00~17:00 KST engine window. USA positions can carry across sessions and NY dates; KIS GAP and the engine pause remain blocked.
