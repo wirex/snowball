@@ -59,6 +59,12 @@ def _symbol_market_db_connection(symbol):
             bar_timestamp REAL NOT NULL,
             source_exchange TEXT NOT NULL DEFAULT '',
             source_timezone TEXT NOT NULL DEFAULT '',
+            source_session TEXT NOT NULL DEFAULT '',
+            cycle_key TEXT NOT NULL DEFAULT '',
+            raw_local_date TEXT NOT NULL DEFAULT '',
+            raw_local_time TEXT NOT NULL DEFAULT '',
+            raw_kst_date TEXT NOT NULL DEFAULT '',
+            raw_kst_time TEXT NOT NULL DEFAULT '',
             open REAL,
             high REAL,
             low REAL,
@@ -71,9 +77,46 @@ def _symbol_market_db_connection(symbol):
         );
         CREATE INDEX IF NOT EXISTS idx_symbol_bars_lookup
             ON symbol_bars(interval_minutes, bar_timestamp DESC);
+        CREATE INDEX IF NOT EXISTS idx_symbol_bars_cycle_lookup
+            ON symbol_bars(interval_minutes, cycle_key, bar_timestamp DESC);
+        CREATE TABLE IF NOT EXISTS symbol_fetch_state (
+            interval_minutes INTEGER NOT NULL,
+            source_exchange TEXT NOT NULL,
+            source_session TEXT NOT NULL,
+            cycle_key TEXT NOT NULL,
+            bucket_key TEXT NOT NULL,
+            attempted_at REAL NOT NULL,
+            success INTEGER NOT NULL DEFAULT 0,
+            raw_rows INTEGER NOT NULL DEFAULT 0,
+            parsed_rows INTEGER NOT NULL DEFAULT 0,
+            output1_fields TEXT NOT NULL DEFAULT '[]',
+            output2_fields TEXT NOT NULL DEFAULT '[]',
+            message_code TEXT NOT NULL DEFAULT '',
+            message TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (
+                interval_minutes, source_exchange, source_session, cycle_key
+            )
+        );
         """
     )
-    connection.execute("PRAGMA user_version=1")
+    # Upgrade databases created by early 12.02.15 previews in place.
+    existing_columns = {
+        str(row[1]) for row in connection.execute("PRAGMA table_info(symbol_bars)")
+    }
+    migrations = (
+        ("source_session", "TEXT NOT NULL DEFAULT ''"),
+        ("cycle_key", "TEXT NOT NULL DEFAULT ''"),
+        ("raw_local_date", "TEXT NOT NULL DEFAULT ''"),
+        ("raw_local_time", "TEXT NOT NULL DEFAULT ''"),
+        ("raw_kst_date", "TEXT NOT NULL DEFAULT ''"),
+        ("raw_kst_time", "TEXT NOT NULL DEFAULT ''"),
+    )
+    for column, declaration in migrations:
+        if column not in existing_columns:
+            connection.execute(
+                f"ALTER TABLE symbol_bars ADD COLUMN {column} {declaration}"
+            )
+    connection.execute("PRAGMA user_version=2")
     return connection
 
 
@@ -136,6 +179,7 @@ def _symbol_market_db_upsert_snapshot(
 def _symbol_market_db_upsert_bars(
     symbol, interval_minutes, bars, source_exchange="",
     source_timezone="", fetched_at=None, max_rows=None,
+    source_session="", cycle_key="",
 ):
     """Persist only fully completed bars in that symbol's own database."""
     ticker = str(symbol or "").upper().strip()
@@ -161,6 +205,12 @@ def _symbol_market_db_upsert_bars(
         values.append((
             interval, stamp, exchange,
             str(bar.get("_source_timezone") or zone),
+            str(bar.get("_source_session") or source_session or "").upper(),
+            str(bar.get("_cycle_key") or cycle_key or ""),
+            str(bar.get("_raw_local_date") or ""),
+            str(bar.get("_raw_local_time") or ""),
+            str(bar.get("_raw_kst_date") or ""),
+            str(bar.get("_raw_kst_time") or ""),
             open_price, max(close, high or close), min(close, low or close),
             close, max(0.0, volume), fetched,
         ))
@@ -172,8 +222,10 @@ def _symbol_market_db_upsert_bars(
             """
             INSERT OR REPLACE INTO symbol_bars (
                 interval_minutes, bar_timestamp, source_exchange,
-                source_timezone, open, high, low, close, volume, fetched_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                source_timezone, source_session, cycle_key,
+                raw_local_date, raw_local_time, raw_kst_date, raw_kst_time,
+                open, high, low, close, volume, fetched_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             values,
         )
@@ -197,6 +249,7 @@ def _symbol_market_db_upsert_bars(
 
 def _symbol_market_db_get_bars(
     symbol, interval_minutes, max_bars=1200, now_ts=None,
+    cycle_key=None, source_exchange=None,
 ):
     """Read one symbol's completed bars, oldest to newest."""
     ticker = str(symbol or "").upper().strip()
@@ -204,23 +257,39 @@ def _symbol_market_db_get_bars(
     limit = max(1, int(max_bars))
     connection = _symbol_market_db_connection(ticker)
     try:
+        clauses = ["interval_minutes = ?"]
+        params = [interval]
+        if cycle_key is not None:
+            clauses.append("cycle_key = ?")
+            params.append(str(cycle_key))
+        if source_exchange is not None:
+            clauses.append("source_exchange = ?")
+            params.append(str(source_exchange).upper().strip())
+        params.append(limit * 6)
         rows = connection.execute(
-            """
-            SELECT bar_timestamp, source_exchange, source_timezone,
-                   open, high, low, close, volume
-            FROM symbol_bars
-            WHERE interval_minutes = ?
-            ORDER BY bar_timestamp DESC, source_exchange DESC
-            LIMIT ?
-            """,
-            (interval, limit),
+            "SELECT bar_timestamp, source_exchange, source_timezone, "
+            "source_session, cycle_key, raw_local_date, raw_local_time, "
+            "raw_kst_date, raw_kst_time, open, high, low, close, volume, fetched_at "
+            "FROM symbol_bars WHERE "
+            + " AND ".join(clauses)
+            + " ORDER BY bar_timestamp DESC, fetched_at DESC LIMIT ?",
+            tuple(params),
         ).fetchall()
     finally:
         connection.close()
+    # Resolve duplicate timestamps returned by multiple exchanges using the
+    # latest fetch. This preserves exchange handoffs without double-counting.
+    selected = {}
+    for row in rows:
+        stamp = float(row["bar_timestamp"])
+        prior = selected.get(stamp)
+        if prior is None or float(row["fetched_at"]) > float(prior["fetched_at"]):
+            selected[stamp] = row
     result = []
-    for row in reversed(rows):
+    for stamp in sorted(selected):
+        row = selected[stamp]
         item = {
-            "timestamp": float(row["bar_timestamp"]),
+            "timestamp": stamp,
             "open": float(row["open"] or 0.0),
             "high": float(row["high"] or 0.0),
             "low": float(row["low"] or 0.0),
@@ -228,10 +297,129 @@ def _symbol_market_db_get_bars(
             "volume": float(row["volume"] or 0.0),
             "_source_timezone": str(row["source_timezone"] or ""),
             "_source_exchange": str(row["source_exchange"] or ""),
+            "_source_session": str(row["source_session"] or ""),
+            "_cycle_key": str(row["cycle_key"] or ""),
+            "_raw_local_date": str(row["raw_local_date"] or ""),
+            "_raw_local_time": str(row["raw_local_time"] or ""),
+            "_raw_kst_date": str(row["raw_kst_date"] or ""),
+            "_raw_kst_time": str(row["raw_kst_time"] or ""),
+            "_fetched_at": float(row["fetched_at"]),
         }
-        if now_ts is None or item["timestamp"] + interval * 60.0 <= float(now_ts):
+        if now_ts is None or stamp + interval * 60.0 <= float(now_ts):
             result.append(item)
     return result[-limit:]
+
+
+def _symbol_market_db_latest_cycle_key(symbol, interval_minutes=5):
+    """Return the most recently stored trading-cycle key for one symbol."""
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return ""
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        row = connection.execute(
+            """
+            SELECT cycle_key
+            FROM symbol_bars
+            WHERE interval_minutes=? AND cycle_key<>''
+            GROUP BY cycle_key
+            ORDER BY MAX(bar_timestamp) DESC
+            LIMIT 1
+            """,
+            (max(1, int(interval_minutes)),),
+        ).fetchone()
+    finally:
+        connection.close()
+    return str(row["cycle_key"] or "") if row else ""
+
+
+def _symbol_market_db_get_fetch_state(
+    symbol, interval_minutes, source_exchange, source_session, cycle_key,
+):
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return None
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        row = connection.execute(
+            """
+            SELECT * FROM symbol_fetch_state
+            WHERE interval_minutes=? AND source_exchange=?
+              AND source_session=? AND cycle_key=?
+            """,
+            (
+                max(1, int(interval_minutes)),
+                str(source_exchange or "").upper().strip(),
+                str(source_session or "").upper().strip(),
+                str(cycle_key or ""),
+            ),
+        ).fetchone()
+    finally:
+        connection.close()
+    return dict(row) if row is not None else None
+
+
+def _symbol_market_db_should_fetch(
+    symbol, interval_minutes, source_exchange, source_session,
+    cycle_key, bucket_key,
+):
+    state = _symbol_market_db_get_fetch_state(
+        symbol, interval_minutes, source_exchange, source_session, cycle_key
+    )
+    return not state or str(state.get("bucket_key") or "") != str(bucket_key)
+
+
+def _symbol_market_db_record_fetch(
+    symbol, interval_minutes, source_exchange, source_session, cycle_key,
+    bucket_key, attempted_at, success, raw_rows=0, parsed_rows=0,
+    output1_fields=(), output2_fields=(), message_code="", message="",
+):
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return False
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        connection.execute(
+            """
+            INSERT INTO symbol_fetch_state (
+                interval_minutes, source_exchange, source_session, cycle_key,
+                bucket_key, attempted_at, success, raw_rows, parsed_rows,
+                output1_fields, output2_fields, message_code, message
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(interval_minutes, source_exchange, source_session, cycle_key)
+            DO UPDATE SET
+                bucket_key=excluded.bucket_key,
+                attempted_at=excluded.attempted_at,
+                success=excluded.success,
+                raw_rows=excluded.raw_rows,
+                parsed_rows=excluded.parsed_rows,
+                output1_fields=excluded.output1_fields,
+                output2_fields=excluded.output2_fields,
+                message_code=excluded.message_code,
+                message=excluded.message
+            """,
+            (
+                max(1, int(interval_minutes)),
+                str(source_exchange or "").upper().strip(),
+                str(source_session or "").upper().strip(),
+                str(cycle_key or ""),
+                str(bucket_key or ""),
+                float(attempted_at),
+                1 if success else 0,
+                max(0, int(raw_rows)),
+                max(0, int(parsed_rows)),
+                json.dumps(sorted({str(x) for x in output1_fields}), ensure_ascii=False),
+                json.dumps(sorted({str(x) for x in output2_fields}), ensure_ascii=False),
+                str(message_code or "")[:80],
+                str(message or "")[:240],
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return True
 
 
 def _symbol_market_db_get_snapshot(symbol, now_ts=None):
