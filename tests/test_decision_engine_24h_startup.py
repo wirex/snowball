@@ -257,6 +257,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("USO 원유 ETF", REGIME)
         self.assertIn("IEF 미국채 ETF", REGIME)
         self.assertIn("UUP 달러 ETF", REGIME)
+        self.assertIn("include_quality_diagnostics=False", REGIME)
+        self.assertIn("include_quality_diagnostics=True", REGIME)
         self.assertIn("STALE_CONTEXT×80%", REGIME)
         self.assertIn("STALE_CONTEXT×50%", REGIME)
         self.assertIn("STALE_CONTEXT×25%", REGIME)
