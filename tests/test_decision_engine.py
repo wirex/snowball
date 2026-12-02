@@ -156,9 +156,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertNotIn("USO", result["missing"])
         self.assertEqual(result["component_scores"]["USO"], 17.5)
 
-    def test_usa_off_session_rejects_stale_soxx_from_current_score(self):
+    def test_usa_active_feed_session_rejects_stale_soxx_from_current_score(self):
         result = score_usa_decision({
-            "off_session": True,
+            "off_session": False,
             "QQQ": snap(10, "QQQ"),
             "SOXX": snap(-34.8, "SOXX", age=37297.0),
             "VIXY": snap(30, "VIXY", "VIXY"),
@@ -175,12 +175,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
         self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
 
-    def test_usa_soxx_five_minute_bar_uses_completion_grace(self):
+    def test_usa_soxx_one_minute_snapshot_uses_one_minute_freshness(self):
         soxx = snap(-20, "SOXX", age=250.0)
         soxx["source_frequency"] = "1m"
         soxx["trend_source_frequency"] = "5m"
         result = score_usa_decision({
-            "off_session": True,
+            "off_session": False,
             "QQQ": snap(10, "QQQ"),
             "SOXX": soxx,
             "VIXY": snap(30, "VIXY", "VIXY"),
@@ -189,9 +189,30 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
+        self.assertFalse(result["factor_rows"]["SOXX"]["freshness_ok"])
+
+    def test_usa_soxx_five_minute_fallback_gets_completion_grace_but_no_fake_momentum(self):
+        soxx = snap(-20, "SOXX", age=250.0)
+        soxx["source_frequency"] = "5m"
+        result = score_usa_decision({
+            "off_session": False,
+            "QQQ": snap(10, "QQQ"),
+            "SOXX": soxx,
+            "VIXY": snap(30, "VIXY", "VIXY"),
+            "USO": snap(-25, "USO", "USO"),
+            "IEF": snap(10, "IEF", "IEF"),
+            "UUP": snap(10, "UUP", "UUP"),
+        }, now_ts=NOW)
+
+        self.assertEqual(result["status"], "DATA_WAIT")
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 300.0)
-        self.assertTrue(result["factor_rows"]["SOXX"]["freshness_ok"])
+        self.assertIn(
+            "completed 1m/5m/15m momentum",
+            result["factor_rows"]["SOXX"]["missing_fields"],
+        )
 
     def test_usa_regular_session_still_rejects_stale_uso(self):
         result = score_usa_decision({

@@ -5,6 +5,7 @@ import re
 import time
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -260,6 +261,102 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertIn('"completed_1m_aggregated_5m"', source)
         self.assertIn('"five_minute_bars"', source)
         self.assertIn('minute_snapshot["trend"] = dict(selected_trend)', source)
+
+
+    def test_usa_instrument_checks_all_routes_and_selects_freshest_minute_bars(self):
+        from market_regime_strategy import build_usa_intraday_snapshot_from_bars as _unused
+        del _unused
+
+        now_ts = datetime(2026, 12, 2, 10, 14, tzinfo=ZoneInfo("Asia/Seoul")).timestamp()
+        api_calls = []
+
+        def fake_api_get(path, tr_id, params, timeout=7):
+            exchange = params["EXCD"]
+            interval = int(params["NMIN"])
+            age = 4300.0 if exchange == "BAQ" else 12.0
+            stamp = now_ts - age - interval * 60.0
+            api_calls.append((exchange, interval))
+            return {"bars": [{
+                "timestamp": stamp,
+                "open": 100.0, "high": 101.0,
+                "low": 99.0, "close": 100.5, "volume": 10.0,
+            }]}
+
+        def fake_build(bars, now_ts=None, bar_interval_minutes=1,
+                       source="KIS", trend_history_bars=None):
+            interval = int(bar_interval_minutes)
+            latest = bars[-1]
+            age = max(0.0, float(now_ts) - (
+                float(latest["timestamp"]) + interval * 60.0
+            ))
+            trend = {
+                "ready": interval == 5,
+                "trend_score": 25.0 if interval == 5 else None,
+                "five_minute_bars": 12 if interval == 5 else 0,
+                "required_bars": 10,
+            }
+            return {
+                "last": float(latest["close"]),
+                "timestamp": float(latest["timestamp"]),
+                "age_sec": age,
+                "completed_bars": len(bars),
+                "trend": trend,
+                "trend_score": trend["trend_score"],
+                "source": "KIS OpenAPI",
+                "source_frequency": f"{interval}m",
+            }
+
+        namespace = {
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "threading": threading,
+            "usa_session_from_kst": lambda _value: "DAY",
+            "LIVE_CONFIG": {},
+            "_safe_float": lambda value, default=None: (
+                float(value) if value is not None else default
+            ),
+            "_kis_market_regime_api_get": fake_api_get,
+            "_kis_market_regime_parse_bars": lambda payload, **kwargs: payload["bars"],
+            "_usa_market_regime_history_merge": lambda symbol, bars, now_ts: list(bars),
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+        # The installer deliberately rebinds production adapters into the shared
+        # namespace; replace those bindings after installation for this isolated test.
+        namespace["_safe_float"] = lambda value, default=None: (
+            float(value) if value is not None else default
+        )
+        namespace["_kis_market_regime_api_get"] = fake_api_get
+        namespace["_kis_market_regime_parse_bars"] = (
+            lambda payload, **kwargs: payload["bars"]
+        )
+        namespace["_usa_market_regime_history_merge"] = (
+            lambda symbol, bars, now_ts: list(bars)
+        )
+
+        with patch("market_regime_strategy.build_usa_intraday_snapshot_from_bars",
+                   side_effect=fake_build):
+            snapshot, errors = installed["_fetch_kis_usa_instrument_snapshot"](
+                "SOXX", ("BAQ", "NAS"), now_ts,
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            )
+
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            api_calls,
+            [("BAQ", 5), ("BAQ", 1), ("NAS", 5), ("NAS", 1)],
+        )
+        self.assertEqual(snapshot["source_exchange"], "NAS")
+        self.assertEqual(snapshot["age_sec"], 12.0)
+        self.assertEqual(
+            [row["exchange"] for row in snapshot["exchange_diagnostics"]],
+            ["BAQ", "NAS"],
+        )
+        self.assertEqual(
+            [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
+            [4300.0, 12.0],
+        )
 
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({

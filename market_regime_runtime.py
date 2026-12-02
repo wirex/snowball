@@ -287,10 +287,35 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
             trend_ready = "Y" if bool(row.get("trend_ready")) else "N"
+            source_exchange = str(row.get("source_exchange") or "-")
             item = (
-                f"{key}:{score_text}, age={age_text}/{limit_text}, "
+                f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
+            # Show both configured exchange routes for primary ETF anchors.
+            # This makes a stale DAYMARKET route distinguishable from a fresh
+            # native-exchange route without exposing raw KIS response payloads.
+            route_diagnostics = row.get("exchange_diagnostics")
+            if key in {"QQQ", "SOXX"} and isinstance(route_diagnostics, list):
+                route_summaries = []
+                for route in route_diagnostics:
+                    if not isinstance(route, dict):
+                        continue
+                    route_exchange = str(route.get("exchange") or "?")
+                    route_status = str(route.get("status") or "UNKNOWN")
+                    route_age = _safe_float(route.get("age_sec"), None)
+                    route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
+                    if route_age is None:
+                        route_summaries.append(f"{route_exchange}:{route_status}")
+                    else:
+                        route_summaries.append(
+                            f"{route_exchange}:{route_age:.0f}s/{route_bars}b"
+                        )
+                if route_summaries:
+                    item += " routes=[" + ",".join(route_summaries[:4]) + "]"
+            route_errors = row.get("exchange_errors")
+            if isinstance(route_errors, list) and route_errors:
+                item += " route_err=" + ";".join(str(error) for error in route_errors)[:100]
             reason = str(row.get("trend_reason") or "").strip()
             if reason:
                 item += f" ({reason[:70]})"
@@ -996,7 +1021,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d"
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    snapshot["off_session"] = session != "REGULAR"
+    snapshot["off_session"] = session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
