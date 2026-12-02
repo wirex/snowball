@@ -77,7 +77,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertFalse(is_active("KOR", at(16, 0)))
 
 
-    def test_kor_worker_and_direct_strategy_calls_obey_0800_1600_window(self):
+    def test_kor_worker_and_direct_engine_ticks_obey_0800_1600_window(self):
         worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
