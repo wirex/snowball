@@ -1306,7 +1306,8 @@ def score_usa_decision(snapshot, now_ts=None):
         )
         if key == "SOXX" and source_frequency == "5m":
             limit += USA_NATIVE_5M_COMPLETION_GRACE_SEC
-        limit += source_delay
+        if not is_support:
+            limit += source_delay
 
         signal, row, reason = _factor_signal(
             key,
