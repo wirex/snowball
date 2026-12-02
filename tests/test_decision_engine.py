@@ -228,23 +228,112 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 )
                 self.assertEqual(result["status"], "PARTIAL" if factor < 1.0 else "READY")
 
-    def test_usa_support_freshness_uses_older_of_price_and_trend_candles(self):
+    def test_vixy_fresh_price_is_not_aged_by_older_trend_history(self):
         snapshot = {
             key: snap(
                 40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
                 key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
-                age=30.0,
+                age=5.0,
             )
             for key in SIMPLE_US_WEIGHTS
         }
-        snapshot["VIXY"]["trend_age_sec"] = 720.0
+        snapshot["VIXY"]["trend_age_sec"] = 420.0
+        snapshot["VIXY"]["usa_support_trend"] = {
+            "ready": True,
+            "trend_score": -40.0,
+            "trend_direction": "BEARISH",
+            "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            "five_minute_bars": 4,
+            "required_bars": 4,
+            "regression_r2": 1.0,
+        }
+        snapshot["VIXY"]["usa_support_trend_age_sec"] = 420.0
+
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
-        self.assertEqual(row["price_age_sec"], 30.0)
-        self.assertEqual(row["trend_age_sec"], 720.0)
-        self.assertEqual(row["age_sec"], 720.0)
-        self.assertEqual(row["freshness_state"], "DELAYED_25")
-        self.assertAlmostEqual(row["freshness_factor"], 0.25)
+        self.assertEqual(row["price_age_sec"], 5.0)
+        self.assertEqual(row["trend_age_sec"], 420.0)
+        self.assertEqual(row["age_sec"], 5.0)
+        self.assertEqual(row["freshness_state"], "FRESH")
+        self.assertAlmostEqual(row["price_freshness_factor"], 1.0)
+        self.assertAlmostEqual(row["trend_freshness_factor"], 0.5)
+        self.assertAlmostEqual(row["trend_quality_factor"], 0.5)
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.65)
+        self.assertAlmostEqual(result["component_scores"]["VIXY"], 14.0, places=2)
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["VIXY"], 12.0 * 0.65, places=2
+        )
+
+    def test_vixy_uses_latest_price_age_for_price_decay_only(self):
+        snapshot = {
+            key: snap(
+                40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=10.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["timestamp"] = NOW - 602.0
+        snapshot["VIXY"]["age_sec"] = 602.0
+        snapshot["VIXY"]["trend_age_sec"] = 362.0
+        snapshot["VIXY"]["usa_support_trend"] = {
+            "ready": True,
+            "trend_score": -40.0,
+            "trend_direction": "BEARISH",
+            "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            "five_minute_bars": 4,
+            "required_bars": 4,
+            "regression_r2": 0.01,
+        }
+        snapshot["VIXY"]["usa_support_trend_age_sec"] = 362.0
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        self.assertEqual(row["age_sec"], 602.0)
+        self.assertAlmostEqual(row["price_freshness_factor"], 0.25)
+        self.assertAlmostEqual(row["trend_freshness_factor"], 0.5)
+        self.assertAlmostEqual(row["trend_quality_factor"], 0.05)
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.335)
+        self.assertAlmostEqual(row["effective_score"], row["raw_score"] * 0.25)
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["VIXY"],
+            12.0 * 0.25 * 0.335,
+            places=2,
+        )
+
+    def test_vixy_latest_momentum_can_contribute_while_sparse_trend_is_waiting(self):
+        snapshot = {
+            key: snap(
+                40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=5.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["trend_score"] = None
+        snapshot["VIXY"]["trend"] = {
+            "ready": False,
+            "five_minute_bars": 7,
+            "required_bars": 10,
+            "reason": "희소 5m 완료봉 부족(7/10)",
+        }
+        snapshot["VIXY"]["trend_age_sec"] = 600.0
+        snapshot["VIXY"].update({
+            "change_1m_pct": 0.2,
+            "change_5m_pct": 0.7,
+            "change_15m_pct": 1.2,
+        })
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        expected = -0.30 * (row["momentum_score"] / 100.0) * 100.0
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(row["momentum_fallback"], "MOMENTUM_ONLY")
+        self.assertAlmostEqual(result["component_scores"]["VIXY"], expected, places=2)
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.30)
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["VIXY"], 12.0 * 0.30, places=2
+        )
 
     def test_usa_support_etf_older_than_15_minutes_is_excluded(self):
         snapshot = {
