@@ -1077,6 +1077,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         )
         self.assertIn('source="KIS OpenAPI per-symbol SQLite"', collector)
         self.assertIn('"symbol_db_completed_1m_aggregated_5m"', collector)
+        self.assertIn("analyze_support_sparse_intraday_trend", collector)
+        self.assertIn('ticker in {"VIXY", "USO", "IEF", "UUP"}', collector)
         self.assertNotIn("_USA_KIS_5M_TREND_CACHE", collector)
         self.assertNotIn("_USA_KIS_1M_BAR_CACHE", collector)
 
