@@ -54,6 +54,12 @@ def _symbol_market_db_connection(symbol):
             bar_timestamp REAL,
             updated_at REAL NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS symbol_trend_context (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            symbol TEXT NOT NULL,
+            trend_json TEXT NOT NULL,
+            updated_at REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS symbol_bars (
             interval_minutes INTEGER NOT NULL,
             bar_timestamp REAL NOT NULL,
@@ -473,6 +479,73 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         "bar_timestamp": bar_timestamp,
     }
     return snapshot
+
+
+def _symbol_market_db_upsert_trend_context(symbol, trend, now_ts=None):
+    """Persist the last successfully computed USA slow-ETF trend in its symbol DB."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if ticker not in {"IEF", "UUP"} or not isinstance(trend, dict):
+        return False
+    score = _symbol_market_db_number(trend.get("trend_score"), None)
+    bar_timestamp = _symbol_market_db_number(
+        trend.get("last_bar_timestamp"), None
+    )
+    if score is None or bar_timestamp is None or not bool(trend.get("ready")):
+        return False
+    payload = dict(trend)
+    payload["trend_score"] = max(-100.0, min(100.0, float(score)))
+    payload["last_bar_timestamp"] = float(bar_timestamp)
+    payload["ready"] = True
+    updated_at = float(now_ts if now_ts is not None else time.time())
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        connection.execute(
+            """
+            INSERT INTO symbol_trend_context(id, symbol, trend_json, updated_at)
+            VALUES(1, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                symbol=excluded.symbol,
+                trend_json=excluded.trend_json,
+                updated_at=excluded.updated_at
+            """,
+            (ticker, json.dumps(payload, ensure_ascii=False), updated_at),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return True
+
+
+def _symbol_market_db_get_trend_context(symbol):
+    """Read the last persisted valid slow-context trend from a symbol's DB."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if ticker not in {"IEF", "UUP"}:
+        return None
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        row = connection.execute(
+            "SELECT trend_json, updated_at FROM symbol_trend_context WHERE id = 1"
+        ).fetchone()
+    finally:
+        connection.close()
+    if row is None:
+        return None
+    try:
+        trend = json.loads(row["trend_json"])
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(trend, dict) or not bool(trend.get("ready")):
+        return None
+    if _symbol_market_db_number(trend.get("trend_score"), None) is None:
+        return None
+    if _symbol_market_db_number(trend.get("last_bar_timestamp"), None) is None:
+        return None
+    trend["cache_updated_at"] = float(row["updated_at"] or 0.0)
+    return trend
 
 
 def _symbol_market_db_get_snapshots(symbols, now_ts=None):
@@ -1525,6 +1598,53 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             selected_snapshot.get("trend")
             if isinstance(selected_snapshot.get("trend"), dict) else {}
         )
+        if ticker in {"IEF", "UUP"}:
+            # Save only a newly computed valid trend. Price/momentum fields are
+            # deliberately not cached as slow macro context.
+            current_support_trend = selected_snapshot.get("usa_support_trend")
+            current_valid_trend = (
+                current_support_trend
+                if isinstance(current_support_trend, dict)
+                and bool(current_support_trend.get("ready"))
+                and _symbol_market_db_number(current_support_trend.get("trend_score"), None) is not None
+                else trend
+            )
+            if (
+                isinstance(current_valid_trend, dict)
+                and bool(current_valid_trend.get("ready"))
+                and _symbol_market_db_number(current_valid_trend.get("trend_score"), None) is not None
+            ):
+                current_valid_trend = dict(current_valid_trend)
+                if _symbol_market_db_number(current_valid_trend.get("last_bar_timestamp"), None) is None:
+                    current_valid_trend["last_bar_timestamp"] = _symbol_market_db_number(
+                        selected_snapshot.get("trend_source_timestamp"),
+                        _symbol_market_db_number(selected_snapshot.get("timestamp"), None),
+                    )
+                _symbol_market_db_upsert_trend_context(
+                    ticker, current_valid_trend, now_ts=now_ts
+                )
+
+            cached_trend = _symbol_market_db_get_trend_context(ticker)
+            if isinstance(cached_trend, dict):
+                trend_bar_ts = _symbol_market_db_number(
+                    cached_trend.get("last_bar_timestamp"), None
+                )
+                trend_age_sec = (
+                    max(0.0, float(now_ts) - (trend_bar_ts + 300.0))
+                    if trend_bar_ts is not None else None
+                )
+                if trend_age_sec is not None and trend_age_sec <= 72.0 * 3600.0:
+                    selected_snapshot["usa_support_trend"] = dict(cached_trend)
+                    selected_snapshot["usa_support_trend_age_sec"] = trend_age_sec
+                    selected_snapshot["usa_support_trend_cached"] = (
+                        not isinstance(current_valid_trend, dict)
+                        or _symbol_market_db_number(
+                            current_valid_trend.get("last_bar_timestamp"), None
+                        ) != trend_bar_ts
+                    )
+                    selected_snapshot["usa_support_trend_source_basis"] = (
+                        "symbol_db_persisted_slow_context"
+                    )
         selected_snapshot["exchange_diagnostics"] = route_diagnostics
         selected_snapshot["exchange_errors"] = list(exchange_errors)
         selected_snapshot["trend_ready"] = bool(trend.get("ready"))
