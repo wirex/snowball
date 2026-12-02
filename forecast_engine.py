@@ -1309,9 +1309,23 @@ def score_usa_decision(snapshot, now_ts=None):
         if not is_support:
             limit += source_delay
 
+        scoring_item = item
+        if is_support and isinstance(item, dict):
+            usa_support_trend = item.get("usa_support_trend")
+            if isinstance(usa_support_trend, dict) and bool(usa_support_trend.get("ready")):
+                scoring_item = dict(item)
+                scoring_item["trend"] = dict(usa_support_trend)
+                scoring_item["trend_score"] = usa_support_trend.get("trend_score")
+                scoring_item["trend_direction"] = usa_support_trend.get("trend_direction")
+                scoring_item["trend_history_bars"] = usa_support_trend.get(
+                    "five_minute_bars"
+                )
+                scoring_item["trend_source_basis"] = item.get(
+                    "usa_support_trend_source_basis"
+                ) or "symbol_db_support_sparse_regression"
         signal, row, reason = _factor_signal(
             key,
-            item,
+            scoring_item,
             now_ts=now_value,
             max_age_sec=limit,
             inverse=key in _INVERSE_FACTORS,
@@ -1322,7 +1336,11 @@ def score_usa_decision(snapshot, now_ts=None):
         freshness_state = "FRESH" if row.get("freshness_ok") else "STALE_EXCLUDED"
         if is_support:
             trend_age = _number(
-                (item or {}).get("trend_age_sec"), None
+                (item or {}).get("usa_support_trend_age_sec")
+                if isinstance((item or {}).get("usa_support_trend"), dict)
+                and bool((item or {}).get("usa_support_trend", {}).get("ready"))
+                else (item or {}).get("trend_age_sec"),
+                None,
             ) if isinstance(item, dict) else None
             row["price_age_sec"] = age
             row["trend_age_sec"] = trend_age
@@ -1365,7 +1383,10 @@ def score_usa_decision(snapshot, now_ts=None):
             )
             row["freshness_usable"] = signal is not None
 
-        nested_trend = item.get("trend") if isinstance(item, dict) else None
+        nested_trend = (
+            scoring_item.get("trend")
+            if isinstance(scoring_item, dict) else None
+        )
         if signal is not None:
             if (
                 is_support and isinstance(nested_trend, dict)
