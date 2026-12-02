@@ -48,98 +48,6 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_data_wait_reason_names_only_the_unready_usa_factor(self):
-        from forecast_engine import score_usa_decision
-
-        now_ts = 1_800_000_000.0
-
-        def ready_factor(age_sec=30.0):
-            return {
-                "last": 100.0,
-                "timestamp": now_ts - age_sec - 60.0,
-                "age_sec": age_sec,
-                "source": "KIS OpenAPI",
-                "source_frequency": "1m",
-                "trend": {
-                    "ready": True, "trend_score": 25.0,
-                    "five_minute_bars": 12, "required_bars": 10,
-                },
-                "trend_score": 25.0,
-                "change_1m_pct": 0.10,
-                "change_5m_pct": 0.30,
-                "change_15m_pct": 0.50,
-            }
-
-        snapshot = {
-            key: ready_factor()
-            for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
-        }
-        snapshot["SOXX"] = ready_factor(age_sec=9180.0)
-
-        result = score_usa_decision(snapshot, now_ts=now_ts)
-
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertIsNotNone(result["component_scores"]["QQQ"])
-        self.assertIsNone(result["component_scores"]["SOXX"])
-        self.assertIn("SOXX", result["reason"])
-        self.assertIn("오래된 분봉(9180s", result["reason"])
-        self.assertNotIn("QQQ", result["reason"])
-        self.assertNotIn("전체가 신선한", result["reason"])
-
-    def test_kor_data_wait_reason_lists_missing_us_context_without_blaming_ready_factors(self):
-        from forecast_engine import score_kor_decision
-
-        now_ts = 1_800_000_000.0
-
-        def ready_factor():
-            return {
-                "last": 100.0,
-                "timestamp": now_ts - 90.0,
-                "age_sec": 30.0,
-                "source": "KIS OpenAPI",
-                "source_frequency": "1m",
-                "trend": {
-                    "ready": True, "trend_score": 20.0,
-                    "five_minute_bars": 12, "required_bars": 10,
-                },
-                "trend_score": 20.0,
-                "change_1m_pct": 0.05,
-                "change_5m_pct": 0.15,
-                "change_15m_pct": 0.25,
-            }
-
-        snapshot = {
-            "futures": ready_factor(),
-            "stocks": {
-                "SAMSUNG": ready_factor(),
-                "SK_HYNIX": ready_factor(),
-            },
-            "us_market": {
-                "QQQ": ready_factor(),
-                "SOXX": ready_factor(),
-                "VIXY": None,
-                "USO": None,
-                "IEF": None,
-                "UUP": None,
-            },
-        }
-
-        result = score_kor_decision(snapshot, now_ts=now_ts)
-
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertIsNotNone(result["component_scores"]["K200F"])
-        self.assertIsNotNone(result["component_scores"]["SAMSUNG"])
-        self.assertIsNotNone(result["component_scores"]["SK_HYNIX"])
-        self.assertIsNotNone(result["us_market_scores"]["QQQ"])
-        self.assertIsNotNone(result["us_market_scores"]["SOXX"])
-        self.assertIn("US_VIXY", result["reason"])
-        self.assertIn("US_MARKET (2/6개 준비", result["reason"])
-        self.assertNotIn("K200F (", result["reason"])
-        self.assertNotIn("SAMSUNG (", result["reason"])
-        self.assertNotIn("SK_HYNIX (", result["reason"])
-        self.assertNotIn("US_QQQ (", result["reason"])
-        self.assertNotIn("US_SOXX (", result["reason"])
-
     def test_kor_and_usa_share_one_completed_bar_trend_analyzer(self):
         from forecast_engine import analyze_completed_trend
 
@@ -176,28 +84,6 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertLess(turn["trend_score"], 0.0)
         self.assertEqual(up["basis"], "COMMON_MULTI_HORIZON_5M_OHLC_STRUCTURE")
 
-
-
-    def test_close_only_fx_points_use_completed_real_timestamp_bars(self):
-        base_ts = (1_795_000_000 // 300) * 300
-        points = [
-            {
-                "timestamp": base_ts + index * 60,
-                "close": 1460.0 + index * 0.08,
-            }
-            for index in range(61)
-        ]
-        # The final source minute is still forming; only the first 60 are complete.
-        now_ts = base_ts + 60 * 60 + 30
-        result = strategy.analyze_completed_close_points(
-            points,
-            now_ts=now_ts,
-            input_interval_minutes=1,
-        )
-        self.assertTrue(result["ready"])
-        self.assertEqual(result["five_minute_bars"], 12)
-        self.assertEqual(result["completed_source_bars"], 60)
-        self.assertEqual(result["source_bar_type"], "CLOSE_ONLY_FLAT_OHLC")
 
 
     def test_shared_trend_engine_waits_without_real_bar_timestamps(self):

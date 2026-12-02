@@ -7,14 +7,19 @@ USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 
 
 def _market_regime_engine_window_active(mode, now_kst=None):
-    """KOR analysis is session-bounded; USA analysis remains active 24 hours."""
+    """KOR analysis: 08:00~16:00; USA analysis: 18:00~next day 17:00 KST.
+
+    The USA window intentionally pauses from 17:00 up to (but not including)
+    18:00 KST. Direction analysis remains separate from order eligibility:
+    live USA orders still require the REGULAR session and /auto on.
+    """
     mode = str(mode or "").upper().strip()
     now_kst = _as_kst_datetime(now_kst)
+    local_clock = now_kst.time().replace(tzinfo=None)
     if mode == "KOR":
-        local_clock = now_kst.time().replace(tzinfo=None)
         return dtime(8, 0) <= local_clock < dtime(16, 0)
     if mode == "USA":
-        return True
+        return local_clock >= dtime(18, 0) or local_clock < dtime(17, 0)
     return False
 
 
@@ -24,7 +29,7 @@ def _market_regime_engine_window_wait_result(mode, now_kst=None):
     now_kst = _as_kst_datetime(now_kst)
     window = (
         "08:00~16:00 KST" if mode == "KOR"
-        else "24시간 (00:00~24:00 KST, 데이터 이용 가능 시 분석)"
+        else "18:00~익일 17:00 KST (17:00~18:00 분석 중지)"
     )
     return {
         "market": mode,
@@ -287,35 +292,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
             trend_ready = "Y" if bool(row.get("trend_ready")) else "N"
-            source_exchange = str(row.get("source_exchange") or "-")
             item = (
-                f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
+                f"{key}:{score_text}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
-            # Show both configured exchange routes for primary ETF anchors.
-            # This makes a stale DAYMARKET route distinguishable from a fresh
-            # native-exchange route without exposing raw KIS response payloads.
-            route_diagnostics = row.get("exchange_diagnostics")
-            if key in {"QQQ", "SOXX"} and isinstance(route_diagnostics, list):
-                route_summaries = []
-                for route in route_diagnostics:
-                    if not isinstance(route, dict):
-                        continue
-                    route_exchange = str(route.get("exchange") or "?")
-                    route_status = str(route.get("status") or "UNKNOWN")
-                    route_age = _safe_float(route.get("age_sec"), None)
-                    route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
-                    if route_age is None:
-                        route_summaries.append(f"{route_exchange}:{route_status}")
-                    else:
-                        route_summaries.append(
-                            f"{route_exchange}:{route_age:.0f}s/{route_bars}b"
-                        )
-                if route_summaries:
-                    item += " routes=[" + ",".join(route_summaries[:4]) + "]"
-            route_errors = row.get("exchange_errors")
-            if isinstance(route_errors, list) and route_errors:
-                item += " route_err=" + ";".join(str(error) for error in route_errors)[:100]
             reason = str(row.get("trend_reason") or "").strip()
             if reason:
                 item += f" ({reason[:70]})"
@@ -645,8 +625,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
     else:
-        # USA direction management runs on every supported data session.
-        # The final order gate applies the centralized blackout timetable and session calendar.
+        # USA entries/exits are eligible throughout the 23-hour engine window.
+        # The final order gate separately blocks KIS GAP and unsupported sessions.
         entry_start = None
 
     fast_state = _decision_engine_trade_state_load()
@@ -1021,7 +1001,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d"
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    snapshot["off_session"] = session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+    snapshot["off_session"] = session != "REGULAR"
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
@@ -1038,21 +1018,21 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         "USA", completed_bar_key, snapshot=snapshot
     )
     _market_regime_publish_status("USA", result, now_kst=now_kst)
-    if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:
+    if session == "REGULAR":
         _market_regime_apply_direction("USA", result, now_kst=now_kst)
     return result
 def usa_market_regime_thread():
-    """Run USA Decision Engine analysis continuously, 24 hours a day."""
+    """Run USA analysis from 18:00 to next-day 17:00 KST; pause for one hour."""
     log_to_file(
         "🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 "
-        "| 분석시간=24시간 (00:00~24:00 KST) "
-        "| 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 "
-        "| DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 "
-        "| 추세필터=완료 5분봉 구조 "
+        f"| 방향평가=18:00~익일 17:00 KST (17:00~18:00 중지) "
+        f"| DAYMARKET 세션 연속 데이터 사용 "
+        "| 평가=KIS 완료 1분봉마다 | 추세필터=완료 5분봉 구조 "
         "| 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF "
-        "| 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용"
+        "| 실제 주문은 REGULAR + /auto on에서만 허용"
     )
     last_minute_key = ""
+    last_daymarket_warmup_bucket = ""
     last_window_active = None
     while True:
         try:
@@ -1062,9 +1042,42 @@ def usa_market_regime_thread():
                 status = "ACTIVE" if window_active else "SUSPENDED"
                 log_to_file(
                     f"🇺🇸 [USA DECISION ENGINE] {status} "
-                    f"| 분석시간=24시간 | 현재={now_kst:%H:%M:%S}"
+                    f"| 분석시간=18:00~익일 17:00 KST "
+                    f"| 현재={now_kst:%H:%M:%S}"
                 )
                 last_window_active = window_active
+            if not window_active:
+                # The fixed daily 17:00~18:00 KST pause is analysis-free.
+                # Keep the DAYMARKET data-only warm-up when KIS still labels
+                # the current session as DAY; do not score or publish here.
+                if get_usa_session(now_kst) == "DAY":
+                    warmup_bucket = str(int(now_kst.timestamp() // 300.0))
+                    if warmup_bucket != last_daymarket_warmup_bucket:
+                        try:
+                            kis_collector = globals().get("_fetch_kis_usa_simple_snapshot")
+                            if not callable(kis_collector):
+                                raise RuntimeError("KIS USA simple-input collector unavailable")
+                            raw = kis_collector(now_ts=now_kst.timestamp())
+                            soxx_trend = ((raw.get("SOXX") or {}).get("trend") or {})
+                            ief_trend = ((raw.get("IEF") or {}).get("trend") or {})
+                            vixy_trend = ((raw.get("VIXY") or {}).get("trend") or {})
+                            log_to_file(
+                                "📚 [USA DAYMARKET WARMUP] KIS 핵심 ETF 완료 5분봉 저장 "
+                                f"| SOXX={'READY' if soxx_trend.get('ready') else 'WAIT'} "
+                                f"| IEF={'READY' if ief_trend.get('ready') else 'WAIT'} "
+                                f"| VIXY={'READY' if vixy_trend.get('ready') else 'WAIT'} "
+                                "| 평가·알림·주문 미실행"
+                            )
+                        except Exception as warmup_exc:
+                            log_event_keepalive(
+                                "USA_DAYMARKET_WARMUP_ERROR",
+                                "⚠️ [USA DAYMARKET WARMUP] KIS 이력 수집 실패 — 다음 5분 주기 재시도 "
+                                f"| {type(warmup_exc).__name__}: {warmup_exc}",
+                                interval_sec=300,
+                            )
+                        last_daymarket_warmup_bucket = warmup_bucket
+                time.sleep(1.0)
+                continue
 
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             minute_key = now_ny.strftime("%Y%m%d%H%M")
