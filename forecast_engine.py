@@ -378,7 +378,9 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
     }
 
 
-def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
+def analyze_support_sparse_intraday_trend(
+    candles, interval_minutes=5, window_minutes=90.0, max_gap_minutes=45.0,
+):
     """Low-density trend fallback for USA supporting ETFs, using real completed candles only.
 
     This deliberately does not relax QQQ/SOXX anchor requirements or the common
@@ -416,10 +418,12 @@ def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
         }
 
     latest_ts = valid[-1]["timestamp"]
-    # Use only a recent, bounded real-candle window. Missing buckets stay gaps.
+    # Use a bounded real-candle window. Slow IEF/UUP context may span
+    # multiple sessions; gaps remain real gaps and are never filled synthetically.
+    window_sec = max(15.0 * 60.0, _number(window_minutes, 90.0) * 60.0)
     recent = [
         row for row in valid
-        if row["timestamp"] >= latest_ts - 90.0 * 60.0
+        if row["timestamp"] >= latest_ts - window_sec
     ]
     count = len(recent)
     span_seconds = (
@@ -447,9 +451,14 @@ def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
         for index in range(1, count)
     ]
     max_gap_seconds = max(gaps, default=0.0)
-    if max_gap_seconds > 45.0 * 60.0:
+    max_allowed_gap_sec = max(
+        15.0 * 60.0, _number(max_gap_minutes, 45.0) * 60.0
+    )
+    if max_gap_seconds > max_allowed_gap_sec:
         return dict(base, reason=(
-            f"보조 ETF 희소 5m 공백 과다({max_gap_seconds / 60.0:.1f}분)"
+            f"보조 ETF 희소 5m 공백 과다"
+            f"({max_gap_seconds / 60.0:.1f}/"
+            f"{max_allowed_gap_sec / 60.0:.1f}분)"
         ))
 
     # OLS on log-price against elapsed 30-minute units. This uses actual
