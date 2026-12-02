@@ -6,7 +6,9 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.02.45
-# 12.02.45: Route IEF through NASDAQ-only history; persist KIS OAuth tokens and diagnose HTTP 403 responses.\n# 12.02.44: Close SQLite test fixture connection and align USA route diagnostic tests.\n# 12.02.42: Bind slow trend DB helpers and align regression coverage with IEF/UUP KIS routes.
+# 12.02.45: Route IEF through NASDAQ-only history; persist KIS OAuth tokens and diagnose HTTP 403 responses.
+# 12.02.44: Close SQLite test fixture connection and align USA route diagnostic tests.
+# 12.02.42: Bind slow trend DB helpers and align regression coverage with IEF/UUP KIS routes.
 # 12.02.41: Merge complete SQLite 1m aggregates into IEF/UUP slow 5m trend history.
 # 12.02.40: Remove USA ETF age-based freshness gates, score decay, and cache expiry.
 # 12.02.39: Refresh trend receipt metadata on valid parsed KIS responses even when no new completed 5m bar is stored.
