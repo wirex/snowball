@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.09
-# 12.02.09: Fix shared completed-trend import and KOR FX close-only bar adaptation.
+# Version: 12.02.10
+# 12.02.10: Explain KIS token failures/cooldowns and fix KOR program-flow query parameters.
 # 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
 
 # 12.02.06: Unify KOR/USA forecast scoring; strict complete inputs and 60% directional consensus.
@@ -27,7 +27,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.09"
+VERSION = "12.02.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -407,6 +407,7 @@ KOR_NXT_PREMARKET_LOCK = threading.Lock()
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
+KIS_TOKEN_LAST_ERROR = ""
 KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
 # Serialize complete broker calls and isolate the result for each calling market thread.
@@ -4850,11 +4851,27 @@ def kis_request(method, url, **kwargs):
 
 def get_access_token():
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
-    global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS
+    global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS, KIS_TOKEN_LAST_ERROR
 
     now = time.time()
     if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
         return ACCESS_TOKEN
+
+    # Fail early and explain missing local config without sending an invalid token request.
+    missing = [
+        key for key in ("URL_BASE", "APP_KEY", "APP_SECRET")
+        if not str(CONFIG.get(key) or "").strip()
+    ]
+    if missing:
+        KIS_TOKEN_LAST_ERROR = "CONFIG_MISSING:" + ",".join(missing)
+        if now - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
+            log_to_file(
+                "❌ [AUTH] KIS 인증 설정 누락: "
+                + ", ".join(missing)
+            )
+            KIS_TOKEN_LAST_FAIL_LOG_TS = now
+        return None
+
     if now < KIS_TOKEN_RETRY_AFTER:
         return None
 
@@ -4865,11 +4882,14 @@ def get_access_token():
         if now < KIS_TOKEN_RETRY_AFTER:
             return None
 
-        url = f"{CONFIG.get('URL_BASE')}/oauth2/tokenP"
+        base_url = str(CONFIG.get("URL_BASE") or "").strip().rstrip("/")
+        app_key = str(CONFIG.get("APP_KEY") or "").strip()
+        app_secret = str(CONFIG.get("APP_SECRET") or "").strip()
+        url = f"{base_url}/oauth2/tokenP"
         body = {
             "grant_type": "client_credentials",
-            "appkey": CONFIG.get("APP_KEY"),
-            "appsecret": CONFIG.get("APP_SECRET"),
+            "appkey": app_key,
+            "appsecret": app_secret,
         }
 
         try:
@@ -4879,21 +4899,45 @@ def get_access_token():
                 ACCESS_TOKEN = res_json["access_token"]
                 TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
                 KIS_TOKEN_RETRY_AFTER = 0.0
+                KIS_TOKEN_LAST_ERROR = ""
                 log_to_file("🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료")
                 return ACCESS_TOKEN
 
+            response_payload = {}
+            try:
+                response_payload = res.json()
+            except Exception:
+                response_payload = {}
+            message_code = str(response_payload.get("msg_cd") or "").strip()
+            message_text = str(response_payload.get("msg1") or "").strip()
+            for secret in (app_key, app_secret):
+                if secret:
+                    message_text = message_text.replace(secret, "[REDACTED]")
+            detail = " ".join(
+                part for part in (
+                    f"HTTP {res.status_code}",
+                    message_code,
+                    message_text[:160],
+                ) if part
+            )
+            KIS_TOKEN_LAST_ERROR = detail or f"HTTP {res.status_code}"
             KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
             if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
                 log_to_file(
-                    f"⚠️ [AUTH] 토큰 발급 실패 status={res.status_code} "
+                    f"⚠️ [AUTH] AccessToken 발급 실패: {KIS_TOKEN_LAST_ERROR} "
                     f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
                 )
                 KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
         except Exception as e:
+            error_text = f"{type(e).__name__}: {str(e)[:140]}"
+            for secret in (app_key, app_secret):
+                if secret:
+                    error_text = error_text.replace(secret, "[REDACTED]")
+            KIS_TOKEN_LAST_ERROR = error_text
             KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
             if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
                 log_to_file(
-                    f"❌ [AUTH] 토큰 발급 예외: {type(e).__name__}: {e} "
+                    f"❌ [AUTH] AccessToken 발급 예외: {KIS_TOKEN_LAST_ERROR} "
                     f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
                 )
                 KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
@@ -10737,7 +10781,11 @@ def _fetch_kor_program_flow():
         return None
     response = kis_request(
         "GET", url, headers=headers,
-        params={"MRKT_DIV_CLS_CODE": "1"}, timeout=6
+        params={
+            "EXCH_DIV_CLS_CODE": "J",  # KRX
+            "MRKT_DIV_CLS_CODE": "1",  # KOSPI
+        },
+        timeout=6
     ).json()
     if str(response.get("rt_cd") or "") != "0":
         raise ValueError(
