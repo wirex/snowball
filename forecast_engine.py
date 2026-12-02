@@ -1570,7 +1570,7 @@ def score_usa_decision(snapshot, now_ts=None):
             SIMPLE_US_WEIGHTS,
             component_rows=rows,
             data_key=data_key,
-            reason="USA 핵심 앵커(QQQ/SOXX) + 보조 ETF 부분 점수 | " + " | ".join(reasons),
+            reason="USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | " + " | ".join(reasons),
             missing=missing + fallbacks + freshness_fallbacks + trend_fallbacks,
             extra=extra,
             consensus_values=raw_values,
