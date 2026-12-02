@@ -34,6 +34,8 @@ EXPECTED = {
     "_symbol_market_db_get_snapshot",
     "_symbol_market_db_get_snapshots",
     "_refresh_usa_symbol_market_db",
+    "_fetch_kis_usa_kor_context_history",
+    "_market_regime_read_kor_us_context_snapshot",
     "_market_regime_fetch_shared_usa_snapshot",
     "_market_regime_read_usa_symbol_db_snapshot",
     "_kis_market_regime_pick",
@@ -65,6 +67,12 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.addCleanup(self.db_tempdir.cleanup)
         self.namespace = {
             "time": time,
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "threading": threading,
+            "LIVE_CONFIG": {},
+            "usa_session_from_kst": lambda _value: "REGULAR",
             "SYMBOL_MARKET_DB_DIR": os.path.join(self.db_tempdir.name, "symbols"),
         }
         self.installed = install_market_data_runtime(self.namespace)
@@ -260,6 +268,91 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(db_dir, "QQQ.sqlite3")))
         self.assertTrue(os.path.exists(os.path.join(db_dir, "SOXX.sqlite3")))
 
+    def test_kor_us_context_reads_latest_regular_session_not_thin_day_rows(self):
+        now_ts = datetime(
+            2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        regular_open = datetime(
+            2026, 12, 1, 9, 30, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        upsert = self.installed["_symbol_market_db_upsert_bars"]
+
+        for ticker_index, ticker in enumerate(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")):
+            minute_bars = [
+                {
+                    "timestamp": regular_open + index * 60.0,
+                    "open": 100.0 + index * 0.01,
+                    "high": 100.2 + index * 0.01,
+                    "low": 99.8 + index * 0.01,
+                    "close": 100.0 + index * 0.01,
+                    "volume": 100.0,
+                    "_cycle_key": "2026-12-01",
+                    "_source_session": "REGULAR",
+                }
+                for index in range(70)
+            ]
+            five_minute_bars = [
+                {
+                    "timestamp": regular_open + index * 300.0,
+                    "open": 100.0 + index * 0.05,
+                    "high": 100.3 + index * 0.05,
+                    "low": 99.8 + index * 0.05,
+                    "close": 100.0 + index * 0.05,
+                    "volume": 500.0,
+                    "_cycle_key": "2026-12-01",
+                    "_source_session": "REGULAR",
+                }
+                for index in range(12)
+            ]
+            # Later DAY-market rows must not displace the latest standard
+            # U.S. REGULAR session selected for the Korean market context.
+            day_stamp = datetime(
+                2026, 12, 2, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+            ).timestamp()
+            day_bars = [{
+                "timestamp": day_stamp,
+                "open": 120.0,
+                "high": 121.0,
+                "low": 119.0,
+                "close": 120.5,
+                "volume": 1.0,
+                "_cycle_key": "2026-12-02",
+                "_source_session": "DAY",
+            }]
+            upsert(
+                ticker, minute_bars, source_exchange="NAS",
+                source_timezone="America/New_York", fetched_at=now_ts,
+                source_session="REGULAR", cycle_key="2026-12-01",
+                interval_minutes=1,
+            )
+            upsert(
+                ticker, five_minute_bars, source_exchange="NAS",
+                source_timezone="America/New_York", fetched_at=now_ts,
+                source_session="REGULAR", cycle_key="2026-12-01",
+                interval_minutes=5,
+            )
+            upsert(
+                ticker, day_bars, source_exchange="BAA",
+                source_timezone="Asia/Seoul", fetched_at=now_ts,
+                source_session="DAY", cycle_key="2026-12-02",
+                interval_minutes=1,
+            )
+
+        snapshot = self.installed["_market_regime_read_kor_us_context_snapshot"](
+            now_ts=now_ts
+        )
+        for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"):
+            with self.subTest(ticker=ticker):
+                row = snapshot[ticker]
+                self.assertEqual(row["source_session"], "REGULAR")
+                self.assertEqual(row["symbol_db"]["cycle_key"], "2026-12-01")
+                self.assertEqual(row["source_frequency"], "1m")
+                self.assertEqual(row["trend_source_frequency"], "5m")
+                self.assertTrue(row["trend"]["ready"])
+                self.assertIsNotNone(row["change_15m_pct"])
+                self.assertLess(row["age_sec"], 259200.0)
+        self.assertEqual(snapshot["errors"], {})
+
     def test_kor_and_usa_read_the_same_shared_symbol_database_snapshot(self):
         calls = []
         symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
@@ -386,6 +479,78 @@ class MarketDataRuntimeTests(unittest.TestCase):
         for session in ("GAP", "CLOSED", "", None):
             with self.subTest(session=session):
                 self.assertEqual(pinc(session), "1")
+
+    def test_kor_context_history_follows_official_kis_pagination_contract(self):
+        now_ts = datetime(
+            2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        base = datetime(
+            2026, 12, 1, 10, 0, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        calls = []
+
+        def fake_api_get(_path, _tr_id, params, timeout=7):
+            del timeout
+            copied = dict(params)
+            calls.append(copied)
+            interval = int(params["NMIN"])
+            page = 1 if params["NEXT"] == "" else 2
+            first_stamp = base + (10 if page == 1 else 8) * interval * 60.0
+            bars = [{
+                "timestamp": first_stamp,
+                "open": 100.0,
+                "high": 101.0,
+                "low": 99.0,
+                "close": 100.5,
+                "volume": 100.0,
+            }, {
+                "timestamp": first_stamp - interval * 60.0,
+                "open": 100.5,
+                "high": 101.5,
+                "low": 99.5,
+                "close": 101.0,
+                "volume": 120.0,
+            }]
+            return {
+                "output2": [{"xymd": "20261201", "xhms": "100000"}],
+                "parsed": bars,
+                "_kis_tr_cont": "M" if page == 1 else "",
+                "msg_cd": "MCA00000",
+                "msg1": "정상처리 되었습니다.",
+            }
+
+        self.namespace.update({
+            "_kis_market_regime_api_get": fake_api_get,
+            "_kis_market_regime_parse_bars": (
+                lambda payload, **_kwargs: payload.get("parsed") or []
+            ),
+        })
+        errors = self.installed["_fetch_kis_usa_kor_context_history"](
+            now_ts=now_ts, symbols=("QQQ",)
+        )
+
+        self.assertEqual(errors, {})
+        self.assertEqual(len(calls), 4)  # 2 intervals × 2 pages.
+        for interval in (5, 1):
+            interval_calls = [row for row in calls if row["NMIN"] == str(interval)]
+            self.assertEqual(len(interval_calls), 2)
+            first, second = interval_calls
+            self.assertEqual(first["PINC"], "1")
+            self.assertEqual(first["NEXT"], "")
+            self.assertEqual(first["KEYB"], "")
+            self.assertEqual(first["NREC"], "120")
+            self.assertEqual(second["PINC"], "1")
+            self.assertEqual(second["NEXT"], "1")
+            self.assertTrue(second["KEYB"])
+        stored_1m = self.installed["_symbol_market_db_get_bars"](
+            "QQQ", 1, now_ts=now_ts
+        )
+        stored_5m = self.installed["_symbol_market_db_get_bars"](
+            "QQQ", 5, now_ts=now_ts
+        )
+        self.assertEqual(len(stored_1m), 4)
+        self.assertEqual(len(stored_5m), 4)
+        self.assertTrue(all(row["_source_session"] == "REGULAR" for row in stored_1m))
 
     def test_kis_etf_exchange_routes_are_session_specific(self):
         routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
