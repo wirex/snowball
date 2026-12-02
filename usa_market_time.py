@@ -130,8 +130,8 @@ USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
     {
         "name": "KIS AFTER-to-DAY handoff",
         "timezone": "KST",
-        "start": dtime(8, 0),
-        "end": dtime(10, 0),
+        "start": dtime(8, 50),
+        "end": dtime(10, 30),
     },
     {
         "name": "KST midday volatility pause",
