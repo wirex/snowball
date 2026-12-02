@@ -128,10 +128,10 @@ def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
 # KST windows are fixed local times; NY opening volatility follows DST automatically.
 USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
     {
-        "name": "KIS AFTER-to-DAY handoff",
+        "name": "USA KST morning no-trade window (07:00~10:00)",
         "timezone": "KST",
-        "start": dtime(8, 50),
-        "end": dtime(10, 30),
+        "start": dtime(7, 0),
+        "end": dtime(10, 0),
     },
     {
         "name": "KST midday volatility pause",
