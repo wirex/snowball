@@ -786,8 +786,10 @@ def _factor_signal(
     max_age_sec,
     inverse=False,
     allow_trend_only=False,
+    allow_momentum_only=False,
     trend_quality_factor=1.0,
     trend_quality_r2=None,
+    trend_freshness_factor=1.0,
 ):
     """Build a KIS signal; optionally fall back to a valid trend when momentum is absent."""
     row = {
@@ -818,6 +820,9 @@ def _factor_signal(
             0.0, min(1.0, _number(trend_quality_factor, 1.0) or 0.0)
         ),
         "trend_quality_r2": _number(trend_quality_r2, None),
+        "trend_freshness_factor": max(
+            0.0, min(1.0, _number(trend_freshness_factor, 1.0) or 0.0)
+        ),
         "signal_quality_factor": 1.0,
         "missing_fields": [],
     }
@@ -844,7 +849,8 @@ def _factor_signal(
         row["trend_basis"] = str(nested.get("basis") or "").strip()
     trend = _snapshot_trend_score(snapshot)
     if trend is None:
-        row["missing_fields"].append("completed trend score")
+        if not allow_momentum_only:
+            row["missing_fields"].append("completed trend score")
     else:
         row["trend_score"] = round(_clamp(trend / 100.0) * 100.0, 2)
 
@@ -860,6 +866,8 @@ def _factor_signal(
             row["missing_fields"].append("completed 1m/5m/15m momentum")
     else:
         row["momentum_score"] = round(momentum * 100.0, 2)
+        if trend is None and allow_momentum_only:
+            row["momentum_fallback"] = "MOMENTUM_ONLY"
 
     if row["missing_fields"]:
         if "stale" in row["missing_fields"]:
@@ -906,8 +914,14 @@ def _factor_signal(
 
     trend_signal = (
         _clamp(trend / 100.0) * row["trend_quality_factor"]
+        if trend is not None else 0.0
     )
-    if momentum is None:
+    if trend is None and momentum is not None and allow_momentum_only:
+        # Preserve the original 70/30 allocation: without a usable trend,
+        # only the actually observed 30% momentum share contributes.
+        signal = MOMENTUM_WEIGHT * momentum
+        row["signal_quality_factor"] = MOMENTUM_WEIGHT
+    elif momentum is None:
         signal = trend_signal
         row["signal_quality_factor"] = row["trend_quality_factor"]
     else:
@@ -1332,6 +1346,22 @@ def score_usa_decision(snapshot, now_ts=None):
         scoring_item = item
         trend_quality_factor = 1.0
         trend_quality_r2 = None
+        trend_age = _number(
+            (item or {}).get("usa_support_trend_age_sec")
+            if isinstance(item, dict)
+            and isinstance((item or {}).get("usa_support_trend"), dict)
+            and bool((item or {}).get("usa_support_trend", {}).get("ready"))
+            else (item or {}).get("trend_age_sec"),
+            None,
+        ) if isinstance(item, dict) else None
+        trend_freshness_factor = 1.0
+        trend_effective_age = (
+            trend_age + source_delay if trend_age is not None else None
+        )
+        if key == "VIXY" and trend_effective_age is not None:
+            trend_freshness_factor, _ = _usa_support_freshness_profile(
+                trend_effective_age
+            )
         if is_support and isinstance(item, dict):
             usa_support_trend = item.get("usa_support_trend")
             if isinstance(usa_support_trend, dict) and bool(usa_support_trend.get("ready")):
@@ -1354,6 +1384,9 @@ def score_usa_decision(snapshot, now_ts=None):
                     trend_quality_factor = math.sqrt(max(
                         0.0, min(1.0, trend_quality_r2 or 0.0)
                     ))
+        trend_fit_quality_factor = trend_quality_factor
+        if key == "VIXY":
+            trend_quality_factor *= trend_freshness_factor
         signal, row, reason = _factor_signal(
             key,
             scoring_item,
@@ -1361,30 +1394,33 @@ def score_usa_decision(snapshot, now_ts=None):
             max_age_sec=limit,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
+            allow_momentum_only=(key == "VIXY"),
             trend_quality_factor=trend_quality_factor,
             trend_quality_r2=trend_quality_r2,
+            trend_freshness_factor=trend_freshness_factor,
         )
+        row["trend_fit_quality_factor"] = trend_fit_quality_factor
+        row["trend_effective_age_sec"] = trend_effective_age
         age = row.get("age_sec")
         freshness_factor = 1.0
         freshness_state = "FRESH" if row.get("freshness_ok") else "STALE_EXCLUDED"
         if is_support:
-            trend_age = _number(
-                (item or {}).get("usa_support_trend_age_sec")
-                if isinstance((item or {}).get("usa_support_trend"), dict)
-                and bool((item or {}).get("usa_support_trend", {}).get("ready"))
-                else (item or {}).get("trend_age_sec"),
-                None,
-            ) if isinstance(item, dict) else None
             row["price_age_sec"] = age
             row["trend_age_sec"] = trend_age
-            base_age = max(
-                float(value) for value in (age, trend_age) if value is not None
-            ) if age is not None or trend_age is not None else None
-            effective_age = (
-                base_age + source_delay if base_age is not None else None
-            )
-            # Use the oldest input that contributes to this support factor
-            # (latest completed price candle OR the trend-history candle).
+            if key == "VIXY":
+                # VIXY's latest completed quote controls price/momentum freshness.
+                # An older 5m trend history only discounts the trend leg above.
+                effective_age = (
+                    float(age) + source_delay if age is not None else None
+                )
+            else:
+                base_age = max(
+                    float(value) for value in (age, trend_age)
+                    if value is not None
+                ) if age is not None or trend_age is not None else None
+                effective_age = (
+                    base_age + source_delay if base_age is not None else None
+                )
             row["age_sec"] = effective_age
             freshness_factor, freshness_state = _usa_support_freshness_profile(
                 effective_age
@@ -1392,6 +1428,8 @@ def score_usa_decision(snapshot, now_ts=None):
             row["freshness_standard_limit_sec"] = USA_LIVE_ETF_FRESHNESS_SEC
             row["freshness_decay_age_sec"] = effective_age
             row["freshness_factor"] = freshness_factor
+            row["price_freshness_factor"] = freshness_factor
+            row["trend_freshness_factor"] = trend_freshness_factor
             row["freshness_state"] = freshness_state
             row["freshness_usable"] = freshness_factor > 0.0
             row["freshness_ok"] = freshness_state == "FRESH"
@@ -1450,8 +1488,12 @@ def score_usa_decision(snapshot, now_ts=None):
                     f"{key} {r2_label} → 추세 {row['trend_quality_factor'] * 100:.0f}% / "
                     f"종합신호 {signal_quality_factor * 100:.0f}%"
                 )
-            if row.get("momentum_fallback"):
-                fallbacks.append(f"{key}: 추세 점수만 사용")
+            if row.get("momentum_fallback") == "TREND_ONLY":
+                fallbacks.append(f"{key}: 모멘텀 미수신, 추세 점수만 사용")
+            elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
+                fallbacks.append(
+                    f"{key}: 추세 대기, 최신 확인 모멘텀 30%만 사용"
+                )
         else:
             missing.append(f"{key} ({reason})")
             row["raw_score"] = None
