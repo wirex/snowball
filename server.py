@@ -6,6 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.02.27
+# 12.02.27: Keep last-known IEF/UUP macro context for up to 72h; use trend only, never cached 1m momentum.
 # 12.02.25: Require QQQ/SOXX/VIXY core and weight sparse-regression trend quality.
 # 12.02.24: Age-decay stale USA supporting ETF context; keep QQQ/SOXX strict.
 # 12.02.23: Require fresh USA ETF inputs in every session and de-duplicate confirmed neutral exit alerts.
