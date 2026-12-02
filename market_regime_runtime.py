@@ -977,7 +977,7 @@ def _market_regime_kor_result(now_kst, market):
         and dtime(9, 0) <= local_clock < dtime(15, 30)
     )
     domestic = _market_regime_fetch_kor_bluechips(force=False)
-    us_market = _market_regime_fetch_kor_us_context(force=False)
+    us_market = _market_regime_fetch_kor_us_context(force=False, now_ts=now_ts)
     domestic = dict(domestic) if isinstance(domestic, dict) else {}
     snapshot = {
         "off_session": not is_kor_regular,
@@ -1018,7 +1018,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         return _market_regime_engine_window_wait_result("USA", now_kst)
     session = get_usa_session(now_kst)
     snapshot = _market_regime_fetch_usa_snapshot(
-        force=force_fetch, allow_fetch=True, range_period="5d"
+        force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
     snapshot["off_session"] = session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
