@@ -332,6 +332,20 @@ def _market_regime_status_message(
             )
             if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
                 item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
+                trend_r2 = _safe_float(row.get("trend_quality_r2"), None)
+                trend_quality = _safe_float(
+                    row.get("trend_quality_factor"), None
+                )
+                signal_quality = _safe_float(
+                    row.get("signal_quality_factor"), None
+                )
+                if trend_r2 is not None and trend_quality is not None:
+                    item += (
+                        f", R²={trend_r2:.2f}"
+                        f", 추세신뢰도={trend_quality * 100:.0f}%"
+                    )
+                if signal_quality is not None and signal_quality < 0.9999:
+                    item += f", 종합신호신뢰도={signal_quality * 100:.0f}%"
             # Show route and per-interval KIS fetch diagnostics for every ETF,
             # not only QQQ/SOXX. This distinguishes wrong EXCD, empty API
             # output, parser rejection, stale bars, and a successful fallback.
