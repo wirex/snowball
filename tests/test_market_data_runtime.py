@@ -7,7 +7,8 @@ import threading
 import unittest
 from unittest.mock import patch
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from market_data_runtime import install_market_data_runtime
@@ -178,6 +179,100 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(routes("SOXL", "REGULAR"), ("AMS",))
         self.assertEqual(routes("UNKNOWN", "DAY"), ())
         self.assertEqual(routes("UNKNOWN", "REGULAR"), ("NAS",))
+
+    def test_usa_minute_dataframe_ignores_stale_session_setting_and_rejects_old_response(self):
+        import pandas as pd
+        import re
+
+        now_kst = datetime(2026, 12, 2, 11, 30, tzinfo=ZoneInfo("Asia/Seoul"))
+        now_ts = now_kst.timestamp()
+        old_ny = datetime.fromtimestamp(
+            now_ts - 3600.0, ZoneInfo("America/New_York")
+        )
+        old_cache_frame = pd.DataFrame([{
+            "minute_key": old_ny.strftime("%Y%m%d%H%M"),
+            "stck_prpr": 100.0,
+        }])
+        old_cache_frame.attrs["bar_timezone"] = "America/New_York"
+        cache_key = "SOXX:BAQ:America/New_York:DAY"
+        request_calls = []
+        events = []
+
+        class FakeResponse:
+            def json(self):
+                return {
+                    "rt_cd": "0",
+                    "output2": [{
+                        "xymd": old_ny.strftime("%Y%m%d"),
+                        "xhms": old_ny.strftime("%H%M%S"),
+                        "last": "123.45",
+                        "open": "123.00",
+                        "high": "123.50",
+                        "low": "122.95",
+                        "evol": "100",
+                    }],
+                }
+
+        def fake_request(method, url, headers=None, params=None, timeout=5):
+            request_calls.append(dict(params or {}))
+            return FakeResponse()
+
+        namespace = {
+            "time": SimpleNamespace(time=lambda: now_ts),
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "pd": pd,
+            "re": re,
+            "usa_session_from_kst": lambda value: "DAY",
+            "usa_kis_bar_timezone": lambda session: "America/New_York",
+            "minute_key_to_kst": lambda key, zone: (
+                datetime.strptime(key, "%Y%m%d%H%M")
+                .replace(tzinfo=ZoneInfo(zone))
+                .astimezone(ZoneInfo("Asia/Seoul"))
+            ),
+            "_as_kst_datetime": lambda value=None: (
+                value.astimezone(ZoneInfo("Asia/Seoul")) if value is not None else now_kst
+            ),
+            "LIVE_CONFIG": {
+                # Deliberately stale: current time and the common session resolver say DAY.
+                "USA_SESSION": "REGULAR",
+                "USA_KIS_MINUTE_CACHE_TTL_SEC": 15.0,
+                "_USA_KIS_MINUTE_DATA_CACHE": {
+                    cache_key: {
+                        "fetched_at": now_ts - 120.0,
+                        "frame": old_cache_frame,
+                    }
+                },
+            },
+            "CONFIG": {"URL_BASE": "https://kis.example"},
+            "build_headers": lambda tr_id: {"authorization": "Bearer test"},
+            "kis_request": fake_request,
+            "log_event_keepalive": lambda *args, **kwargs: events.append(args),
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+        namespace["usa_session_from_kst"] = lambda value: "DAY"
+        namespace["usa_kis_bar_timezone"] = lambda session: "America/New_York"
+        namespace["minute_key_to_kst"] = lambda key, zone: (
+            datetime.strptime(key, "%Y%m%d%H%M")
+            .replace(tzinfo=ZoneInfo(zone))
+            .astimezone(ZoneInfo("Asia/Seoul"))
+        )
+        namespace["_as_kst_datetime"] = lambda value=None: (
+            value.astimezone(ZoneInfo("Asia/Seoul")) if value is not None else now_kst
+        )
+        namespace["build_headers"] = lambda tr_id: {"authorization": "Bearer test"}
+        namespace["kis_request"] = fake_request
+        namespace["log_event_keepalive"] = lambda *args, **kwargs: events.append(args)
+
+        result = installed["fetch_usa_kis_minute_dataframe"]("SOXX")
+
+        self.assertTrue(result.empty)
+        self.assertEqual(len(request_calls), 1)
+        self.assertEqual(request_calls[0]["EXCD"], "BAQ")
+        self.assertEqual(request_calls[0]["PINC"], "0")
+        self.assertTrue(any("오래된 분봉 거부" in str(item) for item in events))
 
     def test_pure_kis_row_helpers(self):
         pick = self.installed["_kis_market_regime_pick"]
