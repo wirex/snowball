@@ -1649,6 +1649,43 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         f"{str(slow_context_exc)[:120]}"
                     )
 
+        # Freshness is based on the last successful 5m API response,
+        # not the stored candle's original fetched_at. The API may return
+        # the same completed candle repeatedly (especially premarket); that
+        # response still refreshes data-receipt freshness.
+        successful_5m_receipts = []
+        for route in route_diagnostics:
+            fetch_state = route.get("five_minute_fetch") or {}
+            if bool(fetch_state.get("success")):
+                receipt_ts = _symbol_market_db_number(
+                    fetch_state.get("attempted_at"), None
+                )
+                if receipt_ts is not None:
+                    successful_5m_receipts.append(float(receipt_ts))
+        latest_5m_receipt = (
+            max(successful_5m_receipts) if successful_5m_receipts else None
+        )
+        if isinstance(selected_snapshot, dict) and latest_5m_receipt is not None:
+            selected_snapshot["trend_source_received_at"] = latest_5m_receipt
+            selected_snapshot["trend_age_sec"] = max(
+                0.0, float(now_ts) - latest_5m_receipt
+            )
+            selected_snapshot["trend_age_basis"] = (
+                "successful_5m_route_response_received_at"
+            )
+            if ticker in {"VIXY", "USO", "IEF", "UUP"} and isinstance(
+                selected_snapshot.get("usa_support_trend"), dict
+            ):
+                selected_snapshot["usa_support_trend_received_at"] = (
+                    latest_5m_receipt
+                )
+                selected_snapshot["usa_support_trend_age_sec"] = max(
+                    0.0, float(now_ts) - latest_5m_receipt
+                )
+                selected_snapshot["usa_support_trend_age_basis"] = (
+                    "successful_5m_route_response_received_at"
+                )
+
         for route in route_diagnostics:
             exchange = route["exchange"]
             route_1m = _symbol_market_db_get_bars(
