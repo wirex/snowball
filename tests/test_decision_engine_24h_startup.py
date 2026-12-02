@@ -146,6 +146,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('"USA", completed_bar_key, snapshot=snapshot', tick)
         self.assertNotIn('snapshot["off_session"]', tick)
         self.assertNotIn("USA_LIVE_ETF_FRESHNESS_SEC", SCORES)
+        self.assertNotIn("_usa_support_freshness_profile", SCORES)
+        self.assertNotIn("freshness_fallbacks", SCORES)
+        self.assertNotIn("route_freshness_limit", MARKET_DATA)
+        self.assertNotIn('else "STALE" if route_age', MARKET_DATA)
+        self.assertNotIn("trend_age_sec <= 72.0 * 3600.0", MARKET_DATA)
 
         # Each instrument fetch uses persistent per-symbol DB state and
         # calculates both momentum and native trend from rows read back from SQLite.
