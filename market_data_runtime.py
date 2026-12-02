@@ -1731,7 +1731,7 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     # 5m history into their symbol DBs; current PREMARKET/DAY cycles alone may
     # have only 1-8 candles and cannot support a 72h regression.
     try:
-        history_errors = _fetch_kis_usa_kor_context_history(
+        history_errors = _fetch_kis_kor_context_history(
             now_ts=now_ts, symbols=("IEF", "UUP")
         )
         if isinstance(history_errors, dict):
