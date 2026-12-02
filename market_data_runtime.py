@@ -77,8 +77,6 @@ def _symbol_market_db_connection(symbol):
         );
         CREATE INDEX IF NOT EXISTS idx_symbol_bars_lookup
             ON symbol_bars(interval_minutes, bar_timestamp DESC);
-        CREATE INDEX IF NOT EXISTS idx_symbol_bars_cycle_lookup
-            ON symbol_bars(interval_minutes, cycle_key, bar_timestamp DESC);
         CREATE TABLE IF NOT EXISTS symbol_fetch_state (
             interval_minutes INTEGER NOT NULL,
             source_exchange TEXT NOT NULL,
@@ -116,6 +114,12 @@ def _symbol_market_db_connection(symbol):
             connection.execute(
                 f"ALTER TABLE symbol_bars ADD COLUMN {column} {declaration}"
             )
+    connection.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_symbol_bars_cycle_lookup
+        ON symbol_bars(interval_minutes, cycle_key, bar_timestamp DESC)
+        """
+    )
     connection.execute("PRAGMA user_version=2")
     return connection
 
