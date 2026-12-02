@@ -14,6 +14,8 @@ import math
 VERSION = "12.02.23"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
+USA_LIVE_ETF_FRESHNESS_SEC = 180.0
+USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
 
 # The two markets have separate input profiles, but use exactly the same
 # scoring and confidence calculation below.
@@ -1119,7 +1121,6 @@ def score_usa_decision(snapshot, now_ts=None):
     if now_value is None:
         import time
         now_value = time.time()
-    off_session = bool(snapshot.get("off_session"))
     values = {}
     rows = {}
     missing = []
@@ -1136,16 +1137,13 @@ def score_usa_decision(snapshot, now_ts=None):
             _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
         ) * 60.0 if isinstance(item, dict) else 0.0
 
-        # Restore the proven 12.02.01 freshness profile:
-        # QQQ 2h outside NY regular hours; SOXX always current;
-        # macro/risk proxies may use the last completed bar up to 24h
-        # outside regular hours. During REGULAR all six use live freshness.
-        if key == "QQQ":
-            limit = 7200.0 if off_session else 180.0
-        elif key == "SOXX":
-            limit = 180.0 + (120.0 if source_frequency == "5m" else 0.0)
-        else:
-            limit = 86400.0 if off_session else 180.0
+        # USA analysis runs 24 hours, but stale cached prices are never live
+        # directional inputs in any session. All six ETFs use the same 180s
+        # completed-1m freshness gate. A native 5m-only SOXX snapshot receives
+        # one 5m completion grace (120s), for a 300s total limit.
+        limit = USA_LIVE_ETF_FRESHNESS_SEC
+        if key == "SOXX" and source_frequency == "5m":
+            limit += USA_NATIVE_5M_COMPLETION_GRACE_SEC
         limit += source_delay
 
         signal, row, reason = _factor_signal(
