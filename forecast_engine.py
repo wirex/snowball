@@ -1480,7 +1480,8 @@ def score_usa_decision(snapshot, now_ts=None):
         )
         if signal is not None:
             if (
-                is_support and isinstance(nested_trend, dict)
+                is_support and key not in USA_SLOW_CONTEXT_ETF_KEYS
+                and isinstance(nested_trend, dict)
                 and str(nested_trend.get("basis") or "").upper()
                 == "SUPPORT_SPARSE_5M_REGRESSION"
                 and bool(nested_trend.get("ready"))
@@ -1502,7 +1503,7 @@ def score_usa_decision(snapshot, now_ts=None):
                 * freshness_factor
                 * signal_quality_factor
             )
-            if signal_quality_factor < 0.9999:
+            if signal_quality_factor < 0.9999 and key not in USA_SLOW_CONTEXT_ETF_KEYS:
                 r2 = row.get("trend_quality_r2")
                 r2_label = f"R²={r2:.2f}" if r2 is not None else "R²=N/A"
                 signal_quality_fallbacks.append(
