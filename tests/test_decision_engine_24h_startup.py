@@ -78,11 +78,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
 
     def test_kor_worker_and_direct_strategy_calls_obey_0800_1600_window(self):
-        worker_start = SERVER.index("def kor_session_vwap_thread():")
+        worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
-        strategy_start = SERVER.index("def run_kor_session_vwap_strategy(")
-        strategy_end = SERVER.index("def run_kor_session_vwap_strategy_serialized(", strategy_start)
+        strategy_start = SERVER.index("def run_kor_decision_engine_tick(")
+        strategy_end = SERVER.index("def run_kor_decision_engine_tick_serialized(", strategy_start)
         strategy = SERVER[strategy_start:strategy_end]
         tick_start = REGIME.index("def _market_regime_kor_tick(")
         tick_end = REGIME.index("def _market_regime_usa_tick(", tick_start)
@@ -95,7 +95,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
-        self.assertIn("run_kor_session_vwap_strategy_serialized(", worker)
+        self.assertIn("run_kor_decision_engine_tick_serialized(", worker)
+
+    def test_kor_worker_uses_decision_engine_names_not_vwap_strategy_names(self):
+        self.assertIn("def kor_decision_engine_thread():", SERVER)
+        self.assertIn("def run_kor_decision_engine_tick(", SERVER)
+        self.assertIn("def run_kor_decision_engine_tick_serialized(", SERVER)
+        self.assertNotIn("def kor_session_vwap_thread():", SERVER)
+        self.assertNotIn("def run_kor_session_vwap_strategy(", SERVER)
+        # Keep the existing on-disk path to preserve safe legacy-position migration.
+        self.assertIn('kor_vwap_strategy_state.json', SERVER)
 
     def test_usa_worker_and_direct_tick_run_24h_and_route_supported_sessions(self):
         start = REGIME.index("def usa_market_regime_thread():")
@@ -280,8 +289,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
 
     def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
-        start = SERVER.index("def kor_vwap_reset_for_session(")
-        end = SERVER.index("def kor_vwap_analyze_usdkrw_series(", start)
+        start = SERVER.index("def kor_decision_context_reset_for_session(")
+        end = SERVER.index("def analyze_kor_usdkrw_trend(", start)
         rollover = SERVER[start:end]
         self.assertIn("cutoff_ts = time.time() - 7.0 * 86400.0", rollover)
         self.assertIn('next_state["flow_history"]', rollover)
