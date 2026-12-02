@@ -30,6 +30,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
 
     def _namespace(self, send_results):
         sent = []
+        send_flags = []
         sheet_rows = []
         keepalive = []
         now = datetime(2026, 11, 20, 18, 0, 1, tzinfo=ZoneInfo("Asia/Seoul"))
@@ -49,6 +50,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         clock = FakeClock(1000.0)
         def send(message, apply_direction_light=True):
             sent.append(message)
+            send_flags.append(apply_direction_light)
             return send_results.pop(0) if send_results else True
         namespace = {
             "LIVE_CONFIG": live,
@@ -67,10 +69,10 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "COL_SUMM": 14,
         }
         exec(compile(self.function_source, "server.py", "exec"), namespace)
-        return namespace, sent, sheet_rows, clock, live
+        return namespace, sent, sheet_rows, clock, live, send_flags
 
     def test_day_end_and_premarket_start_are_two_separate_messages(self):
-        namespace, sent, sheet_rows, _clock, _live = self._namespace([True, True])
+        namespace, sent, sheet_rows, _clock, _live, send_flags = self._namespace([True, True])
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(len(sent), 2)
         self.assertIn("[SESSION] END", sent[0])
@@ -81,10 +83,11 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertIn("감지 시각:", sent[0])
         self.assertIn("감지 시각:", sent[1])
         self.assertEqual(sheet_rows, sent)
+        self.assertEqual(send_flags, [True, True])
 
 
     def test_retry_only_resends_the_message_that_failed(self):
-        namespace, sent, sheet_rows, clock, live = self._namespace([True, False])
+        namespace, sent, sheet_rows, clock, live, send_flags = self._namespace([True, False])
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(len(sent), 2)
         self.assertIn("[SESSION] END", sent[0])
@@ -95,11 +98,13 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertEqual(partials[transition_key]["START"], ["SHEET"])
         clock.value = 1031.0
         sent.clear()
+        send_flags.clear()
         sheet_rows.clear()
         namespace["notify_market_session_boundaries"]()
         self.assertEqual(len(sent), 1)
         self.assertIn("[SESSION] START", sent[0])
         self.assertNotIn("[SESSION] END", sent[0])
+        self.assertEqual(send_flags, [True])
         self.assertEqual(sheet_rows, [])
         self.assertNotIn(transition_key, live["_MARKET_SESSION_NOTICE_PARTIALS"])
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
