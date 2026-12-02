@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from contextlib import closing
 import re
 import sqlite3
 import threading
@@ -163,7 +164,8 @@ class SymbolMarketDataStore:
             low = self._finite(bar.get("low"), min(close, open_price or close))
             volume = self._finite(bar.get("volume"), 0.0) or 0.0
             prepared.append((
-                interval, stamp, exchange_text, session_text, cycle_text,
+                interval, stamp, exchange_text, session_text,
+                str(bar.get("cycle_key") or cycle_text),
                 open_price if open_price is not None else close,
                 max(close, high if high is not None else close),
                 min(close, low if low is not None else close),
@@ -199,12 +201,18 @@ class SymbolMarketDataStore:
                 raw_kst_time=excluded.raw_kst_time
         """
         with self.symbol_lock(ticker):
-            with self._connect(ticker) as connection:
-                connection.executemany(statement, prepared)
-                cutoff = fetch_time - self.retention_days * 86400.0
-                connection.execute(
-                    "DELETE FROM candles WHERE timestamp < ?", (cutoff,)
-                )
+            with closing(self._connect(ticker)) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                try:
+                    connection.executemany(statement, prepared)
+                    cutoff = fetch_time - self.retention_days * 86400.0
+                    connection.execute(
+                        "DELETE FROM candles WHERE timestamp < ?", (cutoff,)
+                    )
+                    connection.commit()
+                except Exception:
+                    connection.rollback()
+                    raise
         return len(prepared)
 
     def read_candles(
@@ -214,31 +222,27 @@ class SymbolMarketDataStore:
         interval_minutes: int,
         cycle_key: str | None = None,
         limit: int = 1200,
+        exchange: str | None = None,
     ) -> list[dict[str, Any]]:
         ticker = self.normalize_symbol(symbol)
         interval = max(1, int(interval_minutes))
         count = max(1, min(10000, int(limit)))
-        with self._connect(ticker) as connection:
-            if cycle_key is None:
-                rows = connection.execute(
-                    """
-                    SELECT * FROM candles
-                    WHERE interval_minutes=?
-                    ORDER BY timestamp DESC, fetched_at DESC
-                    LIMIT ?
-                    """,
-                    (interval, count * 6),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """
-                    SELECT * FROM candles
-                    WHERE interval_minutes=? AND cycle_key=?
-                    ORDER BY timestamp DESC, fetched_at DESC
-                    LIMIT ?
-                    """,
-                    (interval, str(cycle_key), count * 6),
-                ).fetchall()
+        with closing(self._connect(ticker)) as connection:
+            clauses = ["interval_minutes=?"]
+            params: list[Any] = [interval]
+            if cycle_key is not None:
+                clauses.append("cycle_key=?")
+                params.append(str(cycle_key))
+            if exchange is not None:
+                clauses.append("exchange=?")
+                params.append(str(exchange).upper().strip())
+            params.append(count * 6)
+            rows = connection.execute(
+                "SELECT * FROM candles WHERE "
+                + " AND ".join(clauses)
+                + " ORDER BY timestamp DESC, fetched_at DESC LIMIT ?",
+                tuple(params),
+            ).fetchall()
 
         # A timestamp can be returned by multiple KIS exchange routes. Keep
         # the most recently fetched route for that timestamp, then sort forward.
@@ -273,7 +277,7 @@ class SymbolMarketDataStore:
         self, symbol: str, *, interval_minutes: int = 5
     ) -> str:
         ticker = self.normalize_symbol(symbol)
-        with self._connect(ticker) as connection:
+        with closing(self._connect(ticker)) as connection:
             row = connection.execute(
                 """
                 SELECT cycle_key
@@ -297,7 +301,7 @@ class SymbolMarketDataStore:
         cycle_key: str,
     ) -> dict[str, Any] | None:
         ticker = self.normalize_symbol(symbol)
-        with self._connect(ticker) as connection:
+        with closing(self._connect(ticker)) as connection:
             row = connection.execute(
                 """
                 SELECT * FROM fetch_state
@@ -366,8 +370,10 @@ class SymbolMarketDataStore:
             str(message or "")[:240],
         )
         with self.symbol_lock(ticker):
-            with self._connect(ticker) as connection:
-                connection.execute(
+            with closing(self._connect(ticker)) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                try:
+                    connection.execute(
                     """
                     INSERT INTO fetch_state (
                         interval_minutes, exchange, session, cycle_key, bucket_key,
@@ -387,11 +393,15 @@ class SymbolMarketDataStore:
                         message=excluded.message
                     """,
                     values,
-                )
+                    )
+                    connection.commit()
+                except Exception:
+                    connection.rollback()
+                    raise
 
     def symbol_summary(self, symbol: str) -> dict[str, Any]:
         ticker = self.normalize_symbol(symbol)
-        with self._connect(ticker) as connection:
+        with closing(self._connect(ticker)) as connection:
             candles = connection.execute(
                 """
                 SELECT interval_minutes, COUNT(*) AS row_count,
