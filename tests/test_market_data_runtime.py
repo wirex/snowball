@@ -6,6 +6,7 @@ import time
 import threading
 import tempfile
 import os
+import sqlite3
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -159,6 +160,47 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.namespace["MARKET_DATA_RUNTIME"]["KOR"],
             self.namespace["MARKET_DATA_RUNTIME"]["USA"],
         )
+
+    def test_symbol_db_upgrades_early_preview_schema_before_creating_cycle_index(self):
+        db_path = os.path.join(
+            self.db_tempdir.name, "symbols", "QQQ.sqlite3"
+        )
+        os.makedirs(os.path.dirname(db_path), exist_ok=True)
+        with sqlite3.connect(db_path) as connection:
+            connection.execute(
+                """
+                CREATE TABLE symbol_bars (
+                    interval_minutes INTEGER NOT NULL,
+                    bar_timestamp REAL NOT NULL,
+                    source_exchange TEXT NOT NULL DEFAULT '',
+                    source_timezone TEXT NOT NULL DEFAULT '',
+                    open REAL,
+                    high REAL,
+                    low REAL,
+                    close REAL NOT NULL,
+                    volume REAL NOT NULL DEFAULT 0,
+                    fetched_at REAL NOT NULL,
+                    PRIMARY KEY(interval_minutes, bar_timestamp, source_exchange)
+                )
+                """
+            )
+        connection = self.installed["_symbol_market_db_connection"]("QQQ")
+        try:
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(symbol_bars)")
+            }
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            self.assertTrue({
+                "source_session", "cycle_key", "raw_local_date",
+                "raw_local_time", "raw_kst_date", "raw_kst_time",
+            }.issubset(columns))
+            self.assertEqual(version, 2)
+            indexes = {
+                row[1] for row in connection.execute("PRAGMA index_list(symbol_bars)")
+            }
+            self.assertIn("idx_symbol_bars_cycle_lookup", indexes)
+        finally:
+            connection.close()
 
     def test_per_symbol_databases_isolate_snapshots_and_completed_bars(self):
         now_ts = 2_000.0
