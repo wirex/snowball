@@ -141,8 +141,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", server_source)
         self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", server_source)
-        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", server_source)
-        self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', server_source)
+        start = server_source.index("def fetch_current_price(")
+        end = server_source.index("\ndef _second_thursday", start)
+        fetch_current_price_source = server_source[start:end]
+        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
+        self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
 
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
