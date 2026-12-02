@@ -8,6 +8,7 @@ from market_regime_strategy import (
     score_kor_decision,
     score_usa_decision,
 )
+from forecast_engine import analyze_support_sparse_intraday_trend
 
 
 NOW = 1_800_000_000.0
@@ -157,10 +158,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "PARTIAL")
         self.assertIsNone(result["component_scores"]["USO"])
         self.assertIn("stale", result["factor_rows"]["USO"]["missing_fields"])
-        self.assertEqual(result["factor_rows"]["USO"]["freshness_limit_sec"], 180.0)
+        self.assertEqual(result["factor_rows"]["USO"]["freshness_limit_sec"], 900.0)
         self.assertTrue(any("USO" in item for item in result["missing"]))
 
-    def test_usa_all_one_minute_etfs_use_180s_freshness_even_off_session(self):
+    def test_usa_anchors_keep_180s_and_support_etfs_allow_15_minutes(self):
         snapshot = {
             key: snap(10.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -174,8 +175,118 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 key: result["factor_rows"][key]["freshness_limit_sec"]
                 for key in SIMPLE_US_WEIGHTS
             },
-            {key: 180.0 for key in SIMPLE_US_WEIGHTS},
+            {
+                "QQQ": 180.0, "SOXX": 180.0,
+                "VIXY": 900.0, "USO": 900.0, "IEF": 900.0, "UUP": 900.0,
+            },
         )
+
+    def test_usa_support_etf_freshness_decay_bands_reduce_score_and_consensus(self):
+        expected = (
+            (180.0, 1.0, "FRESH"),
+            (240.0, 0.8, "DELAYED_80"),
+            (420.0, 0.5, "DELAYED_50"),
+            (720.0, 0.25, "DELAYED_25"),
+        )
+        for age, factor, state in expected:
+            with self.subTest(age=age):
+                snapshot = {
+                    key: snap(
+                        -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
+                        key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                        age=age if key == "VIXY" else 10.0,
+                    )
+                    for key in SIMPLE_US_WEIGHTS
+                }
+                result = score_usa_decision(snapshot, now_ts=NOW)
+                row = result["factor_rows"]["VIXY"]
+                self.assertEqual(row["freshness_state"], state)
+                self.assertAlmostEqual(row["freshness_factor"], factor)
+                # VIXY is inverse and momentum is zero: -40 trend × 70%
+                # becomes a raw +28 component score before freshness decay.
+                self.assertAlmostEqual(
+                    result["component_scores"]["VIXY"], 28.0, places=2
+                )
+                self.assertAlmostEqual(
+                    result["factor_rows"]["VIXY"]["effective_score"],
+                    28.0 * factor, places=2
+                )
+                self.assertAlmostEqual(
+                    result["score"],
+                    28.0 - 28.0 * SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor) / 100.0,
+                    places=2,
+                )
+                self.assertAlmostEqual(
+                    result["effective_factor_weights"]["VIXY"],
+                    SIMPLE_US_WEIGHTS["VIXY"] * factor,
+                    places=2,
+                )
+                self.assertAlmostEqual(
+                    result["confidence"],
+                    100.0 - SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor),
+                    places=2,
+                )
+                self.assertEqual(result["status"], "PARTIAL" if factor < 1.0 else "READY")
+
+    def test_usa_support_freshness_uses_older_of_price_and_trend_candles(self):
+        snapshot = {
+            key: snap(
+                40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=30.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["trend_age_sec"] = 720.0
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        self.assertEqual(row["price_age_sec"], 30.0)
+        self.assertEqual(row["trend_age_sec"], 720.0)
+        self.assertEqual(row["age_sec"], 720.0)
+        self.assertEqual(row["freshness_state"], "DELAYED_25")
+        self.assertAlmostEqual(row["freshness_factor"], 0.25)
+
+    def test_usa_support_etf_older_than_15_minutes_is_excluded(self):
+        snapshot = {
+            key: snap(
+                -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=901.0 if key == "VIXY" else 10.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        self.assertEqual(row["freshness_state"], "EXPIRED")
+        self.assertIsNone(result["component_scores"]["VIXY"])
+        self.assertIn("stale", row["missing_fields"])
+
+    def test_usa_support_sparse_trend_fallback_uses_real_completed_bars(self):
+        bars = [
+            {
+                "timestamp": NOW - 1800.0 + index * 300.0,
+                "open": 100.0 + index * 0.15,
+                "high": 100.1 + index * 0.15,
+                "low": 99.9 + index * 0.15,
+                "close": 100.0 + index * 0.15,
+                "volume": 100.0,
+            }
+            for index in range(6)
+        ]
+        result = analyze_support_sparse_intraday_trend(bars, interval_minutes=5)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["basis"], "SUPPORT_SPARSE_5M_REGRESSION")
+        self.assertEqual(result["five_minute_bars"], 6)
+        self.assertEqual(result["required_bars"], 4)
+        self.assertGreater(result["trend_score"], 0.0)
+
+    def test_usa_support_sparse_trend_fallback_rejects_one_bar(self):
+        result = analyze_support_sparse_intraday_trend(
+            [{"timestamp": NOW - 300.0, "close": 100.0}],
+            interval_minutes=5,
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["trend_score"], None)
 
     def test_usa_active_feed_session_rejects_stale_soxx_from_current_score(self):
         result = score_usa_decision({
@@ -394,7 +505,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNotNone(result["score"])
         self.assertEqual(result["factor_rows"]["QQQ"]["freshness_limit_sec"], 180.0)
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
-        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 180.0)
+        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 900.0)
         self.assertFalse(result["factor_rows"]["IEF"]["freshness_ok"])
         self.assertIsNone(result["component_scores"]["IEF"])
 

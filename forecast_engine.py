@@ -11,11 +11,15 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.23"
+VERSION = "12.02.24"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_LIVE_ETF_FRESHNESS_SEC = 180.0
 USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
+USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
+USA_SUPPORT_ETF_MAX_AGE_SEC = 900.0
+USA_SUPPORT_TREND_MIN_5M_BARS = 4
+USA_SUPPORT_TREND_MIN_SPAN_SEC = 900.0
 
 # The two markets have separate input profiles, but use exactly the same
 # scoring and confidence calculation below.
@@ -365,6 +369,131 @@ def _analyze_sparse_intraday_trend(candles, interval_minutes=5):
         "reason": (
             f"희소 5m 완료봉 시간기반 추세 분석({count}개, "
             f"연속 {consecutive_tail}개, 공백 유지)"
+        ),
+    }
+
+
+def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
+    """Low-density trend fallback for USA supporting ETFs, using real completed candles only.
+
+    This deliberately does not relax QQQ/SOXX anchor requirements or the common
+    10-bar trend model. It is used only by the USA support-ETF collector when
+    the normal sparse 5m structure is not ready.
+    """
+    interval = max(1, int(_number(interval_minutes, 5)))
+    if interval == 1:
+        normalized = _aggregate_completed_five_minute_bars(candles)
+    elif interval == 5:
+        normalized = _normalize_native_five_minute_bars(candles)
+    else:
+        normalized = []
+
+    valid = []
+    for item in normalized:
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or close <= 0:
+            continue
+        valid.append({
+            "timestamp": stamp,
+            "close": close,
+            "high": _number(item.get("high"), close) or close,
+            "low": _number(item.get("low"), close) or close,
+        })
+    valid.sort(key=lambda row: row["timestamp"])
+    if not valid:
+        return {
+            "ready": False, "trend_score": None, "trend_direction": "WAIT",
+            "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+            "five_minute_bars": 0,
+            "required_bars": USA_SUPPORT_TREND_MIN_5M_BARS,
+            "reason": "보조 ETF 희소 추세 입력 없음",
+        }
+
+    latest_ts = valid[-1]["timestamp"]
+    # Use only a recent, bounded real-candle window. Missing buckets stay gaps.
+    recent = [
+        row for row in valid
+        if row["timestamp"] >= latest_ts - 90.0 * 60.0
+    ]
+    count = len(recent)
+    span_seconds = (
+        recent[-1]["timestamp"] - recent[0]["timestamp"] if count >= 2 else 0.0
+    )
+    base = {
+        "ready": False,
+        "trend_score": None,
+        "trend_direction": "WAIT",
+        "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+        "five_minute_bars": count,
+        "required_bars": USA_SUPPORT_TREND_MIN_5M_BARS,
+        "time_span_minutes": round(span_seconds / 60.0, 2),
+        "last_bar_timestamp": recent[-1]["timestamp"] if recent else None,
+    }
+    if count < USA_SUPPORT_TREND_MIN_5M_BARS:
+        return dict(base, reason=f"보조 ETF 희소 5m 완료봉 부족({count}/4)")
+    if span_seconds < USA_SUPPORT_TREND_MIN_SPAN_SEC:
+        return dict(base, reason=(
+            f"보조 ETF 희소 5m 시간 범위 부족({span_seconds / 60.0:.1f}/15.0분)"
+        ))
+
+    gaps = [
+        (recent[index]["timestamp"] - recent[index - 1]["timestamp"])
+        for index in range(1, count)
+    ]
+    max_gap_seconds = max(gaps, default=0.0)
+    if max_gap_seconds > 45.0 * 60.0:
+        return dict(base, reason=(
+            f"보조 ETF 희소 5m 공백 과다({max_gap_seconds / 60.0:.1f}분)"
+        ))
+
+    # OLS on log-price against elapsed 30-minute units. This uses actual
+    # timestamps and observed closes, not row positions or synthetic candles.
+    xs = [
+        (row["timestamp"] - recent[0]["timestamp"]) / 1800.0
+        for row in recent
+    ]
+    ys = [math.log(row["close"]) for row in recent]
+    mean_x = sum(xs) / count
+    mean_y = sum(ys) / count
+    variance_x = sum((value - mean_x) ** 2 for value in xs)
+    if variance_x <= 0.0:
+        return dict(base, reason="보조 ETF 희소 5m 시간 분산 부족")
+    slope = sum(
+        (xs[index] - mean_x) * (ys[index] - mean_y)
+        for index in range(count)
+    ) / variance_x
+    intercept = mean_y - slope * mean_x
+    residual_sum = sum(
+        (ys[index] - (intercept + slope * xs[index])) ** 2
+        for index in range(count)
+    )
+    total_sum = sum((value - mean_y) ** 2 for value in ys)
+    fit_r2 = (
+        max(0.0, min(1.0, 1.0 - residual_sum / total_sum))
+        if total_sum > 1e-12 else 0.0
+    )
+    move_30m_pct = (math.exp(max(-5.0, min(5.0, slope))) - 1.0) * 100.0
+    fit_quality = max(0.25, math.sqrt(fit_r2))
+    score = max(-100.0, min(
+        100.0, 100.0 * math.tanh(move_30m_pct / 0.45) * fit_quality
+    ))
+    direction = (
+        "BULLISH" if score >= 18.0
+        else "BEARISH" if score <= -18.0
+        else "WAIT"
+    )
+    return {
+        **base,
+        "ready": True,
+        "trend_score": round(score, 2),
+        "trend_direction": direction,
+        "regression_30m_change_pct": round(move_30m_pct, 4),
+        "regression_r2": round(fit_r2, 4),
+        "max_gap_minutes": round(max_gap_seconds / 60.0, 2),
+        "reason": (
+            f"보조 ETF 희소 5m 회귀 추세({count}개 실측봉, "
+            f"{span_seconds / 60.0:.1f}분, R²={fit_r2:.2f})"
         ),
     }
 
@@ -839,6 +968,7 @@ def _ready_result(
     extra=None,
     consensus_values=None,
     consensus_weights=None,
+    component_values=None,
 ):
     score, direction, confidence = _weighted_summary(values, weights)
     if isinstance(consensus_values, dict) and isinstance(consensus_weights, dict):
@@ -855,7 +985,11 @@ def _ready_result(
         "confidence_basis": "weighted_directional_consensus_pct",
         "reason": reason,
         "component_scores": {
-            key: round(values[key] * 100.0, 2) for key in weights
+            key: round(
+                (component_values if isinstance(component_values, dict) else values).get(key, values[key])
+                * 100.0, 2
+            )
+            for key in weights
         },
         "factor_weights": dict(weights),
         "factor_rows": component_rows,
@@ -879,6 +1013,7 @@ def _partial_result(
     extra=None,
     consensus_values=None,
     consensus_weights=None,
+    component_values=None,
 ):
     """Score available factors at fixed weights; unavailable factors contribute zero."""
     weighted_values = {
@@ -904,8 +1039,13 @@ def _partial_result(
         "confidence_basis": "weighted_directional_consensus_pct",
         "reason": reason,
         "component_scores": {
-            key: round(_clamp(values[key]) * 100.0, 2)
-            if key in values else None
+            key: round(
+                _clamp(
+                    (component_values if isinstance(component_values, dict) else values).get(key)
+                ) * 100.0, 2
+            )
+            if key in (component_values if isinstance(component_values, dict) else values)
+            else None
             for key in weights
         },
         "factor_weights": dict(weights),
@@ -1114,17 +1254,37 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 
+def _usa_support_freshness_profile(age_sec):
+    """Return the confidence multiplier for a delayed supporting ETF candle."""
+    age = _number(age_sec, None)
+    if age is None or age < 0.0:
+        return 0.0, "AGE_N/A"
+    if age <= 180.0:
+        return 1.0, "FRESH"
+    if age <= 300.0:
+        return 0.8, "DELAYED_80"
+    if age <= 600.0:
+        return 0.5, "DELAYED_50"
+    if age <= USA_SUPPORT_ETF_MAX_AGE_SEC:
+        return 0.25, "DELAYED_25"
+    return 0.0, "EXPIRED"
+
+
 def score_usa_decision(snapshot, now_ts=None):
-    """USA: QQQ/SOXX are primary anchors; at least one supporting ETF is required."""
+    """USA: keep QQQ/SOXX strict; age-decay supporting ETF context for up to 15m."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
         import time
         now_value = time.time()
     values = {}
+    raw_values = {}
     rows = {}
     missing = []
     fallbacks = []
+    freshness_fallbacks = []
+    trend_fallbacks = []
+    consensus_weights = {}
 
     for key in SIMPLE_US_WEIGHTS:
         item = snapshot.get(key)
@@ -1136,45 +1296,144 @@ def score_usa_decision(snapshot, now_ts=None):
             0.0,
             _number((item or {}).get("source_delay_minutes"), 0.0) or 0.0,
         ) * 60.0 if isinstance(item, dict) else 0.0
+        is_support = key in USA_SUPPORT_ETF_KEYS
 
-        # USA analysis runs 24 hours, but stale cached prices are never live
-        # directional inputs in any session. All six ETFs use the same 180s
-        # completed-1m freshness gate. A native 5m-only SOXX snapshot receives
-        # one 5m completion grace (120s), for a 300s total limit.
-        limit = USA_LIVE_ETF_FRESHNESS_SEC
+        # QQQ/SOXX remain strict. Supporting ETFs may contribute stale context
+        # for at most 15 minutes, with a time-based contribution multiplier.
+        limit = (
+            USA_SUPPORT_ETF_MAX_AGE_SEC
+            if is_support else USA_LIVE_ETF_FRESHNESS_SEC
+        )
         if key == "SOXX" and source_frequency == "5m":
             limit += USA_NATIVE_5M_COMPLETION_GRACE_SEC
-        limit += source_delay
+        if not is_support:
+            limit += source_delay
 
+        scoring_item = item
+        if is_support and isinstance(item, dict):
+            usa_support_trend = item.get("usa_support_trend")
+            if isinstance(usa_support_trend, dict) and bool(usa_support_trend.get("ready")):
+                scoring_item = dict(item)
+                scoring_item["trend"] = dict(usa_support_trend)
+                scoring_item["trend_score"] = usa_support_trend.get("trend_score")
+                scoring_item["trend_direction"] = usa_support_trend.get("trend_direction")
+                scoring_item["trend_history_bars"] = usa_support_trend.get(
+                    "five_minute_bars"
+                )
+                scoring_item["trend_source_basis"] = item.get(
+                    "usa_support_trend_source_basis"
+                ) or "symbol_db_support_sparse_regression"
         signal, row, reason = _factor_signal(
             key,
-            item,
+            scoring_item,
             now_ts=now_value,
             max_age_sec=limit,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
         )
-        rows[key] = row
-        if signal is None:
-            missing.append(f"{key} ({reason})")
+        age = row.get("age_sec")
+        freshness_factor = 1.0
+        freshness_state = "FRESH" if row.get("freshness_ok") else "STALE_EXCLUDED"
+        if is_support:
+            trend_age = _number(
+                (item or {}).get("usa_support_trend_age_sec")
+                if isinstance((item or {}).get("usa_support_trend"), dict)
+                and bool((item or {}).get("usa_support_trend", {}).get("ready"))
+                else (item or {}).get("trend_age_sec"),
+                None,
+            ) if isinstance(item, dict) else None
+            row["price_age_sec"] = age
+            row["trend_age_sec"] = trend_age
+            base_age = max(
+                float(value) for value in (age, trend_age) if value is not None
+            ) if age is not None or trend_age is not None else None
+            effective_age = (
+                base_age + source_delay if base_age is not None else None
+            )
+            # Use the oldest input that contributes to this support factor
+            # (latest completed price candle OR the trend-history candle).
+            row["age_sec"] = effective_age
+            freshness_factor, freshness_state = _usa_support_freshness_profile(
+                effective_age
+            )
+            row["freshness_standard_limit_sec"] = USA_LIVE_ETF_FRESHNESS_SEC
+            row["freshness_decay_age_sec"] = effective_age
+            row["freshness_factor"] = freshness_factor
+            row["freshness_state"] = freshness_state
+            row["freshness_usable"] = freshness_factor > 0.0
+            row["freshness_ok"] = freshness_state == "FRESH"
+            if freshness_factor <= 0.0 and signal is not None:
+                signal = None
+                reason = (
+                    f"보조 ETF 데이터 만료({effective_age:.0f}s, "
+                    f"최대 {USA_SUPPORT_ETF_MAX_AGE_SEC:.0f}s)"
+                )
+                if "stale" not in row["missing_fields"]:
+                    row["missing_fields"].append("stale")
+            elif freshness_factor < 1.0 and signal is not None:
+                freshness_fallbacks.append(
+                    f"{key} {effective_age:.0f}s → {freshness_factor * 100:.0f}% 반영"
+                )
         else:
-            values[key] = signal
+            row["freshness_factor"] = 1.0 if signal is not None else 0.0
+            row["freshness_state"] = (
+                "FRESH" if signal is not None and row.get("freshness_ok")
+                else "STALE_EXCLUDED" if age is not None and age > limit
+                else "TREND_WAIT"
+            )
+            row["freshness_usable"] = signal is not None
+
+        nested_trend = (
+            scoring_item.get("trend")
+            if isinstance(scoring_item, dict) else None
+        )
+        if signal is not None:
+            if (
+                is_support and isinstance(nested_trend, dict)
+                and str(nested_trend.get("basis") or "").upper()
+                == "SUPPORT_SPARSE_5M_REGRESSION"
+                and bool(nested_trend.get("ready"))
+            ):
+                trend_fallbacks.append(f"{key}: 실측 희소 5m 회귀 추세")
+            raw_values[key] = signal
+            effective_signal = signal * freshness_factor
+            values[key] = effective_signal
+            row["raw_score"] = round(signal * 100.0, 2)
+            row["effective_score"] = round(effective_signal * 100.0, 2)
+            row["score"] = row["raw_score"]
+            consensus_weights[key] = (
+                float(SIMPLE_US_WEIGHTS[key]) * freshness_factor
+            )
             if row.get("momentum_fallback"):
                 fallbacks.append(f"{key}: 추세 점수만 사용")
+        else:
+            missing.append(f"{key} ({reason})")
+            row["raw_score"] = None
+            row["effective_score"] = None
+            row["score"] = None
+            consensus_weights[key] = 0.0
+        rows[key] = row
 
     primary_missing = [
         key for key in ("QQQ", "SOXX") if key not in values
     ]
     supporting_available = sum(
-        key in values for key in ("VIXY", "USO", "IEF", "UUP")
+        key in values for key in USA_SUPPORT_ETF_KEYS
     )
     component_scores = {
-        key: round(values[key] * 100.0, 2) if key in values else None
+        key: round(raw_values[key] * 100.0, 2) if key in raw_values else None
+        for key in SIMPLE_US_WEIGHTS
+    }
+    effective_factor_weights = {
+        key: round(consensus_weights.get(key, 0.0), 2)
         for key in SIMPLE_US_WEIGHTS
     }
     extra = {
         "source_errors": dict(snapshot.get("errors") or {}),
         "momentum_fallbacks": fallbacks,
+        "freshness_fallbacks": freshness_fallbacks,
+        "trend_fallbacks": trend_fallbacks,
+        "effective_factor_weights": effective_factor_weights,
     }
     data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
 
@@ -1196,12 +1455,24 @@ def score_usa_decision(snapshot, now_ts=None):
             extra=extra,
         )
 
-    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks:
+    degraded_inputs = bool(freshness_fallbacks or trend_fallbacks)
+    if (
+        len(values) < len(SIMPLE_US_WEIGHTS)
+        or fallbacks
+        or degraded_inputs
+    ):
         reasons = []
         if missing:
-            reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
+            reasons.append("미수신/만료 가중치는 0점 처리: " + "; ".join(missing))
         if fallbacks:
             reasons.append("모멘텀 입력 부족은 추세 점수만 사용: " + ", ".join(fallbacks))
+        if freshness_fallbacks:
+            reasons.append(
+                "지연 보조 ETF는 경과시간에 따라 점수·합의도 감쇠: "
+                + ", ".join(freshness_fallbacks)
+            )
+        if trend_fallbacks:
+            reasons.append("희소 데이터 보완 추세: " + ", ".join(trend_fallbacks))
         return _partial_result(
             "USA",
             values,
@@ -1209,8 +1480,11 @@ def score_usa_decision(snapshot, now_ts=None):
             component_rows=rows,
             data_key=data_key,
             reason="USA 핵심 앵커(QQQ/SOXX) + 보조 ETF 부분 점수 | " + " | ".join(reasons),
-            missing=missing + fallbacks,
+            missing=missing + fallbacks + freshness_fallbacks + trend_fallbacks,
             extra=extra,
+            consensus_values=raw_values,
+            consensus_weights=consensus_weights,
+            component_values=raw_values,
         )
 
     return _ready_result(
@@ -1224,8 +1498,10 @@ def score_usa_decision(snapshot, now_ts=None):
             "QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%"
         ),
         extra=extra,
+        consensus_values=raw_values,
+        consensus_weights=consensus_weights,
+        component_values=raw_values,
     )
-
 
 
 
