@@ -1364,6 +1364,11 @@ def score_usa_decision(snapshot, now_ts=None):
             limit += source_delay
 
         scoring_item = item
+        if key in USA_SLOW_CONTEXT_ETF_KEYS and isinstance(item, dict):
+            # IEF/UUP are macro context, not intraminute triggers; use their last
+            # completed trend only and never replay cached 1m momentum.
+            scoring_item = dict(item)
+            scoring_item["source_frequency"] = "5m"
         trend_quality_factor = 1.0
         trend_quality_r2 = None
         trend_age = _number(
