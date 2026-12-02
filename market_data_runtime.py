@@ -438,7 +438,11 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session):
     # Account-ledger listing metadata covers non-ETF symbols. Preserve the
     # legacy NASD fallback only outside DAY; never query NAS during a DAY feed
     # just because the ticker's listing venue is unknown.
-    exchange_map = LIVE_CONFIG.get("_USA_TICKER_EXCHANGE_MAP") or {}
+    live_config = globals().get("LIVE_CONFIG")
+    exchange_map = (
+        live_config.get("_USA_TICKER_EXCHANGE_MAP") or {}
+        if isinstance(live_config, dict) else {}
+    )
     listing = str(exchange_map.get(ticker) or "").upper().strip()
     if listing not in {"NASD", "NYSE", "AMEX"}:
         if ticker in {"SOXL", "SOXS"}:
