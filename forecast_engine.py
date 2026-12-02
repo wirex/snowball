@@ -869,6 +869,9 @@ def _factor_signal(
         if trend is None and allow_momentum_only:
             row["momentum_fallback"] = "MOMENTUM_ONLY"
 
+    if trend is not None and row["trend_quality_factor"] <= 0.0 and momentum is None:
+        row["missing_fields"].append("trend quality unavailable")
+
     if row["missing_fields"]:
         if "stale" in row["missing_fields"]:
             reason = f"오래된 분봉({age:.0f}s, 허용 {float(max_age_sec):.0f}s)"
@@ -891,6 +894,8 @@ def _factor_signal(
                     )
             elif trend is None:
                 details.append("완료봉 추세 점수 없음")
+            if "trend quality unavailable" in row["missing_fields"]:
+                details.append("추세 이력 만료 또는 회귀 적합도 0")
             if "completed 1m/5m/15m momentum" in row["missing_fields"]:
                 if momentum_source_frequency != "1m":
                     details.append(
@@ -1464,6 +1469,7 @@ def score_usa_decision(snapshot, now_ts=None):
                 and str(nested_trend.get("basis") or "").upper()
                 == "SUPPORT_SPARSE_5M_REGRESSION"
                 and bool(nested_trend.get("ready"))
+                and row.get("trend_quality_factor", 1.0) > 0.0
             ):
                 trend_fallbacks.append(f"{key}: 실측 희소 5m 회귀 추세")
             raw_values[key] = signal
