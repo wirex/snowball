@@ -7,19 +7,303 @@ import time
 
 
 
-def _market_data_runtime_default():
-    """Create the shared, market-scoped in-memory snapshot cache state."""
+def _symbol_market_db_number(value, default=None):
+    try:
+        if value in (None, ""):
+            return default
+        result = float(str(value).replace(",", "").strip())
+        return result if result == result and abs(result) != float("inf") else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _symbol_market_db_connection(symbol):
+    """Open that symbol's own persistent SQLite database file."""
+    import os
+    import sqlite3
+
+    ticker = str(symbol or "").upper().strip()
+    safe_ticker = "".join(
+        char for char in ticker
+        if char.isalnum() or char in ("_", "-", ".")
+    )
+    if not ticker or safe_ticker != ticker:
+        raise ValueError(f"invalid market-data symbol: {symbol!r}")
+    configured_dir = str(globals().get("SYMBOL_MARKET_DB_DIR") or "").strip()
+    if not configured_dir:
+        root = str(globals().get("SYS_DIR") or "").strip() or os.path.join(os.getcwd(), "data")
+        configured_dir = os.path.join(root, "symbol_market_db")
+    db_dir = os.path.abspath(os.path.expanduser(configured_dir))
+    os.makedirs(db_dir, exist_ok=True)
+    db_path = os.path.join(db_dir, f"{ticker}.sqlite3")
+    connection = sqlite3.connect(db_path, timeout=8.0)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout=8000")
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS symbol_snapshot (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            symbol TEXT NOT NULL,
+            snapshot_json TEXT,
+            fetch_status TEXT NOT NULL DEFAULT 'NO_DATA',
+            last_error TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            source_exchange TEXT NOT NULL DEFAULT '',
+            session TEXT NOT NULL DEFAULT '',
+            bar_timestamp REAL,
+            updated_at REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS symbol_bars (
+            interval_minutes INTEGER NOT NULL,
+            bar_timestamp REAL NOT NULL,
+            source_exchange TEXT NOT NULL DEFAULT '',
+            source_timezone TEXT NOT NULL DEFAULT '',
+            open REAL,
+            high REAL,
+            low REAL,
+            close REAL NOT NULL,
+            volume REAL NOT NULL DEFAULT 0,
+            fetched_at REAL NOT NULL,
+            PRIMARY KEY (
+                interval_minutes, bar_timestamp, source_exchange
+            )
+        );
+        CREATE INDEX IF NOT EXISTS idx_symbol_bars_lookup
+            ON symbol_bars(interval_minutes, bar_timestamp DESC);
+        """
+    )
+    connection.execute("PRAGMA user_version=1")
+    return connection
+
+
+def _symbol_market_db_upsert_snapshot(
+    symbol, snapshot, fetch_status="READY", last_error="", now_ts=None,
+):
+    """Write one symbol's latest snapshot; an empty fetch never erases the last good row."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        raise ValueError("symbol is required")
+    updated_at = float(now_ts if now_ts is not None else time.time())
+    status = str(fetch_status or ("READY" if isinstance(snapshot, dict) else "NO_DATA")).upper()
+    error = str(last_error or "")[:500]
+    snapshot_json = None
+    source = ""
+    source_exchange = ""
+    session = ""
+    bar_timestamp = None
+    if isinstance(snapshot, dict):
+        snapshot_json = json.dumps(
+            snapshot, ensure_ascii=False, separators=(",", ":"), default=str
+        )
+        source = str(snapshot.get("source") or "KIS OpenAPI")
+        source_exchange = str(snapshot.get("source_exchange") or "")
+        session = str(snapshot.get("session") or "")
+        bar_timestamp = _symbol_market_db_number(snapshot.get("timestamp"), None)
+
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        connection.execute(
+            """
+            INSERT INTO symbol_snapshot (
+                id, symbol, snapshot_json, fetch_status, last_error, source,
+                source_exchange, session, bar_timestamp, updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                symbol = excluded.symbol,
+                snapshot_json = COALESCE(excluded.snapshot_json, symbol_snapshot.snapshot_json),
+                fetch_status = excluded.fetch_status,
+                last_error = excluded.last_error,
+                source = COALESCE(NULLIF(excluded.source, ''), symbol_snapshot.source),
+                source_exchange = COALESCE(NULLIF(excluded.source_exchange, ''), symbol_snapshot.source_exchange),
+                session = COALESCE(NULLIF(excluded.session, ''), symbol_snapshot.session),
+                bar_timestamp = COALESCE(excluded.bar_timestamp, symbol_snapshot.bar_timestamp),
+                updated_at = excluded.updated_at
+            """,
+            (
+                ticker, snapshot_json, status, error, source, source_exchange,
+                session, bar_timestamp, updated_at,
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return True
+
+
+def _symbol_market_db_upsert_bars(
+    symbol, interval_minutes, bars, source_exchange="",
+    source_timezone="", fetched_at=None, max_rows=None,
+):
+    """Persist only fully completed bars in that symbol's own database."""
+    ticker = str(symbol or "").upper().strip()
+    interval = max(1, int(interval_minutes))
+    exchange = str(source_exchange or "").upper().strip()
+    zone = str(source_timezone or "").strip()
+    fetched = float(fetched_at if fetched_at is not None else time.time())
+    keep_rows = int(max_rows or (1200 if interval == 1 else 500))
+    values = []
+    for bar in list(bars or []):
+        if not isinstance(bar, dict):
+            continue
+        stamp = _symbol_market_db_number(bar.get("timestamp"), None)
+        close = _symbol_market_db_number(bar.get("close"), None)
+        if stamp is None or close is None or close <= 0:
+            continue
+        if stamp + interval * 60.0 > fetched:
+            continue
+        open_price = _symbol_market_db_number(bar.get("open"), close)
+        high = _symbol_market_db_number(bar.get("high"), max(close, open_price or close))
+        low = _symbol_market_db_number(bar.get("low"), min(close, open_price or close))
+        volume = _symbol_market_db_number(bar.get("volume"), 0.0) or 0.0
+        values.append((
+            interval, stamp, exchange,
+            str(bar.get("_source_timezone") or zone),
+            open_price, max(close, high or close), min(close, low or close),
+            close, max(0.0, volume), fetched,
+        ))
+    if not ticker or not values:
+        return 0
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        connection.executemany(
+            """
+            INSERT OR REPLACE INTO symbol_bars (
+                interval_minutes, bar_timestamp, source_exchange,
+                source_timezone, open, high, low, close, volume, fetched_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            values,
+        )
+        connection.execute(
+            """
+            DELETE FROM symbol_bars
+            WHERE interval_minutes = ?
+              AND rowid NOT IN (
+                  SELECT rowid FROM symbol_bars
+                  WHERE interval_minutes = ?
+                  ORDER BY bar_timestamp DESC LIMIT ?
+              )
+            """,
+            (interval, interval, keep_rows),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return len(values)
+
+
+def _symbol_market_db_get_bars(
+    symbol, interval_minutes, max_bars=1200, now_ts=None,
+):
+    """Read one symbol's completed bars, oldest to newest."""
+    ticker = str(symbol or "").upper().strip()
+    interval = max(1, int(interval_minutes))
+    limit = max(1, int(max_bars))
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        rows = connection.execute(
+            """
+            SELECT bar_timestamp, source_exchange, source_timezone,
+                   open, high, low, close, volume
+            FROM symbol_bars
+            WHERE interval_minutes = ?
+            ORDER BY bar_timestamp DESC, source_exchange DESC
+            LIMIT ?
+            """,
+            (interval, limit),
+        ).fetchall()
+    finally:
+        connection.close()
+    result = []
+    for row in reversed(rows):
+        item = {
+            "timestamp": float(row["bar_timestamp"]),
+            "open": float(row["open"] or 0.0),
+            "high": float(row["high"] or 0.0),
+            "low": float(row["low"] or 0.0),
+            "close": float(row["close"] or 0.0),
+            "volume": float(row["volume"] or 0.0),
+            "_source_timezone": str(row["source_timezone"] or ""),
+            "_source_exchange": str(row["source_exchange"] or ""),
+        }
+        if now_ts is None or item["timestamp"] + interval * 60.0 <= float(now_ts):
+            result.append(item)
+    return result[-limit:]
+
+
+def _symbol_market_db_get_snapshot(symbol, now_ts=None):
+    """Look up one symbol's stored snapshot and recalculate age from its real bar timestamp."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return None
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        row = connection.execute(
+            "SELECT * FROM symbol_snapshot WHERE id = 1"
+        ).fetchone()
+    finally:
+        connection.close()
+    if row is None or not row["snapshot_json"]:
+        return None
+    try:
+        snapshot = json.loads(row["snapshot_json"])
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(snapshot, dict):
+        return None
+
+    bar_timestamp = _symbol_market_db_number(row["bar_timestamp"], None)
+    interval_seconds = 60.0
+    if str(snapshot.get("source_frequency") or "").lower() == "5m":
+        interval_seconds = 300.0
+    if bar_timestamp is not None:
+        snapshot["age_sec"] = max(
+            0.0, current_ts - (bar_timestamp + interval_seconds)
+        )
+    trend_timestamp = _symbol_market_db_number(
+        snapshot.get("trend_source_timestamp"), None
+    )
+    if trend_timestamp is not None:
+        snapshot["trend_age_sec"] = max(
+            0.0, current_ts - (trend_timestamp + 300.0)
+        )
+    snapshot["symbol_db"] = {
+        "symbol": ticker,
+        "updated_at": float(row["updated_at"] or 0.0),
+        "fetch_status": str(row["fetch_status"] or "NO_DATA"),
+        "last_error": str(row["last_error"] or ""),
+        "bar_timestamp": bar_timestamp,
+    }
+    return snapshot
+
+
+def _symbol_market_db_get_snapshots(symbols, now_ts=None):
+    """Read each requested symbol from its own SQLite database file."""
+    current_ts = float(now_ts if now_ts is not None else time.time())
     return {
-        "KOR": {
-            "snapshot": None,
-            "fetched_at": 0.0,
-            "us_market_snapshot": None,
-            "us_market_fetched_at": 0.0,
-        },
-        "USA": {
-            "snapshot": None,
-            "fetched_at": 0.0,
-        },
+        str(symbol).upper(): _symbol_market_db_get_snapshot(
+            symbol, now_ts=current_ts
+        )
+        for symbol in symbols
+    }
+
+
+
+def _market_data_runtime_default():
+    """Create shared domestic and USA snapshot cache slots.
+
+    U.S. ETF records live independently in per-symbol SQLite files;
+    both market engines share the one USA aggregate read cache.
+    """
+    return {
+        "KOR": {"snapshot": None, "fetched_at": 0.0},
+        "USA": {"snapshot": None, "fetched_at": 0.0},
     }
 
 
@@ -431,12 +715,22 @@ def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
         if str(state.get("trade_date") or "") != trade_date:
             state["trade_date"] = trade_date
             state["bars"] = {}
-        existing = state.get("bars", {}).get(symbol, [])
+        # The symbol's SQLite file is the primary source. The legacy JSON file
+        # remains a migration/fallback source for existing installations.
+        database_bars = _symbol_market_db_get_bars(
+            symbol, 5, max_bars=240, now_ts=now_ts
+        )
+        legacy_bars = state.get("bars", {}).get(symbol, [])
+        existing = database_bars or legacy_bars
         merged = merge_usa_market_session_bars(
             existing, incoming_bars, now_ts=now_ts, max_bars=240
         )
         state.setdefault("bars", {})[symbol] = merged
         state["updated_at"] = float(now_ts)
+        _symbol_market_db_upsert_bars(
+            symbol, 5, merged, source_exchange="MERGED",
+            source_timezone="NORMALIZED", fetched_at=now_ts, max_rows=240,
+        )
         return [dict(row) for row in merged]
 
 
@@ -585,6 +879,10 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         raise ValueError(
                             f"KIS completed 5m bars empty{suffix}"
                         )
+                    _symbol_market_db_upsert_bars(
+                        symbol, 5, bars_5m, source_exchange=exchange,
+                        fetched_at=now_ts,
+                    )
                     trend_history = _usa_market_regime_history_merge(
                         symbol, bars_5m, now_ts
                     )
@@ -650,6 +948,10 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         raise ValueError(
                             f"KIS completed 1m bars empty{suffix}"
                         )
+                    _symbol_market_db_upsert_bars(
+                        symbol, 1, minute_bars, source_exchange=exchange,
+                        fetched_at=now_ts,
+                    )
                     with cache_lock:
                         minute_cache[minute_key] = {
                             "fetched_at": float(now_ts),
@@ -1139,43 +1441,71 @@ def _market_regime_fetch_kor_bluechips(force=False, range_period="1d"):
     )
 
 
-def _market_regime_fetch_kor_us_context(force=False):
-    """Fetch the compact U.S. context used by the KOR Decision Engine."""
-    def _fetch(now_ts):
-        from market_regime_strategy import fetch_simple_us_market_snapshot
-        return fetch_simple_us_market_snapshot(
-            now_ts=now_ts,
-            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
+def _refresh_usa_symbol_market_db(now_ts=None):
+    """Collect each ETF once, persist it to its symbol DB, then read it back."""
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    collected = _fetch_kis_usa_simple_snapshot(now_ts=current_ts)
+    if not isinstance(collected, dict):
+        raise ValueError("KIS USA collector returned a non-dictionary payload")
+    errors = collected.get("errors") if isinstance(collected.get("errors"), dict) else {}
+    symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+    for ticker in symbols:
+        row = collected.get(ticker)
+        error = str(errors.get(ticker) or errors.get(f"ETF:{ticker}") or "")
+        _symbol_market_db_upsert_snapshot(
+            ticker,
+            row if isinstance(row, dict) else None,
+            fetch_status="READY" if isinstance(row, dict) else "NO_DATA",
+            last_error=error,
+            now_ts=current_ts,
         )
+    database_rows = _symbol_market_db_get_snapshots(symbols, now_ts=current_ts)
+    database_rows["source"] = "KIS OpenAPI per-symbol database"
+    database_rows["errors"] = {
+        str(key).upper(): str(value)[:500]
+        for key, value in errors.items()
+        if value not in (None, "")
+    }
+    return database_rows
 
-    return _market_data_cached_snapshot(
-        "KOR",
-        "us_market_snapshot",
-        "us_market_fetched_at",
-        55.0,
-        _fetch,
-        force=force,
-    )
 
-
-def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="5d"):
-    """Fetch the USA Decision Engine market snapshot."""
-    def _fetch(now_ts):
+def _market_regime_fetch_shared_usa_snapshot(
+    force=False, allow_fetch=True, now_ts=None,
+):
+    """One synchronized USA ETF collection/cache used by both KOR and USA scorers."""
+    def _fetch(fetch_ts):
         from market_regime_strategy import fetch_simple_us_market_snapshot
         return fetch_simple_us_market_snapshot(
-            now_ts=now_ts,
-            kis_snapshot_fetcher=_fetch_kis_usa_simple_snapshot,
+            now_ts=fetch_ts,
+            kis_snapshot_fetcher=_refresh_usa_symbol_market_db,
         )
 
     return _market_data_cached_snapshot(
         "USA",
         "snapshot",
         "fetched_at",
-        5.0,
+        55.0,
         _fetch,
         force=force,
         allow_fetch=allow_fetch,
+        now_ts=now_ts,
     )
+
+
+def _market_regime_fetch_kor_us_context(force=False):
+    """Read the exact shared per-symbol database snapshot used by USA."""
+    return _market_regime_fetch_shared_usa_snapshot(
+        force=force, allow_fetch=True
+    )
+
+
+def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="5d"):
+    """Read the exact shared per-symbol database snapshot used by KOR."""
+    return _market_regime_fetch_shared_usa_snapshot(
+        force=force, allow_fetch=allow_fetch
+    )
+
+
 
 
 def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
@@ -2108,6 +2438,15 @@ def install_market_data_runtime(namespace):
 
     names = (
         "_market_data_cached_snapshot",
+        "_symbol_market_db_number",
+        "_symbol_market_db_connection",
+        "_symbol_market_db_upsert_snapshot",
+        "_symbol_market_db_upsert_bars",
+        "_symbol_market_db_get_bars",
+        "_symbol_market_db_get_snapshot",
+        "_symbol_market_db_get_snapshots",
+        "_refresh_usa_symbol_market_db",
+        "_market_regime_fetch_shared_usa_snapshot",
         "_kis_market_regime_pick",
         "_kis_market_regime_float",
         "_kis_market_regime_parse_bars",
