@@ -2018,6 +2018,43 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                             if continuation not in {"M", "F"} or not page_bars:
                                 break
 
+                            # Stop once the DB has enough consecutive bars
+                            # for this KOR context input. A full 390-bar 1m
+                            # session is unnecessary just to calculate the
+                            # 15-minute momentum horizons.
+                            regular_stamps = []
+                            for saved_bar in parsed_by_timestamp.values():
+                                saved_stamp = _symbol_market_db_number(
+                                    saved_bar.get("timestamp"), None
+                                )
+                                if saved_stamp is None:
+                                    continue
+                                saved_kst = datetime.fromtimestamp(
+                                    saved_stamp, timezone.utc
+                                ).astimezone(ZoneInfo("Asia/Seoul"))
+                                if usa_session_from_kst(saved_kst) == "REGULAR":
+                                    regular_stamps.append(float(saved_stamp))
+                            regular_stamps.sort()
+                            target_run = 10 if interval_minutes == 5 else 21
+                            longest_run = 0
+                            current_run = 0
+                            prior_stamp = None
+                            for saved_stamp in regular_stamps:
+                                if (
+                                    prior_stamp is not None
+                                    and abs(
+                                        saved_stamp - prior_stamp
+                                        - interval_minutes * 60.0
+                                    ) <= 1.0
+                                ):
+                                    current_run += 1
+                                else:
+                                    current_run = 1
+                                longest_run = max(longest_run, current_run)
+                                prior_stamp = saved_stamp
+                            if longest_run >= target_run:
+                                break
+
                             oldest_ts = min(
                                 float(bar["timestamp"]) for bar in page_bars
                                 if _symbol_market_db_number(bar.get("timestamp"), None) is not None
