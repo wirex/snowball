@@ -463,13 +463,16 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
     bar_timestamp = _symbol_market_db_number(row["bar_timestamp"], None)
     # Freshness for all symbols is based on successful response receive time.
     # Original candle timestamps remain untouched for trend/momentum analysis.
-    received_at = _symbol_market_db_number(
-        snapshot.get("received_at"), _symbol_market_db_number(row["updated_at"], None)
-    )
+    received_at = _symbol_market_db_number(snapshot.get("received_at"), None)
     if (
-        str(row["fetch_status"] or "").upper() == "READY"
-        and received_at is not None
+        received_at is None
+        and str(row["fetch_status"] or "").upper() == "READY"
     ):
+        # Legacy snapshots written before received_at was added.
+        received_at = _symbol_market_db_number(row["updated_at"], None)
+    if received_at is not None:
+        # On a failed fetch, keep aging from the last successful receipt;
+        # never use the failed attempt's updated_at as a fresh quote time.
         snapshot["age_sec"] = max(0.0, current_ts - received_at)
         snapshot["price_age_basis"] = "successful_response_received_at"
     trend_timestamp = _symbol_market_db_number(
