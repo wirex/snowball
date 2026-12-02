@@ -9,7 +9,7 @@ from typing import Any, Callable, Mapping
 from forecast_engine import MIN_DIRECTION_CONFIDENCE
 
 
-VERSION = "12.02.19"
+VERSION = "12.02.20"
 # Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0
@@ -31,15 +31,14 @@ def _normalize_result(
 ) -> dict[str, Any]:
     raw = raw if isinstance(raw, Mapping) else {}
     status = str(raw.get("status") or "DATA_WAIT").upper()
-    # PARTIAL is diagnostic-only. It must never become a tradeable direction.
-    if status == "PARTIAL":
-        status = "DATA_WAIT"
     score_value = raw.get("score")
     score = _number(score_value, 0.0)
     confidence_value = raw.get("confidence")
     confidence = max(0.0, min(100.0, _number(confidence_value, 100.0)))
 
-    score_is_usable = status == "READY" and score_value is not None
+    # READY is a complete input set. PARTIAL keeps its fixed-weight score;
+    # unavailable factors already contributed zero in forecast_engine.py.
+    score_is_usable = status in {"READY", "PARTIAL"} and score_value is not None
     if not score_is_usable:
         direction = "NEUTRAL"
         weight = 0.0
@@ -57,6 +56,8 @@ def _normalize_result(
         else:
             direction = "NEUTRAL"
 
+        # A partial score remains visible, but it can only produce a direction
+        # when the available factors still meet the shared 60% consensus gate.
         if direction in {"BULLISH", "BEARISH"} and confidence < MIN_DIRECTION_CONFIDENCE:
             direction = "NEUTRAL"
         weight = round(min(100.0, abs(score)), 2) if direction != "NEUTRAL" else 0.0
@@ -81,6 +82,7 @@ def _normalize_result(
             if key not in {"direction", "score", "status", "reason", "data_key", "confidence"}
         },
     }
+
 
 def _error_result(market: str, exc: Exception) -> dict[str, Any]:
     return _normalize_result(
