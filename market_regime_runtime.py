@@ -277,12 +277,28 @@ def _market_regime_status_message(mode, result, now_kst=None):
             limit_text = f"{limit_sec:.0f}s" if limit_sec is not None else "N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
             required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
+            freshness_state = str(row.get("freshness_state") or "")
+            freshness_labels = {
+                "FRESH": "FRESH",
+                "DELAYED_80": "STALE_CONTEXT×80%",
+                "DELAYED_50": "STALE_CONTEXT×50%",
+                "DELAYED_25": "STALE_CONTEXT×25%",
+                "EXPIRED": "STALE→제외",
+                "STALE_EXCLUDED": "STALE→제외",
+                "AGE_N/A": "AGE_N/A",
+            }
             if age_sec is None:
                 freshness = "AGE_N/A"
+            elif value is None:
+                freshness = (
+                    freshness_labels.get(freshness_state, "TREND_WAIT")
+                    if freshness_state in {"EXPIRED", "STALE_EXCLUDED"}
+                    else "TREND_WAIT"
+                )
+            elif freshness_state in freshness_labels:
+                freshness = freshness_labels[freshness_state]
             elif limit_sec is not None and age_sec > limit_sec:
                 freshness = "STALE→제외"
-            elif value is None:
-                freshness = "TREND_WAIT"
             else:
                 freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
@@ -292,6 +308,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
+            if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
+                item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
             # Show route and per-interval KIS fetch diagnostics for every ETF,
             # not only QQQ/SOXX. This distinguishes wrong EXCD, empty API
             # output, parser rejection, stale bars, and a successful fallback.
