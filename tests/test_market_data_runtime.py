@@ -30,6 +30,7 @@ EXPECTED = {
     "_symbol_market_db_get_snapshots",
     "_refresh_usa_symbol_market_db",
     "_market_regime_fetch_shared_usa_snapshot",
+    "_market_regime_read_usa_symbol_db_snapshot",
     "_kis_market_regime_pick",
     "_kis_market_regime_float",
     "_kis_market_regime_parse_bars",
@@ -225,14 +226,21 @@ class MarketDataRuntimeTests(unittest.TestCase):
             return result
 
         self.namespace["_fetch_kis_usa_simple_snapshot"] = fake_collector
+        sample_ts = 2_000_000_000.0
         kor_snapshot = self.installed["_market_regime_fetch_kor_us_context"](
-            force=True
+            force=True, now_ts=sample_ts
         )
-        usa_snapshot = self.installed["_market_regime_fetch_usa_snapshot"]()
+        usa_snapshot = self.installed["_market_regime_fetch_usa_snapshot"](
+            now_ts=sample_ts + 20.0
+        )
 
         self.assertEqual(len(calls), 1)
         for ticker in symbols:
             self.assertEqual(kor_snapshot[ticker]["last"], usa_snapshot[ticker]["last"])
+            self.assertEqual(
+                usa_snapshot[ticker]["age_sec"] - kor_snapshot[ticker]["age_sec"],
+                20.0,
+            )
             self.assertEqual(
                 kor_snapshot[ticker]["symbol_db"]["symbol"], ticker
             )
