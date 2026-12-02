@@ -380,6 +380,32 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNone(result["component_scores"]["VIXY"])
         self.assertIn("stale", row["missing_fields"])
 
+    def test_usa_slow_context_sparse_trend_uses_multi_session_window(self):
+        # IEF/UUP may have long gaps between completed candles across sessions.
+        # Slow-context regression uses real bars and tolerates those gaps.
+        stamps = [NOW - 2 * 3600.0, NOW - 3600.0, NOW - 1200.0, NOW - 900.0]
+        bars = [
+            {
+                "timestamp": stamp,
+                "open": 100.0 + index * 0.25,
+                "high": 100.1 + index * 0.25,
+                "low": 99.9 + index * 0.25,
+                "close": 100.0 + index * 0.25,
+                "volume": 100.0,
+            }
+            for index, stamp in enumerate(stamps)
+        ]
+        result = analyze_support_sparse_intraday_trend(
+            bars,
+            interval_minutes=5,
+            window_minutes=72.0 * 60.0,
+            max_gap_minutes=72.0 * 60.0,
+        )
+        self.assertTrue(result["ready"], result["reason"])
+        self.assertEqual(result["five_minute_bars"], 4)
+        self.assertGreater(result["trend_score"], 0.0)
+        self.assertEqual(result["last_bar_timestamp"], stamps[-1])
+
     def test_usa_support_sparse_trend_fallback_uses_real_completed_bars(self):
         bars = [
             {
