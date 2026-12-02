@@ -324,6 +324,42 @@ def _symbol_market_db_get_bars(
     return result[-limit:]
 
 
+def _symbol_market_db_get_slow_5m_history(symbol, now_ts=None, max_bars=720):
+    """Merge native 5m bars with only fully completed 5m buckets from stored 1m bars.
+
+    Native KIS 5m candles take precedence when both sources contain the same
+    absolute bucket. The 1m path is aggregated only when all five real minute
+    observations (offsets 0..4) exist; missing minutes are never synthesized.
+    """
+    ticker = str(symbol or "").upper().strip()
+    if not ticker:
+        return []
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    limit = max(1, int(max_bars))
+    from forecast_engine import (
+        _aggregate_completed_five_minute_bars,
+        _normalize_native_five_minute_bars,
+    )
+
+    native_rows = _symbol_market_db_get_bars(
+        ticker, 5, max_bars=limit, now_ts=current_ts, cycle_key=None
+    )
+    minute_rows = _symbol_market_db_get_bars(
+        ticker, 1, max_bars=1200, now_ts=current_ts, cycle_key=None
+    )
+    combined = {}
+    for bar in _normalize_native_five_minute_bars(native_rows):
+        bucket = int(bar["bucket"])
+        combined[bucket] = dict(bar)
+    for bar in _aggregate_completed_five_minute_bars(minute_rows):
+        bucket = int(bar["bucket"])
+        combined.setdefault(bucket, dict(bar))
+
+    return [
+        combined[bucket] for bucket in sorted(combined)
+    ][-limit:]
+
+
 def _symbol_market_db_latest_cycle_key(symbol, interval_minutes=5):
     """Return the most recently stored trading-cycle key for one symbol."""
     ticker = str(symbol or "").upper().strip()
@@ -1603,8 +1639,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 ) is not None
             ):
                 try:
-                    slow_history_5m = _symbol_market_db_get_bars(
-                        ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                    slow_history_5m = _symbol_market_db_get_slow_5m_history(
+                        ticker, now_ts=now_ts, max_bars=720
                     )
                     if slow_history_5m:
                         from forecast_engine import analyze_support_sparse_intraday_trend
@@ -1847,8 +1883,8 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         # snapshot can be PARTIAL even when multi-session bars are available.
         if ticker in {"IEF", "UUP"} and isinstance(best_snapshot, dict):
             try:
-                slow_history_5m = _symbol_market_db_get_bars(
-                    ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                slow_history_5m = _symbol_market_db_get_slow_5m_history(
+                    ticker, now_ts=now_ts, max_bars=720
                 )
                 from forecast_engine import analyze_support_sparse_intraday_trend
                 slow_trend = analyze_support_sparse_intraday_trend(
@@ -3745,6 +3781,7 @@ def install_market_data_runtime(namespace):
         "_symbol_market_db_upsert_snapshot",
         "_symbol_market_db_upsert_bars",
         "_symbol_market_db_get_bars",
+        "_symbol_market_db_get_slow_5m_history",
         "_symbol_market_db_latest_cycle_key",
         "_symbol_market_db_get_fetch_state",
         "_symbol_market_db_should_fetch",
