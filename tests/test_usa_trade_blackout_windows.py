@@ -27,7 +27,7 @@ class USAAutoTradeBlackoutWindowTests(unittest.TestCase):
             [
                 ("KST", "08:00", "10:00"),
                 ("KST", "11:20", "12:20"),
-                ("NEW_YORK", "09:00", "10:00"),
+                ("NEW_YORK", "08:40", "09:40"),
             ],
         )
 
@@ -44,16 +44,16 @@ class USAAutoTradeBlackoutWindowTests(unittest.TestCase):
         self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 12, 20)), "")
 
     def test_ny_open_blackout_is_one_hour_before_and_one_hour_after_in_dst(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 59)), "")
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 0)))
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 59)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 10, 0)), "")
+        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 39)), "")
+        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 40)))
+        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 39)))
+        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 40)), "")
 
     def test_ny_open_blackout_is_one_hour_before_and_one_hour_after_in_standard_time(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 59)), "")
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 0)))
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 59)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 10, 0)), "")
+        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 39)), "")
+        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 40)))
+        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 39)))
+        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 40)), "")
 
     def test_same_instant_is_consistent_when_supplied_as_kst_or_new_york(self):
         instants = (
