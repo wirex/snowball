@@ -47,7 +47,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
                 )
 
     def test_neutral_exit_alert_can_be_deduplicated_after_request_is_saved(self):
-        reason = "MARKET_REGIME_NEUTRAL_2_SAMPLES"
+        reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"
         self.assertFalse(_market_regime_exit_request_matches(None, reason))
         self.assertFalse(_market_regime_exit_request_matches(
             {"exit_requested": False, "exit_reason": reason}, reason
@@ -60,9 +60,9 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         ))
 
         self.assertIn("_market_regime_exit_request_matches(", REGIME)
-        self.assertIn('neutral_exit_reason = "MARKET_REGIME_NEUTRAL_2_SAMPLES"', REGIME)
+        self.assertIn('neutral_exit_reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"', REGIME)
 
-    def test_usa_neutral_exit_requires_two_consecutive_fresh_samples(self):
+    def test_pending_flip_neutral_requires_two_consecutive_fresh_samples(self):
         state = {"candidate_direction": "", "candidate_count": 0}
         self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
         self.assertEqual(state["candidate_direction"], "NEUTRAL")
@@ -71,7 +71,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertTrue(_market_regime_usa_neutral_confirmation(state, 2))
         self.assertEqual(state["candidate_count"], 2)
 
-        # A different candidate breaks the neutral sequence and starts at 1.
+        # A different candidate breaks the pending-flip neutral sequence and starts at 1.
         state["candidate_direction"] = "BEARISH"
         state["candidate_count"] = 1
         self.assertFalse(_market_regime_usa_neutral_confirmation(state, 2))
@@ -107,7 +107,8 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
         self.assertIn('if transition_action == "HOLD":', REGIME)
         self.assertIn('_market_regime_usa_neutral_confirmation(', REGIME)
-        self.assertIn('MARKET_REGIME_NEUTRAL_2_SAMPLES', REGIME)
+        self.assertIn('MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION', REGIME)
+        self.assertIn('_market_regime_usa_neutral_score_exit_confirmation(', REGIME)
         self.assertIn('target = direction', REGIME)
         self.assertIn('if direction == "NEUTRAL":', REGIME)
         self.assertIn('if direction != pending_flip:', REGIME)
