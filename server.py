@@ -6,7 +6,8 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.02.40
-# 12.02.40: Refresh trend freshness on valid parsed KIS responses even when no new completed 5m bar is stored.
+# 12.02.40: Remove USA ETF age-based freshness gates, score decay, and cache expiry.
+# 12.02.39: Refresh trend receipt metadata on valid parsed KIS responses even when no new completed 5m bar is stored.
 # 12.02.37: Calculate completed-trend freshness from successful 5m data receipt time.
 # 12.02.27: Keep last-known IEF/UUP macro context for up to 72h; use trend only, never cached 1m momentum.
 # 12.02.25: Require QQQ/SOXX/VIXY core and weight sparse-regression trend quality.
