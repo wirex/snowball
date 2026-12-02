@@ -259,6 +259,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("UUP 달러 ETF", REGIME)
         self.assertIn("include_quality_diagnostics=False", REGIME)
         self.assertIn("include_quality_diagnostics=True", REGIME)
+        self.assertIn('if mode == "USA" and include_quality_diagnostics:', REGIME)
+        self.assertIn("log_to_all(COL_SUMM, message", REGIME)
         self.assertIn("STALE_CONTEXT×80%", REGIME)
         self.assertIn("STALE_CONTEXT×50%", REGIME)
         self.assertIn("STALE_CONTEXT×25%", REGIME)
