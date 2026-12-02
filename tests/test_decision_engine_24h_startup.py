@@ -250,6 +250,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIsNone(bearish["neutral_reference_score"])
         self.assertFalse(bearish["neutral_score_exit_triggered"])
 
+        # Recovery to the held direction clears the rolling neutral comparison.
+        clear = installed["_market_regime_clear_usa_neutral_score_state"]
+        clear(bullish)
+        self.assertIsNone(bullish["neutral_reference_score"])
+        self.assertFalse(bullish["neutral_score_exit_triggered"])
+
         apply_start = REGIME.index("def _market_regime_apply_direction(")
         apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
         apply_direction = REGIME[apply_start:apply_end]
