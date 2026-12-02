@@ -234,7 +234,25 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
 
     headers = build_headers(tr_id)
     if not headers:
-        raise RuntimeError("KIS 인증 헤더를 만들 수 없습니다(토큰/APP KEY 확인)")
+        config = CONFIG if isinstance(CONFIG, dict) else {}
+        missing = [
+            key for key in ("URL_BASE", "APP_KEY", "APP_SECRET")
+            if not str(config.get(key) or "").strip()
+        ]
+        last_error = str(globals().get("KIS_TOKEN_LAST_ERROR") or "").strip()
+        retry_after = _kis_market_regime_float(
+            globals().get("KIS_TOKEN_RETRY_AFTER"), default=0.0
+        )
+        retry_seconds = max(0.0, retry_after - time.time())
+        if missing:
+            detail = f"인증 설정 누락: {','.join(missing)}"
+        elif retry_seconds > 0:
+            detail = f"AccessToken 재발급 대기 {retry_seconds:.0f}s"
+        else:
+            detail = "AccessToken 미확보"
+        if last_error:
+            detail += f" | 직전 발급 결과: {last_error[:180]}"
+        raise RuntimeError(f"KIS 인증 헤더 생성 실패: {detail}")
     url = f"{base_url}{path_text}"
     response = kis_request(
         "GET", url, headers=headers, params=params, timeout=timeout
