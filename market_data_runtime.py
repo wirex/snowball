@@ -485,7 +485,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "HHDFS76950200",
                         {
                             "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "5", "PINC": pinc, "NEXT": "", "NREC": "120",
+                            "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
                             "FILL": "", "KEYB": "",
                         },
                     )
@@ -573,7 +573,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         fallback_trend = fallback.get("trend") if isinstance(fallback.get("trend"), dict) else {}
                         route_diagnostics.append({
                             "exchange": exchange,
-                            "pinc": pinc,
+                            "minute_pinc": pinc,
+                            "trend_pinc": "1",
                             "requested_intervals": ["5m", "1m"],
                             "timestamp": fallback.get("timestamp"),
                             "age_sec": fallback.get("age_sec"),
@@ -651,7 +652,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             )
             route_diagnostics.append({
                 "exchange": exchange,
-                "pinc": pinc,
+                "minute_pinc": pinc,
+                "trend_pinc": "1",
                 "requested_intervals": ["5m", "1m"],
                 "timestamp": minute_snapshot.get("timestamp"),
                 "age_sec": minute_snapshot.get("age_sec"),
