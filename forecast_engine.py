@@ -428,6 +428,7 @@ def analyze_support_sparse_intraday_trend(candles, interval_minutes=5):
         "five_minute_bars": count,
         "required_bars": USA_SUPPORT_TREND_MIN_5M_BARS,
         "time_span_minutes": round(span_seconds / 60.0, 2),
+        "last_bar_timestamp": recent[-1]["timestamp"] if recent else None,
     }
     if count < USA_SUPPORT_TREND_MIN_5M_BARS:
         return dict(base, reason=f"보조 ETF 희소 5m 완료봉 부족({count}/4)")
@@ -1319,9 +1320,20 @@ def score_usa_decision(snapshot, now_ts=None):
         freshness_factor = 1.0
         freshness_state = "FRESH" if row.get("freshness_ok") else "STALE_EXCLUDED"
         if is_support:
+            trend_age = _number(
+                (item or {}).get("trend_age_sec"), None
+            ) if isinstance(item, dict) else None
+            row["price_age_sec"] = age
+            row["trend_age_sec"] = trend_age
+            base_age = max(
+                float(value) for value in (age, trend_age) if value is not None
+            ) if age is not None or trend_age is not None else None
             effective_age = (
-                float(age) + source_delay if age is not None else None
+                base_age + source_delay if base_age is not None else None
             )
+            # Use the oldest input that contributes to this support factor
+            # (latest completed price candle OR the trend-history candle).
+            row["age_sec"] = effective_age
             freshness_factor, freshness_state = _usa_support_freshness_profile(
                 effective_age
             )
