@@ -558,8 +558,9 @@ def move_telegram_title_lights_to_front(message: Any) -> str:
         else:
             continue
 
+        remainder = re.sub(r"[ \t]{2,}", " ", normalized_title).strip()
         lines[index] = (
-            f"{leading}{opening_tag}{normalized_title}{suffix}{closing_tag}"
+            f"{leading}{opening_tag}{remainder}{suffix}{closing_tag}"
         )
 
     return "\n".join(lines)
