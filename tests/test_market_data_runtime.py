@@ -4,6 +4,8 @@ import json
 import re
 import time
 import threading
+import tempfile
+import os
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -19,6 +21,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED = {
     "_market_data_cached_snapshot",
+    "_symbol_market_db_number",
+    "_symbol_market_db_connection",
+    "_symbol_market_db_upsert_snapshot",
+    "_symbol_market_db_upsert_bars",
+    "_symbol_market_db_get_bars",
+    "_symbol_market_db_get_snapshot",
+    "_symbol_market_db_get_snapshots",
+    "_refresh_usa_symbol_market_db",
+    "_market_regime_fetch_shared_usa_snapshot",
+    "_market_regime_read_usa_symbol_db_snapshot",
     "_kis_market_regime_pick",
     "_kis_market_regime_float",
     "_kis_market_regime_parse_bars",
@@ -44,7 +56,12 @@ EXPECTED = {
 
 class MarketDataRuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.namespace = {"time": time}
+        self.db_tempdir = tempfile.TemporaryDirectory(prefix="snowball-symbol-db-test-")
+        self.addCleanup(self.db_tempdir.cleanup)
+        self.namespace = {
+            "time": time,
+            "SYMBOL_MARKET_DB_DIR": os.path.join(self.db_tempdir.name, "symbols"),
+        }
         self.installed = install_market_data_runtime(self.namespace)
         self.namespace.update(self.installed)
 
@@ -96,9 +113,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
         state = self.namespace["MARKET_DATA_RUNTIME"]
         locks = self.namespace["MARKET_DATA_FETCH_LOCKS"]
         self.assertEqual(set(state), {"KOR", "USA"})
-        self.assertIn("snapshot", state["KOR"])
-        self.assertIn("us_market_snapshot", state["KOR"])
-        self.assertIn("snapshot", state["USA"])
+        self.assertEqual(set(state["KOR"]), {"snapshot", "fetched_at"})
+        self.assertEqual(set(state["USA"]), {"snapshot", "fetched_at"})
         self.assertIsNot(locks["KOR"], locks["USA"])
         self.assertIn("KOR_DECISION_FETCH_LOCK", self.namespace)
 
@@ -136,25 +152,102 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.namespace["MARKET_DATA_RUNTIME"]["USA"],
         )
 
-    def test_kor_sources_retain_distinct_cache_slots(self):
-        fetch = self.installed["_market_data_cached_snapshot"]
+    def test_per_symbol_databases_isolate_snapshots_and_completed_bars(self):
+        now_ts = 2_000.0
+        upsert = self.installed["_symbol_market_db_upsert_snapshot"]
+        get_one = self.installed["_symbol_market_db_get_snapshot"]
+        upsert_bars = self.installed["_symbol_market_db_upsert_bars"]
+        get_bars = self.installed["_symbol_market_db_get_bars"]
+
+        qqq = {
+            "symbol": "QQQ", "last": 510.25, "timestamp": 1_800.0,
+            "source": "KIS OpenAPI", "source_frequency": "1m",
+            "trend_source_timestamp": 1_500.0,
+        }
+        soxx = {
+            "symbol": "SOXX", "last": 250.50, "timestamp": 1_740.0,
+            "source": "KIS OpenAPI", "source_frequency": "1m",
+        }
+        upsert("QQQ", qqq, now_ts=now_ts)
+        upsert("SOXX", soxx, now_ts=now_ts)
+
+        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["last"], 510.25)
+        self.assertEqual(get_one("SOXX", now_ts=2_100.0)["last"], 250.50)
+        self.assertEqual(get_one("QQQ", now_ts=2_100.0)["age_sec"], 240.0)
+        upsert(
+            "QQQ", None, fetch_status="NO_DATA",
+            last_error="KIS returned an empty candle list", now_ts=2_100.0,
+        )
+        preserved = get_one("QQQ", now_ts=2_200.0)
+        self.assertEqual(preserved["last"], 510.25)
+        self.assertEqual(preserved["symbol_db"]["fetch_status"], "NO_DATA")
+        self.assertIn("empty candle", preserved["symbol_db"]["last_error"])
+        self.assertEqual(preserved["age_sec"], 340.0)
+
+        bars = [
+            {"timestamp": 1_500.0, "open": 10, "high": 11, "low": 9, "close": 10.5, "volume": 100},
+            {"timestamp": 1_800.0, "open": 10.5, "high": 12, "low": 10, "close": 11.5, "volume": 150},
+            {"timestamp": 1_950.0, "open": 11.5, "high": 12, "low": 11, "close": 11.8, "volume": 80},
+        ]
+        inserted = upsert_bars(
+            "QQQ", 1, bars, source_exchange="BAQ",
+            source_timezone="America/New_York", fetched_at=2_000.0,
+        )
+        self.assertEqual(inserted, 2)  # The 1,950 bar is still forming.
+        self.assertEqual(len(get_bars("QQQ", 1, now_ts=2_000.0)), 2)
+        self.assertEqual(get_bars("SOXX", 1, now_ts=2_000.0), [])
+
+        db_dir = self.namespace["SYMBOL_MARKET_DB_DIR"]
+        self.assertTrue(os.path.exists(os.path.join(db_dir, "QQQ.sqlite3")))
+        self.assertTrue(os.path.exists(os.path.join(db_dir, "SOXX.sqlite3")))
+
+    def test_kor_and_usa_read_the_same_shared_symbol_database_snapshot(self):
         calls = []
+        symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
 
-        def fetcher(now_ts):
+        def fake_collector(now_ts):
             calls.append(now_ts)
-            return {"generated_at": now_ts}
+            result = {"errors": {}, "source": "KIS OpenAPI"}
+            for index, ticker in enumerate(symbols):
+                result[ticker] = {
+                    "symbol": ticker,
+                    "last": 100.0 + index,
+                    "timestamp": now_ts - 120.0,
+                    "age_sec": 59.0,
+                    "source": "KIS OpenAPI",
+                    "source_frequency": "1m",
+                    "source_exchange": "BAQ",
+                    "trend_source_timestamp": now_ts - 420.0,
+                    "trend": {
+                        "ready": True, "trend_score": float(index),
+                        "five_minute_bars": 10, "required_bars": 10,
+                    },
+                }
+            return result
 
-        domestic = fetch(
-            "KOR", "snapshot", "fetched_at", 45.0, fetcher, now_ts=2000.0
+        self.namespace["_fetch_kis_usa_simple_snapshot"] = fake_collector
+        sample_ts = 2_000_000_000.0
+        kor_snapshot = self.installed["_market_regime_fetch_kor_us_context"](
+            force=True, now_ts=sample_ts
         )
-        us_context = fetch(
-            "KOR", "us_market_snapshot", "us_market_fetched_at",
-            55.0, fetcher, now_ts=2000.0,
+        usa_snapshot = self.installed["_market_regime_fetch_usa_snapshot"](
+            now_ts=sample_ts + 20.0
         )
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(domestic["generated_at"], 2000.0)
-        self.assertEqual(us_context["generated_at"], 2000.0)
 
+        self.assertEqual(len(calls), 1)
+        for ticker in symbols:
+            self.assertEqual(kor_snapshot[ticker]["last"], usa_snapshot[ticker]["last"])
+            self.assertEqual(
+                usa_snapshot[ticker]["age_sec"] - kor_snapshot[ticker]["age_sec"],
+                20.0,
+            )
+            self.assertEqual(
+                kor_snapshot[ticker]["symbol_db"]["symbol"], ticker
+            )
+            self.assertEqual(
+                usa_snapshot[ticker]["symbol_db"]["symbol"], ticker
+            )
+        self.assertNotIn("us_market_snapshot", self.namespace["MARKET_DATA_RUNTIME"]["KOR"])
     def test_usa_kis_pinc_uses_current_day_only_for_live_sessions(self):
         pinc = self.installed["_usa_kis_pinc_for_session"]
         for session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
@@ -394,6 +487,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         }
         namespace = {
             "threading": threading,
+            "SYMBOL_MARKET_DB_DIR": os.path.join(self.db_tempdir.name, "history"),
             "USA_MARKET_REGIME_HISTORY": history_state,
             "USA_MARKET_REGIME_HISTORY_LOCK": threading.RLock(),
         }
