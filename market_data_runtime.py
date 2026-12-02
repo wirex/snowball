@@ -2228,12 +2228,11 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
 
 
 def _market_regime_read_kor_us_context_snapshot(now_ts=None):
-    """Build KOR's U.S. context from the latest complete U.S. REGULAR session.
+    """Read the newest quality-complete DAY or REGULAR ETF cycle for KOR context.
 
-    The USA live engine continues to read the current DAY/PREMARKET/REGULAR/
-    AFTER cycle. KOR instead reads the latest standard U.S. REGULAR session
-    stored in the same per-symbol SQLite databases, so sparse DAY prints cannot
-    force the Korean market's U.S.-context group into DATA_WAIT.
+    DAY is preferred when it has enough completed history; the previous
+    standard U.S. REGULAR session remains the fallback when DAY prints are thin.
+    Both views come from the same per-symbol SQLite databases used by USA.
     """
     from market_regime_strategy import build_usa_intraday_snapshot_from_bars
 
@@ -2241,94 +2240,133 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
     tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
     result = {
         **{ticker: None for ticker in tickers},
-        "source": "KIS OpenAPI per-symbol SQLite (latest U.S. REGULAR session)",
+        "source": "KIS OpenAPI per-symbol SQLite (latest quality-complete DAY/REGULAR cycle)",
         "errors": {},
         "fetched_at": current_ts,
     }
 
     for ticker in tickers:
         try:
-            all_1m = _symbol_market_db_get_bars(
-                ticker, 1, 1200, now_ts=current_ts
+            all_1m = sorted(
+                _symbol_market_db_get_bars(
+                    ticker, 1, 1200, now_ts=current_ts
+                ),
+                key=lambda row: float(row.get("timestamp") or 0.0),
             )
-            all_5m = _symbol_market_db_get_bars(
-                ticker, 5, 500, now_ts=current_ts
+            all_5m = sorted(
+                _symbol_market_db_get_bars(
+                    ticker, 5, 500, now_ts=current_ts
+                ),
+                key=lambda row: float(row.get("timestamp") or 0.0),
             )
-            regular_1m = [
-                row for row in all_1m
-                if str(row.get("_source_session") or "").upper() == "REGULAR"
-                and str(row.get("_cycle_key") or "")
-            ]
-            regular_5m = [
-                row for row in all_5m
-                if str(row.get("_source_session") or "").upper() == "REGULAR"
-                and str(row.get("_cycle_key") or "")
-            ]
-            if not regular_1m or not regular_5m:
-                result["errors"][ticker] = (
-                    f"{ticker} 이전 미국 정규장 DB 데이터 없음 "
-                    f"(1m={len(regular_1m)}, 5m={len(regular_5m)})"
-                )
-                continue
 
             cycle_candidates = {}
-            for row in regular_5m:
+            for row in all_5m:
+                session_name = str(row.get("_source_session") or "").upper()
                 cycle = str(row.get("_cycle_key") or "")
                 stamp = _symbol_market_db_number(row.get("timestamp"), None)
-                if cycle and stamp is not None:
-                    cycle_candidates[cycle] = max(
-                        stamp, cycle_candidates.get(cycle, 0.0)
-                    )
+                if session_name not in {"DAY", "REGULAR"} or not cycle or stamp is None:
+                    continue
+                candidate_key = (session_name, cycle)
+                cycle_candidates[candidate_key] = max(
+                    float(stamp), cycle_candidates.get(candidate_key, 0.0)
+                )
+
             if not cycle_candidates:
-                result["errors"][ticker] = "이전 미국 정규장 거래일 식별 실패"
-                continue
-            selected_cycle = max(
-                cycle_candidates, key=lambda key: cycle_candidates[key]
-            )
-            minute_bars = [
-                row for row in regular_1m
-                if str(row.get("_cycle_key") or "") == selected_cycle
-            ]
-            five_minute_bars = [
-                row for row in regular_5m
-                if str(row.get("_cycle_key") or "") == selected_cycle
-            ]
-            if not minute_bars or not five_minute_bars:
                 result["errors"][ticker] = (
-                    f"{selected_cycle} 정규장 봉 부족 "
-                    f"(1m={len(minute_bars)}, 5m={len(five_minute_bars)})"
+                    f"{ticker} DAY/REGULAR 5분봉 DB 데이터 없음"
                 )
                 continue
 
-            minute_snapshot = build_usa_intraday_snapshot_from_bars(
+            selected = None
+            ordered_candidates = sorted(
+                cycle_candidates.items(),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+            for (selected_session, selected_cycle), _latest_cycle_stamp in ordered_candidates:
+                minute_bars = [
+                    row for row in all_1m
+                    if str(row.get("_source_session") or "").upper() == selected_session
+                    and str(row.get("_cycle_key") or "") == selected_cycle
+                ]
+                five_minute_bars = [
+                    row for row in all_5m
+                    if str(row.get("_source_session") or "").upper() == selected_session
+                    and str(row.get("_cycle_key") or "") == selected_cycle
+                ]
+                if not five_minute_bars:
+                    continue
+
+                trend_snapshot = build_usa_intraday_snapshot_from_bars(
+                    five_minute_bars,
+                    now_ts=current_ts,
+                    bar_interval_minutes=5,
+                    source="KIS OpenAPI per-symbol SQLite",
+                    trend_history_bars=five_minute_bars,
+                )
+                trend = trend_snapshot.get("trend") or {}
+                if not bool(trend.get("ready")):
+                    continue
+
+                # Prefer real 1m bars for momentum. If this session has only
+                # native 5m bars, retain the valid trend and let the shared
+                # scorer explicitly use its trend-only fallback.
+                base_bars = minute_bars if minute_bars else five_minute_bars
+                base_interval = 1 if minute_bars else 5
+                minute_snapshot = build_usa_intraday_snapshot_from_bars(
+                    base_bars,
+                    now_ts=current_ts,
+                    bar_interval_minutes=base_interval,
+                    source="KIS OpenAPI per-symbol SQLite",
+                )
+                selected = (
+                    selected_session,
+                    selected_cycle,
+                    minute_bars,
+                    five_minute_bars,
+                    minute_snapshot,
+                    trend,
+                )
+                break
+
+            if selected is None:
+                ready_counts = {
+                    session_name: sum(
+                        1 for (candidate_session, _cycle), _stamp in cycle_candidates.items()
+                        if candidate_session == session_name
+                    )
+                    for session_name in ("DAY", "REGULAR")
+                }
+                result["errors"][ticker] = (
+                    f"{ticker} DAY/REGULAR 추세 이력 부족 "
+                    f"(DAY cycles={ready_counts['DAY']}, REGULAR cycles={ready_counts['REGULAR']}; "
+                    "완료 5분봉 10개 이상 필요)"
+                )
+                continue
+
+            (
+                selected_session,
+                selected_cycle,
                 minute_bars,
-                now_ts=current_ts,
-                bar_interval_minutes=1,
-                source="KIS OpenAPI per-symbol SQLite",
-            )
-            trend_snapshot = build_usa_intraday_snapshot_from_bars(
                 five_minute_bars,
-                now_ts=current_ts,
-                bar_interval_minutes=5,
-                source="KIS OpenAPI per-symbol SQLite",
-                trend_history_bars=five_minute_bars,
-            )
-            latest_1m = minute_bars[-1]
+                minute_snapshot,
+                trend,
+            ) = selected
+            latest_bar = minute_bars[-1] if minute_bars else five_minute_bars[-1]
             latest_5m = five_minute_bars[-1]
-            trend = trend_snapshot.get("trend") or {}
             minute_snapshot.update({
                 "symbol": ticker,
                 "source_symbol": ticker,
                 "proxy_symbol": ticker,
                 "proxy_for": ticker,
                 "source": "KIS OpenAPI per-symbol SQLite",
-                "source_exchange": latest_1m.get("_source_exchange") or "",
-                "source_session": "REGULAR",
-                "session": "REGULAR",
-                "source_frequency": "1m",
+                "source_exchange": latest_bar.get("_source_exchange") or "",
+                "source_session": selected_session,
+                "session": selected_session,
                 "trend_source_frequency": "5m",
                 "trend_history_source": (
-                    f"SYMBOL SQLITE: previous U.S. REGULAR {selected_cycle}"
+                    f"SYMBOL SQLITE: {selected_session} {selected_cycle}"
                 ),
                 "trend_source_timestamp": latest_5m.get("timestamp"),
                 "trend_age_sec": max(
@@ -2345,6 +2383,7 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
                 "symbol_db": {
                     "symbol": ticker,
                     "cycle_key": selected_cycle,
+                    "source_session": selected_session,
                     "one_minute_rows": len(minute_bars),
                     "five_minute_rows": len(five_minute_bars),
                 },
