@@ -721,7 +721,7 @@ def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
             symbol, 5, max_bars=240, now_ts=now_ts
         )
         legacy_bars = state.get("bars", {}).get(symbol, [])
-        existing = database_bars or legacy_bars
+        existing = list(legacy_bars or []) + list(database_bars or [])
         merged = merge_usa_market_session_bars(
             existing, incoming_bars, now_ts=now_ts, max_bars=240
         )
