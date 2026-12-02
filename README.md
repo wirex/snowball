@@ -1,5 +1,7 @@
 # SnowBall
 
+**Per-symbol market database — 12.02.15:** QQQ, SOXX, VIXY, USO, IEF, and UUP each have an individual SQLite database under `SYS_DIR/symbol_market_db/`. Each file stores that ETF's latest KIS snapshot plus completed 1-minute and 5-minute bars with source exchange, source-timezone, and actual bar timestamps. The USA collector updates each symbol database once per shared refresh cycle; KOR and USA Decision Engines read the same 55-second shared aggregate built from those symbol records. Empty KIS responses record fetch status/errors without overwriting the last good snapshot, and ages are recalculated from the stored completed-bar timestamp so old data cannot appear fresh. The legacy USA trend JSON remains as a migration fallback while normalized 5-minute history is also written to each symbol database.
+
 **KIS candle collection and timeout recovery — 12.02.14:** Active USA sessions now request native 5-minute candles with the same session-aware PINC=0 as 1-minute requests. KIS empty-candle responses retain broker message details in route diagnostics. Korean domestic minute-chart GETs retry once after a network timeout with a longer read timeout; non-timeout failures and final timeouts still fail closed. Unit tests cover candle PINC and diagnostics, plus retry behavior. Existing ETF exchange-route choices are preserved until confirmed against live KIS responses. Live account verification remains required.
 
 **USA history runtime binding fix — 12.02.13:** The USA completed-5m history merge now imports usa_market_cycle_key and merge_usa_market_session_bars inside the function. Market-data functions are rebound into server.py's shared namespace, so module-level globals from market_data_runtime.py are not retained. This fixes the NameError that prevented DAY/PREMARKET/REGULAR/AFTER 5m history from being merged. A regression test invokes the actual rebound helper and verifies multi-poll candle accumulation.
@@ -12,7 +14,7 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.14
+## Current production architecture — 12.02.15
 
 **Session-specific KIS ETF quote and candle routing — 12.02.12:** DAY requests use only the ETF's daytime ATS route (NASDAQ `BAQ`, NYSE `BAY`, AMEX `BAA`); PREMARKET/REGULAR/AFTER use the corresponding standard exchange route (`NAS/NYS/AMS`). Current-price quotes and completed 1m/5m candle collectors share the same symbol/session routing table. Active-session 1m and native 5m requests both use `PINC=0`; only GAP/CLOSED requests use `PINC=1`. Expired API/cache data is rejected as a current quote; prior completed bars may be retained only as EMA historical context.
 
