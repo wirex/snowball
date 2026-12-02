@@ -202,16 +202,18 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 row = result["factor_rows"]["VIXY"]
                 self.assertEqual(row["freshness_state"], state)
                 self.assertAlmostEqual(row["freshness_factor"], factor)
+                # VIXY is inverse and momentum is zero: -40 trend × 70%
+                # becomes a raw +28 component score before freshness decay.
                 self.assertAlmostEqual(
-                    result["component_scores"]["VIXY"], 40.0, places=2
+                    result["component_scores"]["VIXY"], 28.0, places=2
                 )
                 self.assertAlmostEqual(
                     result["factor_rows"]["VIXY"]["effective_score"],
-                    40.0 * factor, places=2
+                    28.0 * factor, places=2
                 )
                 self.assertAlmostEqual(
                     result["score"],
-                    40.0 - 40.0 * SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor) / 100.0,
+                    28.0 - 28.0 * SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor) / 100.0,
                     places=2,
                 )
                 self.assertAlmostEqual(
