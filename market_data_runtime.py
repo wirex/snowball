@@ -2070,6 +2070,9 @@ def install_market_data_runtime(namespace):
         "fetch_usa_kis_minute_dataframe",
         "fetch_market_dataframe",
     )
+    # The rebound route helper executes in server.py's shared namespace,
+    # so publish its immutable route table alongside the installed functions.
+    namespace["_USA_KIS_EXCHANGE_ROUTES"] = _USA_KIS_EXCHANGE_ROUTES
     return {
         name: bind_server_function(globals()[name], namespace)
         for name in names
