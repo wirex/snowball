@@ -195,7 +195,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_usa_simple_snapshot", market_data_source)
-        self.assertIn("_fetch_kis_usa_simple_snapshot", runtime_source)
+        # KIS snapshot collection was extracted to market_data_runtime.py.
         for obsolete_key in ('"NQ"', '"OIL"', '"TNX"', '"VIX"'):
             self.assertNotIn(obsolete_key, runtime_source)
         self.assertNotIn("VIX3M", runtime_source)

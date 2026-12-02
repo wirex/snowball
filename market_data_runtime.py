@@ -1290,6 +1290,29 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         if not ticker or ticker.isdigit():
             return pd.DataFrame()
 
+        # KST 07:00~10:00 is the KIS AFTER-to-DAY handoff.
+        # Keep the analysis loop alive using the last real market bars, but do
+        # not manufacture flat one-minute candles or imply that a fresh quote exists.
+        if str(get_usa_session() or "").upper().strip() == "GAP":
+            _gap_rows = USA_PRICE_BUFFER.get(ticker, []) if isinstance(USA_PRICE_BUFFER, dict) else []
+            if isinstance(_gap_rows, list) and _gap_rows:
+                _gap_frame = pd.DataFrame(_gap_rows)
+                _gap_frame.attrs["usa_gap_monitor_only"] = True
+                log_event_keepalive(
+                    f"USA_GAP_CACHED_MONITOR_{ticker}",
+                    f"👀 [USA GAP MONITOR] {ticker} 마지막 정상 시장봉으로 상태 감시 "
+                    f"| cached_rows={len(_gap_frame)} | KST 07:00~10:00 신규 주문 중단",
+                    interval_sec=300,
+                )
+                return _gap_frame
+            log_event_keepalive(
+                f"USA_GAP_NO_CACHED_BARS_{ticker}",
+                f"⏳ [USA GAP MONITOR] {ticker} 재사용할 시장봉 없음 "
+                "| 시장 데이터가 다시 들어올 때까지 방향 판정 보류",
+                interval_sec=300,
+            )
+            return pd.DataFrame()
+
         price = fetch_current_price(
             ticker,
             mode="USA",
