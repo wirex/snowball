@@ -130,7 +130,7 @@ USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
     {
         "name": "KIS AFTER-to-DAY handoff",
         "timezone": "KST",
-        "start": dtime(7, 0),
+        "start": dtime(8, 0),
         "end": dtime(10, 0),
     },
     {
@@ -140,10 +140,10 @@ USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
         "end": dtime(12, 20),
     },
     {
-        "name": "New York regular open volatility (1h before/after)",
+        "name": "New York regular open blackout (09:00~10:00 NY)",
         "timezone": "NEW_YORK",
-        "start": dtime(8, 30),
-        "end": dtime(10, 30),
+        "start": dtime(9, 0),
+        "end": dtime(10, 0),
     },
 )
 
