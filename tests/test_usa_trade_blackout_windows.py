@@ -1,71 +1,43 @@
-"""Centralized USA order-blackout timetable tests (analysis remains 24/7)."""
+"""Boundary tests for the only KOR/USA allowed-hours table."""
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-
-from usa_market_time import (
-    USA_AUTO_TRADE_BLACKOUT_WINDOWS,
-    usa_auto_trade_blackout_reason,
-)
+from trading_time_policy import TRADE_ALLOWED_WINDOWS, is_trade_time_allowed
 
 KST = ZoneInfo("Asia/Seoul")
-NY = ZoneInfo("America/New_York")
 
 
-class USAAutoTradeBlackoutWindowTests(unittest.TestCase):
-    def kst(self, year, month, day, hour, minute=0):
-        return datetime(year, month, day, hour, minute, tzinfo=KST)
+class TradeAllowedWindowTests(unittest.TestCase):
+    def kst(self, day, hour, minute=0):
+        return datetime(2026, 12, day, hour, minute, tzinfo=KST)
 
-    def ny(self, year, month, day, hour, minute=0):
-        return datetime(year, month, day, hour, minute, tzinfo=NY)
+    def test_table_values(self):
+        self.assertEqual(set(TRADE_ALLOWED_WINDOWS), {"KOR", "USA"})
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["start"].strftime("%H:%M"), "10:30")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["end"].strftime("%H:%M"), "15:20")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "12:00")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["end"].strftime("%H:%M"), "05:50")
 
-    def test_one_central_table_defines_all_three_order_blackouts(self):
-        self.assertEqual(len(USA_AUTO_TRADE_BLACKOUT_WINDOWS), 3)
-        self.assertEqual(
-            [(w["timezone"], w["start"].strftime("%H:%M"), w["end"].strftime("%H:%M"))
-             for w in USA_AUTO_TRADE_BLACKOUT_WINDOWS],
-            [
-                ("KST", "07:00", "10:00"),
-                ("KST", "11:20", "12:20"),
-                ("NEW_YORK", "08:40", "09:40"),
-            ],
-        )
+    def test_kor_boundary_semantics(self):
+        self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 10, 29)))
+        self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 10, 30)))
+        self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 19)))
+        self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 15, 20)))
 
-    def test_usa_kst_morning_blackout_is_0700_until_1000(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 6, 59)), "")
-        self.assertIn("07:00~10:00", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 7, 0)))
-        self.assertIn("07:00~10:00", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 9, 59)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 10, 0)), "")
+    def test_usa_window_crosses_midnight(self):
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 11, 59)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 12)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 59)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49)))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50)))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 11, 59)))
 
-    def test_kst_midday_pause_is_blocked_only_from_1120_until_1220(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 11, 19)), "")
-        self.assertIn("midday", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 11, 20)).lower())
-        self.assertIn("midday", usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 12, 19)).lower())
-        self.assertEqual(usa_auto_trade_blackout_reason(self.kst(2026, 11, 25, 12, 20)), "")
+    def test_aware_datetime_is_converted_to_kst(self):
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 12).astimezone(timezone.utc)))
 
-    def test_ny_open_blackout_0840_to_0940_in_dst(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 39)), "")
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 8, 40)))
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 39)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 7, 15, 9, 40)), "")
-
-    def test_ny_open_blackout_0840_to_0940_in_standard_time(self):
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 39)), "")
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 8, 40)))
-        self.assertIn("New York", usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 39)))
-        self.assertEqual(usa_auto_trade_blackout_reason(self.ny(2026, 11, 12, 9, 40)), "")
-
-    def test_same_instant_is_consistent_when_supplied_as_kst_or_new_york(self):
-        instants = (
-            self.ny(2026, 7, 15, 9, 0),
-            self.ny(2026, 11, 12, 9, 0),
-        )
-        for value in instants:
-            with self.subTest(value=value):
-                self.assertEqual(
-                    usa_auto_trade_blackout_reason(value),
-                    usa_auto_trade_blackout_reason(value.astimezone(KST)),
-                )
+    def test_unknown_market_fails_closed(self):
+        self.assertFalse(is_trade_time_allowed("WAIT", self.kst(3, 13)))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
-from usa_market_time import usa_auto_trade_blackout_reason
+from trading_time_policy import is_trade_time_allowed, TRADE_ALLOWED_WINDOWS
 
 def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None, is_daily_strategy=False, single_attempt=False):
     """매수 실행.
@@ -305,19 +305,6 @@ def execute_decision(
         and isinstance(quant_result, dict)
         and quant_result.get("KOR_GAP_OPEN_ENTRY", False)
     )
-    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec and not exit_only:
-        _warmup_label = (
-            "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
-            else "KOR KST 09:00~09:09"
-        )
-        _mark_trade_block("OPEN_WARMUP", f"장 시작 워밍업 — {_warmup_label}")
-        log_event_keepalive(
-            f"{mode}_OPEN_WARMUP_DECISION_BLOCK",
-            f"⏳ [{mode} OPEN WARMUP] {_warmup_label} — execute_decision 보류, Quant 계산만 계속",
-            interval_sec=60,
-        )
-        return True
-
     trigger_signal = _ai_norm_direction(signal)
     if trigger_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
         trigger_signal = "NEUTRAL"
@@ -1545,6 +1532,25 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
     elif mode not in ("KOR", "USA"):
         mode = "KOR"
 
+    # One non-bypassable allow-list for AUTO/manual BUY/SELL, stops and exits.
+    _trade_time_now = _as_kst_datetime()
+    if not is_trade_time_allowed(mode, _trade_time_now):
+        _window = TRADE_ALLOWED_WINDOWS[mode]
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": ticker, "side": side,
+            "requested_qty": float(qty or 0), "filled_qty": 0.0,
+            "avg_fill_price": 0.0, "order_no": "", "status": "BLOCKED",
+            "fully_filled": False,
+            "reason": f"OUTSIDE_ALLOWED_TRADE_TIME: {_window['label']}",
+        }
+        log_event_keepalive(
+            f"ORDER_OUTSIDE_ALLOWED_TIME_{mode}_{side}",
+            f"⏰ [{mode} TRADE WINDOW] 주문 차단 | {side} {ticker} "
+            f"| 현재 KST={_trade_time_now:%H:%M:%S} | 허용={_window['label']}",
+            interval_sec=60,
+        )
+        return False
+
     try:
         qty = int(qty)
     except (ValueError, TypeError):
@@ -1552,18 +1558,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
-        return False
-
-    # 10.13.06: 개장 워밍업 구간은 계산 전용. 명시적 /rg 전량청산은 예외로 허용한다.
-    if is_market_opening_warmup_active(mode) and not is_market_close and not is_range_guard:
-        _warmup_order_window = (
-            "NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
-            else "KST 09:00~09:09"
-        )
-        log_to_file(
-            f"⏳ [{mode} OPEN WARMUP ORDER BLOCK] {_warmup_order_window} | "
-            f"{'MANUAL' if is_manual else 'AUTO'} {side} {ticker} 주문 보류"
-        )
         return False
 
     update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True, mode=mode)
@@ -1591,33 +1585,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
             f"🛑 [EXECUTE] 장마감 청산 진행 중 — 자동 {side} 차단: {ticker}"
         )
         return False
-
-    # The USA blackout timetable blocks EVERY new order, including manual orders,
-    # hard/soft stops, range guards, early reversals, and market-close exits.
-    # Position/risk monitoring continues, but no KIS BUY/SELL request is submitted.
-    if mode == "USA":
-        _usa_blackout_now = _as_kst_datetime()
-        _usa_blackout_reason = usa_auto_trade_blackout_reason(_usa_blackout_now)
-        if _usa_blackout_reason:
-            LIVE_CONFIG["LAST_ORDER_RESULT"] = {
-                "ticker": ticker,
-                "side": side,
-                "requested_qty": float(qty or 0),
-                "filled_qty": 0.0,
-                "avg_fill_price": 0.0,
-                "order_no": "",
-                "status": "BLOCKED",
-                "fully_filled": False,
-                "reason": f"USA_TRADE_BLACKOUT: {_usa_blackout_reason}",
-            }
-            log_event_keepalive(
-                f"USA_ORDER_BLACKOUT_{_usa_blackout_reason}_{side}",
-                f"⛔ [USA NO-TRADE WINDOW] {'수동' if is_manual else '자동'} {side} 차단 "
-                f"| KST={_usa_blackout_now:%H:%M} | {_usa_blackout_reason} "
-                f"| 위험관리 주문 포함 전체 신규주문 중단",
-                interval_sec=60,
-            )
-            return False
 
     # General automatic orders also require a supported open USA/KOR session.
     if (
@@ -1654,19 +1621,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
             return False
 
     is_usa = mode == "USA"
-
-    # KOR retains its final 10-minute BUY/SELL guard.
-    # USA has no session-close cutoff: supported DAY/PREMARKET/REGULAR/AFTER
-    # sessions may open or close positions until KIS reports GAP/CLOSED.
-    if not is_manual and not is_market_close and mode == "KOR":
-        _kst_now = _as_kst_datetime()
-        _kst_hm = _kst_now.hour * 100 + _kst_now.minute
-        if 1520 <= _kst_hm < 1530:
-            log_to_file(
-                f"🛑 [CLOSE_GATE] KOR 장 종료 전 10분 구간 자동주문 차단: "
-                f"{ticker} {side} | KST {_kst_now:%H:%M} (15:20~15:30)"
-            )
-            return False
 
     max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 6))
 

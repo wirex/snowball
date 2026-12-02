@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.02
+# Version: 12.03.04
+# 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
 # 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
 # 12.02.56: Extend NY regular-open order blackout to 08:40~10:00 local time.
@@ -55,7 +56,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.02"
+VERSION = "12.03.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -83,6 +84,7 @@ from telegram_direction_light import (
     infer_telegram_market,
     prepend_telegram_direction_light,
     normalize_telegram_market_title,
+    move_telegram_title_lights_to_front,
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
@@ -146,10 +148,8 @@ from usa_market_time import (
     usa_exchange_clock_to_kst,
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
-    usa_auto_trade_blackout_reason,
-    USA_AUTO_TRADE_BLACKOUT_WINDOWS,
-    usa_auto_trade_blackout_window,
 )
+from trading_time_policy import is_trade_time_allowed
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
@@ -1283,7 +1283,7 @@ def notify_market_session_boundaries():
                     try:
                         if channel == "TELEGRAM":
                             sent = bool(send_telegram_message(
-                                message, apply_direction_light=False
+                                message, apply_direction_light=True
                             ))
                         else:
                             sent = bool(log_to_sheet_col(
@@ -1351,171 +1351,6 @@ def notify_market_session_boundaries():
             interval_sec=60,
         )
 
-
-
-def _usa_trade_blackout_window_label(reason, now_kst):
-    """Build a DST-aware timetable label for either a START or END notice."""
-    window = next(
-        (
-            item for item in USA_AUTO_TRADE_BLACKOUT_WINDOWS
-            if str(item.get("name") or "") == str(reason or "")
-        ),
-        None,
-    )
-    if not isinstance(window, dict):
-        return "시간표 정보 없음"
-    start_text = window["start"].strftime("%H:%M")
-    end_text = window["end"].strftime("%H:%M")
-    if str(window.get("timezone") or "") == "KST":
-        return f"KST {start_text}~{end_text}"
-    start_kst = usa_exchange_clock_to_kst(now_kst, window["start"].strftime("%H%M"))
-    end_kst = usa_exchange_clock_to_kst(now_kst, window["end"].strftime("%H%M"))
-    end_day = " 익일" if end_kst.date() != start_kst.date() else ""
-    return (
-        f"NY {start_text}~{end_text} ET "
-        f"/ KST {start_kst:%H:%M}~{end_kst:%H:%M}{end_day}"
-    )
-
-
-def notify_usa_trade_blackout_boundaries():
-    """Notify once when USA order blackout starts/ends, independently to Telegram and Sheet."""
-    try:
-        now_kst = _as_kst_datetime()
-        active_window = usa_auto_trade_blackout_window(now_kst)
-        current_reason = (
-            str(active_window.get("name") or "")
-            if isinstance(active_window, dict) else ""
-        )
-
-        state = LIVE_CONFIG.get("_USA_TRADE_BLACKOUT_NOTICE_STATE")
-        if not isinstance(state, dict):
-            state = {
-                "active_reason": current_reason,
-                "pending": [],
-            }
-            LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
-            if current_reason:
-                # A server started during an already-active blackout.
-                start_reason = current_reason
-                state["pending"].append({
-                    "key": f"BOOT:START:{start_reason}:{now_kst:%Y%m%d%H%M}",
-                    "phase": "START",
-                    "reason": start_reason,
-                    "boot": True,
-                    "sent": [],
-                    "attempts": {},
-                })
-        else:
-            previous_reason = str(state.get("active_reason") or "")
-            if previous_reason != current_reason:
-                pending = state.get("pending")
-                if not isinstance(pending, list):
-                    pending = []
-                if previous_reason:
-                    pending.append({
-                        "key": f"END:{previous_reason}:{now_kst:%Y%m%d%H%M}",
-                        "phase": "END",
-                        "reason": previous_reason,
-                        "boot": False,
-                        "sent": [],
-                        "attempts": {},
-                    })
-                if current_reason:
-                    pending.append({
-                        "key": f"START:{current_reason}:{now_kst:%Y%m%d%H%M}",
-                        "phase": "START",
-                        "reason": current_reason,
-                        "boot": False,
-                        "sent": [],
-                        "attempts": {},
-                    })
-                state["active_reason"] = current_reason
-                state["pending"] = pending
-                LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
-
-        pending = state.get("pending")
-        if not isinstance(pending, list):
-            pending = []
-        remaining = []
-        for event in pending:
-            if not isinstance(event, dict):
-                continue
-            reason = str(event.get("reason") or "")
-            phase = str(event.get("phase") or "").upper()
-            window_label = _usa_trade_blackout_window_label(reason, now_kst)
-            if phase == "START":
-                headline = "⛔ [SESSION] [USA 매매중단 시작]"
-                boot_text = " (서버 시작 시 중단 상태 감지)" if event.get("boot") else ""
-                message = "\n".join([
-                    f"{headline}{boot_text} — {reason}",
-                    f"• 중단 시간: {window_label}",
-                    "• 자동·수동·손절·하드스톱·레인지 청산 등 모든 신규 주문 중단",
-                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
-                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-                ])
-            elif phase == "END":
-                message = "\n".join([
-                    f"✅ [SESSION] [USA 매매중단 종료] — {reason}",
-                    f"• 중단 시간: {window_label}",
-                    "• 매매 금지 시간 종료 — 주문은 지원 세션·/auto 및 기존 안전조건 확인 후 가능",
-                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
-                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
-                ])
-            else:
-                continue
-
-            sent_channels = set(event.get("sent") or [])
-            attempts = event.get("attempts")
-            if not isinstance(attempts, dict):
-                attempts = {}
-            for channel in ("TELEGRAM", "SHEET"):
-                if channel in sent_channels:
-                    continue
-                last_attempt = float(attempts.get(channel, 0.0) or 0.0)
-                if last_attempt > 0 and time.time() - last_attempt < 30.0:
-                    continue
-                attempts[channel] = time.time()
-                try:
-                    if channel == "TELEGRAM":
-                        delivered = bool(send_telegram_message(
-                            message, apply_direction_light=False
-                        ))
-                    else:
-                        delivered = bool(log_to_sheet_col(
-                            COL_SUMM, message, dedup_sec=5
-                        ))
-                except Exception as delivery_error:
-                    delivered = False
-                    log_to_file(
-                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 예외 "
-                        f"| {type(delivery_error).__name__}: {delivery_error}"
-                    )
-                if delivered:
-                    sent_channels.add(channel)
-                    log_to_file(
-                        f"✅ [USA BLACKOUT NOTICE] {phase} {channel} 전송 완료 "
-                        f"| reason={reason}"
-                    )
-                else:
-                    log_event_keepalive(
-                        f"USA_BLACKOUT_NOTICE_RETRY_{phase}_{channel}",
-                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 실패 — 30초 후 재시도",
-                        interval_sec=30,
-                    )
-            event["sent"] = sorted(sent_channels)
-            event["attempts"] = attempts
-            if not {"TELEGRAM", "SHEET"}.issubset(sent_channels):
-                remaining.append(event)
-
-        state["pending"] = remaining
-        LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
-    except Exception as exc:
-        log_event_keepalive(
-            "USA_TRADE_BLACKOUT_NOTICE_ERROR",
-            f"⚠️ [USA BLACKOUT NOTICE] 시작/종료 감지 실패 "
-            f"| {type(exc).__name__}: {exc}",
-            interval_sec=60,
-        )
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:
@@ -2170,6 +2005,7 @@ def send_telegram_message(
 
     # Direction lights are for market-direction messages. Independent observers
     # such as the SOXL accumulation watcher may explicitly opt out.
+    _telegram_direction = "UNKNOWN"
     if apply_direction_light:
         try:
             _telegram_current_mode = str(
@@ -2200,12 +2036,17 @@ def send_telegram_message(
             )
 
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
-    telegram_msg = normalize_telegram_market_title(telegram_msg)
-    # Purpose/category overlays removed; automatic trade output mirrors worksheet fill history.
-
-    # Fill history must remain byte-for-byte identical to the worksheet's SUMMARY text.
+    # Fill history body is restored verbatim. The Telegram-only title formatter
+    # runs afterwards so verified execution alerts follow the same heading contract.
     if _verified_trade_fill:
         telegram_msg = str(msg)
+        if apply_direction_light:
+            telegram_msg = prepend_telegram_direction_light(
+                telegram_msg,
+                _telegram_direction,
+            )
+    telegram_msg = normalize_telegram_market_title(telegram_msg)
+    telegram_msg = move_telegram_title_lights_to_front(telegram_msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
     # Intentional Telegram <b>/<i>/<code> tags remain intact; EMA5 < EMA10 comparisons
@@ -2439,76 +2280,6 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
     except Exception as e:
         log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
-
-def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
-    """Legacy name: authorize AUTO orders in all supported USA sessions, not only REGULAR."""
-    if is_observation_mode():
-        return False
-    side = str(side or "").upper().strip()
-    if side not in ("", "BUY", "SELL"):
-        return False
-
-    market = str(
-        mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-    ).upper().strip()
-    try:
-        current_kst = _as_kst_datetime(now_kst)
-    except Exception as exc:
-        log_event_keepalive(
-            f"AUTO_SESSION_TIME_ERROR_{market}",
-            f"⚠️ [AUTO SESSION] {market} 현재시각 확인 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
-            interval_sec=60,
-        )
-        return False
-
-    if market == "KOR":
-        if (
-            current_kst.weekday() >= 5
-            or current_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS
-        ):
-            return False
-        current_time = current_kst.time().replace(tzinfo=None)
-        return dtime(9, 0) <= current_time < dtime(15, 30)
-
-    if market == "USA":
-        try:
-            # Analysis stays active 24 hours. Only this centralized timetable blocks AUTO orders.
-            blackout_reason = usa_auto_trade_blackout_reason(current_kst)
-            if blackout_reason:
-                log_event_keepalive(
-                    f"USA_AUTO_TRADE_BLACKOUT_{blackout_reason}",
-                    f"⛔ [USA AUTO TRADE BLACKOUT] 신규/일반 자동주문 차단 "
-                    f"| KST={current_kst:%H:%M} | 사유={blackout_reason}",
-                    interval_sec=60,
-                )
-                return False
-
-            session = str(get_usa_session(current_kst) or "").upper().strip()
-            if session == "DAY":
-                # KIS DAY is keyed to the KST weekday/calendar.
-                return (
-                    current_kst.weekday() < 5
-                    and current_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
-                )
-
-            if session in {"PREMARKET", "REGULAR", "AFTER"}:
-                current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-                return (
-                    current_ny.weekday() < 5
-                    and current_ny.strftime("%Y-%m-%d") not in USA_HOLIDAYS
-                )
-
-            # KIS GAP (07:00~10:00 KST) and CLOSED are not tradable.
-            return False
-        except Exception as exc:
-            log_event_keepalive(
-                "USA_AUTO_SESSION_TIME_ERROR",
-                f"⚠️ [USA AUTO SESSION] 24시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
-                interval_sec=60,
-            )
-            return False
-
-    return False
 
 def is_observation_mode() -> bool:
     """
@@ -9808,21 +9579,6 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     global TODAY_LOSS_COUNT, CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS, TODAY_CUMULATIVE_LOSS_PCT
 
-    # USA volatility blackout: continue detecting/reporting risk, but do not
-    # submit even hard/soft-stop orders until the no-trade window ends.
-    if str(bal_mode or "").upper().strip() == "USA":
-        _stop_now_kst = _as_kst_datetime()
-        _stop_blackout_reason = usa_auto_trade_blackout_reason(_stop_now_kst)
-        if _stop_blackout_reason:
-            log_event_keepalive(
-                f"USA_STOP_LOSS_BLACKOUT_{_stop_blackout_reason}",
-                f"⏸️ [USA RISK ORDER PAUSE] {ticker} 손절 조건 감지 "
-                f"| KST={_stop_now_kst:%H:%M} | {_stop_blackout_reason} "
-                "| 위험 신호 감시는 유지하고 청산 주문은 금지 시간 종료 후 재평가",
-                interval_sec=300,
-            )
-            return False
-
     if is_observation_mode():
         log_to_all(COL_SUMM, f"👁️ [관망 모드] {ticker} 하드/소프트스탑 조건 도달했으나 실주문 및 손절 카운트 차단됨")
         return False
@@ -12230,15 +11986,14 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 "
-        "| /auto on: USA 지원 세션 중 매매 금지 시간표 외 주문 허용 (시장 분석은 24시간 유지)"
+        "| 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST "
+        "| 시장 분석·모니터링은 24시간 유지"
     )
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
     notify_market_session_boundaries()
-    notify_usa_trade_blackout_boundaries()
 
     ny_tz = ZoneInfo("America/New_York")
     kr_reset_done_today = False
@@ -12256,7 +12011,6 @@ if __name__ == "__main__":
             # Keep the observer alive so session START/END messages are emitted
             # even when the server has been running across an exchange boundary.
             notify_market_session_boundaries()
-            notify_usa_trade_blackout_boundaries()
 
             if now_kr.day != last_check_day_kr:
                 kr_reset_done_today = False
