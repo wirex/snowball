@@ -1071,6 +1071,32 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 {},
             )
 
+    def test_kis_market_data_api_preserves_official_continuation_header(self):
+        class FakeResponse:
+            headers = {"tr_cont": "M"}
+            status_code = 200
+            text = '{"rt_cd":"0","msg_cd":"MCA00000","msg1":"정상처리 되었습니다.","output2":[]}'
+
+            def json(self):
+                return {
+                    "rt_cd": "0",
+                    "msg_cd": "MCA00000",
+                    "msg1": "정상처리 되었습니다.",
+                    "output2": [],
+                }
+
+        self.namespace.update({
+            "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
+            "build_headers": lambda _tr_id: {"authorization": "Bearer test"},
+            "kis_request": lambda *args, **kwargs: FakeResponse(),
+        })
+        payload = self.installed["_kis_market_regime_api_get"](
+            "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            "HHDFS76950200",
+            {"EXCD": "NAS", "SYMB": "QQQ"},
+        )
+        self.assertEqual(payload["_kis_tr_cont"], "M")
+
     def test_kis_nonstandard_permission_error_body_is_parsed(self):
         class FakeResponse:
             text = '{rt_cd:""1"",""msg1"":""CME SUB거래소 신청 계좌가 아닙니다."",""msg_cd"":""EGW00550""}'
