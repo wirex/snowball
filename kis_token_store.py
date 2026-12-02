@@ -11,22 +11,23 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 
 
-def _environment_fingerprint(url_base: str, app_key: str) -> str:
+def _environment_fingerprint(url_base: str, app_key: str, app_secret: str) -> str:
     normalized_url = str(url_base or "").strip().rstrip("/")
     normalized_key = str(app_key or "").strip()
-    if not normalized_url or not normalized_key:
-        raise ValueError("KIS URL_BASE and APP_KEY are required for token cache identity")
-    material = f"{normalized_url}\0{normalized_key}".encode("utf-8")
+    normalized_secret = str(app_secret or "").strip()
+    if not normalized_url or not normalized_key or not normalized_secret:
+        raise ValueError("KIS URL_BASE, APP_KEY, and APP_SECRET are required for token cache identity")
+    material = f"{normalized_url}\0{normalized_key}\0{normalized_secret}".encode("utf-8")
     return hashlib.sha256(material).hexdigest()[:24]
 
 
-def token_cache_path(base_dir: str, url_base: str, app_key: str) -> str:
+def token_cache_path(base_dir: str, url_base: str, app_key: str, app_secret: str) -> str:
     """Return a per-environment token-cache path without exposing the app key."""
     root_value = str(base_dir or "").strip()
     if not root_value:
         raise ValueError("token cache base directory is required")
     root = os.path.abspath(os.path.expanduser(root_value))
-    fingerprint = _environment_fingerprint(url_base, app_key)
+    fingerprint = _environment_fingerprint(url_base, app_key, app_secret)
     return os.path.join(root, ".kis_auth", f"access_token_{fingerprint}.json")
 
 
@@ -34,13 +35,14 @@ def load_access_token(
     path: str,
     url_base: str,
     app_key: str,
+    app_secret: str,
     *,
     now_ts: float | None = None,
     min_remaining_sec: float = 600.0,
 ) -> dict | None:
     """Load a matching unexpired token; corrupt, mismatched, or near-expiry files fail closed."""
     try:
-        expected_identity = _environment_fingerprint(url_base, app_key)
+        expected_identity = _environment_fingerprint(url_base, app_key, app_secret)
         with open(path, "r", encoding="utf-8") as handle:
             payload = json.load(handle)
         if not isinstance(payload, dict):
@@ -66,6 +68,7 @@ def save_access_token(
     path: str,
     url_base: str,
     app_key: str,
+    app_secret: str,
     access_token: str,
     expires_at: float,
     *,
@@ -76,7 +79,7 @@ def save_access_token(
     expiry = float(expires_at)
     if not token or expiry <= 0:
         raise ValueError("a non-empty access token and positive expiry are required")
-    identity = _environment_fingerprint(url_base, app_key)
+    identity = _environment_fingerprint(url_base, app_key, app_secret)
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, mode=0o700, exist_ok=True)
     try:
