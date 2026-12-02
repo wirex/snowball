@@ -453,10 +453,19 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     now_kst = _as_kst_datetime(now_kst)
     if not previous_direction:
-        # One initial scoreable READY/PARTIAL result establishes the baseline after first install.
-        confirmed = True
-        candidate_count = 0
-        candidate_direction = ""
+        # Establish the first reliable state silently. Telegram is reserved for
+        # an actual state transition; an initial baseline is not a transition.
+        notifications[mode] = {
+            "direction": direction,
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "last_source_key": source_key,
+            "score": result.get("score"),
+            "status": result.get("status"),
+            "sent_at": previous_sent_at,
+        }
+        _market_regime_state_save()
+        return False
     elif direction == previous_direction:
         notifications[mode] = {
             "direction": previous_direction,
