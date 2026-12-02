@@ -182,8 +182,10 @@ def _market_regime_signal_message(mode, direction, result, action_text):
 
 
 
-def _market_regime_status_message(mode, result, now_kst=None):
-    """Compact report of only the active Decision Engine factors."""
+def _market_regime_status_message(
+    mode, result, now_kst=None, include_quality_diagnostics=True
+):
+    """Build Decision Engine status; optionally omit long per-route diagnostics."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
@@ -279,7 +281,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
             lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
 
     # Show freshness for every factor, including factors that contributed a score.
-    if mode == "USA":
+    if mode == "USA" and include_quality_diagnostics:
         quality_items = []
         for key in USA_ETF_INPUT_KEYS:
             value = _safe_float(factors.get(key), None)
@@ -510,7 +512,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-    message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    message = _market_regime_status_message(
+        mode, result, now_kst=now_kst, include_quality_diagnostics=False
+    )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
