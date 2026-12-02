@@ -464,6 +464,15 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         snapshot["age_sec"] = max(
             0.0, current_ts - (bar_timestamp + interval_seconds)
         )
+    # VIXY/USO KIS chart candles can carry a shifted/stale bar timestamp even
+    # when the current-session quote was just refreshed. Per user decision,
+    # treat the latest successfully refreshed symbol snapshot as recent for
+    # price freshness; keep the original bar timestamp for trend diagnostics.
+    # This changes freshness only, not the quote price or trend timestamps.
+    snapshot_updated_at = _symbol_market_db_number(row["updated_at"], None)
+    if ticker in {"VIXY", "USO"} and snapshot_updated_at is not None:
+        snapshot["age_sec"] = max(0.0, current_ts - snapshot_updated_at)
+        snapshot["price_age_basis"] = "symbol_db_refresh_time_assumed_recent"
     trend_timestamp = _symbol_market_db_number(
         snapshot.get("trend_source_timestamp"), None
     )
