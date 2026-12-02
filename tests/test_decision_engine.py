@@ -380,22 +380,23 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(unavailable["status"], "DATA_WAIT")
         self.assertIsNone(unavailable["score"])
 
-    def test_usa_day_session_accepts_last_macro_bar_within_24h(self):
+    def test_usa_day_session_excludes_previous_session_macro_bar(self):
         result = score_usa_decision({
             "off_session": True,
             "QQQ": snap(10, "QQQ", age=30.0),
             "SOXX": snap(-20, "SOXX", age=30.0),
             "VIXY": None,
-            "USO": None,
+            "USO": snap(-25, "USO", "USO", age=30.0),
             "IEF": snap(25, "IEF", "IEF", age=14_400.0),
             "UUP": None,
         }, now_ts=NOW)
         self.assertEqual(result["status"], "PARTIAL")
         self.assertIsNotNone(result["score"])
-        self.assertEqual(result["factor_rows"]["QQQ"]["freshness_limit_sec"], 7200.0)
+        self.assertEqual(result["factor_rows"]["QQQ"]["freshness_limit_sec"], 180.0)
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
-        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 86400.0)
-        self.assertTrue(result["factor_rows"]["IEF"]["freshness_ok"])
+        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 180.0)
+        self.assertFalse(result["factor_rows"]["IEF"]["freshness_ok"])
+        self.assertIsNone(result["component_scores"]["IEF"])
 
 
 
@@ -434,7 +435,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 self.assertEqual(engine.evaluate_kor(snapshot={})["direction"], expected)
                 self.assertEqual(engine.evaluate_usa(snapshot={})["direction"], expected)
 
-    def test_same_completed_bar_is_evaluated_once_per_market(self):
+    def test_duplicate_completed_bar_refreshes_result_without_new_sample(self):
         calls = {"kor": 0, "usa": 0}
 
         def kor_scorer(snapshot):
@@ -449,11 +450,34 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         first = engine.evaluate_minute("USA", "20261201-1000", snapshot={})
         duplicate = engine.evaluate_minute("USA", "20261201-1000", snapshot={})
         kor = engine.evaluate_minute("KOR", "20261201-1000", snapshot={})
+        kor_duplicate = engine.evaluate_minute("KOR", "20261201-1000", snapshot={})
         self.assertTrue(first["evaluated"])
         self.assertFalse(duplicate["evaluated"])
         self.assertTrue(duplicate["duplicate_bar"])
-        self.assertEqual(calls, {"kor": 1, "usa": 1})
+        self.assertFalse(kor_duplicate["evaluated"])
+        self.assertTrue(kor_duplicate["duplicate_bar"])
+        self.assertEqual(calls, {"kor": 2, "usa": 2})
         self.assertEqual(kor["direction"], "BULLISH")
+
+    def test_duplicate_usa_bar_refreshes_to_data_wait_when_quotes_age_out(self):
+        snapshot = {
+            key: snap(20.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        engine = DecisionEngine(
+            usa_scorer=lambda value: score_usa_decision(value, now_ts=NOW)
+        )
+        first = engine.evaluate_minute("USA", "same-completed-key", snapshot=snapshot)
+        self.assertEqual(first["status"], "READY")
+
+        for value in snapshot.values():
+            value["age_sec"] = 181.0
+            value["timestamp"] = NOW - 181.0
+
+        refreshed = engine.evaluate_minute("USA", "same-completed-key", snapshot=snapshot)
+        self.assertEqual(refreshed["status"], "DATA_WAIT")
+        self.assertFalse(refreshed["evaluated"])
+        self.assertTrue(refreshed["duplicate_bar"])
 
 
 if __name__ == "__main__":
