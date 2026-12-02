@@ -1415,6 +1415,56 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "request_pinc": pinc,
             })
 
+        # Supporting ETFs are sometimes thinly traded on the DAY routes. If
+        # the common 10-bar sparse structure is not ready, try a conservative
+        # regression on at least four real 5m candles spanning 15+ minutes.
+        # QQQ/SOXX keep the strict common trend model and are never relaxed.
+        if ticker in {"VIXY", "USO", "IEF", "UUP"} and isinstance(selected_snapshot, dict):
+            current_trend = (
+                selected_snapshot.get("trend")
+                if isinstance(selected_snapshot.get("trend"), dict) else {}
+            )
+            if not bool(current_trend.get("ready")):
+                from forecast_engine import analyze_support_sparse_intraday_trend
+
+                fallback_candidates = []
+                if history_5m:
+                    fallback_candidates.append((
+                        "NATIVE_5M",
+                        analyze_support_sparse_intraday_trend(
+                            history_5m, interval_minutes=5
+                        ),
+                    ))
+                if minute_bars:
+                    fallback_candidates.append((
+                        "AGGREGATED_1M",
+                        analyze_support_sparse_intraday_trend(
+                            minute_bars, interval_minutes=1
+                        ),
+                    ))
+                ready_fallbacks = [
+                    (source_name, trend)
+                    for source_name, trend in fallback_candidates
+                    if isinstance(trend, dict) and bool(trend.get("ready"))
+                ]
+                if ready_fallbacks:
+                    source_name, fallback_trend = max(
+                        ready_fallbacks,
+                        key=lambda item: (
+                            int(item[1].get("five_minute_bars") or 0),
+                            float(item[1].get("time_span_minutes") or 0.0),
+                        ),
+                    )
+                    selected_snapshot["trend"] = dict(fallback_trend)
+                    selected_snapshot["trend_score"] = fallback_trend.get("trend_score")
+                    selected_snapshot["trend_direction"] = fallback_trend.get("trend_direction")
+                    selected_snapshot["trend_history_bars"] = fallback_trend.get(
+                        "five_minute_bars"
+                    )
+                    selected_snapshot["trend_source_basis"] = (
+                        "symbol_db_support_sparse_regression_" + source_name.lower()
+                    )
+
         for route in route_diagnostics:
             exchange = route["exchange"]
             route_1m = _symbol_market_db_get_bars(
