@@ -133,10 +133,10 @@ def normalize_telegram_market_title(message: Any) -> str:
     ):
         return text
 
-    # Session lifecycle title: keep the blue event light directly adjacent
-    # to the market tag, and bold the whole first line without moving [USA].
+    # Session titles keep the current direction signal first and the fixed
+    # blue session marker directly adjacent to the [USA]/[KOR] tag.
     if re.match(
-        r"^🔵\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
+        r"^(?:(?:🟢|🔴|🟡|⚪)[ \t]+)?🔵\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
         r"(?:ACTIVE|START|END)\b",
         first_plain,
         flags=re.IGNORECASE,
@@ -270,7 +270,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
       - terminal/observation-only states: yellow second light
 
     Operational notices:
-      - [SESSION] lifecycle: current market light + white; blue only if unknown
+      - [SESSION] lifecycle: current market direction light first, then blue event marker
       - statistics / daily summaries: current market light + report decoration;
         blue only if the market direction is unknown
     """
@@ -287,10 +287,9 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     if not lines:
         return text
 
-    # Session lifecycle messages are operational notices, but their first marker
-    # still reflects the current market direction whenever that state is known.
-    # Session lifecycle messages always use one fixed blue event marker,
-    # without a market-direction or white marker.
+    # The direction light is first whenever the market direction is known.
+    # The fixed blue marker stays immediately beside the market tag to identify
+    # the SESSION lifecycle event. Unknown direction keeps the blue marker alone.
     session_header_pattern = re.compile(
         r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]*){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
@@ -300,7 +299,10 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     for index, line in enumerate(lines):
         session_header = session_header_pattern.match(line.lstrip())
         if session_header:
-            lines[index] = f"🔵{session_header.group('body')}"
+            if normalized == "UNKNOWN":
+                lines[index] = f"🔵{session_header.group('body')}"
+            else:
+                lines[index] = f"{icon} 🔵{session_header.group('body')}"
 
     # Statistics / daily report headings are operational notices too.
     # Their first marker follows the market direction when known; preserve the
@@ -433,4 +435,58 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
 
     # Otherwise keep the message-specific light as the second marker.
     lines[0] = f"{icon} {first_line}"
+    return "\n".join(lines)
+
+
+_TITLE_LIGHT_PATTERN = re.compile(r"🔵|🟢|🔴|🟡|⚪")
+_TITLE_SEPARATOR_PATTERN = re.compile(r"[ \t]+[—–|][ \t]+")
+
+
+def move_telegram_title_lights_to_front(message: Any) -> str:
+    """Move title-prefix traffic lights before market/category labels.
+
+    Only the heading segment before a title separator is normalized; direction
+    markers in the descriptive suffix remain in place.
+    """
+    text = str(message or "")
+    if not text:
+        return text
+
+    lines = text.splitlines()
+    title_index = next((index for index, line in enumerate(lines) if line.strip()), None)
+    if title_index is None:
+        return text
+
+    line = lines[title_index]
+    leading = line[: len(line) - len(line.lstrip())]
+    body = line.lstrip()
+    opening_tag = ""
+    closing_tag = ""
+    if body.lower().startswith("<b>") and body.lower().endswith("</b>"):
+        opening_tag, closing_tag = body[:3], body[-4:]
+        body = body[3:-4]
+
+    separator = _TITLE_SEPARATOR_PATTERN.search(body)
+    if separator:
+        title_part, suffix = body[:separator.start()], body[separator.start():]
+    else:
+        title_part, suffix = body, ""
+
+    lights = _TITLE_LIGHT_PATTERN.findall(title_part)
+    if not lights:
+        return text
+
+    remainder = _TITLE_LIGHT_PATTERN.sub("", title_part)
+    remainder = re.sub(r"[ \t]{2,}", " ", remainder).strip()
+
+    if lights[-1] == "🔵" and re.match(r"^\[(?:USA|KOR)\]", remainder, re.IGNORECASE):
+        prefix = " ".join(lights[:-1])
+        if prefix:
+            prefix += " "
+        normalized_title = f"{prefix}🔵{remainder}"
+    else:
+        prefix = " ".join(lights)
+        normalized_title = f"{prefix} {remainder}".rstrip() if remainder else prefix
+
+    lines[title_index] = f"{leading}{opening_tag}{normalized_title}{suffix}{closing_tag}"
     return "\n".join(lines)
