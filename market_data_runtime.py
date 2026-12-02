@@ -1462,14 +1462,23 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             or _symbol_market_db_latest_cycle_key(ticker, 1)
             or effective_cycle_key
         )
+        # When this symbol has one configured venue, exclude legacy rows
+        # written under a previous exchange mapping from both price and trend.
+        # Multi-route symbols continue to merge only their currently configured
+        # route set through the route-specific diagnostics below.
+        source_exchange_filter = (
+            route_list[0] if len(route_list) == 1 else None
+        )
         # The database is the only source used for both trend and momentum.
         history_5m = _symbol_market_db_get_bars(
             ticker, 5, 240, now_ts=now_ts,
             cycle_key=effective_cycle_key or None,
+            source_exchange=source_exchange_filter,
         )
         minute_bars = _symbol_market_db_get_bars(
             ticker, 1, 1200, now_ts=now_ts,
             cycle_key=effective_cycle_key or None,
+            source_exchange=source_exchange_filter,
         )
 
         trend_snapshot = None
