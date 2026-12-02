@@ -143,7 +143,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         )
         self.assertLess(updated["score"], baseline["score"])
 
-    def test_usa_off_session_accepts_previous_session_uso_within_24_hours(self):
+    def test_usa_previous_session_bars_are_stale_even_with_off_session_flag(self):
         result = score_usa_decision({
             "off_session": True,
             "QQQ": snap(10, "QQQ"),
@@ -154,9 +154,28 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "UUP": snap(10, "UUP", "UUP"),
         }, now_ts=NOW)
 
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNone(result["component_scores"]["USO"])
+        self.assertIn("stale", result["factor_rows"]["USO"]["missing_fields"])
+        self.assertEqual(result["factor_rows"]["USO"]["freshness_limit_sec"], 180.0)
+        self.assertTrue(any("USO" in item for item in result["missing"]))
+
+    def test_usa_all_one_minute_etfs_use_180s_freshness_even_off_session(self):
+        snapshot = {
+            key: snap(10.0, key, key if key not in {"QQQ", "SOXX"} else "")
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["off_session"] = True
+        result = score_usa_decision(snapshot, now_ts=NOW)
+
         self.assertEqual(result["status"], "READY")
-        self.assertNotIn("USO", result["missing"])
-        self.assertEqual(result["component_scores"]["USO"], 17.5)
+        self.assertEqual(
+            {
+                key: result["factor_rows"][key]["freshness_limit_sec"]
+                for key in SIMPLE_US_WEIGHTS
+            },
+            {key: 180.0 for key in SIMPLE_US_WEIGHTS},
+        )
 
     def test_usa_active_feed_session_rejects_stale_soxx_from_current_score(self):
         result = score_usa_decision({
