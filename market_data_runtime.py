@@ -1559,10 +1559,22 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     fallback_trend_timestamp = _safe_float(
                         fallback_trend.get("last_bar_timestamp"), None
                     )
-                    if fallback_trend_timestamp is not None:
+                    fallback_received_at = (
+                        history_5m[-1].get("_fetched_at")
+                        if source_name == "NATIVE_5M" and history_5m
+                        else minute_bars[-1].get("_fetched_at")
+                        if minute_bars else None
+                    )
+                    if fallback_received_at is not None:
+                        selected_snapshot["usa_support_trend_received_at"] = float(
+                            fallback_received_at
+                        )
                         selected_snapshot["usa_support_trend_age_sec"] = max(
-                            0.0,
-                            float(now_ts) - (fallback_trend_timestamp + 300.0),
+                            0.0, float(now_ts) - float(fallback_received_at)
+                        )
+                    elif fallback_trend_timestamp is not None:
+                        selected_snapshot["usa_support_trend_age_sec"] = max(
+                            0.0, float(now_ts) - (fallback_trend_timestamp + 300.0)
                         )
                     selected_snapshot["usa_support_trend_source_basis"] = (
                         "symbol_db_support_sparse_regression_" + source_name.lower()
@@ -1605,7 +1617,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             slow_timestamp = _symbol_market_db_number(
                                 slow_trend.get("last_bar_timestamp"), None
                             )
-                            if slow_timestamp is not None:
+                            slow_received_at = (
+                                slow_history_5m[-1].get("_fetched_at")
+                                if slow_history_5m else None
+                            )
+                            if slow_received_at is not None:
+                                slow_trend["received_at"] = float(slow_received_at)
+                                selected_snapshot["usa_support_trend_received_at"] = float(
+                                    slow_received_at
+                                )
+                                selected_snapshot["usa_support_trend_age_sec"] = max(
+                                    0.0, float(now_ts) - float(slow_received_at)
+                                )
+                            elif slow_timestamp is not None:
                                 selected_snapshot["usa_support_trend_age_sec"] = max(
                                     0.0, float(now_ts) - (slow_timestamp + 300.0)
                                 )
@@ -1705,8 +1729,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 trend_bar_ts = _symbol_market_db_number(
                     cached_trend.get("last_bar_timestamp"), None
                 )
+                trend_received_at = _symbol_market_db_number(
+                    cached_trend.get("received_at"), None
+                )
                 trend_age_sec = (
-                    max(0.0, float(now_ts) - (trend_bar_ts + 300.0))
+                    max(0.0, float(now_ts) - trend_received_at)
+                    if trend_received_at is not None
+                    else max(0.0, float(now_ts) - (trend_bar_ts + 300.0))
                     if trend_bar_ts is not None else None
                 )
                 if trend_age_sec is not None and trend_age_sec <= 72.0 * 3600.0:
