@@ -138,10 +138,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(installed["_kis_market_regime_float"]({"close": "1,234.50"}, ["close"]), 1234.5)
 
     def test_usa_current_price_uses_session_specific_exchange_codes(self):
-        self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", SERVER)
-        self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", SERVER)
-        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", SERVER)
-        self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', SERVER)
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", server_source)
+        self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", server_source)
+        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", server_source)
+        self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', server_source)
 
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
