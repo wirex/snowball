@@ -380,6 +380,14 @@ def _usa_market_regime_history_save(force=False):
             return False
 
 def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
+    # These helpers live in market_regime_strategy. Market-data functions are
+    # rebound into server.py's globals, so module globals from this file are
+    # not preserved; import the strategy helpers inside the rebound function.
+    from market_regime_strategy import (
+        merge_usa_market_session_bars,
+        usa_market_cycle_key,
+    )
+
     trade_date = usa_market_cycle_key(now_ts)
     if not trade_date:
         return []
