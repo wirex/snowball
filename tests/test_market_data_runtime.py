@@ -603,6 +603,102 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.assertTrue(state["success"])
 
 
+    def test_kor_context_paginates_full_120_row_page_without_tr_cont_header(self):
+        now_ts = datetime(
+            2026, 12, 2, 16, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        regular_open = datetime(
+            2026, 12, 1, 9, 30, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        day_open = datetime(
+            2026, 12, 2, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        calls = []
+
+        def classify_session(value):
+            local = value.astimezone(ZoneInfo("Asia/Seoul"))
+            if local.hour >= 23 or local.hour < 6:
+                return "REGULAR"
+            if 9 <= local.hour < 17:
+                return "DAY"
+            return "GAP"
+
+        def make_bars(start, count, interval):
+            return [{
+                "timestamp": start + index * interval * 60.0,
+                "open": 100.0 + index * 0.01,
+                "high": 100.2 + index * 0.01,
+                "low": 99.8 + index * 0.01,
+                "close": 100.0 + index * 0.01,
+                "volume": 100.0,
+            } for index in range(count)]
+
+        def fake_api_get(_path, _tr_id, params, timeout=7, tr_cont=""):
+            del timeout
+            copied = dict(params)
+            copied["tr_cont"] = tr_cont
+            calls.append(copied)
+            interval = int(params["NMIN"])
+            if interval == 5:
+                parsed = make_bars(regular_open, 10, 5)
+            elif params["NEXT"] == "":
+                # A full 120-row current DAY page has no tr_cont response
+                # header. The collector must still request the older page.
+                parsed = make_bars(day_open, 120, 1)
+            else:
+                parsed = make_bars(regular_open, 21, 1)
+            return {
+                "output2": [
+                    {"xymd": "20261202", "xhms": "100000"}
+                    for _ in parsed
+                ],
+                "parsed": parsed,
+                "_kis_tr_cont": "",
+                "msg_cd": "MCA00000",
+                "msg1": "정상처리 되었습니다.",
+            }
+
+        self.namespace.update({
+            "usa_session_from_kst": classify_session,
+            "_kis_market_regime_api_get": fake_api_get,
+            "_kis_market_regime_parse_bars": (
+                lambda payload, **_kwargs: payload.get("parsed") or []
+            ),
+        })
+        errors = self.installed["_fetch_kis_usa_kor_context_history"](
+            now_ts=now_ts, symbols=("QQQ",)
+        )
+
+        self.assertEqual(errors, {})
+        self.assertEqual(len(calls), 3)  # 5m once; 1m full page + older page.
+        minute_calls = [row for row in calls if row["NMIN"] == "1"]
+        self.assertEqual(len(minute_calls), 2)
+        first, second = minute_calls
+        self.assertEqual(first["NEXT"], "")
+        self.assertEqual(first["PINC"], "1")
+        self.assertEqual(second["NEXT"], "1")
+        self.assertEqual(second["PINC"], "1")
+        self.assertEqual(second["tr_cont"], "N")
+        self.assertTrue(second["KEYB"])
+
+        stored_1m = self.installed["_symbol_market_db_get_bars"](
+            "QQQ", 1, now_ts=now_ts
+        )
+        session_counts = {}
+        for row in stored_1m:
+            session = row["_source_session"]
+            session_counts[session] = session_counts.get(session, 0) + 1
+        self.assertEqual(session_counts.get("DAY"), 120)
+        self.assertEqual(session_counts.get("REGULAR"), 21)
+
+        request_cycle = "KOR_CONTEXT:2026-12-02"
+        for interval in (1, 5):
+            state = self.installed["_symbol_market_db_get_fetch_state"](
+                "QQQ", interval, "NAS", "KOR_CONTEXT_V2", request_cycle
+            )
+            self.assertTrue(state["success"])
+
+
     def test_kor_context_partial_history_is_not_cached_as_success(self):
         now_ts = datetime(
             2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
