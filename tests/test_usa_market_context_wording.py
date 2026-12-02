@@ -35,7 +35,7 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertIn("def _partial_result(", forecast)
         self.assertIn("allow_trend_only=True", forecast)
         self.assertIn('score_is_usable = status in {"READY", "PARTIAL"}', decision)
-        self.assertIn('if status not in {"READY", "PARTIAL"}', runtime)
+        self.assertIn("if not scoreable_status:", runtime)
         self.assertIn('if notification_status not in {"READY", "PARTIAL"}', runtime)
         self.assertIn("confidence >= 60.0", runtime)
 
