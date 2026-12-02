@@ -94,6 +94,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         # module namespace. Exercise the exact timezone-dependent preflight
         # with an empty exchange list so no live KIS request is made.
         namespace = {
+            "SYMBOL_MARKET_DB_DIR": os.path.join(
+                self.db_tempdir.name, "empty-exchange-check"
+            ),
             "datetime": datetime,
             "timezone": timezone,
             "ZoneInfo": ZoneInfo,
@@ -296,6 +299,11 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(json.loads(stored["output2_fields"]), [])
 
     def test_kis_day_parser_prefers_korean_time_fields_and_preserves_both_clocks(self):
+        self.namespace.update({
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+        })
         parse = self.installed["_kis_market_regime_parse_bars"]
         kst_bar = datetime(
             2026, 12, 2, 12, 40, tzinfo=ZoneInfo("Asia/Seoul")
