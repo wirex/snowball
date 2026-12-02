@@ -226,6 +226,24 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 )
                 self.assertEqual(result["status"], "PARTIAL" if factor < 1.0 else "READY")
 
+    def test_usa_support_freshness_uses_older_of_price_and_trend_candles(self):
+        snapshot = {
+            key: snap(
+                40.0 if key not in {"VIXY", "USO", "UUP"} else -40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=30.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        snapshot["VIXY"]["trend_age_sec"] = 720.0
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        row = result["factor_rows"]["VIXY"]
+        self.assertEqual(row["price_age_sec"], 30.0)
+        self.assertEqual(row["trend_age_sec"], 720.0)
+        self.assertEqual(row["age_sec"], 720.0)
+        self.assertEqual(row["freshness_state"], "DELAYED_25")
+        self.assertAlmostEqual(row["freshness_factor"], 0.25)
+
     def test_usa_support_etf_older_than_15_minutes_is_excluded(self):
         snapshot = {
             key: snap(
