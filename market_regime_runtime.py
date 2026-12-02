@@ -996,7 +996,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d"
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    snapshot["off_session"] = session != "REGULAR"
+    snapshot["off_session"] = session not in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
