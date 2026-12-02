@@ -147,6 +147,18 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
         self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
 
+    def test_kis_token_is_persisted_securely_and_403_diagnostics_are_detailed(self):
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        token_store_source = (ROOT / "kis_token_store.py").read_text(encoding="utf-8")
+        self.assertIn("def _restore_kis_access_token_from_disk(", server_source)
+        self.assertIn("load_kis_cached_access_token(", server_source)
+        self.assertIn("save_kis_cached_access_token(", server_source)
+        self.assertIn("describe_kis_http_error(", server_source)
+        self.assertIn('"Retry-After"', token_store_source)
+        self.assertIn("os.fchmod(fd, 0o600)", token_store_source)
+        self.assertIn("os.chmod(directory, 0o700)", token_store_source)
+        self.assertIn(".kis_auth/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
@@ -171,6 +183,9 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")}', market_data_source)
         self.assertIn('"USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
         self.assertIn('"UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
+        self.assertIn('"IEF": ("NAS", "BAQ")', market_data_source)
+        self.assertIn('"UUP": ("AMS", "BAA")', market_data_source)
+        self.assertIn('source_exchange=exchange', market_data_source)
         self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)', market_data_source)
         self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
         self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)
