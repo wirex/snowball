@@ -144,6 +144,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("str(int(stamp) // 60)", tick)
         self.assertIn('DECISION_ENGINE.evaluate_minute(', tick)
         self.assertIn('"USA", completed_bar_key, snapshot=snapshot', tick)
+        self.assertNotIn('snapshot["off_session"]', tick)
+        self.assertIn("USA_LIVE_ETF_FRESHNESS_SEC", SCORES)
 
         # Each instrument fetch uses persistent per-symbol DB state and
         # calculates both momentum and native trend from rows read back from SQLite.
