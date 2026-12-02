@@ -206,6 +206,9 @@ def _market_regime_status_message(
         "BULLISH": "BULLISH 🟢", "BEARISH": "BEARISH 🔴",
         "NEUTRAL": "NEUTRAL 🟡",
     }
+    direction_light = {
+        "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
+    }.get(direction, "⚪")
     score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
     confidence = _safe_float(result.get("confidence"), None)
     confidence_text = (
@@ -214,7 +217,7 @@ def _market_regime_status_message(
         else "산출 보류"
     )
     lines = [
-        f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
+        f"{direction_light} 🧭 [DIRECTION] [DECISION ENGINE] [{mode}] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
         f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
         "• 항목별 평가 점수 (요인점수 / 전체 가중치)",
@@ -438,14 +441,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         candidate_direction = str(previous.get("candidate_direction") or "")
         candidate_count = int(previous.get("candidate_count") or 0)
         previous_sent_at = str(previous.get("sent_at") or "")
-        previous_sent_at_ts = _safe_float(previous.get("sent_at_ts"), 0.0)
     else:
         previous_direction = str(previous or "").upper()
         last_source_key = ""
         candidate_direction = ""
         candidate_count = 0
         previous_sent_at = ""
-        previous_sent_at_ts = 0.0
 
     if source_key == last_source_key:
         return False
@@ -465,7 +466,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "score": result.get("score"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
-            "sent_at_ts": previous_sent_at_ts,
         }
         _market_regime_state_save()
         return False
@@ -485,36 +485,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                 "score": result.get("score"),
                 "status": result.get("status"),
                 "sent_at": previous_sent_at,
-                "sent_at_ts": previous_sent_at_ts,
-            }
+                }
             _market_regime_state_save()
             return False
-
-    # Confirmed direction alerts are never held for the five-minute worksheet
-    # refresh cadence. Keep at most one Telegram direction transition per minute;
-    # an unexpired candidate remains pending and is retried on the next new bar.
-    now_ts = float(now_kst.timestamp())
-    min_interval_sec = max(
-        0.0,
-        _safe_float(MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC, 60.0),
-    )
-    if (
-        previous_direction
-        and previous_sent_at_ts > 0.0
-        and now_ts - previous_sent_at_ts < min_interval_sec
-    ):
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": direction,
-            "candidate_count": candidate_count,
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "status": result.get("status"),
-            "sent_at": previous_sent_at,
-            "sent_at_ts": previous_sent_at_ts,
-        }
-        _market_regime_state_save()
-        return False
 
     message = _market_regime_status_message(
         mode, result, now_kst=now_kst, include_quality_diagnostics=False
@@ -540,7 +513,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "score": result.get("score"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
-            "sent_at_ts": previous_sent_at_ts,
         }
         _market_regime_state_save()
         return False
@@ -553,7 +525,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "score": result.get("score"),
         "status": result.get("status"),
         "sent_at": now_kst.isoformat(timespec="seconds"),
-        "sent_at_ts": now_ts,
     }
     _market_regime_state_save()
     log_to_file(
@@ -563,28 +534,23 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     return True
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Write a detailed score-first status to the log and worksheet."""
+    """Write each distinct evaluated market sample to the log and worksheet."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
-    direction_changed = _market_regime_notify_direction_change(
-        mode, result, now_kst=now_kst
-    )
+    _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    last_logs = LIVE_CONFIG.get("_DECISION_ENGINE_STATUS_SHEET_TS")
-    if not isinstance(last_logs, dict):
-        last_logs = {"KOR": 0.0, "USA": 0.0}
-    last_ts = _safe_float(last_logs.get(mode), 0.0)
-    # Keep the detailed worksheet useful without appending an identical
-    # minute-by-minute off-session status. A confirmed direction change is
-    # written immediately; otherwise each market gets one status row/5 minutes.
-    if last_ts > 0 and time.time() - last_ts < 300.0 and not direction_changed:
+    # The Decision Engine worker runs once per minute, but may see the same
+    # completed source candle again. Never append duplicate worksheet rows.
+    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
-    log_to_all(COL_SUMM, message, trend_direction=str(result.get("direction") or "NEUTRAL"))
-    last_logs[mode] = time.time()
-    LIVE_CONFIG["_DECISION_ENGINE_STATUS_SHEET_TS"] = last_logs
+    log_to_all(
+        COL_SUMM,
+        message,
+        trend_direction=str(result.get("direction") or "NEUTRAL"),
+    )
     return True
 
 
