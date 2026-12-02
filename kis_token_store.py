@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import tempfile
 import time
 from datetime import timezone
@@ -23,10 +22,11 @@ def _environment_fingerprint(url_base: str, app_key: str) -> str:
 
 def token_cache_path(base_dir: str, url_base: str, app_key: str) -> str:
     """Return a per-environment token-cache path without exposing the app key."""
-    fingerprint = _environment_fingerprint(url_base, app_key)
-    root = os.path.abspath(os.path.expanduser(str(base_dir or "").strip()))
-    if not root:
+    root_value = str(base_dir or "").strip()
+    if not root_value:
         raise ValueError("token cache base directory is required")
+    root = os.path.abspath(os.path.expanduser(root_value))
+    fingerprint = _environment_fingerprint(url_base, app_key)
     return os.path.join(root, ".kis_auth", f"access_token_{fingerprint}.json")
 
 
@@ -134,12 +134,11 @@ def describe_http_error(response, *, secrets=()) -> tuple[str, float | None]:
         value = str(secret or "")
         if value:
             message_text = message_text.replace(value, "[REDACTED]")
-    message_text = re.sub(
-        r"(?i)(appkey|appsecret|access_token)([\"'\\s:=]+)[^,\\s\"']+",
-        r"\1\2[REDACTED]",
-        message_text,
-    )
-    message_text = re.sub(r"\\s+", " ", message_text).strip()[:240]
+    message_text = "".join(
+        " " if character in "\r\n\t" else character
+        for character in message_text
+        if character.isprintable() or character in "\r\n\t"
+    ).strip()[:240]
 
     details = [f"HTTP {status}"]
     if message_code:
