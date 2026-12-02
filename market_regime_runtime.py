@@ -182,8 +182,10 @@ def _market_regime_signal_message(mode, direction, result, action_text):
 
 
 
-def _market_regime_status_message(mode, result, now_kst=None):
-    """Compact report of only the active Decision Engine factors."""
+def _market_regime_status_message(
+    mode, result, now_kst=None, include_quality_diagnostics=True
+):
+    """Build Decision Engine status; optionally omit long per-route diagnostics."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
@@ -219,6 +221,10 @@ def _market_regime_status_message(mode, result, now_kst=None):
 
     factors = details.get("component_scores") if isinstance(details.get("component_scores"), dict) else {}
     weights = details.get("factor_weights") if isinstance(details.get("factor_weights"), dict) else {}
+    effective_weights = (
+        details.get("effective_factor_weights")
+        if isinstance(details.get("effective_factor_weights"), dict) else {}
+    )
     rows = details.get("factor_rows") if isinstance(details.get("factor_rows"), dict) else {}
     if mode == "KOR":
         factor_labels = {
@@ -244,12 +250,21 @@ def _market_regime_status_message(mode, result, now_kst=None):
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
             price_suffix = (
-                f" | 실제 ETF 가격 ${price:,.2f}"
+                f" | 마지막 완료봉 가격 ${price:,.2f}"
                 if price is not None else ""
+            )
+            base_weight = _safe_float(weights.get(key), 0.0)
+            effective_weight = _safe_float(
+                effective_weights.get(key, base_weight), base_weight
+            )
+            weight_label = (
+                f"{base_weight:.0f}%→{effective_weight:.1f}% 유효"
+                if effective_weight + 0.001 < base_weight
+                else f"{base_weight:.0f}%"
             )
             lines.append(
                 f"  - {names[key]}: {suffix} "
-                f"({_safe_float(weights.get(key), 0.0):.0f}%){price_suffix}"
+                f"({weight_label}){price_suffix}"
             )
         us_scores = factors
         us_weights = weights
@@ -266,23 +281,46 @@ def _market_regime_status_message(mode, result, now_kst=None):
             lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
 
     # Show freshness for every factor, including factors that contributed a score.
-    if mode == "USA":
+    if mode == "USA" and include_quality_diagnostics:
         quality_items = []
         for key in USA_ETF_INPUT_KEYS:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             age_sec = _safe_float(row.get("age_sec"), None)
+            price_age_sec = _safe_float(row.get("price_age_sec"), None)
+            trend_age_sec = _safe_float(row.get("trend_age_sec"), None)
             limit_sec = _safe_float(row.get("freshness_limit_sec"), None)
             age_text = f"{age_sec:.0f}s" if age_sec is not None else "N/A"
+            if price_age_sec is not None and trend_age_sec is not None:
+                age_text += (
+                    f"(가격 {price_age_sec:.0f}s/추세 {trend_age_sec:.0f}s)"
+                )
             limit_text = f"{limit_sec:.0f}s" if limit_sec is not None else "N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
             required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
+            freshness_state = str(row.get("freshness_state") or "")
+            freshness_labels = {
+                "FRESH": "FRESH",
+                "DELAYED_80": "STALE_CONTEXT×80%",
+                "DELAYED_50": "STALE_CONTEXT×50%",
+                "DELAYED_25": "STALE_CONTEXT×25%",
+                "EXPIRED": "STALE→제외",
+                "STALE_EXCLUDED": "STALE→제외",
+                "AGE_N/A": "AGE_N/A",
+            }
             if age_sec is None:
                 freshness = "AGE_N/A"
+            elif value is None:
+                if freshness_state in {"EXPIRED", "STALE_EXCLUDED"}:
+                    freshness = freshness_labels.get(freshness_state, "STALE→제외")
+                elif freshness_state in {"DELAYED_80", "DELAYED_50", "DELAYED_25"}:
+                    freshness = "TREND_WAIT/" + freshness_labels[freshness_state]
+                else:
+                    freshness = "TREND_WAIT"
+            elif freshness_state in freshness_labels:
+                freshness = freshness_labels[freshness_state]
             elif limit_sec is not None and age_sec > limit_sec:
                 freshness = "STALE→제외"
-            elif value is None:
-                freshness = "TREND_WAIT"
             else:
                 freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
@@ -292,6 +330,8 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
+            if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
+                item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
             # Show route and per-interval KIS fetch diagnostics for every ETF,
             # not only QQQ/SOXX. This distinguishes wrong EXCD, empty API
             # output, parser rejection, stale bars, and a successful fallback.
@@ -308,9 +348,13 @@ def _market_regime_status_message(mode, result, now_kst=None):
                     if route_age is None:
                         route_summary = f"{route_exchange}:{route_status}"
                     else:
+                        route_limit = _safe_float(route.get("freshness_limit_sec"), None)
+                        route_limit_text = (
+                            f"/{route_limit:.0f}s" if route_limit is not None else ""
+                        )
                         route_summary = (
-                            f"{route_exchange}:{route_status}:{route_age:.0f}s/"
-                            f"{route_bars}x5m"
+                            f"{route_exchange}:{route_status}:{route_age:.0f}s"
+                            f"{route_limit_text}/{route_bars}x5m"
                         )
                     for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
                         fetch = route.get(fetch_key)
@@ -468,7 +512,9 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             _market_regime_state_save()
             return False
 
-    message = _market_regime_status_message(mode, result, now_kst=now_kst)
+    message = _market_regime_status_message(
+        mode, result, now_kst=now_kst, include_quality_diagnostics=False
+    )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:

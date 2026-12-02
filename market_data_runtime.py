@@ -1415,6 +1415,61 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "request_pinc": pinc,
             })
 
+        # Supporting ETFs are sometimes thinly traded on the DAY routes. If
+        # the common 10-bar sparse structure is not ready, try a conservative
+        # regression on at least four real 5m candles spanning 15+ minutes.
+        # QQQ/SOXX keep the strict common trend model and are never relaxed.
+        if ticker in {"VIXY", "USO", "IEF", "UUP"} and isinstance(selected_snapshot, dict):
+            current_trend = (
+                selected_snapshot.get("trend")
+                if isinstance(selected_snapshot.get("trend"), dict) else {}
+            )
+            if not bool(current_trend.get("ready")):
+                from forecast_engine import analyze_support_sparse_intraday_trend
+
+                fallback_candidates = []
+                if history_5m:
+                    fallback_candidates.append((
+                        "NATIVE_5M",
+                        analyze_support_sparse_intraday_trend(
+                            history_5m, interval_minutes=5
+                        ),
+                    ))
+                if minute_bars:
+                    fallback_candidates.append((
+                        "AGGREGATED_1M",
+                        analyze_support_sparse_intraday_trend(
+                            minute_bars, interval_minutes=1
+                        ),
+                    ))
+                ready_fallbacks = [
+                    (source_name, trend)
+                    for source_name, trend in fallback_candidates
+                    if isinstance(trend, dict) and bool(trend.get("ready"))
+                ]
+                if ready_fallbacks:
+                    source_name, fallback_trend = max(
+                        ready_fallbacks,
+                        key=lambda item: (
+                            int(item[1].get("five_minute_bars") or 0),
+                            float(item[1].get("time_span_minutes") or 0.0),
+                        ),
+                    )
+                    # This is a USA-only fallback. Do not overwrite the shared
+                    # trend fields consumed by KOR's U.S.-market context.
+                    selected_snapshot["usa_support_trend"] = dict(fallback_trend)
+                    fallback_trend_timestamp = _safe_float(
+                        fallback_trend.get("last_bar_timestamp"), None
+                    )
+                    if fallback_trend_timestamp is not None:
+                        selected_snapshot["usa_support_trend_age_sec"] = max(
+                            0.0,
+                            float(now_ts) - (fallback_trend_timestamp + 300.0),
+                        )
+                    selected_snapshot["usa_support_trend_source_basis"] = (
+                        "symbol_db_support_sparse_regression_" + source_name.lower()
+                    )
+
         for route in route_diagnostics:
             exchange = route["exchange"]
             route_1m = _symbol_market_db_get_bars(
@@ -1447,15 +1502,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     ).get("trend") or {}
                 except Exception:
                     route_trend = {}
+            route_freshness_limit = (
+                900.0 if ticker in {"VIXY", "USO", "IEF", "UUP"} else 180.0
+            )
             route.update({
                 "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
                 "age_sec": route_age,
+                "freshness_limit_sec": route_freshness_limit,
                 "completed_bars": len(route_1m),
                 "trend_ready": bool(route_trend.get("ready")),
                 "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (
                     "NO_DATA" if not route_1m and not route_5m
-                    else "STALE" if route_age is not None and route_age > 180.0
+                    else "STALE" if route_age is not None and route_age > route_freshness_limit
                     else "READY" if route_trend.get("ready")
                     else "PARTIAL"
                 ),
