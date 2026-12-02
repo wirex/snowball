@@ -411,6 +411,33 @@ def _usa_kis_pinc_for_session(session):
     return "0" if normalized in {"DAY", "PREMARKET", "REGULAR", "AFTER"} else "1"
 
 
+# KIS chart EXCD values differ between the Korean daytime ATS and all NY
+# premarket/regular/after-hours sessions. Use only the route belonging to the
+# current session so a stale NAS/NYS/AMS candle cannot masquerade as a DAY bar.
+_USA_KIS_EXCHANGE_ROUTES = {
+    "QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
+    "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
+    "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
+    "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
+    "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
+    "UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")},
+    "SOXL": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
+    "SOXS": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
+}
+
+
+def _usa_kis_exchange_routes_for_symbol(symbol, session):
+    """Return only the configured KIS exchange route(s) for this ETF/session."""
+    ticker = str(symbol or "").upper().strip()
+    normalized = str(session or "").upper().strip()
+    profile = _USA_KIS_EXCHANGE_ROUTES.get(ticker)
+    if not isinstance(profile, dict):
+        # Unknown symbols must not use a regular-market route during DAY.
+        return () if normalized == "DAY" else ("NAS",)
+    route_key = "DAY" if normalized == "DAY" else "STANDARD"
+    return tuple(profile.get(route_key) or ())
+
+
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
     """Return a fresh 1m decision snapshot with the persisted native 5m trend."""
     from market_regime_strategy import (
@@ -702,20 +729,15 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
-    etf_proxy_specs = (
-        # All macro factors are keyed by their actual listed ETF ticker.
-        ("IEF", ("BAQ",), ("NAS",)),
-        ("VIXY", ("BAA",), ("AMS", "NAS")),
-        ("USO", ("BAA",), ("AMS",)),
-        # UUP is NYSE Arca-listed. KIS exposes NYSE/AMEX routes as NYS/AMS;
-        # try the NYSE route first and retain AMEX as a compatibility fallback.
-        ("UUP", ("BAY", "BAA"), ("NYS", "AMS")),
-    )
-    for ticker, daytime_exchanges, standard_exchanges in etf_proxy_specs:
-        exchanges = (
-            tuple(daytime_exchanges) + tuple(standard_exchanges)
-            if session == "DAY" else tuple(standard_exchanges)
-        )
+    # Daytime ATS and the NYSE pre/regular/after-hours feeds are separate
+    # sources. Never append regular-market routes to a DAY request.
+    for ticker in ("IEF", "VIXY", "USO", "UUP"):
+        exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+        if not exchanges:
+            result["errors"][f"ETF:{ticker}"] = (
+                f"KIS {ticker} {session} 거래소 경로 미설정"
+            )
+            continue
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
             ticker, exchanges, now_ts, stock_path
         )
@@ -750,7 +772,6 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
         )
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
-    exchanges = ("BAQ", "NAS") if session == "DAY" else ("NAS",)
     etf_tickers = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
     result = {
         **{ticker: None for ticker in etf_tickers},
@@ -760,6 +781,12 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
     # Nasdaq and semiconductor exposure are represented by listed ETFs.
     for ticker in ("QQQ", "SOXX"):
         try:
+            exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+            if not exchanges:
+                result["errors"][ticker] = (
+                    f"KIS {ticker} {session} 거래소 경로 미설정"
+                )
+                continue
             snapshot, errors = _fetch_kis_usa_instrument_snapshot(
                 ticker, exchanges, now_ts, stock_path
             )
@@ -1085,17 +1112,29 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
     if not ticker or ticker.isdigit():
         return pd.DataFrame()
 
-    session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
-    exchange = (
-        "BAA" if session == "DAY" and ticker in ("SOXL", "SOXS")
-        else "AMS" if ticker in ("SOXL", "SOXS")
-        else "NAS"
+    now_ts = time.time()
+    session = usa_session_from_kst(
+        datetime.fromtimestamp(now_ts, timezone.utc).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
     )
-    # KIS overseas-stock xhms/minute_key is New York exchange time for BAA DAY as well.
+    exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)
+    if not exchanges:
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_ROUTE_{ticker}",
+            f"⚠️ [USA KIS MINUTE] {ticker} {session} 거래소 경로 없음 — 이전 세션 가격 재사용 안 함",
+            interval_sec=300,
+        )
+        return pd.DataFrame()
+    # This legacy dataframe consumer uses the primary configured route. The
+    # Decision Engine collector compares every configured route when fallback
+    # venues are declared for an ETF.
+    exchange = exchanges[0]
+    # KIS overseas-stock xhms/minute_key is New York exchange time for every session.
     bar_timezone = usa_kis_bar_timezone(session)
     cache = LIVE_CONFIG.setdefault("_USA_KIS_MINUTE_DATA_CACHE", {})
     pinc = _usa_kis_pinc_for_session(session)
-    cache_key = f"{ticker}:{exchange}:{bar_timezone}"
+    cache_key = f"{ticker}:{exchange}:{bar_timezone}:{session}"
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
     now_ts = time.time()
     cache_ttl = max(5.0, float(LIVE_CONFIG.get("USA_KIS_MINUTE_CACHE_TTL_SEC", 15.0) or 15.0))
@@ -1139,21 +1178,15 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
                 f"| {payload.get('msg_cd') or '-'} {payload.get('msg1') or ''}",
                 interval_sec=60,
             )
-            return (
-                cached["frame"].copy()
-                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
-                else pd.DataFrame()
-            )
+            # The cache TTL was already checked above. Once expired, never
+            # return an old dataframe as though this failed request were fresh.
+            return pd.DataFrame()
 
         raw_rows = payload.get("output2") or payload.get("output") or []
         if isinstance(raw_rows, dict):
             raw_rows = [raw_rows]
         if not isinstance(raw_rows, list) or not raw_rows:
-            return (
-                cached["frame"].copy()
-                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
-                else pd.DataFrame()
-            )
+            return pd.DataFrame()
 
         rows = []
         for raw in raw_rows:
@@ -1213,7 +1246,40 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         fresh = pd.DataFrame(rows).drop_duplicates(subset=["minute_key"], keep="last")
         fresh = fresh.sort_values("minute_key").reset_index(drop=True)
 
-        # Keep KIS timestamps in New York exchange time for every USA session; do not reinterpret DAY as KST.
+        # Validate the response's newest completed minute BEFORE merging it
+        # with historical EMA context. A cached older row must never disguise
+        # a stale KIS response as a current-session feed.
+        latest_minute_key = str(fresh.iloc[-1].get("minute_key") or "").strip()
+        latest_bar_kst = minute_key_to_kst(latest_minute_key, bar_timezone)
+        if latest_bar_kst is None:
+            log_event_keepalive(
+                f"USA_KIS_MINUTE_TIMESTAMP_{ticker}",
+                f"⚠️ [USA KIS MINUTE] {ticker} 마지막 분봉 시각 해석 실패 "
+                f"| exchange={exchange} session={session} key={latest_minute_key}",
+                interval_sec=300,
+            )
+            return pd.DataFrame()
+        latest_age_sec = max(
+            0.0,
+            now_ts - (_as_kst_datetime(latest_bar_kst).timestamp() + 60.0),
+        )
+        freshness_limit = (
+            180.0 if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+            else 86400.0
+        )
+        if latest_age_sec > freshness_limit:
+            log_event_keepalive(
+                f"USA_KIS_MINUTE_STALE_{ticker}",
+                f"⚠️ [USA KIS MINUTE] {ticker} 오래된 분봉 거부 "
+                f"| age={latest_age_sec:.0f}s limit={freshness_limit:.0f}s "
+                f"| exchange={exchange} PINC={pinc} session={session} "
+                f"| last={latest_minute_key}",
+                interval_sec=60,
+            )
+            return pd.DataFrame()
+
+        # Keep the previous completed bars only as historical EMA context.
+        # It cannot make an old current response pass the freshness gate above.
         previous = cached.get("frame") if isinstance(cached, dict) else None
         if isinstance(previous, pd.DataFrame) and not previous.empty:
             merged = pd.concat([previous, fresh], ignore_index=True)
@@ -1296,8 +1362,9 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
             f"⚠️ [USA KIS MINUTE] {ticker} 오류: {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
-        if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame):
-            return cached["frame"].copy()
+        # The old response is returned only by the short TTL cache path above.
+        # API/parse failures after that TTL must fail closed instead of reviving
+        # a prior session's last candle.
         return pd.DataFrame()
 
 
@@ -1960,6 +2027,7 @@ def install_market_data_runtime(namespace):
         "_usa_market_regime_history_save",
         "_usa_market_regime_history_merge",
         "_usa_kis_pinc_for_session",
+        "_usa_kis_exchange_routes_for_symbol",
         "_fetch_kis_kor_decision_snapshot",
         "_fetch_kis_usa_instrument_snapshot",
         "_fetch_kis_usa_macro_etf_snapshots",
