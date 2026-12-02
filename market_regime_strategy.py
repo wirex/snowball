@@ -39,6 +39,47 @@ def _number(value, default=None):
 
 
 
+def analyze_completed_close_points(points, now_ts=None, input_interval_minutes=1):
+    """Score close-only timestamped samples through the shared completed-bar engine.
+
+    Yahoo KRW=X exposes minute closes rather than OHLC. Each completed source
+    sample is therefore represented as a flat OHLC candle at its observed
+    close. Real timestamps are preserved, the forming interval is excluded,
+    and the common analyzer still rejects incomplete five-minute buckets.
+    """
+    now_value = float(
+        now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp()
+    )
+    interval = max(1, int(_number(input_interval_minutes, 1)))
+    interval_seconds = interval * 60.0
+    by_timestamp = {}
+    for item in list(points or [])[-3000:]:
+        if not isinstance(item, dict):
+            continue
+        stamp = _number(item.get("timestamp"))
+        close = _number(item.get("close"))
+        if stamp is None or close is None or stamp <= 0 or close <= 0:
+            continue
+        if stamp + interval_seconds > now_value:
+            continue
+        by_timestamp[stamp] = {
+            "timestamp": stamp,
+            "open": close,
+            "high": close,
+            "low": close,
+            "close": close,
+        }
+    completed_rows = [by_timestamp[key] for key in sorted(by_timestamp)]
+    result = analyze_usa_trend(
+        completed_rows,
+        input_interval_minutes=interval,
+    )
+    result["source_bar_type"] = "CLOSE_ONLY_FLAT_OHLC"
+    result["completed_source_bars"] = len(completed_rows)
+    return result
+
+
+
 def _clamp(value, low=-1.0, high=1.0):
     value = _number(value, 0.0)
     return max(low, min(high, value))
