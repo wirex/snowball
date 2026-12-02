@@ -5,7 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.50
+# Version: 12.02.52
+# 12.02.52: Change KOR GAP order blackout to 08:50~10:30 KST.
+# 12.02.52: Change KOR GAP order blackout to 08:50~10:30 KST.
+# 12.02.51: Clarify ETF names in USA data-source diagnostic message.
 # 12.02.50: Move USA regular-open order blackout to 08:40~09:40 New York local time.
 # 12.02.46: Align runtime installer contract tests with exported per-symbol slow-history helpers.
 # 12.02.45: Route IEF through NASDAQ-only history; persist KIS OAuth tokens and diagnose HTTP 403 responses.
@@ -49,7 +52,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.50"
+VERSION = "12.02.52"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
