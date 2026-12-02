@@ -52,7 +52,12 @@ def load_access_token(
         token = str(payload.get("access_token") or "").strip()
         expires_at = float(payload.get("expires_at") or 0.0)
         current_ts = float(now_ts if now_ts is not None else time.time())
-        if not token or expires_at <= current_ts + max(0.0, float(min_remaining_sec)):
+        if (
+            not token
+            or not math.isfinite(expires_at)
+            or not math.isfinite(current_ts)
+            or expires_at <= current_ts + max(0.0, float(min_remaining_sec))
+        ):
             return None
         # Tighten permissions on caches created by older releases.
         try:
@@ -77,7 +82,7 @@ def save_access_token(
     """Atomically persist a token with owner-only permissions (0600)."""
     token = str(access_token or "").strip()
     expiry = float(expires_at)
-    if not token or expiry <= 0:
+    if not token or not math.isfinite(expiry) or expiry <= 0:
         raise ValueError("a non-empty access token and positive expiry are required")
     identity = _environment_fingerprint(url_base, app_key, app_secret)
     directory = os.path.dirname(os.path.abspath(path))
