@@ -1543,6 +1543,57 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "symbol_db_support_sparse_regression_" + source_name.lower()
                     )
 
+        # IEF/UUP are slow macro context. Their current cycle can contain
+        # only a handful of 5m candles (especially premarket/ATS). Build the
+        # trend from real completed 5m candles across the symbol DB's recent
+        # sessions, while keeping all 1m momentum strictly current-cycle only.
+        if ticker in {"IEF", "UUP"} and isinstance(selected_snapshot, dict):
+            existing_slow_trend = selected_snapshot.get("usa_support_trend")
+            if not (
+                isinstance(existing_slow_trend, dict)
+                and bool(existing_slow_trend.get("ready"))
+                and _symbol_market_db_number(
+                    existing_slow_trend.get("trend_score"), None
+                ) is not None
+            ):
+                try:
+                    slow_history_5m = _symbol_market_db_get_bars(
+                        ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                    )
+                    if slow_history_5m:
+                        from forecast_engine import analyze_support_sparse_intraday_trend
+
+                        slow_trend = analyze_support_sparse_intraday_trend(
+                            slow_history_5m,
+                            interval_minutes=5,
+                            window_minutes=72.0 * 60.0,
+                            max_gap_minutes=72.0 * 60.0,
+                        )
+                        if (
+                            isinstance(slow_trend, dict)
+                            and bool(slow_trend.get("ready"))
+                            and _symbol_market_db_number(
+                                slow_trend.get("trend_score"), None
+                            ) is not None
+                        ):
+                            selected_snapshot["usa_support_trend"] = dict(slow_trend)
+                            slow_timestamp = _symbol_market_db_number(
+                                slow_trend.get("last_bar_timestamp"), None
+                            )
+                            if slow_timestamp is not None:
+                                selected_snapshot["usa_support_trend_age_sec"] = max(
+                                    0.0, float(now_ts) - (slow_timestamp + 300.0)
+                                )
+                            selected_snapshot["usa_support_trend_source_basis"] = (
+                                "symbol_db_slow_context_72h_5m_regression"
+                            )
+                except Exception as slow_context_exc:
+                    exchange_errors.append(
+                        "IEF/UUP 72h slow trend: "
+                        f"{type(slow_context_exc).__name__}: "
+                        f"{str(slow_context_exc)[:120]}"
+                    )
+
         for route in route_diagnostics:
             exchange = route["exchange"]
             route_1m = _symbol_market_db_get_bars(
