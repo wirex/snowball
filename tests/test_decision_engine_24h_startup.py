@@ -261,6 +261,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         apply_direction = REGIME[apply_start:apply_end]
         self.assertIn("_market_regime_usa_neutral_score_exit_confirmation(", apply_direction)
         self.assertIn("MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION", apply_direction)
+        self.assertIn("if not isinstance(position, dict):", apply_direction)
+        self.assertIn("_market_regime_clear_usa_neutral_score_state(market_state)", apply_direction)
 
     def test_position_exit_monitor_remains_independent_of_scoring_windows(self):
         start = SERVER.index("def decision_engine_exit_monitor_thread():")
