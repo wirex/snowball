@@ -1,5 +1,9 @@
 # SnowBall
 
+**Sparse trend diagnostics and engine-label correction — 12.02.22:** The shared forecast factor diagnostics now preserve each ETF trend analyzer's exact WAIT reason (time-span, missing horizon reference, or sparse OHLC structure coverage) instead of reporting every not-ready result as a generic completed-bar shortage. TRADING direction, startup direction, final direction, and trade-signal rows are labelled `DECISION_ENGINE`; the retired `SESSION_EMA` label is no longer used as a direction-engine fallback. The sparse completed-bar score, no-synthetic-candle safeguards, freshness checks, weighted consensus, and order/risk gates are unchanged.
+
+**Sparse completed-ETF trend recovery — 12.02.21:** When fewer than 10 consecutive completed 5-minute bars are available, the shared KOR/USA forecast engine retains all real completed candles and evaluates sparse history with elapsed-time return horizons and three time-based OHLC structure windows. Sparse scoring requires at least 10 real candles spanning at least 45 minutes, both short and wider reference horizons, and at least two real candles in each structure window. Missing time buckets remain gaps; no candles are synthesized. If the references or structure windows are insufficient, the result remains WAIT/DATA_WAIT. Dense consecutive data keeps the existing scoring formula. This does not relax quote freshness, momentum availability, required anchors, weighted consensus, two-sample confirmation, or order/risk gates.
+
 **KOR/USA partial forecast recovery — 12.02.20:** KOR and USA keep one shared completed-bar forecast engine, but no longer discard the entire score when a supporting input is missing. KOR requires a valid KOSPI200 futures trend; Samsung, SK hynix, and the six U.S. ETF context factors are supporting inputs. USA requires fresh QQQ and SOXX anchors plus at least one valid supporting ETF among VIXY/USO/IEF/UUP. Missing supporting weights contribute zero and are never redistributed. Available 1m/5m/15m momentum horizons are normalized over the observed horizons; if no valid momentum exists, a valid completed trend is used without fabricating candles. PARTIAL scores remain visible; a directional decision or trade still requires at least 60% weighted directional consensus and the existing two-sample/order/risk gates. During non-REGULAR USA sessions, QQQ may use a completed bar up to 2 hours old, SOXX remains strict (180 seconds, plus native 5m completion grace), and macro ETFs may use a completed bar up to 24 hours old. KOR's U.S. context selects the newest quality-complete DAY or REGULAR symbol-DB cycle (at least 10 completed 5m trend bars), preferring a valid DAY cycle and falling back to the prior REGULAR cycle when DAY history is thin. All prices remain KIS ETF data from each symbol's own SQLite database; no synthetic candles or external-provider substitution is introduced.
 
 **KOR U.S.-market history fallback — 12.02.20:** The previous 12.02.19 policy of REGULAR-only KOR context is superseded. KOR now selects the newest quality-complete DAY or REGULAR cycle from each ETF's own SQLite DB. Thin DAY data is skipped until a valid 10-bar 5m trend is available; the previous U.S. REGULAR cycle remains the fallback. Historical REGULAR backfill still uses the official KIS `NEXT` / `PINC=1` / `KEYB` continuation contract.
@@ -20,7 +24,7 @@
 
 **Decision Engine scorer restoration — 12.02.03 / provider test alignment — 12.02.04:** Restored the active `score_kor_decision` / `score_usa_decision` functions and their freshness/weight helpers. PR #110 had removed these required functions even though `decision_engine.py` still imports them. KOR/USA KIS snapshot contracts and the six USA ETF weights remain unchanged. Startup regression tests now validate the current simple-scoring contract instead of retired legacy score fields.
 
-## Current production architecture — 12.02.20
+## Current production architecture — 12.02.22
 
 **Session-specific KIS ETF quote and candle routing — 12.02.12:** DAY requests use only the ETF's daytime ATS route (NASDAQ `BAQ`, NYSE `BAY`, AMEX `BAA`); PREMARKET/REGULAR/AFTER use the corresponding standard exchange route (`NAS/NYS/AMS`). Current-price quotes and completed 1m/5m candle collectors share the same symbol/session routing table. Active-session 1m and native 5m requests both use `PINC=0`; only GAP/CLOSED requests use `PINC=1`. Expired API/cache data is rejected as a current quote; prior completed bars may be retained only as EMA historical context.
 
@@ -387,7 +391,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.02.11 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.11".
+12.02.22 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.02.22".
 
 
 ## Legacy market-tag compatibility — 11.30.01

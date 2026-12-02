@@ -1,4 +1,5 @@
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -34,6 +35,48 @@ class DirectionalDisplayStateRetentionTests(unittest.TestCase):
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
         self.assertIn(f"Current production architecture — {version}", self.readme)
+
+    def test_direction_rows_are_always_labelled_decision_engine(self):
+        outer = self.functions["log_to_sheet_col"]
+        helper = next(
+            node for node in ast.walk(outer)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_sheet_direction_algorithm_for_message"
+        )
+        module = ast.Module(body=[helper], type_ignores=[])
+        namespace = {
+            "re": re,
+            "LIVE_CONFIG": {"RESOLVED_ENGINE": "SESSION_EMA"},
+            "is_choch_observation_row": False,
+            "is_ai_api_error_row": False,
+            "is_quant_fallback_row": False,
+            "is_telegram_trade_command_row": False,
+            "is_order_request_row": False,
+            "is_buy_attempt_row": False,
+            "is_confirmed_fill_row": False,
+            "is_order_status_row": False,
+            "is_buy_signal_row": False,
+            "is_trade_signal_row": False,
+            "is_direction_row": True,
+            "is_start_direction_row": False,
+            "is_final_direction_row": False,
+        }
+        exec(compile(module, "<sheet-direction-label>", "exec"), namespace)
+        label = namespace["_sheet_direction_algorithm_for_message"](
+            "[USA] [DIRECTION] [DECISION ENGINE] BEARISH"
+        )
+        self.assertEqual(label, "DECISION_ENGINE")
+
+    def test_resolved_engine_display_uses_decision_engine_for_both_markets(self):
+        helper = self.functions["sync_resolved_engine_display"]
+        module = ast.Module(body=[helper], type_ignores=[])
+        for mode in ("KOR", "USA"):
+            namespace = {"LIVE_CONFIG": {"CURRENT_MODE": mode}, "CURRENT_MODE": mode}
+            exec(compile(module, "<resolved-engine-display>", "exec"), namespace)
+            self.assertEqual(namespace["sync_resolved_engine_display"](), "DECISION_ENGINE")
+            self.assertEqual(namespace["LIVE_CONFIG"]["RESOLVED_ENGINE"], "DECISION_ENGINE")
+            self.assertEqual(namespace["LIVE_CONFIG"]["CURRENT_RESOLVED_MARKET_TYPE"], "DECISION_ENGINE")
+
 
     def test_target_memory_keeps_last_etf_during_neutral(self):
         remember = self.functions["_remember_last_directional_target"]
