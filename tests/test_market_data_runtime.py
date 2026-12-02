@@ -355,7 +355,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(
             api_calls,
-            [("BAQ", 5, "0"), ("BAQ", 1, "0"), ("NAS", 5, "0"), ("NAS", 1, "0")],
+            [("BAQ", 5, "1"), ("BAQ", 1, "0"), ("NAS", 5, "1"), ("NAS", 1, "0")],
         )
         self.assertEqual(snapshot["source_exchange"], "NAS")
         self.assertEqual(snapshot["age_sec"], 12.0)
@@ -368,7 +368,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             [4300.0, 12.0],
         )
         self.assertEqual(
-            [row["pinc"] for row in snapshot["exchange_diagnostics"]],
+            [row["minute_pinc"] for row in snapshot["exchange_diagnostics"]],
             ["0", "0"],
         )
         self.assertEqual(
@@ -376,7 +376,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
             ["STALE", "READY"],
         )
         self.assertTrue(all(
-            row["requested_intervals"] == ["5m", "1m"]
+            row["trend_pinc"] == "1"
+            and row["requested_intervals"] == ["5m", "1m"]
             for row in snapshot["exchange_diagnostics"]
         ))
 
