@@ -361,12 +361,21 @@ def _market_regime_status_message(
     source_rows = us_rows if mode == "KOR" else rows
     if isinstance(source_rows, dict):
         source_items = []
+        source_labels = {
+            "QQQ": "NASDAQ ETF",
+            "SOXX": "반도체 ETF",
+            "VIXY": "변동성 ETF",
+            "USO": "원유 ETF",
+            "IEF": "미국 국채 ETF",
+            "UUP": "달러 ETF",
+        }
         for key in USA_ETF_INPUT_KEYS:
             row = source_rows.get(key) if isinstance(source_rows.get(key), dict) else {}
             source = str(row.get("source") or "").strip()
             symbol = str(row.get("proxy_symbol") or row.get("symbol") or "").strip()
             if source:
-                source_items.append(f"{key}={symbol or key}({source})")
+                label = source_labels.get(key, key)
+                source_items.append(f"{label}({key})={symbol or key}({source})")
         if source_items:
             lines.append("• 데이터 출처: " + " | ".join(source_items))
 
