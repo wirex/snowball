@@ -736,7 +736,7 @@ def _kis_market_regime_parse_bars(
     deduplicated = {row["timestamp"]: row for row in rows}
     return [deduplicated[key] for key in sorted(deduplicated)]
 
-def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
+def _kis_market_regime_api_get(path, tr_id, params, timeout=7, tr_cont=""):
     """Call KIS and retain actionable diagnostics for non-JSON gateway responses."""
     base_url = str(CONFIG.get("URL_BASE") or "").strip()
     path_text = str(path or "").strip()
@@ -770,6 +770,10 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
         if last_error:
             detail += f" | 직전 발급 결과: {last_error[:180]}"
         raise RuntimeError(f"KIS 인증 헤더 생성 실패: {detail}")
+    # KIS uses the tr_cont request header together with NEXT/PINC/KEYB.
+    # The first page sends an empty value; continuation pages send "N".
+    headers = dict(headers)
+    headers["tr_cont"] = str(tr_cont or "").strip().upper()
     url = f"{base_url}{path_text}"
     response = kis_request(
         "GET", url, headers=headers, params=params, timeout=timeout
@@ -1921,6 +1925,9 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
     ).astimezone(ZoneInfo("Asia/Seoul"))
     request_cycle = f"KOR_CONTEXT:{now_kst.date().isoformat()}"
     request_bucket = request_cycle
+    # Bump the fetch-state profile so databases created by 12.02.17 retry
+    # rows that were incorrectly cached as successful after a partial fetch.
+    fetch_profile = "KOR_CONTEXT_V2"
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     tickers = tuple(
         str(item or "").upper().strip()
@@ -1948,7 +1955,7 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                 for interval_minutes in (5, 1):
                     fetch_state = _symbol_market_db_get_fetch_state(
                         ticker, interval_minutes, exchange,
-                        "KOR_CONTEXT", request_cycle,
+                        fetch_profile, request_cycle,
                     )
                     if (
                         fetch_state
@@ -1971,6 +1978,7 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                     message = ""
                     page_errors = []
                     next_flag = ""
+                    request_tr_cont = ""
                     pinc = "1"
                     keyb = ""
                     previous_oldest = None
@@ -1992,6 +2000,7 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                                 stock_path,
                                 "HHDFS76950200",
                                 params,
+                                tr_cont=request_tr_cont,
                             )
                             raw_rows = payload.get("output2") or payload.get("output") or []
                             if isinstance(raw_rows, dict):
@@ -2024,6 +2033,7 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                             ).strip().upper()
                             if continuation not in {"M", "F"} or not page_bars:
                                 break
+                            request_tr_cont = "N"
 
                             # Stop once the DB has enough consecutive bars
                             # for this KOR context input. A full 390-bar 1m
@@ -2121,15 +2131,67 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                         cycle_key=request_cycle,
                         max_rows=1200 if interval_minutes == 1 else 500,
                     )
+                    # A fetch is successful only when the latest regular
+                    # session has enough consecutive completed bars for this
+                    # interval AND the same cycle used by the KOR reader.
+                    all_5m_bars = _symbol_market_db_get_bars(
+                        ticker, 5, 500, now_ts=current_ts
+                    )
+                    cycle_candidates = {}
+                    for row in all_5m_bars:
+                        if str(row.get("_source_session") or "").upper() != "REGULAR":
+                            continue
+                        cycle = str(row.get("_cycle_key") or "")
+                        stamp = _symbol_market_db_number(row.get("timestamp"), None)
+                        if cycle and stamp is not None:
+                            cycle_candidates[cycle] = max(
+                                stamp, cycle_candidates.get(cycle, 0.0)
+                            )
+                    selected_cycle = (
+                        max(cycle_candidates, key=lambda key: cycle_candidates[key])
+                        if cycle_candidates else ""
+                    )
+                    interval_db_bars = _symbol_market_db_get_bars(
+                        ticker,
+                        interval_minutes,
+                        1200 if interval_minutes == 1 else 500,
+                        now_ts=current_ts,
+                    )
+                    selected_regular_stamps = sorted(
+                        float(row["timestamp"])
+                        for row in interval_db_bars
+                        if str(row.get("_source_session") or "").upper() == "REGULAR"
+                        and str(row.get("_cycle_key") or "") == selected_cycle
+                        and _symbol_market_db_number(row.get("timestamp"), None) is not None
+                    )
+                    target_run = 10 if interval_minutes == 5 else 21
+                    longest_run = 0
+                    current_run = 0
+                    prior_stamp = None
+                    for saved_stamp in selected_regular_stamps:
+                        if (
+                            prior_stamp is not None
+                            and abs(
+                                saved_stamp - prior_stamp
+                                - interval_minutes * 60.0
+                            ) <= 1.0
+                        ):
+                            current_run += 1
+                        else:
+                            current_run = 1
+                        longest_run = max(longest_run, current_run)
+                        prior_stamp = saved_stamp
+                    ready = bool(selected_cycle and longest_run >= target_run)
+
                     _symbol_market_db_record_fetch(
                         ticker,
                         interval_minutes,
                         exchange,
-                        "KOR_CONTEXT",
+                        fetch_profile,
                         request_cycle,
                         request_bucket,
                         current_ts,
-                        bool(stored_count),
+                        ready,
                         raw_rows=raw_total,
                         parsed_rows=parsed_total,
                         output1_fields=output1_fields,
@@ -2137,11 +2199,13 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                         message_code=message_code,
                         message=message,
                     )
-                    if not stored_count:
+                    if not ready:
                         reason = (
-                            f"{exchange}/{interval_minutes}m: "
-                            f"raw={raw_total}, parsed={parsed_total}, stored=0, "
-                            f"msg_cd={message_code or '-'} msg1={message or '-'}"
+                            f"{exchange}/{interval_minutes}m: 정규장 연속 완료봉 부족 "
+                            f"({longest_run}/{target_run}, cycle={selected_cycle or '-'}; "
+                            f"DB={len(selected_regular_stamps)}, API raw={raw_total}, "
+                            f"parsed={parsed_total}, stored={stored_count}; "
+                            f"msg_cd={message_code or '-'} msg1={message or '-'})"
                         )
                         if page_errors:
                             reason += " | " + "; ".join(page_errors)
