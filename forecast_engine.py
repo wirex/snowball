@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.25"
+VERSION = "12.02.27"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_LIVE_ETF_FRESHNESS_SEC = 180.0
@@ -19,6 +19,10 @@ USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
 USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
 USA_SUPPORT_ETF_MAX_AGE_SEC = 900.0
+# IEF/UUP are slow macro context: retain the last good KIS snapshot for up to 72h.
+USA_SLOW_CONTEXT_ETF_KEYS = frozenset({"IEF", "UUP"})
+USA_SLOW_CONTEXT_MAX_AGE_SEC = 72.0 * 3600.0
+USA_SLOW_CONTEXT_FULL_WEIGHT_SEC = 24.0 * 3600.0
 USA_SUPPORT_TREND_MIN_5M_BARS = 4
 USA_SUPPORT_TREND_MIN_SPAN_SEC = 900.0
 
@@ -1292,9 +1296,20 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 
-def _usa_support_freshness_profile(age_sec):
-    """Return the confidence multiplier for a delayed supporting ETF candle."""
+def _usa_support_freshness_profile(age_sec, key=None):
+    """Return freshness multiplier; slow macro ETFs retain recent last-known context."""
     age = _number(age_sec, None)
+    symbol = str(key or "").upper().strip()
+    if symbol in USA_SLOW_CONTEXT_ETF_KEYS:
+        if age is None or age < 0.0:
+            return 0.0, "AGE_N/A"
+        if age <= USA_SLOW_CONTEXT_FULL_WEIGHT_SEC:
+            return 1.0, "CACHED_CONTEXT" if age > 180.0 else "FRESH"
+        if age <= 48.0 * 3600.0:
+            return 0.75, "CONTEXT_DELAYED_75"
+        if age <= USA_SLOW_CONTEXT_MAX_AGE_SEC:
+            return 0.5, "CONTEXT_DELAYED_50"
+        return 0.0, "EXPIRED"
     if age is None or age < 0.0:
         return 0.0, "AGE_N/A"
     if age <= 180.0:
@@ -1340,7 +1355,7 @@ def score_usa_decision(snapshot, now_ts=None):
         # QQQ/SOXX remain strict. Supporting ETFs may contribute stale context
         # for at most 15 minutes, with a time-based contribution multiplier.
         limit = (
-            USA_SUPPORT_ETF_MAX_AGE_SEC
+            (USA_SLOW_CONTEXT_MAX_AGE_SEC if key in USA_SLOW_CONTEXT_ETF_KEYS else USA_SUPPORT_ETF_MAX_AGE_SEC)
             if is_support else USA_LIVE_ETF_FRESHNESS_SEC
         )
         if key == "SOXX" and source_frequency == "5m":
@@ -1365,7 +1380,7 @@ def score_usa_decision(snapshot, now_ts=None):
         )
         if key == "VIXY" and trend_effective_age is not None:
             trend_freshness_factor, _ = _usa_support_freshness_profile(
-                trend_effective_age
+                trend_effective_age, key
             )
         if is_support and isinstance(item, dict):
             usa_support_trend = item.get("usa_support_trend")
@@ -1428,7 +1443,7 @@ def score_usa_decision(snapshot, now_ts=None):
                 )
             row["age_sec"] = effective_age
             freshness_factor, freshness_state = _usa_support_freshness_profile(
-                effective_age
+                effective_age, key
             )
             row["freshness_standard_limit_sec"] = USA_LIVE_ETF_FRESHNESS_SEC
             row["freshness_decay_age_sec"] = effective_age
@@ -1495,7 +1510,9 @@ def score_usa_decision(snapshot, now_ts=None):
                     f"종합신호 {signal_quality_factor * 100:.0f}%"
                 )
             if row.get("momentum_fallback") == "TREND_ONLY":
-                fallbacks.append(f"{key}: 모멘텀 미수신, 추세 점수만 사용")
+                # Low-frequency IEF/UUP are expected to contribute cached trend context.
+                if key not in USA_SLOW_CONTEXT_ETF_KEYS:
+                    fallbacks.append(f"{key}: 모멘텀 미수신, 추세 점수만 사용")
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
                 fallbacks.append(
                     f"{key}: 추세 대기, 최신 확인 모멘텀 30%만 사용"
