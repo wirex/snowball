@@ -1727,6 +1727,21 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
+    # IEF/UUP are slow macro context. Explicitly collect prior REGULAR-session
+    # 5m history into their symbol DBs; current PREMARKET/DAY cycles alone may
+    # have only 1-8 candles and cannot support a 72h regression.
+    try:
+        history_errors = _fetch_kis_usa_kor_context_history(
+            now_ts=now_ts, symbols=("IEF", "UUP")
+        )
+        if isinstance(history_errors, dict):
+            for symbol, error in history_errors.items():
+                if error:
+                    result["errors"][f"ETF:{symbol}:HISTORY"] = str(error)[:300]
+    except Exception as history_exc:
+        result["errors"]["ETF:IEF/UUP:HISTORY"] = (
+            f"{type(history_exc).__name__}: {str(history_exc)[:180]}"
+        )
     # Daytime ATS and the NYSE pre/regular/after-hours feeds are separate
     # sources. Never append regular-market routes to a DAY request.
     for ticker in ("IEF", "VIXY", "USO", "UUP"):
