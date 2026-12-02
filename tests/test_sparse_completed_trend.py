@@ -1,7 +1,7 @@
 """Tests for timestamp-based analysis of sparse but real completed ETF candles."""
 import unittest
 
-from forecast_engine import analyze_completed_trend
+from forecast_engine import analyze_completed_trend, _factor_signal
 
 
 class SparseCompletedTrendTests(unittest.TestCase):
@@ -61,6 +61,40 @@ class SparseCompletedTrendTests(unittest.TestCase):
         self.assertEqual(result["trend_direction"], "WAIT")
         self.assertEqual(result["five_minute_bars"], 9)
         self.assertEqual(result["required_bars"], 10)
+
+    def test_sparse_trend_wait_reason_survives_factor_diagnostics(self):
+        now_ts = 1_800_000_000.0
+        detail = "희소 5m 구조 구간 데이터 부족(7/6/9; 각 구간 2개 이상 필요)"
+        snapshot = {
+            "source": "KIS OpenAPI",
+            "timestamp": now_ts,
+            "last": 19.05,
+            "source_frequency": "5m",
+            "trend": {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": 22,
+                "required_bars": 10,
+                "basis": "COMMON_TIME_BASED_SPARSE_5M_STRUCTURE",
+                "reason": detail,
+            },
+        }
+
+        signal, row, reason = _factor_signal(
+            "VIXY",
+            snapshot,
+            now_ts=now_ts,
+            max_age_sec=86400.0,
+            inverse=True,
+            allow_trend_only=False,
+        )
+
+        self.assertIsNone(signal)
+        self.assertEqual(row["trend_bars"], 22)
+        self.assertEqual(row["trend_reason"], detail)
+        self.assertIn(detail, reason)
+        self.assertIn("실측 22봉", reason)
+
 
     def test_dense_native_five_minute_history_keeps_existing_scoring_path(self):
         base = 1_800_000_000.0
