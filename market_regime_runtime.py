@@ -330,15 +330,7 @@ def _market_regime_status_message(
                 f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
-            if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
-                item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
-                trend_r2 = _safe_float(row.get("trend_quality_r2"), None)
-                trend_quality = _safe_float(
-                    row.get("trend_quality_factor"), None
-                )
-                signal_quality = _safe_float(
-                    row.get("signal_quality_factor"), None
-                )
+            if key == "VIXY":
                 price_freshness = _safe_float(
                     row.get("price_freshness_factor"), None
                 )
@@ -350,6 +342,15 @@ def _market_regime_status_message(
                         f", 가격신선도={price_freshness * 100:.0f}%"
                         f", 추세신선도={trend_freshness * 100:.0f}%"
                     )
+            if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
+                item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
+                trend_r2 = _safe_float(row.get("trend_quality_r2"), None)
+                trend_quality = _safe_float(
+                    row.get("trend_quality_factor"), None
+                )
+                signal_quality = _safe_float(
+                    row.get("signal_quality_factor"), None
+                )
                 if trend_r2 is not None and trend_quality is not None:
                     item += (
                         f", R²={trend_r2:.2f}"
