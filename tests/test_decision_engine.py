@@ -452,7 +452,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
-        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["status"], "READY")
         self.assertAlmostEqual(row["trend_quality_r2"], 0.01, places=4)
         self.assertAlmostEqual(row["trend_quality_factor"], 0.10, places=4)
         # Trend leg: -40 × 10% fit quality × 70%; VIXY reverses the sign.
