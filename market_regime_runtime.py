@@ -653,7 +653,7 @@ def _market_regime_usa_neutral_score_exit_confirmation(
     BULLISH holdings exit on a lower score; BEARISH holdings exit on a higher
     score. Equal or improving scores update the reference and keep the position.
     Once deterioration is confirmed, keep returning True until the caller clears
-    the state after the direction recovers, so a blocked exit can be retried.
+    the state after direction recovery or a non-scoreable sample.
     """
     if not isinstance(market_state, dict):
         return False
@@ -663,12 +663,14 @@ def _market_regime_usa_neutral_score_exit_confirmation(
     try:
         current_score = float(score)
     except (TypeError, ValueError, OverflowError):
-        _market_regime_clear_usa_neutral_score_state(market_state)
+        market_state["neutral_reference_score"] = None
+        market_state["neutral_score_exit_triggered"] = False
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         return False
     if current_score != current_score or abs(current_score) == float("inf"):
-        _market_regime_clear_usa_neutral_score_state(market_state)
+        market_state["neutral_reference_score"] = None
+        market_state["neutral_score_exit_triggered"] = False
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
         return False
