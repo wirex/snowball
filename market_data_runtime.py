@@ -1042,6 +1042,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "symbol": str(symbol).upper(),
                 "source_symbol": str(symbol).upper(),
                 "source_exchange": exchange,
+                "session": session,
                 "request_pinc": pinc,
                 "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
                 "trend_source_frequency": "5m",
