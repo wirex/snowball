@@ -350,6 +350,60 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 self.assertLess(row["age_sec"], 259200.0)
         self.assertEqual(snapshot["errors"], {})
 
+    def test_kor_context_uses_quality_complete_day_bars_when_regular_history_is_missing(self):
+        now_ts = datetime(
+            2026, 12, 2, 16, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        day_open = datetime(
+            2026, 12, 2, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        upsert = self.installed["_symbol_market_db_upsert_bars"]
+
+        minute_bars = [{
+            "timestamp": day_open + index * 60.0,
+            "open": 100.0 + index * 0.01,
+            "high": 100.2 + index * 0.01,
+            "low": 99.8 + index * 0.01,
+            "close": 100.0 + index * 0.01,
+            "volume": 100.0,
+            "_cycle_key": "2026-12-02",
+            "_source_session": "DAY",
+        } for index in range(70)]
+        five_minute_bars = [{
+            "timestamp": day_open + index * 300.0,
+            "open": 100.0 + index * 0.05,
+            "high": 100.3 + index * 0.05,
+            "low": 99.8 + index * 0.05,
+            "close": 100.0 + index * 0.05,
+            "volume": 500.0,
+            "_cycle_key": "2026-12-02",
+            "_source_session": "DAY",
+        } for index in range(12)]
+
+        upsert(
+            "QQQ", 1, minute_bars, source_exchange="BAQ",
+            source_timezone="Asia/Seoul", fetched_at=now_ts,
+            source_session="DAY", cycle_key="2026-12-02",
+        )
+        upsert(
+            "QQQ", 5, five_minute_bars, source_exchange="BAQ",
+            source_timezone="Asia/Seoul", fetched_at=now_ts,
+            source_session="DAY", cycle_key="2026-12-02",
+        )
+
+        snapshot = self.installed["_market_regime_read_kor_us_context_snapshot"](
+            now_ts=now_ts
+        )
+        row = snapshot["QQQ"]
+        self.assertEqual(row["source_session"], "DAY")
+        self.assertEqual(row["symbol_db"]["cycle_key"], "2026-12-02")
+        self.assertEqual(row["symbol_db"]["one_minute_rows"], 70)
+        self.assertEqual(row["symbol_db"]["five_minute_rows"], 12)
+        self.assertTrue(row["trend"]["ready"])
+        self.assertEqual(row["source_frequency"], "1m")
+        self.assertIsNotNone(row["change_15m_pct"])
+        self.assertIsNone(snapshot["errors"].get("QQQ"))
+
     def test_kor_and_usa_use_same_symbol_databases_with_distinct_session_views(self):
         calls = []
         symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")

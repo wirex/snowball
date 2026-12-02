@@ -86,7 +86,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertNotIn("QQQ", result["reason"])
         self.assertNotIn("전체가 신선한", result["reason"])
 
-    def test_kor_data_wait_reason_lists_missing_us_context_without_blaming_ready_factors(self):
+    def test_kor_partial_score_lists_missing_us_context_without_blaming_ready_factors(self):
         from forecast_engine import score_kor_decision
 
         now_ts = 1_800_000_000.0
@@ -126,7 +126,8 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
         result = score_kor_decision(snapshot, now_ts=now_ts)
 
-        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNotNone(result["score"])
         self.assertIsNotNone(result["component_scores"]["K200F"])
         self.assertIsNotNone(result["component_scores"]["SAMSUNG"])
         self.assertIsNotNone(result["component_scores"]["SK_HYNIX"])
