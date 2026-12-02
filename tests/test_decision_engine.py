@@ -177,7 +177,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             },
             {
                 "QQQ": 180.0, "SOXX": 180.0,
-                "VIXY": 900.0, "USO": 900.0, "IEF": 900.0, "UUP": 900.0,
+                "VIXY": 900.0, "USO": 900.0,
+                "IEF": 72.0 * 3600.0, "UUP": 72.0 * 3600.0,
             },
         )
 
@@ -671,6 +672,32 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNone(unavailable["score"])
         self.assertTrue(any("VIXY" in item for item in unavailable["missing"]))
 
+
+    def test_usa_ief_uup_cached_context_keeps_full_status_for_24h(self):
+        snapshot = {
+            key: snap(
+                -40.0 if key in {"VIXY", "USO", "UUP"} else 40.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+                age=4 * 3600.0 if key in {"IEF", "UUP"} else 10.0,
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for key in ("IEF", "UUP"):
+            snapshot[key]["source_frequency"] = "1m"
+            snapshot[key]["change_1m_pct"] = 9.0
+            snapshot[key]["change_5m_pct"] = 9.0
+            snapshot[key]["change_15m_pct"] = 9.0
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        for key in ("IEF", "UUP"):
+            row = result["factor_rows"][key]
+            self.assertEqual(row["freshness_state"], "CACHED_CONTEXT")
+            self.assertEqual(row["freshness_factor"], 1.0)
+            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
+            self.assertEqual(row["momentum_score"], None)
+            self.assertEqual(row["freshness_limit_sec"], 72.0 * 3600.0)
+
     def test_usa_day_session_excludes_previous_session_macro_bar(self):
         result = score_usa_decision({
             "off_session": True,
@@ -685,9 +712,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIsNotNone(result["score"])
         self.assertEqual(result["factor_rows"]["QQQ"]["freshness_limit_sec"], 180.0)
         self.assertEqual(result["factor_rows"]["SOXX"]["freshness_limit_sec"], 180.0)
-        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 900.0)
+        self.assertEqual(result["factor_rows"]["IEF"]["freshness_limit_sec"], 72.0 * 3600.0)
         self.assertFalse(result["factor_rows"]["IEF"]["freshness_ok"])
-        self.assertIsNone(result["component_scores"]["IEF"])
+        self.assertIsNotNone(result["component_scores"]["IEF"])
+        self.assertEqual(result["factor_rows"]["IEF"]["freshness_state"], "CACHED_CONTEXT")
 
 
 
