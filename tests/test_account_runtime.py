@@ -32,9 +32,9 @@ class AccountRuntimeTests(unittest.TestCase):
                     },
                 }
             },
-            "_kor_vwap_holdings": lambda force=False: {"005930": {"qty": 3}},
+            "_kor_decision_engine_holdings": lambda force=False: {"005930": {"qty": 3}},
             "_usa_soxx_orb_holdings": lambda force=False: {"SOXL": {"qty": 4}},
-            "_kor_vwap_holding_qty": lambda holdings, ticker: (holdings.get(ticker) or {}).get("qty", 0),
+            "_kor_decision_engine_holding_qty": lambda holdings, ticker: (holdings.get(ticker) or {}).get("qty", 0),
             "_usa_soxx_orb_qty": lambda holdings, ticker: (holdings.get(str(ticker).upper()) or {}).get("qty", 0),
         }
         self.installed = install_account_runtime(self.namespace)

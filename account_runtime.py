@@ -317,7 +317,7 @@ def _get_position_snapshot(mode, ticker):
 def _decision_engine_market_holdings(mode):
     mode = str(mode or "").upper().strip()
     if mode == "KOR":
-        return _kor_vwap_holdings(force=True)
+        return _kor_decision_engine_holdings(force=True)
     if mode == "USA":
         return _usa_soxx_orb_holdings(force=True)
     return None
@@ -327,7 +327,7 @@ def _decision_engine_holding_qty(mode, holdings, ticker):
     if not isinstance(holdings, dict):
         return 0
     if str(mode or "").upper().strip() == "KOR":
-        return int(_kor_vwap_holding_qty(holdings, ticker) or 0)
+        return int(_kor_decision_engine_holding_qty(holdings, ticker) or 0)
     return int(_usa_soxx_orb_qty(holdings, ticker) or 0)
 
 

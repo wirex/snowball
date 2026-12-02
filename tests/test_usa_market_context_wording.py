@@ -13,39 +13,71 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         cls.market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         cls.runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         cls.strategy = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+        cls.forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
 
     def test_decision_engine_is_the_single_direction_authority(self):
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.runtime)
-        self.assertIn("def score_usa_market_regime(", self.strategy)
+        self.assertIn("def fetch_simple_us_market_snapshot(", self.strategy)
+        self.assertNotIn("def score_usa_market_regime(", self.strategy)
         self.assertNotIn("def _calculate_session_ema_direction(", self.server)
         self.assertNotIn("BOS_CHOCH_5M_AUTHORITY_ACTIVE", self.server)
+
+    def test_kor_and_usa_share_one_strict_forecast_engine(self):
+        forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        self.assertIn("def score_market_forecast(", forecast)
+        self.assertIn('self._forecast_scorer("KOR", snapshot)', decision)
+        self.assertIn('self._forecast_scorer("USA", snapshot)', decision)
+        self.assertIn("TREND_WEIGHT = 0.70", forecast)
+        self.assertIn("MOMENTUM_WEIGHT = 0.30", forecast)
+        self.assertIn("MIN_DIRECTION_CONFIDENCE = 60.0", forecast)
+        self.assertIn("Every configured input", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertNotIn('"READY", "PARTIAL"', self.runtime)
+        self.assertIn('if status not in {"READY"}:', self.runtime)
+        self.assertIn('if status == "PARTIAL":', decision)
+
+    def test_both_market_profiles_wait_instead_of_rescaling_missing_factors(self):
+        forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        self.assertIn("if missing or len(top_values) != len(SIMPLE_KOR_WEIGHTS):", forecast)
+        self.assertIn("if missing or len(values) != len(SIMPLE_US_WEIGHTS):", forecast)
+        self.assertIn('"status": "DATA_WAIT"', forecast)
+        self.assertIn('"score": None', forecast)
+        self.assertIn('if momentum is None:', forecast)
 
     def test_usa_macro_uses_etf_tickers_and_never_substitutes_raw_indices(self):
         for marker in ('"QQQ"', '"SOXX"', '"VIXY"', '"USO"', '"IEF"', '"UUP"'):
             with self.subTest(marker=marker):
-                self.assertIn(marker, self.strategy + self.market_data)
+                self.assertIn(marker, self.forecast + self.market_data)
         for raw_symbol in ("^VIX", "^TNX", "^SOX", "NQ=F", "CL=F", "DX-Y.NYB"):
             with self.subTest(raw_symbol=raw_symbol):
                 self.assertNotIn(raw_symbol, self.strategy)
                 self.assertNotIn(raw_symbol, self.market_data)
-        self.assertIn("proxy_symbol", self.strategy)
-        self.assertIn("required_bars", self.strategy)
-        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.strategy)
-        self.assertIn('KIS_ONLY_USA_ETF_KEYS = frozenset(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))', self.strategy)
+                self.assertNotIn(raw_symbol, self.forecast)
+        self.assertIn("required_bars", self.forecast)
+        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", self.forecast)
+        self.assertIn('"QQQ": 30.0', self.forecast)
+        self.assertIn("KIS OpenAPI only", self.strategy)
+        self.assertIn('if not source_name.upper().startswith("KIS"):', self.strategy)
+        self.assertNotIn("fetch_yahoo_intraday_snapshot", self.strategy)
+        self.assertNotIn("fetch_alpaca_intraday_snapshot", self.strategy)
         simple_start = self.strategy.index("def fetch_simple_us_market_snapshot(")
         simple_end = len(self.strategy)
         simple_fetcher = self.strategy[simple_start:simple_end]
         self.assertIn("kis_snapshot_fetcher(now_ts=now_value)", simple_fetcher)
         self.assertNotIn("_fetch_intraday_snapshot_with_fallbacks", simple_fetcher)
-        self.assertIn("if count >= 49:", self.strategy)
+        self.assertIn("if count >= 49:", self.forecast)
 
     def test_kor_context_keeps_k200f_samsung_hynix_and_us_context(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
-        self.assertIn('"K200F": 40.0', self.strategy)
+        self.assertIn('"futures": None', self.market_data)
+        self.assertIn('"stocks": {"SAMSUNG": None, "SK_HYNIX": None}', self.market_data)
+        self.assertIn('"K200F"', self.market_data)
         self.assertIn('"005930"', self.market_data)
         self.assertIn('"000660"', self.market_data)
-        self.assertIn("KOR_US_MARKET_WEIGHTS", self.strategy)
+        self.assertIn('("SAMSUNG", "005930")', self.market_data)
+        self.assertIn('("SK_HYNIX", "000660")', self.market_data)
+        self.assertIn("fetch_simple_us_market_snapshot", self.market_data)
         self.assertIn("def _market_regime_fetch_kor_us_context(", self.market_data)
 
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):

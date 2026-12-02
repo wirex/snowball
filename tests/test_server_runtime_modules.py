@@ -128,7 +128,7 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         namespace = {"SERVER_SENTINEL": "shared"}
         installed = install_market_data_runtime(namespace)
         expected = {
-            "_market_data_cached_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_fetch_kis_usa_market_regime_snapshot", "_market_regime_provider_keys", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
+            "_market_data_cached_snapshot", "_kis_market_regime_pick", "_kis_market_regime_float", "_kis_market_regime_parse_bars", "_kis_market_regime_api_get", "_usa_market_regime_history_default", "_usa_market_regime_history_load", "_usa_market_regime_history_save", "_usa_market_regime_history_merge", "_usa_kis_pinc_for_session", "_usa_kis_exchange_routes_for_symbol", "_fetch_kis_kor_decision_snapshot", "_fetch_kis_usa_instrument_snapshot", "_fetch_kis_usa_macro_etf_snapshots", "_fetch_kis_usa_simple_snapshot", "_market_regime_fetch_kor_bluechips", "_market_regime_fetch_kor_us_context", "_market_regime_fetch_usa_snapshot", "fetch_usa_kis_minute_dataframe", "fetch_market_dataframe"
         }
         self.assertEqual(set(installed), expected)
         namespace.update(installed)
@@ -137,10 +137,21 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertEqual(installed["_kis_market_regime_pick"]({"SYMB": "SOXX"}, ["symb"]), "SOXX")
         self.assertEqual(installed["_kis_market_regime_float"]({"close": "1,234.50"}, ["close"]), 1234.5)
 
+    def test_usa_current_price_uses_session_specific_exchange_codes(self):
+        server_source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("def _usa_kis_quote_exchange_code(ticker, session):", server_source)
+        self.assertIn("_usa_kis_exchange_routes_for_symbol(ticker, session)", server_source)
+        start = server_source.index("def fetch_current_price(")
+        end = server_source.index("\ndef _second_thursday", start)
+        fetch_current_price_source = server_source[start:end]
+        self.assertIn("excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)", fetch_current_price_source)
+        self.assertNotIn('excd = {"NYSE": "NYS", "NASD": "NAS"}', fetch_current_price_source)
+
     def test_simple_decision_engine_uses_only_requested_market_inputs(self):
         server_source = (ROOT / "server.py").read_text(encoding="utf-8")
         runtime_source = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
         strategy_source = (ROOT / "market_regime_strategy.py").read_text(encoding="utf-8")
+        forecast_source = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
         market_data_source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         decision_source = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
 
@@ -154,11 +165,14 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('"000660"', market_data_source)
         self.assertIn("inquire-time-fuopchartprice", market_data_source)
         self.assertIn("ticker, exchanges, now_ts, stock_path", market_data_source)
-        self.assertIn('("IEF", ("BAQ",), ("NAS",))', market_data_source)
-        self.assertIn('("VIXY", ("BAA",), ("AMS", "NAS"))', market_data_source)
-        self.assertIn('exchanges = ("BAQ", "NAS") if session == "DAY"', market_data_source)
-        self.assertIn('("USO", ("BAA",), ("AMS",))', market_data_source)
-        self.assertIn('("UUP", ("BAY", "BAA"), ("NYS", "AMS"))', market_data_source)
+        self.assertIn('"QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
+        self.assertIn('"SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
+        self.assertIn('"IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)}', market_data_source)
+        self.assertIn('"VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")}', market_data_source)
+        self.assertIn('"USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)}', market_data_source)
+        self.assertIn('"UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")}', market_data_source)
+        self.assertIn('exchanges = _usa_kis_exchange_routes_for_symbol(ticker, session)', market_data_source)
+        self.assertIn('_usa_kis_quote_exchange_code(ticker_clean, usa_session)', server_source)
         self.assertIn('for ticker in ("VIXY", "USO", "IEF", "UUP"):', market_data_source)
         self.assertNotIn('products=("NQ",)', market_data_source)
         self.assertNotIn("NQ=F", market_data_source)
@@ -166,29 +180,35 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('openapivts', market_data_source)
         self.assertIn('응답 JSON 파싱 실패', market_data_source)
         self.assertIn('ast.literal_eval(raw_text)', market_data_source)
-        self.assertIn("KIS_ONLY_USA_ETF_KEYS", strategy_source)
-        self.assertIn('"trend_bars": int(_number(trend.get("five_minute_bars")', strategy_source)
         self.assertIn('추세 품질 진단', runtime_source)
         self.assertIn('trend_required_bars', runtime_source)
 
-        self.assertIn('"K200F": 40.0', strategy_source)
-        self.assertIn('"SAMSUNG": 20.0', strategy_source)
-        self.assertIn('"SK_HYNIX": 20.0', strategy_source)
-        self.assertIn('"QQQ": 30.0', strategy_source)
-        self.assertIn('"SOXX": 30.0', strategy_source)
-        self.assertIn('"VIXY": 12.0', strategy_source)
-        self.assertIn('"USO": 8.0', strategy_source)
-        self.assertIn('KIS_ONLY_USA_ETF_KEYS = frozenset(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"))', strategy_source)
-        self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source[strategy_source.index("def fetch_simple_us_market_snapshot("):])
-        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", strategy_source)
-        self.assertIn('"IEF": 12.0', strategy_source)
-        self.assertIn('"UUP": 8.0', strategy_source)
+        # KOR market inputs are collected directly from KIS by the active
+        # market-data runtime; the old parallel scoring weights are retired.
+        self.assertIn('"futures": None', market_data_source)
+        self.assertIn('"stocks": {"SAMSUNG": None, "SK_HYNIX": None}', market_data_source)
+        self.assertIn('"K200F"', market_data_source)
+        self.assertIn('("SAMSUNG", "005930")', market_data_source)
+        self.assertIn('("SK_HYNIX", "000660")', market_data_source)
+        self.assertIn('def fetch_simple_us_market_snapshot(', strategy_source)
+        self.assertIn('from forecast_engine import (', strategy_source)
+        self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
+        self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
+        self.assertIn('"QQQ": 30.0', forecast_source)
+        self.assertIn('"SOXX": 30.0', forecast_source)
+        self.assertIn('"VIXY": 12.0', forecast_source)
+        self.assertIn('"USO": 8.0', forecast_source)
+        self.assertIn('"IEF": 12.0', forecast_source)
+        self.assertIn('"UUP": 8.0', forecast_source)
+        self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
+        self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
+        self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
         self.assertIn('USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")', runtime_source)
 
         self.assertIn("fetch_simple_us_market_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_kor_decision_snapshot(", market_data_source)
         self.assertIn("_fetch_kis_usa_simple_snapshot", market_data_source)
-        self.assertIn("_fetch_kis_usa_simple_snapshot", runtime_source)
+        # KIS snapshot collection was extracted to market_data_runtime.py.
         for obsolete_key in ('"NQ"', '"OIL"', '"TNX"', '"VIX"'):
             self.assertNotIn(obsolete_key, runtime_source)
         self.assertNotIn("VIX3M", runtime_source)
