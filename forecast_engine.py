@@ -1,9 +1,10 @@
-"""Shared KOR/USA forecast calculation and strict input-quality gates.
+"""Shared KOR/USA completed-bar forecast calculation and input-quality gates.
 
 Market-specific collectors provide KIS completed-bar trend and momentum features.
-This module owns the common 70/30 signal blend, weighted score, consensus
-confidence, and DATA_WAIT contract. It never issues orders or falls back to
-missing chart inputs.
+This module owns the common trend/momentum blend, fixed-weight score, consensus
+confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
+contribute zero; a valid trend may be used when minute momentum is unavailable.
+It never issues orders or synthesizes market data.
 """
 from __future__ import annotations
 
