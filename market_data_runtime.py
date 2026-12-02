@@ -421,15 +421,19 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
     )
     best_snapshot = None
     exchange_errors = []
+    route_diagnostics = []
 
     def _snapshot_rank(snapshot):
         if not isinstance(snapshot, dict):
-            return (0, 0, float("-inf"))
+            return (float("-inf"), float("-inf"), 0, 0)
         trend = snapshot.get("trend") if isinstance(snapshot.get("trend"), dict) else {}
         ready = int(bool(trend.get("ready")))
         bars = int(_safe_float(trend.get("five_minute_bars"), 0) or 0)
         age = _safe_float(snapshot.get("age_sec"), float("inf"))
-        return (ready, bars, -float(age))
+        timestamp = _safe_float(snapshot.get("timestamp"), 0.0)
+        # Freshest completed source bar wins. History length/readiness only
+        # breaks ties; a long but stale BAQ series must not beat a newer NAS row.
+        return (-float(age), float(timestamp), ready, bars)
 
     def _keep_better_snapshot(candidate):
         nonlocal best_snapshot
@@ -554,7 +558,23 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             "source_exchange": exchange,
                             "trend_source_frequency": "5m",
                         })
+                        fallback_trend = fallback.get("trend") if isinstance(fallback.get("trend"), dict) else {}
+                        route_diagnostics.append({
+                            "exchange": exchange,
+                            "timestamp": fallback.get("timestamp"),
+                            "age_sec": fallback.get("age_sec"),
+                            "completed_bars": fallback.get("completed_bars"),
+                            "trend_ready": bool(fallback_trend.get("ready")),
+                            "trend_bars": fallback_trend.get("five_minute_bars"),
+                            "status": "TREND_ONLY",
+                        })
                         _keep_better_snapshot(fallback)
+                    else:
+                        route_diagnostics.append({
+                            "exchange": exchange,
+                            "status": "MINUTE_FETCH_FAILED",
+                            "error": str(minute_exc)[:120],
+                        })
                     continue
 
             minute_snapshot = build_usa_intraday_snapshot_from_bars(
@@ -608,17 +628,34 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "trend_source_frequency": "5m",
                 "source_frequency": "1m",
             })
-            _keep_better_snapshot(minute_snapshot)
             trend = (
                 minute_snapshot.get("trend")
                 if isinstance(minute_snapshot.get("trend"), dict) else {}
             )
-            if bool(trend.get("ready")):
-                break
+            route_diagnostics.append({
+                "exchange": exchange,
+                "timestamp": minute_snapshot.get("timestamp"),
+                "age_sec": minute_snapshot.get("age_sec"),
+                "completed_bars": minute_snapshot.get("completed_bars"),
+                "trend_ready": bool(trend.get("ready")),
+                "trend_bars": trend.get("five_minute_bars"),
+                "status": "READY" if bool(trend.get("ready")) else "PARTIAL",
+            })
+            _keep_better_snapshot(minute_snapshot)
+            # Do not stop at the first route with enough history. DAYMARKET
+            # (BAQ/BAA/BAY) and native exchange routes (NAS/AMS/NYS) can return
+            # different timestamps; every configured route must be compared.
         except Exception as exc:
-            exchange_errors.append(
-                f"{exchange}: {type(exc).__name__}: {str(exc)[:140]}"
-            )
+            error_text = f"{type(exc).__name__}: {str(exc)[:140]}"
+            exchange_errors.append(f"{exchange}: {error_text}")
+            route_diagnostics.append({
+                "exchange": exchange,
+                "status": "FETCH_ERROR",
+                "error": error_text[:120],
+            })
+    if isinstance(best_snapshot, dict):
+        best_snapshot["exchange_diagnostics"] = route_diagnostics
+        best_snapshot["exchange_errors"] = list(exchange_errors)
     return best_snapshot, exchange_errors
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
@@ -697,6 +734,8 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
                     "symbol": ticker, "source_symbol": ticker,
                     "proxy_symbol": ticker, "proxy_for": ticker,
                 })
+                if errors:
+                    snapshot["exchange_errors"] = list(errors)
                 result[ticker] = snapshot
             elif errors:
                 result["errors"][ticker] = "; ".join(errors)
@@ -718,6 +757,9 @@ def _fetch_kis_usa_simple_snapshot(now_ts=None):
                     "proxy_symbol": ticker,
                     "proxy_for": ticker,
                 })
+                route_errors = errors.get(f"ETF:{ticker}") if isinstance(errors, dict) else None
+                if route_errors:
+                    copied.setdefault("exchange_errors", [str(route_errors)])
                 result[ticker] = copied
             elif isinstance(errors, dict) and errors.get(f"ETF:{ticker}"):
                 result["errors"][ticker] = errors[f"ETF:{ticker}"]
