@@ -170,6 +170,72 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('"change_1m_pct": change_1m', STRATEGY)
         self.assertIn("def _factor_signal(", SCORES)
         self.assertIn("TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum", SCORES)
+        self.assertIn("time.perf_counter()", tick)
+        self.assertIn("[USA DECISION ENGINE TIMING]", tick)
+        self.assertIn("fetch={fetch_elapsed:.2f}s", tick)
+        self.assertIn("order_check={apply_elapsed:.2f}s", tick)
+
+    def test_telegram_direction_changes_respect_one_minute_minimum_and_retry_pending_signal(self):
+        messages = []
+        state = {
+            "state_load_error": False,
+            "notifications": {"KOR": None, "USA": None},
+        }
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
+            "_market_regime_status_message": lambda *_args, **_kwargs: "direction status",
+            "send_telegram_message": lambda message, **_kwargs: (messages.append(message) or True),
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+            "log_to_file": lambda *_args, **_kwargs: None,
+            "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
+            "MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC": 60.0,
+        }
+        notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
+        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+
+        def result(direction, bar_key):
+            return {
+                "status": "READY",
+                "confidence": 100.0,
+                "direction": direction,
+                "evaluated": True,
+                "bar_key": bar_key,
+                "score": 20.0,
+            }
+
+        self.assertTrue(notify("USA", result("BULLISH", "bar-1"), start))
+        self.assertFalse(notify(
+            "USA", result("BEARISH", "bar-2"), start + timedelta(seconds=30)
+        ))
+        # The second confirmed sample is pending, not dropped, before 60 seconds.
+        self.assertFalse(notify(
+            "USA", result("BEARISH", "bar-3"), start + timedelta(seconds=40)
+        ))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(state["notifications"]["USA"]["candidate_direction"], "BEARISH")
+        self.assertEqual(state["notifications"]["USA"]["candidate_count"], 2)
+
+        # The next distinct sample sends the pending direction once the minute elapsed.
+        self.assertTrue(notify(
+            "USA", result("BEARISH", "bar-4"), start + timedelta(seconds=60)
+        ))
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(state["notifications"]["USA"]["direction"], "BEARISH")
+        self.assertGreaterEqual(
+            state["notifications"]["USA"]["sent_at_ts"]
+            - datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9))).timestamp(),
+            60.0,
+        )
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
