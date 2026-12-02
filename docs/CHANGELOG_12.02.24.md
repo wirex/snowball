@@ -7,6 +7,7 @@
 - Mark delayed supporting inputs as PARTIAL and show their age band and effective weight. Never relabel delayed data as FRESH.
 - When normal sparse trend analysis is not ready, supporting ETFs may use a regression fallback over real completed 5-minute candles only, requiring at least four bars spanning at least 15 minutes in a recent bounded window. No synthetic candles are created.
 - Keep QQQ/SOXX on the common strict trend model. A supporting symbol with fewer than four valid real 5-minute bars remains unavailable; no score is fabricated from a single candle.
+- Telegram direction-change status omits the long per-route trend-quality diagnostic line. The full diagnostic remains in the file log and Google Sheets.
 
 ## Unchanged
 - Fixed USA weights: QQQ 30%, SOXX 30%, VIXY 12%, USO 8%, IEF 12%, UUP 8%.
