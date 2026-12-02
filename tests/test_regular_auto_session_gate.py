@@ -5,7 +5,7 @@ from datetime import datetime, time as dtime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from usa_market_time import usa_session_from_kst
+from usa_market_time import usa_auto_trade_blackout_reason, usa_session_from_kst
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,7 @@ def _load_session_gate():
             else datetime(2026, 11, 26, 12, 0, tzinfo=KST)
         ),
         "get_usa_session": usa_session_from_kst,
+        "usa_auto_trade_blackout_reason": usa_auto_trade_blackout_reason,
         "log_event_keepalive": lambda *args, **kwargs: None,
     }
     exec(compile(ast.Module(body=[function], type_ignores=[]), "server.py", "exec"), namespace)
@@ -69,7 +70,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         supported = (
             ("DAY", self.kst(2026, 11, 26, 11, 0)),
             ("PREMARKET", self.ny(2026, 11, 25, 5, 0)),
-            ("REGULAR", self.ny(2026, 11, 25, 10, 0)),
+            ("REGULAR", self.ny(2026, 11, 25, 11, 0)),
             ("AFTER", self.ny(2026, 11, 25, 16, 30)),
         )
         for expected_session, stamp in supported:
@@ -84,19 +85,65 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 25, 17, 30)))
         self.assertFalse(self.gate("USA", "SELL", self.ny(2026, 11, 25, 17, 30)))
 
-        # The Decision Engine's one-hour KST pause remains 17:00~18:00.
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 17, 30)))
-        self.assertFalse(self.gate("USA", "SELL", self.kst(2026, 11, 26, 17, 30)))
+        # The old fixed 17:00~18:00 KST analysis pause is removed.
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 25, 17, 30)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 11, 25, 17, 30)))
 
-        self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 28, 10, 0)))
-        self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 26, 10, 0)))  # Thanksgiving
+        self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 28, 12, 0)))
+        self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 26, 12, 0)))  # Thanksgiving
 
         # DAY uses the KST weekday calendar; KOR-listed holiday blocks its DAY session.
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 25, 11, 0)))
 
+    def test_usa_central_blackout_timetable_blocks_buy_and_sell(self):
+        blocked = (
+            self.kst(2026, 11, 25, 7, 0),       # KST AFTER->DAY gap
+            self.kst(2026, 11, 25, 11, 20),     # KST midday window
+            self.ny(2026, 11, 25, 8, 30),       # NY one hour before regular open
+            self.ny(2026, 11, 25, 10, 0),       # NY one hour after regular open
+        )
+        for stamp in blocked:
+            with self.subTest(stamp=stamp):
+                self.assertFalse(self.gate("USA", "BUY", stamp))
+                self.assertFalse(self.gate("USA", "SELL", stamp))
+
+        # Window ends are exclusive. KST 07:00~10:00 is blocked, but 10:00 is not.
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 25, 10, 0)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 25, 12, 20)))
+        # NY 08:30~10:30 is blocked; 10:30 is available (subject to session/data).
+        self.assertTrue(self.gate("USA", "BUY", self.ny(2026, 11, 25, 10, 30)))
+
     def test_observation_mode_blocks_even_during_supported_usa_session(self):
         self.namespace["is_observation_mode"] = lambda: True
         self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 25, 10, 0)))
+
+    def test_usa_blackout_gate_is_non_bypassable_for_manual_and_risk_orders(self):
+        start = ORDER_SOURCE.index("# The USA blackout timetable blocks EVERY new order")
+        end = ORDER_SOURCE.index("# General automatic orders also require", start)
+        gate = ORDER_SOURCE[start:end]
+
+        # A blackout match always returns before any KIS order request; there is no
+        # manual, hard-stop, range-guard, reversal, or market-close bypass.
+        self.assertIn("if _usa_blackout_reason:", gate)
+        self.assertIn("return False", gate)
+        self.assertNotIn("_usa_emergency_exit", gate)
+        self.assertNotIn("and not is_manual", gate)
+        self.assertNotIn("is_range_guard", gate)
+        self.assertNotIn("is_market_close", gate)
+        self.assertNotIn("is_early_reversal_exit", gate)
+
+    def test_stop_loss_worker_defers_risk_orders_during_usa_blackout(self):
+        start = SERVER_SOURCE.index("def _execute_stop_loss_order(")
+        end = SERVER_SOURCE.index("# ==============================================================================", start)
+        stop_source = SERVER_SOURCE[start:end]
+
+        self.assertIn("usa_auto_trade_blackout_reason(_stop_now_kst)", stop_source)
+        self.assertIn("USA RISK ORDER PAUSE", stop_source)
+        self.assertIn("return False", stop_source)
+        self.assertLess(
+            stop_source.index("usa_auto_trade_blackout_reason(_stop_now_kst)"),
+            stop_source.index("STOP_LOSS_IN_PROGRESS = True"),
+        )
 
     def test_regular_only_override_was_removed(self):
         self.assertNotIn("AUTO_TRADE_REGULAR_SESSION_ONLY", SERVER_SOURCE)

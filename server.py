@@ -5,7 +5,17 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.01
+# Version: 12.02.12
+# 12.02.12: Use session-aware KIS PINC and report only missing forecast inputs in DATA_WAIT.
+# 12.02.11: Compare all KIS USA ETF exchange routes and apply session-correct freshness gates.
+# 12.02.10: Explain KIS token failures/cooldowns and fix KOR program-flow query parameters.
+# 12.02.07: USA Decision Engine 24h analysis; centralized order blackout timetable (KST/NY).
+
+# 12.02.06: Unify KOR/USA forecast scoring; strict complete inputs and 60% directional consensus.
+# 12.02.05: Restore timezone in shared server namespace for KIS USA ETF snapshot collection.
+# 12.02.04: Update startup regression tests to match the KIS-only market-data runtime.
+# 12.02.03: Restore the KOR/USA scorer functions required by DecisionEngine after dead-code pruning.
+# 12.02.02: Remove unreachable GainzAlgo, dead guards and unused legacy helpers; preserve active KOR/USA Decision Engine and position recovery.
 # 12.02.01: Set direction boundaries to ±10 and require two-sample initial entry confirmation.
 # 12.01.34: Enforce KIS-only sourcing for every U.S. ETF input.
 # 12.01.33: Prefer KIS NYSE routing and completed-minute aggregation for UUP.
@@ -19,7 +29,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.01"
+VERSION = "12.02.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -31,25 +41,20 @@ FORCE_TEST_MARKET = "OFF"
 # 1. Imports
 # ==============================================================================
 import os
-import csv
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import math
 import sys
 import time
 import json
-import ast
 import re
 import socket
 import threading
 import traceback
-import hashlib
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from rapid_move_direction import classify_rapid_move_direction
 from telegram_direction_light import (
     format_direction_labels,
     infer_telegram_market,
-    normalize_telegram_direction,
     prepend_telegram_direction_light,
     normalize_telegram_market_title,
     resolve_telegram_final_direction,
@@ -62,8 +67,6 @@ MARKET_REGIME_TRADING_ENABLED = True
 MARKET_REGIME_REVERSAL_CONFIRM_MINUTES = 2
 MARKET_REGIME_EVALUATION_INTERVAL_SEC = 60.0
 DECISION_ENGINE_TREND = "DECISION_ENGINE"
-_GAINZALGO_LOCAL_STATE = {}
-_GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
 # Telegram command replies are isolated to the polling thread so background alerts
 # cannot accidentally inherit the manual-command bypass during USA GAP.
@@ -110,44 +113,25 @@ KOR_SWITCH_POST_MILESTONES_MIN = (1, 3, 5, 10, 15, 30)
 import numpy as np
 import pandas as pd
 
-from snowball_gainz_context import (
-    build_completed_5m_context,
-    should_release_first_session_direction,
-)
-from usa_direction_state import resolve_usa_quant_direction
 from sell_balance_verification import observe_sell_balance_snapshot
 from usa_market_time import (
     format_usa_ny_kst_time_label,
-    format_usa_kis_bar_time,
     usa_kis_bar_timezone,
     usa_exchange_clock_to_kst,
-    usa_kst_window_for_exchange_clock,
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
-    usa_regular_auto_trade_start_kst,
-    is_usa_daymarket_close_window_kst,
-    usa_daymarket_close_window_label_kst,
-    is_usa_after_market_close_window_kst,
-    usa_after_market_close_window_label_kst,
+    usa_auto_trade_blackout_reason,
+    USA_AUTO_TRADE_BLACKOUT_WINDOWS,
+    usa_auto_trade_blackout_window,
 )
-from strategy_liquidation import strategy_sell_retry_prices
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
-    should_run_kor_vwap_worker,
     normalize_sheet_current_mode,
 )
-from market_regime_strategy import (
-    SOXX_CONSTITUENTS as MARKET_REGIME_SOXX_CONSTITUENTS,
-    SOXX_WEIGHTS_AS_OF as MARKET_REGIME_SOXX_WEIGHTS_AS_OF,
-    fetch_kor_bluechip_snapshots,
-    build_usa_intraday_snapshot_from_bars,
-    usa_market_cycle_key,
-    merge_usa_market_session_bars,
-)
-from market_regime_strategy import analyze_trend as analyze_market_trend
+from market_regime_strategy import analyze_completed_close_points as analyze_market_trend
 
 
-def kor_vwap_default_state(session_date=""):
+def kor_decision_context_default_state(session_date=""):
     """Minimal KOR flow/FX history state retained for the Decision Engine input collector."""
     return {
         "version": 1,
@@ -166,16 +150,16 @@ def kor_vwap_default_state(session_date=""):
     }
 
 
-def kor_vwap_reset_for_session(state, session_date):
+def kor_decision_context_reset_for_session(state, session_date):
     """Reset KOR market-input history for a new session while preserving old holdings."""
-    current = dict(state or kor_vwap_default_state())
+    current = dict(state or kor_decision_context_default_state())
     new_date = str(session_date or "")
     if current.get("session_date") == new_date:
         current.setdefault("minute_bars", [])
         current.setdefault("flow_history", [])
         current.setdefault("fx_points", [])
         return current
-    next_state = kor_vwap_default_state(new_date)
+    next_state = kor_decision_context_default_state(new_date)
     old_position = current.get("position")
     if isinstance(old_position, dict) and _safe_float(old_position.get("qty"), 0.0) > 0:
         next_state["position"] = dict(old_position)
@@ -212,7 +196,7 @@ def kor_vwap_reset_for_session(state, session_date):
     return next_state
 
 
-def kor_vwap_analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
+def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     """Return a fresh USD/KRW completed-minute trend snapshot for KOR scoring."""
     clean = []
     for item in points or []:
@@ -230,7 +214,11 @@ def kor_vwap_analyze_usdkrw_series(points, now_ts, max_age_sec=300.0):
     age = max(0.0, float(now_ts) - latest_ts)
     recent_15 = [item for item in clean if latest_ts - item[0] <= 15 * 60]
     recent_5 = [item for item in clean if latest_ts - item[0] <= 5 * 60]
-    trend = analyze_market_trend([value for _, value in clean[-240:]])
+    trend_points = [
+        {"timestamp": timestamp, "close": value}
+        for timestamp, value in clean[-240:]
+    ]
+    trend = analyze_market_trend(trend_points, now_ts=now_ts)
     if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
         return {
             "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
@@ -308,20 +296,20 @@ USA_MARKET_REGIME_HISTORY_PATH = os.path.join(SYS_DIR, "usa_market_regime_intrad
 USA_MARKET_REGIME_HISTORY = None
 USA_MARKET_REGIME_HISTORY_LOCK = threading.RLock()
 USA_SOXX_ORB_STATE_LOCK = threading.RLock()
-KOR_VWAP_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
-KOR_VWAP_STATE = None
-KOR_VWAP_STATE_LOCK = threading.RLock()
+# Keep the historical filename so existing KOR strategy-owned positions can still be migrated safely.
+KOR_DECISION_CONTEXT_STATE_PATH = os.path.join(SYS_DIR, "kor_vwap_strategy_state.json")
+KOR_DECISION_CONTEXT_STATE = None
+KOR_DECISION_CONTEXT_STATE_LOCK = threading.RLock()
 # Prevent the AUTO KOR worker and explicit /mode kor path from processing the same KOR state concurrently.
-KOR_VWAP_ENGINE_LOCK = threading.RLock()
-KOR_VWAP_DAILY_RANGE_CACHE = {}
+KOR_DECISION_ENGINE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
 OBSERVATION_MODE = True
-# USA: /auto on이면 Decision Engine 23시간 창에서 DAY/PREMARKET/REGULAR/AFTER 주문 허용.
-# KIS GAP(07:00~10:00 KST), 엔진 일시중지(17:00~18:00 KST), 휴장일은 주문 불가.
+# USA: Decision Engine은 24시간 분석·시장 상태 감시를 계속한다.
+# 주문만 usa_market_time.py의 중앙 매매 금지 시간표와 거래 가능 세션/휴장일 규칙으로 제한한다.
 # KOR 자동 주문은 기존 정규장 시간으로 제한한다.
 # 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
 # /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
@@ -421,6 +409,7 @@ KOR_NXT_PREMARKET_LOCK = threading.Lock()
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
+KIS_TOKEN_LAST_ERROR = ""
 KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
 # Serialize complete broker calls and isolate the result for each calling market thread.
@@ -456,15 +445,18 @@ LIVE_CONFIG = {
     "RESERVE_CASH_USD": 10.0,
     "PROFIT_PCT": 0.0,
     "MANUAL_TRADING_ENABLED": False,
-    # 11.26.13: Dedicated KOR-only ORB/VWAP strategy. AUTO remains OFF at startup.
+    # Legacy worksheet flag retained for compatibility only; the separate KOR VWAP strategy is retired.
     "KOR_SESSION_VWAP_ENABLED": False,
-    # 11.26.14: Independently monitor KOR VWAP while the USA QUANT loop runs in overlapping sessions.
+    # The KOR Decision Engine context worker runs independently while the USA engine is active.
     "DUAL_MARKET_MONITOR_ENABLED": True,
+    # Legacy worksheet alias: retained only as a fallback for old KOR allocation settings.
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    # The following entry/exit parameters are inert legacy worksheet keys.
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
     "KOR_VWAP_RETEST_TOLERANCE_PCT": 0.08,
+    # Legacy worksheet polling keys still control KOR investor-flow / FX context freshness.
     "KOR_VWAP_FLOW_POLL_SEC": 60.0,
     "KOR_VWAP_FLOW_MAX_AGE_SEC": 420.0,
     "KOR_VWAP_FX_POLL_SEC": 60.0,
@@ -847,7 +839,6 @@ LIVE_CONFIG = {
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
     # 9.30.1: USA 방향판정은 원래대로 완료 1분봉 기준으로 복원한다.
     # PREMARKET=3 / REGULAR=2의 세션별 확인봉 규칙을 다시 사용한다.
-    "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
     # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
     # DAY/PREMARKET/AFTER는 낮은 거래량이 정상인 세션이므로 거래량 부족만으로 매수를 막지 않는다.
     "USA_VOLUME_FILTER_ENABLED": True,
@@ -977,14 +968,6 @@ def _as_kst_datetime(value=None):
     return value.astimezone(kst_tz)
 
 
-def _usa_kst_window(now_kst, start_ny_hhmm, end_ny_hhmm):
-    """Compare exchange-clock boundaries against an aware KST instant."""
-    current_kst = _as_kst_datetime(now_kst)
-    return usa_kst_window_for_exchange_clock(
-        current_kst, start_ny_hhmm, end_ny_hhmm
-    )
-
-
 def _usa_regular_session_bounds_kst(now_kst=None):
     """Return the NY regular-session boundaries as KST instants."""
     return usa_regular_session_bounds_kst(_as_kst_datetime(now_kst))
@@ -1054,7 +1037,7 @@ def _usa_session_time_range_label(session) -> str:
     session = str(session or "").upper().strip()
     labels = {
         "DAY": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
-        "GAP": "KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)",
+        "GAP": "KST 07:00~10:00 (시장 모니터링 유지 / 신규 주문 중단)",
         "PREMARKET": (
             "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
             "18:00~23:30 (표준시)"
@@ -1337,6 +1320,171 @@ def notify_market_session_boundaries():
 
 
 
+def _usa_trade_blackout_window_label(reason, now_kst):
+    """Build a DST-aware timetable label for either a START or END notice."""
+    window = next(
+        (
+            item for item in USA_AUTO_TRADE_BLACKOUT_WINDOWS
+            if str(item.get("name") or "") == str(reason or "")
+        ),
+        None,
+    )
+    if not isinstance(window, dict):
+        return "시간표 정보 없음"
+    start_text = window["start"].strftime("%H:%M")
+    end_text = window["end"].strftime("%H:%M")
+    if str(window.get("timezone") or "") == "KST":
+        return f"KST {start_text}~{end_text}"
+    start_kst = usa_exchange_clock_to_kst(now_kst, window["start"].strftime("%H%M"))
+    end_kst = usa_exchange_clock_to_kst(now_kst, window["end"].strftime("%H%M"))
+    end_day = " 익일" if end_kst.date() != start_kst.date() else ""
+    return (
+        f"NY {start_text}~{end_text} ET "
+        f"/ KST {start_kst:%H:%M}~{end_kst:%H:%M}{end_day}"
+    )
+
+
+def notify_usa_trade_blackout_boundaries():
+    """Notify once when USA order blackout starts/ends, independently to Telegram and Sheet."""
+    try:
+        now_kst = _as_kst_datetime()
+        active_window = usa_auto_trade_blackout_window(now_kst)
+        current_reason = (
+            str(active_window.get("name") or "")
+            if isinstance(active_window, dict) else ""
+        )
+
+        state = LIVE_CONFIG.get("_USA_TRADE_BLACKOUT_NOTICE_STATE")
+        if not isinstance(state, dict):
+            state = {
+                "active_reason": current_reason,
+                "pending": [],
+            }
+            LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+            if current_reason:
+                # A server started during an already-active blackout.
+                start_reason = current_reason
+                state["pending"].append({
+                    "key": f"BOOT:START:{start_reason}:{now_kst:%Y%m%d%H%M}",
+                    "phase": "START",
+                    "reason": start_reason,
+                    "boot": True,
+                    "sent": [],
+                    "attempts": {},
+                })
+        else:
+            previous_reason = str(state.get("active_reason") or "")
+            if previous_reason != current_reason:
+                pending = state.get("pending")
+                if not isinstance(pending, list):
+                    pending = []
+                if previous_reason:
+                    pending.append({
+                        "key": f"END:{previous_reason}:{now_kst:%Y%m%d%H%M}",
+                        "phase": "END",
+                        "reason": previous_reason,
+                        "boot": False,
+                        "sent": [],
+                        "attempts": {},
+                    })
+                if current_reason:
+                    pending.append({
+                        "key": f"START:{current_reason}:{now_kst:%Y%m%d%H%M}",
+                        "phase": "START",
+                        "reason": current_reason,
+                        "boot": False,
+                        "sent": [],
+                        "attempts": {},
+                    })
+                state["active_reason"] = current_reason
+                state["pending"] = pending
+                LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+
+        pending = state.get("pending")
+        if not isinstance(pending, list):
+            pending = []
+        remaining = []
+        for event in pending:
+            if not isinstance(event, dict):
+                continue
+            reason = str(event.get("reason") or "")
+            phase = str(event.get("phase") or "").upper()
+            window_label = _usa_trade_blackout_window_label(reason, now_kst)
+            if phase == "START":
+                headline = "⛔ [USA 매매중단 시작]"
+                boot_text = " (서버 시작 시 중단 상태 감지)" if event.get("boot") else ""
+                message = "\n".join([
+                    f"{headline}{boot_text} — {reason}",
+                    f"• 중단 시간: {window_label}",
+                    "• 자동·수동·손절·하드스톱·레인지 청산 등 모든 신규 주문 중단",
+                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
+                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                ])
+            elif phase == "END":
+                message = "\n".join([
+                    f"✅ [USA 매매중단 종료] — {reason}",
+                    f"• 중단 시간: {window_label}",
+                    "• 매매 금지 시간 종료 — 주문은 지원 세션·/auto 및 기존 안전조건 확인 후 가능",
+                    "• 시장 데이터 수집과 Decision Engine 24시간 분석은 계속 유지",
+                    f"• 감지 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+                ])
+            else:
+                continue
+
+            sent_channels = set(event.get("sent") or [])
+            attempts = event.get("attempts")
+            if not isinstance(attempts, dict):
+                attempts = {}
+            for channel in ("TELEGRAM", "SHEET"):
+                if channel in sent_channels:
+                    continue
+                last_attempt = float(attempts.get(channel, 0.0) or 0.0)
+                if last_attempt > 0 and time.time() - last_attempt < 30.0:
+                    continue
+                attempts[channel] = time.time()
+                try:
+                    if channel == "TELEGRAM":
+                        delivered = bool(send_telegram_message(
+                            message, apply_direction_light=False
+                        ))
+                    else:
+                        delivered = bool(log_to_sheet_col(
+                            COL_SUMM, message, dedup_sec=5
+                        ))
+                except Exception as delivery_error:
+                    delivered = False
+                    log_to_file(
+                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 예외 "
+                        f"| {type(delivery_error).__name__}: {delivery_error}"
+                    )
+                if delivered:
+                    sent_channels.add(channel)
+                    log_to_file(
+                        f"✅ [USA BLACKOUT NOTICE] {phase} {channel} 전송 완료 "
+                        f"| reason={reason}"
+                    )
+                else:
+                    log_event_keepalive(
+                        f"USA_BLACKOUT_NOTICE_RETRY_{phase}_{channel}",
+                        f"⚠️ [USA BLACKOUT NOTICE] {phase} {channel} 전송 실패 — 30초 후 재시도",
+                        interval_sec=30,
+                    )
+            event["sent"] = sorted(sent_channels)
+            event["attempts"] = attempts
+            if not {"TELEGRAM", "SHEET"}.issubset(sent_channels):
+                remaining.append(event)
+
+        state["pending"] = remaining
+        LIVE_CONFIG["_USA_TRADE_BLACKOUT_NOTICE_STATE"] = state
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_TRADE_BLACKOUT_NOTICE_ERROR",
+            f"⚠️ [USA BLACKOUT NOTICE] 시작/종료 감지 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+
+
 def is_usa_open_warmup_active(now_ny=None) -> bool:
     """USA 개장 가드타임은 10.18.13에서 제거된 상태를 유지한다."""
     return False
@@ -1362,28 +1510,6 @@ def is_market_opening_warmup_active(mode=None) -> bool:
     return False
 
 
-def is_session_open_quiet(mode=None) -> bool:
-    """장 시작 후 N분(기본 10분)은 자동 매매·신호 확정 없음. 수동 /sw 는 허용."""
-    mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper()
-    minutes = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
-    minutes = max(0, min(minutes, 30))
-    if minutes <= 0:
-        return False
-    # KOR: 시초 시간 가드를 사용하지 않는다.
-    #       KOR 레거시 추세엔진는 시간 가드 없이 완료봉 확인만 사용한다.
-    if mode == "KOR":
-        return False
-    # USA도 장초반 관망을 사용하지 않는다.
-    # 프리마켓에서 이미 자동매매가 가능하므로 정규장 09:30 ET 전환 시에도
-    # 동일한 MAJOR_SWING_3M Quant 실행 흐름을 그대로 이어간다.
-    if mode == "USA":
-        return False
-    return False
-
-
-# ==============================================================================
-# 5. Config & Logging Utilities
-# ==============================================================================
 def load_config():
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -1414,25 +1540,6 @@ def _should_print_terminal_log(msg):
 
 
 
-
-def append_backtest_event(event_type: str, **fields):
-    """Append machine-readable signal/trade audit events for reproducible backtests."""
-    try:
-        os.makedirs(LOG_DIR, exist_ok=True)
-        path = os.path.join(LOG_DIR, f"backtest_events_{_as_kst_datetime().strftime('%Y%m%d')}.jsonl")
-        record = {
-            "ts_kst": _as_kst_datetime().isoformat(timespec="seconds"),
-            "event": str(event_type),
-            "version": VERSION,
-            **fields,
-        }
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-    except Exception as e:
-        try:
-            log_to_file(f"⚠️ [BACKTEST AUDIT] 기록 실패: {e}")
-        except Exception:
-            pass
 
 def log_to_file(msg):
     """Write to the active server.log and rotate it to a dated archive at midnight.
@@ -2332,10 +2439,15 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
 
     if market == "USA":
         try:
-            # The Decision Engine's 23-hour KST operating window is authoritative.
-            # Its one-hour pause is 17:00~18:00 KST.
-            kst_clock = current_kst.time().replace(tzinfo=None)
-            if not (kst_clock >= dtime(18, 0) or kst_clock < dtime(17, 0)):
+            # Analysis stays active 24 hours. Only this centralized timetable blocks AUTO orders.
+            blackout_reason = usa_auto_trade_blackout_reason(current_kst)
+            if blackout_reason:
+                log_event_keepalive(
+                    f"USA_AUTO_TRADE_BLACKOUT_{blackout_reason}",
+                    f"⛔ [USA AUTO TRADE BLACKOUT] 신규/일반 자동주문 차단 "
+                    f"| KST={current_kst:%H:%M} | 사유={blackout_reason}",
+                    interval_sec=60,
+                )
                 return False
 
             session = str(get_usa_session(current_kst) or "").upper().strip()
@@ -2358,7 +2470,7 @@ def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
         except Exception as exc:
             log_event_keepalive(
                 "USA_AUTO_SESSION_TIME_ERROR",
-                f"⚠️ [USA AUTO SESSION] 23시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
+                f"⚠️ [USA AUTO SESSION] 24시간/세션 판정 실패 — 자동주문 차단: {type(exc).__name__}: {exc}",
                 interval_sec=60,
             )
             return False
@@ -3644,79 +3756,6 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
 
 
 
-def _process_market_session_boundaries_for_mode(mode: str):
-    """
-    KOR open/close notices only mark daily boundaries; direction/EMA/structure
-    memory carries until the market-specific two-calendar-day full reset.
-    USA starts its next daily cycle after KIS DAY close (KST 17:00 DST / 18:00 standard),
-    while carrying the same rolling direction/structure memory between full resets.
-    """
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return
-
-    try:
-        if mode == "KOR":
-            now = _as_kst_datetime()
-            hm = now.strftime("%H%M")
-            session_date = now.strftime("%Y-%m-%d")
-            open_key = f"KOR:{session_date}:OPEN"
-            close_key = f"KOR:{session_date}:CLOSE"
-            open_due = hm >= "0900" and hm < "1530"
-            close_due = hm >= "1530"
-
-            # 11.05.01: KOR START/END Telegram notices are sent by the independent
-            # notify_market_session_boundaries() observer, including when AUTO selects USA.
-
-            if open_due and str(
-                LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
-            ) != open_key:
-                # Daily open is a session marker, not a full signal/EMA reset.
-                LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
-                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
-                save_engine_state()
-                log_to_all(
-                    COL_SUMM,
-                    f"🟢 [SESSION OPEN] {mode} 정규장 시작 → 방향/EMA/구조 데이터 유지 "
-                    f"(2일 주기 초기화) | {open_key}"
-                )
-                return
-
-            if close_due and str(
-                LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
-            ) != close_key:
-                # Keep the rolling market context through the next market date.
-                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
-                save_engine_state()
-                log_to_all(
-                    COL_SUMM,
-                    f"🔴 [SESSION CLOSE] {mode} 정규장 종료 → 엔진 데이터 유지 "
-                    f"(2일 주기 초기화) | {close_key}"
-                )
-
-        else:
-            # USA는 09:30 ET 정규장 시작/16:00 ET 정규장 종료에서
-            # QUANT 신호를 NEUTRAL로 되돌리지 않는다.
-            # 거래일 리셋은 main loop → maybe_rollover_engine_session()
-            # 을 통해 KST 17:00(DST) / 18:00(표준시) DAY 마켓 종료 후 한 번만 수행한다.
-            return
-
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [SESSION BOUNDARY] {mode} 처리 실패: {type(e).__name__}: {e}"
-        )
-
-def process_market_session_boundaries(mode: str):
-    """Run session boundary resets within the target market's isolated runtime."""
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return
-    return _run_in_market_runtime_mode(
-        mode,
-        lambda: _process_market_session_boundaries_for_mode(mode),
-    )
-
-
 def maybe_rollover_engine_session(mode: str):
     """매일 위험관리 세션은 갱신하고, 방향/EMA/구조 엔진 상태는 2일마다 초기화한다."""
     mode = str(mode or "").upper().strip()
@@ -4814,11 +4853,27 @@ def kis_request(method, url, **kwargs):
 
 def get_access_token():
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
-    global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS
+    global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS, KIS_TOKEN_LAST_ERROR
 
     now = time.time()
     if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
         return ACCESS_TOKEN
+
+    # Fail early and explain missing local config without sending an invalid token request.
+    missing = [
+        key for key in ("URL_BASE", "APP_KEY", "APP_SECRET")
+        if not str(CONFIG.get(key) or "").strip()
+    ]
+    if missing:
+        KIS_TOKEN_LAST_ERROR = "CONFIG_MISSING:" + ",".join(missing)
+        if now - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
+            log_to_file(
+                "❌ [AUTH] KIS 인증 설정 누락: "
+                + ", ".join(missing)
+            )
+            KIS_TOKEN_LAST_FAIL_LOG_TS = now
+        return None
+
     if now < KIS_TOKEN_RETRY_AFTER:
         return None
 
@@ -4829,11 +4884,14 @@ def get_access_token():
         if now < KIS_TOKEN_RETRY_AFTER:
             return None
 
-        url = f"{CONFIG.get('URL_BASE')}/oauth2/tokenP"
+        base_url = str(CONFIG.get("URL_BASE") or "").strip().rstrip("/")
+        app_key = str(CONFIG.get("APP_KEY") or "").strip()
+        app_secret = str(CONFIG.get("APP_SECRET") or "").strip()
+        url = f"{base_url}/oauth2/tokenP"
         body = {
             "grant_type": "client_credentials",
-            "appkey": CONFIG.get("APP_KEY"),
-            "appsecret": CONFIG.get("APP_SECRET"),
+            "appkey": app_key,
+            "appsecret": app_secret,
         }
 
         try:
@@ -4843,21 +4901,45 @@ def get_access_token():
                 ACCESS_TOKEN = res_json["access_token"]
                 TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
                 KIS_TOKEN_RETRY_AFTER = 0.0
+                KIS_TOKEN_LAST_ERROR = ""
                 log_to_file("🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료")
                 return ACCESS_TOKEN
 
+            response_payload = {}
+            try:
+                response_payload = res.json()
+            except Exception:
+                response_payload = {}
+            message_code = str(response_payload.get("msg_cd") or "").strip()
+            message_text = str(response_payload.get("msg1") or "").strip()
+            for secret in (app_key, app_secret):
+                if secret:
+                    message_text = message_text.replace(secret, "[REDACTED]")
+            detail = " ".join(
+                part for part in (
+                    f"HTTP {res.status_code}",
+                    message_code,
+                    message_text[:160],
+                ) if part
+            )
+            KIS_TOKEN_LAST_ERROR = detail or f"HTTP {res.status_code}"
             KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
             if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
                 log_to_file(
-                    f"⚠️ [AUTH] 토큰 발급 실패 status={res.status_code} "
+                    f"⚠️ [AUTH] AccessToken 발급 실패: {KIS_TOKEN_LAST_ERROR} "
                     f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
                 )
                 KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
         except Exception as e:
+            error_text = f"{type(e).__name__}: {str(e)[:140]}"
+            for secret in (app_key, app_secret):
+                if secret:
+                    error_text = error_text.replace(secret, "[REDACTED]")
+            KIS_TOKEN_LAST_ERROR = error_text
             KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
             if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
                 log_to_file(
-                    f"❌ [AUTH] 토큰 발급 예외: {type(e).__name__}: {e} "
+                    f"❌ [AUTH] AccessToken 발급 예외: {KIS_TOKEN_LAST_ERROR} "
                     f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
                 )
                 KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
@@ -5224,6 +5306,17 @@ def _usa_exchange_for_ticker(ticker):
     return "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
 
 
+def _usa_kis_quote_exchange_code(ticker, session):
+    """Resolve the quote API EXCD from the same ETF/session route map as candles."""
+    routes = _usa_kis_exchange_routes_for_symbol(ticker, session)
+    if routes:
+        return routes[0]
+    listing = _usa_exchange_for_ticker(ticker)
+    if str(session or "").upper().strip() == "DAY":
+        return {"NASD": "BAQ", "NYSE": "BAY", "AMEX": "BAA"}.get(listing, "")
+    return {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}.get(listing, "")
+
+
 def fetch_current_price(ticker, mode="KOR"):
     headers = build_headers("FHKST01010100" if mode == "KOR" else "HHDFS00000300")
     if not headers:
@@ -5250,16 +5343,18 @@ def fetch_current_price(ticker, mode="KOR"):
     else:
         url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/price"
 
-        # 9.28.14: KIS 미국주식 주간거래(DAY)는 정규 AMEX 코드(AMS)가 아니라
-        # 주간거래용 AMEX 코드(BAA)를 사용해야 한다.
-        # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
-        # (예: SOXL 151.45)가 현재가처럼 잘못 표시될 수 있었다.
-        # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
-        _ticker_exchange = _usa_exchange_for_ticker(ticker_clean)
-        if _ticker_exchange == "AMEX":
-            excd = "BAA" if usa_session == "DAY" else "AMS"
-        else:
-            excd = {"NYSE": "NYS", "NASD": "NAS"}.get(_ticker_exchange, "NAS")
+        # Current-price quotes use the same per-ETF exchange/session routing
+        # as the completed-candle collectors: BAQ/BAY/BAA during DAY and
+        # NAS/NYS/AMS during PREMARKET/REGULAR/AFTER.
+        excd = _usa_kis_quote_exchange_code(ticker_clean, usa_session)
+        if not excd:
+            log_event_keepalive(
+                "USA_QUOTE_ROUTE_UNCONFIGURED_" + ticker_clean,
+                "⚠️ [USA QUOTE] " + ticker_clean
+                + " | " + usa_session + " 거래소 시세 경로 미설정 — 이전 경로 미사용",
+                interval_sec=300,
+            )
+            return 0.0
         params = {"AUTH": "", "EXCD": excd, "SYMB": ticker_clean}
 
         # Data-thread polls every 2s, but multiple consumers may ask the same
@@ -6264,187 +6359,8 @@ def _recover_legacy_timing_alert_from_logs(mode: str, session_date: str, expecte
     return None
 
 
-def _build_startup_restored_timing_message(record, mode: str, current_session: str, now_kst: datetime, current_direction: str, fallback_message: str = "") -> str:
-    """과거 매매 알림을 신규 신호/주문과 혼동하지 않도록 원래 발생시각과 함께 재표시한다."""
-    record = record if isinstance(record, dict) else {}
-    raw_message = str(record.get("message") or fallback_message or "").strip()
-    original_time = str(record.get("signal_time_kst") or "").strip()
-    try:
-        signal_ts = float(record.get("signal_ts") or 0)
-        if not original_time and signal_ts > 0:
-            original_time = datetime.fromtimestamp(
-                signal_ts, ZoneInfo("Asia/Seoul")
-            ).strftime("%Y-%m-%d %H:%M:%S")
-    except Exception:
-        pass
-    if not original_time:
-        original_time = "이전 상태 파일에서 확인 불가"
-    current_direction = str(current_direction or "NEUTRAL").upper().strip()
-    current_direction_label = {
-        "BULLISH": "BULLISH (상승)",
-        "BEARISH": "BEARISH (하락)",
-        "NEUTRAL": "NEUTRAL (중립)",
-    }.get(current_direction, current_direction)
-    direction = str(record.get("direction") or current_direction or "NEUTRAL").upper().strip()
-    direction_label = (
-        "BULLISH (상승)" if direction == "BULLISH"
-        else "BEARISH (하락)" if direction == "BEARISH"
-        else "NEUTRAL (중립)"
-    )
-    lines = raw_message.splitlines() if raw_message else []
-    header = lines[0].strip() if lines and lines[0].lstrip().startswith("📌 [매매]") else (
-        f"📌 [매매] {mode} | {current_session}"
-    )
-    if "재시작 복원" not in header:
-        header += " 🔁 재시작 복원"
-    body = []
-    for line in lines[1:]:
-        trimmed = line.strip()
-        if (
-            trimmed.startswith("• 신호 발생 시각:")
-            or trimmed.startswith("• 이전 신호 발생 시각:")
-            or trimmed.startswith("• 재시작 후 방향 확인 시각:")
-            or trimmed.startswith("• 알림 구분:")
-            or trimmed.startswith("• 방향:")
-        ):
-            continue
-        if trimmed.startswith("• 판단:"):
-            body.append("• 이전 알림 당시 판단:" + trimmed[len("• 판단:"):])
-        else:
-            body.append(line)
-    if str(record.get("recovered_from") or "") == "LEGACY_STATE":
-        original_time_label = "이전 알림 시각(상태 파일에서 추정)"
-    else:
-        original_time_label = "이전 신호 발생 시각"
-    metadata = [
-        f"• {original_time_label}: {original_time} KST",
-        f"• 재시작 후 방향 확인 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST",
-        f"• 복원된 방향: {current_direction_label}",
-        f"• 복원 방향 확인: 현재 Quant {current_direction} / 이전 알림 {direction_label}",
-        "• 알림 구분: 이전 매매 알림을 다시 표시한 것입니다. 새로운 방향전환이나 신규 주문 지시가 아닙니다.",
-        "• 가격/필터 정보는 이전 알림 당시 기록이며, 실제 체결 여부는 별도 체결 로그를 확인하세요.",
-    ]
-    return "\n".join([header] + metadata + body)
-
-
-
-
-# Versioned trading_state.json ownership is isolated from the server entry point.
 from engine_state_runtime import install_engine_state_runtime as _install_engine_state_runtime
 globals().update(_install_engine_state_runtime(globals()))
-# def fetch_market_dataframe(ticker, mode="KOR"):
-#     """분봉 데이터프레임 반환 (KOR: API, USA: 버퍼 기반)"""
-#     global USA_PRICE_BUFFER
-
-#     if mode == "KOR":
-#         headers = build_headers("FHKST03010230")
-#         if not headers:
-#             return pd.DataFrame()
-
-#         now = datetime.now()
-#         params = {
-#             "FID_COND_MRKT_DIV_CODE": "J",
-#             "FID_INPUT_ISCD": ticker,
-#             "FID_INPUT_DATE_1": now.strftime("%Y%m%d"),
-#             "FID_INPUT_HOUR_1": now.strftime("%H%M%S"),
-#             "FID_PW_DATA_INCU_YN": "Y",
-#             "FID_FAKE_TICK_INCU_YN": "N",
-#         }
-
-#         try:
-#             url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice"
-#             res = kis_request("GET", url, headers=headers, params=params, timeout=5).json()
-#             if res.get("rt_cd") == "0" and res.get("output2"):
-#                 df = pd.DataFrame(res["output2"])
-#                 for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr", "cntg_vol"]:
-#                     if col in df.columns:
-#                         df[col] = pd.to_numeric(df[col], errors="coerce")
-#                 return df.iloc[::-1].reset_index(drop=True)
-#         except Exception as e:
-#             log_to_file(f"⚠️ [KOR] 분봉 데이터 수집 에러 ({ticker}): {e}")
-#         return pd.DataFrame()
-
-#     elif mode == "USA":
-#         ticker = str(ticker).strip().upper()
-#         if not ticker or ticker.isdigit():
-#             return pd.DataFrame()
-
-#         price = fetch_current_price(ticker, mode="USA")
-#         if price <= 0:
-#             return pd.DataFrame()
-
-#         if ticker not in USA_PRICE_BUFFER:
-#             USA_PRICE_BUFFER[ticker] = []
-
-#         now = datetime.now()
-#         current_min_key = now.strftime("%Y%m%d%H%M")
-#         buf = USA_PRICE_BUFFER[ticker]
-
-#         if buf:
-#             last = buf[-1]
-#             last_min_key = last.get("minute_key", "")
-#             if last_min_key == current_min_key:
-#                 last["stck_prpr"] = price
-#                 prev_h = float(last.get("stck_hgpr", price) or price)
-#                 prev_l = float(last.get("stck_lwpr", price) or price)
-#                 last["stck_hgpr"] = max(prev_h, price)
-#                 last["stck_lwpr"] = min(prev_l, price)
-#                 if not last.get("stck_oprc"):
-#                     last["stck_oprc"] = price
-#             else:
-#                 buf.append({
-#                     "minute_key": current_min_key,
-#                     "stck_bsop_date": now.strftime("%Y%m%d"),
-#                     "stck_cntg_hour": now.strftime("%H%M00"),
-#                     "stck_oprc": price,
-#                     "stck_hgpr": price,
-#                     "stck_lwpr": price,
-#                     "stck_prpr": price,
-#                 })
-#                 save_usa_buffer()
-#         else:
-#             buf.append({
-#                 "minute_key": current_min_key,
-#                 "stck_bsop_date": now.strftime("%Y%m%d"),
-#                 "stck_cntg_hour": now.strftime("%H%M00"),
-#                 "stck_oprc": price,
-#                 "stck_hgpr": price,
-#                 "stck_lwpr": price,
-#                 "stck_prpr": price,
-#             })
-#             save_usa_buffer()
-
-#         max_len = LIVE_CONFIG.get("MAX_BUFFER_LEN", 60)
-#         if len(buf) > max_len:
-#             buf = buf[-max_len:]
-#             USA_PRICE_BUFFER[ticker] = buf
-
-#         df = pd.DataFrame(buf)
-#         for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr"]:
-#             if col in df.columns:
-#                 df[col] = pd.to_numeric(df[col], errors="coerce")
-#             elif col != "stck_prpr" and "stck_prpr" in df.columns:
-#                 df[col] = df["stck_prpr"]
-#         if "stck_oprc" in df.columns:
-#             df["stck_oprc"] = df["stck_oprc"].fillna(df["stck_prpr"])
-#         if "stck_hgpr" in df.columns:
-#             df["stck_hgpr"] = df["stck_hgpr"].fillna(df["stck_prpr"])
-#         if "stck_lwpr" in df.columns:
-#             df["stck_lwpr"] = df["stck_lwpr"].fillna(df["stck_prpr"])
-
-#         # 데이터가 1개일 때만 더미 추가 (bars 증가 유지)
-#         if len(df) == 1:
-#             dummy_row = df.iloc[0].copy()
-#             dummy_row["minute_key"] = "000000000000"
-#             dummy_row["stck_cntg_hour"] = "000000"
-#             df = pd.concat([pd.DataFrame([dummy_row]), df], ignore_index=True)
-
-#         return df
-
-#     log_to_file("⚠️ [DATAFRAME] 지원하지 않는 mode")
-#     return pd.DataFrame()
-
-
 # KIS market-data acquisition is isolated from the server entry point.
 from state_persistence_runtime import install_state_persistence_runtime as _install_state_persistence_runtime
 globals().update(_install_state_persistence_runtime(globals()))
@@ -6737,67 +6653,6 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
 # KAIROS AUTO와 유사한 방식으로 1분봉의 Swing High/Low를 이용해
 # 수평 지지/저항 + 대각 추세선 후보를 자동 탐색한다.
 # ※ KAIROS 내부 알고리즘을 복제한 것이 아니라, 실시간 자동매매용으로 단순화한 구현.
-# ==============================================================================
-def _session_ema_warmup_metrics(
-    completed_bars,
-    required_bars,
-    interval_minutes=5,
-    current_partial_minutes=None,
-):
-    """Return warm-up progress and an ETA based only on completed bars/current partial bar."""
-    try:
-        required = max(1, int(required_bars))
-    except (TypeError, ValueError, OverflowError):
-        required = 25
-    try:
-        completed = max(0, int(completed_bars))
-    except (TypeError, ValueError, OverflowError):
-        completed = 0
-    try:
-        interval = max(1, int(interval_minutes))
-    except (TypeError, ValueError, OverflowError):
-        interval = 5
-
-    remaining = max(0, required - completed)
-    progress = min(100, int(round(completed * 100.0 / required)))
-    if remaining == 0:
-        eta_minutes = 0
-    elif current_partial_minutes is None:
-        eta_minutes = None
-    else:
-        try:
-            partial = max(0, min(interval - 1, int(current_partial_minutes)))
-            eta_minutes = max(0, remaining * interval - partial)
-        except (TypeError, ValueError, OverflowError):
-            eta_minutes = None
-
-    return {
-        "progress_percent": progress,
-        "completed_bars": completed,
-        "required_bars": required,
-        "remaining_bars": remaining,
-        "eta_minutes": eta_minutes,
-    }
-
-
-def _format_ema_warmup_eta(eta_minutes):
-    """Format a warm-up ETA without implying precision when minute data is discontinuous."""
-    if eta_minutes is None:
-        return "산정 대기(1분봉 연속 데이터 확인)"
-    try:
-        minutes = max(0, int(eta_minutes))
-    except (TypeError, ValueError, OverflowError):
-        return "산정 대기"
-    if minutes <= 0:
-        return "0분"
-    if minutes < 60:
-        return f"약 {minutes}분"
-    hours, remainder = divmod(minutes, 60)
-    return f"약 {hours}시간 {remainder}분" if remainder else f"약 {hours}시간"
-
-
-# 11.30.17: Legacy EMA/QUANT/BOS strategy functions removed; Decision Engine is the only direction source.
-
 # ==============================================================================
 def build_trade_intent(
     mode, ticker, side, qty=0, signal="NEUTRAL",
@@ -7919,7 +7774,7 @@ def _manual_position_session(mode):
     if mode == "USA":
         is_open, _reason = is_trading_day(mode="USA")
         session = get_usa_session(now_kst)
-        return bool(is_open and session in ("DAY", "PREMARKET", "REGULAR", "AFTER")), session
+        return bool(is_open and session in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP")), session
     if mode == "KOR":
         is_open, _reason = is_trading_day(mode="KOR")
         hm = now_kst.hour * 100 + now_kst.minute
@@ -9034,7 +8889,7 @@ def stop_loss_thread():
                     bal_mode = "KOR"
                 else:
                     _auto_usa_session = get_usa_session(now)
-                    if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                    if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP"):
                         bal_mode = "USA"
                     else:
                         time.sleep(10)
@@ -9051,7 +8906,7 @@ def stop_loss_thread():
             usa_session = ""
             if bal_mode == "USA":
                 usa_session = get_usa_session()
-                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER", "GAP"):
                     time.sleep(10)
                     continue
             _stop_monitor_session = f"{bal_mode}:{usa_session or 'REGULAR'}"
@@ -9394,86 +9249,6 @@ def _set_ai_final_direction(direction):
 
 
 
-def check_pre_market_time():
-    """Handle KOR/USA market-holiday notices and once-per-session notice resets.
-
-    No premarket data snapshots or trade signals are generated here.
-    """
-    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE
-
-    now_kst = _as_kst_datetime()
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    kst_time = now_kst.strftime("%H%M")
-
-    # ★ 시장별 휴장일을 완전히 독립 처리한다.
-    #    각 시장의 휴장일과 알림 상태만 독립적으로 처리한다.
-    #    FORCE_TEST_MARKET=KOR/USA이면 기존 강제 테스트 동작을 유지한다.
-    force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
-    kor_trade_day, kor_trade_reason = is_trading_day(mode="KOR")
-    usa_trade_day, usa_trade_reason = is_trading_day(mode="USA")
-    if force_test_market == "KOR":
-        kor_trade_day = True
-    elif force_test_market == "USA":
-        usa_trade_day = True
-
-    # 9.24.14: 현재 실제 적용 시장에 해당하는 장전 휴장 메시지만 출력한다.
-    # 예: KOR 휴장일 + 현재 USA 모드이면 KOR 휴장 메시지는 숨긴다.
-    current_market = str(
-        LIVE_CONFIG.get("CURRENT_MODE")
-        or CURRENT_MODE
-        or ""
-    ).upper().strip()
-    if current_market not in ("KOR", "USA"):
-        try:
-            current_market, _ = resolve_session_mode()
-            current_market = str(current_market or "").upper().strip()
-        except Exception:
-            current_market = ""
-
-    if current_market == "KOR" and not kor_trade_day:
-        log_event_keepalive(
-            "KOR_PREMARKET_HOLIDAY",
-            f"🛑 [KOR 장전] 오늘 장전 알림 실행 안 함 | {kor_trade_reason}"
-        )
-    if current_market == "USA" and not usa_trade_day:
-        log_event_keepalive(
-            "USA_PREMARKET_HOLIDAY",
-            f"🛑 [USA 장전] 오늘 장전 알림 실행 안 함 | {usa_trade_reason}"
-        )
-
-    # Reset each market's session-notification flags at that market's premarket boundary.
-    premarket_session_reset_keys = LIVE_CONFIG.get("_PREMARKET_SESSION_RESET_KEYS")
-    if not isinstance(premarket_session_reset_keys, dict):
-        premarket_session_reset_keys = {}
-
-    # Reset the KOR opening notification once at the start of the Korean trading day.
-    if kor_trade_day and "0800" <= kst_time < "0900":
-        kor_cleanup_key = now_kst.strftime("%Y-%m-%d")
-        if str(premarket_session_reset_keys.get("KOR") or "") != kor_cleanup_key:
-            KOR_NOTIFY_DONE = False
-            premarket_session_reset_keys["KOR"] = kor_cleanup_key
-            log_to_file(
-                f"🧹 [KOR SESSION RESET] 개장 알림 상태 초기화 "
-                f"| new_session={kor_cleanup_key}"
-            )
-
-    # Reset USA early/open notification flags once at NY 04:00 for each new exchange date.
-    if usa_trade_day and get_usa_session(now_kst) == "PREMARKET":
-        usa_cleanup_key = _session_date("USA")
-        if str(premarket_session_reset_keys.get("USA") or "") != usa_cleanup_key:
-            USA_EARLY_NOTIFY_DONE = False
-            USA_OPEN_NOTIFY_DONE = False
-            premarket_session_reset_keys["USA"] = usa_cleanup_key
-            log_to_file(
-                f"🧹 [USA SESSION RESET] 개장 알림 상태 초기화 "
-                f"| 새 거래일={usa_cleanup_key} | NY 04:00"
-            )
-
-    LIVE_CONFIG["_PREMARKET_SESSION_RESET_KEYS"] = premarket_session_reset_keys
-
-
-
-
 def check_market_time():
     """Keep KOR close handling; route USA across supported sessions without EOD liquidation."""
     mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
@@ -9576,14 +9351,16 @@ def check_market_time():
             return True
 
         if usa_session == "GAP":
-            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00: 방향/상태는 유지하되 주문은 중단.
+            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00:
+            # 분석 루프는 유지하고 마지막 정상 완료봉으로 시장 상태만 감시한다.
+            # 이 구간의 신규 매수/매도는 is_regular_auto_trade_session()에서 차단한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | EMA/자동주문 중단 | "
+                "👀 [USA SESSION GAP MONITOR] KST 07:00~10:00 | 시장 감시 유지 / 신규 주문 중단 | "
                 + _format_usa_gap_data_context()
             )
-            return False
+            return True
 
         # CLOSED는 분석/자동주문 모두 중지한다.
         LIVE_CONFIG["USA_SESSION"] = usa_session
@@ -9593,7 +9370,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO selects the USA primary loop; the independent KOR VWAP worker runs its own KOR session."""
+    """AUTO selects the USA primary loop; the independent KOR CONTEXT worker runs its own KOR session."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -9614,7 +9391,7 @@ def resolve_session_mode():
 
     now_kst = _as_kst_datetime()
 
-    # 11.26.14: DUAL AUTO routing. KOR VWAP is processed by its own worker;
+    # 11.26.14: DUAL AUTO routing. KOR CONTEXT is processed by its own worker;
     # the legacy data_thread remains dedicated to USA QUANT whenever a USA
     # tradable session is active. DAY intentionally overlaps KOR 09:00~15:30.
     if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)):
@@ -9903,6 +9680,21 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     """손절 주문 실행 및 전역 상태 업데이트"""
     global TODAY_LOSS_COUNT, CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS, TODAY_CUMULATIVE_LOSS_PCT
+
+    # USA volatility blackout: continue detecting/reporting risk, but do not
+    # submit even hard/soft-stop orders until the no-trade window ends.
+    if str(bal_mode or "").upper().strip() == "USA":
+        _stop_now_kst = _as_kst_datetime()
+        _stop_blackout_reason = usa_auto_trade_blackout_reason(_stop_now_kst)
+        if _stop_blackout_reason:
+            log_event_keepalive(
+                f"USA_STOP_LOSS_BLACKOUT_{_stop_blackout_reason}",
+                f"⏸️ [USA RISK ORDER PAUSE] {ticker} 손절 조건 감지 "
+                f"| KST={_stop_now_kst:%H:%M} | {_stop_blackout_reason} "
+                "| 위험 신호 감시는 유지하고 청산 주문은 금지 시간 종료 후 재평가",
+                interval_sec=300,
+            )
+            return False
 
     if is_observation_mode():
         log_to_all(COL_SUMM, f"👁️ [관망 모드] {ticker} 하드/소프트스탑 조건 도달했으나 실주문 및 손절 카운트 차단됨")
@@ -10917,44 +10709,44 @@ def telegram_command_thread():
 
 
 # ==============================================================================
-# 11.26.13: KOR-only opening-range / VWAP strategy
+# KOR Decision Engine context collector: investor flow and USD/KRW trend
 # ==============================================================================
-def _kor_vwap_state_load():
-    global KOR_VWAP_STATE
-    with KOR_VWAP_STATE_LOCK:
-        if isinstance(KOR_VWAP_STATE, dict):
-            return KOR_VWAP_STATE
+def _kor_decision_context_state_load():
+    global KOR_DECISION_CONTEXT_STATE
+    with KOR_DECISION_CONTEXT_STATE_LOCK:
+        if isinstance(KOR_DECISION_CONTEXT_STATE, dict):
+            return KOR_DECISION_CONTEXT_STATE
         try:
-            if os.path.exists(KOR_VWAP_STATE_PATH):
-                loaded = read_json_state_file(KOR_VWAP_STATE_PATH)
+            if os.path.exists(KOR_DECISION_CONTEXT_STATE_PATH):
+                loaded = read_json_state_file(KOR_DECISION_CONTEXT_STATE_PATH)
                 if not isinstance(loaded, dict):
                     raise ValueError("state root is not an object")
-                state = kor_vwap_default_state()
+                state = kor_decision_context_default_state()
                 state.update(loaded)
                 for key in ("minute_bars", "flow_history", "fx_points"):
                     if not isinstance(state.get(key), list):
                         state[key] = []
-                KOR_VWAP_STATE = state
+                KOR_DECISION_CONTEXT_STATE = state
             else:
-                KOR_VWAP_STATE = kor_vwap_default_state()
+                KOR_DECISION_CONTEXT_STATE = kor_decision_context_default_state()
         except Exception as exc:
-            KOR_VWAP_STATE = kor_vwap_default_state()
-            KOR_VWAP_STATE["state_load_error"] = True
+            KOR_DECISION_CONTEXT_STATE = kor_decision_context_default_state()
+            KOR_DECISION_CONTEXT_STATE["state_load_error"] = True
             log_to_file(
-                f"⚠️ [KOR VWAP STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
+                f"⚠️ [KOR CONTEXT STATE] 상태 파일 읽기 실패 — 신규 진입 차단 "
                 f"| {type(exc).__name__}: {exc}"
             )
-        return KOR_VWAP_STATE
+        return KOR_DECISION_CONTEXT_STATE
 
-def _kor_vwap_state_save(force=False):
-    state = _kor_vwap_state_load()
+def _kor_decision_context_state_save(force=False):
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     if not force and now_ts - float(state.get("last_save_ts", 0) or 0) < 20.0:
         return True
     try:
         state["last_save_ts"] = now_ts
         write_json_state_file_atomic(
-            KOR_VWAP_STATE_PATH,
+            KOR_DECISION_CONTEXT_STATE_PATH,
             state,
             ensure_ascii=False,
             indent=2,
@@ -10964,12 +10756,12 @@ def _kor_vwap_state_save(force=False):
         return True
     except Exception as exc:
         log_to_file(
-            f"⚠️ [KOR VWAP STATE] 상태 저장 실패 "
+            f"⚠️ [KOR CONTEXT STATE] 상태 저장 실패 "
             f"| {type(exc).__name__}: {exc}"
         )
         return False
 
-def _kor_vwap_fetch_investor_row(market_code, sector_code):
+def _fetch_kor_investor_flow_row(market_code, sector_code):
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market"
     headers = build_headers("FHPTJ04030000")
     if not headers:
@@ -10996,7 +10788,7 @@ def _kor_vwap_fetch_investor_row(market_code, sector_code):
     return None
 
 
-def _kor_vwap_fetch_program_flow():
+def _fetch_kor_program_flow():
     """Return only an explicit total row; do not sum investor rows or infer a total."""
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/investor-program-trade-today"
     headers = build_headers("HHPPG046600C1")
@@ -11004,7 +10796,11 @@ def _kor_vwap_fetch_program_flow():
         return None
     response = kis_request(
         "GET", url, headers=headers,
-        params={"MRKT_DIV_CLS_CODE": "1"}, timeout=6
+        params={
+            "EXCH_DIV_CLS_CODE": "J",  # KRX
+            "MRKT_DIV_CLS_CODE": "1",  # KOSPI
+        },
+        timeout=6
     ).json()
     if str(response.get("rt_cd") or "") != "0":
         raise ValueError(
@@ -11030,8 +10826,8 @@ def _kor_vwap_fetch_program_flow():
     return None
 
 
-def _kor_vwap_collect_flow(force=False):
-    state = _kor_vwap_state_load()
+def _collect_kor_market_flow(force=False):
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     interval = max(
         60.0,
@@ -11046,8 +10842,8 @@ def _kor_vwap_collect_flow(force=False):
     if "openapivts" in str(CONFIG.get("URL_BASE") or "").lower():
         state["flow_status"] = "MOCK_UNSUPPORTED"
         log_event_keepalive(
-            "KOR_VWAP_FLOW_MOCK_UNSUPPORTED",
-            "⚠️ [KOR VWAP FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
+            "KOR_CONTEXT_FLOW_MOCK_UNSUPPORTED",
+            "⚠️ [KOR CONTEXT FLOW] KIS 모의투자 환경은 투자자별 선물/현물 수급 표본을 지원하지 않음 "
             "| 실전 API 수급 확인 전까지 신규 진입 근거로 사용하지 않음",
             interval_sec=600,
         )
@@ -11059,15 +10855,15 @@ def _kor_vwap_collect_flow(force=False):
     errors = []
     try:
         # K2I/F001 = KOSPI200 futures; KSP/0001 = KOSPI composite spot market.
-        futures_row = _kor_vwap_fetch_investor_row("K2I", "F001")
+        futures_row = _fetch_kor_investor_flow_row("K2I", "F001")
     except Exception as exc:
         errors.append(f"선물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
-        spot_row = _kor_vwap_fetch_investor_row("KSP", "0001")
+        spot_row = _fetch_kor_investor_flow_row("KSP", "0001")
     except Exception as exc:
         errors.append(f"현물:{type(exc).__name__}:{str(exc)[:100]}")
     try:
-        program_amount = _kor_vwap_fetch_program_flow()
+        program_amount = _fetch_kor_program_flow()
     except Exception as exc:
         errors.append(f"프로그램:{type(exc).__name__}:{str(exc)[:100]}")
 
@@ -11103,7 +10899,7 @@ def _kor_vwap_collect_flow(force=False):
             "READY" if sample["futures_ok"] and sample["spot_ok"] else "PARTIAL"
         )
         log_to_file(
-            "📡 [KOR VWAP FLOW] 수급 표본 저장 "
+            "📡 [KOR CONTEXT FLOW] 수급 표본 저장 "
             f"| futures_foreign={sample['futures_foreign_net_qty']} "
             f"| futures_institution={sample['futures_institution_net_qty']} "
             f"| spot_foreign={sample['spot_foreign_net_qty']} "
@@ -11111,22 +10907,22 @@ def _kor_vwap_collect_flow(force=False):
             f"| program={sample['program_net_buy_amt']} "
             f"| errors={','.join(errors) or '-'}"
         )
-        _kor_vwap_state_save(force=True)
+        _kor_decision_context_state_save(force=True)
         return sample
 
     state["flow_status"] = "DATA_UNAVAILABLE"
     log_event_keepalive(
-        "KOR_VWAP_FLOW_UNAVAILABLE",
-        "⚠️ [KOR VWAP FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
+        "KOR_CONTEXT_FLOW_UNAVAILABLE",
+        "⚠️ [KOR CONTEXT FLOW] 외국인 선물/현물·프로그램 수급 표본을 받지 못함 "
         f"| errors={','.join(errors) or '빈 응답'} | 수급 기반 신규진입 보류",
         interval_sec=180,
     )
     return None
 
 
-def _kor_vwap_fetch_usdkrw_state(force=False):
+def _fetch_kor_usdkrw_trend(force=False):
     """Yahoo KRW=X intraday points are context only; stale/missing quotes fail closed."""
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     now_ts = time.time()
     interval = max(
         30.0,
@@ -11135,7 +10931,7 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
     last_poll = float(state.get("fx_last_poll_ts", 0.0) or 0.0)
     points = state.get("fx_points") or []
     if not force and points and now_ts - last_poll < interval:
-        return kor_vwap_analyze_usdkrw_series(
+        return analyze_kor_usdkrw_trend(
             points,
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
@@ -11164,17 +10960,17 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
         if not new_points:
             raise ValueError("Yahoo FX chart returned no valid close points")
         state["fx_points"] = new_points[-180:]
-        fx = kor_vwap_analyze_usdkrw_series(
+        fx = analyze_kor_usdkrw_trend(
             state["fx_points"],
             now_ts=now_ts,
             max_age_sec=_safe_float(LIVE_CONFIG.get("KOR_VWAP_FX_MAX_AGE_SEC"), 300.0),
         )
-        _kor_vwap_state_save(force=True)
+        _kor_decision_context_state_save(force=True)
         return fx
     except Exception as exc:
         log_event_keepalive(
-            "KOR_VWAP_FX_ERROR",
-            f"⚠️ [KOR VWAP FX] USD/KRW 1분 데이터 조회 실패 "
+            "KOR_CONTEXT_FX_ERROR",
+            f"⚠️ [KOR CONTEXT FX] USD/KRW 1분 데이터 조회 실패 "
             f"| {type(exc).__name__}: {exc} | 환율 점수 미반영",
             interval_sec=300,
         )
@@ -11184,27 +10980,27 @@ def _kor_vwap_fetch_usdkrw_state(force=False):
         }
 
 
-def _kor_vwap_holdings(force=False):
+def _kor_decision_engine_holdings(force=False):
     try:
         _, _, holdings = account_balance(mode="KOR", force=force)
         return holdings if isinstance(holdings, dict) else {}
     except Exception as exc:
         log_event_keepalive(
-            "KOR_VWAP_BALANCE_ERROR",
-            f"⚠️ [KOR VWAP] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
+            "KOR_CONTEXT_BALANCE_ERROR",
+            f"⚠️ [KOR CONTEXT] 잔고 확인 실패 | {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
         return None
 
 
-def _kor_vwap_holding_qty(holdings, ticker):
+def _kor_decision_engine_holding_qty(holdings, ticker):
     info = (holdings or {}).get(str(ticker)) or {}
     return max(0.0, _safe_float(info.get("qty"), 0.0))
 
 
-def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=False):
+def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=False):
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
-    global KOR_VWAP_STATE
+    global KOR_DECISION_CONTEXT_STATE
     now = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
@@ -11213,22 +11009,22 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     )
 
     session_date = now.strftime("%Y-%m-%d")
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     if state.get("session_date") != session_date:
-        state = kor_vwap_reset_for_session(state, session_date)
-        with KOR_VWAP_STATE_LOCK:
-            KOR_VWAP_STATE = state
-        _kor_vwap_state_save(force=True)
+        state = kor_decision_context_reset_for_session(state, session_date)
+        with KOR_DECISION_CONTEXT_STATE_LOCK:
+            KOR_DECISION_CONTEXT_STATE = state
+        _kor_decision_context_state_save(force=True)
 
     # Investor futures/spot flow and USD/KRW trend are Decision Engine inputs only.
     if (
         is_kor_trading_calendar_day
         and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
     ):
-        _kor_vwap_collect_flow(force=False)
-    _kor_vwap_fetch_usdkrw_state(force=False)
+        _collect_kor_market_flow(force=False)
+    _fetch_kor_usdkrw_trend(force=False)
 
-    state = _kor_vwap_state_load()
+    state = _kor_decision_context_state_load()
     history = state.get("flow_history") or []
     current_flow = history[-1] if history else None
     market = {
@@ -11248,15 +11044,15 @@ def run_kor_session_vwap_strategy(df_lev=None, now_kst=None, allow_new_entries=F
     return _market_regime_kor_tick(now_kst=now, market=market)
 
 
-def run_kor_session_vwap_strategy_serialized(df_lev, now_kst=None, allow_new_entries=True):
-    """Serialize the KOR VWAP state machine across AUTO and manual-KOR routes."""
-    with KOR_VWAP_ENGINE_LOCK:
-        return run_kor_session_vwap_strategy(
+def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entries=True):
+    """Serialize the KOR CONTEXT state machine across AUTO and manual-KOR routes."""
+    with KOR_DECISION_ENGINE_LOCK:
+        return run_kor_decision_engine_tick(
             df_lev, now_kst=now_kst, allow_new_entries=allow_new_entries
         )
 
 
-def kor_session_vwap_thread():
+def kor_decision_engine_thread():
     """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
@@ -11295,7 +11091,7 @@ def kor_session_vwap_thread():
                 ):
                     collect_kor_premarket_futures_snapshot(now_kst)
 
-                result = run_kor_session_vwap_strategy_serialized(
+                result = run_kor_decision_engine_tick_serialized(
                     None,
                     now_kst=now_kst,
                     allow_new_entries=False,
@@ -11466,7 +11262,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     legacy_position = None
     legacy_source = ""
     if mode == "KOR":
-        legacy_state = _kor_vwap_state_load()
+        legacy_state = _kor_decision_context_state_load()
         if bool(legacy_state.get("state_load_error")):
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_KOR_LEGACY_STATE_WAIT",
@@ -11483,7 +11279,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
             )
             return False
         legacy_position = legacy_state.get("position")
-        legacy_source = "KOR_VWAP"
+        legacy_source = "KOR_DECISION_CONTEXT"
         allowed_tickers = (KOR_LEV, KOR_INV)
     else:
         legacy_state = _usa_soxx_orb_load_state()
@@ -11917,7 +11713,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
     if mode == "KOR":
         if ticker not in (KOR_LEV, KOR_INV):
             return False
-        legacy = _kor_vwap_state_load()
+        legacy = _kor_decision_context_state_load()
         if (
             isinstance(legacy.get("position"), dict)
             or isinstance(legacy.get("pending_entry"), dict)
@@ -11926,7 +11722,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         ):
             log_event_keepalive(
                 "DAILY_SINGLE_TRADE_KOR_LEGACY_POSITION_BLOCK",
-                "🛡️ [DAILY SINGLE TRADE] 기존 KOR VWAP 보유/미체결 상태 존재 — 중복진입 차단",
+                "🛡️ [DAILY SINGLE TRADE] 기존 KOR CONTEXT 보유/미체결 상태 존재 — 중복진입 차단",
                 interval_sec=120,
             )
             return False
@@ -12265,353 +12061,6 @@ def _usa_soxx_orb_reconcile_pending(state):
     return "WAIT"
 
 
-# 11.30.17: Legacy EMA/QUANT/BOS data_thread retired; market_regime_runtime owns automatic decisions.def calculate_gainzalgo_python_signal(source_df, market="USA"):
-    """Return one new, confirmed 1-minute GainzAlgo-style BUY/SELL event.
-
-    Uses completed 1-minute bars and:
-      - base momentum threshold 0.01%, ATR(14)-adjusted
-      - completed 5-minute EMA20 + session VWAP direction filter
-      - volume > SMA(volume, 50) OR rising SMA(volume, 5)
-      - fresh close crossover above/below the previous 3-bar high/low
-      - minimum 5-bar signal distance; fresh same-direction setups may signal again
-      - execution and stop/re-entry safety gates remain in the order-management layer
-
-    Uses Snowball/KIS candles directly. No webhook, tunnel, or separate server
-    is required. Small differences from TradingView candles/volume can change
-    exact signal timestamps and should be expected.
-    """
-    market = str(market or "").upper().strip()
-    if market not in ("KOR", "USA") or source_df is None or getattr(source_df, "empty", True):
-        return None
-
-    tz_name = "America/New_York" if market == "USA" else "Asia/Seoul"
-    try:
-        raw = source_df.copy().reset_index(drop=False)
-        if raw.empty:
-            return None
-
-        def _pick_numeric(candidates, fallback=None):
-            for name in candidates:
-                if name in raw.columns:
-                    return pd.to_numeric(
-                        raw[name].astype(str).str.replace(",", "", regex=False),
-                        errors="coerce",
-                    )
-            if fallback is not None:
-                return pd.Series(fallback, index=raw.index, dtype="float64")
-            return pd.Series(float("nan"), index=raw.index, dtype="float64")
-
-        close = _pick_numeric(["close", "stck_prpr", "last", "Close"])
-        open_ = _pick_numeric(["open", "stck_oprc", "Open"], fallback=close)
-        high = _pick_numeric(["high", "stck_hgpr", "High"], fallback=close)
-        low = _pick_numeric(["low", "stck_lwpr", "Low"], fallback=close)
-        volume = _pick_numeric(["volume", "cntg_vol", "acml_vol", "tvol", "Volume"], fallback=0.0)
-
-        def _parse_timestamp(row, fallback_index):
-            minute_key = str(row.get("minute_key", "") or "").strip()
-            if minute_key and minute_key.lower() not in ("nan", "none", "nat"):
-                digits = re.sub(r"\D", "", minute_key)
-                if len(digits) >= 12:
-                    parsed = pd.to_datetime(digits[:12], format="%Y%m%d%H%M", errors="coerce")
-                    if not pd.isna(parsed):
-                        return parsed
-
-            date_text = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))
-            time_text = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
-            if date_text and date_text.lower() not in ("nan", "none") and time_text and time_text.lower() not in ("nan", "none"):
-                date_text = date_text[:8].zfill(8)
-                if len(time_text) <= 4:
-                    parsed = pd.to_datetime(
-                        date_text + time_text.zfill(4),
-                        format="%Y%m%d%H%M",
-                        errors="coerce",
-                    )
-                else:
-                    parsed = pd.to_datetime(
-                        date_text + time_text[:6].zfill(6),
-                        format="%Y%m%d%H%M%S",
-                        errors="coerce",
-                    )
-                if not pd.isna(parsed):
-                    return parsed
-
-            for name in ("datetime", "timestamp", "time", "index"):
-                value = row.get(name, None)
-                if value is not None and str(value).lower() not in ("nan", "none", "nat", ""):
-                    parsed = pd.to_datetime(value, errors="coerce")
-                    if not pd.isna(parsed):
-                        if getattr(parsed, "tzinfo", None) is not None:
-                            parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
-                        return parsed
-
-            try:
-                parsed = pd.to_datetime(fallback_index, errors="coerce")
-                if not pd.isna(parsed):
-                    if getattr(parsed, "tzinfo", None) is not None:
-                        parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
-                    return parsed
-            except Exception:
-                pass
-            return pd.NaT
-
-        timestamps = [
-            _parse_timestamp(row, raw.iloc[i, 0] if len(raw.columns) else None)
-            for i, (_, row) in enumerate(raw.iterrows())
-        ]
-        session_values = (
-            raw["session"].astype(str).values
-            if "session" in raw.columns else [""] * len(raw)
-        )
-        session_date_values = (
-            raw["session_date"].astype(str).values
-            if "session_date" in raw.columns else [""] * len(raw)
-        )
-        bars = pd.DataFrame({
-            "ts": pd.to_datetime(timestamps, errors="coerce"),
-            "open": open_.values,
-            "high": high.values,
-            "low": low.values,
-            "close": close.values,
-            "volume": volume.values,
-            "session": session_values,
-            "session_date": session_date_values,
-        })
-        bars = bars.dropna(subset=["ts", "close", "high", "low"]).copy()
-        if bars.empty:
-            return None
-        bars["ts"] = bars["ts"].dt.floor("min")
-        bars["volume"] = pd.to_numeric(bars["volume"], errors="coerce").fillna(0.0).clip(lower=0.0)
-        bars = bars.sort_values("ts").drop_duplicates(subset=["ts"], keep="last").reset_index(drop=True)
-
-        def _session_key_for_row(row):
-            _session = str(row.get("session") or "").upper().strip()
-            _session_date = str(row.get("session_date") or "").strip()
-            if _session.lower() in ("nan", "none", "nat"):
-                _session = ""
-            if _session_date.lower() in ("nan", "none", "nat"):
-                _session_date = ""
-            if _session in ("DAY", "PRE", "REG", "AFTER") and _session_date:
-                return f"{_session_date}|{_session}"
-            return f"LEGACY|{row['ts'].strftime('%Y%m%d')}"
-
-        bars["session_key"] = bars.apply(_session_key_for_row, axis=1)
-
-        # Convert source-zone bar timestamps to KST for the forming-bar comparison.
-        # Keep bars["ts"] in its original exchange timezone for source/session keys.
-        source_bar_times = pd.to_datetime(bars["ts"], errors="coerce")
-        if source_bar_times.dt.tz is None:
-            source_bar_times_kst = (
-                source_bar_times.dt.tz_localize(
-                    ZoneInfo(tz_name),
-                    ambiguous="NaT",
-                    nonexistent="shift_forward",
-                )
-                .dt.tz_convert(ZoneInfo("Asia/Seoul"))
-            )
-        else:
-            source_bar_times_kst = source_bar_times.dt.tz_convert(
-                ZoneInfo("Asia/Seoul")
-            )
-        comparison_times_kst = source_bar_times_kst.dt.tz_localize(None)
-        now_kst_naive = (
-            _as_kst_datetime()
-            .replace(second=0, microsecond=0, tzinfo=None)
-        )
-        bars = bars[comparison_times_kst < now_kst_naive].reset_index(drop=True)
-        # Pine barstate.isconfirmed equivalent: never evaluate a forming 1-minute bar.
-        # Prior sessions remain in bars only for ATR/EMA history; current-session
-        # volume and breakout comparisons are isolated below.
-        if len(bars) < 55:
-            return None
-
-        signal_row = bars.iloc[-1]
-        current_session_key = str(signal_row.get("session_key") or "")
-        session_bars = bars[bars["session_key"] == current_session_key].reset_index(drop=True)
-        # Require enough new-session 1-minute bars to build a genuine 3-bar crossover
-        # and a rising 5-bar volume average; this is minutes, not a fresh 100-minute EMA warmup.
-        if len(session_bars) < 5:
-            return None
-        signal_ts = signal_row["ts"]
-        signal_key = signal_ts.strftime("%Y%m%d%H%M")
-        state = _GAINZALGO_LOCAL_STATE.setdefault(
-            market,
-            {
-                "last_processed_bar_key": "",
-                "processed_bar_count": 0,
-                "last_signal": "Neutral",
-                "last_signal_bar_count": -6,
-                "last_trend": 0,
-            },
-        )
-
-        # Do not replay an old candle signal when Snowball starts/restarts.
-        if not state.get("last_processed_bar_key"):
-            state["last_processed_bar_key"] = signal_key
-            state["processed_bar_count"] = 0
-            state["last_signal"] = "Neutral"
-            state["last_signal_bar_count"] = -6
-            state["last_trend"] = 0
-            return None
-        if str(state.get("last_processed_bar_key")) == signal_key:
-            return None
-
-        previous_key = str(state.get("last_processed_bar_key") or "")
-        previous_positions = bars.index[
-            bars["ts"].dt.strftime("%Y%m%d%H%M") == previous_key
-        ].tolist()
-        steps = max(1, (len(bars) - 1) - previous_positions[-1]) if previous_positions else 1
-        state["processed_bar_count"] = int(state.get("processed_bar_count", 0) or 0) + steps
-        current_bar_count = int(state["processed_bar_count"])
-        state["last_processed_bar_key"] = signal_key
-
-        # ATR uses prior completed history for a stable volatility estimate.
-        close_s = bars["close"].astype("float64")
-        high_s = bars["high"].astype("float64")
-        low_s = bars["low"].astype("float64")
-        true_range = pd.concat(
-            [
-                high_s - low_s,
-                (high_s - close_s.shift(1)).abs(),
-                (low_s - close_s.shift(1)).abs(),
-            ],
-            axis=1,
-        ).max(axis=1)
-        atr = true_range.ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean().iloc[-1]
-
-        # Momentum comparisons must be made against the prior bar in this session,
-        # not against the DAY/AFTER close that preceded the PREMARKET open.
-        session_close_s = session_bars["close"].astype("float64")
-        session_high_s = session_bars["high"].astype("float64")
-        session_low_s = session_bars["low"].astype("float64")
-        volume_s = session_bars["volume"].astype("float64")
-        prev_close = session_close_s.shift(1).iloc[-1]
-        if pd.isna(prev_close) or float(prev_close) <= 0:
-            return None
-        current_close = float(session_close_s.iloc[-1])
-        price_change_pct = (current_close / float(prev_close) - 1.0) * 100.0
-        if pd.isna(atr) or current_close <= 0:
-            return None
-        volatility_factor = float(atr) / current_close
-        momentum_threshold_pct = 0.01 * (1.0 + volatility_factor * 2.0)
-        early_buy = price_change_pct > momentum_threshold_pct
-        early_sell = price_change_pct < -momentum_threshold_pct
-
-        vol_sma50 = volume_s.rolling(50, min_periods=50).mean()
-        vol_sma5 = volume_s.rolling(5, min_periods=5).mean()
-        volume_above_sma50 = (
-            not pd.isna(vol_sma50.iloc[-1])
-            and float(volume_s.iloc[-1]) > float(vol_sma50.iloc[-1])
-        )
-        volume_sma5_rising = (
-            not pd.isna(vol_sma5.iloc[-1])
-            and not pd.isna(vol_sma5.iloc[-2])
-            and float(vol_sma5.iloc[-1]) > float(vol_sma5.iloc[-2])
-        )
-        # Ease the AND gate: relative volume OR a rising short-term volume average.
-        volume_condition = volume_above_sma50 or volume_sma5_rising
-
-        previous_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(1).iloc[-1]
-        previous_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(1).iloc[-1]
-        prior_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(2).iloc[-1]
-        prior_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(2).iloc[-1]
-        # Signal only on a fresh crossover, not on every candle that stays beyond the level.
-        breakout_buy = (
-            not pd.isna(previous_3bar_high)
-            and not pd.isna(prior_3bar_high)
-            and current_close > float(previous_3bar_high)
-            and float(prev_close) <= float(prior_3bar_high)
-        )
-        breakout_sell = (
-            not pd.isna(previous_3bar_low)
-            and not pd.isna(prior_3bar_low)
-            and current_close < float(previous_3bar_low)
-            and float(prev_close) >= float(prior_3bar_low)
-        )
-
-        # 5-minute EMA20 is continuous across the DAY→PREMARKET boundary, but VWAP
-        # resets by the explicit trading session (DAY/PRE/REG/AFTER), not midnight.
-        completed_five = build_completed_5m_context(
-            bars,
-            signal_ts=signal_ts,
-            current_session_key=current_session_key,
-        )
-        if len(completed_five) < 20 or completed_five.empty:
-            return None
-        htf = completed_five.iloc[-1]
-        if pd.isna(htf["ema20"]) or pd.isna(htf["vwap"]):
-            return None
-
-        if current_close > float(htf["ema20"]) and current_close > float(htf["vwap"]):
-            trend_5m = 1
-        elif current_close < float(htf["ema20"]) and current_close < float(htf["vwap"]):
-            trend_5m = -1
-        else:
-            trend_5m = 0
-
-        min_signal_distance = 5
-        distance_ok = (
-            current_bar_count - int(state.get("last_signal_bar_count", -6) or -6)
-        ) >= min_signal_distance
-
-        # No permanent same-direction lock: the setup must freshly cross its 3-bar
-        # level, and the common 5-bar cooldown still limits duplicate signals.
-        buy_condition = bool(
-            early_buy and distance_ok and trend_5m == 1
-            and volume_condition and breakout_buy
-        )
-        sell_condition = bool(
-            early_sell and distance_ok and trend_5m == -1
-            and volume_condition and breakout_sell
-        )
-        if not buy_condition and not sell_condition:
-            return None
-
-        signal = "BUY" if buy_condition else "SELL"
-        direction = "BULLISH" if signal == "BUY" else "BEARISH"
-        state["last_signal"] = "Buy" if signal == "BUY" else "Sell"
-        state["last_signal_bar_count"] = current_bar_count
-        state["last_trend"] = trend_5m
-
-        try:
-            signal_bar_dt = signal_ts.to_pydatetime()
-            if signal_bar_dt.tzinfo is None:
-                signal_bar_dt = signal_bar_dt.replace(tzinfo=ZoneInfo(tz_name))
-            signal_bar_kst = signal_bar_dt.astimezone(ZoneInfo("Asia/Seoul"))
-            bar_close_dt_kst = signal_bar_kst + timedelta(minutes=1)
-            bar_close_time_ms = int(bar_close_dt_kst.timestamp() * 1000)
-        except Exception:
-            bar_close_time_ms = int(time.time() * 1000)
-
-        symbol = "SOXL" if market == "USA" else "069500"
-        event_key_raw = f"GAINZALGO_PYTHON|{market}|{symbol}|{signal}|1|{signal_key}"
-        event_key = hashlib.sha256(event_key_raw.encode("utf-8")).hexdigest()
-        return {
-            "market": market,
-            "symbol": symbol,
-            "signal": signal,
-            "direction": direction,
-            "interval": "1",
-            "price": current_close,
-            "bar_close_time_ms": bar_close_time_ms,
-            "event_key": event_key,
-            "source": "GAINZALGO_PYTHON",
-            "price_change_pct": price_change_pct,
-            "momentum_threshold_pct": momentum_threshold_pct,
-            "trend_5m": trend_5m,
-        }
-    except Exception as exc:
-        try:
-            log_event_keepalive(
-                f"GAINZALGO_PYTHON_ERROR_{market}",
-                f"⚠️ [GAINZALGO PYTHON] {market} 계산 실패: {type(exc).__name__}: {exc}",
-                interval_sec=120,
-            )
-        except Exception:
-            pass
-        return None
-
-
-
 # 11.30.17: Retired SOXL/SOXS INVEST and SPLIT observer subsystem removed.
 
 
@@ -12637,7 +12086,7 @@ if __name__ == "__main__":
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
 
     )
-    t_kor_decision = threading.Thread(target=kor_session_vwap_thread, name="KorDecisionDataThread", daemon=True)
+    t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
@@ -12654,14 +12103,15 @@ if __name__ == "__main__":
 
     _system_start_msg = (
         f"🚀 [SYSTEM] SnowBall Engine 시작 | VERSION={VERSION} "
-        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 18:00~익일 17:00 KST "
-        "| /auto on: USA DAY/PREMARKET/REGULAR/AFTER 주문 허용, GAP/엔진 pause 제외"
+        "| Decision Engine 분석: KOR 08:00~16:00 KST / USA 24시간 "
+        "| /auto on: USA 지원 세션 중 매매 금지 시간표 외 주문 허용 (시장 분석은 24시간 유지)"
     )
     log_to_file(_system_start_msg)
     log_to_sheet_col(COL_SUMM, _system_start_msg, dedup_sec=5)
     send_telegram_message(_system_start_msg, apply_direction_light=False)
     # Send one ACTIVE notice per currently open exchange immediately at boot.
     notify_market_session_boundaries()
+    notify_usa_trade_blackout_boundaries()
 
     ny_tz = ZoneInfo("America/New_York")
     kr_reset_done_today = False
@@ -12679,6 +12129,7 @@ if __name__ == "__main__":
             # Keep the observer alive so session START/END messages are emitted
             # even when the server has been running across an exchange boundary.
             notify_market_session_boundaries()
+            notify_usa_trade_blackout_boundaries()
 
             if now_kr.day != last_check_day_kr:
                 kr_reset_done_today = False

@@ -123,6 +123,58 @@ def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
     return "1700", "2000"
 
 
+# Centralized USA automatic-trading blackout timetable.
+# Session analysis is independent: these windows suppress orders only.
+# KST windows are fixed local times; NY opening volatility follows DST automatically.
+USA_AUTO_TRADE_BLACKOUT_WINDOWS = (
+    {
+        "name": "KIS AFTER-to-DAY handoff",
+        "timezone": "KST",
+        "start": dtime(7, 0),
+        "end": dtime(10, 0),
+    },
+    {
+        "name": "KST midday volatility pause",
+        "timezone": "KST",
+        "start": dtime(11, 20),
+        "end": dtime(12, 20),
+    },
+    {
+        "name": "New York regular open volatility (1h before/after)",
+        "timezone": "NEW_YORK",
+        "start": dtime(8, 30),
+        "end": dtime(10, 30),
+    },
+)
+
+
+def usa_auto_trade_blackout_window(now_kst: datetime):
+    """Return the active no-order timetable row with both KST and NY boundaries."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    for window in USA_AUTO_TRADE_BLACKOUT_WINDOWS:
+        clock = current_kst.time().replace(tzinfo=None)
+        matched = dict(window)
+        if window["timezone"] == "NEW_YORK":
+            clock = current_ny.time().replace(tzinfo=None)
+            start_hhmm = window["start"].strftime("%H%M")
+            end_hhmm = window["end"].strftime("%H%M")
+            matched["start_kst"] = usa_exchange_clock_to_kst(current_kst, start_hhmm)
+            matched["end_kst"] = usa_exchange_clock_to_kst(current_kst, end_hhmm)
+        if window["start"] <= clock < window["end"]:
+            return matched
+    return None
+
+
+def usa_auto_trade_blackout_reason(now_kst: datetime) -> str:
+    """Return the matching no-order window label, or an empty string.
+
+    Analysis may continue 24/7. The caller uses this result only as an order gate.
+    """
+    window = usa_auto_trade_blackout_window(now_kst)
+    return str(window.get("name") or "") if isinstance(window, dict) else ""
+
+
 def usa_session_from_kst(now_kst: datetime) -> str:
     """Classify DAY/PREMARKET/REGULAR/AFTER/GAP/CLOSED using KST comparisons only."""
     current_kst = _as_kst(now_kst)

@@ -19,13 +19,31 @@ class TestDecisionEngineStrategyIntegration(unittest.TestCase):
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", self.server.splitlines()[:10])
         self.assertIn("MARKET_REGIME_TRADING_ENABLED = True", self.server)
+        decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
+        forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        self.assertIn(f'VERSION = "{version}"', decision)
+        self.assertIn(f'VERSION = "{version}"', forecast)
+        self.assertIn("analyze_completed_close_points as analyze_market_trend", self.server)
+        self.assertNotIn("from market_regime_strategy import analyze_trend", self.server)
         self.assertIn("DECISION_ENGINE.evaluate_minute(", self.regime)
         self.assertNotIn("from runtime_loop import", self.server)
         self.assertNotIn("t_data.start()", self.server)
 
-    def test_trend_score_uses_ema_structure_not_raw_price_change(self):
-        self.assertIn("def analyze_trend(values):", self.strategy)
-        self.assertIn("ema20_ema50_spread_pct", self.strategy)
+    def test_kor_program_flow_sends_required_exchange_and_market_codes(self):
+        start = self.server.index("def _fetch_kor_program_flow():")
+        end = self.server.index("\ndef _collect_kor_market_flow(", start)
+        source = self.server[start:end]
+        self.assertIn('"EXCH_DIV_CLS_CODE": "J"', source)
+        self.assertIn('"MRKT_DIV_CLS_CODE": "1"', source)
+
+    def test_kor_and_usa_use_the_same_completed_bar_trend_algorithm(self):
+        self.forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
+        self.market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("def analyze_completed_trend(", self.forecast)
+        self.assertIn("analyze_completed_trend,", self.strategy)
+        self.assertIn("analyze_completed_trend(", self.market_data)
+        self.assertNotIn("def analyze_trend(values):", self.strategy)
+        self.assertNotIn("ema20_ema50_spread_pct", self.strategy)
         self.assertNotIn("day_score = _scaled(day_pct", self.strategy)
         self.assertNotIn('if close > vwap:', self.strategy)
 
