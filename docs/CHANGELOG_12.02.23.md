@@ -5,7 +5,7 @@
 - Require fresh completed ETF data for directional scoring in every session: 180 seconds for QQQ, SOXX, VIXY, USO, IEF, and UUP when sourced from 1-minute snapshots.
 - Keep the existing 120-second native 5-minute-only SOXX completion grace, for a 300-second total freshness limit.
 - Ignore the legacy `off_session` flag in USA scoring so previous-session cached quotes cannot be counted as current directional inputs.
-- When feeds are stale or unavailable, retain the existing PARTIAL/DATA_WAIT behavior and do not synthesize candles.
+- When feeds are stale or unavailable, retain the existing PARTIAL/DATA_WAIT behavior and do not synthesize candles. Re-score repeated completed-bar keys for freshness only, returning `evaluated=False` so they do not count as new confirmation samples.
 
 ## Neutral exit notifications
 - Continue requiring two distinct consecutive NEUTRAL samples before requesting a USA holding exit.
