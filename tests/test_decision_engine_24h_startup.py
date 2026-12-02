@@ -104,6 +104,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("def kor_session_vwap_thread():", SERVER)
         self.assertNotIn("def run_kor_session_vwap_strategy(", SERVER)
         # Keep the existing on-disk path to preserve safe legacy-position migration.
+        self.assertIn("KOR_DECISION_CONTEXT_STATE_PATH", SERVER)
+        self.assertNotIn("KOR_VWAP_STATE_PATH", SERVER)
         self.assertIn('kor_vwap_strategy_state.json', SERVER)
 
     def test_usa_worker_and_direct_tick_run_24h_and_route_supported_sessions(self):
