@@ -110,6 +110,16 @@ class KisTokenStoreTests(unittest.TestCase):
             )
         )
 
+    def test_non_finite_expiry_is_rejected(self):
+        path = token_cache_path(
+            self.base_dir, self.url_base, self.app_key, self.app_secret
+        )
+        with self.assertRaises(ValueError):
+            save_access_token(
+                path, self.url_base, self.app_key, self.app_secret,
+                "invalid-expiry-token", float("nan"), now_ts=1_000.0,
+            )
+
     def test_corrupt_cache_fails_closed(self):
         path = token_cache_path(
             self.base_dir, self.url_base, self.app_key, self.app_secret
