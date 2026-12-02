@@ -86,6 +86,28 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
 
 
+    def test_close_only_fx_points_use_completed_real_timestamp_bars(self):
+        base_ts = (1_795_000_000 // 300) * 300
+        points = [
+            {
+                "timestamp": base_ts + index * 60,
+                "close": 1460.0 + index * 0.08,
+            }
+            for index in range(61)
+        ]
+        # The final source minute is still forming; only the first 60 are complete.
+        now_ts = base_ts + 60 * 60 + 30
+        result = strategy.analyze_completed_close_points(
+            points,
+            now_ts=now_ts,
+            input_interval_minutes=1,
+        )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["five_minute_bars"], 12)
+        self.assertEqual(result["completed_source_bars"], 60)
+        self.assertEqual(result["source_bar_type"], "CLOSE_ONLY_FLAT_OHLC")
+
+
     def test_shared_trend_engine_waits_without_real_bar_timestamps(self):
         result = strategy.analyze_usa_trend(
             [100.0 + index * 0.1 for index in range(120)]
