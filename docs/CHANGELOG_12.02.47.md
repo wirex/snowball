@@ -6,7 +6,7 @@
 - For a BEARISH position, request exit only when the next eligible NEUTRAL score is higher than the previous NEUTRAL score.
 - Equal or improving scores keep the position and roll the reference score forward.
 - Once score deterioration triggers an exit request, preserve the trigger and retry the exit manager on later fresh samples until the exit is resolved.
-- Returning to the held BULLISH/BEARISH direction, or a non-scoreable/data-wait sample, clears the unfinished neutral-score comparison.
+- Returning to the held BULLISH/BEARISH direction, a non-scoreable/data-wait sample, or having no open managed position clears the unfinished neutral-score comparison.
 - The existing opposite-direction two-sample reversal path remains unchanged. KOR behavior is unchanged.
 - Actual order submission still uses the existing exit manager, observation-mode check, regular-session sell gate, balance validation, and pending-order reconciliation.
 
