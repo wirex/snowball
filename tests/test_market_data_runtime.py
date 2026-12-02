@@ -177,7 +177,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
             self.db_tempdir.name, "symbols", "QQQ.sqlite3"
         )
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
-        with sqlite3.connect(db_path) as connection:
+        connection = sqlite3.connect(db_path)
+        try:
             connection.execute(
                 """
                 CREATE TABLE symbol_bars (
@@ -195,6 +196,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 )
                 """
             )
+            connection.commit()
+        finally:
+            connection.close()
         connection = self.installed["_symbol_market_db_connection"]("QQQ")
         try:
             columns = {
