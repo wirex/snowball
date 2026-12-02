@@ -327,8 +327,9 @@ def fetch_simple_us_market_snapshot(
 ):
     """Fetch the six USA Decision Engine ETFs from KIS OpenAPI only.
 
-    Missing, stale, or incomplete KIS candles remain missing/partial so the
-    Decision Engine can report DATA_WAIT/PARTIAL. Yahoo, Alpaca, StockData,
+    Missing or incomplete KIS candles remain missing/partial so the
+    Decision Engine can report DATA_WAIT/PARTIAL. USA scoring does not expire
+    otherwise available snapshots based on their age. Yahoo, Alpaca, StockData,
     and any other external source must never replace an ETF input.
     """
     now_value = float(
