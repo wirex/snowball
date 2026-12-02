@@ -1455,22 +1455,18 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             float(item[1].get("time_span_minutes") or 0.0),
                         ),
                     )
-                    selected_snapshot["trend"] = dict(fallback_trend)
-                    selected_snapshot["trend_score"] = fallback_trend.get("trend_score")
-                    selected_snapshot["trend_direction"] = fallback_trend.get("trend_direction")
-                    selected_snapshot["trend_history_bars"] = fallback_trend.get(
-                        "five_minute_bars"
-                    )
+                    # This is a USA-only fallback. Do not overwrite the shared
+                    # trend fields consumed by KOR's U.S.-market context.
+                    selected_snapshot["usa_support_trend"] = dict(fallback_trend)
                     fallback_trend_timestamp = _safe_float(
                         fallback_trend.get("last_bar_timestamp"), None
                     )
                     if fallback_trend_timestamp is not None:
-                        selected_snapshot["trend_source_timestamp"] = fallback_trend_timestamp
-                        selected_snapshot["trend_age_sec"] = max(
+                        selected_snapshot["usa_support_trend_age_sec"] = max(
                             0.0,
                             float(now_ts) - (fallback_trend_timestamp + 300.0),
                         )
-                    selected_snapshot["trend_source_basis"] = (
+                    selected_snapshot["usa_support_trend_source_basis"] = (
                         "symbol_db_support_sparse_regression_" + source_name.lower()
                     )
 
