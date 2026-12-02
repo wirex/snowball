@@ -1136,7 +1136,6 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
     pinc = _usa_kis_pinc_for_session(session)
     cache_key = f"{ticker}:{exchange}:{bar_timezone}:{session}"
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
-    now_ts = time.time()
     cache_ttl = max(5.0, float(LIVE_CONFIG.get("USA_KIS_MINUTE_CACHE_TTL_SEC", 15.0) or 15.0))
 
     if (
