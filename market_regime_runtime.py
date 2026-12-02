@@ -339,6 +339,17 @@ def _market_regime_status_message(
                 signal_quality = _safe_float(
                     row.get("signal_quality_factor"), None
                 )
+                price_freshness = _safe_float(
+                    row.get("price_freshness_factor"), None
+                )
+                trend_freshness = _safe_float(
+                    row.get("trend_freshness_factor"), None
+                )
+                if price_freshness is not None and trend_freshness is not None:
+                    item += (
+                        f", 가격신선도={price_freshness * 100:.0f}%"
+                        f", 추세신선도={trend_freshness * 100:.0f}%"
+                    )
                 if trend_r2 is not None and trend_quality is not None:
                     item += (
                         f", R²={trend_r2:.2f}"
