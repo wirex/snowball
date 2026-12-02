@@ -1085,9 +1085,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    # USA analysis runs 24 hours, but all ETF scores require fresh completed
-    # candles. Do not widen freshness for DAY/PREMARKET/AFTER; GAP/CLOSED data
-    # naturally becomes DATA_WAIT once its last completed bar ages out.
+    # USA analysis runs 24 hours. Data age does not block or discount scores;
+    # only absent snapshots and incomplete trend/momentum inputs remain unavailable.
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)
