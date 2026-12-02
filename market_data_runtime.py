@@ -828,13 +828,14 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
     # output1/output2. Preserve it so historical pages follow the official
     # NEXT/PINC/KEYB contract rather than silently stopping after 120 rows.
     response_headers = getattr(response, "headers", {}) or {}
-    continuation = ""
-    if isinstance(response_headers, dict):
+    try:
         continuation = str(
             response_headers.get("tr_cont")
             or response_headers.get("TR_CONT")
             or ""
         ).strip().upper()
+    except Exception:
+        continuation = ""
     payload["_kis_tr_cont"] = continuation
     return payload
 
