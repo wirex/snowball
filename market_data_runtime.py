@@ -1073,10 +1073,10 @@ def _usa_kis_pinc_for_session(session):
 _USA_KIS_EXCHANGE_ROUTES = {
     "QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
-    "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
+    "IEF":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
     "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
-    "UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")},
+    "UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXL": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXS": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
 }
