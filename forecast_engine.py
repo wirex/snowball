@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.11"
+VERSION = "12.02.12"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 
@@ -424,6 +424,7 @@ def _factor_signal(
         "symbol": str((snapshot or {}).get("symbol") or (snapshot or {}).get("source_symbol") or "") if isinstance(snapshot, dict) else "",
         "proxy_symbol": str((snapshot or {}).get("proxy_symbol") or "") if isinstance(snapshot, dict) else "",
         "source_exchange": str((snapshot or {}).get("source_exchange") or "") if isinstance(snapshot, dict) else "",
+        "request_pinc": str((snapshot or {}).get("request_pinc") or "") if isinstance(snapshot, dict) else "",
         "source_frequency": str((snapshot or {}).get("source_frequency") or "") if isinstance(snapshot, dict) else "",
         "trend_source_frequency": str((snapshot or {}).get("trend_source_frequency") or "") if isinstance(snapshot, dict) else "",
         "exchange_diagnostics": list((snapshot or {}).get("exchange_diagnostics") or []) if isinstance(snapshot, dict) else [],
@@ -472,11 +473,39 @@ def _factor_signal(
 
     if row["missing_fields"]:
         if "stale" in row["missing_fields"]:
-            reason = f"오래된 데이터({age:.0f}s > {float(max_age_sec):.0f}s)"
+            reason = f"오래된 분봉({age:.0f}s, 허용 {float(max_age_sec):.0f}s)"
         elif "KIS source" in row["missing_fields"]:
             reason = f"KIS 데이터가 아님({row['source'] or '출처 없음'})"
+        elif "timestamp/age" in row["missing_fields"]:
+            reason = "완료봉 시각 정보 없음"
         else:
-            reason = "필수 완료봉 추세/모멘텀 입력 부족"
+            details = []
+            if not row["trend_ready"]:
+                required = row["trend_required_bars"] or USA_TREND_MIN_COMPLETED_5M_BARS
+                details.append(
+                    f"추세 완료봉 부족({row['trend_bars']}/{required})"
+                )
+            elif trend is None:
+                details.append("완료봉 추세 점수 없음")
+            if momentum is None:
+                if momentum_source_frequency != "1m":
+                    details.append(
+                        f"1분봉 기반 모멘텀 없음({momentum_source_frequency or '소스 주기 미상'})"
+                    )
+                else:
+                    missing_horizons = [
+                        label for field, label in (
+                            ("change_1m_pct", "1m"),
+                            ("change_5m_pct", "5m"),
+                            ("change_15m_pct", "15m"),
+                        )
+                        if _number(snapshot.get(field)) is None
+                    ]
+                    details.append(
+                        "모멘텀 입력 누락(" + ",".join(missing_horizons) + ")"
+                        if missing_horizons else "완료봉 모멘텀 계산 불가"
+                    )
+            reason = " · ".join(details) or "필수 완료봉 입력 부족"
         return None, row, reason
 
     trend_signal = _clamp(trend / 100.0)
@@ -646,7 +675,11 @@ def score_kor_decision(snapshot, now_ts=None):
             "members": {key: dict(us_rows[key]) for key in SIMPLE_US_WEIGHTS},
         }
     else:
-        missing.append("US_MARKET (6개 미국 ETF 전체 필요)")
+        missing_us = [key for key in SIMPLE_US_WEIGHTS if key not in us_values]
+        missing.append(
+            f"US_MARKET ({len(us_values)}/{len(SIMPLE_US_WEIGHTS)}개 준비; "
+            f"누락: {', '.join(missing_us)})"
+        )
 
     component_scores = {
         key: round(top_values[key] * 100.0, 2) if key in top_values else None
@@ -665,7 +698,8 @@ def score_kor_decision(snapshot, now_ts=None):
     if missing or len(top_values) != len(SIMPLE_KOR_WEIGHTS):
         return _missing_result(
             "KOR",
-            "국내 선물·대형주와 미국 보조 ETF의 필수 KIS 추세 및 1m/5m/15m 모멘텀 입력이 모두 충족되지 않아 방향 판정을 보류합니다.",
+            "필수 국내/미국 보조 입력이 미완료되어 방향 판정을 보류합니다: "
+            + "; ".join(missing),
             weights=SIMPLE_KOR_WEIGHTS,
             component_scores=component_scores,
             factor_rows=top_rows,
@@ -750,7 +784,8 @@ def score_usa_decision(snapshot, now_ts=None):
     if missing or len(values) != len(SIMPLE_US_WEIGHTS):
         return _missing_result(
             "USA",
-            "QQQ·SOXX·VIXY·USO·IEF·UUP 전체가 신선한 KIS 완료봉 추세와 1m/5m/15m 모멘텀을 제공하지 않아 방향 판정을 보류합니다.",
+            f"필수 ETF {len(values)}/{len(SIMPLE_US_WEIGHTS)}개 준비. "
+            "미완료 입력으로 방향 판정을 보류합니다: " + "; ".join(missing),
             weights=SIMPLE_US_WEIGHTS,
             component_scores=component_scores,
             factor_rows=rows,
