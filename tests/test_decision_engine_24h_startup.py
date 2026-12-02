@@ -257,6 +257,11 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("USO 원유 ETF", REGIME)
         self.assertIn("IEF 미국채 ETF", REGIME)
         self.assertIn("UUP 달러 ETF", REGIME)
+        self.assertIn("STALE_CONTEXT×80%", REGIME)
+        self.assertIn("STALE_CONTEXT×50%", REGIME)
+        self.assertIn("STALE_CONTEXT×25%", REGIME)
+        self.assertIn("effective_factor_weights", REGIME)
+        self.assertIn("마지막 완료봉 가격", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
         # KIS requests are parameterized by interval and written to symbol DBs.
         self.assertIn("for interval_minutes in (5, 1):", MARKET_DATA)
