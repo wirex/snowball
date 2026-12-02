@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 
 from market_regime_runtime import (
+    _market_regime_exit_request_matches,
     _market_regime_usa_neutral_confirmation,
     _market_regime_usa_transition_action,
 )
@@ -44,6 +45,22 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
                     _market_regime_usa_transition_action(held, current),
                     expected,
                 )
+
+    def test_neutral_exit_alert_can_be_deduplicated_after_request_is_saved(self):
+        reason = "MARKET_REGIME_NEUTRAL_2_SAMPLES"
+        self.assertFalse(_market_regime_exit_request_matches(None, reason))
+        self.assertFalse(_market_regime_exit_request_matches(
+            {"exit_requested": False, "exit_reason": reason}, reason
+        ))
+        self.assertTrue(_market_regime_exit_request_matches(
+            {"exit_requested": True, "exit_reason": reason}, reason
+        ))
+        self.assertFalse(_market_regime_exit_request_matches(
+            {"exit_requested": True, "exit_reason": "OTHER_EXIT"}, reason
+        ))
+
+        self.assertIn("_market_regime_exit_request_matches(", REGIME)
+        self.assertIn('neutral_exit_reason = "MARKET_REGIME_NEUTRAL_2_SAMPLES"', REGIME)
 
     def test_usa_neutral_exit_requires_two_consecutive_fresh_samples(self):
         state = {"candidate_direction": "", "candidate_count": 0}
