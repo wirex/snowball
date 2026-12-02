@@ -7,7 +7,8 @@ import threading
 import unittest
 from unittest.mock import patch
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from market_data_runtime import install_market_data_runtime
@@ -26,6 +27,8 @@ EXPECTED = {
     "_usa_market_regime_history_load",
     "_usa_market_regime_history_save",
     "_usa_market_regime_history_merge",
+    "_usa_kis_pinc_for_session",
+    "_usa_kis_exchange_routes_for_symbol",
     "_fetch_kis_kor_decision_snapshot",
     "_fetch_kis_usa_instrument_snapshot",
     "_fetch_kis_usa_macro_etf_snapshots",
@@ -151,6 +154,126 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(domestic["generated_at"], 2000.0)
         self.assertEqual(us_context["generated_at"], 2000.0)
 
+    def test_usa_kis_pinc_uses_current_day_only_for_live_sessions(self):
+        pinc = self.installed["_usa_kis_pinc_for_session"]
+        for session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+            with self.subTest(session=session):
+                self.assertEqual(pinc(session), "0")
+        for session in ("GAP", "CLOSED", "", None):
+            with self.subTest(session=session):
+                self.assertEqual(pinc(session), "1")
+
+    def test_kis_etf_exchange_routes_are_session_specific(self):
+        routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
+        self.assertEqual(routes("QQQ", "DAY"), ("BAQ",))
+        self.assertEqual(routes("SOXX", "DAY"), ("BAQ",))
+        self.assertEqual(routes("QQQ", "PREMARKET"), ("NAS",))
+        self.assertEqual(routes("SOXX", "AFTER"), ("NAS",))
+        self.assertEqual(routes("IEF", "DAY"), ("BAQ",))
+        self.assertEqual(routes("VIXY", "DAY"), ("BAA",))
+        self.assertEqual(routes("VIXY", "REGULAR"), ("AMS", "NAS"))
+        self.assertEqual(routes("USO", "DAY"), ("BAA",))
+        self.assertEqual(routes("UUP", "DAY"), ("BAY", "BAA"))
+        self.assertEqual(routes("UUP", "REGULAR"), ("NYS", "AMS"))
+        self.assertEqual(routes("SOXL", "DAY"), ("BAA",))
+        self.assertEqual(routes("SOXL", "REGULAR"), ("AMS",))
+        self.assertEqual(routes("UNKNOWN", "DAY"), ())
+        self.assertEqual(routes("UNKNOWN", "REGULAR"), ("NAS",))
+
+    def test_usa_minute_dataframe_ignores_stale_session_setting_and_rejects_old_response(self):
+        import pandas as pd
+        import re
+
+        now_kst = datetime(2026, 12, 2, 11, 30, tzinfo=ZoneInfo("Asia/Seoul"))
+        now_ts = now_kst.timestamp()
+        old_ny = datetime.fromtimestamp(
+            now_ts - 3600.0, ZoneInfo("America/New_York")
+        )
+        old_cache_frame = pd.DataFrame([{
+            "minute_key": old_ny.strftime("%Y%m%d%H%M"),
+            "stck_prpr": 100.0,
+        }])
+        old_cache_frame.attrs["bar_timezone"] = "America/New_York"
+        cache_key = "SOXX:BAQ:America/New_York:DAY"
+        request_calls = []
+        events = []
+
+        class FakeResponse:
+            def json(self):
+                return {
+                    "rt_cd": "0",
+                    "output2": [{
+                        "xymd": old_ny.strftime("%Y%m%d"),
+                        "xhms": old_ny.strftime("%H%M%S"),
+                        "last": "123.45",
+                        "open": "123.00",
+                        "high": "123.50",
+                        "low": "122.95",
+                        "evol": "100",
+                    }],
+                }
+
+        def fake_request(method, url, headers=None, params=None, timeout=5):
+            request_calls.append(dict(params or {}))
+            return FakeResponse()
+
+        namespace = {
+            "time": SimpleNamespace(time=lambda: now_ts),
+            "datetime": datetime,
+            "timezone": timezone,
+            "ZoneInfo": ZoneInfo,
+            "pd": pd,
+            "re": re,
+            "usa_session_from_kst": lambda value: "DAY",
+            "usa_kis_bar_timezone": lambda session: "America/New_York",
+            "minute_key_to_kst": lambda key, zone: (
+                datetime.strptime(key, "%Y%m%d%H%M")
+                .replace(tzinfo=ZoneInfo(zone))
+                .astimezone(ZoneInfo("Asia/Seoul"))
+            ),
+            "_as_kst_datetime": lambda value=None: (
+                value.astimezone(ZoneInfo("Asia/Seoul")) if value is not None else now_kst
+            ),
+            "LIVE_CONFIG": {
+                # Deliberately stale: current time and the common session resolver say DAY.
+                "USA_SESSION": "REGULAR",
+                "USA_KIS_MINUTE_CACHE_TTL_SEC": 15.0,
+                "_USA_KIS_MINUTE_DATA_CACHE": {
+                    cache_key: {
+                        "fetched_at": now_ts - 120.0,
+                        "frame": old_cache_frame,
+                    }
+                },
+            },
+            "CONFIG": {"URL_BASE": "https://kis.example"},
+            "build_headers": lambda tr_id: {"authorization": "Bearer test"},
+            "kis_request": fake_request,
+            "log_event_keepalive": lambda *args, **kwargs: events.append(args),
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+        namespace["usa_session_from_kst"] = lambda value: "DAY"
+        namespace["usa_kis_bar_timezone"] = lambda session: "America/New_York"
+        namespace["minute_key_to_kst"] = lambda key, zone: (
+            datetime.strptime(key, "%Y%m%d%H%M")
+            .replace(tzinfo=ZoneInfo(zone))
+            .astimezone(ZoneInfo("Asia/Seoul"))
+        )
+        namespace["_as_kst_datetime"] = lambda value=None: (
+            value.astimezone(ZoneInfo("Asia/Seoul")) if value is not None else now_kst
+        )
+        namespace["build_headers"] = lambda tr_id: {"authorization": "Bearer test"}
+        namespace["kis_request"] = fake_request
+        namespace["log_event_keepalive"] = lambda *args, **kwargs: events.append(args)
+
+        result = installed["fetch_usa_kis_minute_dataframe"]("SOXX")
+
+        self.assertTrue(result.empty)
+        self.assertEqual(len(request_calls), 1)
+        self.assertEqual(request_calls[0]["EXCD"], "BAQ")
+        self.assertEqual(request_calls[0]["PINC"], "0")
+        self.assertTrue(any("오래된 분봉 거부" in str(item) for item in events))
+
     def test_pure_kis_row_helpers(self):
         pick = self.installed["_kis_market_regime_pick"]
         to_float = self.installed["_kis_market_regime_float"]
@@ -197,10 +320,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(set(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")).issubset(result), True)
         self.assertNotIn("NQ", result)
         self.assertFalse(any(call[0] == "futures" for call in calls))
-        self.assertEqual(
-            [call[1] for call in calls if call[0] == "stock"],
-            ["QQQ", "SOXX"],
-        )
+        stock_calls = [call for call in calls if call[0] == "stock"]
+        self.assertEqual([call[1] for call in stock_calls], ["QQQ", "SOXX"])
+        self.assertEqual([call[2] for call in stock_calls], [("BAQ",), ("BAQ",)])
 
     def test_uup_kis_routes_prefer_nyse_and_keep_amex_fallback(self):
         calls = []
@@ -254,7 +376,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("BAY", "BAA", "NYS", "AMS"))
+        self.assertEqual(uup_call[1], ("BAY", "BAA"))
 
     def test_usa_kis_instrument_uses_larger_completed_minute_aggregate_for_trend(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
@@ -273,9 +395,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         def fake_api_get(path, tr_id, params, timeout=7):
             exchange = params["EXCD"]
             interval = int(params["NMIN"])
-            age = 4300.0 if exchange == "BAQ" else 12.0
+            age = 4300.0 if exchange == "BAY" else 12.0
             stamp = now_ts - age - interval * 60.0
-            api_calls.append((exchange, interval))
+            api_calls.append((exchange, interval, params["PINC"]))
             return {"bars": [{
                 "timestamp": stamp,
                 "open": 100.0, "high": 101.0,
@@ -338,25 +460,38 @@ class MarketDataRuntimeTests(unittest.TestCase):
         with patch("market_regime_strategy.build_usa_intraday_snapshot_from_bars",
                    side_effect=fake_build):
             snapshot, errors = installed["_fetch_kis_usa_instrument_snapshot"](
-                "SOXX", ("BAQ", "NAS"), now_ts,
+                "UUP", ("BAY", "BAA"), now_ts,
                 "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
             )
 
         self.assertEqual(errors, [])
         self.assertEqual(
             api_calls,
-            [("BAQ", 5), ("BAQ", 1), ("NAS", 5), ("NAS", 1)],
+            [("BAY", 5, "1"), ("BAY", 1, "0"), ("BAA", 5, "1"), ("BAA", 1, "0")],
         )
-        self.assertEqual(snapshot["source_exchange"], "NAS")
+        self.assertEqual(snapshot["source_exchange"], "BAA")
         self.assertEqual(snapshot["age_sec"], 12.0)
         self.assertEqual(
             [row["exchange"] for row in snapshot["exchange_diagnostics"]],
-            ["BAQ", "NAS"],
+            ["BAY", "BAA"],
         )
         self.assertEqual(
             [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
             [4300.0, 12.0],
         )
+        self.assertEqual(
+            [row["minute_pinc"] for row in snapshot["exchange_diagnostics"]],
+            ["0", "0"],
+        )
+        self.assertEqual(
+            [row["status"] for row in snapshot["exchange_diagnostics"]],
+            ["STALE", "READY"],
+        )
+        self.assertTrue(all(
+            row["trend_pinc"] == "1"
+            and row["requested_intervals"] == ["5m", "1m"]
+            for row in snapshot["exchange_diagnostics"]
+        ))
 
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({
