@@ -713,6 +713,10 @@ class MarketDataRuntimeTests(unittest.TestCase):
             "threading": threading,
             "usa_session_from_kst": lambda _value: "DAY",
             "LIVE_CONFIG": {},
+            "USA_MARKET_REGIME_HISTORY": {
+                "version": 1, "trade_date": "", "bars": {}, "last_save_ts": 0.0,
+            },
+            "USA_MARKET_REGIME_HISTORY_LOCK": threading.RLock(),
             "SYMBOL_MARKET_DB_DIR": os.path.join(self.db_tempdir.name, "collector"),
             "_safe_float": lambda value, default=None: (
                 float(value) if value is not None else default
