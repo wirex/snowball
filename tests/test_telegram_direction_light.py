@@ -4,6 +4,7 @@ from telegram_direction_light import (
     format_direction_labels,
     infer_telegram_market,
     normalize_telegram_market_title,
+    move_telegram_title_lights_to_front,
     prepend_telegram_direction_light,
     resolve_telegram_final_direction,
 )
@@ -101,11 +102,11 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🟢 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
         )
 
-    def test_session_active_header_uses_fixed_blue_light_adjacent_to_market(self):
+    def test_session_active_header_puts_direction_light_before_blue_marker(self):
         message = "⚪ 🔵 [USA] [SESSION] ACTIVE — USA PREMARKET"
         self.assertEqual(
             prepend_telegram_direction_light(message, "BEARISH"),
-            "🔵[USA] [SESSION] ACTIVE — USA PREMARKET",
+            "🔴 🔵[USA] [SESSION] ACTIVE — USA PREMARKET",
         )
 
     def test_session_start_and_end_headers_use_fixed_blue_light(self):
@@ -114,8 +115,8 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🔴 ⚪ [USA] [SESSION] START — USA AFTER 시작"
         )
         expected = (
-            "🔵[USA] [SESSION] END — USA REGULAR 종료\n"
-            "🔵[USA] [SESSION] START — USA AFTER 시작"
+            "🟢 🔵[USA] [SESSION] END — USA REGULAR 종료\n"
+            "🟢 🔵[USA] [SESSION] START — USA AFTER 시작"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BULLISH"), expected)
 
@@ -301,6 +302,26 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "DAY\n"
             "• 시각: 2026-11-27 12:22:01 KST",
         )
+
+    def test_session_title_keeps_direction_light_before_blue_and_market(self):
+        message = "🟢 🔵[USA] [SESSION] ACTIVE — USA GAP 거래 공백"
+        expected = "<b>🟢 🔵[USA] [SESSION] ACTIVE — USA GAP 거래 공백</b>"
+        self.assertEqual(normalize_telegram_market_title(message), expected)
+        self.assertEqual(move_telegram_title_lights_to_front(expected), expected)
+
+    def test_title_lights_move_before_market_and_category(self):
+        self.assertEqual(
+            move_telegram_title_lights_to_front("<b>[USA] 🔴 ⚠️ [ALERT] — 🔴 event detail</b>"),
+            "<b>🔴 [USA] ⚠️ [ALERT] — 🔴 event detail</b>",
+        )
+        self.assertEqual(
+            move_telegram_title_lights_to_front("[SYSTEM] 🟡 status"),
+            "🟡 [SYSTEM] status",
+        )
+
+    def test_title_without_a_traffic_light_is_unchanged(self):
+        message = "[SYSTEM] ready — monitoring"
+        self.assertEqual(move_telegram_title_lights_to_front(message), message)
 
     def test_market_title_normalization_is_idempotent(self):
         message = "🟢 🔴 [USA 조기 반전 관찰] 단기 하락 감지"
