@@ -441,7 +441,9 @@ LIVE_CONFIG = {
     "KOR_SESSION_VWAP_ENABLED": False,
     # 11.26.14: Independently monitor KOR CONTEXT while the USA QUANT loop runs in overlapping sessions.
     "DUAL_MARKET_MONITOR_ENABLED": True,
+    # Legacy worksheet alias: the active KOR path uses this only for migration fallback compatibility.
     "KOR_VWAP_ALLOCATION_PCT": 95.0,
+    # The following entry/exit parameters are inert legacy worksheet keys.
     "KOR_VWAP_MIN_AVG_DAILY_RANGE_PCT": 0.60,
     "KOR_VWAP_STOP_LOSS_PCT": 0.40,
     "KOR_VWAP_TAKE_PROFIT_PCT": 0.65,
