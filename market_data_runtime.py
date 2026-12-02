@@ -1499,6 +1499,13 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
                     f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 10)})"
                     + (f" | {'; '.join(exchange_errors)}" if exchange_errors else "")
                 )
+            elif exchange_errors:
+                # A usable fallback route may provide scoring, but failed
+                # exchange/interval attempts must remain visible in diagnostics.
+                result["errors"][f"ETF:{ticker}"] = (
+                    f"KIS {ticker} 대체 경로 사용/일부 조회 실패"
+                    f" | {'; '.join(exchange_errors)}"
+                )
         else:
             result["errors"][f"ETF:{ticker}"] = (
                 "KIS ETF 분봉 조회 실패"

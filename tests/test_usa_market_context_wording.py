@@ -85,6 +85,19 @@ class TestDecisionEngineMarketContext(unittest.TestCase):
         self.assertNotIn('"us_market_snapshot"', self.market_data)
         self.assertIn("symbol_market_db", self.server)
 
+    def test_all_usa_etf_route_fetch_diagnostics_are_reported(self):
+        runtime = (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8")
+        market_data = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
+
+        # Diagnostics cover all six decision ETFs, including the four macro
+        # proxies whose missing/old bars previously appeared only as DATA_WAIT.
+        self.assertIn('if isinstance(route_diagnostics, list):', runtime)
+        self.assertIn('("5m", "five_minute_fetch")', runtime)
+        self.assertIn('("1m", "one_minute_fetch")', runtime)
+        self.assertIn('source_errors.get(f"ETF:{key}")', runtime)
+        self.assertIn('elif exchange_errors:', market_data)
+        self.assertIn('대체 경로 사용/일부 조회 실패', market_data)
+
     def test_retired_parallel_trade_and_local_ai_workers_are_absent(self):
         for marker in (
             "def _evaluate_usa_nq_soxl_entry_risk(",

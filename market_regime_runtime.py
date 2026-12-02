@@ -292,11 +292,11 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
                 f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
             )
-            # Show both configured exchange routes for primary ETF anchors.
-            # This makes a stale DAYMARKET route distinguishable from a fresh
-            # native-exchange route without exposing raw KIS response payloads.
+            # Show route and per-interval KIS fetch diagnostics for every ETF,
+            # not only QQQ/SOXX. This distinguishes wrong EXCD, empty API
+            # output, parser rejection, stale bars, and a successful fallback.
             route_diagnostics = row.get("exchange_diagnostics")
-            if key in {"QQQ", "SOXX"} and isinstance(route_diagnostics, list):
+            if isinstance(route_diagnostics, list):
                 route_summaries = []
                 for route in route_diagnostics:
                     if not isinstance(route, dict):
@@ -306,13 +306,34 @@ def _market_regime_status_message(mode, result, now_kst=None):
                     route_age = _safe_float(route.get("age_sec"), None)
                     route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
                     if route_age is None:
-                        route_summaries.append(f"{route_exchange}:{route_status}")
+                        route_summary = f"{route_exchange}:{route_status}"
                     else:
-                        route_summaries.append(
-                            f"{route_exchange}:{route_age:.0f}s/{route_bars}b"
+                        route_summary = (
+                            f"{route_exchange}:{route_status}:{route_age:.0f}s/"
+                            f"{route_bars}x5m"
                         )
+                    for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
+                        fetch = route.get(fetch_key)
+                        if not isinstance(fetch, dict) or not fetch:
+                            continue
+                        ok = bool(fetch.get("success"))
+                        raw_count = int(_safe_float(fetch.get("raw_rows"), 0) or 0)
+                        parsed_count = int(_safe_float(fetch.get("parsed_rows"), 0) or 0)
+                        code = str(fetch.get("message_code") or "-")
+                        message = str(fetch.get("message") or "").strip()
+                        fields = str(fetch.get("output2_fields") or "").strip()
+                        detail = (
+                            f"{label}={'OK' if ok else 'FAIL'}"
+                            f"(raw={raw_count},parsed={parsed_count},code={code}"
+                        )
+                        if message:
+                            detail += f",msg={message[:65]}"
+                        if fields and fields != "[]":
+                            detail += f",fields={fields[:65]}"
+                        route_summary += " " + detail + ")"
+                    route_summaries.append(route_summary)
                 if route_summaries:
-                    item += " routes=[" + ",".join(route_summaries[:4]) + "]"
+                    item += " routes=[" + ";".join(route_summaries[:4]) + "]"
             route_errors = row.get("exchange_errors")
             if isinstance(route_errors, list) and route_errors:
                 item += " route_err=" + ";".join(str(error) for error in route_errors)[:100]
@@ -321,7 +342,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 item += f" ({reason[:70]})"
             quality_items.append(item)
         if quality_items:
-            lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:900])
+            lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:1800])
 
     # Show actual feed provenance so KIS data and external fallbacks are visible.
     source_rows = us_rows if mode == "KOR" else rows
@@ -340,11 +361,17 @@ def _market_regime_status_message(mode, result, now_kst=None):
     if isinstance(source_errors, dict) and source_errors:
         diagnostic_items = []
         for key in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP", "KIS"):
-            message = str(source_errors.get(key) or "").strip()
+            # ETF collector errors are keyed as ETF:<symbol>; support both
+            # that canonical form and the older plain-symbol form.
+            message = str(
+                source_errors.get(key)
+                or source_errors.get(f"ETF:{key}")
+                or ""
+            ).strip()
             if message:
-                diagnostic_items.append(f"{key}: {message[:180]}")
+                diagnostic_items.append(f"{key}: {message[:280]}")
         if diagnostic_items:
-            lines.append("• 수집 진단: " + " | ".join(diagnostic_items)[:700])
+            lines.append("• 수집 진단: " + " | ".join(diagnostic_items)[:1600])
 
     missing = details.get("missing")
     if isinstance(missing, list) and missing:
