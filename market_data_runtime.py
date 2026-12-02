@@ -240,9 +240,10 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7):
             if not str(config.get(key) or "").strip()
         ]
         last_error = str(globals().get("KIS_TOKEN_LAST_ERROR") or "").strip()
-        retry_after = _kis_market_regime_float(
-            globals().get("KIS_TOKEN_RETRY_AFTER"), default=0.0
-        )
+        try:
+            retry_after = float(globals().get("KIS_TOKEN_RETRY_AFTER") or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            retry_after = 0.0
         retry_seconds = max(0.0, retry_after - time.time())
         if missing:
             detail = f"인증 설정 누락: {','.join(missing)}"
