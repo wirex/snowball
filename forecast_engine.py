@@ -1353,14 +1353,14 @@ def score_usa_decision(snapshot, now_ts=None):
             row["freshness_usable"] = signal is not None
 
         nested_trend = item.get("trend") if isinstance(item, dict) else None
-        if (
-            is_support and isinstance(nested_trend, dict)
-            and str(nested_trend.get("basis") or "").upper()
-            == "SUPPORT_SPARSE_5M_REGRESSION"
-            and bool(nested_trend.get("ready"))
-        ):
-            trend_fallbacks.append(f"{key}: 실측 희소 5m 회귀 추세")
         if signal is not None:
+            if (
+                is_support and isinstance(nested_trend, dict)
+                and str(nested_trend.get("basis") or "").upper()
+                == "SUPPORT_SPARSE_5M_REGRESSION"
+                and bool(nested_trend.get("ready"))
+            ):
+                trend_fallbacks.append(f"{key}: 실측 희소 5m 회귀 추세")
             raw_values[key] = signal
             effective_signal = signal * freshness_factor
             values[key] = effective_signal
