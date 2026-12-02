@@ -459,8 +459,8 @@ _USA_KIS_EXCHANGE_ROUTES = {
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
-    "USO":  {"DAY": ("BAY",), "STANDARD": ("NYS",)},
-    "UUP":  {"DAY": ("BAY",), "STANDARD": ("NYS",)},
+    "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
+    "UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")},
     "SOXL": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXS": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
 }
@@ -673,7 +673,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         route_diagnostics.append({
                             "exchange": exchange,
                             "minute_pinc": pinc,
-                            "trend_pinc": "1",
+                            "trend_pinc": pinc,
                             "requested_intervals": ["5m", "1m"],
                             "timestamp": fallback.get("timestamp"),
                             "age_sec": fallback.get("age_sec"),
@@ -752,7 +752,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             route_diagnostics.append({
                 "exchange": exchange,
                 "minute_pinc": pinc,
-                "trend_pinc": "1",
+                "trend_pinc": pinc,
                 "requested_intervals": ["5m", "1m"],
                 "timestamp": minute_snapshot.get("timestamp"),
                 "age_sec": minute_snapshot.get("age_sec"),
