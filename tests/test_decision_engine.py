@@ -698,6 +698,47 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             self.assertEqual(row["momentum_score"], None)
             self.assertEqual(row["freshness_limit_sec"], 72.0 * 3600.0)
 
+    def test_usa_ief_uup_persisted_trend_context_is_used_without_momentum(self):
+        snapshot = {
+            key: snap(
+                -35.0 if key in {"VIXY", "USO", "UUP"} else 35.0,
+                key, key if key in {"VIXY", "USO", "IEF", "UUP"} else "",
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for key in ("IEF", "UUP"):
+            snapshot[key]["trend"] = {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": 2,
+                "required_bars": 10,
+                "reason": "sparse current candles",
+            }
+            snapshot[key]["usa_support_trend"] = {
+                "ready": True,
+                "trend_score": 28.0,
+                "trend_direction": "BULLISH",
+                "basis": "SUPPORT_SPARSE_5M_REGRESSION",
+                "regression_r2": 0.81,
+                "five_minute_bars": 4,
+                "last_bar_timestamp": NOW - 6 * 3600.0,
+            }
+            snapshot[key]["usa_support_trend_age_sec"] = 6 * 3600.0
+            # Old 1m momentum must not be replayed for slow macro context.
+            snapshot[key]["change_1m_pct"] = 99.0
+            snapshot[key]["change_5m_pct"] = 99.0
+            snapshot[key]["change_15m_pct"] = 99.0
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "READY")
+        for key in ("IEF", "UUP"):
+            row = result["factor_rows"][key]
+            self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
+            self.assertIsNone(row["momentum_score"])
+            self.assertEqual(row["trend_score"], 28.0)
+            self.assertEqual(row["freshness_state"], "CACHED_CONTEXT")
+            self.assertFalse(any(key in item for item in result["missing"]))
+
     def test_usa_day_session_excludes_previous_session_macro_bar(self):
         result = score_usa_decision({
             "off_session": True,
