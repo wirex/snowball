@@ -400,6 +400,17 @@ def _usa_market_regime_history_merge(symbol, incoming_bars, now_ts):
         return [dict(row) for row in merged]
 
 
+def _usa_kis_pinc_for_session(session):
+    """Use today's bars during live feeds; include prior day only off-session.
+
+    KIS PINC=0 requests the current trading date. PINC=1 includes the prior
+    trading date and is reserved for GAP/CLOSED, when no live bars are expected.
+    All collector calls here are first-page requests (NEXT="").
+    """
+    normalized = str(session or "").upper().strip()
+    return "0" if normalized in {"DAY", "PREMARKET", "REGULAR", "AFTER"} else "1"
+
+
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
     """Return a fresh 1m decision snapshot with the persisted native 5m trend."""
     from market_regime_strategy import (
@@ -413,6 +424,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
         )
     )
     cycle_key = usa_market_cycle_key(now_ts) or "NO_CYCLE"
+    pinc = _usa_kis_pinc_for_session(session)
     live_config = LIVE_CONFIG
     trend_cache = live_config.setdefault("_USA_KIS_5M_TREND_CACHE", {})
     minute_cache = live_config.setdefault("_USA_KIS_1M_BAR_CACHE", {})
@@ -473,7 +485,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "HHDFS76950200",
                         {
                             "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "5", "PINC": "1", "NEXT": "", "NREC": "120",
+                            "NMIN": "5", "PINC": pinc, "NEXT": "", "NREC": "120",
                             "FILL": "", "KEYB": "",
                         },
                     )
@@ -532,7 +544,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "HHDFS76950200",
                         {
                             "AUTH": "", "EXCD": exchange, "SYMB": symbol,
-                            "NMIN": "1", "PINC": "1", "NEXT": "", "NREC": "120",
+                            "NMIN": "1", "PINC": pinc, "NEXT": "", "NREC": "120",
                             "FILL": "", "KEYB": "",
                         },
                     )
@@ -561,6 +573,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         fallback_trend = fallback.get("trend") if isinstance(fallback.get("trend"), dict) else {}
                         route_diagnostics.append({
                             "exchange": exchange,
+                            "pinc": pinc,
+                            "requested_intervals": ["5m", "1m"],
                             "timestamp": fallback.get("timestamp"),
                             "age_sec": fallback.get("age_sec"),
                             "completed_bars": fallback.get("completed_bars"),
@@ -572,6 +586,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     else:
                         route_diagnostics.append({
                             "exchange": exchange,
+                            "pinc": pinc,
+                            "requested_intervals": ["5m", "1m"],
                             "status": "MINUTE_FETCH_FAILED",
                             "error": str(minute_exc)[:120],
                         })
@@ -624,6 +640,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "symbol": str(symbol).upper(),
                 "source_symbol": str(symbol).upper(),
                 "source_exchange": exchange,
+                "request_pinc": pinc,
                 "trend_history_source": "KIS DAYMARKET+PREMARKET+REGULAR",
                 "trend_source_frequency": "5m",
                 "source_frequency": "1m",
@@ -634,12 +651,27 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             )
             route_diagnostics.append({
                 "exchange": exchange,
+                "pinc": pinc,
+                "requested_intervals": ["5m", "1m"],
                 "timestamp": minute_snapshot.get("timestamp"),
                 "age_sec": minute_snapshot.get("age_sec"),
                 "completed_bars": minute_snapshot.get("completed_bars"),
+                "trend_timestamp": (
+                    trend_snapshot.get("timestamp")
+                    if isinstance(trend_snapshot, dict) else None
+                ),
+                "trend_age_sec": (
+                    trend_snapshot.get("age_sec")
+                    if isinstance(trend_snapshot, dict) else None
+                ),
                 "trend_ready": bool(trend.get("ready")),
                 "trend_bars": trend.get("five_minute_bars"),
-                "status": "READY" if bool(trend.get("ready")) else "PARTIAL",
+                "status": (
+                    "STALE" if (
+                        session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
+                        and _safe_float(minute_snapshot.get("age_sec"), float("inf")) > 180.0
+                    ) else ("READY" if bool(trend.get("ready")) else "PARTIAL")
+                ),
             })
             _keep_better_snapshot(minute_snapshot)
             # Do not stop at the first route with enough history. DAYMARKET
@@ -1060,6 +1092,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
     # KIS overseas-stock xhms/minute_key is New York exchange time for BAA DAY as well.
     bar_timezone = usa_kis_bar_timezone(session)
     cache = LIVE_CONFIG.setdefault("_USA_KIS_MINUTE_DATA_CACHE", {})
+    pinc = _usa_kis_pinc_for_session(session)
     cache_key = f"{ticker}:{exchange}:{bar_timezone}"
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
     now_ts = time.time()
@@ -1087,7 +1120,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         "EXCD": exchange,
         "SYMB": ticker,
         "NMIN": "1",
-        "PINC": "1",
+        "PINC": pinc,
         "NEXT": "",
         "NREC": "120",
         "FILL": "",
@@ -1924,6 +1957,7 @@ def install_market_data_runtime(namespace):
         "_usa_market_regime_history_load",
         "_usa_market_regime_history_save",
         "_usa_market_regime_history_merge",
+        "_usa_kis_pinc_for_session",
         "_fetch_kis_kor_decision_snapshot",
         "_fetch_kis_usa_instrument_snapshot",
         "_fetch_kis_usa_macro_etf_snapshots",
