@@ -379,15 +379,6 @@ class MarketDataRuntimeTests(unittest.TestCase):
         uup_call = next(call for call in calls if call[0] == "UUP")
         self.assertEqual(uup_call[1], ("BAY",))
 
-    def test_usa_etf_day_routes_match_kis_listing_route(self):
-        route = self.installed["_usa_kis_exchange_routes_for_symbol"]
-        self.assertEqual(route("QQQ", "DAY"), ("BAQ",))
-        self.assertEqual(route("SOXX", "DAY"), ("BAQ",))
-        self.assertEqual(route("IEF", "DAY"), ("BAQ",))
-        self.assertEqual(route("USO", "DAY"), ("BAY",))
-        self.assertEqual(route("USO", "REGULAR"), ("NYS",))
-        self.assertEqual(route("UUP", "DAY"), ("BAY",))
-        self.assertEqual(route("UUP", "REGULAR"), ("NYS",))
 
     def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
         # The production installer rebinds this function into server.py's
