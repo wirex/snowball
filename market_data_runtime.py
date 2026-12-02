@@ -2031,14 +2031,11 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                             continuation = str(
                                 payload.get("_kis_tr_cont") or ""
                             ).strip().upper()
-                            if continuation not in {"M", "F"} or not page_bars:
+                            if not page_bars:
                                 break
-                            request_tr_cont = "N"
 
-                            # Stop once the DB has enough consecutive bars
-                            # for this KOR context input. A full 390-bar 1m
-                            # session is unnecessary just to calculate the
-                            # 15-minute momentum horizons.
+                            # First use the current page to see whether the
+                            # required regular-session run is already present.
                             regular_stamps = []
                             for saved_bar in parsed_by_timestamp.values():
                                 saved_stamp = _symbol_market_db_number(
@@ -2071,6 +2068,17 @@ def _fetch_kis_usa_kor_context_history(now_ts=None, symbols=None):
                                 prior_stamp = saved_stamp
                             if longest_run >= target_run:
                                 break
+
+                            # KIS limits NREC to 120 rows. Some responses omit
+                            # the tr_cont response header even when a full page
+                            # is returned; NEXT/PINC/KEYB must still be used to
+                            # walk back to the prior U.S. regular-session bars.
+                            page_has_more = (
+                                continuation in {"M", "F"} or len(raw_rows) >= 120
+                            )
+                            if not page_has_more:
+                                break
+                            request_tr_cont = "N"
 
                             oldest_ts = min(
                                 float(bar["timestamp"]) for bar in page_bars
