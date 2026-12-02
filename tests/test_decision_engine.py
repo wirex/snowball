@@ -161,7 +161,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_rows"]["USO"]["freshness_limit_sec"], 900.0)
         self.assertTrue(any("USO" in item for item in result["missing"]))
 
-    def test_usa_all_one_minute_etfs_use_180s_freshness_even_off_session(self):
+    def test_usa_anchors_keep_180s_and_support_etfs_allow_15_minutes(self):
         snapshot = {
             key: snap(10.0, key, key if key not in {"QQQ", "SOXX"} else "")
             for key in SIMPLE_US_WEIGHTS
@@ -175,7 +175,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 key: result["factor_rows"][key]["freshness_limit_sec"]
                 for key in SIMPLE_US_WEIGHTS
             },
-            {key: 180.0 for key in SIMPLE_US_WEIGHTS},
+            {
+                "QQQ": 180.0, "SOXX": 180.0,
+                "VIXY": 900.0, "USO": 900.0, "IEF": 900.0, "UUP": 900.0,
+            },
         )
 
     def test_usa_support_etf_freshness_decay_bands_reduce_score_and_consensus(self):
@@ -205,6 +208,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 self.assertAlmostEqual(
                     result["effective_factor_weights"]["VIXY"],
                     SIMPLE_US_WEIGHTS["VIXY"] * factor,
+                    places=2,
+                )
+                self.assertAlmostEqual(
+                    result["confidence"],
+                    100.0 - SIMPLE_US_WEIGHTS["VIXY"] * (1.0 - factor),
                     places=2,
                 )
                 self.assertEqual(result["status"], "PARTIAL" if factor < 1.0 else "READY")
