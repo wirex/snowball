@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.23
+# Version: 12.02.24
+# 12.02.24: Age-decay stale USA supporting ETF context; keep QQQ/SOXX strict.
 # 12.02.23: Require fresh USA ETF inputs in every session and de-duplicate confirmed neutral exit alerts.
 # 12.02.22: Preserve sparse trend wait reasons and use DECISION_ENGINE for all direction rows.
 # 12.02.21: Score sparse completed ETF candles with elapsed-time horizons; retain real gaps.
