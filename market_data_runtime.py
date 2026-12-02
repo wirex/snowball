@@ -286,12 +286,24 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
 def _symbol_market_db_get_snapshots(symbols, now_ts=None):
     """Read each requested symbol from its own SQLite database file."""
     current_ts = float(now_ts if now_ts is not None else time.time())
-    return {
-        str(symbol).upper(): _symbol_market_db_get_snapshot(
-            symbol, now_ts=current_ts
+    result = {}
+    errors = {}
+    for symbol in symbols:
+        ticker = str(symbol).upper()
+        snapshot = _symbol_market_db_get_snapshot(
+            ticker, now_ts=current_ts
         )
-        for symbol in symbols
-    }
+        result[ticker] = snapshot
+        database_state = (
+            snapshot.get("symbol_db")
+            if isinstance(snapshot, dict) else None
+        )
+        error = str((database_state or {}).get("last_error") or "")
+        if error:
+            errors[ticker] = error
+    result["source"] = "KIS OpenAPI per-symbol database"
+    result["errors"] = errors
+    return result
 
 
 
@@ -1470,18 +1482,34 @@ def _refresh_usa_symbol_market_db(now_ts=None):
     return database_rows
 
 
+def _market_regime_read_usa_symbol_db_snapshot(now_ts=None):
+    """Read the six per-symbol databases and recalculate freshness at read time."""
+    from market_regime_strategy import fetch_simple_us_market_snapshot
+
+    current_ts = float(now_ts if now_ts is not None else time.time())
+    return fetch_simple_us_market_snapshot(
+        now_ts=current_ts,
+        kis_snapshot_fetcher=lambda now_ts: _symbol_market_db_get_snapshots(
+            ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            now_ts=now_ts,
+        ),
+    )
+
+
 def _market_regime_fetch_shared_usa_snapshot(
     force=False, allow_fetch=True, now_ts=None,
 ):
-    """One synchronized USA ETF collection/cache used by both KOR and USA scorers."""
-    def _fetch(now_ts):
+    """Throttle KIS collection once, then read the same per-symbol DB for each engine."""
+    current_ts = float(now_ts if now_ts is not None else time.time())
+
+    def _fetch(fetch_ts):
         from market_regime_strategy import fetch_simple_us_market_snapshot
         return fetch_simple_us_market_snapshot(
-            now_ts=now_ts,
+            now_ts=fetch_ts,
             kis_snapshot_fetcher=_refresh_usa_symbol_market_db,
         )
 
-    return _market_data_cached_snapshot(
+    _market_data_cached_snapshot(
         "USA",
         "snapshot",
         "fetched_at",
@@ -1489,21 +1517,26 @@ def _market_regime_fetch_shared_usa_snapshot(
         _fetch,
         force=force,
         allow_fetch=allow_fetch,
-        now_ts=now_ts,
+        now_ts=current_ts,
+    )
+    # Do not return the cached aggregate: re-read each symbol database so its
+    # freshness age advances from the actual completed-bar timestamp every time.
+    return _market_regime_read_usa_symbol_db_snapshot(now_ts=current_ts)
+
+
+def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
+    """Read the exact per-symbol database records used by USA scoring."""
+    return _market_regime_fetch_shared_usa_snapshot(
+        force=force, allow_fetch=True, now_ts=now_ts
     )
 
 
-def _market_regime_fetch_kor_us_context(force=False):
-    """Read the exact shared per-symbol database snapshot used by USA."""
+def _market_regime_fetch_usa_snapshot(
+    force=False, allow_fetch=True, range_period="5d", now_ts=None,
+):
+    """Read the exact per-symbol database records used by KOR scoring."""
     return _market_regime_fetch_shared_usa_snapshot(
-        force=force, allow_fetch=True
-    )
-
-
-def _market_regime_fetch_usa_snapshot(force=False, allow_fetch=True, range_period="5d"):
-    """Read the exact shared per-symbol database snapshot used by KOR."""
-    return _market_regime_fetch_shared_usa_snapshot(
-        force=force, allow_fetch=allow_fetch
+        force=force, allow_fetch=allow_fetch, now_ts=now_ts
     )
 
 
@@ -2448,6 +2481,7 @@ def install_market_data_runtime(namespace):
         "_symbol_market_db_get_snapshots",
         "_refresh_usa_symbol_market_db",
         "_market_regime_fetch_shared_usa_snapshot",
+        "_market_regime_read_usa_symbol_db_snapshot",
         "_kis_market_regime_pick",
         "_kis_market_regime_float",
         "_kis_market_regime_parse_bars",
