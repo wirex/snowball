@@ -27,6 +27,7 @@ EXPECTED = {
     "_usa_market_regime_history_save",
     "_usa_market_regime_history_merge",
     "_usa_kis_pinc_for_session",
+    "_usa_kis_exchange_routes_for_symbol",
     "_fetch_kis_kor_decision_snapshot",
     "_fetch_kis_usa_instrument_snapshot",
     "_fetch_kis_usa_macro_etf_snapshots",
@@ -161,6 +162,23 @@ class MarketDataRuntimeTests(unittest.TestCase):
             with self.subTest(session=session):
                 self.assertEqual(pinc(session), "1")
 
+    def test_kis_etf_exchange_routes_are_session_specific(self):
+        routes = self.installed["_usa_kis_exchange_routes_for_symbol"]
+        self.assertEqual(routes("QQQ", "DAY"), ("BAQ",))
+        self.assertEqual(routes("SOXX", "DAY"), ("BAQ",))
+        self.assertEqual(routes("QQQ", "PREMARKET"), ("NAS",))
+        self.assertEqual(routes("SOXX", "AFTER"), ("NAS",))
+        self.assertEqual(routes("IEF", "DAY"), ("BAQ",))
+        self.assertEqual(routes("VIXY", "DAY"), ("BAA",))
+        self.assertEqual(routes("VIXY", "REGULAR"), ("AMS", "NAS"))
+        self.assertEqual(routes("USO", "DAY"), ("BAA",))
+        self.assertEqual(routes("UUP", "DAY"), ("BAY", "BAA"))
+        self.assertEqual(routes("UUP", "REGULAR"), ("NYS", "AMS"))
+        self.assertEqual(routes("SOXL", "DAY"), ("BAA",))
+        self.assertEqual(routes("SOXL", "REGULAR"), ("AMS",))
+        self.assertEqual(routes("UNKNOWN", "DAY"), ())
+        self.assertEqual(routes("UNKNOWN", "REGULAR"), ("NAS",))
+
     def test_pure_kis_row_helpers(self):
         pick = self.installed["_kis_market_regime_pick"]
         to_float = self.installed["_kis_market_regime_float"]
@@ -207,10 +225,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(set(("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")).issubset(result), True)
         self.assertNotIn("NQ", result)
         self.assertFalse(any(call[0] == "futures" for call in calls))
-        self.assertEqual(
-            [call[1] for call in calls if call[0] == "stock"],
-            ["QQQ", "SOXX"],
-        )
+        stock_calls = [call for call in calls if call[0] == "stock"]
+        self.assertEqual([call[1] for call in stock_calls], ["QQQ", "SOXX"])
+        self.assertEqual([call[2] for call in stock_calls], [("BAQ",), ("BAQ",)])
 
     def test_uup_kis_routes_prefer_nyse_and_keep_amex_fallback(self):
         calls = []
@@ -264,7 +281,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
             now_ts=1_800_000_000.0
         )
         uup_call = next(call for call in calls if call[0] == "UUP")
-        self.assertEqual(uup_call[1], ("BAY", "BAA", "NYS", "AMS"))
+        self.assertEqual(uup_call[1], ("BAY", "BAA"))
 
     def test_usa_kis_instrument_uses_larger_completed_minute_aggregate_for_trend(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
@@ -283,7 +300,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         def fake_api_get(path, tr_id, params, timeout=7):
             exchange = params["EXCD"]
             interval = int(params["NMIN"])
-            age = 4300.0 if exchange == "BAQ" else 12.0
+            age = 4300.0 if exchange == "BAY" else 12.0
             stamp = now_ts - age - interval * 60.0
             api_calls.append((exchange, interval, params["PINC"]))
             return {"bars": [{
@@ -348,20 +365,20 @@ class MarketDataRuntimeTests(unittest.TestCase):
         with patch("market_regime_strategy.build_usa_intraday_snapshot_from_bars",
                    side_effect=fake_build):
             snapshot, errors = installed["_fetch_kis_usa_instrument_snapshot"](
-                "SOXX", ("BAQ", "NAS"), now_ts,
+                "UUP", ("BAY", "BAA"), now_ts,
                 "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
             )
 
         self.assertEqual(errors, [])
         self.assertEqual(
             api_calls,
-            [("BAQ", 5, "1"), ("BAQ", 1, "0"), ("NAS", 5, "1"), ("NAS", 1, "0")],
+            [("BAY", 5, "1"), ("BAY", 1, "0"), ("BAA", 5, "1"), ("BAA", 1, "0")],
         )
-        self.assertEqual(snapshot["source_exchange"], "NAS")
+        self.assertEqual(snapshot["source_exchange"], "BAA")
         self.assertEqual(snapshot["age_sec"], 12.0)
         self.assertEqual(
             [row["exchange"] for row in snapshot["exchange_diagnostics"]],
-            ["BAQ", "NAS"],
+            ["BAY", "BAA"],
         )
         self.assertEqual(
             [row["age_sec"] for row in snapshot["exchange_diagnostics"]],
