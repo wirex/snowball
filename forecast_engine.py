@@ -967,6 +967,7 @@ def _ready_result(
     extra=None,
     consensus_values=None,
     consensus_weights=None,
+    component_values=None,
 ):
     score, direction, confidence = _weighted_summary(values, weights)
     if isinstance(consensus_values, dict) and isinstance(consensus_weights, dict):
@@ -983,7 +984,11 @@ def _ready_result(
         "confidence_basis": "weighted_directional_consensus_pct",
         "reason": reason,
         "component_scores": {
-            key: round(values[key] * 100.0, 2) for key in weights
+            key: round(
+                (component_values if isinstance(component_values, dict) else values).get(key, values[key])
+                * 100.0, 2
+            )
+            for key in weights
         },
         "factor_weights": dict(weights),
         "factor_rows": component_rows,
@@ -1007,6 +1012,7 @@ def _partial_result(
     extra=None,
     consensus_values=None,
     consensus_weights=None,
+    component_values=None,
 ):
     """Score available factors at fixed weights; unavailable factors contribute zero."""
     weighted_values = {
@@ -1032,8 +1038,13 @@ def _partial_result(
         "confidence_basis": "weighted_directional_consensus_pct",
         "reason": reason,
         "component_scores": {
-            key: round(_clamp(values[key]) * 100.0, 2)
-            if key in values else None
+            key: round(
+                _clamp(
+                    (component_values if isinstance(component_values, dict) else values).get(key)
+                ) * 100.0, 2
+            )
+            if key in (component_values if isinstance(component_values, dict) else values)
+            else None
             for key in weights
         },
         "factor_weights": dict(weights),
@@ -1355,7 +1366,7 @@ def score_usa_decision(snapshot, now_ts=None):
             values[key] = effective_signal
             row["raw_score"] = round(signal * 100.0, 2)
             row["effective_score"] = round(effective_signal * 100.0, 2)
-            row["score"] = row["effective_score"]
+            row["score"] = row["raw_score"]
             consensus_weights[key] = (
                 float(SIMPLE_US_WEIGHTS[key]) * freshness_factor
             )
@@ -1376,7 +1387,7 @@ def score_usa_decision(snapshot, now_ts=None):
         key in values for key in USA_SUPPORT_ETF_KEYS
     )
     component_scores = {
-        key: round(values[key] * 100.0, 2) if key in values else None
+        key: round(raw_values[key] * 100.0, 2) if key in raw_values else None
         for key in SIMPLE_US_WEIGHTS
     }
     effective_factor_weights = {
@@ -1439,6 +1450,7 @@ def score_usa_decision(snapshot, now_ts=None):
             extra=extra,
             consensus_values=raw_values,
             consensus_weights=consensus_weights,
+            component_values=raw_values,
         )
 
     return _ready_result(
@@ -1454,6 +1466,7 @@ def score_usa_decision(snapshot, now_ts=None):
         extra=extra,
         consensus_values=raw_values,
         consensus_weights=consensus_weights,
+        component_values=raw_values,
     )
 
 
