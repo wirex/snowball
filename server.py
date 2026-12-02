@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.21
+# Version: 12.02.22
+# 12.02.22: Preserve sparse trend wait reasons and use DECISION_ENGINE for all direction rows.
 # 12.02.21: Score sparse completed ETF candles with elapsed-time horizons; retain real gaps.
 # 12.02.20: Restore fixed-weight KOR/USA PARTIAL scoring, trend-only fallback and quality-complete DAY context.
 # 12.02.18: Send KIS tr_cont on history pages; cache KOR context only after complete regular-session bar runs.
@@ -505,14 +506,14 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "SESSION_EMA",
+    "CURRENT_RESOLVED_MARKET_TYPE": "DECISION_ENGINE",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "SESSION_EMA",
+    "RESOLVED_ENGINE": "DECISION_ENGINE",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -4500,8 +4501,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             )
         sheet_trend_direction = _explicit_event_direction
 
-    # 11.19.14: Store the final direction algorithm under an explicit Google Sheets column name.
-    # Keep the sheet label aligned with the single completed 5-minute EMA20 direction authority.
+    # 12.02.22: Store the shared KOR/USA Decision Engine under DIRECTION_ALGORITHM.
     def _sheet_direction_algorithm_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -4534,9 +4534,19 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
-            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
+            return "DECISION_ENGINE"
 
-        # 매매 알림에 명시된 전용 진입 전략은 우선 보존한다.
+        # KOR/USA 방향·시작·최종 방향 및 매매 신호는 단일 Decision Engine으로 기록한다.
+        # 서버 시작 시 세션 전환보다 방향 이벤트가 먼저 기록되더라도 구형 SESSION_EMA가 남지 않는다.
+        if (
+            is_direction_row
+            or is_start_direction_row
+            or is_final_direction_row
+            or is_trade_signal_row
+        ):
+            return "DECISION_ENGINE"
+
+        # 비방향 관찰 알림에 명시된 전용 관찰 라벨만 별도로 보존한다.
         # BOS 표기는 현재 최종 방향 권한 엔진인 30 x 5분봉 구조로 분류한다.
         entry_match = re.search(
             r"진입\s*신호\s*엔진\s*:\s*([^\n|]+)",
@@ -4559,7 +4569,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                         or is_start_direction_row or is_final_direction_row
                         or is_buy_signal_row
                     ):
-                        return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
+                        return "DECISION_ENGINE"
                     return "BOS_CHOCH_WATCH_5M"
                 if entry_label in ("EMA20_1M", "EMA20_3M", "EMA20_5M", "EMA30_3M", "SESSION_EMA") and (
                     is_trade_signal_row or is_direction_row
@@ -4570,7 +4580,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 확정 방향/시작 방향/매매 신호는 활성 세션의 EMA 주기/분봉 엔진으로 기록한다.
+        # Legacy fallback: all confirmed market-direction events belong to DECISION_ENGINE.
         if (
             is_direction_row
             or is_start_direction_row
@@ -4580,12 +4590,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
         ):
-            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
+            return "DECISION_ENGINE"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
             return "SOX_TREND_PULLBACK"
         if "EMA520" in upper or "EMA5/EMA20" in upper or "EMA5/EMA10" in upper:
-            return str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "SESSION_EMA")
+            return "DECISION_ENGINE"
         if "MAJOR SWING" in upper or "MAJOR_SWING" in upper:
             return "MAJOR_SWING_3M"
         if is_confirmed_fill_row:
