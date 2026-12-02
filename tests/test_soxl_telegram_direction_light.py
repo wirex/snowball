@@ -20,7 +20,6 @@ class TestTelegramDirectionLight(unittest.TestCase):
         source = (ROOT / "server.py").read_text(encoding="utf-8")
         self.assertIn("normalize_telegram_market_title", source)
         self.assertIn("move_telegram_title_lights_to_front", source)
-        self.assertIn("if _verified_trade_fill:\\n        telegram_msg = str(msg)", source)
         self.assertIn("if apply_direction_light:", source)
         self.assertIn(
             "telegram_msg = normalize_telegram_market_title(telegram_msg)",
@@ -30,6 +29,10 @@ class TestTelegramDirectionLight(unittest.TestCase):
             "telegram_msg = prepend_telegram_direction_light("
         )
         fill_restore_position = source.index("if _verified_trade_fill:")
+        fill_light_position = source.index(
+            "telegram_msg = prepend_telegram_direction_light(",
+            fill_restore_position,
+        )
         title_position = source.index(
             "telegram_msg = normalize_telegram_market_title(telegram_msg)"
         )
@@ -38,7 +41,8 @@ class TestTelegramDirectionLight(unittest.TestCase):
         )
         html_position = source.index("telegram_msg = escape_telegram_html(telegram_msg)")
         self.assertLess(light_position, fill_restore_position)
-        self.assertLess(fill_restore_position, title_position)
+        self.assertLess(fill_restore_position, fill_light_position)
+        self.assertLess(fill_light_position, title_position)
         self.assertLess(title_position, move_position)
         self.assertLess(move_position, html_position)
 
