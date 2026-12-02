@@ -3782,6 +3782,8 @@ def install_market_data_runtime(namespace):
         "_symbol_market_db_upsert_bars",
         "_symbol_market_db_get_bars",
         "_symbol_market_db_get_slow_5m_history",
+        "_symbol_market_db_upsert_trend_context",
+        "_symbol_market_db_get_trend_context",
         "_symbol_market_db_latest_cycle_key",
         "_symbol_market_db_get_fetch_state",
         "_symbol_market_db_should_fetch",
