@@ -1189,14 +1189,11 @@ def print_day_summary(
 
     filter_rate = (
         (
-            total_events
-            - actionable_events
+            (total_events - actionable_events) / total_events * 100.0
         )
-        / total_events
-        * 100.0
+        if total_events
+        else 0.0
     )
-    if total_events else 0.0
-
     print(
         f"{date_key} | "
         f"events={total_events} | "
