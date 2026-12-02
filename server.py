@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.45
+# Version: 12.02.46
+# 12.02.46: Align runtime installer contract tests with exported per-symbol slow-history helpers.
 # 12.02.45: Route IEF through NASDAQ-only history; persist KIS OAuth tokens and diagnose HTTP 403 responses.
 # 12.02.44: Close SQLite test fixture connection and align USA route diagnostic tests.
 # 12.02.42: Bind slow trend DB helpers and align regression coverage with IEF/UUP KIS routes.
@@ -47,7 +48,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.45"
+VERSION = "12.02.46"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
