@@ -2202,13 +2202,11 @@ def send_telegram_message(
             )
 
     # 11.27.09: Standardize the market-first title on every outgoing Telegram message.
-    telegram_msg = normalize_telegram_market_title(telegram_msg)
-    # Purpose/category overlays removed; automatic trade output mirrors worksheet fill history.
-
-    # Fill history body is restored verbatim; apply title-only light positioning
-    # afterwards so verified execution alerts follow the same heading contract.
+    # Fill history body is restored verbatim. The Telegram-only title formatter
+    # runs afterwards so verified execution alerts follow the same heading contract.
     if _verified_trade_fill:
         telegram_msg = str(msg)
+    telegram_msg = normalize_telegram_market_title(telegram_msg)
     telegram_msg = move_telegram_title_lights_to_front(telegram_msg)
 
     # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
