@@ -320,19 +320,19 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 "_source_session": "DAY",
             }]
             upsert(
-                ticker, minute_bars, source_exchange="NAS",
+                ticker, 1, minute_bars, source_exchange="NAS",
                 source_timezone="America/New_York", fetched_at=now_ts,
                 source_session="REGULAR", cycle_key="2026-12-01",
                 interval_minutes=1,
             )
             upsert(
-                ticker, five_minute_bars, source_exchange="NAS",
+                ticker, 5, five_minute_bars, source_exchange="NAS",
                 source_timezone="America/New_York", fetched_at=now_ts,
                 source_session="REGULAR", cycle_key="2026-12-01",
                 interval_minutes=5,
             )
             upsert(
-                ticker, day_bars, source_exchange="BAA",
+                ticker, 1, day_bars, source_exchange="BAA",
                 source_timezone="Asia/Seoul", fetched_at=now_ts,
                 source_session="DAY", cycle_key="2026-12-02",
                 interval_minutes=1,
