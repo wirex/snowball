@@ -470,6 +470,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
         }
         namespace = {
             "threading": threading,
+            "SYMBOL_MARKET_DB_DIR": os.path.join(self.db_tempdir.name, "history"),
             "USA_MARKET_REGIME_HISTORY": history_state,
             "USA_MARKET_REGIME_HISTORY_LOCK": threading.RLock(),
         }
