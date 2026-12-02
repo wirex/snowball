@@ -18,7 +18,7 @@ USA_LIVE_ETF_FRESHNESS_SEC = 180.0
 USA_NATIVE_5M_COMPLETION_GRACE_SEC = 120.0
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
 USA_SUPPORT_ETF_KEYS = frozenset({"VIXY", "USO", "IEF", "UUP"})
-USA_SUPPORT_ETF_MAX_AGE_SEC = 900.0
+USA_SUPPORT_ETF_MAX_AGE_SEC = 1800.0
 # IEF/UUP are slow macro context: retain the last good KIS snapshot for up to 72h.
 USA_SLOW_CONTEXT_ETF_KEYS = frozenset({"IEF", "UUP"})
 USA_SLOW_CONTEXT_MAX_AGE_SEC = 72.0 * 3600.0
@@ -1362,7 +1362,7 @@ def score_usa_decision(snapshot, now_ts=None):
         is_support = key in USA_SUPPORT_ETF_KEYS
 
         # QQQ/SOXX remain strict. Supporting ETFs may contribute stale context
-        # for at most 15 minutes, with a time-based contribution multiplier.
+        # for at most 30 minutes, with a time-based contribution multiplier.
         limit = (
             (USA_SLOW_CONTEXT_MAX_AGE_SEC if key in USA_SLOW_CONTEXT_ETF_KEYS else USA_SUPPORT_ETF_MAX_AGE_SEC)
             if is_support else USA_LIVE_ETF_FRESHNESS_SEC
