@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.39
-# 12.02.39: Refresh trend freshness on valid parsed KIS responses even when no new completed 5m bar is stored.
+# Version: 12.02.40
+# 12.02.40: Refresh trend freshness on valid parsed KIS responses even when no new completed 5m bar is stored.
 # 12.02.37: Calculate completed-trend freshness from successful 5m data receipt time.
 # 12.02.27: Keep last-known IEF/UUP macro context for up to 72h; use trend only, never cached 1m momentum.
 # 12.02.25: Require QQQ/SOXX/VIXY core and weight sparse-regression trend quality.
@@ -42,7 +42,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.39"
+VERSION = "12.02.40"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
