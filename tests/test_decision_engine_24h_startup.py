@@ -185,7 +185,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             builder,
         )
 
-    def test_telegram_direction_changes_have_no_one_minute_cooldown(self):
+    def test_telegram_only_sends_when_confirmed_state_changes(self):
         messages = []
         state = {
             "state_load_error": False,
@@ -222,18 +222,26 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
                 "score": 20.0,
             }
 
-        self.assertTrue(notify("USA", result("BULLISH", "bar-1"), start))
-        # Opposite direction still requires two different completed bars.
-        self.assertFalse(notify(
-            "USA", result("BEARISH", "bar-2"), start + timedelta(seconds=10)
-        ))
-        # The second distinct confirmation sends immediately, even 30 seconds
-        # after the previous notification.
-        self.assertTrue(notify(
-            "USA", result("BEARISH", "bar-3"), start + timedelta(seconds=30)
-        ))
+        # First scoreable sample sets a baseline silently; same state stays silent.
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-1"), start))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-2"), start + timedelta(seconds=10)))
+        self.assertEqual(messages, [])
+        self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
+
+        # A change must be seen on two distinct completed bars. No time-based
+        # Telegram cooldown remains, so the second confirmation sends right away.
+        self.assertFalse(notify("USA", result("BULLISH", "bar-3"), start + timedelta(seconds=20)))
+        self.assertTrue(notify("USA", result("BULLISH", "bar-4"), start + timedelta(seconds=30)))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(state["notifications"]["USA"]["direction"], "BULLISH")
+
+        # Identical state is ignored again; the reverse transition also sends
+        # as soon as its second distinct completed sample confirms it.
+        self.assertFalse(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-6"), start + timedelta(seconds=50)))
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-7"), start + timedelta(seconds=55)))
         self.assertEqual(len(messages), 2)
-        self.assertEqual(state["notifications"]["USA"]["direction"], "BEARISH")
+        self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
         self.assertNotIn("MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC", SERVER)
         self.assertNotIn("sent_at_ts", REGIME)
 
