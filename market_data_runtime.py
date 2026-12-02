@@ -431,11 +431,27 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session):
     ticker = str(symbol or "").upper().strip()
     normalized = str(session or "").upper().strip()
     profile = _USA_KIS_EXCHANGE_ROUTES.get(ticker)
-    if not isinstance(profile, dict):
-        # Unknown symbols must not use a regular-market route during DAY.
-        return () if normalized == "DAY" else ("NAS",)
-    route_key = "DAY" if normalized == "DAY" else "STANDARD"
-    return tuple(profile.get(route_key) or ())
+    if isinstance(profile, dict):
+        route_key = "DAY" if normalized == "DAY" else "STANDARD"
+        return tuple(profile.get(route_key) or ())
+
+    # Account-ledger listing metadata covers non-ETF symbols. Preserve the
+    # legacy NASD fallback only outside DAY; never query NAS during a DAY feed
+    # just because the ticker's listing venue is unknown.
+    exchange_map = LIVE_CONFIG.get("_USA_TICKER_EXCHANGE_MAP") or {}
+    listing = str(exchange_map.get(ticker) or "").upper().strip()
+    if listing not in {"NASD", "NYSE", "AMEX"}:
+        if ticker in {"SOXL", "SOXS"}:
+            listing = "AMEX"
+        elif normalized != "DAY":
+            listing = "NASD"
+        else:
+            return ()
+    day_routes = {"NASD": "BAQ", "NYSE": "BAY", "AMEX": "BAA"}
+    regular_routes = {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}
+    route = day_routes if normalized == "DAY" else regular_routes
+    value = route.get(listing)
+    return (value,) if value else ()
 
 
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
@@ -1279,9 +1295,26 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
 
         # Keep the previous completed bars only as historical EMA context.
         # It cannot make an old current response pass the freshness gate above.
-        previous = cached.get("frame") if isinstance(cached, dict) else None
-        if isinstance(previous, pd.DataFrame) and not previous.empty:
-            merged = pd.concat([previous, fresh], ignore_index=True)
+        # Preserve prior DAY/PREMARKET/REGULAR/AFTER bars for EMA warm-up even
+        # though each session now has its own quote cache and exchange route.
+        # These rows are historical context only; freshness was already checked
+        # against the newly fetched response above.
+        previous_frames = []
+        for previous_key, previous_entry in list(cache.items()):
+            if not str(previous_key).startswith(f"{ticker}:"):
+                continue
+            previous_frame = (
+                previous_entry.get("frame")
+                if isinstance(previous_entry, dict) else None
+            )
+            if not isinstance(previous_frame, pd.DataFrame) or previous_frame.empty:
+                continue
+            previous_zone = previous_frame.attrs.get("bar_timezone")
+            if previous_zone and previous_zone != bar_timezone:
+                continue
+            previous_frames.append(previous_frame)
+        if previous_frames:
+            merged = pd.concat(previous_frames + [fresh], ignore_index=True)
             merged = merged.drop_duplicates(subset=["minute_key"], keep="last")
             fresh = merged.sort_values("minute_key").tail(1000).reset_index(drop=True)
 
