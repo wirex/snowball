@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.02.30"
+VERSION = "12.02.31"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_LIVE_ETF_FRESHNESS_SEC = 180.0
