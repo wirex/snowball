@@ -203,7 +203,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 self.assertEqual(row["freshness_state"], state)
                 self.assertAlmostEqual(row["freshness_factor"], factor)
                 self.assertAlmostEqual(
-                    result["component_scores"]["VIXY"], 40.0 * factor, places=2
+                    result["component_scores"]["VIXY"], 40.0, places=2
+                )
+                self.assertAlmostEqual(
+                    result["factor_rows"]["VIXY"]["effective_score"],
+                    40.0 * factor, places=2
                 )
                 self.assertAlmostEqual(
                     result["effective_factor_weights"]["VIXY"],
