@@ -5,7 +5,12 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.02.24
+# Version: 12.02.40
+# 12.02.40: Remove USA ETF age-based freshness gates, score decay, and cache expiry.
+# 12.02.39: Refresh trend receipt metadata on valid parsed KIS responses even when no new completed 5m bar is stored.
+# 12.02.37: Calculate completed-trend freshness from successful 5m data receipt time.
+# 12.02.27: Keep last-known IEF/UUP macro context for up to 72h; use trend only, never cached 1m momentum.
+# 12.02.25: Require QQQ/SOXX/VIXY core and weight sparse-regression trend quality.
 # 12.02.24: Age-decay stale USA supporting ETF context; keep QQQ/SOXX strict.
 # 12.02.23: Require fresh USA ETF inputs in every session and de-duplicate confirmed neutral exit alerts.
 # 12.02.22: Preserve sparse trend wait reasons and use DECISION_ENGINE for all direction rows.
@@ -38,7 +43,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.02.24"
+VERSION = "12.02.40"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12160,7 +12165,7 @@ if __name__ == "__main__":
 
             # 한국장 세션 점검: 08:30 이후 1회 (엔진 상태는 시장별 2일 주기 초기화)
             if (now_kr.hour > 8 or (now_kr.hour == 8 and now_kr.minute >= 30)) and not kr_reset_done_today:
-                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
+                log_to_file("🇰🇷 [SYSTEM] 한국장 거래일 세션 점검")
                 _active_mode_for_kor_reset = str(
                     LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
                 ).upper().strip()

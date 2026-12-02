@@ -280,61 +280,39 @@ def _market_regime_status_message(
             score_label = f"{value:+.1f}" if value is not None else "N/A"
             lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
 
-    # Show freshness for every factor, including factors that contributed a score.
+    # Show trend readiness, sparse-fit quality, and per-route fetch diagnostics.
     if mode == "USA" and include_quality_diagnostics:
         quality_items = []
         for key in USA_ETF_INPUT_KEYS:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
-            age_sec = _safe_float(row.get("age_sec"), None)
-            price_age_sec = _safe_float(row.get("price_age_sec"), None)
-            trend_age_sec = _safe_float(row.get("trend_age_sec"), None)
-            limit_sec = _safe_float(row.get("freshness_limit_sec"), None)
-            age_text = f"{age_sec:.0f}s" if age_sec is not None else "N/A"
-            if price_age_sec is not None and trend_age_sec is not None:
-                age_text += (
-                    f"(가격 {price_age_sec:.0f}s/추세 {trend_age_sec:.0f}s)"
-                )
-            limit_text = f"{limit_sec:.0f}s" if limit_sec is not None else "N/A"
             bars = int(_safe_float(row.get("trend_bars"), 0) or 0)
             required = int(_safe_float(row.get("trend_required_bars"), 10) or 10)
-            freshness_state = str(row.get("freshness_state") or "")
-            freshness_labels = {
-                "FRESH": "FRESH",
-                "DELAYED_80": "STALE_CONTEXT×80%",
-                "DELAYED_50": "STALE_CONTEXT×50%",
-                "DELAYED_25": "STALE_CONTEXT×25%",
-                "EXPIRED": "STALE→제외",
-                "STALE_EXCLUDED": "STALE→제외",
-                "AGE_N/A": "AGE_N/A",
-            }
-            if age_sec is None:
-                freshness = "AGE_N/A"
-            elif value is None:
-                if freshness_state in {"EXPIRED", "STALE_EXCLUDED"}:
-                    freshness = freshness_labels.get(freshness_state, "STALE→제외")
-                elif freshness_state in {"DELAYED_80", "DELAYED_50", "DELAYED_25"}:
-                    freshness = "TREND_WAIT/" + freshness_labels[freshness_state]
-                else:
-                    freshness = "TREND_WAIT"
-            elif freshness_state in freshness_labels:
-                freshness = freshness_labels[freshness_state]
-            elif limit_sec is not None and age_sec > limit_sec:
-                freshness = "STALE→제외"
-            else:
-                freshness = "FRESH"
             score_text = f"{value:+.1f}점" if value is not None else "N/A"
             trend_ready = "Y" if bool(row.get("trend_ready")) else "N"
             source_exchange = str(row.get("source_exchange") or "-")
             item = (
-                f"{key}:{score_text}, ex={source_exchange}, age={age_text}/{limit_text}, "
-                f"{freshness}, trend_ready={trend_ready}, bars={bars}/{required}"
+                f"{key}:{score_text}, ex={source_exchange}, "
+                f"trend_ready={trend_ready}, bars={bars}/{required}"
             )
             if row.get("trend_basis") == "SUPPORT_SPARSE_5M_REGRESSION":
                 item += ", trend=SUPPORT_SPARSE_5M_REGRESSION"
-            # Show route and per-interval KIS fetch diagnostics for every ETF,
-            # not only QQQ/SOXX. This distinguishes wrong EXCD, empty API
-            # output, parser rejection, stale bars, and a successful fallback.
+                trend_r2 = _safe_float(row.get("trend_quality_r2"), None)
+                trend_quality = _safe_float(
+                    row.get("trend_quality_factor"), None
+                )
+                signal_quality = _safe_float(
+                    row.get("signal_quality_factor"), None
+                )
+                if trend_r2 is not None and trend_quality is not None:
+                    item += (
+                        f", R²={trend_r2:.2f}"
+                        f", 추세신뢰도={trend_quality * 100:.0f}%"
+                    )
+                if signal_quality is not None and signal_quality < 0.9999:
+                    item += f", 종합신호신뢰도={signal_quality * 100:.0f}%"
+            # Route diagnostics explain exchange selection, API response parsing,
+            # and actual candle counts without imposing age-based score gates.
             route_diagnostics = row.get("exchange_diagnostics")
             if isinstance(route_diagnostics, list):
                 route_summaries = []
@@ -343,19 +321,8 @@ def _market_regime_status_message(
                         continue
                     route_exchange = str(route.get("exchange") or "?")
                     route_status = str(route.get("status") or "UNKNOWN")
-                    route_age = _safe_float(route.get("age_sec"), None)
                     route_bars = int(_safe_float(route.get("trend_bars"), 0) or 0)
-                    if route_age is None:
-                        route_summary = f"{route_exchange}:{route_status}"
-                    else:
-                        route_limit = _safe_float(route.get("freshness_limit_sec"), None)
-                        route_limit_text = (
-                            f"/{route_limit:.0f}s" if route_limit is not None else ""
-                        )
-                        route_summary = (
-                            f"{route_exchange}:{route_status}:{route_age:.0f}s"
-                            f"{route_limit_text}/{route_bars}x5m"
-                        )
+                    route_summary = f"{route_exchange}:{route_status}/{route_bars}x5m"
                     for label, fetch_key in (("5m", "five_minute_fetch"), ("1m", "one_minute_fetch")):
                         fetch = route.get(fetch_key)
                         if not isinstance(fetch, dict) or not fetch:
@@ -386,7 +353,7 @@ def _market_regime_status_message(
                 item += f" (추세 사유: {reason[:140]})"
             quality_items.append(item)
         if quality_items:
-            lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:1800])
+            lines.append("• 추세 품질 진단: " + " | ".join(quality_items)[:1800])
 
     # Show actual feed provenance so KIS data and external fallbacks are visible.
     source_rows = us_rows if mode == "KOR" else rows
@@ -1118,9 +1085,8 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         force=force_fetch, allow_fetch=True, range_period="5d", now_ts=now_kst.timestamp()
     )
     snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    # USA analysis runs 24 hours, but all ETF scores require fresh completed
-    # candles. Do not widen freshness for DAY/PREMARKET/AFTER; GAP/CLOSED data
-    # naturally becomes DATA_WAIT once its last completed bar ages out.
+    # USA analysis runs 24 hours. Data age does not block or discount scores;
+    # only absent snapshots and incomplete trend/momentum inputs remain unavailable.
     completed_bar_parts = []
     for key in USA_ETF_INPUT_KEYS:
         item = snapshot.get(key)

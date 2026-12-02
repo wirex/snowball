@@ -145,7 +145,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('DECISION_ENGINE.evaluate_minute(', tick)
         self.assertIn('"USA", completed_bar_key, snapshot=snapshot', tick)
         self.assertNotIn('snapshot["off_session"]', tick)
-        self.assertIn("USA_LIVE_ETF_FRESHNESS_SEC", SCORES)
+        self.assertNotIn("USA_LIVE_ETF_FRESHNESS_SEC", SCORES)
+        self.assertNotIn("_usa_support_freshness_profile", SCORES)
+        self.assertNotIn("freshness_fallbacks", SCORES)
+        self.assertNotIn("route_freshness_limit", MARKET_DATA)
+        self.assertNotIn('else "STALE" if route_age', MARKET_DATA)
+        self.assertNotIn("trend_age_sec <= 72.0 * 3600.0", MARKET_DATA)
 
         # Each instrument fetch uses persistent per-symbol DB state and
         # calculates both momentum and native trend from rows read back from SQLite.
@@ -261,11 +266,13 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("include_quality_diagnostics=True", REGIME)
         self.assertIn('if mode == "USA" and include_quality_diagnostics:', REGIME)
         self.assertIn("log_to_all(COL_SUMM, message", REGIME)
-        self.assertIn("STALE_CONTEXT×80%", REGIME)
-        self.assertIn("STALE_CONTEXT×50%", REGIME)
-        self.assertIn("STALE_CONTEXT×25%", REGIME)
+        self.assertNotIn("STALE_CONTEXT×80%", REGIME)
+        self.assertNotIn("STALE_CONTEXT×50%", REGIME)
+        self.assertNotIn("STALE_CONTEXT×25%", REGIME)
         self.assertIn("effective_factor_weights", REGIME)
         self.assertIn("마지막 완료봉 가격", REGIME)
+        self.assertIn("추세 품질 진단:", REGIME)
+        self.assertNotIn("데이터 신선도", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)
         # KIS requests are parameterized by interval and written to symbol DBs.
         self.assertIn("for interval_minutes in (5, 1):", MARKET_DATA)

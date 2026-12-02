@@ -54,6 +54,12 @@ def _symbol_market_db_connection(symbol):
             bar_timestamp REAL,
             updated_at REAL NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS symbol_trend_context (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            symbol TEXT NOT NULL,
+            trend_json TEXT NOT NULL,
+            updated_at REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS symbol_bars (
             interval_minutes INTEGER NOT NULL,
             bar_timestamp REAL NOT NULL,
@@ -142,6 +148,10 @@ def _symbol_market_db_upsert_snapshot(
     session = ""
     bar_timestamp = None
     if isinstance(snapshot, dict):
+        # Separate response receive time from the market candle timestamp.
+        snapshot = dict(snapshot)
+        if status == "READY":
+            snapshot["received_at"] = updated_at
         snapshot_json = json.dumps(
             snapshot, ensure_ascii=False, separators=(",", ":"), default=str
         )
@@ -451,20 +461,40 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         return None
 
     bar_timestamp = _symbol_market_db_number(row["bar_timestamp"], None)
-    interval_seconds = 60.0
-    if str(snapshot.get("source_frequency") or "").lower() == "5m":
-        interval_seconds = 300.0
-    if bar_timestamp is not None:
-        snapshot["age_sec"] = max(
-            0.0, current_ts - (bar_timestamp + interval_seconds)
-        )
-    trend_timestamp = _symbol_market_db_number(
-        snapshot.get("trend_source_timestamp"), None
+    # Freshness for all symbols is based on successful response receive time.
+    # Original candle timestamps remain untouched for trend/momentum analysis.
+    received_at = _symbol_market_db_number(snapshot.get("received_at"), None)
+    if (
+        received_at is None
+        and str(row["fetch_status"] or "").upper() == "READY"
+    ):
+        # Legacy snapshots written before received_at was added.
+        received_at = _symbol_market_db_number(row["updated_at"], None)
+    if received_at is not None:
+        # On a failed fetch, keep aging from the last successful receipt;
+        # never use the failed attempt's updated_at as a fresh quote time.
+        snapshot["age_sec"] = max(0.0, current_ts - received_at)
+        snapshot["price_age_basis"] = "successful_response_received_at"
+    trend_received_at = _symbol_market_db_number(
+        snapshot.get("trend_source_received_at"), None
     )
-    if trend_timestamp is not None:
+    if trend_received_at is not None:
+        # Trend freshness is the time this completed-bar dataset was received
+        # by the runtime, not the market candle's original timestamp.
         snapshot["trend_age_sec"] = max(
-            0.0, current_ts - (trend_timestamp + 300.0)
+            0.0, current_ts - trend_received_at
         )
+        snapshot["trend_age_basis"] = "successful_5m_data_received_at"
+    else:
+        # Compatibility for snapshots written before received_at was added.
+        trend_timestamp = _symbol_market_db_number(
+            snapshot.get("trend_source_timestamp"), None
+        )
+        if trend_timestamp is not None:
+            snapshot["trend_age_sec"] = max(
+                0.0, current_ts - (trend_timestamp + 300.0)
+            )
+            snapshot["trend_age_basis"] = "completed_5m_bar_timestamp_legacy"
     snapshot["symbol_db"] = {
         "symbol": ticker,
         "updated_at": float(row["updated_at"] or 0.0),
@@ -473,6 +503,73 @@ def _symbol_market_db_get_snapshot(symbol, now_ts=None):
         "bar_timestamp": bar_timestamp,
     }
     return snapshot
+
+
+def _symbol_market_db_upsert_trend_context(symbol, trend, now_ts=None):
+    """Persist the last successfully computed USA slow-ETF trend in its symbol DB."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if ticker not in {"IEF", "UUP"} or not isinstance(trend, dict):
+        return False
+    score = _symbol_market_db_number(trend.get("trend_score"), None)
+    bar_timestamp = _symbol_market_db_number(
+        trend.get("last_bar_timestamp"), None
+    )
+    if score is None or bar_timestamp is None or not bool(trend.get("ready")):
+        return False
+    payload = dict(trend)
+    payload["trend_score"] = max(-100.0, min(100.0, float(score)))
+    payload["last_bar_timestamp"] = float(bar_timestamp)
+    payload["ready"] = True
+    updated_at = float(now_ts if now_ts is not None else time.time())
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        connection.execute(
+            """
+            INSERT INTO symbol_trend_context(id, symbol, trend_json, updated_at)
+            VALUES(1, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                symbol=excluded.symbol,
+                trend_json=excluded.trend_json,
+                updated_at=excluded.updated_at
+            """,
+            (ticker, json.dumps(payload, ensure_ascii=False), updated_at),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return True
+
+
+def _symbol_market_db_get_trend_context(symbol):
+    """Read the last persisted valid slow-context trend from a symbol's DB."""
+    import json
+
+    ticker = str(symbol or "").upper().strip()
+    if ticker not in {"IEF", "UUP"}:
+        return None
+    connection = _symbol_market_db_connection(ticker)
+    try:
+        row = connection.execute(
+            "SELECT trend_json, updated_at FROM symbol_trend_context WHERE id = 1"
+        ).fetchone()
+    finally:
+        connection.close()
+    if row is None:
+        return None
+    try:
+        trend = json.loads(row["trend_json"])
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(trend, dict) or not bool(trend.get("ready")):
+        return None
+    if _symbol_market_db_number(trend.get("trend_score"), None) is None:
+        return None
+    if _symbol_market_db_number(trend.get("last_bar_timestamp"), None) is None:
+        return None
+    trend["cache_updated_at"] = float(row["updated_at"] or 0.0)
+    return trend
 
 
 def _symbol_market_db_get_snapshots(symbols, now_ts=None):
@@ -1000,10 +1097,10 @@ def _usa_kis_pinc_for_session(session):
 _USA_KIS_EXCHANGE_ROUTES = {
     "QQQ":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
     "SOXX": {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
-    "IEF":  {"DAY": ("BAQ",), "STANDARD": ("NAS",)},
+    "IEF":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "VIXY": {"DAY": ("BAA",), "STANDARD": ("AMS", "NAS")},
     "USO":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
-    "UUP":  {"DAY": ("BAY", "BAA"), "STANDARD": ("NYS", "AMS")},
+    "UUP":  {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXL": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
     "SOXS": {"DAY": ("BAA",), "STANDARD": ("AMS",)},
 }
@@ -1213,6 +1310,9 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         )
                         message_code = str(payload.get("msg_cd") or "")
                         message = str(payload.get("msg1") or "")
+                        # Fetch success describes a valid KIS response, not
+                        # whether this response inserted a new completed bar.
+                        response_success = bool(parsed_bars)
                         _symbol_market_db_record_fetch(
                             ticker,
                             interval_minutes,
@@ -1221,7 +1321,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             actual_state_cycle,
                             bucket_key,
                             now_ts,
-                            bool(stored_count),
+                            response_success,
                             raw_rows=len(raw_rows),
                             parsed_rows=len(parsed_bars),
                             output1_fields=_field_names(output1),
@@ -1237,13 +1337,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                             session,
                             state_cycle_key,
                         )
-                        if not stored_count:
+                        if not response_success:
                             error_text = (
                                 f"{exchange}/{interval_minutes}m: KIS returned "
-                                f"empty/invalid candles | rt_cd={payload.get('rt_cd') or '-'} "
+                                f"no valid parsed candles | rt_cd={payload.get('rt_cd') or '-'} "
                                 f"msg_cd={message_code or '-'} msg1={message or '-'} "
                                 f"| output2_rows={len(raw_rows)} "
-                                f"parsed={len(parsed_bars)} "
+                                f"parsed={len(parsed_bars)} stored={stored_count} "
                                 f"| output1_fields={','.join(_field_names(output1)) or '-'} "
                                 f"| output2_fields={','.join(_field_names(raw_rows)) or '-'}"
                             )
@@ -1389,10 +1489,11 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     "trend_source_frequency": "5m",
                     "trend_history_source": "SYMBOL SQLITE: DAY→PREMARKET→REGULAR→AFTER",
                     "trend_source_timestamp": latest_5m.get("timestamp"),
+                    "trend_source_received_at": latest_5m.get("_fetched_at"),
                     "trend_age_sec": (
-                        max(0.0, float(now_ts) - (
-                            float(latest_5m["timestamp"]) + 300.0
-                        )) if latest_5m else None
+                        max(0.0, float(now_ts) - float(latest_5m["_fetched_at"]))
+                        if latest_5m and latest_5m.get("_fetched_at") is not None
+                        else None
                     ),
                 })
             except Exception as exc:
@@ -1412,6 +1513,12 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 "source_frequency": "5m",
                 "trend_source_frequency": "5m",
                 "trend_history_source": "SYMBOL SQLITE: 5m-only fallback",
+                "trend_source_timestamp": latest_5m.get("timestamp"),
+                "trend_source_received_at": latest_5m.get("_fetched_at"),
+                "trend_age_sec": (
+                    max(0.0, float(now_ts) - float(latest_5m["_fetched_at"]))
+                    if latest_5m.get("_fetched_at") is not None else None
+                ),
                 "request_pinc": pinc,
             })
 
@@ -1461,14 +1568,126 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     fallback_trend_timestamp = _safe_float(
                         fallback_trend.get("last_bar_timestamp"), None
                     )
-                    if fallback_trend_timestamp is not None:
+                    fallback_received_at = (
+                        history_5m[-1].get("_fetched_at")
+                        if source_name == "NATIVE_5M" and history_5m
+                        else minute_bars[-1].get("_fetched_at")
+                        if minute_bars else None
+                    )
+                    if fallback_received_at is not None:
+                        selected_snapshot["usa_support_trend_received_at"] = float(
+                            fallback_received_at
+                        )
                         selected_snapshot["usa_support_trend_age_sec"] = max(
-                            0.0,
-                            float(now_ts) - (fallback_trend_timestamp + 300.0),
+                            0.0, float(now_ts) - float(fallback_received_at)
+                        )
+                    elif fallback_trend_timestamp is not None:
+                        selected_snapshot["usa_support_trend_age_sec"] = max(
+                            0.0, float(now_ts) - (fallback_trend_timestamp + 300.0)
                         )
                     selected_snapshot["usa_support_trend_source_basis"] = (
                         "symbol_db_support_sparse_regression_" + source_name.lower()
                     )
+
+        # IEF/UUP are slow macro context. Their current cycle can contain
+        # only a handful of 5m candles (especially premarket/ATS). Build the
+        # trend from real completed 5m candles across the symbol DB's recent
+        # sessions, while keeping all 1m momentum strictly current-cycle only.
+        if ticker in {"IEF", "UUP"} and isinstance(selected_snapshot, dict):
+            existing_slow_trend = selected_snapshot.get("usa_support_trend")
+            if not (
+                isinstance(existing_slow_trend, dict)
+                and bool(existing_slow_trend.get("ready"))
+                and _symbol_market_db_number(
+                    existing_slow_trend.get("trend_score"), None
+                ) is not None
+            ):
+                try:
+                    slow_history_5m = _symbol_market_db_get_bars(
+                        ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                    )
+                    if slow_history_5m:
+                        from forecast_engine import analyze_support_sparse_intraday_trend
+
+                        slow_trend = analyze_support_sparse_intraday_trend(
+                            slow_history_5m,
+                            interval_minutes=5,
+                            window_minutes=72.0 * 60.0,
+                            max_gap_minutes=72.0 * 60.0,
+                        )
+                        if (
+                            isinstance(slow_trend, dict)
+                            and bool(slow_trend.get("ready"))
+                            and _symbol_market_db_number(
+                                slow_trend.get("trend_score"), None
+                            ) is not None
+                        ):
+                            selected_snapshot["usa_support_trend"] = dict(slow_trend)
+                            slow_timestamp = _symbol_market_db_number(
+                                slow_trend.get("last_bar_timestamp"), None
+                            )
+                            slow_received_at = (
+                                slow_history_5m[-1].get("_fetched_at")
+                                if slow_history_5m else None
+                            )
+                            if slow_received_at is not None:
+                                slow_trend["received_at"] = float(slow_received_at)
+                                selected_snapshot["usa_support_trend_received_at"] = float(
+                                    slow_received_at
+                                )
+                                selected_snapshot["usa_support_trend_age_sec"] = max(
+                                    0.0, float(now_ts) - float(slow_received_at)
+                                )
+                            elif slow_timestamp is not None:
+                                selected_snapshot["usa_support_trend_age_sec"] = max(
+                                    0.0, float(now_ts) - (slow_timestamp + 300.0)
+                                )
+                            selected_snapshot["usa_support_trend_source_basis"] = (
+                                "symbol_db_slow_context_72h_5m_regression"
+                            )
+                except Exception as slow_context_exc:
+                    exchange_errors.append(
+                        "IEF/UUP 72h slow trend: "
+                        f"{type(slow_context_exc).__name__}: "
+                        f"{str(slow_context_exc)[:120]}"
+                    )
+
+        # Freshness is based on the last successful 5m API response,
+        # not the stored candle's original fetched_at. The API may return
+        # the same completed candle repeatedly (especially premarket); that
+        # response still refreshes data-receipt freshness.
+        successful_5m_receipts = []
+        for route in route_diagnostics:
+            fetch_state = route.get("five_minute_fetch") or {}
+            if bool(fetch_state.get("success")):
+                receipt_ts = _symbol_market_db_number(
+                    fetch_state.get("attempted_at"), None
+                )
+                if receipt_ts is not None:
+                    successful_5m_receipts.append(float(receipt_ts))
+        latest_5m_receipt = (
+            max(successful_5m_receipts) if successful_5m_receipts else None
+        )
+        if isinstance(selected_snapshot, dict) and latest_5m_receipt is not None:
+            selected_snapshot["trend_source_received_at"] = latest_5m_receipt
+            selected_snapshot["trend_age_sec"] = max(
+                0.0, float(now_ts) - latest_5m_receipt
+            )
+            selected_snapshot["trend_age_basis"] = (
+                "successful_5m_route_response_received_at"
+            )
+            if ticker in {"VIXY", "USO", "IEF", "UUP"} and isinstance(
+                selected_snapshot.get("usa_support_trend"), dict
+            ):
+                selected_snapshot["usa_support_trend_received_at"] = (
+                    latest_5m_receipt
+                )
+                selected_snapshot["usa_support_trend_age_sec"] = max(
+                    0.0, float(now_ts) - latest_5m_receipt
+                )
+                selected_snapshot["usa_support_trend_age_basis"] = (
+                    "successful_5m_route_response_received_at"
+                )
 
         for route in route_diagnostics:
             exchange = route["exchange"]
@@ -1482,14 +1701,6 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 cycle_key=effective_cycle_key or None,
                 source_exchange=exchange,
             )
-            route_age = None
-            if route_1m:
-                route_age = max(
-                    0.0,
-                    float(now_ts) - (
-                        float(route_1m[-1]["timestamp"]) + 60.0
-                    ),
-                )
             route_trend = {}
             if route_5m:
                 try:
@@ -1502,19 +1713,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     ).get("trend") or {}
                 except Exception:
                     route_trend = {}
-            route_freshness_limit = (
-                900.0 if ticker in {"VIXY", "USO", "IEF", "UUP"} else 180.0
-            )
             route.update({
                 "timestamp": route_1m[-1]["timestamp"] if route_1m else None,
-                "age_sec": route_age,
-                "freshness_limit_sec": route_freshness_limit,
                 "completed_bars": len(route_1m),
                 "trend_ready": bool(route_trend.get("ready")),
                 "trend_bars": route_trend.get("five_minute_bars", 0),
                 "status": (
                     "NO_DATA" if not route_1m and not route_5m
-                    else "STALE" if route_age is not None and route_age > route_freshness_limit
                     else "READY" if route_trend.get("ready")
                     else "PARTIAL"
                 ),
@@ -1525,11 +1730,71 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             selected_snapshot.get("trend")
             if isinstance(selected_snapshot.get("trend"), dict) else {}
         )
+        if ticker in {"IEF", "UUP"}:
+            # Save only a newly computed valid trend. Price/momentum fields are
+            # deliberately not cached as slow macro context.
+            current_support_trend = selected_snapshot.get("usa_support_trend")
+            current_valid_trend = (
+                current_support_trend
+                if isinstance(current_support_trend, dict)
+                and bool(current_support_trend.get("ready"))
+                and _symbol_market_db_number(current_support_trend.get("trend_score"), None) is not None
+                else trend
+            )
+            if (
+                isinstance(current_valid_trend, dict)
+                and bool(current_valid_trend.get("ready"))
+                and _symbol_market_db_number(current_valid_trend.get("trend_score"), None) is not None
+            ):
+                current_valid_trend = dict(current_valid_trend)
+                if _symbol_market_db_number(current_valid_trend.get("last_bar_timestamp"), None) is None:
+                    current_valid_trend["last_bar_timestamp"] = _symbol_market_db_number(
+                        selected_snapshot.get("trend_source_timestamp"),
+                        _symbol_market_db_number(selected_snapshot.get("timestamp"), None),
+                    )
+                _symbol_market_db_upsert_trend_context(
+                    ticker, current_valid_trend, now_ts=now_ts
+                )
+
+            cached_trend = _symbol_market_db_get_trend_context(ticker)
+            if isinstance(cached_trend, dict):
+                trend_bar_ts = _symbol_market_db_number(
+                    cached_trend.get("last_bar_timestamp"), None
+                )
+                trend_received_at = _symbol_market_db_number(
+                    cached_trend.get("received_at"), None
+                )
+                trend_age_sec = (
+                    max(0.0, float(now_ts) - trend_received_at)
+                    if trend_received_at is not None
+                    else max(0.0, float(now_ts) - (trend_bar_ts + 300.0))
+                    if trend_bar_ts is not None else None
+                )
+                if bool(cached_trend.get("ready")):
+                    # Retain the last persisted completed trend regardless of
+                    # elapsed time. USA scoring no longer expires this context.
+                    selected_snapshot["usa_support_trend"] = dict(cached_trend)
+                    selected_snapshot["usa_support_trend_age_sec"] = trend_age_sec
+                    selected_snapshot["usa_support_trend_cached"] = (
+                        not isinstance(current_valid_trend, dict)
+                        or _symbol_market_db_number(
+                            current_valid_trend.get("last_bar_timestamp"), None
+                        ) != trend_bar_ts
+                    )
+                    selected_snapshot["usa_support_trend_source_basis"] = (
+                        "symbol_db_persisted_slow_context"
+                    )
         selected_snapshot["exchange_diagnostics"] = route_diagnostics
         selected_snapshot["exchange_errors"] = list(exchange_errors)
-        selected_snapshot["trend_ready"] = bool(trend.get("ready"))
-        selected_snapshot["trend_bars"] = trend.get("five_minute_bars", 0)
-        selected_snapshot["trend_reason"] = trend.get("reason", "")
+        effective_trend = (
+            selected_snapshot.get("usa_support_trend")
+            if isinstance(selected_snapshot.get("usa_support_trend"), dict)
+            and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
+            else trend
+        )
+        selected_snapshot["trend_ready"] = bool(effective_trend.get("ready"))
+        selected_snapshot["trend_bars"] = effective_trend.get("five_minute_bars", 0)
+        selected_snapshot["trend_reason"] = effective_trend.get("reason", "")
         selected_snapshot["symbol_db"] = {
             "path": os.path.join(
                 str(SYMBOL_MARKET_DB_DIR), f"{ticker}.sqlite3"
@@ -1550,6 +1815,21 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
     )
     stock_path = "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     result = {"macro": {}, "errors": {}, "source": "KIS OpenAPI"}
+    # IEF/UUP are slow macro context. Explicitly collect prior REGULAR-session
+    # 5m history into their symbol DBs; current PREMARKET/DAY cycles alone may
+    # have only 1-8 candles and cannot support a 72h regression.
+    try:
+        history_errors = _fetch_kis_usa_kor_context_history(
+            now_ts=now_ts, symbols=("IEF", "UUP")
+        )
+        if isinstance(history_errors, dict):
+            for symbol, error in history_errors.items():
+                if error:
+                    result["errors"][f"ETF:{symbol}:HISTORY"] = str(error)[:300]
+    except Exception as history_exc:
+        result["errors"]["ETF:IEF/UUP:HISTORY"] = (
+            f"{type(history_exc).__name__}: {str(history_exc)[:180]}"
+        )
     # Daytime ATS and the NYSE pre/regular/after-hours feeds are separate
     # sources. Never append regular-market routes to a DAY request.
     for ticker in ("IEF", "VIXY", "USO", "UUP"):
@@ -1562,6 +1842,43 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
         best_snapshot, exchange_errors = _fetch_kis_usa_instrument_snapshot(
             ticker, exchanges, now_ts, stock_path
         )
+        # Final macro-ETF scoring boundary: always rebuild IEF/UUP slow trend
+        # directly from all completed 5m rows in the symbol DB. The per-cycle
+        # snapshot can be PARTIAL even when multi-session bars are available.
+        if ticker in {"IEF", "UUP"} and isinstance(best_snapshot, dict):
+            try:
+                slow_history_5m = _symbol_market_db_get_bars(
+                    ticker, 5, 720, now_ts=now_ts, cycle_key=None
+                )
+                from forecast_engine import analyze_support_sparse_intraday_trend
+                slow_trend = analyze_support_sparse_intraday_trend(
+                    slow_history_5m,
+                    interval_minutes=5,
+                    window_minutes=72.0 * 60.0,
+                    max_gap_minutes=72.0 * 60.0,
+                )
+                if (
+                    isinstance(slow_trend, dict)
+                    and bool(slow_trend.get("ready"))
+                    and _symbol_market_db_number(slow_trend.get("trend_score"), None) is not None
+                ):
+                    best_snapshot["usa_support_trend"] = dict(slow_trend)
+                    slow_ts = _symbol_market_db_number(
+                        slow_trend.get("last_bar_timestamp"), None
+                    )
+                    if slow_ts is not None:
+                        best_snapshot["usa_support_trend_age_sec"] = max(
+                            0.0, float(now_ts) - (slow_ts + 300.0)
+                        )
+                    best_snapshot["usa_support_trend_source_basis"] = (
+                        "symbol_db_slow_context_72h_5m_regression"
+                    )
+            except Exception as slow_context_exc:
+                exchange_errors.append(
+                    "macro scoring-boundary 72h trend: "
+                    f"{type(slow_context_exc).__name__}: "
+                    f"{str(slow_context_exc)[:120]}"
+                )
         if best_snapshot is not None:
             best_snapshot.update({
                 "symbol": ticker, "source_symbol": ticker,
@@ -1569,7 +1886,18 @@ def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):
             })
             result["macro"][ticker] = best_snapshot
             trend = best_snapshot.get("trend") if isinstance(best_snapshot.get("trend"), dict) else {}
-            if not bool(trend.get("ready")):
+            cached_support_trend = (
+                best_snapshot.get("usa_support_trend")
+                if isinstance(best_snapshot.get("usa_support_trend"), dict)
+                else {}
+            )
+            trend_usable = bool(trend.get("ready")) or bool(
+                cached_support_trend.get("ready")
+                and _symbol_market_db_number(
+                    cached_support_trend.get("trend_score"), None
+                ) is not None
+            )
+            if not trend_usable:
                 result["errors"][f"ETF:{ticker}"] = (
                     f"KIS {ticker} 5분 추세봉 부족"
                     f"({trend.get('five_minute_bars', 0)}/{trend.get('required_bars', 10)})"
@@ -2428,11 +2756,10 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
                     f"SYMBOL SQLITE: {selected_session} {selected_cycle}"
                 ),
                 "trend_source_timestamp": latest_5m.get("timestamp"),
+                "trend_source_received_at": latest_5m.get("_fetched_at"),
                 "trend_age_sec": max(
                     0.0,
-                    current_ts - (
-                        float(latest_5m["timestamp"]) + 300.0
-                    ),
+                    current_ts - float(latest_5m.get("_fetched_at") or current_ts),
                 ),
                 "trend": trend,
                 "trend_score": trend.get("trend_score"),
