@@ -161,9 +161,8 @@ class DecisionEngine:
             raise ValueError("completed_bar_key is required")
         with self._lock:
             if self._last_bar_key.get(market_code) == bar_key:
-                # Re-score the same completed bars so their age/freshness can
-                # transition to DATA_WAIT even when no newer candle arrives.
-                # This is still not a new sample and cannot advance confirmations.
+                # Re-score the same completed-bar snapshot after refreshes.
+                # A duplicate remains non-sample and cannot advance confirmations.
                 if market_code == "KOR":
                     result = self.evaluate_kor(**inputs)
                 else:
