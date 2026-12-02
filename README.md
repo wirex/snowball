@@ -1,3 +1,5 @@
+**SQLite test connection cleanup — 12.02.44:** Explicitly close the SQLite connection used to create the early-preview schema fixture. Python's SQLite connection context manager commits/rolls back but does not close the connection, so the test no longer emits an unclosed-database ResourceWarning. No runtime database behavior changes.
+
 **USA route diagnostic test alignment — 12.02.43:** Align the multi-route collector regression with the active age-independent USA scoring policy. The selected snapshot still exposes its selected quote age and chooses the freshest completed minute bars; per-route diagnostics report fetch/trend readiness and do not label old route data as a scoring failure. This is a test/documentation/version alignment only; no trading, scoring, or runtime behavior changes.
 
 # SnowBall
