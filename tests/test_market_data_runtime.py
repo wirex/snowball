@@ -378,6 +378,46 @@ class MarketDataRuntimeTests(unittest.TestCase):
         uup_call = next(call for call in calls if call[0] == "UUP")
         self.assertEqual(uup_call[1], ("BAY", "BAA"))
 
+    def test_usa_history_merge_imports_strategy_helpers_after_server_rebinding(self):
+        # The production installer rebinds this function into server.py's
+        # namespace. Its strategy helpers must therefore be imported locally,
+        # not referenced as unregistered module globals.
+        now_kst = datetime(2026, 12, 2, 12, 42, 14, tzinfo=ZoneInfo("Asia/Seoul"))
+        now_ts = now_kst.timestamp()
+        history_state = {
+            "version": 1,
+            "trade_date": "",
+            "bars": {},
+            "last_save_ts": 0.0,
+        }
+        namespace = {
+            "threading": threading,
+            "USA_MARKET_REGIME_HISTORY": history_state,
+            "USA_MARKET_REGIME_HISTORY_LOCK": threading.RLock(),
+        }
+        installed = install_market_data_runtime(namespace)
+        namespace.update(installed)
+
+        def bar(seconds_ago, close):
+            return {
+                "timestamp": now_ts - seconds_ago,
+                "open": close - 0.1,
+                "high": close + 0.1,
+                "low": close - 0.2,
+                "close": close,
+                "volume": 100.0,
+            }
+
+        merge_history = installed["_usa_market_regime_history_merge"]
+        first = merge_history("VIXY", [bar(900, 20.0), bar(600, 20.1)], now_ts)
+        combined = merge_history("VIXY", [bar(300, 20.2)], now_ts)
+
+        self.assertEqual(len(first), 2)
+        self.assertEqual(len(combined), 3)
+        self.assertEqual(history_state["trade_date"], "2026-12-02")
+        self.assertEqual(len(history_state["bars"]["VIXY"]), 3)
+        self.assertEqual(combined[-1]["close"], 20.2)
+
     def test_usa_kis_instrument_uses_larger_completed_minute_aggregate_for_trend(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         self.assertIn('"completed_1m_aggregated_5m"', source)
