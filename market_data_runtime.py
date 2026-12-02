@@ -589,7 +589,8 @@ def _kis_market_regime_float(row, keys, default=None):
 
 
 def _kis_market_regime_parse_bars(
-    payload, is_index=False, source_timezone="America/New_York", now_ts=None
+    payload, is_index=False, source_timezone="America/New_York",
+    now_ts=None, session=None,
 ):
     """Normalize KIS OHLC rows using exchange-local time, or KST time if needed."""
     if not isinstance(payload, dict):
@@ -619,6 +620,12 @@ def _kis_market_regime_parse_bars(
         kst_time = "".join(
             ch for ch in str(_kis_market_regime_pick(raw, ("khms",), "")) if ch.isdigit()
         )
+        normalized_session = str(session or "").upper().strip()
+        if (
+            normalized_session == "DAY"
+            and len(kst_date) == 8 and len(kst_time) >= 4
+        ):
+            return kst_date, kst_time, "Asia/Seoul", local_date, local_time, kst_date, kst_time
         if len(local_date) == 8 and len(local_time) >= 4:
             return local_date, local_time, requested_zone, local_date, local_time, kst_date, kst_time
         if len(kst_date) == 8 and len(kst_time) >= 4:
@@ -1151,7 +1158,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         )
                         output1 = payload.get("output1") or {}
                         parsed_bars = _kis_market_regime_parse_bars(
-                            payload, now_ts=now_ts
+                            payload, now_ts=now_ts, session=session
                         )
                         row_cycle = (
                             live_cycle_key or effective_cycle_key
