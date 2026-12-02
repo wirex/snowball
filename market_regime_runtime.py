@@ -339,7 +339,7 @@ def _market_regime_status_message(mode, result, now_kst=None):
                 item += " route_err=" + ";".join(str(error) for error in route_errors)[:100]
             reason = str(row.get("trend_reason") or "").strip()
             if reason:
-                item += f" ({reason[:70]})"
+                item += f" (추세 사유: {reason[:140]})"
             quality_items.append(item)
         if quality_items:
             lines.append("• 추세 품질 진단 / 데이터 신선도: " + " | ".join(quality_items)[:1800])
