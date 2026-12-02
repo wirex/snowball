@@ -7,7 +7,7 @@
 - Native 5m bars continue to take precedence over 1m aggregates within a bucket.
 
 ## KIS AccessToken persistence
-- Persist access tokens locally under `SYS_DIR/.kis_auth/`, keyed by a non-reversible fingerprint of API URL plus APP_KEY so production and VTS environments cannot share tokens.
+- Persist access tokens locally under `SYS_DIR/.kis_auth/`, keyed by a non-reversible fingerprint of API URL plus APP_KEY and APP_SECRET so production and VTS environments cannot share tokens.
 - Write atomically with owner-only file permissions (0600) and a private cache directory (0700); add the cache path to `.gitignore`.
 - Restore only a token with more than 10 minutes remaining; otherwise follow the existing guarded issuance path. Preserve KIS `expires_in` rather than assuming an arbitrary cache lifetime.
 - Record the HTTP 403 endpoint path, response content type/request ID, sanitized KIS response code/message, and Retry-After value when present. Honor Retry-After without logging APP_KEY, APP_SECRET, or access tokens.
