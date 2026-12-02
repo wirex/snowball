@@ -175,7 +175,17 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("fetch={fetch_elapsed:.2f}s", tick)
         self.assertIn("order_check={apply_elapsed:.2f}s", tick)
 
-    def test_telegram_direction_changes_respect_one_minute_minimum_and_retry_pending_signal(self):
+    def test_decision_engine_status_title_starts_with_direction_light(self):
+        start = REGIME.index("def _market_regime_status_message(")
+        end = REGIME.index("def _market_regime_notify_direction_change(", start)
+        builder = REGIME[start:end]
+        self.assertIn('"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"', builder)
+        self.assertIn(
+            'f"{direction_light} 🧭 [DIRECTION] [DECISION ENGINE] [{mode}]',
+            builder,
+        )
+
+    def test_telegram_direction_changes_have_no_one_minute_cooldown(self):
         messages = []
         state = {
             "state_load_error": False,
@@ -198,7 +208,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "log_to_file": lambda *_args, **_kwargs: None,
             "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
-            "MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC": 60.0,
         }
         notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
         start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
@@ -214,28 +223,19 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             }
 
         self.assertTrue(notify("USA", result("BULLISH", "bar-1"), start))
+        # Opposite direction still requires two different completed bars.
         self.assertFalse(notify(
-            "USA", result("BEARISH", "bar-2"), start + timedelta(seconds=30)
+            "USA", result("BEARISH", "bar-2"), start + timedelta(seconds=10)
         ))
-        # The second confirmed sample is pending, not dropped, before 60 seconds.
-        self.assertFalse(notify(
-            "USA", result("BEARISH", "bar-3"), start + timedelta(seconds=40)
-        ))
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(state["notifications"]["USA"]["candidate_direction"], "BEARISH")
-        self.assertEqual(state["notifications"]["USA"]["candidate_count"], 2)
-
-        # The next distinct sample sends the pending direction once the minute elapsed.
+        # The second distinct confirmation sends immediately, even 30 seconds
+        # after the previous notification.
         self.assertTrue(notify(
-            "USA", result("BEARISH", "bar-4"), start + timedelta(seconds=60)
+            "USA", result("BEARISH", "bar-3"), start + timedelta(seconds=30)
         ))
         self.assertEqual(len(messages), 2)
         self.assertEqual(state["notifications"]["USA"]["direction"], "BEARISH")
-        self.assertGreaterEqual(
-            state["notifications"]["USA"]["sent_at_ts"]
-            - datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9))).timestamp(),
-            60.0,
-        )
+        self.assertNotIn("MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC", SERVER)
+        self.assertNotIn("sent_at_ts", REGIME)
 
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
@@ -419,12 +419,47 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    def test_detailed_sheet_status_is_throttled_without_delaying_direction_changes(self):
-        start = REGIME.index("def _market_regime_publish_status(")
-        end = REGIME.index("def _market_regime_try_buy(", start)
-        publish = REGIME[start:end]
-        self.assertIn("direction_changed = _market_regime_notify_direction_change", publish)
-        self.assertIn("time.time() - last_ts < 300.0 and not direction_changed", publish)
+    def test_detailed_sheet_status_writes_each_distinct_evaluated_bar(self):
+        sheet_rows = []
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value,
+            "_market_regime_notify_direction_change": lambda *_args, **_kwargs: False,
+            "_market_regime_status_message": lambda mode, result, now_kst=None: (
+                f"{mode}:{result.get('bar_key')}"
+            ),
+            "log_to_all": lambda column, message, trend_direction=None: sheet_rows.append(
+                (column, message, trend_direction)
+            ),
+            "COL_SUMM": 14,
+        }
+        publish = install_market_regime_runtime(namespace)["_market_regime_publish_status"]
+        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+
+        self.assertTrue(publish(
+            "USA",
+            {"evaluated": True, "bar_key": "bar-1", "direction": "BULLISH"},
+            start,
+        ))
+        # No five-minute or one-minute wall-clock throttle: another distinct
+        # completed sample is recorded immediately.
+        self.assertTrue(publish(
+            "USA",
+            {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
+            start + timedelta(seconds=10),
+        ))
+        # A duplicate/unchanged source sample never creates a repeated row.
+        self.assertFalse(publish(
+            "USA",
+            {"evaluated": False, "duplicate_bar": True, "bar_key": "bar-2",
+             "direction": "NEUTRAL"},
+            start + timedelta(seconds=20),
+        ))
+        self.assertEqual([row[1] for row in sheet_rows], ["USA:bar-1", "USA:bar-2"])
+        publish_source_start = REGIME.index("def _market_regime_publish_status(")
+        publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
+        publish_source = REGIME[publish_source_start:publish_source_end]
+        self.assertNotIn("300.0", publish_source)
+        self.assertNotIn("_DECISION_ENGINE_STATUS_SHEET_TS", publish_source)
 
     def test_kor_daily_rollover_preserves_recent_seven_day_flow_and_fx_inputs(self):
         start = SERVER.index("def kor_decision_context_reset_for_session(")
