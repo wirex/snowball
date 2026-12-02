@@ -1026,6 +1026,7 @@ def _usa_kis_exchange_routes_for_symbol(symbol, session):
 
 def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
     """Collect KIS candles into one symbol DB, then calculate from DB reads."""
+    import os
     from market_regime_strategy import (
         build_usa_intraday_snapshot_from_bars,
         usa_market_cycle_key,
@@ -2807,6 +2808,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
 def install_market_data_runtime(namespace):
     """Install market-data collectors and shared state into server.py."""
+    namespace.setdefault("__builtins__", __builtins__)
     runtime = namespace.setdefault("MARKET_DATA_RUNTIME", _market_data_runtime_default())
     if not isinstance(runtime, dict):
         raise TypeError("MARKET_DATA_RUNTIME must be a dictionary")
