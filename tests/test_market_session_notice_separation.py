@@ -28,7 +28,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         )
         cls.function_source = ast.get_source_segment(source, function)
 
-    def _namespace(self, send_results):
+    def _namespace(self, sheet_results):
         sent = []
         send_flags = []
         sheet_rows = []
@@ -68,7 +68,10 @@ class SessionNoticeSeparationTests(unittest.TestCase):
             "VERSION": "11.20.21",
             "time": clock,
             "send_telegram_message": send,
-            "log_to_sheet_col": lambda _col, message, dedup_sec=5: (sheet_rows.append(message) or True),
+            "log_to_sheet_col": lambda _col, message, dedup_sec=5: (
+                sheet_rows.append(message)
+                or (sheet_results.pop(0) if sheet_results else True)
+            ),
             "log_to_file": lambda _message: None,
             "log_event_keepalive": lambda *args, **kwargs: keepalive.append(args),
             "COL_SUMM": 14,
@@ -76,47 +79,42 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         exec(compile(self.function_source, "server.py", "exec"), namespace)
         return namespace, sent, sheet_rows, clock, live, send_flags
 
-    def test_day_end_and_premarket_start_are_two_separate_messages(self):
-        namespace, sent, sheet_rows, _clock, _live, send_flags = self._namespace([True, True])
+    def test_session_changes_and_worksheet_hours_are_written_to_sheet_only(self):
+        namespace, sent, sheet_rows, _clock, _live, send_flags = self._namespace([])
         namespace["notify_market_session_boundaries"]()
-        self.assertEqual(len(sent), 2)
-        self.assertIn("[SESSION] END", sent[0])
-        self.assertNotIn("[SESSION] START", sent[0])
-        self.assertIn("[SESSION] START", sent[1])
-        self.assertNotIn("[SESSION] END", sent[1])
-        self.assertIn("Snowball 버전: 11.20.21", sent[1])
-        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sent[0])
-        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sent[1])
-        self.assertIn("현재 시각의 주문 시간창: 허용 시간 외", sent[0])
-        self.assertIn("현재 시각의 주문 시간창: 허용 시간 외", sent[1])
-        self.assertIn("감지 시각:", sent[0])
-        self.assertIn("감지 시각:", sent[1])
-        self.assertEqual(sheet_rows, sent)
-        self.assertEqual(send_flags, [True, True])
+        self.assertEqual(sent, [])
+        self.assertEqual(send_flags, [])
+        self.assertEqual(len(sheet_rows), 2)
+        self.assertIn("[SESSION] END", sheet_rows[0])
+        self.assertNotIn("[SESSION] START", sheet_rows[0])
+        self.assertIn("[SESSION] START", sheet_rows[1])
+        self.assertNotIn("[SESSION] END", sheet_rows[1])
+        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sheet_rows[0])
+        self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sheet_rows[1])
+        self.assertIn("현재 시각의 주문 시간창: 허용 시간 외", sheet_rows[0])
+        self.assertIn("현재 시각의 주문 시간창: 허용 시간 외", sheet_rows[1])
+        self.assertIn("감지 시각:", sheet_rows[0])
+        self.assertIn("감지 시각:", sheet_rows[1])
 
-
-    def test_retry_only_resends_the_message_that_failed(self):
+    def test_retry_only_resends_the_worksheet_part_that_failed(self):
         namespace, sent, sheet_rows, clock, live, send_flags = self._namespace([True, False])
         namespace["notify_market_session_boundaries"]()
-        self.assertEqual(len(sent), 2)
-        self.assertIn("[SESSION] END", sent[0])
-        self.assertIn("[SESSION] START", sent[1])
+        self.assertEqual(sent, [])
+        self.assertEqual(len(sheet_rows), 2)
         partials = live["_MARKET_SESSION_NOTICE_PARTIALS"]
         transition_key = next(iter(partials))
-        self.assertEqual(partials[transition_key]["END"], ["SHEET", "TELEGRAM"])
-        self.assertEqual(partials[transition_key]["START"], ["SHEET"])
+        self.assertEqual(partials[transition_key]["END"], ["SHEET"])
+        self.assertEqual(partials[transition_key]["START"], [])
         clock.value = 1031.0
-        sent.clear()
-        send_flags.clear()
         sheet_rows.clear()
         namespace["notify_market_session_boundaries"]()
-        self.assertEqual(len(sent), 1)
-        self.assertIn("[SESSION] START", sent[0])
-        self.assertNotIn("[SESSION] END", sent[0])
-        self.assertEqual(send_flags, [True])
-        self.assertEqual(sheet_rows, [])
+        self.assertEqual(sent, [])
+        self.assertEqual(len(sheet_rows), 1)
+        self.assertIn("[SESSION] START", sheet_rows[0])
+        self.assertNotIn("[SESSION] END", sheet_rows[0])
         self.assertNotIn(transition_key, live["_MARKET_SESSION_NOTICE_PARTIALS"])
         self.assertEqual(live["_MARKET_SESSION_NOTICE_STATE"]["USA"]["session"], "PREMARKET")
+
 
 if __name__ == "__main__":
     unittest.main()
