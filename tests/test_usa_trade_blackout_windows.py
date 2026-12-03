@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from trading_time_policy import (TRADE_ALLOWED_WINDOWS, is_trade_time_allowed, get_trade_allowed_windows, parse_trade_time_value)
+from trading_time_policy import (TRADE_ALLOWED_WINDOWS, get_market_close_window, is_trade_time_allowed, get_trade_allowed_windows, parse_trade_time_value)
 
 KST = ZoneInfo("Asia/Seoul")
 
@@ -38,6 +38,19 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="SELL"))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 59), side="SELL"))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="SELL"))
+
+    def test_market_close_window_is_close_through_close_plus_ten_minutes(self):
+        kor_start = get_market_close_window("KOR", self.kst(3, 15, 20))
+        self.assertIsNotNone(kor_start)
+        self.assertEqual(kor_start["deadline"].strftime("%H:%M"), "15:30")
+        self.assertIsNotNone(get_market_close_window("KOR", self.kst(3, 15, 29)))
+        self.assertIsNone(get_market_close_window("KOR", self.kst(3, 15, 30)))
+
+        usa_start = get_market_close_window("USA", self.kst(4, 5, 50))
+        self.assertIsNotNone(usa_start)
+        self.assertEqual(usa_start["deadline"].strftime("%H:%M"), "06:00")
+        self.assertIsNotNone(get_market_close_window("USA", self.kst(4, 5, 59)))
+        self.assertIsNone(get_market_close_window("USA", self.kst(4, 6, 0)))
 
     def test_custom_overnight_window_sell_cutoff_wraps_midnight(self):
         settings = {
