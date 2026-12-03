@@ -186,7 +186,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 ## Historical fixed-time entry and BOS exit policy — 11.30.11 (superseded)
 
-This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. The current Decision Engine policy is documented in **Current production architecture — 12.02.07**: USA orders are allowed in supported KIS sessions while `/auto on`, and USA positions may carry across NY dates without scheduled EOD liquidation. KOR fixed-time/close rules are unchanged.
+This section documents an earlier fixed-time strategy and is retained only as history. It does not describe current runtime behavior. Current runtime behavior is documented in **Current production architecture — 12.03.23**: KOR and USA market analysis remain 24-hour processes, order permissions are gated separately, and neither market has scheduled end-of-day or calendar-date-rollover forced liquidation.
 
 ## Historical production direction engine — 11.26.08 (superseded by the shared Decision Engine)
 
@@ -293,7 +293,7 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 
 ## Historical direction and execution policy — 11.30.11 (superseded)
 
-This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.07**. The old USA 15:50 and KOR 15:15 forced-close safeguards are retired in 12.03.23.
+This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, execution-time gates, and overnight holding are defined by **Current production architecture — 12.03.23**. The old USA 15:50 and KOR 15:15 forced-close safeguards are retired in 12.03.23.
 
 ## Emergency Hard Stop protection
 
