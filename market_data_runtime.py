@@ -1908,7 +1908,24 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             return True
         return False
 
-    if not _has_usable_trend(selected_snapshot):
+    def _needs_latest_history(value):
+        if not _has_usable_trend(value):
+            return True
+        if not isinstance(value, dict):
+            return True
+        if any(
+            _symbol_market_db_number(value.get(field), None) is None
+            for field in ("last", "timestamp")
+        ):
+            return True
+        # Backfill each unavailable momentum horizon from this ETF's newest
+        # persisted 1m history instead of silently dropping its 30% component.
+        return any(
+            _symbol_market_db_number(value.get(field), None) is None
+            for field in ("change_1m_pct", "change_5m_pct", "change_15m_pct")
+        )
+
+    if _needs_latest_history(selected_snapshot):
         fallback_exchanges = set(route_list)
         route_resolver = globals().get("_usa_kis_exchange_routes_for_symbol")
         if callable(route_resolver):
