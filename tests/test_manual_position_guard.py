@@ -34,14 +34,21 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn('elif len(parts) == 2 and parts[1].lower() in ("lev", "inv"):', block)
         self.assertIn('ticker = target_lev if manual_side == "lev" else target_inv', block)
 
-    def test_b_aliases_use_maximum_orderable_amount_and_require_manual_on(self):
+    def test_b_aliases_use_maximum_orderable_amount_and_allow_auto_or_manual_on(self):
         start = SOURCE.index('elif cmd in ("/b", "/bu", "/buy"):')
         end = SOURCE.index('elif cmd in ["/range", "/rg"]:', start)
         block = SOURCE[start:end]
-        self.assertIn('MANUAL_TRADING_ENABLED', block)
+        self.assertIn('manual_enabled = bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False))', block)
+        self.assertIn('auto_enabled = not is_observation_mode()', block)
+        self.assertIn('if not (manual_enabled or auto_enabled):', block)
+        self.assertIn('/auto on 또는 /manual on', block)
         self.assertIn('reserve_cash=0.0', block)
         self.assertIn('is_manual=True', block)
         self.assertIn('execute_buy(', block)
+
+    def test_manual_status_reports_effective_buy_permission_from_auto_or_manual(self):
+        self.assertIn('manual_buy_enabled = manual_enabled or auto_enabled', SOURCE)
+        self.assertIn('AUTO/MANUAL 모두 OFF', SOURCE)
 
     def test_profit_pct_is_sheet_controlled_and_usa_stop_default_is_three(self):
         self.assertIn('"PROFIT_PCT": 0.0', SOURCE)
@@ -87,6 +94,7 @@ class TestManualPositionGuard(unittest.TestCase):
     def test_version_matches_current_source(self):
         version_line = next(line for line in SOURCE.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
+        self.assertEqual(version, "12.03.32")
         self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", SOURCE.splitlines()[:10])
 
