@@ -359,7 +359,8 @@ The category prefix is applied at the final Telegram presentation layer after ma
 - Normal direction messages publish only the final direction state.
 - USA/KOR session lifecycle changes deliver END and START as separate Telegram messages. Each message includes its own detection time; if one send fails, only that message is retried, without repeating the message already delivered.
 - Verified order requests, fills, and order lifecycle rows remain `ORDER_EXECUTION`.
-- The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.MARKET_TYPE` remains the market selector.
+- The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.CURRENT_MODE` selects the active market (`KOR`/`USA`).
+- `SETTING.DUAL_MARKET_MONITOR_ENABLED` controls the KOR context worker while USA is active and remains an active setting.
 - Historical rows are not silently rewritten.
 
 ## Supported markets
