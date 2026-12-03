@@ -265,26 +265,40 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('if not is_regular_auto_trade_session(mode, "SELL", now_kst):', EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
 
-    def test_usa_positions_have_no_scheduled_eod_or_calendar_rollover_exit(self):
+    def test_kor_and_usa_positions_carry_across_session_and_date_boundaries(self):
         poll_start = SERVER.index("def _decision_engine_poll_positions(")
         poll_end = SERVER.index("def decision_engine_exit_monitor_thread(", poll_start)
         poller = SERVER[poll_start:poll_end]
-        self.assertNotIn("EOD_15_50", poller)
-        self.assertIn('if mode == "KOR":', poller)
-        self.assertIn('EOD_15_15', poller)
+        self.assertNotIn("EOD_15_15", poller)
+        self.assertNotIn("OVERNIGHT_SAFETY_EXIT", poller)
+        self.assertIn('saved_reason.startswith(("EOD_", "OVERNIGHT_"))', poller)
+        self.assertIn("genuine risk exits", poller)
 
         exit_start = EXIT.index("def _decision_engine_process_exit(")
         exit_end = EXIT.index("def install_position_exit_runtime(", exit_start)
         exit_manager = EXIT[exit_start:exit_end]
-        self.assertNotIn('now_ny.timetz().replace(tzinfo=None) >= dtime(15, 50)', exit_manager)
-        self.assertIn('if mode == "KOR":\n        entry_session_date', exit_manager)
-        self.assertIn('position["exit_reason"] = "EOD_15_15"', exit_manager)
+        self.assertNotIn("entry_session_date", exit_manager)
+        self.assertNotIn("EOD_15_15", exit_manager)
+        self.assertNotIn("OVERNIGHT_SAFETY_EXIT", exit_manager)
+        self.assertIn('saved_reason.startswith(("EOD_", "OVERNIGHT_"))', exit_manager)
 
         close_start = SERVER.index("def check_market_time():")
         close_end = SERVER.find("\ndef ", close_start + 10)
         close_router = SERVER[close_start:close_end]
-        self.assertNotIn('close_all_positions_at_market_close(close_reason="USA_DAY")', close_router)
-        self.assertNotIn('close_all_positions_at_market_close(close_reason="USA_AFTER")', close_router)
+        self.assertNotIn("close_all_positions_at_market_close", close_router)
+        self.assertIn('return "0900" <= kst_str < "1530"', close_router)
+        self.assertNotIn("15:20", close_router)
+
+        self.assertNotIn("def close_all_positions_at_market_close(", SERVER)
+        self.assertNotIn("def _close_manual_positions_at_market_close(", SERVER)
+
+    def test_kor_session_context_rollover_preserves_a_tracked_holding(self):
+        start = SERVER.index("def kor_decision_context_reset_for_session(")
+        end = SERVER.index("def analyze_kor_usdkrw_trend(", start)
+        reset = SERVER[start:end]
+        self.assertIn('old_position = current.get("position")', reset)
+        self.assertIn('next_state["position"] = dict(old_position)', reset)
+        self.assertIn('next_state["overnight_position"] = True', reset)
 
 
     def test_first_entry_requires_two_distinct_same_direction_samples(self):
