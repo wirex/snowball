@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.05
+# Version: 12.03.06
+# 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
 # 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
 # 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
@@ -56,7 +57,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.05"
+VERSION = "12.03.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10936,15 +10937,14 @@ def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entr
 
 
 def kor_decision_engine_thread():
-    """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
+    """Run KOR Decision Engine analysis continuously, 24 hours a day."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
-        "| 실행시간=08:00~16:00 KST "
-        "| 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 "
-        "| 실제 주문은 KOR 정규장 + /auto on에서만 허용"
+        "| 분석시간=24시간 (00:00~24:00 KST) "
+        "| 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 "
+        "| 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용"
     )
     last_minute_key = ""
-    last_window_active = None
     while True:
         try:
             if not IS_ENGINE_RUNNING:
@@ -10952,18 +10952,6 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
-            window_active = _market_regime_engine_window_active("KOR", now_kst)
-            if window_active != last_window_active:
-                status = "ACTIVE" if window_active else "SUSPENDED"
-                log_to_file(
-                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
-                    f"| 허용시간=08:00~16:00 KST | 현재={now_kst:%H:%M:%S}"
-                )
-                last_window_active = window_active
-            if not window_active:
-                time.sleep(1.0)
-                continue
-
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
                 # Keep the pre-open KOSPI200 futures sample as an extra input.
