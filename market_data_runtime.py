@@ -2374,6 +2374,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 f"{type(previous_close_exc).__name__}: "
                 f"{str(previous_close_exc)[:120]}"
             )
+        selected_snapshot["exchange_errors"] = list(exchange_errors)
         selected_snapshot.setdefault("session", session)
     return selected_snapshot, exchange_errors
 
