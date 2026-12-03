@@ -183,8 +183,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             builder,
         )
 
-    def test_telegram_sends_every_decision_status_without_confirmation_gate(self):
+    def test_market_timing_uses_direction_and_second_neutral_total_score(self):
         messages = []
+        state = {"state_load_error": False, "notifications": {"KOR": {}, "USA": {}}}
 
         def safe_float(value, default=0.0):
             try:
@@ -195,50 +196,59 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         namespace = {
             "_safe_float": safe_float,
             "_as_kst_datetime": lambda value=None: value,
-            "_market_regime_status_message": lambda mode, result, **_kwargs: (
-                f"{mode}:{result.get('status')}:{result.get('direction')}:"
-                f"{result.get('confidence')}:{result.get('evaluated')}:"
-                f"{result.get('duplicate_bar')}"
-            ),
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
             "send_telegram_message": lambda message, **_kwargs: (messages.append(message) or True),
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "log_to_file": lambda *_args, **_kwargs: None,
         }
         notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
-        start = datetime(2026, 12, 3, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+        now = datetime(2026, 12, 3, 2, 0, tzinfo=timezone(timedelta(hours=9)))
 
-        samples = [
-            ("KOR", {
-                "status": "PARTIAL", "confidence": 42.0, "direction": "NEUTRAL",
-                "evaluated": True, "bar_key": "kor-1",
-            }),
-            ("KOR", {
-                "status": "PARTIAL", "confidence": 35.0, "direction": "NEUTRAL",
-                "evaluated": False, "duplicate_bar": True, "bar_key": "kor-1",
-            }),
-            ("USA", {
-                "status": "READY", "confidence": 100.0, "direction": "BEARISH",
-                "evaluated": False, "duplicate_bar": True, "bar_key": "usa-1",
-            }),
-            ("USA", {
-                "status": "DATA_WAIT", "confidence": 0.0, "direction": "WAIT",
-                "evaluated": False, "duplicate_bar": True, "bar_key": "usa-2",
-            }),
-            ("KOR", {
-                "status": "ERROR", "confidence": 0.0, "direction": "WAIT",
-                "evaluated": True, "bar_key": "kor-error",
-            }),
-        ]
+        def sample(direction, key, score, *, status="READY", confidence=100.0, evaluated=True):
+            return {
+                "status": status, "confidence": confidence, "direction": direction,
+                "evaluated": evaluated, "duplicate_bar": not evaluated,
+                "bar_key": key, "score": score,
+            }
 
-        for index, (mode, result) in enumerate(samples):
-            self.assertTrue(notify(mode, result, start + timedelta(minutes=index)))
+        # BULLISH requires two distinct completed bars and maps to BUY.
+        self.assertFalse(notify("KOR", sample("BULLISH", "kor-bull-1", 22.0), now))
+        self.assertTrue(notify("KOR", sample("BULLISH", "kor-bull-2", 24.0), now))
+        self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[0])
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
 
-        self.assertEqual(len(messages), len(samples))
-        self.assertIn("KOR:PARTIAL:NEUTRAL:42.0:True", messages[0])
-        self.assertIn("KOR:PARTIAL:NEUTRAL:35.0:False:True", messages[1])
-        self.assertIn("USA:READY:BEARISH:100.0:False:True", messages[2])
-        self.assertIn("USA:DATA_WAIT:WAIT:0.0", messages[3])
-        self.assertIn("KOR:ERROR:WAIT:0.0", messages[4])
+        # BEARISH also requires two distinct completed bars and maps to SELL.
+        self.assertFalse(notify("KOR", sample("BEARISH", "kor-bear-1", -22.0), now))
+        self.assertTrue(notify("KOR", sample("BEARISH", "kor-bear-2", -24.0), now))
+        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[1])
+        self.assertIn("시장 판단: BEARISH | 알림 동작: SELL", messages[1])
+
+        # First NEUTRAL stores its total score. Second NEUTRAL compares scores:
+        # rising total => BUY, falling total => SELL, equal => no alert.
+        self.assertFalse(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertTrue(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[2])
+        self.assertIn("NEUTRAL 총점 -8.00 → -3.00", messages[2])
+        self.assertIn("시장 판단: NEUTRAL | 알림 동작: BUY", messages[2])
+
+        self.assertTrue(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-3", -6.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[3])
+        self.assertIn("NEUTRAL 총점 -3.00 → -6.00", messages[3])
+        self.assertIn("시장 판단: NEUTRAL | 알림 동작: SELL", messages[3])
+
+        self.assertFalse(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-4", -6.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertEqual(len(messages), 4)
+
+
 
 
     def test_order_router_has_an_independent_engine_window_guard(self):
@@ -348,25 +358,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('_decision_engine_poll_positions("USA", now_kst)', worker)
         self.assertIn("while True:", worker)
 
-    def test_startup_and_session_notices_are_called_and_dual_delivered(self):
+    def test_startup_session_notices_are_sheet_only(self):
         self.assertGreaterEqual(SERVER.count("notify_market_session_boundaries()"), 3)
         notice_start = SERVER.index("def notify_market_session_boundaries():")
         notice_end = SERVER.index("def is_usa_open_warmup_active(", notice_start)
         notice = SERVER[notice_start:notice_end]
-        self.assertIn("send_telegram_message(", notice)
+        self.assertNotIn("send_telegram_message(", notice)
         self.assertIn("log_to_sheet_col(", notice)
         self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
-        self.assertIn('("TELEGRAM", "SHEET")', notice)
+        self.assertIn('("SHEET",)', notice)
+        self.assertNotIn('("TELEGRAM", "SHEET")', notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
         self.assertIn("분석시간=24시간 (00:00~24:00 KST)", SERVER)
 
-    def test_session_and_boot_messages_pass_the_telegram_background_filter(self):
+    def test_telegram_allows_confirmed_market_timing_regardless_of_session(self):
         start = SERVER.index("def send_telegram_message(")
         end = SERVER.index("def ", start + 10)
         send = SERVER[start:end]
-        self.assertIn("_telegram_session_boundary", send)
-        self.assertIn("_telegram_startup_notice", send)
-        self.assertIn("not _telegram_startup_notice", send)
+        self.assertIn("_telegram_market_timing", send)
+        self.assertIn("or _telegram_market_timing", send)
+        self.assertIn("not _telegram_market_timing", send)
+        self.assertNotIn("or _telegram_session_boundary", send)
+        self.assertNotIn("or _telegram_decision_status", send)
 
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
@@ -408,16 +421,41 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertRegex(kor_score, r"data_key\s*=\s*_data_key\s*\(")
         self.assertRegex(usa_score, r"data_key\s*=\s*_data_key\s*\(")
 
-    def test_telegram_status_delivery_is_unfiltered_and_window_independent(self):
+    def test_session_notice_uses_dynamic_worksheet_order_windows(self):
+        notice_start = SERVER.index("def notify_market_session_boundaries():")
+        notice_end = SERVER.index("def is_usa_open_warmup_active", notice_start)
+        notice = SERVER[notice_start:notice_end]
+        self.assertIn("get_trade_allowed_windows(LIVE_CONFIG)", notice)
+        self.assertIn("is_trade_time_allowed(", notice)
+        self.assertIn("order_window_lines", notice)
+        self.assertIn("주문 허용 시간(SETTING)", notice)
+        self.assertIn("현재 시각의 주문 시간창", notice)
+        self.assertIn("*order_window_lines", notice)
+        self.assertIn("start_lines.extend(order_window_lines)", notice)
+
+    def test_status_publisher_invokes_filtered_market_timing_notifier(self):
+        start = REGIME.index("def _market_regime_publish_status(")
+        end = REGIME.index("def _market_regime_try_buy(", start)
+        publisher = REGIME[start:end]
+        self.assertIn("_market_regime_notify_direction_change(", publisher)
+        self.assertNotIn("send_telegram_message(", publisher)
+        self.assertIn("log_to_all(", publisher)
+
+    def test_market_timing_notifier_uses_two_samples_and_neutral_total_score_delta(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_publish_status(", start)
         notifier = REGIME[start:end]
+        self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
+        self.assertIn("telegram_neutral_count", notifier)
+        self.assertIn("telegram_neutral_score", notifier)
+        self.assertIn("if delta > 0:", notifier)
+        self.assertIn("elif delta < 0:", notifier)
         self.assertIn("send_telegram_message(message", notifier)
-        self.assertIn("PARTIAL, low-consensus, NEUTRAL, DATA_WAIT", notifier)
-        self.assertNotIn("candidate_count", notifier)
-        self.assertNotIn('result.get("evaluated") is False', notifier)
-        self.assertNotIn("notification_status", notifier)
         self.assertNotIn("is_regular_auto_trade_session", notifier)
+        self.assertNotIn("is_trade_time_allowed", notifier)
+        self.assertNotIn("get_usa_session", notifier)
+
+
 
     def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
         send_start = SERVER.index("def send_telegram_message(")
@@ -456,7 +494,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             start,
         ))
         # A second distinct bar with the same NEUTRAL state is written to the sheet.
-        # The duplicate snapshot is still delivered to Telegram but not duplicated in the sheet.
+        # Duplicate snapshots never create duplicate sheet rows or timing notifications.
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},

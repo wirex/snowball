@@ -5,7 +5,11 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.08
+# Version: 12.03.12
+# 12.03.12: BULLISH=BUY, BEARISH=SELL; second NEUTRAL uses total-score change.
+# 12.03.11: Tie Telegram BUY/SELL timing alerts to actual strategy actions, not BULLISH/BEARISH alone.
+# 12.03.10: Telegram sends confirmed buy/sell timing only, regardless of session; SESSION notices stay in Sheets.
+# 12.03.09: Show live SETTING worksheet order windows and time-window status on session notices.
 # 12.03.08: Send every KOR/USA Decision Engine status to Telegram, including PARTIAL and duplicate-bar snapshots.
 # 12.03.07: Read KOR/USA order windows from SETTING worksheet; preserve 24h analysis.
 # 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
@@ -59,7 +63,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.08"
+VERSION = "12.03.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1169,9 +1173,24 @@ def notify_market_session_boundaries():
         clock_line = (
             f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST"
         )
+        # Display the same worksheet-backed order windows used by the final
+        # order gate. Exchange session labels above remain independent.
+        trade_windows = get_trade_allowed_windows(LIVE_CONFIG)
 
         for market in ("KOR", "USA"):
             current = snapshots[market]
+            trade_window = trade_windows.get(market, {})
+            trade_window_label = str(
+                trade_window.get("label") or "워크시트 시간표 확인 불가"
+            )
+            order_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG
+            )
+            order_window_lines = [
+                f"• 주문 허용 시간(SETTING): {trade_window_label}",
+                "• 현재 시각의 주문 시간창: "
+                + ("허용 시간 내" if order_window_active else "허용 시간 외"),
+            ]
 
             # Advance the hidden observer state for the non-selected market.
             if (
@@ -1213,6 +1232,7 @@ def notify_market_session_boundaries():
                             f"🔵 [{market}] [SESSION] ACTIVE — "
                             f"{current.get('label')} 진행 중 (서버 시작 시 감지)",
                             f"• 세션 시간: {current.get('range')}",
+                            *order_window_lines,
                             clock_line,
                         ]),
                     )
@@ -1237,6 +1257,7 @@ def notify_market_session_boundaries():
                             f"🔵 [{market}] [SESSION] END — "
                             f"{previous.get('label') or previous_session} 종료",
                             f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
+                            *order_window_lines,
                             clock_line,
                         ]),
                     ))
@@ -1247,6 +1268,7 @@ def notify_market_session_boundaries():
                         f"{current.get('label') or current_session} 시작",
                         f"• 세션 시간: {current.get('range') or '시간 정보 없음'}",
                     ]
+                    start_lines.extend(order_window_lines)
                     if market == "USA" and current_session == "PREMARKET":
                         start_lines.append(f"• Snowball 버전: {VERSION}")
                     start_lines.append(clock_line)
@@ -1258,9 +1280,7 @@ def notify_market_session_boundaries():
 
             expected_parts = {part_id for part_id, _message in message_parts}
             expected_deliveries = {
-                f"{part_id}:{channel}"
-                for part_id in expected_parts
-                for channel in ("TELEGRAM", "SHEET")
+                f"{part_id}:SHEET" for part_id in expected_parts
             }
             raw_sent_state = partial_transitions.get(transition_key)
             if isinstance(raw_sent_state, dict):
@@ -1271,7 +1291,9 @@ def notify_market_session_boundaries():
             elif isinstance(raw_sent_state, list):
                 # Backward compatibility: older state marked a part sent after
                 # Telegram, but did not track worksheet delivery independently.
-                sent_by_part = {str(part_id): {"TELEGRAM"} for part_id in raw_sent_state}
+                # Legacy entries only recorded Telegram delivery. Session notices
+                # are now worksheet-only, so force a one-time worksheet write.
+                sent_by_part = {str(part_id): set() for part_id in raw_sent_state}
             else:
                 sent_by_part = {}
             for part_id in expected_parts:
@@ -1280,7 +1302,7 @@ def notify_market_session_boundaries():
             # Retry each channel independently. A Telegram success must not hide
             # a failed worksheet write, or vice versa.
             for part_id, message in message_parts:
-                for channel in ("TELEGRAM", "SHEET"):
+                for channel in ("SHEET",):
                     if channel in sent_by_part[part_id]:
                         continue
 
@@ -1292,14 +1314,9 @@ def notify_market_session_boundaries():
                     attempts[part_attempt_key] = now_ts
 
                     try:
-                        if channel == "TELEGRAM":
-                            sent = bool(send_telegram_message(
-                                message, apply_direction_light=True
-                            ))
-                        else:
-                            sent = bool(log_to_sheet_col(
-                                COL_SUMM, message, dedup_sec=5
-                            ))
+                        sent = bool(log_to_sheet_col(
+                            COL_SUMM, message, dedup_sec=5
+                        ))
                     except Exception as _session_delivery_error:
                         sent = False
                         log_to_file(
@@ -1335,13 +1352,13 @@ def notify_market_session_boundaries():
                 notice_state[market] = current
                 partial_transitions.pop(transition_key, None)
                 for part_id in expected_parts:
-                    for channel in ("TELEGRAM", "SHEET"):
+                    for channel in ("SHEET",)
                         attempts.pop(f"{transition_key}:{part_id}:{channel}", None)
                 if market == "KOR" and current_session == "REGULAR":
                     LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
                 log_to_file(
                     f"✅ [SESSION NOTICE] {market} 세션 알림 완료 "
-                    f"| channels=TELEGRAM+SHEET "
+                    f"| channels=SHEET "
                     f"| parts={','.join(sorted(expected_parts))} "
                     f"| session={current_session} key={current_key}"
                 )
@@ -1747,14 +1764,17 @@ def send_telegram_message(
         "[DECISION ENGINE]" in str(msg)
         and "[DIRECTION]" in str(msg)
     )
-    # Transaction fills remain the normal automatic alert policy. Explicit
-    # startup/session and 24h direction-state changes are operational exceptions.
+    _telegram_market_timing = (
+        "[매매 타이밍]" in str(msg)
+        and "[DIRECTION]" in str(msg)
+        and "[DECISION ENGINE]" in str(msg)
+    )
+    # Keep user commands and confirmed broker fills. Market-state/session
+    # chatter is silent; only separately confirmed buy/sell timing is automatic.
     if not (
         _manual_command_output
         or _verified_trade_fill
-        or _telegram_session_boundary
-        or _telegram_startup_notice
-        or _telegram_decision_status
+        or _telegram_market_timing
     ):
         return False
 
@@ -1844,6 +1864,7 @@ def send_telegram_message(
         and not _telegram_session_boundary
         and not _telegram_startup_notice
         and not _telegram_decision_status
+        and not _telegram_market_timing
     ):
         log_to_file(
             f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
@@ -1890,7 +1911,7 @@ def send_telegram_message(
 
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
-        and not _telegram_decision_status
+        and not _telegram_market_timing
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
