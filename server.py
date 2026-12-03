@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.23
+# Version: 12.03.24
+# 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
 # 12.03.23: Remove KOR scheduled EOD/overnight exits; preserve positions across session/date transitions.
 # 12.03.22: Suppress NEUTRAL score-slope timing alerts; require confirmed BULLISH/BEARISH state.
 # 12.03.21: Persist daily risk counters/equity baselines across restarts and skip duplicate same-session resets.
@@ -69,7 +70,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.23"
+VERSION = "12.03.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
