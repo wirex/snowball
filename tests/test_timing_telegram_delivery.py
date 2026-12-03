@@ -44,10 +44,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 return default
 
         namespace = {
+            "__builtins__": __builtins__,
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
-            "_market_regime_state_load": lambda: state,
-            "_market_regime_state_save": lambda: True,
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
             ),
@@ -56,6 +55,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+
+        # The installer publishes the real persistence functions into the
+        # rebound namespace. Override them only after installation so this
+        # notifier unit test stays isolated from disk and runtime locks.
+        namespace["_market_regime_state_load"] = lambda: state
+        namespace["_market_regime_state_save"] = lambda: True
         raw_notify = installed["_market_regime_notify_direction_change"]
 
         def notify(mode, result, now_kst=None):
@@ -79,17 +84,23 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # The score must then fall by at least 3 points on two consecutive
         # distinct completed samples before SELL is confirmed.
+        # A small rebound breaks the one-step SELL candidate.
         self.assertFalse(notify("USA", {
             "evaluated": True, "data_key": "neutral-5", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 60.0, "score": 2.00,
+        }, now_kst=now))
+        # Two subsequent declines of at least 3 points confirm SELL.
+        self.assertFalse(notify("USA", {
+            "evaluated": True, "data_key": "neutral-6", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
         }, now_kst=now))
         self.assertTrue(notify("USA", {
-            "evaluated": True, "data_key": "neutral-6", "status": "READY",
+            "evaluated": True, "data_key": "neutral-7", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: SELL", messages[0])
-        self.assertIn("연속 변화=-5.16 → -3.90", messages[0])
+        self.assertIn("연속 변화=-6.20 → -3.90", messages[0])
 
     def test_neutral_timing_requires_60_percent_and_three_point_moves(self):
         notify, messages, _state, now = self._timing_notifier_harness()

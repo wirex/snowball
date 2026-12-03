@@ -30,8 +30,8 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         notice_start = source.index("def notify_market_session_boundaries():")
         notice_end = source.index("def is_usa_open_warmup_active", notice_start)
         notice = source[notice_start:notice_end]
-        self.assertIn('for channel in ("TELEGRAM", "SHEET")', notice)
-        self.assertIn("send_telegram_message(", notice)
+        self.assertIn('for channel in ("SHEET",)', notice)
+        self.assertNotIn("send_telegram_message(", notice)
         self.assertIn("log_to_sheet_col(", notice)
 
     def test_sheet_filter_does_not_discard_whitelisted_operational_rows(self):
