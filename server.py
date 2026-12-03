@@ -11272,18 +11272,32 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 pending = None
             else:
                 query = {}
-                if order_no:
-                    try:
-                        query = _query_order_fill(
-                            ticker, "SELL", mode, order_no,
-                            float(pending.get("requested_qty", 0) or 0),
-                        ) or {}
-                    except Exception as query_error:
+                if not order_no:
+                    # An accepted order with no recoverable order number is
+                    # ambiguous. Only a fresh zero balance can clear the lock;
+                    # never submit a duplicate SELL against an unknown live order.
+                    if remaining_qty <= 0:
+                        pending_orders.pop(ticker, None)
+                        _save()
+                    else:
                         log_event_keepalive(
-                            f"MARKET_CLOSE_ORDER_QUERY_{mode}_{ticker}",
-                            f"⚠️ [{mode} MARKET CLOSE] {ticker} 체결 조회 실패: {query_error}",
-                            interval_sec=10,
+                            f"MARKET_CLOSE_ORDER_NO_ID_{mode}_{ticker}",
+                            f"🛑 [{mode} MARKET CLOSE] {ticker} 원주문번호 확인 불가 "
+                            "| 잔량 재매도 잠금 — 중복 SELL 방지",
+                            interval_sec=15,
                         )
+                    continue
+                try:
+                    query = _query_order_fill(
+                        ticker, "SELL", mode, order_no,
+                        float(pending.get("requested_qty", 0) or 0),
+                    ) or {}
+                except Exception as query_error:
+                    log_event_keepalive(
+                        f"MARKET_CLOSE_ORDER_QUERY_{mode}_{ticker}",
+                        f"⚠️ [{mode} MARKET CLOSE] {ticker} 체결 조회 실패: {query_error}",
+                        interval_sec=10,
+                    )
 
                 if str(query.get("status") or "").upper() == "FILLED":
                     pending["await_balance"] = True
@@ -11360,10 +11374,19 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             )
             result = get_current_order_result() or {}
         except Exception as order_error:
-            result = {}
+            try:
+                result = get_current_order_result() or {}
+            except Exception:
+                result = {}
+            if not result:
+                result = {
+                    "status": "PENDING_UNVERIFIED",
+                    "fully_filled": False,
+                    "reason": f"{type(order_error).__name__}: {order_error}",
+                }
             log_event_keepalive(
                 f"MARKET_CLOSE_ORDER_EXCEPTION_{mode}_{ticker}",
-                f"❌ [{mode} MARKET CLOSE] {ticker} 매도 예외: "
+                f"⚠️ [{mode} MARKET CLOSE] {ticker} 매도 상태 확인 필요: "
                 f"{type(order_error).__name__}: {order_error}",
                 interval_sec=10,
             )
@@ -11386,7 +11409,7 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             _save()
             continue
 
-        if order_status in ("PENDING", "PARTIAL"):
+        if order_status in ("PENDING", "PARTIAL", "UNKNOWN", "PENDING_UNVERIFIED") or order_no:
             pending_orders[ticker] = {
                 "order_no": order_no,
                 "order_orgno": order_orgno,
@@ -11399,7 +11422,7 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             if not order_no:
                 log_event_keepalive(
                     f"MARKET_CLOSE_ORDER_NUMBER_MISSING_{mode}_{ticker}",
-                    f"🛑 [{mode} MARKET CLOSE] {ticker} 매도 접수/부분체결 상태이나 "
+                    f"🛑 [{mode} MARKET CLOSE] {ticker} 매도 접수/상태 불명이나 "
                     "주문번호가 없어 중복 매도 금지 — 잔고/주문 확인 필요",
                     interval_sec=10,
                 )
