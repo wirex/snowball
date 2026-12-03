@@ -1356,7 +1356,6 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
-        "_market_regime_notify_trade_timing",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
