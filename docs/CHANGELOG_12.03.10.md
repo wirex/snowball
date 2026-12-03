@@ -1,21 +1,10 @@
-# SnowBall 12.03.10 — Telegram market buy/sell timing only
+# SnowBall 12.03.10 — Intermediate Telegram status-to-timing change (superseded)
 
-## Telegram policy
-- Send only confirmed KOR/USA market BUY timing (BULLISH) and SELL timing (BEARISH).
-- Send alerts independently of regular-session start, exchange session, /auto, and Google-Sheets order windows.
-- Require READY or PARTIAL with directional consensus >= 60%, plus two distinct completed samples in the same direction.
-- Send each confirmed change once; stable direction, duplicate bars, NEUTRAL, low-consensus PARTIAL, DATA_WAIT, and ERROR remain silent.
-- Keep manual command replies and verified broker fills.
+This intermediate version was not the final market action mapping. It treated BULLISH as BUY and BEARISH as SELL based on direction alone.
 
-## Session and status reporting
-- SESSION ACTIVE/START/END notices, with worksheet-backed order hours, are written to Google Sheets only.
-- Full Decision Engine score/status messages continue to be written to Google Sheets.
-- Remove the every-minute Decision Engine Telegram status feed.
+That mapping is superseded by **12.03.11**:
+- With no held position, either BULLISH or BEARISH is a BUY of the strategy-mapped instrument.
+- A confirmed exit of a currently held position is SELL.
+- See `docs/CHANGELOG_12.03.11.md` for the final behavior.
 
-## Trading behavior unchanged
-- This notifier does not submit orders.
-- /auto, the Google-Sheets trade-time window, exchange-session/holiday checks, two-sample entry/flip logic, risk limits, and broker execution gates remain unchanged.
-- Telegram timing is informational and is not a promise that an order can execute at that time.
-
-## Version
-- server.py, decision_engine.py, forecast_engine.py: VERSION = "12.03.10".
+Do not use this intermediate policy as the current SnowBall Telegram behavior.
