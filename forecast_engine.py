@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.03.27"
+VERSION = "12.03.28"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1392,7 +1392,10 @@ def score_usa_decision(snapshot, now_ts=None):
             enforce_freshness=False,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
-            allow_momentum_only=(key == "VIXY" or day_core_input),
+            # Every directional ETF can use its latest confirmed 1m momentum
+            # while its completed trend is unavailable. The fixed 30% momentum
+            # share remains the only contribution; IEF/UUP stay trend-only.
+            allow_momentum_only=(key not in USA_SLOW_CONTEXT_ETF_KEYS or day_core_input),
             trend_quality_factor=trend_quality_factor,
             trend_quality_r2=trend_quality_r2,
         )
