@@ -7510,6 +7510,58 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
+def cancel_working_order(ticker, mode, order_no, order_orgno=""):
+    """Cancel only the unfilled remainder of a forced market-close SELL order."""
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    order_no = str(order_no or "").strip()
+    order_orgno = str(order_orgno or "").strip()
+    if not ticker or not order_no:
+        return False
+
+    if mode == "USA":
+        return _cancel_passive_entry_order(ticker, mode, order_no, order_orgno)
+
+    if mode != "KOR" or not order_orgno:
+        return False
+
+    try:
+        is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
+        url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-rvsecncl"
+        tr_id = "VTTC0803U" if is_mock else "TTTC0803U"
+        data = {
+            "CANO": CONFIG.get("CANO"),
+            "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+            "KRX_FWDG_ORD_ORGNO": order_orgno,
+            "ORGN_ODNO": order_no,
+            "ORD_DVSN": "01",
+            "RVSE_CNCL_DVSN_CD": "02",
+            "ORD_QTY": "0",
+            "ORD_UNPR": "0",
+            "QTY_ALL_ORD_YN": "Y",
+        }
+        response = kis_request(
+            "POST", url, headers=build_headers(tr_id), json=data, timeout=8
+        ).json()
+        if str(response.get("rt_cd")) == "0":
+            log_to_file(
+                f"🧹 [MARKET CLOSE CANCEL] KOR {ticker} 미체결 잔량 취소 접수 "
+                f"| ODNO={order_no}"
+            )
+            return True
+        log_to_file(
+            f"⚠️ [MARKET CLOSE CANCEL] KOR {ticker} 취소 실패 "
+            f"| ODNO={order_no} | {response.get('msg1') or response.get('msg_cd')}"
+        )
+        return False
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [MARKET CLOSE CANCEL] KOR {ticker} 취소 예외 "
+            f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
 
 
 def get_current_order_result():
