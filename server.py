@@ -1352,7 +1352,7 @@ def notify_market_session_boundaries():
                 notice_state[market] = current
                 partial_transitions.pop(transition_key, None)
                 for part_id in expected_parts:
-                    for channel in ("SHEET",)
+                    for channel in ("SHEET",):
                         attempts.pop(f"{transition_key}:{part_id}:{channel}", None)
                 if market == "KOR" and current_session == "REGULAR":
                     LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
