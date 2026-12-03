@@ -6,7 +6,7 @@ Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
 # Version: 12.03.32
-# 12.03.32: Allow explicit Telegram /b and /buy entries when AUTO or MANUAL trading is ON.
+# 12.03.32: Allow explicit Telegram BUY commands independently of AUTO/MANUAL toggles.
 # 12.03.31: Show the current direction light beside the AUTO robot icon only while AUTO is ON.
 # 12.03.30: Show USA ETF prices against the previous NY regular-session close.
 # 12.03.29: Shorten USA /auto on notice to current session, order-window, and holding rules.
