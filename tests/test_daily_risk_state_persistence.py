@@ -186,6 +186,38 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
         self.assertIn('or TRADING_SHUTDOWN_TODAY', regime)
         self.assertIn('or STOP_LOSS_IN_PROGRESS', regime)
 
+    def test_explicit_reset_can_rebuild_corrupt_snapshot(self):
+        ns = self.namespace
+        path = ns["DAILY_RISK_STATE_PATH"]
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("{ invalid json")
+        ns["LIVE_CONFIG"]["DAILY_RISK_STATE_RESTORE_ERROR"] = True
+        ns["TODAY_TRADE_COUNT"] = 0
+        ns["TRADING_SHUTDOWN_TODAY"] = False
+
+        self.assertFalse(self.functions["save_daily_risk_state"]("KOR", "NORMAL_UPDATE"))
+        self.assertTrue(
+            self.functions["save_daily_risk_state"](
+                "KOR", "TELEGRAM_RESET_ALL", reset_invalid=True
+            )
+        )
+        self.assertFalse(ns["LIVE_CONFIG"]["DAILY_RISK_STATE_RESTORE_ERROR"])
+        document = _read_json(path)
+        self.assertEqual(document["version"], 1)
+        self.assertEqual(document["sessions"]["KOR"]["counters"]["trade_count"], 0)
+
+    def test_reset_all_persists_both_market_snapshots(self):
+        ns = self.namespace
+        ns["TODAY_TRADE_COUNT"] = 0
+        for market in ("KOR", "USA"):
+            self.assertTrue(
+                self.functions["save_daily_risk_state"](
+                    market, "TELEGRAM_RESET_ALL", reset_invalid=True
+                )
+            )
+        document = _read_json(ns["DAILY_RISK_STATE_PATH"])
+        self.assertEqual(set(document["sessions"]), {"KOR", "USA"})
+
     def test_market_records_are_preserved_when_another_market_is_saved(self):
         ns = self.namespace
         self.assertTrue(self.functions["save_daily_risk_state"]("KOR", "KOR_TEST"))
