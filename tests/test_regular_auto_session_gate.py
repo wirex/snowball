@@ -80,11 +80,14 @@ class RegularAutoSessionGateTests(unittest.TestCase):
     def kst(self, year, month, day, hour, minute=0):
         return datetime(year, month, day, hour, minute, tzinfo=KST)
 
-    def test_kor_allowed_window_boundaries(self):
+    def test_kor_allowed_window_boundaries_and_close_only_sells(self):
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 29)))
         self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 30)))
         self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 19)))
-        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 20)))
+        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 15, 20)))
+        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 20)))
+        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 29)))
+        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 30)))
 
     def test_kor_weekends_and_holidays_remain_blocked(self):
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 5, 11)))
@@ -98,6 +101,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(self.gate("USA", "BUY", midnight))
         self.assertTrue(self.gate("USA", "SELL", before_end))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 59)))
+        self.assertFalse(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
         # 00:00 KST on Nov 27 is 10:00 NY on Thanksgiving, Nov 26.
@@ -145,7 +151,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         )
         end = ORDER_SOURCE.index("    try:\n        qty = int(qty)", start)
         block = ORDER_SOURCE[start:end]
-        self.assertIn("is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG)", block)
+        self.assertIn("is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG, side=side)", block)
         self.assertIn("get_trade_allowed_windows(LIVE_CONFIG)", ORDER_SOURCE)
         self.assertIn("return False", block)
         self.assertNotIn("is_manual", block)
