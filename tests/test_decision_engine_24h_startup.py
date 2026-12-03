@@ -91,9 +91,49 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("08:00~16:00", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
+        self.assertIn('if not _market_regime_mode_selected("KOR"):', strategy)
+        self.assertIn('if not _market_regime_mode_selected("KOR"):', tick)
+        self.assertIn('if not _market_regime_mode_selected("KOR"):', worker)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("run_kor_decision_engine_tick_serialized(", worker)
+
+    def test_startup_direction_notice_is_armed_before_market_workers_start(self):
+        main_start = SERVER.index('if __name__ == "__main__":')
+        startup = SERVER[main_start:]
+        self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] =', startup)
+        self.assertLess(
+            startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
+            startup.index("t_kor_decision.start()"),
+        )
+        self.assertLess(
+            startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
+            startup.index("t_usa_regime.start()"),
+        )
+        self.assertIn("_market_regime_startup_direction_notice(mode, result", REGIME)
+
+    def test_explicit_sheet_market_selection_gates_the_unselected_engine(self):
+        namespace = {
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+            },
+            "CURRENT_MODE": "USA",
+        }
+        selected = install_market_regime_runtime(namespace)["_market_regime_mode_selected"]
+        self.assertFalse(selected("KOR"))
+        self.assertTrue(selected("USA"))
+
+        # AUTO deliberately restores dual monitoring; an explicit /mode wins over it.
+        namespace["LIVE_CONFIG"]["SHEET_CURRENT_MODE"] = "AUTO"
+        namespace["LIVE_CONFIG"]["RAW_CURRENT_MODE"] = "AUTO"
+        self.assertTrue(selected("KOR"))
+        self.assertTrue(selected("USA"))
+        namespace["LIVE_CONFIG"]["MANUAL_MODE_OVERRIDE"] = "KOR"
+        self.assertTrue(selected("KOR"))
+        self.assertFalse(selected("USA"))
 
     def test_kor_worker_uses_decision_engine_names_not_vwap_strategy_names(self):
         self.assertIn("def kor_decision_engine_thread():", SERVER)
@@ -120,6 +160,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("24시간 (00:00~24:00 KST", REGIME)
         self.assertIn('if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:', tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
+        self.assertIn('if not _market_regime_mode_selected("USA"):', tick)
         self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
         self.assertNotIn("18:00~익일 17:00 KST", REGIME)
         self.assertNotIn("17:00~18:00 중지", REGIME)
