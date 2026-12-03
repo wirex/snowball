@@ -74,14 +74,14 @@ class TestManualPositionGuard(unittest.TestCase):
         self.assertIn("is_manual=True,", SOURCE)
         self.assertIn("def manual_position_guard_thread():", SOURCE)
 
-    def test_manual_positions_are_liquidated_at_both_market_closes(self):
-        self.assertIn("def _close_manual_positions_at_market_close(mode, close_reason=\"\"):", SOURCE)
-        self.assertIn("_close_manual_positions_at_market_close(mode, close_reason)", SOURCE)
-        self.assertIn('if mode == "USA" and close_reason != "USA_AFTER":', SOURCE)
-        self.assertLess(
-            SOURCE.index("_close_manual_positions_at_market_close(mode, close_reason)"),
-            SOURCE.index("if is_observation_mode():", SOURCE.index("def close_all_positions_at_market_close(")),
-        )
+    def test_manual_positions_are_not_scheduled_for_market_close_liquidation(self):
+        self.assertNotIn("def _close_manual_positions_at_market_close(", SOURCE)
+        self.assertNotIn("_close_manual_positions_at_market_close(", SOURCE)
+        self.assertNotIn("close_all_positions_at_market_close(", SOURCE)
+        # Independent manual stop-loss and take-profit monitoring remains active.
+        self.assertIn("def manual_position_guard_thread():", SOURCE)
+        self.assertIn("if current_return <= -stop_loss_pct:", SOURCE)
+        self.assertIn("elif current_return >= profit_pct:", SOURCE)
 
 
     def test_version_matches_current_source(self):
