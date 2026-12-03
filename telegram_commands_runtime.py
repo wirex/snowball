@@ -373,6 +373,17 @@ def handle_telegram_command(text, chat_id):
         global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
 
+        def _auto_on_direction_light():
+            direction_value = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            if direction_value is None or str(direction_value).strip() == "":
+                direction_value = LIVE_CONFIG.get("TREND_DIRECTION")
+            direction = str(direction_value or "UNKNOWN").upper().strip()
+            return {
+                "BULLISH": "🟢",
+                "BEARISH": "🔴",
+                "NEUTRAL": "🟡",
+            }.get(direction, "⚪")
+
         if arg in ("on", "true", "1", "auto", "자동"):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
@@ -491,28 +502,35 @@ def handle_telegram_command(text, chat_id):
                 if _whipsaw_block_remaining else ""
             )
             send_telegram_message(
-                "🤖 자동매매 ON\n"
+                f"🤖{_auto_on_direction_light()} 자동매매 ON\n"
                 + _auto_on_lock_notice
                 + "USA 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서만 실행\n"
                 "USA GAP: KST 07:00~10:00 자동주문 중단\n"
                 "USA 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음\n"
-                "USA 청산: 확정 전략 청산 신호 및 손절·위험관리 조건에서 실행"
+                "USA 청산: 확정 전략 청산 신호 및 손절·위험관리 조건에서 실행",
+                apply_direction_light=False,
             )
         elif arg in ("off", "false", "0", "관망"):
             OBSERVATION_MODE = True
             LIVE_CONFIG["OBSERVATION_MODE"] = True
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
             send_telegram_message(
-                "👁️ 자동매매 OFF → 모든 자동매매 차단\n"
+                f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단\n"
                 "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
-                "수동 매매: /sw /buy /sell"
+                "수동 매매: /sw /buy /sell",
+                apply_direction_light=False,
             )
         else:
             auto_on = not is_observation_mode()
+            auto_header = (
+                f"🤖{_auto_on_direction_light()} 자동매매: ON"
+                if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"
+            )
             send_telegram_message(
-                f"🤖 자동매매: {'ON' if auto_on else 'OFF'}\n"
+                f"{auto_header}\n"
                 f"• 현재 모드: {'AUTO' if auto_on else 'OB (관망)'}\n"
-                "• 변경: /auto on 또는 /auto off"
+                "• 변경: /auto on 또는 /auto off",
+                apply_direction_light=False,
             )
     elif cmd in ["/st","/status"]:
         k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
