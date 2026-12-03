@@ -179,6 +179,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("_manual_command_output", gate)
         self.assertIn("_verified_trade_fill", gate)
         self.assertIn("_telegram_market_timing", gate)
+        self.assertIn("_telegram_startup_direction", gate)
         self.assertNotIn("_telegram_session_boundary", gate)
         self.assertNotIn("_telegram_startup_notice", gate)
         self.assertNotIn("_telegram_decision_status", gate)
@@ -194,10 +195,97 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         token_start = source.index("    token = CONFIG.get(\"TELEGRAM_TOKEN\")", warmup_start)
         warmup = source[warmup_start:token_start]
         self.assertIn("and not _telegram_market_timing", warmup)
+        self.assertIn("and not _telegram_startup_direction", warmup)
         gap_start = source.index("    if (\n        _telegram_usa_gap", start)
         gap_end = source.index("    # 10.21.02:", gap_start)
         gap = source[gap_start:gap_end]
         self.assertIn("and not _telegram_market_timing", gap)
+
+    def test_startup_direction_notice_waits_for_fresh_valid_selected_market_sample_and_sends_once(self):
+        messages = []
+        pending = {"USA"}
+        fixed_now = datetime(
+            2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
+        )
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value) if value is not None else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+                "_STARTUP_DIRECTION_NOTICE_PENDING": pending,
+            },
+            "CURRENT_MODE": "USA",
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_safe_float": safe_float,
+            "get_usa_session": lambda _now=None: "DAY",
+            "send_telegram_message": (
+                lambda message, **kwargs: messages.append(message) or True
+            ),
+            "log_event_keepalive": lambda *args, **kwargs: None,
+            "log_to_file": lambda *args, **kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        notice = installed["_market_regime_startup_direction_notice"]
+
+        # DATA_WAIT must not be presented as a current confirmed direction.
+        self.assertFalse(notice("USA", {
+            "evaluated": True, "status": "DATA_WAIT", "direction": "NEUTRAL",
+            "score": None, "confidence": 0.0,
+        }, now_kst=fixed_now))
+        self.assertIn("USA", pending)
+        self.assertEqual(messages, [])
+
+        result = {
+            "evaluated": True, "status": "READY", "direction": "BULLISH",
+            "score": 18.25, "confidence": 72.0,
+        }
+        self.assertTrue(notice("USA", result, now_kst=fixed_now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("BULLISH", messages[0])
+        self.assertNotIn("USA", pending)
+
+        # The boot summary cannot repeat during the same process.
+        self.assertFalse(notice("USA", result, now_kst=fixed_now))
+        self.assertEqual(len(messages), 1)
+
+    def test_startup_direction_notice_does_not_send_unselected_market(self):
+        messages = []
+        namespace = {
+            "__builtins__": __builtins__,
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+                "_STARTUP_DIRECTION_NOTICE_PENDING": {"KOR"},
+            },
+            "CURRENT_MODE": "USA",
+            "_as_kst_datetime": lambda value=None: value,
+            "_safe_float": lambda value, default=0.0: float(value) if value is not None else default,
+            "send_telegram_message": lambda message, **kwargs: messages.append(message) or True,
+            "log_event_keepalive": lambda *args, **kwargs: None,
+            "log_to_file": lambda *args, **kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        notice = installed["_market_regime_startup_direction_notice"]
+        self.assertFalse(notice("KOR", {
+            "evaluated": True, "status": "READY", "direction": "BEARISH",
+            "score": -20.0, "confidence": 80.0,
+        }))
+        self.assertEqual(messages, [])
+        self.assertEqual(namespace["LIVE_CONFIG"]["_STARTUP_DIRECTION_NOTICE_PENDING"], {"KOR"})
 
     def test_session_notices_are_sheet_only(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
