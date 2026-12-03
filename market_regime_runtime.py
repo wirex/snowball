@@ -397,59 +397,199 @@ def _market_regime_status_message(
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send every KOR/USA Decision Engine status snapshot to Telegram.
-
-    This is an information-delivery path, not a trade-confirmation gate.
-    PARTIAL, low-consensus, NEUTRAL, DATA_WAIT, and repeated-bar snapshots
-    are all sent. Order and position confirmation rules remain elsewhere.
-    """
+    """Send BUY/SELL from 2 distinct directional samples or 2+ NEUTRAL score samples."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
         return False
+    if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
+        return False
 
+    source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
+    if not source_key:
+        return False
+
+    state = _market_regime_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+    notifications = state.get("notifications")
+    if not isinstance(notifications, dict):
+        notifications = {}
+        state["notifications"] = notifications
+    previous = notifications.get(mode)
+    previous = previous if isinstance(previous, dict) else {}
+
+    # Only a new completed source sample advances the notifier.
+    if source_key == str(previous.get("telegram_last_source_key") or ""):
+        return False
+
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    score = _safe_float(result.get("score"), None)
     now_kst = _as_kst_datetime(now_kst)
-    message = _market_regime_status_message(
-        mode, result, now_kst=now_kst, include_quality_diagnostics=False
+
+    # Directional PARTIAL requires >=60% consensus. NEUTRAL score comparison
+    # accepts READY/PARTIAL even with lower consensus, provided total score exists.
+    directional_ready = status == "READY" or (
+        status == "PARTIAL" and confidence >= 60.0
     )
-    status = str(result.get("status") or "DATA_WAIT").upper()
-    direction = str(result.get("direction") or "WAIT").upper()
+    neutral_ready = status in {"READY", "PARTIAL"} and score is not None
+    if direction not in {"BULLISH", "BEARISH", "NEUTRAL"}:
+        previous.update({
+            "telegram_last_source_key": source_key,
+            "telegram_candidate_direction": "",
+            "telegram_candidate_count": 0,
+            "telegram_neutral_count": 0,
+            "telegram_neutral_score": None,
+        })
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return False
+    if direction in {"BULLISH", "BEARISH"} and not directional_ready:
+        previous.update({
+            "telegram_last_source_key": source_key,
+            "telegram_candidate_direction": "",
+            "telegram_candidate_count": 0,
+            "telegram_neutral_count": 0,
+            "telegram_neutral_score": None,
+        })
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return False
+    if direction == "NEUTRAL" and not neutral_ready:
+        previous.update({
+            "telegram_last_source_key": source_key,
+            "telegram_candidate_direction": "",
+            "telegram_candidate_count": 0,
+            "telegram_neutral_count": 0,
+            "telegram_neutral_score": None,
+        })
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return False
+
+    action = ""
+    confirmation_text = ""
+    score_change_text = ""
+
+    if direction in {"BULLISH", "BEARISH"}:
+        candidate = str(previous.get("telegram_candidate_direction") or "").upper()
+        try:
+            candidate_count = max(0, int(previous.get("telegram_candidate_count") or 0))
+        except (TypeError, ValueError, OverflowError):
+            candidate_count = 0
+        candidate_count = candidate_count + 1 if candidate == direction else 1
+        previous.update({
+            "telegram_last_source_key": source_key,
+            "telegram_candidate_direction": direction,
+            "telegram_candidate_count": min(2, candidate_count),
+            "telegram_neutral_count": 0,
+            "telegram_neutral_score": None,
+        })
+        if candidate_count < 2:
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+        action = "BUY" if direction == "BULLISH" else "SELL"
+        confirmation_text = "서로 다른 완료봉 2개에서 같은 방향 연속 확인"
+    else:
+        # First NEUTRAL stores total score. From the second consecutive
+        # distinct NEUTRAL onward: score rise => BUY, score fall => SELL.
+        try:
+            neutral_count = max(0, int(previous.get("telegram_neutral_count") or 0))
+        except (TypeError, ValueError, OverflowError):
+            neutral_count = 0
+        previous_score = _safe_float(previous.get("telegram_neutral_score"), None)
+        previous.update({
+            "telegram_last_source_key": source_key,
+            "telegram_candidate_direction": "",
+            "telegram_candidate_count": 0,
+            "telegram_neutral_count": neutral_count + 1,
+            "telegram_neutral_score": score,
+        })
+        if neutral_count < 1 or previous_score is None:
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+        delta = score - previous_score
+        score_change_text = (
+            f"NEUTRAL 총점 {previous_score:+.2f} → {score:+.2f} "
+            f"(변화 {delta:+.2f})"
+        )
+        if delta > 0:
+            action = "BUY"
+        elif delta < 0:
+            action = "SELL"
+        else:
+            notifications[mode] = previous
+            _market_regime_state_save()
+            return False
+        confirmation_text = f"서로 다른 완료봉 NEUTRAL 2회 이상 확인 | {score_change_text}"
+
+    action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
+    action_icon = "🟢" if action == "BUY" else "🔴"
+    score_text = f"{score:+.2f}/100" if score is not None else "산출 불가"
+    lines = [
+        f"{action_icon} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action_label} 확정",
+        f"• 시장 판단: {direction} | 알림 동작: {action}",
+        f"• 총점: {score_text} | 방향 합의도: {confidence:.0f}%",
+        f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+        f"• 확인 근거: {confirmation_text}",
+        "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다.",
+    ]
+    message = "\n".join(lines)
+
+    # Suppress the same uninterrupted action. A changed action can alert again.
+    previous_action = str(previous.get("last_timing_action") or "").upper()
+    previous_alert_direction = str(previous.get("last_timing_direction") or "").upper()
+    if previous_action == action and (
+        (direction == "NEUTRAL" and previous_alert_direction == "NEUTRAL")
+        or (direction != "NEUTRAL" and previous_alert_direction == direction)
+    ):
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return False
+
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
         sent = False
         log_event_keepalive(
-            f"DECISION_ENGINE_TELEGRAM_ERROR_{mode}",
-            f"⚠️ [DECISION ENGINE] {mode} 상태 알림 Telegram 오류 "
+            f"MARKET_TIMING_TELEGRAM_ERROR_{mode}",
+            f"⚠️ [MARKET TIMING] {mode} {action_label} Telegram 오류 "
             f"| {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
     if not sent:
-        log_event_keepalive(
-            f"DECISION_ENGINE_TELEGRAM_NOT_SENT_{mode}",
-            f"⚠️ [DECISION ENGINE] {mode} 상태 Telegram 미전송 "
-            f"| status={status} | direction={direction} "
-            f"| evaluated={bool(result.get('evaluated'))} "
-            f"| duplicate={bool(result.get('duplicate_bar'))}",
-            interval_sec=60,
-        )
+        notifications[mode] = previous
+        _market_regime_state_save()
         return False
 
+    previous.update({
+        "last_timing_action": action,
+        "last_timing_direction": direction,
+        "last_timing_source_key": source_key,
+        "last_timing_at": now_kst.isoformat(timespec="seconds"),
+    })
+    notifications[mode] = previous
+    _market_regime_state_save()
     log_to_file(
-        f"📨 [DECISION ENGINE] {mode} 상태 Telegram 전송 "
-        f"| status={status} | direction={direction} "
-        f"| evaluated={bool(result.get('evaluated'))} "
-        f"| duplicate={bool(result.get('duplicate_bar'))}"
+        f"✅ [MARKET TIMING] {mode} {action_label} Telegram 전송 "
+        f"| direction={direction} | score={score_text} | source={source_key}"
     )
     return True
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Send every status to Telegram; write only distinct evaluated samples to the worksheet."""
+    """Write evaluated Decision Engine status to Sheets; Telegram is action-only."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
+
+    # Full Decision Engine score/status stays on Sheets. Telegram receives only
+    # confirmed BULLISH/BEARISH or second-NEUTRAL total-score timing alerts.
 
     # The Decision Engine worker runs once per minute, but may see the same
     # completed source candle again. Never append duplicate worksheet rows.
@@ -688,9 +828,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _kor_trade_window = get_trade_allowed_windows(LIVE_CONFIG)["KOR"]
         entry_start = _kor_trade_window["start"]
         close_start = _kor_trade_window["end"]
-        if local_clock >= close_start:
-            _market_regime_state_save()
-            return False
+        # Market-timing evaluation continues outside the order window.
+        # Actual BUY/SELL submission remains protected by independent order gates.
     else:
         # USA direction management runs on every supported data session.
         # The final order gate applies the centralized blackout timetable and session calendar.
@@ -1032,17 +1171,14 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     market_state["candidate_count"] = 0
     _market_regime_state_save()
 
+
     # First entry after two distinct completed samples. AUTO OFF records the signal only.
     if is_observation_mode():
-        if market_state.get("pending_initial_direction") != direction:
-            market_state["pending_initial_direction"] = direction
-            market_state["last_notified_direction"] = ""
-        if market_state.get("last_notified_direction") != direction:
-            message = _market_regime_signal_message(
-                mode, direction, result, "신호만 기록 — /auto ON 대기"
-            )
-            send_telegram_message(message, apply_direction_light=False)
-            market_state["last_notified_direction"] = direction
+        # The independent timing notifier already sent the confirmed BULLISH/
+        # BEARISH market timing. Observation mode records the target only;
+        # it does not emit a second legacy status message or submit an order.
+        market_state["pending_initial_direction"] = direction
+        market_state["last_notified_direction"] = direction
         _market_regime_state_save()
         return False
 
