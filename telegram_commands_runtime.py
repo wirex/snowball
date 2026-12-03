@@ -516,7 +516,7 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단\n"
                 "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
-                "수동 신규매수: /manual on 후 /b 또는 /buy (AUTO ON이면 별도 설정 불필요)",
+                "직접 신규매수: /b lev 또는 /buy lev (AUTO/MANUAL 스위치와 무관)",
                 apply_direction_light=False,
             )
         else:
@@ -808,7 +808,7 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message(
             f"🛒 [MANUAL BUY] {ticker} {label} 최대 매수 시작\n"
             f"• 선택 근거: {selection_reason}\n"
-            f"• 세션: {session} | 매수 권한: {'AUTO ON' if auto_enabled else 'MANUAL ON'}\n"
+            f"• 세션: {session} | 직접 주문: 사용자 명령 승인\n"
             "• 주문가능금액: 예약금 0, 가능한 최대 수량\n"
             f"• 손절: -{stop_loss_pct:g}% ({stop_key})\n"
             f"• 익절: +{profit_pct:g}% (SETTING PROFIT_PCT)"
