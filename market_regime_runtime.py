@@ -677,7 +677,12 @@ def _market_regime_try_buy(mode, direction, reason, now_kst, market_state, signa
         market_state["last_signal_only_direction"] = direction
         _market_regime_state_save()
         return False
-    if BUY_DISABLED or TRADING_SHUTDOWN_TODAY or STOP_LOSS_IN_PROGRESS:
+    if (
+        BUY_DISABLED
+        or TRADING_SHUTDOWN_TODAY
+        or STOP_LOSS_IN_PROGRESS
+        or bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR"))
+    ):
         return False
     if not is_regular_auto_trade_session(mode, "BUY", now_kst):
         return False
