@@ -63,6 +63,8 @@
 
 **Trading hours — 12.03.04:** One KST allow-list is the source of truth for all orders: KOR 10:30~15:20 and USA 12:00~05:50 the following day. Start is inclusive and end is exclusive. The same gate applies to automatic/manual BUY and SELL, stops, and exits. Analysis and market monitoring continue outside these hours.
 
+**Trade-window direction alerts — 12.03.05:** At each configured KOR/USA order-window start, Telegram reports the last valid confirmed Decision Engine direction saved before the new start-time sample is evaluated. BULLISH, BEARISH, and NEUTRAL use the same direction lights. The alert is independent of `/auto`; later direction changes keep the existing two-distinct-completed-sample confirmation. The displayed alert and the final order gate both read the single `TRADE_ALLOWED_WINDOWS` table.
+
 
 **Dead-code cleanup — 12.02.02:** Removed the disconnected GainzAlgo signal calculator and its context module, unused direction/liquidation compatibility helpers, the unused secondary KOR worker selector, an always-false market-open guard, and obsolete helper/test code. The KOR collector is now named `kor_decision_engine_thread` and only supplies investor futures/spot flow plus USD/KRW trend context to the shared Decision Engine; it does not calculate VWAP or run a separate entry/exit strategy. Its historical state-file name is retained only to migrate any pre-existing strategy-owned position safely. Obsolete provider-fallback, provider-key loading, and constituent scoring paths were removed from the runtime. Broker fill verification, managed-position recovery, manual/range protection, and live KOR/USA workers remain unchanged.
 
