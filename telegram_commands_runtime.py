@@ -328,7 +328,11 @@ def handle_telegram_command(text, chat_id):
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
         for _risk_mode in ("KOR", "USA"):
-            save_daily_risk_state(mode=_risk_mode, reason="TELEGRAM_RESET_ALL")
+            save_daily_risk_state(
+                mode=_risk_mode,
+                reason="TELEGRAM_RESET_ALL",
+                reset_invalid=True,
+            )
         LIVE_CONFIG["_LAST_FLAT_FILL"] = None
         LIVE_CONFIG["_LAST_OBS_DECISION"] = None
 
