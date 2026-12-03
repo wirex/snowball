@@ -144,6 +144,29 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         )
         self.assertLess(updated["score"], baseline["score"])
 
+    def test_factor_rows_preserve_previous_regular_close_for_reporting(self):
+        snapshot = {
+            key: snap(
+                20.0 if key not in {"VIXY", "USO", "UUP"} else -20.0,
+                key, key if key not in {"QQQ", "SOXX"} else "",
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        baseline = score_usa_decision(snapshot, now_ts=NOW)
+        snapshot["QQQ"].update({
+            "previous_regular_close": 666.50,
+            "previous_regular_close_cycle_key": "2026-12-02",
+        })
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+
+        self.assertAlmostEqual(result["score"], baseline["score"], places=8)
+        self.assertEqual(result["direction"], baseline["direction"])
+        self.assertEqual(result["factor_rows"]["QQQ"]["previous_close"], 666.50)
+        self.assertEqual(
+            result["factor_rows"]["QQQ"]["previous_close_cycle_key"], "2026-12-02"
+        )
+
     def test_usa_previous_session_bars_are_scored_without_age_gate(self):
         snapshot = {
             key: snap(

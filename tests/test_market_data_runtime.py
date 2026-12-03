@@ -1378,6 +1378,15 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 self.assertEqual(snapshot["source_session"], "REGULAR")
                 self.assertAlmostEqual(snapshot["last"], prior_1m[-1]["close"])
             self.assertEqual(snapshot["session"], "DAY", ticker)
+            self.assertAlmostEqual(
+                snapshot["previous_regular_close"], prior_1m[-1]["close"], places=6
+            )
+            self.assertEqual(
+                snapshot["previous_regular_close_cycle_key"], "2026-12-02", ticker
+            )
+            self.assertEqual(
+                snapshot["previous_regular_close_interval_minutes"], 1, ticker
+            )
             self.assertTrue(snapshot["trend_ready"], ticker)
             self.assertEqual(snapshot["source"], "KIS OpenAPI per-symbol SQLite", ticker)
             snapshots[ticker] = snapshot

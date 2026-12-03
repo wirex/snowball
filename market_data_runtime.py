@@ -2292,6 +2292,89 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             "five_minute_rows": len(history_5m),
         }
     if isinstance(selected_snapshot, dict):
+        # Reference the last completed bar from the prior NY REGULAR session.
+        # Use the standard-session venue even when the live quote uses DAY ATS.
+        try:
+            from datetime import datetime as _datetime, timezone as _timezone
+            from zoneinfo import ZoneInfo as _ZoneInfo
+            from usa_market_time import usa_session_from_kst as _session_for_bar
+
+            previous_close_routes = (
+                _usa_kis_exchange_routes_for_symbol(ticker, "REGULAR")
+                or route_list
+            )
+            previous_close_candidates = []
+            for interval_minutes, max_bars in ((1, 1200), (5, 500)):
+                for exchange in previous_close_routes:
+                    prior_rows = _symbol_market_db_get_bars(
+                        ticker,
+                        interval_minutes,
+                        max_bars=max_bars,
+                        now_ts=now_ts,
+                        cycle_key=None,
+                        source_exchange=exchange,
+                    )
+                    for prior_row in prior_rows:
+                        stamp = _symbol_market_db_number(
+                            prior_row.get("timestamp"), None
+                        )
+                        close = _symbol_market_db_number(
+                            prior_row.get("close"), None
+                        )
+                        if stamp is None or close is None or close <= 0:
+                            continue
+                        bar_cycle_key = str(
+                            usa_market_cycle_key(stamp)
+                            or prior_row.get("_cycle_key")
+                            or ""
+                        ).strip()
+                        if not bar_cycle_key or (
+                            effective_cycle_key
+                            and bar_cycle_key >= effective_cycle_key
+                        ):
+                            continue
+                        bar_kst = _datetime.fromtimestamp(
+                            stamp, _timezone.utc
+                        ).astimezone(_ZoneInfo("Asia/Seoul"))
+                        if _session_for_bar(bar_kst) != "REGULAR":
+                            continue
+                        previous_close_candidates.append((
+                            float(stamp),
+                            1 if interval_minutes == 1 else 0,
+                            float(close),
+                            bar_cycle_key,
+                            exchange,
+                            interval_minutes,
+                        ))
+
+            if previous_close_candidates:
+                (
+                    previous_stamp,
+                    _,
+                    previous_close,
+                    previous_cycle,
+                    previous_exchange,
+                    previous_interval,
+                ) = max(
+                    previous_close_candidates,
+                    key=lambda item: (item[0], item[1]),
+                )
+                selected_snapshot.update({
+                    "previous_regular_close": previous_close,
+                    "previous_regular_close_timestamp": previous_stamp,
+                    "previous_regular_close_cycle_key": previous_cycle,
+                    "previous_regular_close_exchange": previous_exchange,
+                    "previous_regular_close_interval_minutes": previous_interval,
+                })
+            else:
+                selected_snapshot["previous_regular_close"] = None
+        except Exception as previous_close_exc:
+            exchange_errors.append(
+                "previous REGULAR close lookup: "
+                f"{type(previous_close_exc).__name__}: "
+                f"{str(previous_close_exc)[:120]}"
+            )
+        selected_snapshot["exchange_errors"] = list(exchange_errors)
         selected_snapshot.setdefault("session", session)
     return selected_snapshot, exchange_errors
 

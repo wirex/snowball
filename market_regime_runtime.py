@@ -266,10 +266,33 @@ def _market_regime_status_message(
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             price = _safe_float(row.get("last_value"), None)
-            price_suffix = (
-                f" | 마지막 완료봉 가격 ${price:,.2f}"
-                if price is not None else ""
-            )
+            previous_close = _safe_float(row.get("previous_close"), None)
+            previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
+            if price is None:
+                price_suffix = ""
+            elif previous_close is None or previous_close <= 0:
+                price_suffix = (
+                    f" | 완료봉 가격 ${price:,.2f} (전일 종가 비교 불가)"
+                )
+            else:
+                price_change = price - previous_close
+                price_change_pct = price_change / previous_close * 100.0
+                price_change_text = (
+                    f"+${abs(price_change):,.2f}"
+                    if price_change >= 0
+                    else f"-${abs(price_change):,.2f}"
+                )
+                previous_date = (
+                    f"{previous_cycle[5:7]}/{previous_cycle[8:10]} 종가"
+                    if len(previous_cycle) >= 10
+                    and previous_cycle[4:5] == "-"
+                    else "전일 종가"
+                )
+                price_suffix = (
+                    f" | 완료봉 가격 ${price:,.2f} "
+                    f"({previous_date} ${previous_close:,.2f} 대비 "
+                    f"{price_change_pct:+.2f}%, {price_change_text})"
+                )
             base_weight = _safe_float(weights.get(key), 0.0)
             effective_weight = _safe_float(
                 effective_weights.get(key, base_weight), base_weight
