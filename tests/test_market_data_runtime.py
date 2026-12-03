@@ -278,6 +278,94 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(db_dir, "QQQ.sqlite3")))
         self.assertTrue(os.path.exists(os.path.join(db_dir, "SOXX.sqlite3")))
 
+    def test_day_core_collector_attaches_previous_regular_trend_anchor(self):
+        now_kst = datetime(
+            2026, 12, 3, 10, 21, tzinfo=ZoneInfo("Asia/Seoul")
+        )
+        now_ts = now_kst.timestamp()
+        regular_open = datetime(
+            2026, 12, 2, 9, 30, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        day_open = datetime(
+            2026, 12, 3, 10, 0, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        upsert_bars = self.installed["_symbol_market_db_upsert_bars"]
+
+        previous_regular_bars = [{
+            "timestamp": regular_open + index * 300.0,
+            "open": 100.0 + index * 0.10,
+            "high": 100.2 + index * 0.10,
+            "low": 99.8 + index * 0.10,
+            "close": 100.0 + index * 0.10,
+            "volume": 500.0,
+            "_cycle_key": "2026-12-02",
+            "_source_session": "REGULAR",
+        } for index in range(78)]
+        current_day_five_minute_bars = [{
+            "timestamp": day_open + index * 300.0,
+            "open": 110.0 + index * 0.10,
+            "high": 110.2 + index * 0.10,
+            "low": 109.8 + index * 0.10,
+            "close": 110.0 + index * 0.10,
+            "volume": 50.0,
+            "_cycle_key": "2026-12-03",
+            "_source_session": "DAY",
+        } for index in range(4)]
+        current_day_minute_bars = [{
+            "timestamp": day_open + index * 60.0,
+            "open": 110.0 + index * 0.01,
+            "high": 110.02 + index * 0.01,
+            "low": 109.98 + index * 0.01,
+            "close": 110.0 + index * 0.01,
+            "volume": 10.0,
+            "_cycle_key": "2026-12-03",
+            "_source_session": "DAY",
+        } for index in range(20)]
+
+        upsert_bars(
+            "QQQ", 5, previous_regular_bars, source_exchange="NAS",
+            source_timezone="America/New_York", fetched_at=now_ts,
+            source_session="REGULAR", cycle_key="2026-12-02",
+        )
+        upsert_bars(
+            "QQQ", 5, current_day_five_minute_bars, source_exchange="BAQ",
+            source_timezone="Asia/Seoul", fetched_at=now_ts,
+            source_session="DAY", cycle_key="2026-12-03",
+        )
+        upsert_bars(
+            "QQQ", 1, current_day_minute_bars, source_exchange="BAQ",
+            source_timezone="Asia/Seoul", fetched_at=now_ts,
+            source_session="DAY", cycle_key="2026-12-03",
+        )
+
+        self.namespace["usa_session_from_kst"] = lambda _value: "DAY"
+        self.namespace["_kis_market_regime_api_get"] = lambda *args, **kwargs: {
+            "rt_cd": "0",
+            "msg_cd": "MCA00000",
+            "msg1": "정상처리 되었습니다.",
+            "output1": {"ektm": "", "etim": "", "more": "", "n": ""},
+            "output2": [],
+        }
+        collector = self.installed["_fetch_kis_usa_instrument_snapshot"]
+        snapshot, errors = collector(
+            "QQQ",
+            ("BAQ",),
+            now_ts,
+            "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+        )
+
+        self.assertIsInstance(snapshot, dict)
+        self.assertEqual(snapshot["session"], "DAY")
+        self.assertEqual(snapshot["source_frequency"], "1m")
+        self.assertFalse(snapshot["trend"]["ready"])
+        self.assertTrue(snapshot["usa_day_anchor_trend"]["ready"])
+        self.assertEqual(snapshot["usa_day_anchor_cycle_key"], "2026-12-02")
+        self.assertEqual(snapshot["usa_day_anchor_exchange"], "NAS")
+        self.assertEqual(snapshot["usa_day_anchor_trend"]["five_minute_bars"], 78)
+        self.assertAlmostEqual(
+            snapshot["last"], current_day_minute_bars[-1]["close"], places=4
+        )
+
     def test_kor_us_context_reads_latest_regular_session_not_thin_day_rows(self):
         now_ts = datetime(
             2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
