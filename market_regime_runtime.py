@@ -2,8 +2,28 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
+from dual_market_routing import is_market_selected
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+
+
+def _market_regime_mode_selected(mode):
+    """Honor explicit sheet/Telegram market selection before dual AUTO routing."""
+    config = globals().get("LIVE_CONFIG")
+    if not isinstance(config, dict):
+        return True
+    sheet_mode = (
+        config.get("SHEET_CURRENT_MODE")
+        or config.get("RAW_CURRENT_MODE")
+        or config.get("MarketType")
+    )
+    return is_market_selected(
+        mode,
+        sheet_mode=sheet_mode,
+        manual_override=config.get("MANUAL_MODE_OVERRIDE"),
+        runtime_mode=config.get("CURRENT_MODE") or globals().get("CURRENT_MODE"),
+        dual_monitor_enabled=config.get("DUAL_MARKET_MONITOR_ENABLED", True),
+    )
 
 
 def _market_regime_engine_window_active(mode, now_kst=None):
@@ -581,18 +601,84 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
 
 
+def _market_regime_startup_direction_notice(mode, result, now_kst=None):
+    """Send one fresh, read-only current-direction summary after a server restart."""
+    mode = str(mode or "").upper().strip()
+    pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
+    if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
+        return False
+    if not _market_regime_mode_selected(mode):
+        return False
+
+    result = result if isinstance(result, dict) else {}
+    if not bool(result.get("evaluated")) or bool(result.get("duplicate_bar")):
+        return False
+    status = str(result.get("status") or "").upper().strip()
+    if status not in {"READY", "PARTIAL"}:
+        return False
+    direction = str(result.get("direction") or "").upper().strip()
+    if direction not in {"BULLISH", "BEARISH", "NEUTRAL"}:
+        return False
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    if status == "PARTIAL" and confidence < 60.0:
+        return False
+    score = _safe_float(result.get("score"), None)
+    if score is None:
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    session = get_usa_session(now_kst) if mode == "USA" else (
+        "REGULAR"
+        if now_kst.weekday() < 5
+        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+        and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
+        else "CLOSED"
+    )
+    light = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}[direction]
+    label = {
+        "BULLISH": "BULLISH (상승)",
+        "BEARISH": "BEARISH (하락)",
+        "NEUTRAL": "NEUTRAL (중립)",
+    }[direction]
+    message = (
+        f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
+        f"• 현재 방향: {label}\n"
+        f"• 종합 점수: {score:+.2f}/100 | 판정: {status}"
+        + (f" | 방향 합의도: {confidence:.0f}%" if status == "READY" or confidence > 0 else "")
+        + f"\n• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
+        + "\n• 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
+    )
+    try:
+        sent = bool(send_telegram_message(message, apply_direction_light=False))
+    except Exception as exc:
+        log_event_keepalive(
+            f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}",
+            f"⚠️ [{mode}] 재시작 현재 방향 텔레그램 전송 실패 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        return False
+    if not sent:
+        return False
+
+    pending.discard(mode)
+    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
+    log_to_file(
+        f"✅ [{mode}] 재시작 현재 방향 텔레그램 전송 완료 "
+        f"| direction={direction} | score={score:+.2f} | status={status}"
+    )
+    return True
+
+
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Write evaluated Decision Engine status to Sheets; Telegram is action-only."""
+    """Write status to Sheets and send one fresh startup direction summary."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # Full Decision Engine score/status stays on Sheets. Telegram receives only
-    # confirmed BULLISH/BEARISH or stable NEUTRAL score-momentum timing alerts.
-
-    # The Decision Engine worker runs once per minute, but may see the same
-    # completed source candle again. Never append duplicate worksheet rows.
+    # Keep the full score breakdown on Sheets. Telegram gets confirmed trade
+    # timing alerts plus one current-direction summary after each process restart.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
@@ -602,6 +688,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
         message,
         trend_direction=str(result.get("direction") or "NEUTRAL"),
     )
+    _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
     return True
 
 
@@ -802,6 +889,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
+        return False
+    if not _market_regime_mode_selected(mode):
         return False
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active(mode, now_kst):
@@ -1231,8 +1320,10 @@ def _market_regime_kor_result(now_kst, market):
         "KOR", completed_bar_key, snapshot=snapshot
     )
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score and publish KOR continuously; order execution is gated separately."""
+    """Score and publish KOR only when KOR is the selected market."""
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
@@ -1243,8 +1334,10 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
-    tick_started = time.perf_counter()
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("USA"):
+        return None
+    tick_started = time.perf_counter()
     if not _market_regime_engine_window_active("USA", now_kst):
         return _market_regime_engine_window_wait_result("USA", now_kst)
     session = get_usa_session(now_kst)
@@ -1353,8 +1446,9 @@ def usa_market_regime_thread():
 
 
 def install_market_regime_runtime(namespace):
+    namespace.setdefault("is_market_selected", is_market_selected)
     names = (
-        "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",

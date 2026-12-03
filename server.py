@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.25
+# Version: 12.03.26
+# 12.03.26: Respect explicit CURRENT_MODE selection and suppress the unselected Decision Engine.
 # 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
 # 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
 # 12.03.23: Intermediate KOR overnight-hold policy; superseded by worksheet CLOSE+10 liquidation in 12.03.24.
@@ -71,7 +72,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.25"
+VERSION = "12.03.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -171,6 +172,7 @@ from trading_time_policy import (
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
+    is_market_selected,
 )
 from market_regime_strategy import analyze_completed_close_points as analyze_market_trend
 
@@ -1820,12 +1822,17 @@ def send_telegram_message(
         and "[DIRECTION]" in str(msg)
         and "[DECISION ENGINE]" in str(msg)
     )
-    # Keep user commands and confirmed broker fills. Market-state/session
-    # chatter is silent; only separately confirmed buy/sell timing is automatic.
+    _telegram_startup_direction = (
+        "[STARTUP DIRECTION]" in str(msg)
+        and _telegram_decision_status
+    )
+    # Market-state chatter remains silent except for one fresh startup direction
+    # summary per selected market, after the Decision Engine returns a valid sample.
     if not (
         _manual_command_output
         or _verified_trade_fill
         or _telegram_market_timing
+        or _telegram_startup_direction
     ):
         return False
 
@@ -1963,6 +1970,7 @@ def send_telegram_message(
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
         and not _telegram_market_timing
+        and not _telegram_startup_direction
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
@@ -4174,8 +4182,8 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: manual Telegram /mode always wins. With dual monitoring,
-        # a sheet KOR/USA label must not collapse AUTO to one market's engine.
+        # CURRENT_MODE: explicit KOR/USA worksheet values select one market.
+        # AUTO is the only worksheet value that enables optional dual monitoring.
         if "CURRENT_MODE" in row:
             sheet_mode = str(row.get("CURRENT_MODE") or "").strip().upper()
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -4194,7 +4202,13 @@ def sync_sheet_settings():
                         f"CURRENT_MODE={sheet_mode or 'AUTO'} → {runtime_mode} (듀얼 감시 유지)"
                     )
 
-                active_mode = LIVE_CONFIG.get("CURRENT_MODE")
+                active_mode = (
+                    runtime_mode
+                    if runtime_mode in ("KOR", "USA")
+                    else LIVE_CONFIG.get("CURRENT_MODE")
+                    if runtime_mode == "AUTO"
+                    else "NONE"
+                )
                 if active_mode == "USA":
                     LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
                     LIVE_CONFIG["CURRENT_INV"] = "SOXS"
@@ -8931,7 +8945,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO selects the USA primary loop; the independent KOR CONTEXT worker runs its own KOR session."""
+    """Explicit KOR/USA selects one market; AUTO may run the dual-market workers."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -8952,9 +8966,8 @@ def resolve_session_mode():
 
     now_kst = _as_kst_datetime()
 
-    # 11.26.14: DUAL AUTO routing. KOR CONTEXT is processed by its own worker;
-    # the legacy data_thread remains dedicated to USA QUANT whenever a USA
-    # tradable session is active. DAY intentionally overlaps KOR 09:00~15:30.
+    # 11.26.14: DUAL AUTO routing applies only when CURRENT_MODE=AUTO.
+    # Explicit KOR/USA selections return above and never fall through to AUTO.
     if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)):
         usa_session = get_usa_session(now_kst)
         primary_mode = resolve_dual_market_auto_mode(usa_session)
@@ -10548,6 +10561,8 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_DECISION_CONTEXT_STATE
     now = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
     is_kor_trading_calendar_day = (
@@ -10614,6 +10629,10 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
+            if not _market_regime_mode_selected("KOR"):
+                last_minute_key = ""
+                time.sleep(1.0)
+                continue
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
                 # Keep the pre-open KOSPI200 futures sample as an extra input.
@@ -12064,6 +12083,29 @@ if __name__ == "__main__":
             f"🛑 [DAILY RISK STARTUP] 복원/세션 확인 실패 — 신규 자동진입 차단 "
             f"| {type(_daily_risk_start_error).__name__}: {_daily_risk_start_error}"
         )
+        _daily_risk_start_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
+
+    # After restart, send exactly one fresh Decision Engine direction summary
+    # for the selected market. It is armed before workers start and is never
+    # reused as a trading signal or as an entry confirmation.
+    _startup_direction_mode = str(
+        _daily_risk_start_mode
+        or LIVE_CONFIG.get("CURRENT_MODE")
+        or CURRENT_MODE
+        or ""
+    ).upper().strip()
+    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = (
+        {_startup_direction_mode}
+        if _startup_direction_mode in ("KOR", "USA")
+        else set()
+    )
+    log_to_file(
+        f"🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
+        f"| market={_startup_direction_mode or 'NONE'} "
+        f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
+    )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
