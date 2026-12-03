@@ -94,10 +94,12 @@ class MarketStateIsolationTests(unittest.TestCase):
     def test_kor_restore_does_not_reference_removed_legacy_guard_map(self):
         self.assertNotIn("_kor_guards", self.source)
 
-    def test_sheet_sync_preserves_dual_market_auto_routing(self):
+    def test_sheet_sync_preserves_explicit_market_selection_and_auto_routing(self):
         sync = self.functions["sync_sheet_settings"]
         self.assertIn("normalize_sheet_current_mode", sync)
         self.assertIn("DUAL_MARKET_MONITOR_ENABLED", sync)
+        self.assertIn('LIVE_CONFIG["RAW_CURRENT_MODE"] = runtime_mode', sync)
+        self.assertIn('active_mode = (', sync)
 
     def test_source_version_is_11_18_13(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
