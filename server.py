@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.07
+# Version: 12.03.08
+# 12.03.08: Send every KOR/USA Decision Engine status to Telegram, including PARTIAL and duplicate-bar snapshots.
 # 12.03.07: Read KOR/USA order windows from SETTING worksheet; preserve 24h analysis.
 # 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
 # 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
@@ -58,7 +59,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.07"
+VERSION = "12.03.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1889,6 +1890,7 @@ def send_telegram_message(
 
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
+        and not _telegram_decision_status
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
