@@ -4,6 +4,48 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 
 
+
+def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, holdings):
+    """Reject an empty USA holdings payload when account equity collapses unexpectedly.
+
+    A successful KIS response envelope can still contain an incomplete output1
+    holdings list. If previously reported positions disappear while both total
+    equity and cash fall far below the prior complete snapshot, retain the prior
+    snapshot instead of falsely declaring the account flat.
+    """
+    if isinstance(holdings, dict) and holdings:
+        return False
+    previous = previous_cache if isinstance(previous_cache, dict) else {}
+    previous_holdings = previous.get("holdings")
+    if not isinstance(previous_holdings, dict) or not previous_holdings:
+        return False
+
+    def number(value):
+        try:
+            result = float(value or 0.0)
+            return result if result == result and abs(result) != float("inf") else 0.0
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    previous_total = number(previous.get("total_eval"))
+    previous_cash = number(previous.get("cash"))
+    previous_market_value = 0.0
+    for item in previous_holdings.values():
+        if not isinstance(item, dict):
+            continue
+        previous_market_value += number(item.get("qty")) * number(item.get("current_price"))
+    previous_equity = max(previous_total, previous_cash + previous_market_value)
+    current_equity = max(number(total_eval), number(cash))
+
+    if previous_equity <= 0.0:
+        return False
+    # A full sale should convert ETF value into cash/equity, not erase it.
+    # A >25% one-snapshot drop alongside an empty holdings list is treated as
+    # an incomplete KIS response until a consistent balance arrives.
+    return current_equity < previous_equity * 0.75
+
+
+
 def _account_balance_impl(mode=None, force=False):
     """
     국내/미국 잔고 조회
@@ -277,6 +319,23 @@ def _account_balance_impl(mode=None, force=False):
             if force or LIVE_CONFIG.get("_LAST_BAL_LOG_KOR") != log_key:
                 LIVE_CONFIG["_LAST_BAL_LOG_KOR"] = log_key
                 log_to_file(f"📊 [KOR] 잔고 조회 완료: total={total_eval:,.0f}원, cash={cash:,.0f}원, holdings={hold_keys}")
+
+        if mode == "USA" and _account_usa_empty_snapshot_is_suspicious(
+            cache, total_eval, cash, holdings
+        ):
+            empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+            empty_backoffs = dict(empty_backoffs) if isinstance(empty_backoffs, dict) else {}
+            empty_backoffs[mode] = time.time() + max(
+                5.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0)
+            )
+            LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+            log_to_file(
+                "⚠️ [USA] KIS 잔고의 보유종목 목록이 일시적으로 비어 있고 "
+                f"평가금액도 급감했습니다 (이전={max(_safe_float(cache.get('total_eval')), 0.0):,.2f} USD, "
+                f"현재={max(_safe_float(total_eval), _safe_float(cash)):,.2f} USD) "
+                "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
+            )
+            return _get_cached()
 
         BALANCE_CACHE[mode] = {
             "timestamp": time.time(),
