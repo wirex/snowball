@@ -84,15 +84,13 @@ def handle_telegram_command(text, chat_id):
             "• /bullish, /bull, /buillish : BULLISH 기준 설정\n"
             "• /bearish, /bear, /be : BEARISH 기준 설정\n"
             "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
-            "🧭 독립 수동매매 모드 (기본 OFF)\n"
-            "• /manual 또는 /man : 수동매매 상태 조회\n"
-            "• /manual on 또는 /man on : 신규 /b 진입 허용\n"
-            "• /manual off 또는 /man off : AUTO ON이면 /b 허용, AUTO OFF이면 신규 /b 차단\n"
-            "• /b lev, /bu lev, /buy lev : 레버리지 종목 최대 매수 (동일 기능)\n"
-            "• /b inv, /bu inv, /buy inv : 인버스 종목 최대 매수 (동일 기능)\n"
-            "  모든 별칭은 HARD_STOP_PERCENT_USA/KOR 손절 + SETTING PROFIT_PCT 익절 + 장마감 청산을 동일 적용\n"
-            "  /auto on 또는 /manual on이면 /b·/bu·/buy 신규 매수 가능\n"
-            "  /auto와 /manual이 모두 OFF일 때만 신규 /b 매수를 차단합니다.\n\n"
+            "🧭 사용자 직접 주문 (AUTO/MANUAL 스위치와 독립)\n"
+            "• /b lev, /b inv, /buy lev, /buy inv : 직접 지정 매수 (별도 /manual on 불필요)\n"
+            "• /b, /buy : 확정 방향에 맞춰 레버리지/인버스 자동 선택\n"
+            "• 직접 주문은 /auto ON/OFF 및 구형 /manual 설정과 무관하게 처리\n"
+            "• 거래시간, 세션, 잔고, 중복진입, 주문 및 위험 검사는 그대로 적용\n"
+            "• /b 등록 포지션은 설정된 손절/익절 기준으로 별도 감시\n"
+            "• /manual 또는 /man은 구버전 호환 상태 조회/설정이며 직접 주문 권한에 영향 없음\n\n"
             "💰 기존 수동 매도\n"
             "• /sell 또는 /se : 현재 모드 보유 전략 종목 전량 시장가 청산\n"
             "• /sell lev 가격 또는 /se lev 가격 : 보유 레버리지 종목 지정가 전량 매도\n"
@@ -651,14 +649,11 @@ def handle_telegram_command(text, chat_id):
     elif cmd in ("/manual", "/man"):
         if len(parts) == 1:
             manual_enabled = bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False))
-            auto_enabled = not is_observation_mode()
-            manual_buy_enabled = manual_enabled or auto_enabled
             manual_state = _manual_position_get_state()
             tracked = manual_state.get("positions") or {}
             lines = [
-                f"🧭 [MANUAL MODE] {'🟢 ON' if manual_enabled else '🔴 OFF'} | AUTO {'🟢 ON' if auto_enabled else '🔴 OFF'}",
-                f"• 신규 /b 매수: {'허용' if manual_buy_enabled else '차단'}"
-                + (f" ({'AUTO ON' if auto_enabled else 'MANUAL ON'})" if manual_buy_enabled else " (AUTO/MANUAL 모두 OFF)"),
+                f"🧭 [MANUAL LEGACY SETTING] {'ON' if manual_enabled else 'OFF'} | 직접 주문 허가와 무관",
+                "• /b, /bu, /buy 직접 매수: 별도 ON/OFF 없이 명령 입력 시 처리",
                 f"• 기존 포지션 손절/익절 감시: {'감시 중' if tracked else '감시 포지션 없음'}",
                 f"• PROFIT_PCT: {float(LIVE_CONFIG.get('PROFIT_PCT', 0.0) or 0.0):g}%",
                 f"• 미국 손절 기본값: -{abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT_USA', 3.0) or 3.0)):g}%",
@@ -670,7 +665,7 @@ def handle_telegram_command(text, chat_id):
                         f"| 손절 -{tracked_position.get('stop_loss_pct', 0)}% "
                         f"| 익절 +{tracked_position.get('profit_pct', 0)}%"
                     )
-            lines.append("• 사용: /manual on 또는 /manual off (별칭 /man)")
+            lines.append("• /manual on/off는 구버전 호환 설정이며 직접 주문 권한을 바꾸지 않습니다.")
             send_telegram_message("\n".join(lines), apply_direction_light=False)
             return
 
@@ -683,29 +678,20 @@ def handle_telegram_command(text, chat_id):
         tracked_count = len((_manual_position_get_state().get("positions") or {}))
         if manual_arg == "on":
             send_telegram_message(
-                "🟢 [MANUAL MODE ON] /auto 상태와 무관하게 수동매매를 허용합니다.\n"
-                "• /b = 현재 확정 방향에 맞는 ETF 자동 선택\n"
-                "• /b lev = 레버리지 최대 매수 | /b inv = 인버스 최대 매수\n"
-                "• 자동 손절 + PROFIT_PCT 익절 + 장마감 전량 청산\n"
-                "• /auto on/off는 변경하지 않습니다.",
+                "ℹ️ [MANUAL LEGACY SETTING] ON 기록 완료\n"
+                "• /b, /bu, /buy는 /manual 및 /auto 상태와 무관하게 직접 주문으로 처리됩니다.\n"
+                "• 거래시간·세션·잔고·중복진입·위험 검사는 계속 적용됩니다.\n"
+                "• /auto 상태는 변경하지 않았습니다.",
                 apply_direction_light=False,
             )
         else:
-            if not is_observation_mode():
-                send_telegram_message(
-                    "🔴 [MANUAL MODE OFF] 수동매매 모드를 껐습니다.\n"
-                    "• AUTO ON 상태이므로 /b 신규 매수는 계속 허용됩니다.\n"
-                    f"• 기존 수동 포지션 {tracked_count}개 손절/익절 감시는 계속됩니다.\n"
-                    "• 신규 /b 매수를 차단하려면 /auto off도 실행하세요.",
-                    apply_direction_light=False,
-                )
-            else:
-                send_telegram_message(
-                    "🔴 [MANUAL MODE OFF] 신규 /b 매수를 차단했습니다.\n"
-                    f"• 기존 수동 포지션 {tracked_count}개 손절/익절 감시는 계속됩니다.\n"
-                    "• /auto 상태는 변경하지 않습니다.",
-                    apply_direction_light=False,
-                )
+            send_telegram_message(
+                "ℹ️ [MANUAL LEGACY SETTING] OFF 기록 완료\n"
+                "• /b, /bu, /buy 직접 주문은 이 설정과 무관하게 계속 사용할 수 있습니다.\n"
+                f"• 기존 수동 포지션 {tracked_count}개 손절/익절 감시는 계속됩니다.\n"
+                "• /auto 상태는 변경하지 않았습니다.",
+                apply_direction_light=False,
+            )
         log_to_file(
             f"🧭 [MANUAL MODE] {'ON' if manual_arg == 'on' else 'OFF'} "
             f"| tracked_positions={tracked_count}"
@@ -713,13 +699,9 @@ def handle_telegram_command(text, chat_id):
         return
 
     elif cmd in ("/b", "/bu", "/buy"):
-        manual_enabled = bool(LIVE_CONFIG.get("MANUAL_TRADING_ENABLED", False))
-        auto_enabled = not is_observation_mode()
-        if not (manual_enabled or auto_enabled):
-            send_telegram_message(
-                "🔴 [MANUAL BUY BLOCKED] /auto on 또는 /manual on 을 먼저 실행하세요."
-            )
-            return
+        # Explicit Telegram BUY commands are user authorization themselves.
+        # AUTO controls strategy-originated orders; the legacy MANUAL toggle
+        # must not gate a directly requested /b, /bu, or /buy order.
         manual_side = ""
         selection_reason = "사용자 명시 선택"
         if len(parts) == 1:
