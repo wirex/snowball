@@ -543,6 +543,44 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             return False
 
         candidate_action = "BUY" if delta > 0 else "SELL"
+
+        # USA NEUTRAL timing must not fight the actual core ETF trend:
+        # QQQ and SOXX factor scores must both agree with the candidate action.
+        if mode == "USA":
+            details = result.get("details")
+            details = details if isinstance(details, dict) else result
+            factor_rows = details.get("factor_rows")
+            component_scores = details.get("component_scores")
+            factor_rows = factor_rows if isinstance(factor_rows, dict) else {}
+            component_scores = (
+                component_scores if isinstance(component_scores, dict) else {}
+            )
+            core_scores = []
+            for core_key in ("QQQ", "SOXX"):
+                core_row = factor_rows.get(core_key)
+                core_row = core_row if isinstance(core_row, dict) else {}
+                core_score = _safe_float(core_row.get("effective_score"), None)
+                if core_score is None:
+                    core_score = _safe_float(component_scores.get(core_key), None)
+                core_scores.append(core_score)
+            if candidate_action == "BUY":
+                core_aligned = all(
+                    value is not None and value > 0.0 for value in core_scores
+                )
+            else:
+                core_aligned = all(
+                    value is not None and value < 0.0 for value in core_scores
+                )
+            if not core_aligned:
+                previous.update({
+                    "telegram_neutral_candidate_action": "",
+                    "telegram_neutral_candidate_count": 0,
+                    "telegram_neutral_candidate_deltas": [],
+                })
+                notifications[mode] = previous
+                _market_regime_state_save()
+                return False
+
         previous_action = str(
             previous.get("telegram_neutral_candidate_action") or ""
         ).upper()
