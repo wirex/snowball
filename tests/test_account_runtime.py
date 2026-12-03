@@ -2,7 +2,7 @@
 import threading
 import unittest
 
-from account_runtime import install_account_runtime
+from account_runtime import _account_usa_empty_snapshot_is_suspicious, install_account_runtime
 
 
 EXPECTED = {
@@ -39,6 +39,34 @@ class AccountRuntimeTests(unittest.TestCase):
         }
         self.installed = install_account_runtime(self.namespace)
         self.namespace.update(self.installed)
+
+    def test_empty_usa_snapshot_cannot_erase_a_material_prior_position(self):
+        previous = {
+            "total_eval": 500.0,
+            "cash": 120.0,
+            "holdings": {"SOXL": {"qty": 4, "current_price": 95.0}},
+        }
+        self.assertTrue(
+            _account_usa_empty_snapshot_is_suspicious(previous, 0.0, 30.36, {})
+        )
+
+    def test_empty_usa_snapshot_with_equity_preserved_as_cash_is_valid(self):
+        previous = {
+            "total_eval": 500.0,
+            "cash": 120.0,
+            "holdings": {"SOXL": {"qty": 4, "current_price": 95.0}},
+        }
+        self.assertFalse(
+            _account_usa_empty_snapshot_is_suspicious(previous, 500.0, 500.0, {})
+        )
+
+    def test_empty_usa_snapshot_is_not_rejected_without_prior_holdings(self):
+        self.assertFalse(
+            _account_usa_empty_snapshot_is_suspicious(
+                {"total_eval": 100.0, "cash": 100.0, "holdings": {}},
+                100.0, 100.0, {},
+            )
+        )
 
     def test_installer_exports_shared_namespace_functions(self):
         self.assertEqual(set(self.installed), EXPECTED)
