@@ -2161,6 +2161,16 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
             else trend
         )
+        trend = (
+            selected_snapshot.get("trend")
+            if isinstance(selected_snapshot.get("trend"), dict) else {}
+        )
+        effective_trend = (
+            selected_snapshot.get("usa_support_trend")
+            if isinstance(selected_snapshot.get("usa_support_trend"), dict)
+            and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
+            else trend
+        )
         if (
             not _trend_ready(effective_trend)
             and session == "DAY"
