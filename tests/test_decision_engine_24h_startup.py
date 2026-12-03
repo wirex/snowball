@@ -441,15 +441,17 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("send_telegram_message(", publisher)
         self.assertIn("log_to_all(", publisher)
 
-    def test_market_timing_notifier_uses_two_samples_and_neutral_total_score_delta(self):
+    def test_market_timing_notifier_requires_two_same_direction_neutral_score_moves(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_publish_status(", start)
         notifier = REGIME[start:end]
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
         self.assertIn("telegram_neutral_count", notifier)
         self.assertIn("telegram_neutral_score", notifier)
-        self.assertIn("if delta > 0:", notifier)
-        self.assertIn("elif delta < 0:", notifier)
+        self.assertIn("confidence >= 60.0", notifier)
+        self.assertIn("abs(delta) < 3.0", notifier)
+        self.assertIn("telegram_neutral_candidate_action", notifier)
+        self.assertIn("candidate_count < 2", notifier)
         self.assertIn("send_telegram_message(message", notifier)
         self.assertNotIn("is_regular_auto_trade_session", notifier)
         self.assertNotIn("is_trade_time_allowed", notifier)
