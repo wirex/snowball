@@ -1,4 +1,4 @@
-"""Decision Engine trend/risk exit manager; positions carry across session/date boundaries."""
+"""Decision Engine strategy/risk exits; worksheet CLOSE liquidation is managed separately."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
