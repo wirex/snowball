@@ -329,6 +329,59 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             result["effective_factor_weights"]["VIXY"], 12.0 * 0.30, places=2
         )
 
+    def test_all_directional_usa_etfs_use_latest_momentum_when_trend_is_unavailable(self):
+        snapshot = {}
+        for key, weight in SIMPLE_US_WEIGHTS.items():
+            age = 3 * 3600.0
+            row = snap(
+                25.0 if key in {"IEF", "UUP"} else 0.0,
+                key,
+                key if key not in {"QQQ", "SOXX"} else "",
+                age=age,
+            )
+            row["source_frequency"] = "5m" if key in {"IEF", "UUP"} else "1m"
+            row["timestamp"] = NOW - age
+            row["trend_score"] = 25.0 if key in {"IEF", "UUP"} else None
+            row["trend"] = {
+                "ready": key in {"IEF", "UUP"},
+                "trend_score": 25.0 if key in {"IEF", "UUP"} else None,
+                "five_minute_bars": 10 if key in {"IEF", "UUP"} else 3,
+                "required_bars": 10,
+            }
+            row.update({
+                "change_1m_pct": 0.2,
+                "change_5m_pct": 0.7,
+                "change_15m_pct": 1.2,
+            })
+            snapshot[key] = row
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+
+        self.assertEqual(result["status"], "PARTIAL")
+        for key in ("QQQ", "SOXX", "VIXY", "USO"):
+            with self.subTest(symbol=key):
+                row = result["factor_rows"][key]
+                self.assertIsNotNone(result["component_scores"][key])
+                self.assertEqual(row["momentum_fallback"], "MOMENTUM_ONLY")
+                self.assertAlmostEqual(row["signal_quality_factor"], 0.30)
+                self.assertAlmostEqual(
+                    result["effective_factor_weights"][key],
+                    SIMPLE_US_WEIGHTS[key] * 0.30,
+                )
+
+        # IEF/UUP intentionally remain slow-context trend inputs. Their latest
+        # completed trend is retained; intraday quote momentum is not replayed.
+        for key in ("IEF", "UUP"):
+            with self.subTest(symbol=key):
+                row = result["factor_rows"][key]
+                self.assertIsNotNone(result["component_scores"][key])
+                self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
+                self.assertAlmostEqual(row["signal_quality_factor"], 0.70)
+                self.assertAlmostEqual(
+                    result["effective_factor_weights"][key],
+                    SIMPLE_US_WEIGHTS[key] * 0.70,
+                )
+
     def test_usa_support_etfs_older_than_15_minutes_are_not_age_excluded(self):
         snapshot = {
             key: snap(
