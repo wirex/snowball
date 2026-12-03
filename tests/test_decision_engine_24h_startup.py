@@ -272,7 +272,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("EOD_15_15", poller)
         self.assertNotIn("OVERNIGHT_SAFETY_EXIT", poller)
         self.assertIn('saved_reason.startswith(("EOD_", "OVERNIGHT_"))', poller)
-        self.assertIn("genuine risk exits", poller)
+        self.assertIn("strategy or risk exits", poller)
 
         exit_start = EXIT.index("def _decision_engine_process_exit(")
         exit_end = EXIT.index("def install_position_exit_runtime(", exit_start)
