@@ -98,6 +98,21 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("run_kor_decision_engine_tick_serialized(", worker)
 
+    def test_startup_direction_notice_is_armed_before_market_workers_start(self):
+        main_start = SERVER.index('if __name__ == "__main__":')
+        startup = SERVER[main_start:]
+        self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] =', startup)
+        self.assertIn('"market_regime_runtime.py"', startup)
+        self.assertLess(
+            startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
+            startup.index("t_kor_decision.start()"),
+        )
+        self.assertLess(
+            startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
+            startup.index("t_usa_regime.start()"),
+        )
+        self.assertIn("_market_regime_startup_direction_notice(mode, result", REGIME)
+
     def test_explicit_sheet_market_selection_gates_the_unselected_engine(self):
         namespace = {
             "LIVE_CONFIG": {
