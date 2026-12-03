@@ -11074,6 +11074,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         )
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any_active
 
+    # Restore the close-priority gate immediately after restart as well as
+    # during normal in-process updates. The state is persisted per market.
+    _sync_active_flag()
+
     def _save():
         market_states[mode] = session
         state["market_close"] = market_states
