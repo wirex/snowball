@@ -8,7 +8,7 @@ TELEGRAM_SOURCE = (ROOT / "telegram_commands_runtime.py").read_text(encoding="ut
 
 class AutoOnNoticeTests(unittest.TestCase):
     def test_usa_auto_on_notice_contains_only_current_operational_rules(self):
-        start = TELEGRAM_SOURCE.index('                "🤖 자동매매 ON\\n"')
+        start = TELEGRAM_SOURCE.index('                f"🤖{_auto_on_direction_light()} 자동매매 ON\\n"')
         end = TELEGRAM_SOURCE.index("\n            )", start)
         notice = TELEGRAM_SOURCE[start:end]
 
@@ -35,6 +35,34 @@ class AutoOnNoticeTests(unittest.TestCase):
         for phrase in obsolete:
             with self.subTest(phrase=phrase):
                 self.assertNotIn(phrase, notice)
+        self.assertIn("apply_direction_light=False", notice)
+
+    def test_auto_robot_icon_uses_current_direction_only_while_auto_is_on(self):
+        start = TELEGRAM_SOURCE.index("        def _auto_on_direction_light():")
+        end = TELEGRAM_SOURCE.index('        if arg in ("on", "true"', start)
+        light_helper = TELEGRAM_SOURCE[start:end]
+        for mapping in (
+            '"BULLISH": "🟢"',
+            '"BEARISH": "🔴"',
+            '"NEUTRAL": "🟡"',
+            '}.get(direction, "⚪")',
+        ):
+            with self.subTest(mapping=mapping):
+                self.assertIn(mapping, light_helper)
+
+        off_start = TELEGRAM_SOURCE.index('        elif arg in ("off", "false"')
+        off_end = TELEGRAM_SOURCE.index("        else:", off_start)
+        off_notice = TELEGRAM_SOURCE[off_start:off_end]
+        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단', off_notice)
+        self.assertIn("apply_direction_light=False", off_notice)
+        self.assertNotIn("🤖", off_notice)
+        self.assertIn("_auto_on_direction_light()", off_notice)
+
+        self.assertIn(
+            'f"🤖{_auto_on_direction_light()} 자동매매: ON"',
+            TELEGRAM_SOURCE,
+        )
+        self.assertIn('if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"', TELEGRAM_SOURCE)
 
 
 if __name__ == "__main__":
