@@ -376,23 +376,25 @@ def _symbol_market_db_get_slow_5m_history(symbol, now_ts=None, max_bars=720):
     ][-limit:]
 
 
-def _symbol_market_db_latest_cycle_key(symbol, interval_minutes=5):
-    """Return the most recently stored trading-cycle key for one symbol."""
+def _symbol_market_db_latest_cycle_key(
+    symbol, interval_minutes=5, source_exchange=None,
+):
+    """Return the latest stored cycle, optionally restricted to one exchange."""
     ticker = str(symbol or "").upper().strip()
     if not ticker:
         return ""
+    clauses = ["interval_minutes=?", "cycle_key<>''"]
+    params = [max(1, int(interval_minutes))]
+    if source_exchange is not None:
+        clauses.append("source_exchange=?")
+        params.append(str(source_exchange or "").upper().strip())
     connection = _symbol_market_db_connection(ticker)
     try:
         row = connection.execute(
-            """
-            SELECT cycle_key
-            FROM symbol_bars
-            WHERE interval_minutes=? AND cycle_key<>''
-            GROUP BY cycle_key
-            ORDER BY MAX(bar_timestamp) DESC
-            LIMIT 1
-            """,
-            (max(1, int(interval_minutes)),),
+            "SELECT cycle_key FROM symbol_bars WHERE "
+            + " AND ".join(clauses)
+            + " GROUP BY cycle_key ORDER BY MAX(bar_timestamp) DESC LIMIT 1",
+            tuple(params),
         ).fetchone()
     finally:
         connection.close()
@@ -1712,6 +1714,86 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         f"{type(slow_context_exc).__name__}: "
                         f"{str(slow_context_exc)[:120]}"
                     )
+
+        # DAY starts a new KST cycle before enough current-session 5m bars
+        # exist. For QQQ/SOXX only, retain the previous NY REGULAR trend as a
+        # temporary 70% baseline; the current DAY 1m snapshot remains the
+        # independent 30% momentum source. The two candle sets are never merged.
+        if (
+            session == "DAY"
+            and ticker in {"QQQ", "SOXX"}
+            and isinstance(selected_snapshot, dict)
+        ):
+            current_trend = (
+                selected_snapshot.get("trend")
+                if isinstance(selected_snapshot.get("trend"), dict) else {}
+            )
+            current_trend_ready = (
+                bool(current_trend.get("ready"))
+                and _symbol_market_db_number(
+                    selected_snapshot.get("trend_score", current_trend.get("trend_score")),
+                    None,
+                ) is not None
+            )
+            current_trend_bars = int(
+                _symbol_market_db_number(current_trend.get("five_minute_bars"), 0)
+                or 0
+            )
+            if (
+                not current_trend_ready
+                and current_trend_bars < 10
+            ):
+                route_profile = (
+                    globals().get("_USA_KIS_EXCHANGE_ROUTES", {}).get(ticker, {})
+                )
+                standard_routes = tuple(route_profile.get("STANDARD") or ())
+                anchor_candidates = []
+                for standard_exchange in standard_routes:
+                    previous_cycle_key = _symbol_market_db_latest_cycle_key(
+                        ticker, 5, source_exchange=standard_exchange
+                    )
+                    if not previous_cycle_key or previous_cycle_key == live_cycle_key:
+                        continue
+                    previous_regular_bars = _symbol_market_db_get_bars(
+                        ticker, 5, max_bars=240, now_ts=now_ts,
+                        cycle_key=previous_cycle_key,
+                        source_exchange=standard_exchange,
+                    )
+                    if not previous_regular_bars:
+                        continue
+                    try:
+                        previous_snapshot = build_usa_intraday_snapshot_from_bars(
+                            previous_regular_bars,
+                            now_ts=now_ts,
+                            bar_interval_minutes=5,
+                            source="KIS OpenAPI previous REGULAR cycle",
+                            trend_history_bars=previous_regular_bars,
+                        )
+                    except Exception:
+                        continue
+                    previous_trend = previous_snapshot.get("trend")
+                    if (
+                        isinstance(previous_trend, dict)
+                        and bool(previous_trend.get("ready"))
+                        and _symbol_market_db_number(
+                            previous_trend.get("trend_score"), None
+                        ) is not None
+                    ):
+                        anchor_candidates.append((
+                            _symbol_market_db_number(
+                                previous_trend.get("last_bar_timestamp"), 0.0
+                            ) or 0.0,
+                            standard_exchange,
+                            previous_cycle_key,
+                            dict(previous_trend),
+                        ))
+                if anchor_candidates:
+                    _anchor_ts, anchor_exchange, anchor_cycle, anchor_trend = max(
+                        anchor_candidates, key=lambda item: item[0]
+                    )
+                    selected_snapshot["usa_day_anchor_trend"] = anchor_trend
+                    selected_snapshot["usa_day_anchor_cycle_key"] = anchor_cycle
+                    selected_snapshot["usa_day_anchor_exchange"] = anchor_exchange
 
         # Freshness is based on the last successful 5m API response,
         # not the stored candle's original fetched_at. The API may return
