@@ -11114,8 +11114,13 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 remaining = {}
                 try:
                     _, _, holdings = account_balance(mode=mode, force=True)
+                    norm_holdings = {
+                        str(key).upper().strip(): value
+                        for key, value in (holdings or {}).items()
+                        if isinstance(value, dict)
+                    }
                     for ticker in (session.get("tickers") or []):
-                        qty = max(0.0, float(((holdings or {}).get(ticker) or {}).get("qty", 0) or 0))
+                        qty = max(0.0, float((norm_holdings.get(str(ticker).upper().strip()) or {}).get("qty", 0) or 0))
                         if qty > 0:
                             remaining[ticker] = qty
                 except Exception:
@@ -11233,7 +11238,12 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             interval_sec=10,
         )
         return False
-    holdings = balance_cache.get("holdings") or {}
+    raw_holdings = balance_cache.get("holdings") or {}
+    holdings = {
+        str(key).upper().strip(): value
+        for key, value in raw_holdings.items()
+        if isinstance(value, dict)
+    }
 
     for ticker in list(session.get("tickers") or []):
         ticker = str(ticker or "").upper().strip()
