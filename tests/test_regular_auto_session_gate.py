@@ -165,6 +165,20 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
         self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
 
+    def test_market_close_priority_is_restored_from_persisted_state(self):
+        start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
+        end = SERVER_SOURCE.index(
+            "\ndef decision_engine_exit_monitor_thread(", start
+        )
+        close_runner = SERVER_SOURCE[start:end]
+        sync_call = close_runner.index("    _sync_active_flag()")
+        first_interval_check = close_runner.index(
+            "# If the ten-minute interval has ended", sync_call
+        )
+        self.assertLess(sync_call, first_interval_check)
+        self.assertIn('flags[mode] = {', close_runner)
+        self.assertIn('LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any_active', close_runner)
+
     def test_order_modules_bind_the_automatic_session_gate(self):
         self.assertIn("is_regular_auto_trade_session(mode, side)", ORDER_SOURCE)
         self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', 
