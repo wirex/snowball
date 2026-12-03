@@ -211,7 +211,7 @@ def execute_decision(
     수동 /sw 명령도 기존 전량 매도·잔고 검증 후 목표 ETF 매수 절차를 사용한다.
     """
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL, STOP_LOSS_COOLDOWN_DICT
-    global CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT
+    global TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT
 
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
@@ -1901,25 +1901,6 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 log_to_file(
                     f"🛑 [EXECUTE] PRE-FLIGHT 차단 → KIS 주문 전송하지 않음: "
                     f"{mode} {ticker} {side} {qty}주"
-                )
-                return False
-
-        # Final non-bypassable USA event gate, even when global PRE-FLIGHT is disabled.
-        # Only automatic BUYs are blocked; SELL/exit orders and manual commands remain available.
-        if side == "BUY" and mode == "USA" and not is_manual:
-            _usa_order_blackout = _usa_soxx_orb_current_event_blackout()
-            if _usa_order_blackout:
-                LIVE_CONFIG["LAST_ORDER_RESULT"].update({
-                    "status": "BLOCKED",
-                    "reason": "USA_EVENT_BLACKOUT",
-                    "event": _usa_order_blackout.get("name", "US EVENT"),
-                })
-                log_event_keepalive(
-                    f"USA_EVENT_BLACKOUT_ORDER_{_usa_order_blackout.get('name', 'EVENT')}",
-                    f"🛡️ [USA EVENT BLACKOUT] 자동 BUY 차단 | "
-                    f"{_usa_order_blackout.get('name')} "
-                    f"| {_usa_order_blackout.get('start')}~{_usa_order_blackout.get('end')} ET",
-                    interval_sec=60,
                 )
                 return False
 

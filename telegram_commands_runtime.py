@@ -7,7 +7,7 @@ def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     global MANUAL_PROTECTED_TICKERS, STOP_LOSS_COOLDOWN_UNTIL
-    global TODAY_TRADE_COUNT, BUY_DISABLED, CONSECUTIVE_LOSS_COUNT, TODAY_CUMULATIVE_LOSS_PCT
+    global TODAY_TRADE_COUNT, BUY_DISABLED, TODAY_CUMULATIVE_LOSS_PCT
 
     parts = text.strip().split()
     if not parts:
@@ -335,7 +335,6 @@ def handle_telegram_command(text, chat_id):
         except Exception:
             pass
 
-        max_c = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3) or 3)
         max_p = float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5)
         max_w = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 6) or 6)
         whipsaw_pending = bool(LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {})
@@ -349,7 +348,7 @@ def handle_telegram_command(text, chat_id):
             + "• 당일 셧다운/연속손실/누적손실: 초기화\n"
             + "• 신규 자동진입: " + ("🔴 잔여 청산 확인 전까지 차단" if whipsaw_pending else "🟢 휩소 잠금 해제") + "\n"
             + "• 자동매매 상태: 기존 설정 유지 — 재개가 필요하면 /auto on\n"
-            + f"• 연속 손실: 0 / {max_c}\n"
+            + "• 연속 손실 누적 카운터: 0\n"
             + f"• 누적 손실률: 0.00% / {max_p:.2f}%\n"
             + "• 당일 손절·매매 횟수: 0\n"
             + "• 손절 쿨다운·보호종목: 초기화"
@@ -552,7 +551,7 @@ def handle_telegram_command(text, chat_id):
             f"💰 매매\n"
             f"• 당일 매매 횟수: {TODAY_TRADE_COUNT} 회\n"
             f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회\n"
-            f"• 연속 손실: {CONSECUTIVE_LOSS_COUNT} / {int(LIVE_CONFIG.get('MAX_CONSECUTIVE_LOSS', 3) or 3)}\n"
+            f"• 연속 손실 누적 카운터: {CONSECUTIVE_LOSS_COUNT} 회\n"
             f"• 실제 Equity 손실률: {float((LIVE_CONFIG.get('DAILY_EQUITY_LOSS_PCT') or {}).get(mode, 0) or 0):.2f}% / {float(LIVE_CONFIG.get('MAX_DAILY_LOSS_PERCENT', 1.5) or 1.5):.2f}%"
         )
         send_telegram_message(msg)
