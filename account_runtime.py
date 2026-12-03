@@ -30,7 +30,7 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
     if not previous_holdings:
         # On cold start, an empty position list cannot explain a large gap
         # between account equity and cash: at least one holding is missing.
-        return current_total > max(current_cash * 1.5, current_cash + 50.0)
+        return current_total >= max(current_cash * 1.5, current_cash + 50.0)
 
     previous_total = number(previous.get("total_eval"))
     previous_cash = number(previous.get("cash"))
@@ -361,8 +361,8 @@ def _account_balance_impl(mode=None, force=False):
             )
             LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
             log_to_file(
-                "⚠️ [USA] KIS 잔고의 보유종목 목록이 일시적으로 비어 있고 "
-                f"평가금액도 급감했습니다 (이전={max(_safe_float(cache.get('total_eval')), 0.0):,.2f} USD, "
+                "⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 "
+                f"(이전={max(_safe_float(cache.get('total_eval')), 0.0):,.2f} USD, "
                 f"현재={max(_safe_float(total_eval), _safe_float(cash)):,.2f} USD) "
                 "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
             )
