@@ -1731,6 +1731,149 @@ class MarketDataRuntimeTests(unittest.TestCase):
             )
         self.assertEqual(len(calls), 1)
 
+    def test_kis_market_regime_api_refreshes_expired_access_token_once(self):
+        class FakeResponse:
+            def __init__(self, payload, status_code):
+                self._payload = payload
+                self.status_code = status_code
+                self.text = json.dumps(payload)
+                self.headers = {}
+
+            def json(self):
+                return dict(self._payload)
+
+        expired = FakeResponse({
+            "rt_cd": "1", "msg_cd": "EGW00123",
+            "msg1": "기간이 만료된 token 입니다.",
+        }, 500)
+        success = FakeResponse({
+            "rt_cd": "0", "msg_cd": "MCA00000",
+            "msg1": "정상처리 되었습니다.", "output2": [],
+        }, 200)
+        request_calls = []
+        refresh_calls = []
+        logs = []
+
+        def fake_request(method, url, **kwargs):
+            request_calls.append((method, url, dict(kwargs)))
+            return expired if len(request_calls) == 1 else success
+
+        def fake_refresh(force=False, rejected_token=None):
+            refresh_calls.append((force, rejected_token))
+            return "fresh-token"
+
+        self.namespace.update({
+            "ast": ast,
+            "json": json,
+            "re": re,
+            "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
+            "build_headers": lambda _tr_id: {
+                "authorization": "Bearer expired-token",
+                "tr_id": "HHDFS76950200",
+            },
+            "get_access_token": fake_refresh,
+            "kis_request": fake_request,
+            "log_to_file": logs.append,
+        })
+
+        payload = self.installed["_kis_market_regime_api_get"](
+            "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            "HHDFS76950200",
+            {"EXCD": "NAS", "SYMB": "QQQ"},
+        )
+
+        self.assertEqual(payload["rt_cd"], "0")
+        self.assertEqual(len(request_calls), 2)
+        self.assertEqual(refresh_calls, [(True, "expired-token")])
+        self.assertEqual(
+            request_calls[0][2]["headers"]["authorization"],
+            "Bearer expired-token",
+        )
+        self.assertEqual(
+            request_calls[1][2]["headers"]["authorization"],
+            "Bearer fresh-token",
+        )
+        self.assertTrue(any("EGW00123 확인" in item for item in logs))
+
+    def test_kis_market_regime_api_does_not_refresh_non_expiry_errors(self):
+        class FakeResponse:
+            status_code = 500
+            headers = {}
+            text = '{"rt_cd":"1","msg_cd":"EGW00121","msg1":"유효하지 않은 token"}'
+
+            def json(self):
+                return {
+                    "rt_cd": "1",
+                    "msg_cd": "EGW00121",
+                    "msg1": "유효하지 않은 token",
+                }
+
+        calls = []
+        self.namespace.update({
+            "ast": ast,
+            "json": json,
+            "re": re,
+            "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
+            "build_headers": lambda _tr_id: {
+                "authorization": "Bearer existing-token",
+            },
+            "get_access_token": lambda **_kwargs: self.fail(
+                "non-expiry errors must not force a token refresh"
+            ),
+            "kis_request": lambda *args, **kwargs: (calls.append(args) or FakeResponse()),
+            "log_to_file": lambda _message: None,
+        })
+
+        with self.assertRaisesRegex(RuntimeError, "EGW00121"):
+            self.installed["_kis_market_regime_api_get"](
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+                "HHDFS76950200",
+                {"EXCD": "NAS", "SYMB": "QQQ"},
+            )
+        self.assertEqual(len(calls), 1)
+
+    def test_kis_market_regime_api_does_not_retry_when_token_refresh_fails(self):
+        class FakeResponse:
+            status_code = 500
+            headers = {}
+            text = '{"rt_cd":"1","msg_cd":"EGW00123","msg1":"기간이 만료된 token 입니다."}'
+
+            def json(self):
+                return {
+                    "rt_cd": "1",
+                    "msg_cd": "EGW00123",
+                    "msg1": "기간이 만료된 token 입니다.",
+                }
+
+        calls = []
+        refresh_calls = []
+        self.namespace.update({
+            "ast": ast,
+            "json": json,
+            "re": re,
+            "CONFIG": {"URL_BASE": "https://openapi.koreainvestment.com:9443"},
+            "build_headers": lambda _tr_id: {
+                "authorization": "Bearer expired-token",
+            },
+            "get_access_token": lambda **kwargs: (
+                refresh_calls.append(kwargs) or None
+            ),
+            "kis_request": lambda *args, **kwargs: (calls.append(args) or FakeResponse()),
+            "log_to_file": lambda _message: None,
+        })
+
+        with self.assertRaisesRegex(RuntimeError, "EGW00123"):
+            self.installed["_kis_market_regime_api_get"](
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+                "HHDFS76950200",
+                {"EXCD": "NAS", "SYMB": "QQQ"},
+            )
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            refresh_calls,
+            [{"force": True, "rejected_token": "expired-token"}],
+        )
+
     def test_kis_header_failure_reports_token_retry_cooldown_and_last_error(self):
         self.namespace.update({
             "datetime": datetime,
