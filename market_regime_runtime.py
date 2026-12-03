@@ -435,7 +435,9 @@ def _market_regime_notify_trade_timing(
 
     # Suppress repeated same-action timing alerts. A BUY after a SELL (or a
     # SELL after a BUY) remains a new event and is sent once.
-    if str(previous.get("last_timing_action") or "").upper() == action:
+    previous_action = str(previous.get("last_timing_action") or "").upper()
+    previous_direction = str(previous.get("last_timing_direction") or "").upper()
+    if previous_action == action and (action == "SELL" or previous_direction == direction):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
@@ -496,7 +498,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Send confirmed market timing alerts only; write evaluated samples to the worksheet."""
+    """Write evaluated Decision Engine status to Sheets; Telegram is action-only."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
@@ -1296,6 +1298,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
+        "_market_regime_notify_trade_timing",
         "_market_regime_notify_trade_timing",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
