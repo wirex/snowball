@@ -63,7 +63,7 @@ class TradeWindowDirectionAlertTests(unittest.TestCase):
         message, apply_light = messages[0]
         self.assertFalse(apply_light)
         self.assertTrue(message.startswith("🟢 [KOR] [SESSION] [DECISION ENGINE] START"))
-        self.assertIn("이전 확정 방향: 🟢 BULLISH", message)
+        self.assertIn("직전 상태: 🟢 BULLISH", message)
         self.assertIn("KST 10:30~15:20", message)
         self.assertEqual(state["trade_window_alerts"]["KOR"], "2026-12-03")
 
@@ -84,7 +84,7 @@ class TradeWindowDirectionAlertTests(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         message, _ = messages[0]
         self.assertTrue(message.startswith("🟡 [USA] [SESSION] [DECISION ENGINE] START"))
-        self.assertIn("이전 확정 방향: 🟡 NEUTRAL", message)
+        self.assertIn("직전 상태: 🟡 NEUTRAL", message)
         self.assertIn("KST 12:00~익일 05:50", message)
         self.assertEqual(state["trade_window_alerts"]["USA"], "2026-12-03")
 
@@ -99,7 +99,7 @@ class TradeWindowDirectionAlertTests(unittest.TestCase):
         )
 
         self.assertTrue(notify("KOR", now))
-        self.assertIn("이전 확정 방향: 🔴 BEARISH", messages[0][0])
+        self.assertIn("직전 상태: 🔴 BEARISH", messages[0][0])
 
     def test_missing_prior_usable_state_is_reported_as_wait_not_fake_neutral(self):
         now = datetime(2026, 12, 3, 10, 30, tzinfo=KST)
@@ -107,7 +107,7 @@ class TradeWindowDirectionAlertTests(unittest.TestCase):
 
         self.assertTrue(notify("KOR", now))
         self.assertTrue(messages[0][0].startswith("⚪ [KOR] [SESSION] [DECISION ENGINE] START"))
-        self.assertIn("이전 확정 방향: ⚪ WAIT", messages[0][0])
+        self.assertIn("직전 상태: ⚪ WAIT", messages[0][0])
         self.assertIn("DATA_WAIT", messages[0][0])
 
     def test_runtime_checks_start_alert_before_scoring_new_sample(self):
