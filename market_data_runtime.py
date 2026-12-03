@@ -263,7 +263,7 @@ def _symbol_market_db_upsert_bars(
 
 def _symbol_market_db_get_bars(
     symbol, interval_minutes, max_bars=1200, now_ts=None,
-    cycle_key=None, source_exchange=None,
+    cycle_key=None, source_exchange=None, source_session=None,
 ):
     """Read one symbol's completed bars, oldest to newest."""
     ticker = str(symbol or "").upper().strip()
@@ -279,6 +279,9 @@ def _symbol_market_db_get_bars(
         if source_exchange is not None:
             clauses.append("source_exchange = ?")
             params.append(str(source_exchange).upper().strip())
+        if source_session is not None:
+            clauses.append("source_session = ?")
+            params.append(str(source_session).upper().strip())
         params.append(limit * 6)
         rows = connection.execute(
             "SELECT bar_timestamp, source_exchange, source_timezone, "
@@ -377,7 +380,7 @@ def _symbol_market_db_get_slow_5m_history(symbol, now_ts=None, max_bars=720):
 
 
 def _symbol_market_db_latest_cycle_key(
-    symbol, interval_minutes=5, source_exchange=None,
+    symbol, interval_minutes=5, source_exchange=None, source_session=None,
 ):
     """Return the latest stored cycle, optionally restricted to one exchange."""
     ticker = str(symbol or "").upper().strip()
@@ -388,6 +391,9 @@ def _symbol_market_db_latest_cycle_key(
     if source_exchange is not None:
         clauses.append("source_exchange=?")
         params.append(str(source_exchange or "").upper().strip())
+    if source_session is not None:
+        clauses.append("source_session=?")
+        params.append(str(source_session or "").upper().strip())
     connection = _symbol_market_db_connection(ticker)
     try:
         row = connection.execute(
@@ -1728,12 +1734,16 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 selected_snapshot.get("trend")
                 if isinstance(selected_snapshot.get("trend"), dict) else {}
             )
+            current_trend_score = _symbol_market_db_number(
+                selected_snapshot.get("trend_score"), None
+            )
+            if current_trend_score is None:
+                current_trend_score = _symbol_market_db_number(
+                    current_trend.get("trend_score"), None
+                )
             current_trend_ready = (
                 bool(current_trend.get("ready"))
-                and _symbol_market_db_number(
-                    selected_snapshot.get("trend_score", current_trend.get("trend_score")),
-                    None,
-                ) is not None
+                and current_trend_score is not None
             )
             current_trend_bars = int(
                 _symbol_market_db_number(current_trend.get("five_minute_bars"), 0)
@@ -1750,7 +1760,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 anchor_candidates = []
                 for standard_exchange in standard_routes:
                     previous_cycle_key = _symbol_market_db_latest_cycle_key(
-                        ticker, 5, source_exchange=standard_exchange
+                        ticker, 5, source_exchange=standard_exchange,
+                        source_session="REGULAR",
                     )
                     if not previous_cycle_key or previous_cycle_key == live_cycle_key:
                         continue
@@ -1758,6 +1769,7 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         ticker, 5, max_bars=240, now_ts=now_ts,
                         cycle_key=previous_cycle_key,
                         source_exchange=standard_exchange,
+                        source_session="REGULAR",
                     )
                     if not previous_regular_bars:
                         continue
