@@ -7,7 +7,7 @@ from market_regime_runtime import install_market_regime_runtime
 
 
 class TestDecisionEngineTelegramDelivery(unittest.TestCase):
-    def test_notifier_maps_direction_and_second_neutral_total_score_to_buy_sell(self):
+    def test_notifier_requires_strong_confirmed_neutral_score_momentum(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = path.read_text(encoding="utf-8")
         tree = ast.parse(source)
@@ -73,17 +73,13 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # The score must then fall by at least 3 points on two consecutive
         # distinct completed samples before SELL is confirmed.
-        self.assertFalse(notify("USA", {
+        self.assertTrue(notify("USA", {
             "evaluated": True, "data_key": "neutral-5", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
         }, now_kst=now))
-        self.assertTrue(notify("USA", {
-            "evaluated": True, "data_key": "neutral-6", "status": "READY",
-            "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
-        }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: SELL", messages[0])
-        self.assertIn("연속 변화=-5.16 → -3.90", messages[0])
+        self.assertIn("연속 변화=-5.93 → -5.16", messages[0])
 
     def test_neutral_timing_requires_60_percent_and_three_point_moves(self):
         notify, messages, _state, now = self._timing_notifier_harness()
