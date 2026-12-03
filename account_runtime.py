@@ -4,6 +4,76 @@ from __future__ import annotations
 from server_runtime_binding import bind_server_function
 
 
+
+def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, holdings):
+    """Reject incomplete USA snapshots that make held assets disappear without proceeds.
+
+    A successful KIS response envelope can still contain an incomplete output1
+    list. Compare missing prior holdings with the post-snapshot cash/equity before
+    allowing the strategy to declare a position flat.
+    """
+    current_holdings = holdings if isinstance(holdings, dict) else {}
+    previous = previous_cache if isinstance(previous_cache, dict) else {}
+    previous_holdings = previous.get("holdings")
+    previous_holdings = previous_holdings if isinstance(previous_holdings, dict) else {}
+
+    def number(value):
+        try:
+            result = float(value or 0.0)
+            return result if result == result and abs(result) != float("inf") else 0.0
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    current_total = number(total_eval)
+    current_cash = number(cash)
+
+    if not previous_holdings:
+        # On cold start, an empty position list cannot explain a large gap
+        # between account equity and cash: at least one holding is missing.
+        return current_total >= max(current_cash * 1.5, current_cash + 50.0)
+
+    previous_total = number(previous.get("total_eval"))
+    previous_cash = number(previous.get("cash"))
+    previous_market_value = 0.0
+    missing_market_value = 0.0
+    current_ticker_keys = {str(key).upper().strip() for key in current_holdings.keys()}
+    for ticker, item in previous_holdings.items():
+        if not isinstance(item, dict):
+            continue
+        qty = number(item.get("qty"))
+        price = number(item.get("current_price") or item.get("avg_price"))
+        market_value = max(0.0, qty * price)
+        previous_market_value += market_value
+        if str(ticker).upper().strip() not in current_ticker_keys:
+            missing_market_value += market_value
+
+    previous_equity = max(previous_total, previous_cash + previous_market_value)
+    if previous_equity <= 0.0:
+        return False
+
+    # If the position disappeared, a real sale should convert a meaningful
+    # portion of its market value into cash. Do not accept an empty/partial
+    # holdings payload that omits that value from both holdings and cash.
+    missing_threshold = max(25.0, previous_equity * 0.10)
+    expected_cash_floor = previous_cash + missing_market_value * 0.50
+    if (
+        missing_market_value >= missing_threshold
+        and current_cash < expected_cash_floor
+    ):
+        return True
+
+    # Also reject a completely empty payload if both total equity and cash
+    # collapse by >25% versus the last complete account snapshot.
+    if (
+        not current_holdings
+        and current_total < previous_equity * 0.75
+        and current_cash < previous_equity * 0.75
+    ):
+        return True
+
+    return False
+
+
 def _account_balance_impl(mode=None, force=False):
     """
     국내/미국 잔고 조회
@@ -277,6 +347,23 @@ def _account_balance_impl(mode=None, force=False):
             if force or LIVE_CONFIG.get("_LAST_BAL_LOG_KOR") != log_key:
                 LIVE_CONFIG["_LAST_BAL_LOG_KOR"] = log_key
                 log_to_file(f"📊 [KOR] 잔고 조회 완료: total={total_eval:,.0f}원, cash={cash:,.0f}원, holdings={hold_keys}")
+
+        if mode == "USA" and _account_usa_empty_snapshot_is_suspicious(
+            cache, total_eval, cash, holdings
+        ):
+            empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+            empty_backoffs = dict(empty_backoffs) if isinstance(empty_backoffs, dict) else {}
+            empty_backoffs[mode] = time.time() + max(
+                5.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0)
+            )
+            LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+            log_to_file(
+                "⚠️ [USA] KIS 잔고에서 기존 보유종목이 누락됐고 현금 반영도 부족합니다 "
+                f"(이전={max(_safe_float(cache.get('total_eval')), 0.0):,.2f} USD, "
+                f"현재={max(_safe_float(total_eval), _safe_float(cash)):,.2f} USD) "
+                "| 이전 정상 잔고를 유지하고 재조회합니다 — 미청산을 청산으로 오인하지 않음"
+            )
+            return _get_cached()
 
         BALANCE_CACHE[mode] = {
             "timestamp": time.time(),

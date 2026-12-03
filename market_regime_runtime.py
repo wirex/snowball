@@ -1078,8 +1078,23 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _market_regime_state_save()
         return False
 
-    # If no managed USA position exists, adopt account shares only when the
-    # currently selected direction matches the ETF. An opposite ETF is ignored.
+    # In AUTO, first bring an opposite-direction SOXL/SOXS account holding
+    # under the Decision Engine ledger. The normal two-sample reversal logic
+    # then sells it; no reverse BUY can happen before the SELL is reconciled.
+    if (
+        mode == "USA"
+        and not isinstance(position, dict)
+        and direction in ("BULLISH", "BEARISH")
+        and not is_observation_mode()
+        and _daily_single_trade_adopt_opposite_account_holding(
+            mode, fast_state, direction, now_kst
+        )
+    ):
+        position = (fast_state.get("positions") or {}).get(mode)
+        held_direction = _market_regime_position_direction(position)
+
+    # If no opposite position was adopted, adopt matching-direction shares
+    # without adding to the position.
     if (
         mode == "USA"
         and not isinstance(position, dict)

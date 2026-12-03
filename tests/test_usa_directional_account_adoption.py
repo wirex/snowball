@@ -94,14 +94,31 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn('last_result_direction', helper)
         self.assertIn('ticker != expected_ticker', helper)
 
-    def test_opposite_existing_etf_is_ignored_not_a_duplicate_buy_blocker(self):
+    def test_auto_adopts_opposite_account_holding_and_keeps_manual_protection(self):
+        start = SERVER.index("def _daily_single_trade_adopt_opposite_account_holding(")
+        end = SERVER.index("def _daily_single_trade_adopt_legacy_position(", start)
+        helper = SERVER[start:end]
+        self.assertIn("if is_observation_mode():", helper)
+        self.assertIn('opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV', helper)
+        self.assertIn('_decision_engine_holding_qty("USA", holdings, opposite_ticker)', helper)
+        self.assertIn('opposite_ticker in manual_tickers or opposite_ticker in protected_tickers', helper)
+        self.assertIn('"account_adopted_opposite": True', helper)
+        self.assertIn('state["positions"]["USA"] = position', helper)
+
+    def test_opposite_existing_etf_blocks_reverse_buy_until_exit_is_reconciled(self):
         start = SERVER.index("def _daily_single_trade_submit_buy(")
         end = SERVER.index("# ==============================================================================\n# 11.30.12", start)
         helper = SERVER[start:end]
-        self.assertIn('blocking_holdings = (', helper)
-        self.assertIn('{ticker: held.get(ticker, 0)}', helper)
         self.assertIn('opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV', helper)
-        self.assertIn('자동 인수·청산하지 않고 무시합니다', helper)
+        self.assertIn('청산/잔고 확인 전', helper)
+        self.assertIn("return False", helper)
+        self.assertNotIn('자동 인수·청산하지 않고 무시합니다', helper)
+
+    def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
+        opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
+        matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
+        self.assertLess(opposite, matching)
+        self.assertIn("and not is_observation_mode()", REGIME)
 
     def test_usa_neutral_waits_and_only_opposite_direction_starts_a_flip(self):
         self.assertIn('transition_action = _market_regime_usa_transition_action(', REGIME)
