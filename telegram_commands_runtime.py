@@ -515,7 +515,7 @@ def handle_telegram_command(text, chat_id):
             LIVE_CONFIG["OBSERVATION_MODE"] = True
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
             send_telegram_message(
-                "🤖 자동매매 OFF → 모든 자동매매 차단\n"
+                f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단\n"
                 "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
                 "수동 매매: /sw /buy /sell",
                 apply_direction_light=False,
@@ -524,7 +524,7 @@ def handle_telegram_command(text, chat_id):
             auto_on = not is_observation_mode()
             auto_header = (
                 f"🤖{_auto_on_direction_light()} 자동매매: ON"
-                if auto_on else "🤖 자동매매: OFF"
+                if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"
             )
             send_telegram_message(
                 f"{auto_header}\n"
