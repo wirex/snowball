@@ -225,38 +225,34 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[1])
         self.assertIn("시장 판단: BEARISH | 알림 동작: SELL", messages[1])
 
-        # NEUTRAL needs a high-confidence baseline and two consecutive >=3-point
-        # moves in the same direction. Two increases confirm BUY; two decreases confirm SELL.
+        # NEUTRAL score changes never create BUY/SELL timing alerts.
+        # They also clear a pending directional confirmation sequence.
         confidence = 80.0
+        self.assertFalse(notify(
+            "USA", sample("BULLISH", "usa-bull-pending", 8.0), now
+        ))
         self.assertFalse(notify(
             "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=confidence), now
         ))
         self.assertFalse(notify(
             "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=confidence), now
         ))
-        self.assertTrue(notify(
+        self.assertFalse(notify(
             "USA", sample("NEUTRAL", "usa-neutral-3", 2.0, status="PARTIAL", confidence=confidence), now
         ))
-        self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[2])
-        self.assertIn("연속 변화=+5.00 → +5.00", messages[2])
-        self.assertIn("시장 판단: NEUTRAL | 알림 동작: BUY", messages[2])
-
         self.assertFalse(notify(
             "USA", sample("NEUTRAL", "usa-neutral-4", -3.0, status="PARTIAL", confidence=confidence), now
         ))
-        self.assertTrue(notify(
+        self.assertFalse(notify(
             "USA", sample("NEUTRAL", "usa-neutral-5", -8.0, status="PARTIAL", confidence=confidence), now
         ))
-        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[3])
-        self.assertIn("연속 변화=-5.00 → -5.00", messages[3])
-        self.assertIn("시장 판단: NEUTRAL | 알림 동작: SELL", messages[3])
+        self.assertEqual(len(messages), 2)
 
-        # A flat score delta is not another confirmed timing event.
-        self.assertFalse(notify(
-            "USA", sample("NEUTRAL", "usa-neutral-6", -8.0, status="PARTIAL", confidence=confidence), now
-        ))
-        self.assertEqual(len(messages), 4)
-
+        # The first BULLISH sample after NEUTRAL must start a fresh 2-bar run.
+        self.assertFalse(notify("USA", sample("BULLISH", "usa-bull-1", 12.0), now))
+        self.assertTrue(notify("USA", sample("BULLISH", "usa-bull-2", 14.0), now))
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[2])
+        self.assertEqual(len(messages), 3)
 
 
     def test_order_router_has_an_independent_engine_window_guard(self):
