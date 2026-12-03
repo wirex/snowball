@@ -1,10 +1,13 @@
 import ast
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from market_regime_runtime import install_market_regime_runtime
 
 
 class TestDecisionEngineTelegramDelivery(unittest.TestCase):
-    def test_notifier_maps_direction_and_second_neutral_total_score_to_buy_sell(self):
+    def test_notifier_requires_strong_confirmed_neutral_score_momentum(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = path.read_text(encoding="utf-8")
         tree = ast.parse(source)
@@ -17,12 +20,156 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', function_source)
         self.assertIn("telegram_neutral_count", function_source)
         self.assertIn("telegram_neutral_score", function_source)
-        self.assertIn("if delta > 0:", function_source)
-        self.assertIn("elif delta < 0:", function_source)
+        self.assertIn("confidence >= 60.0", function_source)
+        self.assertIn("abs(delta) < 3.0", function_source)
+        self.assertIn("telegram_neutral_candidate_action", function_source)
+        self.assertIn("candidate_count < 2", function_source)
+        self.assertIn('for core_key in ("QQQ", "SOXX")', function_source)
+        self.assertIn('core_row.get("effective_score")', function_source)
         self.assertIn("send_telegram_message(message", function_source)
         self.assertNotIn("is_regular_auto_trade_session", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
         self.assertNotIn("get_usa_session", function_source)
+
+    def _timing_notifier_harness(self):
+        messages = []
+        state = {"notifications": {"USA": {}}}
+        fixed_now = datetime(
+            2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
+        )
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value) if value is not None else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_as_kst_datetime": lambda value=None: value or fixed_now,
+            "_safe_float": safe_float,
+            "_market_regime_state_load": lambda: state,
+            "_market_regime_state_save": lambda: True,
+            "send_telegram_message": (
+                lambda message, **kwargs: messages.append(message) or True
+            ),
+            "log_event_keepalive": lambda *args, **kwargs: None,
+            "log_to_file": lambda *args, **kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        raw_notify = installed["_market_regime_notify_direction_change"]
+
+        def notify(mode, result, now_kst=None):
+            payload = dict(result)
+            core_scores = payload.pop("core_scores", (20.0, 20.0))
+            payload.setdefault("details", {
+                "factor_rows": {
+                    "QQQ": {"effective_score": core_scores[0]},
+                    "SOXX": {"effective_score": core_scores[1]},
+                }
+            })
+            return raw_notify(mode, payload, now_kst=now_kst)
+
+        return notify, messages, state, fixed_now
+
+    def test_neutral_timing_rejects_the_recent_score_whipsaw(self):
+        notify, messages, _state, now = self._timing_notifier_harness()
+        scores = (4.83, -0.98, 6.89, 0.96)
+        for index, score in enumerate(scores, start=1):
+            sent = notify("USA", {
+                "evaluated": True,
+                "data_key": f"neutral-{index}",
+                "status": "READY",
+                "direction": "NEUTRAL",
+                "confidence": 60.0,
+                "score": score,
+            }, now_kst=now)
+            self.assertFalse(sent)
+
+        # The score must then fall by at least 3 points on two consecutive
+        # distinct completed samples before SELL is confirmed.
+        self.assertFalse(notify("USA", {
+            "evaluated": True, "data_key": "neutral-5", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
+            "core_scores": (-20.0, -15.0),
+        }, now_kst=now))
+        self.assertTrue(notify("USA", {
+            "evaluated": True, "data_key": "neutral-6", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
+            "core_scores": (-20.0, -15.0),
+        }, now_kst=now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("알림 동작: SELL", messages[0])
+        self.assertIn("연속 변화=-5.16 → -3.90", messages[0])
+
+    def test_neutral_timing_requires_60_percent_and_three_point_moves(self):
+        notify, messages, _state, now = self._timing_notifier_harness()
+
+        def sample(key, score, confidence=60.0):
+            return notify("USA", {
+                "evaluated": True,
+                "data_key": key,
+                "status": "READY",
+                "direction": "NEUTRAL",
+                "confidence": confidence,
+                "score": score,
+            }, now_kst=now)
+
+        self.assertFalse(sample("n1", 0.0))
+        # A 59% sample breaks the run instead of contributing to it.
+        self.assertFalse(sample("n2", 4.0, confidence=59.0))
+        self.assertFalse(sample("n3", 8.0))
+        # Less than 3 points is noise and resets the candidate.
+        self.assertFalse(sample("n4", 10.0))
+        self.assertFalse(sample("n5", 13.0))
+        self.assertTrue(sample("n6", 16.0))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("알림 동작: BUY", messages[0])
+        self.assertIn("방향 합의도: 60%", messages[0])
+
+    def test_usa_neutral_sell_is_blocked_while_qqq_and_soxx_scores_are_bullish(self):
+        notify, messages, _state, now = self._timing_notifier_harness()
+        for index, score in enumerate((0.0, -4.5, -8.0, -12.0), start=1):
+            self.assertFalse(notify("USA", {
+                "evaluated": True,
+                "data_key": f"bullish-core-{index}",
+                "status": "READY",
+                "direction": "NEUTRAL",
+                "confidence": 65.0,
+                "score": score,
+                "core_scores": (18.0, 12.0),
+            }, now_kst=now))
+        self.assertEqual(messages, [])
+
+        # Once both QQQ and SOXX factor scores turn negative, two further
+        # consecutive score declines are eligible to confirm SELL.
+        self.assertFalse(notify("USA", {
+            "evaluated": True, "data_key": "bearish-core-5", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 65.0, "score": -16.0,
+            "core_scores": (-8.0, -5.0),
+        }, now_kst=now))
+        self.assertTrue(notify("USA", {
+            "evaluated": True, "data_key": "bearish-core-6", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 65.0, "score": -20.0,
+            "core_scores": (-10.0, -7.0),
+        }, now_kst=now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("알림 동작: SELL", messages[0])
+
+    def test_bullish_bearish_two_sample_confirmation_is_unchanged(self):
+        notify, messages, _state, now = self._timing_notifier_harness()
+        for index in (1, 2):
+            sent = notify("USA", {
+                "evaluated": True,
+                "data_key": f"bull-{index}",
+                "status": "READY",
+                "direction": "BULLISH",
+                "confidence": 70.0,
+                "score": 25.0,
+            }, now_kst=now)
+            self.assertEqual(sent, index == 2)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("알림 동작: BUY", messages[0])
 
     def test_notifier_runs_from_publisher_but_full_status_is_not_sent(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
