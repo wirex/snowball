@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.03.32"
+VERSION = "12.03.33"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -854,6 +854,12 @@ def _factor_signal(
             row["missing_fields"].append("stale")
 
     nested = snapshot.get("trend")
+    trend_direction_value = (
+        nested.get("trend_direction")
+        if isinstance(nested, dict) and nested.get("trend_direction") is not None
+        else snapshot.get("trend_direction")
+    )
+    row["trend_direction"] = str(trend_direction_value or "WAIT").upper().strip()
     if isinstance(nested, dict):
         row["trend_ready"] = bool(nested.get("ready", True))
         row["trend_bars"] = int(_number(nested.get("five_minute_bars"), 0) or 0)
