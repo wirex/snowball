@@ -791,7 +791,7 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
             _market_regime_notify_trade_timing(
-                mode, "SELL", held_direction or direction, result, now_kst,
+                mode, "SELL", pending_flip, result, now_kst,
                 "반대 방향이 2개 완료봉에서 확인되어 기존 포지션 청산 대기",
             )
             _decision_engine_process_exit(
