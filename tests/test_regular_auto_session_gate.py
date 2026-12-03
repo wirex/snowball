@@ -55,17 +55,17 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 25, 11)))
 
     def test_usa_window_covers_kis_day_and_overnight_regular_session(self):
-        noon = self.kst(2026, 11, 25, 12)
+        midnight = self.kst(2026, 11, 26, 0)
         before_end = self.kst(2026, 11, 26, 5, 49)
-        self.assertEqual(usa_session_from_kst(noon), "DAY")
+        self.assertEqual(usa_session_from_kst(midnight), "REGULAR")
         self.assertEqual(usa_session_from_kst(before_end), "REGULAR")
-        self.assertTrue(self.gate("USA", "BUY", noon))
+        self.assertTrue(self.gate("USA", "BUY", midnight))
         self.assertTrue(self.gate("USA", "SELL", before_end))
 
     def test_usa_end_exclusive_and_next_day_start_inclusive(self):
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 5, 50)))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 11, 59)))
-        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 26, 12)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 23, 59)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 27, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 28, 12)))
