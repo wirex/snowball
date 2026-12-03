@@ -152,6 +152,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             )
             for key in SIMPLE_US_WEIGHTS
         }
+        baseline = score_usa_decision(snapshot, now_ts=NOW)
         snapshot["QQQ"].update({
             "previous_regular_close": 666.50,
             "previous_regular_close_cycle_key": "2026-12-02",
@@ -159,6 +160,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=NOW)
 
+        self.assertAlmostEqual(result["score"], baseline["score"], places=8)
+        self.assertEqual(result["direction"], baseline["direction"])
         self.assertEqual(result["factor_rows"]["QQQ"]["previous_close"], 666.50)
         self.assertEqual(
             result["factor_rows"]["QQQ"]["previous_close_cycle_key"], "2026-12-02"
