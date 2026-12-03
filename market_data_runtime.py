@@ -894,7 +894,7 @@ def _kis_market_regime_parse_bars(
     return [deduplicated[key] for key in sorted(deduplicated)]
 
 def _kis_market_regime_api_get(path, tr_id, params, timeout=7, tr_cont=""):
-    """Call KIS and retain actionable diagnostics for non-JSON gateway responses."""
+    """Call KIS and retry once only when the response explicitly says token expired."""
     base_url = str(CONFIG.get("URL_BASE") or "").strip()
     path_text = str(path or "").strip()
     is_mock = "openapivts" in base_url.lower()
@@ -927,57 +927,101 @@ def _kis_market_regime_api_get(path, tr_id, params, timeout=7, tr_cont=""):
         if last_error:
             detail += f" | 직전 발급 결과: {last_error[:180]}"
         raise RuntimeError(f"KIS 인증 헤더 생성 실패: {detail}")
-    # KIS uses the tr_cont request header together with NEXT/PINC/KEYB.
-    # The first page sends an empty value; continuation pages send "N".
+
     headers = dict(headers)
     headers["tr_cont"] = str(tr_cont or "").strip().upper()
     url = f"{base_url}{path_text}"
+
+    def _decode_payload(response):
+        if response is None:
+            raise RuntimeError(f"KIS {tr_id} 응답 객체가 비어 있습니다.")
+        raw_text = str(getattr(response, "text", "") or "")
+        try:
+            payload = response.json()
+        except Exception as parse_exc:
+            # Some gateways return a Python-dict representation rather than JSON.
+            # literal_eval is restricted to Python literals and is not eval().
+            try:
+                payload = ast.literal_eval(raw_text)
+            except Exception:
+                try:
+                    repaired_text = re.sub(r'""([^"]*?)""', r'"\1"', raw_text.strip())
+                    repaired_text = re.sub(
+                        r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:',
+                        r'\1"\2":',
+                        repaired_text,
+                    )
+                    payload = json.loads(repaired_text)
+                except Exception:
+                    response_headers = getattr(response, "headers", {}) or {}
+                    content_type = (
+                        response_headers.get("Content-Type")
+                        or response_headers.get("content-type")
+                        or "-"
+                    )
+                    body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
+                    status_code = getattr(response, "status_code", "?")
+                    raise RuntimeError(
+                        f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
+                        f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
+                    ) from parse_exc
+
+        if not isinstance(payload, dict):
+            raise RuntimeError(
+                f"KIS {tr_id} 응답 형식 오류: root={type(payload).__name__}"
+            )
+        return payload
+
     response = kis_request(
         "GET", url, headers=headers, params=params, timeout=timeout
     )
-    if response is None:
-        raise RuntimeError(f"KIS {tr_id} 응답 객체가 비어 있습니다.")
+    payload = _decode_payload(response)
 
-    raw_text = str(getattr(response, "text", "") or "")
-    try:
-        payload = response.json()
-    except Exception as parse_exc:
-        # Some gateways return a Python-dict representation rather than JSON.
-        # literal_eval is restricted to Python literals and is not eval().
-        try:
-            payload = ast.literal_eval(raw_text)
-        except Exception:
-            try:
-                # KIS gateways may return a JSON content-type body in this
-                # non-standard form:
-                # {rt_cd:""1"",""msg1"":""..."",""msg_cd"":""EGW00550""}
-                # Normalize doubled quotes and unquoted dictionary keys, then
-                # parse as JSON so business errors retain their real msg_cd/msg1.
-                repaired_text = re.sub(r'""([^"]*?)""', r'"\1"', raw_text.strip())
-                repaired_text = re.sub(
-                    r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:',
-                    r'\1"\2":',
-                    repaired_text,
-                )
-                payload = json.loads(repaired_text)
-            except Exception:
-                response_headers = getattr(response, "headers", {}) or {}
-                content_type = (
-                    response_headers.get("Content-Type")
-                    or response_headers.get("content-type")
-                    or "-"
-                )
-                body_preview = re.sub(r"\s+", " ", raw_text).strip()[:240]
-                status_code = getattr(response, "status_code", "?")
-                raise RuntimeError(
-                    f"KIS HTTP {status_code} {tr_id} 응답 JSON 파싱 실패 "
-                    f"| Content-Type={content_type} | body={body_preview or '<empty>'}"
-                ) from parse_exc
-
-    if not isinstance(payload, dict):
-        raise RuntimeError(
-            f"KIS {tr_id} 응답 형식 오류: root={type(payload).__name__}"
+    if (
+        str(payload.get("rt_cd") or "").strip() != "0"
+        and str(payload.get("msg_cd") or "").strip().upper() == "EGW00123"
+    ):
+        authorization = str(headers.get("authorization") or headers.get("Authorization") or "")
+        rejected_token = (
+            authorization.split(None, 1)[1].strip()
+            if authorization.lower().startswith("bearer ")
+            else ""
         )
+        token_getter = globals().get("get_access_token")
+        replacement_token = None
+        if callable(token_getter):
+            try:
+                replacement_token = token_getter(
+                    force=True,
+                    rejected_token=rejected_token,
+                )
+            except Exception as refresh_exc:
+                logger = globals().get("log_to_file")
+                if callable(logger):
+                    logger(
+                        "⚠️ [KIS AUTH] EGW00123 토큰 재발급 실패"
+                        f" | {type(refresh_exc).__name__}: {str(refresh_exc)[:160]}"
+                    )
+
+        replacement_token = str(replacement_token or "").strip()
+        if replacement_token and replacement_token != rejected_token:
+            headers["authorization"] = f"Bearer {replacement_token}"
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"♻️ [KIS AUTH] {tr_id} EGW00123 확인 — AccessToken 갱신 후 읽기 요청 1회 재시도"
+                )
+            response = kis_request(
+                "GET", url, headers=headers, params=params, timeout=timeout
+            )
+            payload = _decode_payload(response)
+        else:
+            logger = globals().get("log_to_file")
+            if callable(logger):
+                logger(
+                    f"⚠️ [KIS AUTH] {tr_id} EGW00123 — 새 AccessToken을 확보하지 못해 재시도 생략"
+                )
+
     if str(payload.get("rt_cd") or "").strip() != "0":
         status_code = getattr(response, "status_code", "?")
         raise RuntimeError(
