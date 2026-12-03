@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.31
+# Version: 12.03.32
+# 12.03.32: Allow explicit Telegram /b and /buy entries when AUTO or MANUAL trading is ON.
 # 12.03.31: Show the current direction light beside the AUTO robot icon only while AUTO is ON.
 # 12.03.30: Show USA ETF prices against the previous NY regular-session close.
 # 12.03.29: Shorten USA /auto on notice to current session, order-window, and holding rules.
@@ -77,7 +78,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.31"
+VERSION = "12.03.32"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
