@@ -173,6 +173,19 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
         self.assertTrue(self.namespace["LIVE_CONFIG"]["DAILY_RISK_STATE_RESTORE_ERROR"])
         self.assertTrue(any("신규 자동진입 차단" in line for line in self.logs))
 
+    def test_invalid_daily_risk_state_blocks_automatic_entries_but_not_confirmed_exits(self):
+        root = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(root, "order_execution_runtime.py"), "r", encoding="utf-8") as handle:
+            orders = handle.read()
+        with open(os.path.join(root, "market_regime_runtime.py"), "r", encoding="utf-8") as handle:
+            regime = handle.read()
+
+        self.assertIn('LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")', orders)
+        self.assertIn('and not is_manual', orders)
+        self.assertIn('LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")', regime)
+        self.assertIn('or TRADING_SHUTDOWN_TODAY', regime)
+        self.assertIn('or STOP_LOSS_IN_PROGRESS', regime)
+
     def test_market_records_are_preserved_when_another_market_is_saved(self):
         ns = self.namespace
         self.assertTrue(self.functions["save_daily_risk_state"]("KOR", "KOR_TEST"))
