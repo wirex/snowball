@@ -86,7 +86,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         tick = REGIME[tick_start:tick_end]
 
         self.assertIn('"_market_regime_engine_window_active"', REGIME)
-        self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
         self.assertNotIn("window_active", worker)
         self.assertIn("분석시간=24시간", worker)
         self.assertNotIn("08:00~16:00", worker)
@@ -224,29 +223,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         # Initial BULLISH/BEARISH/NEUTRAL status is announced only after two
         # distinct, scoreable completed samples, regardless of /auto or order hours.
         self.assertFalse(notify("USA", result("NEUTRAL", "bar-1"), start))
-        self.assertFalse(notify("USA", result("NEUTRAL", "bar-2"), start + timedelta(seconds=10)))
-        self.assertTrue(notify("USA", result("NEUTRAL", "bar-3"), start + timedelta(seconds=20)))
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-2"), start + timedelta(seconds=10)))
         self.assertEqual(len(messages), 1)
         self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
 
         # Later direction changes still require two different completed samples.
-        self.assertFalse(notify("USA", result("NEUTRAL", "bar-4"), start + timedelta(seconds=30)))
-        self.assertFalse(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
-        self.assertTrue(notify("USA", result("BULLISH", "bar-6"), start + timedelta(seconds=50)))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-3"), start + timedelta(seconds=20)))
+        self.assertFalse(notify("USA", result("BULLISH", "bar-4"), start + timedelta(seconds=30)))
+        self.assertTrue(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
         self.assertEqual(len(messages), 2)
         self.assertEqual(state["notifications"]["USA"]["direction"], "BULLISH")
 
         # Stable states stay silent; the reverse transition is also confirmed twice.
-        self.assertFalse(notify("USA", result("BULLISH", "bar-7"), start + timedelta(seconds=55)))
-        self.assertFalse(notify("USA", result("NEUTRAL", "bar-8"), start + timedelta(seconds=60)))
-        self.assertTrue(notify("USA", result("NEUTRAL", "bar-9"), start + timedelta(seconds=65)))
+        self.assertFalse(notify("USA", result("BULLISH", "bar-6"), start + timedelta(seconds=50)))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-7"), start + timedelta(seconds=60)))
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-8"), start + timedelta(seconds=70)))
         self.assertEqual(len(messages), 3)
         self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
 
         # DATA_WAIT is never a Telegram direction signal.
-        data_wait = result("NEUTRAL", "bar-10")
+        data_wait = result("NEUTRAL", "bar-9")
         data_wait["status"] = "DATA_WAIT"
-        self.assertFalse(notify("USA", data_wait, start + timedelta(seconds=70)))
+        self.assertFalse(notify("USA", data_wait, start + timedelta(seconds=80)))
         self.assertEqual(len(messages), 3)
         notifier_start = REGIME.index("def _market_regime_notify_direction_change(")
         notifier_end = REGIME.index("def _market_regime_publish_status(", notifier_start)
