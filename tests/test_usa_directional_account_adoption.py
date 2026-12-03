@@ -107,7 +107,7 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
 
     def test_opposite_existing_etf_blocks_reverse_buy_until_exit_is_reconciled(self):
         start = SERVER.index("def _daily_single_trade_submit_buy(")
-        end = SERVER.index("# ==============================================================================\\n# 11.30.12", start)
+        end = SERVER.index("# ==============================================================================\n# 11.30.12", start)
         helper = SERVER[start:end]
         self.assertIn('opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV', helper)
         self.assertIn('청산/잔고 확인 전', helper)
