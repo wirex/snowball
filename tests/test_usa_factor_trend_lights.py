@@ -58,13 +58,15 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
         expected = (
-            "  - 🔴 QQQ 나스닥 ETF:",
-            "  - 🔴 SOXX 반도체 ETF:",
             "  - 🟢 VIXY 변동성 ETF:",
+            "  - 🔴 SOXX 반도체 ETF:",
+            "  - 🔴 QQQ 나스닥 ETF:",
             "  - 🟢 USO 원유 ETF:",
             "  - 🟢 IEF 미국채 ETF:",
             "  - 🔴 UUP 달러 ETF:",
         )
+        positions = [message.index(line) for line in expected]
+        self.assertEqual(positions, sorted(positions), "USA factor rows must follow the configured display order")
         for line in expected:
             with self.subTest(line=line):
                 self.assertIn(line, message)
