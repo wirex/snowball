@@ -51,7 +51,7 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         def send(message, apply_direction_light=True):
             sent.append(message)
             send_flags.append(apply_direction_light)
-            return send_results.pop(0) if send_results else True
+            return False
         namespace = {
             "LIVE_CONFIG": live,
             "_as_kst_datetime": lambda: now,
