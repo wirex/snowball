@@ -28,6 +28,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertNotIn("is_regular_auto_trade_session", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
         self.assertNotIn("get_usa_session", function_source)
+        self.assertNotIn('("QQQ", "SOXX")', function_source)
 
     def _timing_notifier_harness(self):
         messages = []
@@ -81,7 +82,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertFalse(notify("USA", {
             "evaluated": True, "data_key": "neutral-5", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
-            "core_scores": (-20.0, -15.0),
         }, now_kst=now))
         self.assertTrue(notify("USA", {
             "evaluated": True, "data_key": "neutral-6", "status": "READY",
