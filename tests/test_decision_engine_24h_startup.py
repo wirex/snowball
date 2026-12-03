@@ -265,7 +265,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn('if not is_regular_auto_trade_session(mode, "SELL", now_kst):', EXIT)
         self.assertIn("if is_observation_mode():", SERVER)
 
-    def test_kor_and_usa_positions_carry_across_session_and_date_boundaries(self):
+    def test_kor_and_usa_have_no_legacy_fixed_clock_or_date_exit_triggers(self):
         poll_start = SERVER.index("def _decision_engine_poll_positions(")
         poll_end = SERVER.index("def decision_engine_exit_monitor_thread(", poll_start)
         poller = SERVER[poll_start:poll_end]
@@ -288,6 +288,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("close_all_positions_at_market_close", close_router)
         self.assertIn('return "0900" <= kst_str < "1530"', close_router)
         self.assertNotIn("15:20", close_router)
+        self.assertIn("def _market_close_liquidation_tick(", SERVER)
+        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER)
+        self.assertIn("CLOSE+10", SERVER)
 
         self.assertNotIn("def close_all_positions_at_market_close(", SERVER)
         self.assertNotIn("def _close_manual_positions_at_market_close(", SERVER)
