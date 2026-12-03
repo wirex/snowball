@@ -214,6 +214,58 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("fetch={fetch_elapsed:.2f}s", tick)
         self.assertIn("order_check={apply_elapsed:.2f}s", tick)
 
+    def test_decision_engine_status_shows_change_from_previous_regular_close(self):
+        def safe_float(value, default=None):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "get_usa_session": lambda _value: "REGULAR",
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
+        }
+        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        now_kst = datetime(
+            2026, 12, 3, 1, 0, tzinfo=timezone(timedelta(hours=9))
+        )
+        result = {
+            "direction": "BEARISH",
+            "status": "PARTIAL",
+            "score": -24.0,
+            "confidence": 70.0,
+            "reason": "test",
+            "details": {
+                "component_scores": {"QQQ": -47.8},
+                "factor_weights": {"QQQ": 30.0},
+                "factor_rows": {
+                    "QQQ": {
+                        "last_value": 658.33,
+                        "previous_close": 666.50,
+                        "previous_close_cycle_key": "2026-12-02",
+                        "source": "KIS OpenAPI",
+                        "symbol": "QQQ",
+                    }
+                },
+            },
+        }
+
+        message = builder("USA", result, now_kst, include_quality_diagnostics=False)
+        self.assertIn(
+            "완료봉 가격 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
+            message,
+        )
+
+        result["details"]["factor_rows"]["QQQ"]["previous_close"] = None
+        unavailable_message = builder(
+            "USA", result, now_kst, include_quality_diagnostics=False
+        )
+        self.assertIn("전일 종가 비교 불가", unavailable_message)
+
     def test_decision_engine_status_title_starts_with_direction_light(self):
         start = REGIME.index("def _market_regime_status_message(")
         end = REGIME.index("def _market_regime_notify_direction_change(", start)
