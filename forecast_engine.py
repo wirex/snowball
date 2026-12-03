@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.03.12"
+VERSION = "12.03.13"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1327,6 +1327,32 @@ def score_usa_decision(snapshot, now_ts=None):
                 # only; never replay a cached minute-momentum value.
                 scoring_item["source_frequency"] = "5m"
 
+        session = str(
+            (scoring_item or {}).get("session") or snapshot.get("session") or ""
+        ).upper()
+        day_core_input = session == "DAY" and key in {"QQQ", "SOXX"}
+        if day_core_input and isinstance(scoring_item, dict):
+            current_trend_score = _snapshot_trend_score(scoring_item)
+            day_anchor = item.get("usa_day_anchor_trend")
+            if (
+                current_trend_score is None
+                and isinstance(day_anchor, dict)
+                and bool(day_anchor.get("ready"))
+                and _number(day_anchor.get("trend_score"), None) is not None
+            ):
+                scoring_item["trend"] = dict(day_anchor)
+                scoring_item["trend_score"] = day_anchor.get("trend_score")
+                scoring_item["trend_direction"] = day_anchor.get("trend_direction")
+                scoring_item["trend_history_bars"] = day_anchor.get(
+                    "five_minute_bars"
+                )
+                scoring_item["trend_source_basis"] = (
+                    "PREVIOUS_REGULAR_TREND_DURING_DAY_WARMUP"
+                )
+                trend_fallbacks.append(
+                    f"{key}: DAY 추세 준비 중 — 직전 REGULAR 완료 5분봉 추세 + 현재 DAY 모멘텀 사용"
+                )
+
         trend_quality_factor = 1.0
         trend_quality_r2 = None
         if key in USA_SUPPORT_ETF_KEYS and isinstance(item, dict):
@@ -1362,7 +1388,7 @@ def score_usa_decision(snapshot, now_ts=None):
             enforce_freshness=False,
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
-            allow_momentum_only=(key == "VIXY"),
+            allow_momentum_only=(key == "VIXY" or day_core_input),
             trend_quality_factor=trend_quality_factor,
             trend_quality_r2=trend_quality_r2,
         )
@@ -1409,9 +1435,14 @@ def score_usa_decision(snapshot, now_ts=None):
                 if key not in USA_SLOW_CONTEXT_ETF_KEYS:
                     fallbacks.append(f"{key}: 모멘텀 미수신, 추세 점수만 사용")
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
-                fallbacks.append(
-                    f"{key}: 추세 대기, 최신 확인 모멘텀 30%만 사용"
-                )
+                if day_core_input:
+                    trend_fallbacks.append(
+                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 30%만 사용"
+                    )
+                else:
+                    fallbacks.append(
+                        f"{key}: 추세 대기, 최신 확인 모멘텀 30%만 사용"
+                    )
         else:
             missing.append(f"{key} ({reason})")
             row["raw_score"] = None
@@ -1458,7 +1489,7 @@ def score_usa_decision(snapshot, now_ts=None):
 
     # Missing optional inputs retain zero contribution at their fixed weights.
     # No time-based decay or age-based confidence adjustment is applied.
-    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks:
+    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks or trend_fallbacks:
         reasons = []
         if missing:
             reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
