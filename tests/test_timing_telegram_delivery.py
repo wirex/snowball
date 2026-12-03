@@ -86,7 +86,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notify("USA", {
             "evaluated": True, "data_key": "neutral-6", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
-            "core_scores": (-20.0, -15.0),
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: SELL", messages[0])
