@@ -653,7 +653,7 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
     # Full Decision Engine score/status stays on Sheets. Telegram receives only
-    # confirmed BULLISH/BEARISH or second-NEUTRAL total-score timing alerts.
+    # confirmed BULLISH/BEARISH or stable NEUTRAL score-momentum timing alerts.
 
     # The Decision Engine worker runs once per minute, but may see the same
     # completed source candle again. Never append duplicate worksheet rows.
