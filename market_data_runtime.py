@@ -2247,6 +2247,8 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             "one_minute_rows": len(minute_bars),
             "five_minute_rows": len(history_5m),
         }
+    if isinstance(selected_snapshot, dict):
+        selected_snapshot.setdefault("session", session)
     return selected_snapshot, exchange_errors
 
 def _fetch_kis_usa_macro_etf_snapshots(now_ts=None):

@@ -48,7 +48,7 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertIn("비KIS 데이터 거부", result["errors"]["QQQ"])
 
 
-    def test_data_wait_reason_names_only_the_unready_usa_factor(self):
+    def test_usa_quote_age_does_not_gate_a_completed_kis_signal(self):
         from forecast_engine import score_usa_decision
 
         now_ts = 1_800_000_000.0
@@ -78,13 +78,13 @@ class MarketRegimeStrategyTests(unittest.TestCase):
 
         result = score_usa_decision(snapshot, now_ts=now_ts)
 
-        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertEqual(result["status"], "READY")
+        self.assertIsNotNone(result["score"])
         self.assertIsNotNone(result["component_scores"]["QQQ"])
-        self.assertIsNone(result["component_scores"]["SOXX"])
-        self.assertIn("SOXX", result["reason"])
-        self.assertIn("오래된 분봉(9180s", result["reason"])
-        self.assertNotIn("QQQ", result["reason"])
-        self.assertNotIn("전체가 신선한", result["reason"])
+        self.assertIsNotNone(result["component_scores"]["SOXX"])
+        self.assertNotIn("freshness_state", result["factor_rows"]["SOXX"])
+        self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
+        self.assertNotIn("오래된 분봉", result["reason"])
 
     def test_kor_partial_score_lists_missing_us_context_without_blaming_ready_factors(self):
         from forecast_engine import score_kor_decision

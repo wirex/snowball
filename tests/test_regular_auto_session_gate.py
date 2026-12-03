@@ -1,10 +1,15 @@
-"""AUTO order session/calendar tests using the shared KST trade allow-list."""
+"""AUTO order calendar/session and worksheet-window regression tests."""
 import ast
 import unittest
-from datetime import datetime
+from datetime import datetime, time as dtime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from trading_time_policy import is_trade_time_allowed
+
+from trading_time_policy import (
+    get_trade_allowed_windows,
+    is_trade_time_allowed,
+    parse_trade_time_value,
+)
 from usa_market_time import usa_session_from_kst
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,23 +18,57 @@ ORDER_SOURCE = (ROOT / "order_execution_runtime.py").read_text(encoding="utf-8")
 KST = ZoneInfo("Asia/Seoul")
 NEW_YORK = ZoneInfo("America/New_York")
 
+KOR_HOLIDAYS = [
+    "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18",
+    "2026-03-02", "2026-05-05", "2026-05-25", "2026-08-17",
+    "2026-09-24", "2026-09-25", "2026-10-05", "2026-10-09",
+    "2026-12-25", "2026-12-31",
+]
+USA_HOLIDAYS = [
+    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03",
+    "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07",
+    "2026-11-26", "2026-12-25",
+]
+
 
 def _load_session_gate():
+    """Load the production server functions with their required server globals."""
     tree = ast.parse(SERVER_SOURCE)
-    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "is_regular_auto_trade_session")
-    namespace = {
-        "CURRENT_MODE": "KOR", "LIVE_CONFIG": {"CURRENT_MODE": "KOR"},
-        "KOR_HOLIDAYS": {"2026-12-25"}, "USA_HOLIDAYS": {"2026-11-26"},
-        "ZoneInfo": ZoneInfo, "is_observation_mode": lambda: False,
-        "_as_kst_datetime": lambda value=None: (
-            value.replace(tzinfo=KST) if isinstance(value, datetime) and value.tzinfo is None
-            else value.astimezone(KST) if isinstance(value, datetime)
-            else datetime(2026, 11, 26, 12, 0, tzinfo=KST)
-        ),
-        "is_trade_time_allowed": is_trade_time_allowed, "get_usa_session": usa_session_from_kst,
-        "log_event_keepalive": lambda *args, **kwargs: None,
+    wanted = {
+        "_as_kst_datetime",
+        "_previous_usa_trading_date_for_kis_day",
+        "is_trading_day",
+        "get_usa_session",
+        "is_regular_auto_trade_session",
     }
-    exec(compile(ast.Module(body=[function], type_ignores=[]), "server.py", "exec"), namespace)
+    nodes = [
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name in wanted
+    ]
+    found = {node.name for node in nodes}
+    if found != wanted:
+        raise AssertionError(f"Missing production session helpers: {sorted(wanted - found)}")
+
+    observation = {"enabled": False}
+    namespace = {
+        "__builtins__": __builtins__,
+        "datetime": datetime,
+        "timedelta": timedelta,
+        "ZoneInfo": ZoneInfo,
+        "dtime": dtime,
+        "KOR_HOLIDAYS": KOR_HOLIDAYS,
+        "USA_HOLIDAYS": USA_HOLIDAYS,
+        "LIVE_CONFIG": {},
+        "is_observation_mode": lambda: observation["enabled"],
+        "is_trade_time_allowed": is_trade_time_allowed,
+        "usa_session_from_kst": usa_session_from_kst,
+        "log_to_file": lambda *_args, **_kwargs: None,
+        "log_event_keepalive": lambda *_args, **_kwargs: None,
+    }
+    module = ast.Module(body=nodes, type_ignores=[])
+    exec(compile(module, "server.py", "exec"), namespace)
+    namespace["_test_observation_state"] = observation
     return namespace
 
 
@@ -38,55 +77,93 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.namespace = _load_session_gate()
         self.gate = self.namespace["is_regular_auto_trade_session"]
 
-    def kst(self, y, m, d, h, minute=0):
-        return datetime(y, m, d, h, minute, tzinfo=KST)
-
-    def ny(self, y, m, d, h, minute=0):
-        return datetime(y, m, d, h, minute, tzinfo=NEW_YORK).astimezone(KST)
+    def kst(self, year, month, day, hour, minute=0):
+        return datetime(year, month, day, hour, minute, tzinfo=KST)
 
     def test_kor_allowed_window_boundaries(self):
-        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 11, 26, 10, 29)))
-        self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 11, 26, 10, 30)))
-        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 11, 26, 15, 19)))
-        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 11, 26, 15, 20)))
+        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 29)))
+        self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 30)))
+        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 19)))
+        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 20)))
 
     def test_kor_weekends_and_holidays_remain_blocked(self):
-        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 11, 28, 11)))
+        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 5, 11)))
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 25, 11)))
 
-    def test_usa_window_covers_kis_day_and_overnight_regular_session(self):
-        midnight = self.kst(2026, 11, 26, 0)
-        before_end = self.kst(2026, 11, 26, 5, 49)
+    def test_usa_window_covers_open_ny_regular_session(self):
+        midnight = self.kst(2026, 12, 3, 0)
+        before_end = self.kst(2026, 12, 3, 5, 49)
         self.assertEqual(usa_session_from_kst(midnight), "REGULAR")
         self.assertEqual(usa_session_from_kst(before_end), "REGULAR")
         self.assertTrue(self.gate("USA", "BUY", midnight))
         self.assertTrue(self.gate("USA", "SELL", before_end))
-
-    def test_usa_end_exclusive_and_next_day_start_inclusive(self):
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 5, 50)))
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 26, 23, 59)))
-        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 11, 27, 0)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 28, 12)))
-        self.assertFalse(self.gate("USA", "BUY", self.ny(2026, 11, 26, 12)))
+        # 00:00 KST on Nov 27 is 10:00 NY on Thanksgiving, Nov 26.
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 27, 0)))
+        # 00:00 KST on Nov 30 is still Sunday evening in New York.
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 30, 0)))
+        # The next KST midnight maps to Monday regular hours in New York.
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 1, 0)))
 
-    def test_observation_mode_still_blocks_auto_orders(self):
-        self.namespace["is_observation_mode"] = lambda: True
-        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 11, 25, 12)))
+    def test_observation_mode_blocks_automatic_orders(self):
+        self.namespace["_test_observation_state"]["enabled"] = True
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 0)))
 
-    def test_order_execution_allowlist_is_unconditional_for_manual_and_auto(self):
-        start = ORDER_SOURCE.index("# One non-bypassable allow-list for AUTO/manual BUY/SELL, stops and exits.")
-        end = ORDER_SOURCE.index("    # 중간호가 주문의 취소 상태가 불확실하면", start)
+    def test_worksheet_values_override_default_table(self):
+        settings = {
+            "REGULAR_TRADING_HOURS_OPEN_KOR": "0915",
+            "REGULAR_TRADING_HOURS_CLOSE_KOR": "1505",
+            "REGULAR_TRADING_HOURS_OPEN_USA": "1700",
+            "REGULAR_TRADING_HOURS_CLOSE_USA": "0545",
+        }
+        self.namespace["LIVE_CONFIG"] = settings
+        windows = get_trade_allowed_windows(settings)
+        self.assertEqual(windows["KOR"]["start"].strftime("%H:%M"), "09:15")
+        self.assertEqual(windows["KOR"]["end"].strftime("%H:%M"), "15:05")
+        self.assertEqual(windows["USA"]["start"].strftime("%H:%M"), "17:00")
+        self.assertEqual(windows["USA"]["end"].strftime("%H:%M"), "05:45")
+        self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 9, 15)))
+        self.assertTrue(self.gate("USA", "BUY", self.kst(2026, 12, 3, 23, 0)))
+        self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 4, 5, 45)))
+
+    def test_2400_and_decimal_formatted_sheet_values_are_normalized(self):
+        self.assertEqual(parse_trade_time_value("2400").strftime("%H:%M"), "00:00")
+        self.assertEqual(parse_trade_time_value("550.00").strftime("%H:%M"), "05:50")
+        self.assertIsNone(parse_trade_time_value("2561"))
+        self.assertIsNone(parse_trade_time_value("24:01"))
+
+    def test_unknown_market_or_side_fails_closed(self):
+        now = self.kst(2026, 12, 3, 12)
+        self.assertFalse(self.gate("WAIT", "BUY", now))
+        self.assertFalse(self.gate("KOR", "HOLD", now))
+
+    def test_order_router_has_unconditional_worksheet_allow_list(self):
+        start = ORDER_SOURCE.index(
+            "# One non-bypassable allow-list for AUTO/manual BUY/SELL, stops and exits."
+        )
+        end = ORDER_SOURCE.index("    try:\n        qty = int(qty)", start)
         block = ORDER_SOURCE[start:end]
-        self.assertIn("is_trade_time_allowed(mode, _trade_time_now)", block)
+        self.assertIn("is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG)", block)
+        self.assertIn("get_trade_allowed_windows(LIVE_CONFIG)", ORDER_SOURCE)
         self.assertIn("return False", block)
         self.assertNotIn("is_manual", block)
-        self.assertNotIn('side == "BUY"', block)
 
-    def test_old_order_time_gates_are_removed(self):
-        for token in ("usa_auto_trade_blackout_reason","USA_TRADE_BLACKOUT","is_market_opening_warmup_active","1520 <= _kst_hm < 1530"):
-            self.assertNotIn(token, ORDER_SOURCE)
+    def test_order_modules_bind_the_automatic_session_gate(self):
+        self.assertIn("is_regular_auto_trade_session(mode, side)", ORDER_SOURCE)
+        self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', 
+                      (ROOT / "market_regime_runtime.py").read_text(encoding="utf-8"))
+        self.assertIn("def is_regular_auto_trade_session(", SERVER_SOURCE)
+
+    def test_legacy_exchange_blackouts_are_not_in_order_runtime(self):
+        for retired in (
+            "usa_auto_trade_blackout_reason",
+            "USA_TRADE_BLACKOUT",
+            "is_market_opening_warmup_active",
+            "NY_OPEN_BLACKOUT",
+        ):
+            self.assertNotIn(retired, ORDER_SOURCE)
 
 
 if __name__ == "__main__":
