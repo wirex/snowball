@@ -164,7 +164,7 @@ from usa_market_time import (
 )
 from trading_time_policy import (
     is_trade_time_allowed, TRADE_ALLOWED_WINDOWS,
-    get_trade_allowed_windows, parse_trade_time_value,
+    get_trade_allowed_windows, get_market_close_window, parse_trade_time_value,
 )
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
@@ -1090,7 +1090,7 @@ def is_regular_auto_trade_session(mode, side="BUY", now_kst=None):
     if not is_open:
         return False
 
-    if not is_trade_time_allowed(market, current_kst, LIVE_CONFIG):
+    if not is_trade_time_allowed(market, current_kst, LIVE_CONFIG, side=order_side):
         return False
 
     if market == "KOR":
