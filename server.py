@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.08
+# Version: 12.03.09
+# 12.03.09: Show live SETTING worksheet order windows and time-window status on session notices.
 # 12.03.08: Send every KOR/USA Decision Engine status to Telegram, including PARTIAL and duplicate-bar snapshots.
 # 12.03.07: Read KOR/USA order windows from SETTING worksheet; preserve 24h analysis.
 # 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
@@ -59,7 +60,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.08"
+VERSION = "12.03.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1169,9 +1170,24 @@ def notify_market_session_boundaries():
         clock_line = (
             f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST"
         )
+        # Display the same worksheet-backed order windows used by the final
+        # order gate. Exchange session labels above remain independent.
+        trade_windows = get_trade_allowed_windows(LIVE_CONFIG)
 
         for market in ("KOR", "USA"):
             current = snapshots[market]
+            trade_window = trade_windows.get(market, {})
+            trade_window_label = str(
+                trade_window.get("label") or "워크시트 시간표 확인 불가"
+            )
+            order_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG
+            )
+            order_window_lines = [
+                f"• 주문 허용 시간(SETTING): {trade_window_label}",
+                "• 현재 시각의 주문 시간창: "
+                + ("허용 시간 내" if order_window_active else "허용 시간 외"),
+            ]
 
             # Advance the hidden observer state for the non-selected market.
             if (
@@ -1213,6 +1229,7 @@ def notify_market_session_boundaries():
                             f"🔵 [{market}] [SESSION] ACTIVE — "
                             f"{current.get('label')} 진행 중 (서버 시작 시 감지)",
                             f"• 세션 시간: {current.get('range')}",
+                            *order_window_lines,
                             clock_line,
                         ]),
                     )
@@ -1237,6 +1254,7 @@ def notify_market_session_boundaries():
                             f"🔵 [{market}] [SESSION] END — "
                             f"{previous.get('label') or previous_session} 종료",
                             f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
+                            *order_window_lines,
                             clock_line,
                         ]),
                     ))
@@ -1247,6 +1265,7 @@ def notify_market_session_boundaries():
                         f"{current.get('label') or current_session} 시작",
                         f"• 세션 시간: {current.get('range') or '시간 정보 없음'}",
                     ]
+                    start_lines.extend(order_window_lines)
                     if market == "USA" and current_session == "PREMARKET":
                         start_lines.append(f"• Snowball 버전: {VERSION}")
                     start_lines.append(clock_line)
