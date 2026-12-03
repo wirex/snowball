@@ -80,10 +80,10 @@ class RetiredRiskSettingCleanupTests(unittest.TestCase):
     def test_runtime_versions_are_synchronized(self):
         decision = (ROOT / "decision_engine.py").read_text(encoding="utf-8")
         forecast = (ROOT / "forecast_engine.py").read_text(encoding="utf-8")
-        self.assertIn('# Version: 12.03.17', self.server)
-        self.assertIn('VERSION = "12.03.17"', self.server)
-        self.assertIn('VERSION = "12.03.17"', decision)
-        self.assertIn('VERSION = "12.03.17"', forecast)
+        self.assertIn('# Version: 12.03.18', self.server)
+        self.assertIn('VERSION = "12.03.18"', self.server)
+        self.assertIn('VERSION = "12.03.18"', decision)
+        self.assertIn('VERSION = "12.03.18"', forecast)
 
 
 if __name__ == "__main__":
