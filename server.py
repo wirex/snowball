@@ -12083,6 +12083,9 @@ if __name__ == "__main__":
             f"🛑 [DAILY RISK STARTUP] 복원/세션 확인 실패 — 신규 자동진입 차단 "
             f"| {type(_daily_risk_start_error).__name__}: {_daily_risk_start_error}"
         )
+        _daily_risk_start_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
 
     # After restart, send exactly one fresh Decision Engine direction summary
     # for the selected market. It is armed before workers start and is never
