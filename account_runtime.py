@@ -6,19 +6,16 @@ from server_runtime_binding import bind_server_function
 
 
 def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, holdings):
-    """Reject an empty USA holdings payload when account equity collapses unexpectedly.
+    """Reject incomplete USA snapshots that make held assets disappear without proceeds.
 
     A successful KIS response envelope can still contain an incomplete output1
-    holdings list. If previously reported positions disappear while both total
-    equity and cash fall far below the prior complete snapshot, retain the prior
-    snapshot instead of falsely declaring the account flat.
+    list. Compare missing prior holdings with the post-snapshot cash/equity before
+    allowing the strategy to declare a position flat.
     """
-    if isinstance(holdings, dict) and holdings:
-        return False
+    current_holdings = holdings if isinstance(holdings, dict) else {}
     previous = previous_cache if isinstance(previous_cache, dict) else {}
     previous_holdings = previous.get("holdings")
-    if not isinstance(previous_holdings, dict) or not previous_holdings:
-        return False
+    previous_holdings = previous_holdings if isinstance(previous_holdings, dict) else {}
 
     def number(value):
         try:
@@ -27,23 +24,57 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
         except (TypeError, ValueError, OverflowError):
             return 0.0
 
+    current_total = number(total_eval)
+    current_cash = number(cash)
+
+    if not previous_holdings:
+        # On cold start, an empty position list cannot explain a large gap
+        # between account equity and cash: at least one holding is missing.
+        return current_total > max(current_cash * 1.5, current_cash + 50.0)
+
     previous_total = number(previous.get("total_eval"))
     previous_cash = number(previous.get("cash"))
     previous_market_value = 0.0
-    for item in previous_holdings.values():
+    missing_market_value = 0.0
+    missing_tickers = []
+    for ticker, item in previous_holdings.items():
         if not isinstance(item, dict):
             continue
-        previous_market_value += number(item.get("qty")) * number(item.get("current_price"))
-    previous_equity = max(previous_total, previous_cash + previous_market_value)
-    current_equity = max(number(total_eval), number(cash))
+        qty = number(item.get("qty"))
+        price = number(item.get("current_price") or item.get("avg_price"))
+        market_value = max(0.0, qty * price)
+        previous_market_value += market_value
+        if str(ticker).upper().strip() not in {
+            str(key).upper().strip() for key in current_holdings.keys()
+        }:
+            missing_market_value += market_value
+            missing_tickers.append(str(ticker).upper().strip())
 
+    previous_equity = max(previous_total, previous_cash + previous_market_value)
     if previous_equity <= 0.0:
         return False
-    # A full sale should convert ETF value into cash/equity, not erase it.
-    # A >25% one-snapshot drop alongside an empty holdings list is treated as
-    # an incomplete KIS response until a consistent balance arrives.
-    return current_equity < previous_equity * 0.75
 
+    # If the position disappeared, a real sale should convert a meaningful
+    # portion of its market value into cash. Do not accept an empty/partial
+    # holdings payload that omits that value from both holdings and cash.
+    missing_threshold = max(25.0, previous_equity * 0.10)
+    expected_cash_floor = previous_cash + missing_market_value * 0.50
+    if (
+        missing_market_value >= missing_threshold
+        and current_cash < expected_cash_floor
+    ):
+        return True
+
+    # Also reject a completely empty payload if both total equity and cash
+    # collapse by >25% versus the last complete account snapshot.
+    if (
+        not current_holdings
+        and current_total < previous_equity * 0.75
+        and current_cash < previous_equity * 0.75
+    ):
+        return True
+
+    return False
 
 
 def _account_balance_impl(mode=None, force=False):
