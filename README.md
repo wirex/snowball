@@ -1,4 +1,4 @@
-**AUTO-on Telegram manual BUY — 12.03.32:** /b, /bu, and /buy are permitted when either /auto on or /manual on is active. /manual off does not block explicit /b buys while AUTO is ON; new manual buys are blocked only when both AUTO and MANUAL are OFF. Existing session, fresh-balance, duplicate-position, sizing, stop-loss, and take-profit protections remain active.
+**Explicit Telegram order authorization — 12.03.32:** Direct `/b`, `/bu`, and `/buy` commands are user-authorized actions and do not depend on either `/auto` or the legacy `/manual` toggle. `/auto` controls only strategy-originated automatic orders. Direct commands still pass the configured order-time/session gate, fresh KIS balance checks, duplicate-position protection, order verification, and captured stop/profit management.
 
 **Worksheet CLOSE sell-only liquidation — 12.03.25:** CLOSE+10 completion now requires a fresh, verified KIS balance; stale or unavailable balance data is reported as UNVERIFIED and cannot produce a false flat-position result.
 
