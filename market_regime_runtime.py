@@ -480,7 +480,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
     action = ""
     confirmation_text = ""
-    score_change_text = ""
 
     if direction in {"BULLISH", "BEARISH"}:
         candidate = str(previous.get("telegram_candidate_direction") or "").upper()
@@ -528,10 +527,6 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             return False
 
         delta = score - previous_score
-        score_change_text = (
-            f"NEUTRAL 총점 {previous_score:+.2f} → {score:+.2f} "
-            f"(변화 {delta:+.2f})"
-        )
         if abs(delta) < 3.0:
             previous.update({
                 "telegram_neutral_candidate_action": "",
