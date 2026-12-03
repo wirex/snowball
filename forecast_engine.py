@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.03.29"
+VERSION = "12.03.30"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -806,6 +806,8 @@ def _factor_signal(
         "momentum_score": None,
         "momentum_fallback": "",
         "last_value": _number((snapshot or {}).get("last")) if isinstance(snapshot, dict) else None,
+        "previous_close": _number((snapshot or {}).get("previous_regular_close")) if isinstance(snapshot, dict) else None,
+        "previous_close_cycle_key": str((snapshot or {}).get("previous_regular_close_cycle_key") or "") if isinstance(snapshot, dict) else "",
         "age_sec": _snapshot_age(snapshot, now_ts),
         "timestamp": _number((snapshot or {}).get("timestamp")) if isinstance(snapshot, dict) else None,
         "source": str((snapshot or {}).get("source") or "") if isinstance(snapshot, dict) else "",
