@@ -501,6 +501,83 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertNotIn("freshness_limit_sec", result["factor_rows"]["SOXX"])
         self.assertEqual(result["factor_rows"]["SOXX"]["momentum_fallback"], "TREND_ONLY")
 
+    def test_usa_day_core_uses_previous_regular_trend_or_observed_momentum(self):
+        snapshot = {
+            key: snap(
+                -30.0 if key in {"VIXY", "USO", "UUP"} else 30.0,
+                key, key if key not in {"QQQ", "SOXX"} else "",
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for key, bars in (("QQQ", 4), ("SOXX", 3)):
+            snapshot[key]["session"] = "DAY"
+            snapshot[key]["trend_score"] = None
+            snapshot[key]["trend"] = {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": bars,
+                "required_bars": 10,
+                "reason": f"희소 5m 완료봉 부족({bars}/10)",
+            }
+
+        snapshot["QQQ"]["usa_day_anchor_trend"] = {
+            "ready": True,
+            "trend_score": 40.0,
+            "trend_direction": "BULLISH",
+            "five_minute_bars": 78,
+            "required_bars": 10,
+            "basis": "COMPLETED_5M_TREND",
+        }
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertIsNotNone(result["component_scores"]["QQQ"])
+        self.assertIsNotNone(result["component_scores"]["SOXX"])
+        self.assertAlmostEqual(result["factor_rows"]["QQQ"]["trend_score"], 40.0)
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["QQQ"], 30.0, places=2
+        )
+        self.assertEqual(
+            result["factor_rows"]["SOXX"]["momentum_fallback"], "MOMENTUM_ONLY"
+        )
+        self.assertAlmostEqual(
+            result["effective_factor_weights"]["SOXX"], 9.0, places=2
+        )
+        self.assertIn("직전 REGULAR", result["reason"])
+        self.assertIn("DAY 초기 추세 미확정", result["reason"])
+
+    def test_usa_regular_does_not_use_day_core_warmup_fallback(self):
+        snapshot = {
+            key: snap(
+                -30.0 if key in {"VIXY", "USO", "UUP"} else 30.0,
+                key, key if key not in {"QQQ", "SOXX"} else "",
+            )
+            for key in SIMPLE_US_WEIGHTS
+        }
+        for key, bars in (("QQQ", 4), ("SOXX", 3)):
+            snapshot[key]["session"] = "REGULAR"
+            snapshot[key]["trend_score"] = None
+            snapshot[key]["trend"] = {
+                "ready": False,
+                "trend_score": None,
+                "five_minute_bars": bars,
+                "required_bars": 10,
+                "reason": f"희소 5m 완료봉 부족({bars}/10)",
+            }
+            snapshot[key]["usa_day_anchor_trend"] = {
+                "ready": True,
+                "trend_score": 40.0,
+                "trend_direction": "BULLISH",
+                "five_minute_bars": 78,
+                "required_bars": 10,
+            }
+
+        result = score_usa_decision(snapshot, now_ts=NOW)
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["component_scores"]["QQQ"])
+        self.assertIsNone(result["component_scores"]["SOXX"])
+
     def test_usa_old_uso_data_is_scored_without_age_decay(self):
         result = score_usa_decision({
             "off_session": False,
