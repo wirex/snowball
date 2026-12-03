@@ -1999,6 +1999,45 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     dict(history_trend),
                 ))
 
+            # Some KIS routes persist only 1m bars. When that happens, allow
+            # the latest complete 1m group to form a real 5m trend, still
+            # isolated to its own exchange/session/cycle.
+            valid_5m_group_keys = {
+                item[2] for item in valid_history_candidates
+            }
+            for group_key, minute_group in history_1m_groups.items():
+                if not minute_group or group_key in valid_5m_group_keys:
+                    continue
+                try:
+                    minute_history_snapshot = build_usa_intraday_snapshot_from_bars(
+                        minute_group,
+                        now_ts=now_ts,
+                        bar_interval_minutes=1,
+                        source="KIS OpenAPI per-symbol SQLite",
+                    )
+                    minute_history_trend = minute_history_snapshot.get("trend") or {}
+                    if (
+                        ticker in {"VIXY", "USO", "IEF", "UUP"}
+                        and not _trend_ready(minute_history_trend)
+                    ):
+                        from forecast_engine import analyze_support_sparse_intraday_trend
+                        support_trend = analyze_support_sparse_intraday_trend(
+                            minute_group, interval_minutes=1,
+                        )
+                        if _trend_ready(support_trend):
+                            minute_history_trend = support_trend
+                    if not _trend_ready(minute_history_trend):
+                        continue
+                except Exception:
+                    continue
+                valid_history_candidates.append((
+                    float(minute_group[-1].get("timestamp") or 0.0),
+                    len(minute_group),
+                    group_key,
+                    [],
+                    dict(minute_history_trend),
+                ))
+
             if valid_history_candidates:
                 (
                     _fallback_last_timestamp,
@@ -2034,7 +2073,12 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         "source_exchange": fallback_exchange,
                         "source_session": fallback_session,
                         "cycle_key": fallback_cycle,
-                        "five_minute_bars": len(fallback_5m_bars),
+                        "five_minute_bars": (
+                            len(fallback_5m_bars)
+                            or int(_symbol_market_db_number(
+                                fallback_trend.get("five_minute_bars"), 0
+                            ) or 0)
+                        ),
                         "one_minute_bars": len(fallback_1m_bars),
                         "last_completed_bar_timestamp": _fallback_last_timestamp,
                         "age_sec": max(0.0, float(now_ts) - _fallback_last_timestamp),
