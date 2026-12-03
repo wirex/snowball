@@ -77,7 +77,7 @@ class RegularAutoSessionGateTests(unittest.TestCase):
 
     def test_legacy_exchange_blackouts_are_not_in_buy_time_allow_list(self):
         buy_start = ORDER_SOURCE.index("def execute_buy(")
-        buy_end = ORDER_SOURCE.index("\ndef execute_sell(", buy_start)
+        buy_end = ORDER_SOURCE.index("\ndef execute_decision(", buy_start)
         buy_source = ORDER_SOURCE[buy_start:buy_end]
         for retired in (
             "usa_auto_trade_blackout_reason",
