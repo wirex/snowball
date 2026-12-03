@@ -1,5 +1,8 @@
 # SnowBall 12.03.23 — KOR overnight holding; remove scheduled liquidation
 
+> **Superseded by 12.03.24 and 12.03.25:** The overnight-hold-only policy described below was an intermediate change and is not the current execution policy. Current behavior is worksheet CLOSE-driven SELL-only liquidation for both KOR and USA, with BUY blocked at CLOSE and liquidation allowed through CLOSE+10 minutes. See `docs/CHANGELOG_12.03.24.md` and `docs/CHANGELOG_12.03.25.md`.
+
+
 ## Changes
 - Remove the KOR 15:15 Decision Engine exit trigger and the 15:20~15:30 bulk market-close liquidation path.
 - Remove bulk liquidation of /b-managed manual positions at the KOR close.
