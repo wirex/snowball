@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.20
+# Version: 12.03.21
+# 12.03.21: Persist daily risk counters/equity baselines across restarts and skip duplicate same-session resets.
 # 12.03.20: Preserve fixed 70/30 trend-momentum allocation and guarantee USA snapshot session metadata.
 # 12.03.19: Apply identical confirmed Telegram timing rules to KOR and USA; remove USA-only NEUTRAL core-ETF gate.
 # 12.03.18: Fall back to each USA ETF’s newest persisted completed-cycle data when its current session feed is sparse.
@@ -66,7 +67,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.20"
+VERSION = "12.03.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -315,6 +316,8 @@ GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
 GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE = 70.0
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
+DAILY_RISK_STATE_PATH = os.path.join(SYS_DIR, "daily_risk_state.json")
+DAILY_RISK_STATE_LOCK = threading.RLock()
 # 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
 # server.log is the active file; completed days are archived as server_YYYYMMDD.log.
@@ -3337,6 +3340,7 @@ def reset_daily_variables(mode=None):
         "🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화"
         + suffix
     )
+    save_daily_risk_state(mode=target_mode or None, reason="DAILY_RESET")
     return True
 
 def arm_reentry_wait(mode: str, blocked_direction: str, ticker: str = "", reason: str = "SELL"):
@@ -3355,6 +3359,7 @@ def arm_reentry_wait(mode: str, blocked_direction: str, ticker: str = "", reason
         f"🛡️ [REENTRY WAIT] {mode} 매도 후 동일 방향 재진입 잠금 "
         f"| blocked={direction} | ticker={ticker or '-'} | reason={reason}"
     )
+    save_daily_risk_state(mode=mode, reason="REENTRY_WAIT")
 
 
 def clear_reentry_wait(mode: str, reason: str = "NEW_SIGNAL"):
@@ -3370,6 +3375,7 @@ def clear_reentry_wait(mode: str, reason: str = "NEW_SIGNAL"):
     log_to_file(
         f"🔓 [REENTRY ARM] {mode} 새로운 방향 확정 → 재진입 잠금 해제 | reason={reason}"
     )
+    save_daily_risk_state(mode=mode, reason="REENTRY_RELEASE")
 
 
 def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SELL") -> bool:
@@ -3396,6 +3402,7 @@ def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SEL
             else: CONSECUTIVE_LOSS_COUNT+=1; TODAY_LOSS_COUNT+=1
             log_to_file(f"📊 [{source}] {ticker} 실제 체결손익 {ret:+.2f}% | 체결가={fill:.4f} 평단={avg_p:.4f} | 연속손실={CONSECUTIVE_LOSS_COUNT}")
     mode="USA" if ticker in (USA_LEV,USA_INV) else "KOR"
+    save_daily_risk_state(mode=mode, reason="FULL_SELL_PNL")
     equity=update_daily_equity_risk(mode=mode,force=True,reason="TRADE")
     return bool(equity.get("shutdown",TRADING_SHUTDOWN_TODAY))
 
@@ -3626,7 +3633,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual", notify: bool = 
 
 
 def maybe_rollover_engine_session(mode: str):
-    """매일 위험관리 세션은 갱신하고, 방향/EMA/구조 엔진 상태는 2일마다 초기화한다."""
+    """Reset daily risk once per market session; preserve the same-day snapshot on restart."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
@@ -3644,8 +3651,13 @@ def maybe_rollover_engine_session(mode: str):
 
     today = _session_date(mode)
     key = f"{mode}:{today}"
-    if LIVE_CONFIG.get("_ENGINE_SESSION") == key:
-        return False
+    active_mode = str(
+        LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE
+    ).upper().strip()
+    risk_state_error = bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR"))
+    risk_snapshot_current = (
+        False if risk_state_error else has_current_daily_risk_state(mode)
+    )
 
     try:
         state = _load_engine_state_document()
@@ -3673,9 +3685,25 @@ def maybe_rollover_engine_session(mode: str):
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
 
+    def _save_engine_marker():
+        save_engine_state()
+
     reset_age_days = _engine_reset_age_days(mode, saved_reset_date, today)
     reset_due = _engine_reset_interval_due(mode, saved_reset_date, today)
 
+    # A damaged risk snapshot must never be followed by an automatic daily reset
+    # that would clear the in-memory fail-closed shutdown latch.
+    if risk_state_error:
+        _run_in_market_runtime_mode(mode, _mark_current_market_session)
+        _run_in_market_runtime_mode(mode, _save_engine_marker)
+        log_to_file(
+            f"🛑 [DAILY RISK KEEP] {mode} 저장상태 오류 — 당일 위험상태 초기화 보류 "
+            "| 신규 자동진입 차단 유지"
+        )
+        return False
+
+    # Normal same-session path. The daily risk state is not reset a second time
+    # merely because the process was restarted and its local loop flags restarted.
     if saved_date == today or saved_sess == key:
         if reset_due:
             reset_engine_session(
@@ -3687,14 +3715,52 @@ def maybe_rollover_engine_session(mode: str):
                 f"🔄 [ENGINE RESET] {mode} 방향/EMA/구조 상태 2일 주기 초기화 "
                 f"| 마지막 초기화={saved_reset_date} | 현재={today}",
             )
-            return True
-        _run_in_market_runtime_mode(mode, _sync_current_market_session_key)
+            if active_mode == mode and risk_snapshot_current:
+                restore_daily_risk_state(mode)
+        else:
+            _run_in_market_runtime_mode(mode, _sync_current_market_session_key)
+
+        if active_mode == mode:
+            save_daily_risk_state(
+                mode=mode,
+                reason="SAME_SESSION_RESUME" if risk_snapshot_current else "SAME_SESSION_MIGRATION",
+            )
+        _run_in_market_runtime_mode(mode, _save_engine_marker)
+        return False
+
+    # The dedicated daily-risk file may have been written just before a process
+    # stopped, while trading_state.json still carries yesterday's engine marker.
+    # In that case trust the same-day risk snapshot and only advance the marker.
+    if risk_snapshot_current:
+        _run_in_market_runtime_mode(mode, _mark_current_market_session)
+        if reset_due:
+            reset_engine_session(
+                mode,
+                f"2일 경과 주기 초기화 | 마지막 초기화={saved_reset_date} | 현재={today}",
+            )
+            log_to_all(
+                COL_SUMM,
+                f"🔄 [ENGINE RESET] {mode} 방향/EMA/구조 상태 2일 주기 초기화 "
+                f"| 마지막 초기화={saved_reset_date} | 현재={today}",
+            )
+            if active_mode == mode:
+                restore_daily_risk_state(mode)
+        else:
+            log_to_file(
+                f"🛡️ [DAILY RISK KEEP] {mode} {today} 동일 세션 저장상태 확인 "
+                "→ 재시작 중복 초기화 생략"
+            )
+        if active_mode == mode:
+            save_daily_risk_state(mode=mode, reason="RESTART_RECOVERY")
+        _run_in_market_runtime_mode(mode, _save_engine_marker)
         return False
 
     equity_maps = (
         "DAILY_EQUITY_BASELINE", "DAILY_EQUITY_CURRENT",
         "DAILY_EQUITY_LOSS_PCT", "DAILY_EQUITY_SESSION",
         "DAILY_EQUITY_LAST_SAMPLE_TS",
+        "DAILY_EQUITY_BASELINE_REASON", "DAILY_EQUITY_BASELINE_TS",
+        "_LAST_EQUITY_LOG_PCT",
     )
     for config_key in equity_maps:
         LIVE_CONFIG[config_key] = remove_market_state_bucket(
@@ -3724,8 +3790,11 @@ def maybe_rollover_engine_session(mode: str):
             f"| {age_text} | 2일 경과 시 초기화",
         )
 
-    reset_daily_variables(mode=mode)
-    return True
+    reset_done = reset_daily_variables(mode=mode)
+    if reset_done and active_mode == mode:
+        save_daily_risk_state(mode=mode, reason="SESSION_ROLLOVER")
+    _run_in_market_runtime_mode(mode, _save_engine_marker)
+    return bool(reset_done)
 
 def ensure_session_equity_baseline():
     """
@@ -5049,6 +5118,7 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
         LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"] = loss_map
         money = ("₩" + format(total_eval, ",.0f")) if mode == "KOR" else ("$" + format(total_eval, ",.2f"))
         log_to_all(COL_SUMM, f"📌 [EQUITY BASELINE] {mode} 거래일 기준 평가금액 = {money} | {reason}")
+        save_daily_risk_state(mode=mode, reason="EQUITY_BASELINE")
         return total_eval
     except Exception as e:
         log_to_file(f"⚠️ [EQUITY] {mode} 기준값 설정 실패: {e}")
@@ -5213,6 +5283,7 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
             cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
             base_log_text = ("₩" + format(baseline,",.0f")) if mode == "KOR" else ("$" + format(baseline,",.2f"))
             log_to_file(f"📉 [EQUITY] {mode} 기준={base_log_text} 현재={cur_text} 손실률={loss:.2f}%/{limit_pct:.2f}% | {reason}")
+    save_daily_risk_state(mode=mode, reason=f"EQUITY_{reason}")
     return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":limit_pct,"shutdown":TRADING_SHUTDOWN_TODAY}
 
 
@@ -6319,6 +6390,8 @@ globals().update(_install_engine_state_runtime(globals()))
 # KIS market-data acquisition is isolated from the server entry point.
 from state_persistence_runtime import install_state_persistence_runtime as _install_state_persistence_runtime
 globals().update(_install_state_persistence_runtime(globals()))
+from daily_risk_state_runtime import install_daily_risk_state_runtime as _install_daily_risk_state_runtime
+globals().update(_install_daily_risk_state_runtime(globals()))
 from market_data_runtime import install_market_data_runtime as _install_market_data_runtime
 globals().update(_install_market_data_runtime(globals()))
 
@@ -9110,6 +9183,7 @@ def stop_loss_thread():
                                 f"⏱️ [COOLDOWN] {ticker} {why} 전량체결 후 "
                                 f"{cooldown_sec:.0f}초간 재매수 금지",
                             )
+                            save_daily_risk_state(reason="STOP_COOLDOWN")
                         elif not fully_filled:
                             log_to_file(
                                 f"⏳ [COOLDOWN_SKIP] {ticker} 주문 접수/부분체결 상태 "
@@ -11987,6 +12061,30 @@ if __name__ == "__main__":
         log_to_file(
             f"⚠️ [STARTUP SETTING] Google Sheet 동기화 실패 — 코드 기본값/기존값 유지: "
             f"{type(_startup_setting_error).__name__}: {_startup_setting_error}"
+        )
+    try:
+        _, _daily_risk_start_mode = resolve_session_mode()
+        _daily_risk_start_mode = str(
+            _daily_risk_start_mode
+            or LIVE_CONFIG.get("CURRENT_MODE")
+            or CURRENT_MODE
+            or "KOR"
+        ).upper().strip()
+        if _daily_risk_start_mode not in ("KOR", "USA"):
+            _daily_risk_start_mode = str(
+                LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"
+            ).upper().strip()
+        if _daily_risk_start_mode in ("KOR", "USA"):
+            restore_daily_risk_state(_daily_risk_start_mode)
+            # Mark the session before starting worker threads; the main loop's
+            # local once-per-day flags are intentionally not used as persistence.
+            maybe_rollover_engine_session(_daily_risk_start_mode)
+    except Exception as _daily_risk_start_error:
+        TRADING_SHUTDOWN_TODAY = True
+        LIVE_CONFIG["DAILY_RISK_STATE_RESTORE_ERROR"] = True
+        log_to_file(
+            f"🛑 [DAILY RISK STARTUP] 복원/세션 확인 실패 — 신규 자동진입 차단 "
+            f"| {type(_daily_risk_start_error).__name__}: {_daily_risk_start_error}"
         )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
