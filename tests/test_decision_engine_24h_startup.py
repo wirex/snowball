@@ -183,7 +183,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             builder,
         )
 
-    def test_market_timing_alerts_match_strategy_buy_sell_actions(self):
+    def test_market_timing_uses_direction_and_second_neutral_total_score(self):
         messages = []
         state = {"state_load_error": False, "notifications": {"KOR": {}, "USA": {}}}
 
@@ -202,39 +202,52 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "log_event_keepalive": lambda *_args, **_kwargs: None,
             "log_to_file": lambda *_args, **_kwargs: None,
         }
-        notify = install_market_regime_runtime(namespace)["_market_regime_notify_trade_timing"]
+        notify = install_market_regime_runtime(namespace)["_market_regime_notify_direction_change"]
         now = datetime(2026, 12, 3, 2, 0, tzinfo=timezone(timedelta(hours=9)))
 
-        def sample(direction, key, *, status="READY", confidence=100.0, evaluated=True):
+        def sample(direction, key, score, *, status="READY", confidence=100.0, evaluated=True):
             return {
                 "status": status, "confidence": confidence, "direction": direction,
                 "evaluated": evaluated, "duplicate_bar": not evaluated,
-                "bar_key": key, "score": 25.0 if direction == "BULLISH" else -25.0,
+                "bar_key": key, "score": score,
             }
 
-        self.assertFalse(notify(
-            "KOR", "BUY", "BULLISH",
-            sample("BULLISH", "low", status="PARTIAL", confidence=42.0), now
-        ))
-        self.assertFalse(notify(
-            "KOR", "BUY", "BULLISH", sample("BULLISH", "dup", evaluated=False), now
-        ))
-        self.assertTrue(notify("KOR", "BUY", "BULLISH", sample("BULLISH", "buy-up"), now))
-        self.assertFalse(notify("KOR", "BUY", "BULLISH", sample("BULLISH", "buy-up-2"), now))
-        # BEARISH is not automatically a SELL. With no held position, the
-        # strategy maps it to a BUY of its bearish-side instrument.
-        self.assertTrue(notify("KOR", "BUY", "BEARISH", sample("BEARISH", "buy-down"), now))
-        # A confirmed neutral-score exit from a held position is a SELL.
-        self.assertTrue(notify("USA", "SELL", "NEUTRAL", sample("NEUTRAL", "neutral-exit"), now))
-        self.assertFalse(notify("USA", "SELL", "BEARISH", sample("BEARISH", "repeat-exit"), now))
-
-        self.assertEqual(len(messages), 3)
+        # BULLISH requires two distinct completed bars and maps to BUY.
+        self.assertFalse(notify("KOR", sample("BULLISH", "kor-bull-1", 22.0), now))
+        self.assertTrue(notify("KOR", sample("BULLISH", "kor-bull-2", 24.0), now))
         self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[0])
-        self.assertIn("실행 방향: BUY | 시장 판단: BULLISH", messages[0])
-        self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[1])
-        self.assertIn("실행 방향: BUY | 시장 판단: BEARISH", messages[1])
-        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[2])
-        self.assertIn("실행 방향: SELL | 시장 판단: NEUTRAL", messages[2])
+        self.assertIn("시장 판단: BULLISH | 알림 동작: BUY", messages[0])
+
+        # BEARISH also requires two distinct completed bars and maps to SELL.
+        self.assertFalse(notify("KOR", sample("BEARISH", "kor-bear-1", -22.0), now))
+        self.assertTrue(notify("KOR", sample("BEARISH", "kor-bear-2", -24.0), now))
+        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[1])
+        self.assertIn("시장 판단: BEARISH | 알림 동작: SELL", messages[1])
+
+        # First NEUTRAL stores its total score. Second NEUTRAL compares scores:
+        # rising total => BUY, falling total => SELL, equal => no alert.
+        self.assertFalse(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-1", -8.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertTrue(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-2", -3.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertIn("[매매 타이밍] 매수 타이밍 확정", messages[2])
+        self.assertIn("NEUTRAL 총점 -8.00 → -3.00", messages[2])
+        self.assertIn("시장 판단: NEUTRAL | 알림 동작: BUY", messages[2])
+
+        self.assertTrue(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-3", -6.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertIn("[매매 타이밍] 매도 타이밍 확정", messages[3])
+        self.assertIn("NEUTRAL 총점 -3.00 → -6.00", messages[3])
+        self.assertIn("시장 판단: NEUTRAL | 알림 동작: SELL", messages[3])
+
+        self.assertFalse(notify(
+            "USA", sample("NEUTRAL", "usa-neutral-4", -6.0, status="PARTIAL", confidence=42.0), now
+        ))
+        self.assertEqual(len(messages), 4)
+
 
 
 
@@ -420,34 +433,28 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("*order_window_lines", notice)
         self.assertIn("start_lines.extend(order_window_lines)", notice)
 
-    def test_status_publisher_does_not_send_status_messages_to_telegram(self):
+    def test_status_publisher_invokes_filtered_market_timing_notifier(self):
         start = REGIME.index("def _market_regime_publish_status(")
         end = REGIME.index("def _market_regime_try_buy(", start)
         publisher = REGIME[start:end]
+        self.assertIn("_market_regime_notify_direction_change(", publisher)
         self.assertNotIn("send_telegram_message(", publisher)
-        self.assertNotIn("_market_regime_notify_direction_change(", publisher)
         self.assertIn("log_to_all(", publisher)
 
-    def test_trade_timing_helper_is_independent_of_session_and_order_windows(self):
-        start = REGIME.index("def _market_regime_notify_trade_timing(")
-        end = REGIME.index("def _market_regime_notify_direction_change(", start)
+    def test_market_timing_notifier_uses_two_samples_and_neutral_total_score_delta(self):
+        start = REGIME.index("def _market_regime_notify_direction_change(")
+        end = REGIME.index("def _market_regime_publish_status(", start)
         notifier = REGIME[start:end]
-        self.assertIn('action not in ("BUY", "SELL")', notifier)
+        self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
+        self.assertIn("telegram_neutral_count", notifier)
+        self.assertIn("telegram_neutral_score", notifier)
+        self.assertIn("if delta > 0:", notifier)
+        self.assertIn("elif delta < 0:", notifier)
         self.assertIn("send_telegram_message(message", notifier)
         self.assertNotIn("is_regular_auto_trade_session", notifier)
         self.assertNotIn("is_trade_time_allowed", notifier)
         self.assertNotIn("get_usa_session", notifier)
 
-    def test_strategy_emits_buy_and_sell_timing_only_at_confirmed_action_points(self):
-        start = REGIME.index("def _market_regime_apply_direction(")
-        end = REGIME.index("def _market_regime_kor_result(", start)
-        apply = REGIME[start:end]
-        self.assertIn('mode, "BUY", direction, result, now_kst', apply)
-        self.assertIn('mode, "BUY", pending_flip, result, now_kst', apply)
-        self.assertIn('mode, "SELL", direction, result, now_kst', apply)
-        self.assertIn('mode, "SELL", "NEUTRAL", result, now_kst', apply)
-        self.assertIn("_market_regime_initial_entry_confirmation(", apply)
-        self.assertIn("MARKET_REGIME_REVERSAL_CONFIRM_MINUTES", apply)
 
 
     def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
