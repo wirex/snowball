@@ -327,6 +327,12 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
+        for _risk_mode in ("KOR", "USA"):
+            save_daily_risk_state(
+                mode=_risk_mode,
+                reason="TELEGRAM_RESET_ALL",
+                reset_invalid=True,
+            )
         LIVE_CONFIG["_LAST_FLAT_FILL"] = None
         LIVE_CONFIG["_LAST_OBS_DECISION"] = None
 
@@ -618,6 +624,10 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
         TRADING_SHUTDOWN_TODAY = False
         TODAY_LOSS_COUNT = 0
+        save_daily_risk_state(
+            mode=str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"),
+            reason="TELEGRAM_START_OVERRIDE",
+        )
         log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개 및 당일 셧다운 해제")
         send_telegram_message("▶️ 자동 매매 엔진 재개, 신규 매수 허용 및 당일 셧다운 상태가 해제되었습니다.")
 

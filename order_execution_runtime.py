@@ -764,6 +764,10 @@ def execute_decision(
 
     # 시초 관망 시간에 따른 신규진입 제한은 비활성화한다.
 
+    if bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")) and not exit_only:
+        _mark_trade_block("DAILY_RISK_STATE_INVALID", "당일 위험상태 복원/저장 오류 — 신규 자동진입 차단")
+        log_to_file("🛑 [DECISION] 당일 위험상태를 확인할 수 없어 신규 자동진입 차단")
+        return False
     if TRADING_SHUTDOWN_TODAY and not exit_only:
         _mark_trade_block("DAILY_SHUTDOWN", "당일 거래 셧다운 발동 — /reset 전까지 신규 자동진입 중단")
         log_to_file(
@@ -1315,6 +1319,11 @@ def execute_decision(
                 f"→ {trigger_signal} 방향 매수 진행"
             )
 
+        if bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")) and not exit_only:
+            _mark_trade_block("DAILY_RISK_STATE_INVALID_AFTER_SELL", "당일 위험상태 복원/저장 오류 — 신규매수 차단")
+            log_to_file("🛑 [SWITCH] 당일 위험상태를 확인할 수 없어 신규매수 차단")
+            _set_ai_final_direction("NEUTRAL")
+            return True
         if TRADING_SHUTDOWN_TODAY and not exit_only:
             _mark_trade_block("DAILY_SHUTDOWN_AFTER_SELL", "청산 손익 반영 후 당일 셧다운 발동 — 신규매수 중단")
             log_to_file(
@@ -1677,6 +1686,9 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                 return False
         if BUY_DISABLED and not is_manual:
             log_to_file(f"🛑 [EXECUTE] 신규 자동 매수 차단 상태 — 자동 매수 취소: {ticker}")
+            return False
+        if bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")) and not is_manual:
+            log_to_file(f"🛑 [EXECUTE] 당일 위험상태 저장/복원 오류로 자동 매수 불가: {ticker}")
             return False
         if TRADING_SHUTDOWN_TODAY and not is_manual:
             log_to_file(f"🛑 [EXECUTE] 당일 셧다운 상태로 자동 매수 불가: {ticker}")
@@ -2147,6 +2159,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                             f"🧮 [TRADE COUNT] {mode} {ticker} {side} transaction +1 "
                             f"| one count per position cycle | daily={_trade_count_after}"
                         )
+                        save_daily_risk_state(mode=mode, reason="TRADE_COUNT")
                     else:
                         log_to_file(
                             f"ℹ️ [TRADE COUNT] {mode} {ticker} {side} split fill/retry "

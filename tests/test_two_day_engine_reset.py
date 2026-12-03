@@ -84,6 +84,22 @@ class TwoDayEngineResetTests(unittest.TestCase):
         self.assertIn("with STATE_SAVE_LOCK:", saver)
         self.assertIn("preserve_last_direction", saver)
 
+    def test_restart_skips_duplicate_daily_reset_when_same_day_risk_snapshot_exists(self):
+        rollover = self.functions["maybe_rollover_engine_session"]
+        self.assertIn("has_current_daily_risk_state(mode)", rollover)
+        self.assertIn("if risk_snapshot_current:", rollover)
+        self.assertIn("RESTART_RECOVERY", rollover)
+        self.assertIn("_run_in_market_runtime_mode(mode, _save_engine_marker)", rollover)
+        self.assertIn("save_daily_risk_state(mode=mode, reason=\"SESSION_ROLLOVER\")", rollover)
+
+    def test_startup_restores_daily_risk_before_trading_workers_start(self):
+        main_start = self.source.index('if __name__ == "__main__":')
+        startup = self.source[main_start:]
+        self.assertIn("restore_daily_risk_state(_daily_risk_start_mode)", startup)
+        self.assertIn("maybe_rollover_engine_session(_daily_risk_start_mode)", startup)
+        self.assertLess(startup.index("restore_daily_risk_state"), startup.index("t_kor_decision.start()"))
+        self.assertLess(startup.index("maybe_rollover_engine_session"), startup.index("t_kor_decision.start()"))
+
     def test_manual_reset_still_uses_explicit_reset_path(self):
         reset = self.functions["reset_market_signal_state"]
         self.assertIn("reset_engine_session(mode, reason)", reset)
