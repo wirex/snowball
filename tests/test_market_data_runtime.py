@@ -1324,43 +1324,56 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 source_timezone="America/New_York", fetched_at=now_ts,
                 source_session="REGULAR", cycle_key="2026-12-02",
             )
-            upsert_bars(
-                ticker, 5, partial_5m, source_exchange=day_exchange,
-                source_timezone="Asia/Seoul", fetched_at=now_ts,
-                source_session="DAY", cycle_key=current_cycle,
-            )
-            upsert_bars(
-                ticker, 1, partial_1m, source_exchange=day_exchange,
-                source_timezone="Asia/Seoul", fetched_at=now_ts,
-                source_session="DAY", cycle_key=current_cycle,
-            )
+            # UUP deliberately has no current DAY bars; its snapshot must
+            # be reconstructed entirely from the latest persisted REGULAR cycle.
+            if ticker != "UUP":
+                upsert_bars(
+                    ticker, 5, partial_5m, source_exchange=day_exchange,
+                    source_timezone="Asia/Seoul", fetched_at=now_ts,
+                    source_session="DAY", cycle_key=current_cycle,
+                )
+                upsert_bars(
+                    ticker, 1, partial_1m, source_exchange=day_exchange,
+                    source_timezone="Asia/Seoul", fetched_at=now_ts,
+                    source_session="DAY", cycle_key=current_cycle,
+                )
 
             snapshot, _errors = self.installed["_fetch_kis_usa_instrument_snapshot"](
                 ticker, (day_exchange,), now_ts,
                 "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
             )
             self.assertIsInstance(snapshot, dict, ticker)
-            self.assertIn("usa_latest_history_fallback", snapshot, ticker)
-            self.assertEqual(
-                snapshot["usa_latest_history_fallback"]["source_session"],
-                "REGULAR",
-                ticker,
-            )
-            self.assertEqual(
-                snapshot["usa_latest_history_fallback"]["source_exchange"],
-                regular_exchange,
-                ticker,
-            )
-            self.assertGreaterEqual(
-                snapshot["usa_latest_history_fallback"]["five_minute_bars"],
-                10 if ticker in {"QQQ", "SOXX"} else 4,
-                ticker,
-            )
-            if ticker in {"VIXY", "USO", "IEF", "UUP"}:
-                self.assertTrue(snapshot["usa_support_trend"]["ready"], ticker)
-            else:
+            if ticker in {"QQQ", "SOXX"}:
+                # These two core ETFs already have the previous REGULAR-trend
+                # DAY anchor; keep that behavior while applying the shared
+                # database fallback to the remaining USA ETF factors.
                 self.assertTrue(snapshot["usa_day_anchor_trend"]["ready"], ticker)
+                self.assertEqual(
+                    snapshot["usa_day_anchor_exchange"], regular_exchange, ticker
+                )
+            else:
+                self.assertIn("usa_latest_history_fallback", snapshot, ticker)
+                self.assertEqual(
+                    snapshot["usa_latest_history_fallback"]["source_session"],
+                    "REGULAR",
+                    ticker,
+                )
+                self.assertEqual(
+                    snapshot["usa_latest_history_fallback"]["source_exchange"],
+                    regular_exchange,
+                    ticker,
+                )
+                self.assertGreaterEqual(
+                    snapshot["usa_latest_history_fallback"]["five_minute_bars"],
+                    4,
+                    ticker,
+                )
+                self.assertTrue(snapshot["usa_support_trend"]["ready"], ticker)
+            if ticker == "UUP":
+                self.assertEqual(snapshot["source_session"], "REGULAR")
+                self.assertAlmostEqual(snapshot["last"], prior_1m[-1]["close"])
             self.assertEqual(snapshot["session"], "DAY", ticker)
+            self.assertTrue(snapshot["trend_ready"], ticker)
             self.assertEqual(snapshot["source"], "KIS OpenAPI per-symbol SQLite", ticker)
             snapshots[ticker] = snapshot
 
