@@ -32,10 +32,11 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
             self.runtime,
         )
         self.assertIn("def _market_regime_publish_status(", self.runtime)
-        self.assertIn("log_to_all(COL_SUMM, message, trend_direction=", self.runtime)
+        self.assertIn("log_to_all(\n        COL_SUMM,\n        message,", self.runtime)
+        self.assertIn("trend_direction=str(result.get", self.runtime)
 
     def test_direction_status_has_market_session_and_evaluation_time(self):
-        self.assertIn('f"🧭 [DIRECTION] [DECISION ENGINE] [{mode}]', self.runtime)
+        self.assertIn('f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE]', self.runtime)
         self.assertIn("세션:", self.runtime)
         self.assertIn("평가 시각:", self.runtime)
 
