@@ -7,6 +7,7 @@
 - Confirm only after two consecutive score-to-score movements of at least 3.00 points in the same direction across distinct completed source samples.
 - A movement smaller than 3.00 points resets the candidate. An opposite movement starts a new candidate in the opposite direction rather than confirming it.
 - A low-confidence (<60%), unscoreable, invalid, duplicate, or non-NEUTRAL sample cannot advance confirmation; interrupted/invalid NEUTRAL samples reset the pending sequence.
+- USA additionally requires both QQQ and SOXX core ETF effective scores to align with the candidate action: both positive for BUY and both negative for SELL. Mixed, missing, or opposing core scores reset the neutral candidate. A USA SELL timing alert is therefore blocked while both core ETF factor scores remain bullish.
 - Confirmation text identifies both consecutive score movements.
 
 ## Unchanged behavior
