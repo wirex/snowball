@@ -9,7 +9,7 @@ from typing import Any, Callable, Mapping
 from forecast_engine import MIN_DIRECTION_CONFIDENCE
 
 
-VERSION = "12.03.28"
+VERSION = "12.03.29"
 # Inclusive direction boundaries: +10 is BULLISH and -10 is BEARISH.
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0
