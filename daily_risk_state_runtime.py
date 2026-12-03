@@ -92,12 +92,12 @@ def has_current_daily_risk_state(mode=None):
         return False
 
 
-def save_daily_risk_state(mode=None, reason="UPDATE"):
+def save_daily_risk_state(mode=None, reason="UPDATE", reset_invalid=False):
     """Atomically persist the active market's daily limits and guards."""
     market = _daily_risk_resolve_mode(mode)
     if market not in ("KOR", "USA"):
         return False
-    if bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")):
+    if bool(LIVE_CONFIG.get("DAILY_RISK_STATE_RESTORE_ERROR")) and not reset_invalid:
         return False
 
     today = str(_session_date(market)).strip()
@@ -177,7 +177,14 @@ def save_daily_risk_state(mode=None, reason="UPDATE"):
 
     try:
         with DAILY_RISK_STATE_LOCK:
-            document = _daily_risk_read_document()
+            if reset_invalid:
+                try:
+                    document = _daily_risk_read_document()
+                except Exception:
+                    # Only an explicit /reset may replace an unreadable risk file.
+                    document = {"version": 1, "sessions": {}}
+            else:
+                document = _daily_risk_read_document()
             sessions = dict(document.get("sessions") or {})
             sessions[market] = record
             document["version"] = 1
