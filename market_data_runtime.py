@@ -1880,6 +1880,190 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                 ),
             })
 
+    # If this session does not yet contain a usable trend, fall back to the
+    # newest persisted completed-candle group for this symbol. The lookup is
+    # per-symbol and may cross the DAY/REGULAR session boundary, but it never
+    # merges candles from different exchange/session/cycle groups.
+    latest_history_fallback = None
+
+    def _trend_ready(value):
+        return bool(
+            isinstance(value, dict)
+            and value.get("ready")
+            and _symbol_market_db_number(value.get("trend_score"), None) is not None
+        )
+
+    def _has_usable_trend(value):
+        if not isinstance(value, dict):
+            return False
+        if ticker in {"VIXY", "USO", "IEF", "UUP"} and _trend_ready(
+            value.get("usa_support_trend")
+        ):
+            return True
+        if _trend_ready(value.get("trend")):
+            return True
+        if session == "DAY" and ticker in {"QQQ", "SOXX"} and _trend_ready(
+            value.get("usa_day_anchor_trend")
+        ):
+            return True
+        return False
+
+    if not _has_usable_trend(selected_snapshot):
+        fallback_exchanges = set(route_list)
+        route_resolver = globals().get("_usa_kis_exchange_routes_for_symbol")
+        if callable(route_resolver):
+            for fallback_session in ("DAY", "REGULAR"):
+                try:
+                    fallback_exchanges.update(
+                        str(value).upper().strip()
+                        for value in route_resolver(ticker, fallback_session)
+                        if str(value or "").strip()
+                    )
+                except Exception:
+                    continue
+
+        if fallback_exchanges:
+            all_history_5m = _symbol_market_db_get_bars(
+                ticker, 5, max_bars=720, now_ts=now_ts, cycle_key=None,
+            )
+            all_history_1m = _symbol_market_db_get_bars(
+                ticker, 1, max_bars=1200, now_ts=now_ts, cycle_key=None,
+            )
+
+            def _group_symbol_rows(rows):
+                grouped = {}
+                for item in rows or []:
+                    exchange_name = str(item.get("_source_exchange") or "").upper().strip()
+                    session_name = str(item.get("_source_session") or "").upper().strip()
+                    cycle_name = str(item.get("_cycle_key") or "").strip()
+                    if (
+                        exchange_name not in fallback_exchanges
+                        or not session_name
+                        or not cycle_name
+                    ):
+                        continue
+                    group_key = (exchange_name, session_name, cycle_name)
+                    grouped.setdefault(group_key, []).append(item)
+                for group_rows in grouped.values():
+                    group_rows.sort(key=lambda row: float(row.get("timestamp") or 0.0))
+                return grouped
+
+            history_5m_groups = _group_symbol_rows(all_history_5m)
+            history_1m_groups = _group_symbol_rows(all_history_1m)
+            valid_history_candidates = []
+            for group_key, group_bars in history_5m_groups.items():
+                if not group_bars:
+                    continue
+                try:
+                    history_snapshot = build_usa_intraday_snapshot_from_bars(
+                        group_bars,
+                        now_ts=now_ts,
+                        bar_interval_minutes=5,
+                        source="KIS OpenAPI per-symbol SQLite",
+                        trend_history_bars=group_bars,
+                    )
+                    history_trend = history_snapshot.get("trend") or {}
+                    if ticker in {"VIXY", "USO", "IEF", "UUP"} and not _trend_ready(history_trend):
+                        from forecast_engine import analyze_support_sparse_intraday_trend
+                        support_trend = analyze_support_sparse_intraday_trend(
+                            group_bars, interval_minutes=5,
+                        )
+                        if _trend_ready(support_trend):
+                            history_trend = support_trend
+                    if not _trend_ready(history_trend):
+                        continue
+                except Exception:
+                    continue
+                valid_history_candidates.append((
+                    float(group_bars[-1].get("timestamp") or 0.0),
+                    len(group_bars),
+                    group_key,
+                    [dict(row) for row in group_bars],
+                    dict(history_trend),
+                ))
+
+            if valid_history_candidates:
+                (
+                    _fallback_last_timestamp,
+                    _fallback_bar_count,
+                    fallback_group_key,
+                    fallback_5m_bars,
+                    fallback_trend,
+                ) = max(
+                    valid_history_candidates,
+                    key=lambda item: (item[0], item[1]),
+                )
+                fallback_1m_bars = history_1m_groups.get(fallback_group_key, [])
+                fallback_base_bars = fallback_1m_bars or fallback_5m_bars
+                fallback_interval = 1 if fallback_1m_bars else 5
+                try:
+                    fallback_snapshot = build_usa_intraday_snapshot_from_bars(
+                        fallback_base_bars,
+                        now_ts=now_ts,
+                        bar_interval_minutes=fallback_interval,
+                        source="KIS OpenAPI per-symbol SQLite",
+                        trend_history_bars=fallback_5m_bars,
+                    )
+                except Exception:
+                    fallback_snapshot = None
+
+                if isinstance(fallback_snapshot, dict):
+                    fallback_exchange, fallback_session, fallback_cycle = fallback_group_key
+                    fallback_metadata = {
+                        "basis": "LATEST_PERSISTED_COMPLETED_CYCLE",
+                        "source_exchange": fallback_exchange,
+                        "source_session": fallback_session,
+                        "cycle_key": fallback_cycle,
+                        "five_minute_bars": len(fallback_5m_bars),
+                        "one_minute_bars": len(fallback_1m_bars),
+                        "last_completed_bar_timestamp": _fallback_last_timestamp,
+                        "age_sec": max(0.0, float(now_ts) - _fallback_last_timestamp),
+                    }
+                    fallback_snapshot.update({
+                        "symbol": ticker,
+                        "source_symbol": ticker,
+                        "source": "KIS OpenAPI per-symbol SQLite",
+                        "source_exchange": fallback_exchange,
+                        "source_session": fallback_session,
+                        "session": session,
+                        "request_pinc": pinc,
+                        "source_frequency": "1m" if fallback_1m_bars else "5m",
+                        "trend_source_frequency": "5m",
+                        "trend_source_basis": "latest_persisted_completed_cycle_fallback",
+                        "usa_latest_history_fallback": fallback_metadata,
+                    })
+                    latest_history_fallback = {
+                        "trend": fallback_trend,
+                        "snapshot": fallback_snapshot,
+                        "metadata": fallback_metadata,
+                        "exchange": fallback_exchange,
+                        "session": fallback_session,
+                        "cycle": fallback_cycle,
+                    }
+                    if selected_snapshot is None:
+                        selected_snapshot = dict(fallback_snapshot)
+                    else:
+                        # Keep a newer current-session quote, but backfill any
+                        # absent price/time and missing momentum horizons using
+                        # the newest complete historical snapshot for this ETF.
+                        for field in ("last", "timestamp"):
+                            if _symbol_market_db_number(selected_snapshot.get(field), None) is None:
+                                selected_snapshot[field] = fallback_snapshot.get(field)
+                        momentum_backfilled = False
+                        for field in ("change_1m_pct", "change_5m_pct", "change_15m_pct"):
+                            if (
+                                _symbol_market_db_number(selected_snapshot.get(field), None) is None
+                                and _symbol_market_db_number(fallback_snapshot.get(field), None) is not None
+                            ):
+                                selected_snapshot[field] = fallback_snapshot.get(field)
+                                momentum_backfilled = True
+                        if momentum_backfilled:
+                            selected_snapshot["source_frequency"] = "1m"
+                            selected_snapshot["momentum_source_basis"] = (
+                                "latest_persisted_completed_cycle_fallback"
+                            )
+                        selected_snapshot["usa_latest_history_fallback"] = fallback_metadata
+
     if isinstance(selected_snapshot, dict):
         trend = (
             selected_snapshot.get("trend")
@@ -1939,6 +2123,36 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                     selected_snapshot["usa_support_trend_source_basis"] = (
                         "symbol_db_persisted_slow_context"
                     )
+        # Apply the selected historical trend only when the current/cached
+        # snapshot still has no usable completed trend. VIXY is not special:
+        # every USA ETF uses the same newest-valid-cycle fallback rule.
+        if latest_history_fallback and not _has_usable_trend(selected_snapshot):
+            fallback_trend = dict(latest_history_fallback["trend"])
+            fallback_trend["fallback_basis"] = "LATEST_PERSISTED_COMPLETED_CYCLE"
+            if ticker in {"VIXY", "USO", "IEF", "UUP"}:
+                selected_snapshot["usa_support_trend"] = fallback_trend
+                selected_snapshot["usa_support_trend_source_basis"] = (
+                    "symbol_db_latest_completed_cycle_fallback"
+                )
+                selected_snapshot["usa_support_trend_cached"] = True
+            elif session == "DAY" and ticker in {"QQQ", "SOXX"}:
+                selected_snapshot["usa_day_anchor_trend"] = fallback_trend
+                selected_snapshot["usa_day_anchor_cycle_key"] = latest_history_fallback["cycle"]
+                selected_snapshot["usa_day_anchor_exchange"] = latest_history_fallback["exchange"]
+                selected_snapshot["usa_day_anchor_source_basis"] = (
+                    "symbol_db_latest_completed_cycle_fallback"
+                )
+            else:
+                selected_snapshot["trend"] = fallback_trend
+                selected_snapshot["trend_score"] = fallback_trend.get("trend_score")
+                selected_snapshot["trend_direction"] = fallback_trend.get("trend_direction")
+                selected_snapshot["trend_source_basis"] = (
+                    "symbol_db_latest_completed_cycle_fallback"
+                )
+            selected_snapshot["usa_latest_history_fallback"] = (
+                latest_history_fallback["metadata"]
+            )
+
         selected_snapshot["exchange_diagnostics"] = route_diagnostics
         selected_snapshot["exchange_errors"] = list(exchange_errors)
         effective_trend = (
@@ -1947,6 +2161,13 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
             and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
             else trend
         )
+        if (
+            not _trend_ready(effective_trend)
+            and session == "DAY"
+            and ticker in {"QQQ", "SOXX"}
+            and _trend_ready(selected_snapshot.get("usa_day_anchor_trend"))
+        ):
+            effective_trend = selected_snapshot["usa_day_anchor_trend"]
         selected_snapshot["trend_ready"] = bool(effective_trend.get("ready"))
         selected_snapshot["trend_bars"] = effective_trend.get("five_minute_bars", 0)
         selected_snapshot["trend_reason"] = effective_trend.get("reason", "")
