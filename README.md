@@ -1,3 +1,5 @@
+**Decision Engine trend-only weighting and USA session metadata — 12.03.20:** When a valid completed trend is available but current 1m momentum is unavailable, only the trend's fixed 70% allocation contributes; the missing 30% is not silently reweighted. USA instrument snapshots retain the active session label on current and persisted-history fallback paths.
+
 **Shared KOR/USA Telegram timing — 12.03.19:** KOR and USA use the same confirmed timing rules. BULLISH/BEARISH alerts require two distinct completed samples in the same direction. NEUTRAL timing requires at least 60% directional consensus and two consecutive same-direction score changes of at least 3.00 points. The USA-only QQQ/SOXX extra alignment gate is removed; data inputs and order/session gates remain market-specific.
 
 **Retired settings and USA order preflight cleanup — 12.03.16:** Remove the unused `MAX_CONSECUTIVE_LOSS`, `USA_SOXX_ORB_MAX_DAILY_STOPS`, `USA_SOXX_ORB_STOP_COOLDOWN_MINUTES`, `USA_SOXX_ORB_EVENT_BLACKOUT_ENABLED`, `USA_SOXX_ORB_EVENT_BLACKOUTS`, and `FAST_STOCH_*` settings from active runtime configuration. The active Decision Engine does not consume these values. Remove the orphaned USA SOXX ORB event-blackout calls, which referenced a missing helper and could interrupt USA BUY preflight/order execution. Keep the legacy SOXX ORB state reader only for safe reconciliation/migration of a pre-existing holding or pending order. Daily Equity loss, daily trade limits, EMA whipsaw protection, rapid-move protection, stop-loss cooldowns, Hard Stop, session/time-window, and broker/order-fill safeguards remain active. The consecutive-loss counter remains a statistic; its unused limit setting is removed.
@@ -25,6 +27,10 @@
 **USA route diagnostic test alignment — 12.02.43:** Align the multi-route collector regression with the active age-independent USA scoring policy. The selected snapshot still exposes its selected quote age and chooses the freshest completed minute bars; per-route diagnostics report fetch/trend readiness and do not label old route data as a scoring failure. This is a test/documentation/version alignment only; no trading, scoring, or runtime behavior changes.
 
 # SnowBall
+
+## Current production architecture — 12.03.20
+
+KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only.
 
 **IEF/UUP runtime binding and KIS route regression — 12.02.42:** Export the persisted slow-trend read/write helpers into the shared server namespace used by rebound market-data functions, preventing runtime NameError while retaining SQLite trend persistence. Align route tests with the corrected IEF/UUP KIS exchange mapping (DAY BAA, standard sessions AMS). No scoring, age policy, order, or risk behavior changes.
 
