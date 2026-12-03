@@ -255,7 +255,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
     def test_order_router_has_an_independent_engine_window_guard(self):
         self.assertIn("_market_regime_engine_window_active(mode, now_kst)", REGIME)
         self.assertIn("if not _market_regime_engine_window_active(mode, now_kst):", REGIME)
-        self.assertIn('if mode == "KOR":\n        entry_start, close_start', REGIME)
+        self.assertIn('_kor_trade_window = get_trade_allowed_windows(LIVE_CONFIG)["KOR"]', REGIME)
         self.assertIn('if mode == "KOR" and local_clock < entry_start:', REGIME)
         self.assertNotIn("if local_clock < entry_start:", REGIME)
         self.assertIn('if not is_regular_auto_trade_session(mode, "BUY", now_kst):', REGIME + SERVER)
