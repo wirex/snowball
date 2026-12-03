@@ -44,6 +44,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                 return default
 
         namespace = {
+            "__builtins__": __builtins__,
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
             "send_telegram_message": (
