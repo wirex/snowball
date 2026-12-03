@@ -6,6 +6,7 @@ from account_runtime import _account_usa_empty_snapshot_is_suspicious, install_a
 
 
 EXPECTED = {
+    "_account_usa_empty_snapshot_is_suspicious",
     "_account_balance_impl",
     "account_balance",
     "_get_position_snapshot",
@@ -95,6 +96,23 @@ class AccountRuntimeTests(unittest.TestCase):
             _account_usa_empty_snapshot_is_suspicious(
                 {"total_eval": 100.0, "cash": 100.0, "holdings": {}},
                 100.0, 100.0, {},
+            )
+        )
+
+    def test_empty_usa_guard_is_exported_into_shared_server_namespace(self):
+        guard = self.namespace["_account_usa_empty_snapshot_is_suspicious"]
+        self.assertTrue(callable(guard))
+        self.assertIs(guard.__globals__, self.namespace)
+        self.assertTrue(
+            guard(
+                {
+                    "total_eval": 500.0,
+                    "cash": 120.0,
+                    "holdings": {"SOXL": {"qty": 4, "current_price": 95.0}},
+                },
+                0.0,
+                30.36,
+                {},
             )
         )
 
