@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.24
+# Version: 12.03.25
+# 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
 # 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
 # 12.03.23: Intermediate KOR overnight-hold policy; superseded by worksheet CLOSE+10 liquidation in 12.03.24.
 # 12.03.22: Suppress NEUTRAL score-slope timing alerts; require confirmed BULLISH/BEARISH state.
@@ -70,7 +71,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.24"
+VERSION = "12.03.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11118,39 +11119,54 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 remaining = {}
                 try:
                     _, _, holdings = account_balance(mode=mode, force=True)
-                    norm_holdings = {
-                        str(key).upper().strip(): value
-                        for key, value in (holdings or {}).items()
-                        if isinstance(value, dict)
-                    }
-                    for ticker in (session.get("tickers") or []):
-                        qty = max(0.0, float((norm_holdings.get(str(ticker).upper().strip()) or {}).get("qty", 0) or 0))
-                        if qty > 0:
-                            remaining[ticker] = qty
+                    balance_cache = BALANCE_CACHE.get(mode, {}) or {}
+                    balance_ts = float(balance_cache.get("timestamp", 0) or 0)
+                    balance_age = (
+                        max(0.0, time.time() - balance_ts)
+                        if balance_ts > 0 else float("inf")
+                    )
+                    if balance_ts <= 0 or balance_age > 20.0:
+                        remaining = {"BALANCE": "UNVERIFIED"}
+                    else:
+                        norm_holdings = {
+                            str(key).upper().strip(): value
+                            for key, value in (holdings or {}).items()
+                            if isinstance(value, dict)
+                        }
+                        for ticker in (session.get("tickers") or []):
+                            qty = max(0.0, float((norm_holdings.get(str(ticker).upper().strip()) or {}).get("qty", 0) or 0))
+                            if qty > 0:
+                                remaining[ticker] = qty
                 except Exception:
                     remaining = {"BALANCE": "UNVERIFIED"}
 
                 # Never leave an unverified working SELL silently running past
-                # the configured window. Attempt to cancel its unfilled remainder
-                # and report the order state as unresolved until the broker confirms.
+                # the configured window. Attempt cancellation where possible.
+                # A fresh zero holding is definitive for the requested position
+                # quantity; a filled order awaiting balance refresh is not itself
+                # an outstanding order once the fresh balance is flat.
                 pending_at_deadline = session.get("pending_orders") or {}
                 if isinstance(pending_at_deadline, dict):
                     for ticker, pending in pending_at_deadline.items():
                         if not isinstance(pending, dict):
                             continue
+                        ticker_key = str(ticker or "").upper().strip()
                         order_no = str(pending.get("order_no") or "").strip()
                         cancel_ok = bool(pending.get("cancel_requested_at"))
-                        if order_no and not cancel_ok:
+                        if order_no and not cancel_ok and not bool(pending.get("await_balance")):
                             try:
                                 cancel_ok = bool(cancel_working_order(
-                                    ticker, mode, order_no,
+                                    ticker_key, mode, order_no,
                                     str(pending.get("order_orgno") or ""),
                                 ))
                             except Exception:
                                 cancel_ok = False
-                        remaining[f"{ticker}:ORDER"] = (
-                            "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
-                        )
+                        if remaining.get(ticker_key, 0) > 0 or (
+                            remaining.get("BALANCE") == "UNVERIFIED"
+                        ):
+                            remaining[f"{ticker_key}:ORDER"] = (
+                                "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
+                            )
                 return _finish("SOLD" if not remaining else "DEADLINE", remaining)
         return False
 
