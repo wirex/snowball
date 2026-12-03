@@ -46,8 +46,6 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         namespace = {
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
-            "_market_regime_state_load": lambda: state,
-            "_market_regime_state_save": lambda: True,
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
             ),
@@ -56,6 +54,12 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+
+        # The installer publishes the real persistence functions into the
+        # rebound namespace. Override them only after installation so this
+        # notifier unit test stays isolated from disk and runtime locks.
+        namespace["_market_regime_state_load"] = lambda: state
+        namespace["_market_regime_state_save"] = lambda: True
         raw_notify = installed["_market_regime_notify_direction_change"]
 
         def notify(mode, result, now_kst=None):
