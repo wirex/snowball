@@ -40,6 +40,8 @@ class TestManualPositionGuard(unittest.TestCase):
         block = SOURCE[start:end]
         self.assertNotIn('MANUAL_TRADING_ENABLED', block)
         self.assertNotIn('MANUAL BUY BLOCKED', block)
+        self.assertNotIn('is_observation_mode()', block)
+        self.assertNotIn('auto_enabled', block)
         self.assertIn('Explicit Telegram BUY commands are user authorization themselves.', block)
         self.assertIn('reserve_cash=0.0', block)
         self.assertIn('is_manual=True', block)
