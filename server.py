@@ -1022,10 +1022,10 @@ def _usa_regular_session_bounds_kst(now_kst=None):
 
 
 
-def is_trading_day(mode="KOR"):
+def is_trading_day(mode="KOR", now_kst=None):
     """KST instant 기준으로 거래일을 판단하되 USA의 거래일 키만 NY 달력으로 해석한다."""
     try:
-        now_kst = _as_kst_datetime()
+        now_kst = _as_kst_datetime(now_kst)
         mode = str(mode or "KOR").upper().strip()
         if mode == "USA":
             session = get_usa_session(now_kst)
@@ -1064,6 +1064,38 @@ def get_usa_session(now_kst=None) -> str:
             interval_sec=60,
         )
         return "CLOSED"
+
+
+def is_regular_auto_trade_session(mode, side="BUY", now_kst=None):
+    """Check automatic-order calendar/session plus the SETTING worksheet time window.
+
+    This is separate from the unconditional worksheet-time allow-list in the
+    broker order executor: manual orders still obey worksheet hours, while
+    this helper applies the additional automatic-order session/calendar gate.
+    """
+    market = str(mode or "").upper().strip()
+    order_side = str(side or "").upper().strip()
+    if market not in ("KOR", "USA") or order_side not in ("BUY", "SELL"):
+        return False
+    if is_observation_mode():
+        return False
+
+    current_kst = _as_kst_datetime(now_kst)
+    is_open, _reason = is_trading_day(market, now_kst=current_kst)
+    if not is_open:
+        return False
+
+    if not is_trade_time_allowed(market, current_kst, LIVE_CONFIG):
+        return False
+
+    if market == "KOR":
+        current_clock = current_kst.time().replace(tzinfo=None)
+        return dtime(9, 0) <= current_clock < dtime(15, 30)
+
+    # USA GAP/CLOSED is monitoring-only. Orders are possible only in a
+    # supported KIS/NYSE session and within the configured worksheet window.
+    session = get_usa_session(current_kst)
+    return session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}
 
 
 def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
