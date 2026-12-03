@@ -11378,12 +11378,16 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 result = get_current_order_result() or {}
             except Exception:
                 result = {}
-            if not result:
-                result = {
-                    "status": "PENDING_UNVERIFIED",
-                    "fully_filled": False,
-                    "reason": f"{type(order_error).__name__}: {order_error}",
-                }
+            # A transport exception may happen after KIS accepted the order.
+            # Treat every raised exception as ambiguous even if the local
+            # result still says NOT_SENT; never retry without an order ID or
+            # a fresh zero-balance confirmation.
+            result = dict(result) if isinstance(result, dict) else {}
+            result.update({
+                "status": "PENDING_UNVERIFIED",
+                "fully_filled": False,
+                "reason": f"{type(order_error).__name__}: {order_error}",
+            })
             log_event_keepalive(
                 f"MARKET_CLOSE_ORDER_EXCEPTION_{mode}_{ticker}",
                 f"⚠️ [{mode} MARKET CLOSE] {ticker} 매도 상태 확인 필요: "
