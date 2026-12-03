@@ -5,6 +5,8 @@ from server_runtime_binding import bind_server_function
 from dual_market_routing import is_market_selected
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+# Presentation order only; keep USA_ETF_INPUT_KEYS unchanged for data/scoring paths.
+USA_ETF_DISPLAY_ORDER = ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP")
 
 
 def _market_regime_mode_selected(mode):
@@ -261,7 +263,7 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        for key in USA_ETF_INPUT_KEYS:
+        for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
@@ -1477,6 +1479,7 @@ def usa_market_regime_thread():
 
 def install_market_regime_runtime(namespace):
     namespace.setdefault("is_market_selected", is_market_selected)
+    namespace.setdefault("USA_ETF_DISPLAY_ORDER", USA_ETF_DISPLAY_ORDER)
     names = (
         "_market_regime_startup_direction_notice", "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_state_default", "_market_regime_state_load",
@@ -1499,6 +1502,7 @@ def install_market_regime_runtime(namespace):
     # Export the shared input-key constant into that same namespace.
     return {
         "USA_ETF_INPUT_KEYS": USA_ETF_INPUT_KEYS,
+        "USA_ETF_DISPLAY_ORDER": USA_ETF_DISPLAY_ORDER,
         **{
             name: bind_server_function(globals()[name], namespace)
             for name in names
