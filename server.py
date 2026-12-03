@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.01
+# Version: 12.04.02
+# 12.04.02: Export USA empty-balance guard into the shared server namespace.
 # 12.04.01: AUTO adopts and exits opposite-direction USA ETF holdings before any reverse entry.
 # 12.03.35: Display USA ETF factor rows in VIXY, SOXX, QQQ, USO, IEF, UUP order.
 # 12.03.34: Color USA factor rows by the sign of each displayed component score.
@@ -82,7 +83,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.01"
+VERSION = "12.04.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
