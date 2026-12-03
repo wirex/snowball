@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
-from trading_time_policy import is_trade_time_allowed, TRADE_ALLOWED_WINDOWS
+from trading_time_policy import is_trade_time_allowed, get_trade_allowed_windows
 
 def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None, is_daily_strategy=False, single_attempt=False):
     """매수 실행.
@@ -1534,8 +1534,9 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
 
     # One non-bypassable allow-list for AUTO/manual BUY/SELL, stops and exits.
     _trade_time_now = _as_kst_datetime()
-    if not is_trade_time_allowed(mode, _trade_time_now):
-        _window = TRADE_ALLOWED_WINDOWS[mode]
+    _trade_windows = get_trade_allowed_windows(LIVE_CONFIG)
+    if not is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG):
+        _window = _trade_windows[mode]
         LIVE_CONFIG["LAST_ORDER_RESULT"] = {
             "ticker": ticker, "side": side,
             "requested_qty": float(qty or 0), "filled_qty": 0.0,
