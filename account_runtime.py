@@ -421,6 +421,7 @@ def _decision_engine_holding_qty(mode, holdings, ticker):
 def install_account_runtime(namespace):
     """Install account and holding readers into the shared server namespace."""
     names = (
+        "_account_usa_empty_snapshot_is_suspicious",
         "_account_balance_impl",
         "account_balance",
         "_get_position_snapshot",
