@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.26
+# Version: 12.03.27
+# 12.03.27: Force-refresh KIS AccessToken once on explicit EGW00123 expiry responses.
 # 12.03.26: Respect explicit CURRENT_MODE selection and suppress the unselected Decision Engine.
 # 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
 # 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
@@ -72,7 +73,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.26"
+VERSION = "12.03.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4877,15 +4878,29 @@ def _restore_kis_access_token_from_disk(now_ts=None):
     return True
 
 
-def get_access_token():
+def get_access_token(force=False, rejected_token=None):
+    """Return a cached KIS token, or force-refresh one explicitly rejected as expired."""
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
     global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS, KIS_TOKEN_LAST_ERROR
 
+    force_refresh = bool(force)
+    rejected_token = str(rejected_token or "").strip()
     now = time.time()
-    if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
-        return ACCESS_TOKEN
-    if _restore_kis_access_token_from_disk(now_ts=now):
-        return ACCESS_TOKEN
+    if force_refresh:
+        # Another worker may already have refreshed the exact token that this
+        # request used. Reuse that replacement instead of issuing another token.
+        if (
+            rejected_token
+            and ACCESS_TOKEN
+            and ACCESS_TOKEN != rejected_token
+            and now < TOKEN_EXPIRE_TIME - 600
+        ):
+            return ACCESS_TOKEN
+    else:
+        if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
+            return ACCESS_TOKEN
+        if _restore_kis_access_token_from_disk(now_ts=now):
+            return ACCESS_TOKEN
 
     # Fail early and explain missing local config without sending an invalid token request.
     missing = [
@@ -4907,16 +4922,70 @@ def get_access_token():
 
     with KIS_TOKEN_LOCK:
         now = time.time()
-        if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
-            return ACCESS_TOKEN
-        if _restore_kis_access_token_from_disk(now_ts=now):
-            return ACCESS_TOKEN
+        if force_refresh:
+            if (
+                rejected_token
+                and ACCESS_TOKEN
+                and ACCESS_TOKEN != rejected_token
+                and now < TOKEN_EXPIRE_TIME - 600
+            ):
+                return ACCESS_TOKEN
+        else:
+            if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
+                return ACCESS_TOKEN
+            if _restore_kis_access_token_from_disk(now_ts=now):
+                return ACCESS_TOKEN
         if now < KIS_TOKEN_RETRY_AFTER:
             return None
 
         base_url = str(CONFIG.get("URL_BASE") or "").strip().rstrip("/")
         app_key = str(CONFIG.get("APP_KEY") or "").strip()
         app_secret = str(CONFIG.get("APP_SECRET") or "").strip()
+
+        if force_refresh:
+            # Check whether another SnowBall process has already written a
+            # replacement token. The cache identity is scoped to URL/app keys.
+            cache_path = kis_access_token_cache_path(
+                SYS_DIR, base_url, app_key, app_secret
+            )
+            cached = load_kis_cached_access_token(
+                cache_path,
+                base_url,
+                app_key,
+                app_secret,
+                now_ts=now,
+                min_remaining_sec=0.0,
+            )
+            if (
+                rejected_token
+                and isinstance(cached, dict)
+                and str(cached.get("access_token") or "").strip() != rejected_token
+                and float(cached.get("expires_at") or 0.0) > now + 60.0
+            ):
+                ACCESS_TOKEN = str(cached.get("access_token") or "").strip()
+                TOKEN_EXPIRE_TIME = float(cached.get("expires_at") or 0.0)
+                log_to_file(
+                    "🔐 [AUTH] 다른 작업에서 갱신된 KIS AccessToken 재사용"
+                    " | 중복 재발급 생략"
+                )
+                return ACCESS_TOKEN
+
+            # Do not let the ordinary disk-restore path put the rejected token
+            # straight back into memory after a failed refresh.
+            try:
+                if os.path.exists(cache_path):
+                    os.remove(cache_path)
+            except OSError as cache_exc:
+                log_to_file(
+                    "⚠️ [AUTH] 만료 AccessToken 캐시 삭제 실패"
+                    f" | {type(cache_exc).__name__}"
+                )
+            ACCESS_TOKEN = ""
+            TOKEN_EXPIRE_TIME = 0.0
+            log_to_file(
+                "♻️ [AUTH] KIS EGW00123 확인 — 기존 AccessToken 폐기 후 강제 재발급"
+            )
+
         url = f"{base_url}/oauth2/tokenP"
         body = {
             "grant_type": "client_credentials",
