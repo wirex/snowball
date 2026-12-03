@@ -8770,7 +8770,6 @@ def check_market_time():
         return "0900" <= kst_str < "1530"
 
     if mode == "USA":
-    if mode == "USA":
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         usa_session = get_usa_session(now_kst)
 
