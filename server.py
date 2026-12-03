@@ -1822,12 +1822,17 @@ def send_telegram_message(
         and "[DIRECTION]" in str(msg)
         and "[DECISION ENGINE]" in str(msg)
     )
-    # Keep user commands and confirmed broker fills. Market-state/session
-    # chatter is silent; only separately confirmed buy/sell timing is automatic.
+    _telegram_startup_direction = (
+        "[STARTUP DIRECTION]" in str(msg)
+        and _telegram_decision_status
+    )
+    # Market-state chatter remains silent except for one fresh startup direction
+    # summary per selected market, after the Decision Engine returns a valid sample.
     if not (
         _manual_command_output
         or _verified_trade_fill
         or _telegram_market_timing
+        or _telegram_startup_direction
     ):
         return False
 
@@ -1965,6 +1970,7 @@ def send_telegram_message(
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
         and not _telegram_market_timing
+        and not _telegram_startup_direction
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and "시작 방향]" not in str(msg)
@@ -12077,6 +12083,26 @@ if __name__ == "__main__":
             f"🛑 [DAILY RISK STARTUP] 복원/세션 확인 실패 — 신규 자동진입 차단 "
             f"| {type(_daily_risk_start_error).__name__}: {_daily_risk_start_error}"
         )
+
+    # After restart, send exactly one fresh Decision Engine direction summary
+    # for the selected market. It is armed before workers start and is never
+    # reused as a trading signal or as an entry confirmation.
+    _startup_direction_mode = str(
+        _daily_risk_start_mode
+        or LIVE_CONFIG.get("CURRENT_MODE")
+        or CURRENT_MODE
+        or ""
+    ).upper().strip()
+    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = (
+        {_startup_direction_mode}
+        if _startup_direction_mode in ("KOR", "USA")
+        else set()
+    )
+    log_to_file(
+        f"🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
+        f"| market={_startup_direction_mode or 'NONE'} "
+        f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
+    )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
         "AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / "
