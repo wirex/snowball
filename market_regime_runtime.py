@@ -441,12 +441,18 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         candidate_direction = str(previous.get("candidate_direction") or "")
         candidate_count = int(previous.get("candidate_count") or 0)
         previous_sent_at = str(previous.get("sent_at") or "")
+        previous_score = previous.get("score")
+        previous_confidence = previous.get("confidence")
+        previous_status = previous.get("status")
     else:
         previous_direction = str(previous or "").upper()
         last_source_key = ""
         candidate_direction = ""
         candidate_count = 0
         previous_sent_at = ""
+        previous_score = None
+        previous_confidence = None
+        previous_status = ""
 
     if source_key == last_source_key:
         return False
@@ -493,10 +499,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                 "candidate_direction": candidate_direction,
                 "candidate_count": candidate_count,
                 "last_source_key": source_key,
-                "score": result.get("score"),
-                "status": result.get("status"),
+                # Retain the confirmed state while this opposing sample is pending.
+                "score": previous_score,
+                "confidence": previous_confidence,
+                "status": previous_status,
                 "sent_at": previous_sent_at,
-                }
+            }
             _market_regime_state_save()
             return False
 
@@ -521,9 +529,10 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_direction": direction if previous_direction else "",
             "candidate_count": candidate_count,
             "last_source_key": last_source_key,
-            "score": result.get("score"),
-            "confidence": result.get("confidence"),
-            "status": result.get("status"),
+            # Retain the confirmed state until Telegram confirms the transition.
+            "score": previous_score,
+            "confidence": previous_confidence,
+            "status": previous_status,
             "sent_at": previous_sent_at,
         }
         _market_regime_state_save()
