@@ -36,7 +36,7 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
     previous_cash = number(previous.get("cash"))
     previous_market_value = 0.0
     missing_market_value = 0.0
-    missing_tickers = []
+    current_ticker_keys = {str(key).upper().strip() for key in current_holdings.keys()}
     for ticker, item in previous_holdings.items():
         if not isinstance(item, dict):
             continue
@@ -44,11 +44,8 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
         price = number(item.get("current_price") or item.get("avg_price"))
         market_value = max(0.0, qty * price)
         previous_market_value += market_value
-        if str(ticker).upper().strip() not in {
-            str(key).upper().strip() for key in current_holdings.keys()
-        }:
+        if str(ticker).upper().strip() not in current_ticker_keys:
             missing_market_value += market_value
-            missing_tickers.append(str(ticker).upper().strip())
 
     previous_equity = max(previous_total, previous_cash + previous_market_value)
     if previous_equity <= 0.0:
