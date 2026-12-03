@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.18
+# Version: 12.03.19
+# 12.03.19: Apply identical confirmed Telegram timing rules to KOR and USA; remove USA-only NEUTRAL core-ETF gate.
 # 12.03.18: Fall back to each USA ETF’s newest persisted completed-cycle data when its current session feed is sparse.
 # 12.03.12: BULLISH=BUY, BEARISH=SELL; second NEUTRAL uses total-score change.
 # 12.03.11: Tie Telegram BUY/SELL timing alerts to actual strategy actions, not BULLISH/BEARISH alone.
@@ -64,7 +65,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.18"
+VERSION = "12.03.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
