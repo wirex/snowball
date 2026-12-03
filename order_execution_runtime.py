@@ -2147,6 +2147,7 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
                             f"🧮 [TRADE COUNT] {mode} {ticker} {side} transaction +1 "
                             f"| one count per position cycle | daily={_trade_count_after}"
                         )
+                        save_daily_risk_state(mode=mode, reason="TRADE_COUNT")
                     else:
                         log_to_file(
                             f"ℹ️ [TRADE COUNT] {mode} {ticker} {side} split fill/retry "
