@@ -11052,6 +11052,9 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         return False
 
     market_states = state.setdefault("market_close", {})
+    if not isinstance(market_states, dict):
+        market_states = {}
+        state["market_close"] = market_states
     session = market_states.get(mode) or {}
     close_window = get_market_close_window(mode, now_kst, LIVE_CONFIG)
 
@@ -11113,6 +11116,26 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                             remaining[ticker] = qty
                 except Exception:
                     remaining = {"BALANCE": "UNVERIFIED"}
+
+                # Never leave an unverified working SELL silently running past
+                # the configured window. Attempt to cancel its unfilled remainder
+                # and report the order state as unresolved until the broker confirms.
+                for ticker, pending in (session.get("pending_orders") or {}).items():
+                    if not isinstance(pending, dict):
+                        continue
+                    order_no = str(pending.get("order_no") or "").strip()
+                    cancel_ok = False
+                    if order_no:
+                        try:
+                            cancel_ok = bool(cancel_working_order(
+                                ticker, mode, order_no,
+                                str(pending.get("order_orgno") or ""),
+                            ))
+                        except Exception:
+                            cancel_ok = False
+                    remaining[f"{ticker}:ORDER"] = (
+                        "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
+                    )
                 return _finish("SOLD" if not remaining else "DEADLINE", remaining)
         return False
 
@@ -11246,11 +11269,16 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                     _save()
                     continue
 
+                last_cancel_attempt = float(pending.get("last_cancel_attempt", 0) or 0)
                 cancel_due = (
                     time.time() - submitted_at >= 2.0
                     or str(query.get("status") or "").upper() in ("PARTIAL", "NO_FILL")
                 )
-                if cancel_due and not bool(pending.get("cancel_requested_at")):
+                if (
+                    cancel_due
+                    and not bool(pending.get("cancel_requested_at"))
+                    and time.time() - last_cancel_attempt >= 2.0
+                ):
                     cancel_ok = cancel_working_order(
                         ticker, mode, order_no, str(pending.get("order_orgno") or "")
                     )
@@ -11336,7 +11364,7 @@ def _market_close_liquidation_tick(mode, now_kst=None):
             _save()
             continue
 
-        if order_status in ("PENDING", "PARTIAL") and order_no:
+        if order_status in ("PENDING", "PARTIAL"):
             pending_orders[ticker] = {
                 "order_no": order_no,
                 "order_orgno": order_orgno,
@@ -11344,7 +11372,15 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 "submitted_at": submitted_at,
                 "await_balance": False,
                 "cancel_requested_at": 0.0,
+                "unverified_order_number": not bool(order_no),
             }
+            if not order_no:
+                log_event_keepalive(
+                    f"MARKET_CLOSE_ORDER_NUMBER_MISSING_{mode}_{ticker}",
+                    f"🛑 [{mode} MARKET CLOSE] {ticker} 매도 접수/부분체결 상태이나 "
+                    "주문번호가 없어 중복 매도 금지 — 잔고/주문 확인 필요",
+                    interval_sec=10,
+                )
             _save()
             continue
 
