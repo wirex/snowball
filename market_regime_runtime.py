@@ -843,6 +843,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         # A renewed non-neutral target breaks any pending neutral sequence.
         market_state["candidate_direction"] = ""
         market_state["candidate_count"] = 0
+        _market_regime_notify_trade_timing(
+            mode, "BUY", pending_flip, result, now_kst,
+            "기존 포지션 정리 후 반대 방향 진입 조건 확인",
+        )
         if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
@@ -858,10 +862,6 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             return True
         signal_key = f"{mode}:{session_date}:REGIME_FLIP:{source_key}:{pending_flip}"
         reason = str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
-        _market_regime_notify_trade_timing(
-            mode, "BUY", pending_flip, result, now_kst,
-            "기존 포지션 정리 후 반대 방향 진입 조건 확인",
-        )
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
