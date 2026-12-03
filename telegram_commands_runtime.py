@@ -493,12 +493,10 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 "🤖 자동매매 ON\n"
                 + _auto_on_lock_notice
-                + "USA 자동주문: /auto on + Decision Engine 운영시간(18:00~익일 17:00 KST) 내 DAY/PREMARKET/REGULAR/AFTER 매수·매도 허용\n"
-                "USA 포지션: DAY/REGULAR/AFTER 종료 및 뉴욕 날짜 변경에도 강제청산하지 않고 익일 보유 가능\n"
-                "USA KIS GAP: KST 07:00~10:00 자동주문 중단 (거래 세션 미지원)\n"
-                "USA 엔진 일시중지: KST 17:00~18:00 자동주문 중단\n"
-                "USA 청산: 확정 추세반전/뉴트럴 2회 및 손절·위험관리 조건에서만 실행\n"
-                "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
+                + "USA 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서만 실행\n"
+                "USA GAP: KST 07:00~10:00 자동주문 중단\n"
+                "USA 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음\n"
+                "USA 청산: 확정 전략 청산 신호 및 손절·위험관리 조건에서 실행"
             )
         elif arg in ("off", "false", "0", "관망"):
             OBSERVATION_MODE = True
