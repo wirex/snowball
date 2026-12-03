@@ -379,6 +379,7 @@ The category prefix is applied at the final Telegram presentation layer after ma
 - The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.CURRENT_MODE` selects the active market (`KOR`/`USA`/ `AUTO`).
 - Explicit `CURRENT_MODE=USA` or `KOR` runs and publishes only that market's Decision Engine; an explicit sheet selection is never normalized to `AUTO`.
 - `CURRENT_MODE=AUTO` is the only mode that enables dual-market monitoring. When `DUAL_MARKET_MONITOR_ENABLED=TRUE`, both market engines may evaluate; when FALSE, the resolved active market is the only engine enabled. Telegram `/mode` remains the highest-priority explicit override.
+- After process restart, the selected market sends one compact Telegram current-direction summary after its first fresh completed-bar result is `READY` or confidence-qualified `PARTIAL`; `DATA_WAIT`, duplicate bars, and unconfirmed samples are not sent. The notice is informational and never triggers an order.
 - USA ETF inputs fall back per symbol to the newest persisted valid completed-candle cycle when the current session has insufficient data; current-session prices are retained when available.
 - Historical rows are not silently rewritten.
 
