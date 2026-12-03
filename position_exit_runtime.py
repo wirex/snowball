@@ -1,4 +1,4 @@
-"""Decision Engine trend/risk exit manager; scheduled end-of-day liquidation is KOR-only."""
+"""Decision Engine strategy/risk exits; worksheet CLOSE liquidation is managed separately."""
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
@@ -20,29 +20,21 @@ def _decision_engine_process_exit(mode, ticker, reason, now_kst):
         return False
     exit_requested_before = bool(position.get("exit_requested", False))
     exit_reason_before = str(position.get("exit_reason") or "")
-    if mode == "USA":
-        # Remove only legacy scheduled-close flags saved by older versions.
-        # Strategy/risk exits (trend reversal, confirmed NEUTRAL, Hard Stop) remain intact.
-        saved_reason = str(position.get("exit_reason") or "").upper().strip()
-        if saved_reason.startswith(("EOD_", "OVERNIGHT_")):
-            position["exit_requested"] = False
-            position["exit_reason"] = ""
-            position.pop("exit_source", None)
-            state["positions"][mode] = position
-            _decision_engine_trade_state_save()
-        # Ignore stale EOD/overnight reasons passed by a legacy caller after upgrade.
-        if str(reason or "").upper().startswith(("EOD_", "OVERNIGHT_")):
-            reason = ""
 
-    if mode == "KOR":
-        entry_session_date = str(position.get("session_date") or "")
-        current_session_date = now_kst.strftime("%Y%m%d")
-        if entry_session_date and current_session_date != entry_session_date:
-            position["exit_requested"] = True
-            position["exit_reason"] = "OVERNIGHT_SAFETY_EXIT"
-        elif now_kst.time().replace(tzinfo=None) >= dtime(15, 15):
-            position["exit_requested"] = True
-            position["exit_reason"] = "EOD_15_15"
+    # KOR and USA positions are both allowed to cross session and calendar-date
+    # boundaries. Clear only obsolete scheduled-close requests persisted by
+    # older releases; confirmed strategy and genuine risk exits remain active.
+    saved_reason = str(position.get("exit_reason") or "").upper().strip()
+    if saved_reason.startswith(("EOD_", "OVERNIGHT_")):
+        position["exit_requested"] = False
+        position["exit_reason"] = ""
+        position.pop("exit_source", None)
+        state["positions"][mode] = position
+        _decision_engine_trade_state_save()
+
+    # Ignore stale scheduled-close reasons passed by a legacy caller after upgrade.
+    if str(reason or "").upper().startswith(("EOD_", "OVERNIGHT_")):
+        reason = ""
     if reason and not str(position.get("exit_reason") or "").startswith(("EOD_", "OVERNIGHT_")):
         position["exit_requested"] = True
         position["exit_reason"] = str(reason)

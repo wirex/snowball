@@ -80,11 +80,14 @@ class RegularAutoSessionGateTests(unittest.TestCase):
     def kst(self, year, month, day, hour, minute=0):
         return datetime(year, month, day, hour, minute, tzinfo=KST)
 
-    def test_kor_allowed_window_boundaries(self):
+    def test_kor_allowed_window_boundaries_and_close_only_sells(self):
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 29)))
         self.assertTrue(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 10, 30)))
         self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 19)))
-        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 20)))
+        self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 3, 15, 20)))
+        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 20)))
+        self.assertTrue(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 29)))
+        self.assertFalse(self.gate("KOR", "SELL", self.kst(2026, 12, 3, 15, 30)))
 
     def test_kor_weekends_and_holidays_remain_blocked(self):
         self.assertFalse(self.gate("KOR", "BUY", self.kst(2026, 12, 5, 11)))
@@ -98,6 +101,9 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertTrue(self.gate("USA", "BUY", midnight))
         self.assertTrue(self.gate("USA", "SELL", before_end))
         self.assertFalse(self.gate("USA", "BUY", self.kst(2026, 12, 3, 5, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 50)))
+        self.assertTrue(self.gate("USA", "SELL", self.kst(2026, 12, 3, 5, 59)))
+        self.assertFalse(self.gate("USA", "SELL", self.kst(2026, 12, 3, 6, 0)))
 
     def test_usa_weekends_and_exchange_holidays_remain_blocked(self):
         # 00:00 KST on Nov 27 is 10:00 NY on Thanksgiving, Nov 26.
@@ -145,10 +151,51 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         )
         end = ORDER_SOURCE.index("    try:\n        qty = int(qty)", start)
         block = ORDER_SOURCE[start:end]
-        self.assertIn("is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG)", block)
+        self.assertIn("is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG, side=side)", block)
         self.assertIn("get_trade_allowed_windows(LIVE_CONFIG)", ORDER_SOURCE)
         self.assertIn("return False", block)
         self.assertNotIn("is_manual", block)
+
+    def test_market_close_liquidation_runner_uses_worksheet_close_and_priority(self):
+        self.assertIn("def _market_close_liquidation_tick(", SERVER_SOURCE)
+        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER_SOURCE)
+        self.assertIn('execute_order(\n                ticker, "SELL", order_qty', SERVER_SOURCE)
+        self.assertIn("is_market_close=True", SERVER_SOURCE)
+        self.assertIn("cancel_working_order(", SERVER_SOURCE)
+        self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
+        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
+
+    def test_market_close_priority_is_restored_from_persisted_state(self):
+        start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
+        end = SERVER_SOURCE.index(
+            "\ndef decision_engine_exit_monitor_thread(", start
+        )
+        close_runner = SERVER_SOURCE[start:end]
+        sync_call = close_runner.index("    _sync_active_flag()")
+        first_interval_check = close_runner.index(
+            "# If the ten-minute interval has ended", sync_call
+        )
+        self.assertLess(sync_call, first_interval_check)
+        self.assertIn('flags[mode] = {', close_runner)
+        self.assertIn('LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any_active', close_runner)
+
+    def test_close_deadline_requires_fresh_balance_before_flat_confirmation(self):
+        start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
+        end = SERVER_SOURCE.index(
+            "\ndef decision_engine_exit_monitor_thread(", start
+        )
+        close_runner = SERVER_SOURCE[start:end]
+        deadline_start = close_runner.index(
+            "# If the ten-minute interval has ended"
+        )
+        deadline_end = close_runner.index(
+            "    is_open, day_reason = is_trading_day", deadline_start
+        )
+        deadline = close_runner[deadline_start:deadline_end]
+        self.assertIn("balance_age > 20.0", deadline)
+        self.assertIn('remaining = {"BALANCE": "UNVERIFIED"}', deadline)
+        self.assertIn('remaining.get("BALANCE") == "UNVERIFIED"', deadline)
+        self.assertIn('bool(pending.get("await_balance"))', deadline)
 
     def test_order_modules_bind_the_automatic_session_gate(self):
         self.assertIn("is_regular_auto_trade_session(mode, side)", ORDER_SOURCE)

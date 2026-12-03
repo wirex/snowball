@@ -1542,22 +1542,49 @@ def _execute_order_impl(ticker, side, qty, order_price=None, is_manual=False, mo
         mode = "KOR"
 
     # One non-bypassable allow-list for AUTO/manual BUY/SELL, stops and exits.
+    # From the worksheet CLOSE time, BUY is blocked while SELL remains allowed
+    # only during the following ten-minute liquidation interval.
     _trade_time_now = _as_kst_datetime()
     _trade_windows = get_trade_allowed_windows(LIVE_CONFIG)
-    if not is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG):
+    if not is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG, side=side):
         _window = _trade_windows[mode]
+        _phase_label = (
+            _window.get("label", "")
+            if side == "BUY"
+            else f"{_window.get('label', '')} / SELL cutoff {_window.get('sell_end'):%H:%M}"
+        )
+        _reason = (
+            "BUY_DISABLED_AT_OR_AFTER_WORKSHEET_CLOSE"
+            if side == "BUY" and is_trade_time_allowed(mode, _trade_time_now, LIVE_CONFIG, side="SELL")
+            else f"OUTSIDE_ALLOWED_TRADE_TIME: {_phase_label}"
+        )
         LIVE_CONFIG["LAST_ORDER_RESULT"] = {
             "ticker": ticker, "side": side,
             "requested_qty": float(qty or 0), "filled_qty": 0.0,
             "avg_fill_price": 0.0, "order_no": "", "status": "BLOCKED",
-            "fully_filled": False,
-            "reason": f"OUTSIDE_ALLOWED_TRADE_TIME: {_window['label']}",
+            "fully_filled": False, "reason": _reason,
         }
         log_event_keepalive(
             f"ORDER_OUTSIDE_ALLOWED_TIME_{mode}_{side}",
             f"⏰ [{mode} TRADE WINDOW] 주문 차단 | {side} {ticker} "
-            f"| 현재 KST={_trade_time_now:%H:%M:%S} | 허용={_window['label']}",
-            interval_sec=60,
+            f"| 현재 KST={_trade_time_now:%H:%M:%S} "
+            f"| 정규={_window['label']} | 청산전용={_window.get('liquidation_label', '')}",
+            interval_sec=30,
+        )
+        return False
+
+    _close_state = (LIVE_CONFIG.get("MARKET_CLOSE_LIQUIDATION") or {}).get(mode) or {}
+    if side == "SELL" and bool(_close_state.get("active")) and not is_market_close:
+        LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+            "ticker": ticker, "side": side, "requested_qty": float(qty or 0),
+            "filled_qty": 0.0, "avg_fill_price": 0.0, "order_no": "",
+            "status": "BLOCKED", "fully_filled": False,
+            "reason": "MARKET_CLOSE_LIQUIDATION_HAS_ORDER_PRIORITY",
+        }
+        log_event_keepalive(
+            f"MARKET_CLOSE_PRIORITY_{mode}_{ticker}",
+            f"🛡️ [{mode} MARKET CLOSE] 전량청산 진행 중 — 별도 SELL 주문 대기",
+            interval_sec=30,
         )
         return False
 

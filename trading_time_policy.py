@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
@@ -76,10 +76,21 @@ def get_trade_allowed_windows(settings: dict | None = None) -> dict:
         if end is None:
             end = default_end
 
+        sell_end_dt = datetime.combine(datetime.min.date(), end) + timedelta(minutes=10)
+        sell_end = sell_end_dt.time()
         label = f"KST {start:%H:%M}~{end:%H:%M}"
         if start > end:
             label = f"KST {start:%H:%M}~익일 {end:%H:%M}"
-        windows[market] = {"start": start, "end": end, "label": label}
+        liquidation_label = f"KST {end:%H:%M}~{sell_end:%H:%M}"
+        if end > sell_end:
+            liquidation_label = f"KST {end:%H:%M}~익일 {sell_end:%H:%M}"
+        windows[market] = {
+            "start": start,
+            "end": end,
+            "sell_end": sell_end,
+            "label": label,
+            "liquidation_label": liquidation_label,
+        }
     return windows
 
 
@@ -98,12 +109,55 @@ def _as_kst(value: datetime | None = None) -> datetime:
     return value.astimezone(KST)
 
 
+def _clock_window_contains(current: time, start: time, end: time) -> bool:
+    """Check a half-open KST clock interval, including intervals across midnight."""
+    if start == end:
+        return True
+    if start < end:
+        return start <= current < end
+    return current >= start or current < end
+
+
+def get_market_close_window(
+    mode: str,
+    now: datetime | None = None,
+    settings: dict | None = None,
+) -> dict | None:
+    """Return the active 10-minute liquidation interval after the worksheet CLOSE.
+
+    The interval is [CLOSE, CLOSE+10m). The returned timestamps are KST-aware.
+    """
+    market = str(mode or "").upper().strip()
+    window = get_trade_allowed_windows(settings).get(market)
+    if not isinstance(window, dict) or window["start"] == window["end"]:
+        return None
+
+    current = _as_kst(now)
+    for day_offset in (0, -1):
+        close_date = current.date() + timedelta(days=day_offset)
+        close_at = datetime.combine(close_date, window["end"], tzinfo=KST)
+        deadline = close_at + timedelta(minutes=10)
+        if close_at <= current < deadline:
+            return {
+                "mode": market,
+                "close_at": close_at,
+                "deadline": deadline,
+                "session_key": f"{market}:{close_at:%Y%m%d%H%M}",
+            }
+    return None
+
+
 def is_trade_time_allowed(
     mode: str,
     now: datetime | None = None,
     settings: dict | None = None,
+    side: str | None = None,
 ) -> bool:
-    """Return whether the market is inside its current Google-Sheets KST order window."""
+    """Check KST worksheet order window with a sell-only 10-minute close interval.
+
+    BUY is allowed only before CLOSE. SELL remains allowed until CLOSE+10m.
+    With no side, retain the legacy open-to-close window semantics.
+    """
     market = str(mode or "").upper().strip()
     window = get_trade_allowed_windows(settings).get(market)
     if not isinstance(window, dict):
@@ -114,6 +168,12 @@ def is_trade_time_allowed(
     end = window["end"]
     if start == end:
         return True
-    if start < end:
-        return start <= current < end
-    return current >= start or current < end
+
+    normalized_side = str(side or "").upper().strip()
+    if normalized_side == "BUY":
+        return _clock_window_contains(current, start, end)
+    if normalized_side == "SELL":
+        return _clock_window_contains(current, start, window["sell_end"])
+    if normalized_side:
+        return False
+    return _clock_window_contains(current, start, end)
