@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.04
+# Version: 12.03.05
 # 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
 # 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
@@ -56,7 +56,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.04"
+VERSION = "12.03.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -149,7 +149,7 @@ from usa_market_time import (
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
 )
-from trading_time_policy import is_trade_time_allowed
+from trading_time_policy import is_trade_time_allowed, TRADE_ALLOWED_WINDOWS
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,

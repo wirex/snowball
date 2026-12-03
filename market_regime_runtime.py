@@ -441,12 +441,18 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         candidate_direction = str(previous.get("candidate_direction") or "")
         candidate_count = int(previous.get("candidate_count") or 0)
         previous_sent_at = str(previous.get("sent_at") or "")
+        previous_score = previous.get("score")
+        previous_confidence = previous.get("confidence")
+        previous_status = previous.get("status")
     else:
         previous_direction = str(previous or "").upper()
         last_source_key = ""
         candidate_direction = ""
         candidate_count = 0
         previous_sent_at = ""
+        previous_score = None
+        previous_confidence = None
+        previous_status = ""
 
     if source_key == last_source_key:
         return False
@@ -461,6 +467,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_count": 0,
             "last_source_key": source_key,
             "score": result.get("score"),
+            "confidence": result.get("confidence"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
         }
@@ -473,6 +480,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_count": 0,
             "last_source_key": source_key,
             "score": result.get("score"),
+            "confidence": result.get("confidence"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
         }
@@ -491,10 +499,12 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
                 "candidate_direction": candidate_direction,
                 "candidate_count": candidate_count,
                 "last_source_key": source_key,
-                "score": result.get("score"),
-                "status": result.get("status"),
+                # Retain the confirmed state while this opposing sample is pending.
+                "score": previous_score,
+                "confidence": previous_confidence,
+                "status": previous_status,
                 "sent_at": previous_sent_at,
-                }
+            }
             _market_regime_state_save()
             return False
 
@@ -519,8 +529,10 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_direction": direction if previous_direction else "",
             "candidate_count": candidate_count,
             "last_source_key": last_source_key,
-            "score": result.get("score"),
-            "status": result.get("status"),
+            # Retain the confirmed state until Telegram confirms the transition.
+            "score": previous_score,
+            "confidence": previous_confidence,
+            "status": previous_status,
             "sent_at": previous_sent_at,
         }
         _market_regime_state_save()
@@ -532,6 +544,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "candidate_count": 0,
         "last_source_key": source_key,
         "score": result.get("score"),
+        "confidence": result.get("confidence"),
         "status": result.get("status"),
         "sent_at": now_kst.isoformat(timespec="seconds"),
     }
@@ -541,6 +554,143 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         f"| {previous_direction or '초기'} → {direction}"
     )
     return True
+
+
+def _market_regime_notify_trade_window_start(mode, now_kst=None):
+    """Publish the last valid pre-window direction once when the configured order window starts."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+
+    try:
+        now_kst = _as_kst_datetime(now_kst)
+        window = TRADE_ALLOWED_WINDOWS.get(mode)
+        if not isinstance(window, dict):
+            return False
+
+        # This alert uses the same table as the final order gate. It is not tied
+        # to /auto and does not change any order permission.
+        current_clock = now_kst.time().replace(tzinfo=None)
+        if current_clock < window["start"] or not is_trade_time_allowed(mode, now_kst):
+            return False
+        is_open_day, _day_reason = is_trading_day(mode)
+        if not is_open_day:
+            return False
+
+        state = _market_regime_state_load()
+        if not isinstance(state, dict) or bool(state.get("state_load_error")):
+            return False
+        alert_dates = state.setdefault("trade_window_alerts", {"KOR": "", "USA": ""})
+        if not isinstance(alert_dates, dict):
+            alert_dates = {"KOR": "", "USA": ""}
+            state["trade_window_alerts"] = alert_dates
+        date_key = now_kst.strftime("%Y-%m-%d")
+        if str(alert_dates.get(mode) or "") == date_key:
+            return False
+
+        # _market_regime_notify_direction_change keeps the last reliable,
+        # confirmed direction from earlier completed samples. Read it before
+        # this tick scores the new sample at/after the start time.
+        notifications = state.get("notifications")
+        previous = notifications.get(mode) if isinstance(notifications, dict) else None
+        direction = ""
+        status = ""
+        score = None
+        confidence = None
+        source_key = ""
+        if isinstance(previous, dict):
+            direction = str(previous.get("direction") or "").upper().strip()
+            status = str(previous.get("status") or "").upper().strip()
+            score = previous.get("score")
+            confidence = previous.get("confidence")
+            source_key = str(previous.get("last_source_key") or "")
+        elif isinstance(previous, str):
+            direction = previous.upper().strip()
+            status = "RESTORED"
+
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL") or status not in {
+            "READY", "PARTIAL", "RESTORED"
+        }:
+            # On a first-ever run, the engine's in-memory last result is still
+            # the prior sample because this helper executes before the new tick.
+            try:
+                last_result = DECISION_ENGINE.last_result(mode) or {}
+            except Exception:
+                last_result = {}
+            last_status = str(last_result.get("status") or "").upper().strip()
+            last_direction = str(last_result.get("direction") or "").upper().strip()
+            last_confidence = _safe_float(last_result.get("confidence"), 0.0)
+            if (
+                last_status in {"READY", "PARTIAL"}
+                and last_direction in {"BULLISH", "BEARISH", "NEUTRAL"}
+                and (
+                    last_direction == "NEUTRAL"
+                    or last_status == "READY"
+                    or last_confidence >= 60.0
+                )
+            ):
+                direction = last_direction
+                status = last_status
+                score = last_result.get("score")
+                confidence = last_result.get("confidence")
+                source_key = str(
+                    last_result.get("data_key") or last_result.get("bar_key") or ""
+                )
+
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "WAIT"
+            status = "DATA_WAIT"
+
+        lights = {
+            "BULLISH": "🟢",
+            "BEARISH": "🔴",
+            "NEUTRAL": "🟡",
+            "WAIT": "⚪",
+        }
+        light = lights[direction]
+        score_text = (
+            f"{float(score):+.2f}/100"
+            if isinstance(score, (int, float)) else "산출 보류"
+        )
+        confidence_text = (
+            f"{float(confidence):.0f}%"
+            if isinstance(confidence, (int, float)) else "산출 보류"
+        )
+        message = (
+            f"{light} [{mode}] [SESSION] [DECISION ENGINE] START — {direction} 방향 시작\n"
+            f"• 기준: 주문 허용 시작 시각 직전 마지막 유효 상태\n"
+            f"• 직전 상태: {light} {direction}\n"
+            f"• 점수: {score_text} | 방향 합의도: {confidence_text} | 판정: {status or 'UNKNOWN'}\n"
+            f"• 주문 허용 시간: {window.get('label') or '설정 테이블 참조'}\n"
+            "• 이 알림은 시장 방향 안내이며, 주문 실행과는 별개입니다.\n"
+            "• 실제 주문은 /auto 및 기존 주문·리스크·거래소 세션 조건을 모두 통과해야 합니다."
+        )
+        sent = bool(send_telegram_message(message, apply_direction_light=False))
+        if not sent:
+            log_event_keepalive(
+                f"TRADE_WINDOW_DIRECTION_ALERT_{mode}",
+                f"⚠️ [{mode}] 주문 허용 시작 방향 알림 전송 실패 — 다음 평가 주기에 재시도",
+                interval_sec=60,
+            )
+            return False
+
+        alert_dates[mode] = date_key
+        state["trade_window_alerts"] = alert_dates
+        _market_regime_state_save()
+        log_to_file(
+            f"✅ [{mode}] 주문 허용 시작 방향 Telegram 전송 "
+            f"| direction={direction} | status={status} | source={source_key or '-'} "
+            f"| start={window['start'].strftime('%H:%M')} KST"
+        )
+        return True
+    except Exception as exc:
+        log_event_keepalive(
+            f"TRADE_WINDOW_DIRECTION_ALERT_ERROR_{mode}",
+            f"⚠️ [{mode}] 주문 허용 시작 방향 알림 오류: {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        return False
+
 
 def _market_regime_publish_status(mode, result, now_kst=None):
     """Write each distinct evaluated market sample to the log and worksheet."""
@@ -1190,6 +1340,7 @@ def _market_regime_kor_tick(now_kst=None, market=None):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
+    _market_regime_notify_trade_window_start("KOR", now_kst=now_kst)
     result = _market_regime_kor_result(now_kst, market)
     _market_regime_publish_status("KOR", result, now_kst=now_kst)
     _market_regime_apply_direction("KOR", result, now_kst=now_kst)
@@ -1202,6 +1353,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active("USA", now_kst):
         return _market_regime_engine_window_wait_result("USA", now_kst)
+    _market_regime_notify_trade_window_start("USA", now_kst=now_kst)
     session = get_usa_session(now_kst)
     fetch_started = time.perf_counter()
     snapshot = _market_regime_fetch_usa_snapshot(
@@ -1316,7 +1468,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
-        "_market_regime_publish_status",
+        "_market_regime_notify_trade_window_start", "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
         "_market_regime_clear_usa_neutral_score_state",
