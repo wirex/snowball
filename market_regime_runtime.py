@@ -501,79 +501,18 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         action = "BUY" if direction == "BULLISH" else "SELL"
         confirmation_text = "서로 다른 완료봉 2개에서 같은 방향 연속 확인"
     else:
-        # NEUTRAL scores are noisy. A single score move is only a candidate:
-        # require >=3 points in the same direction on two consecutive,
-        # distinct completed samples (two score-to-score movements).
-        try:
-            neutral_count = max(0, int(previous.get("telegram_neutral_count") or 0))
-        except (TypeError, ValueError, OverflowError):
-            neutral_count = 0
-        previous_score = _safe_float(previous.get("telegram_neutral_score"), None)
+        # NEUTRAL is a holding/transition state, not a BUY/SELL timing signal.
+        # Keep the score and state thresholds untouched; clear all timing
+        # candidates so neutral score momentum cannot leak into a later regime.
         previous.update({
             "telegram_last_source_key": source_key,
             "telegram_candidate_direction": "",
             "telegram_candidate_count": 0,
-            "telegram_neutral_count": neutral_count + 1,
-            "telegram_neutral_score": score,
+            **neutral_reset,
         })
-        if neutral_count < 1 or previous_score is None:
-            previous.update({
-                "telegram_neutral_candidate_action": "",
-                "telegram_neutral_candidate_count": 0,
-                "telegram_neutral_candidate_deltas": [],
-            })
-            notifications[mode] = previous
-            _market_regime_state_save()
-            return False
-
-        delta = score - previous_score
-        if abs(delta) < 3.0:
-            previous.update({
-                "telegram_neutral_candidate_action": "",
-                "telegram_neutral_candidate_count": 0,
-                "telegram_neutral_candidate_deltas": [],
-            })
-            notifications[mode] = previous
-            _market_regime_state_save()
-            return False
-
-        candidate_action = "BUY" if delta > 0 else "SELL"
-
-        # NEUTRAL score-momentum confirmation is shared by KOR and USA.
-        previous_action = str(
-            previous.get("telegram_neutral_candidate_action") or ""
-        ).upper()
-        try:
-            previous_count = max(
-                0, int(previous.get("telegram_neutral_candidate_count") or 0)
-            )
-        except (TypeError, ValueError, OverflowError):
-            previous_count = 0
-        prior_deltas = previous.get("telegram_neutral_candidate_deltas")
-        if not isinstance(prior_deltas, list):
-            prior_deltas = []
-        if previous_action == candidate_action:
-            candidate_count = previous_count + 1
-            candidate_deltas = (prior_deltas + [delta])[-2:]
-        else:
-            candidate_count = 1
-            candidate_deltas = [delta]
-        previous.update({
-            "telegram_neutral_candidate_action": candidate_action,
-            "telegram_neutral_candidate_count": candidate_count,
-            "telegram_neutral_candidate_deltas": candidate_deltas,
-        })
-        if candidate_count < 2:
-            notifications[mode] = previous
-            _market_regime_state_save()
-            return False
-
-        action = candidate_action
-        delta_text = " → ".join(f"{value:+.2f}" for value in candidate_deltas)
-        confirmation_text = (
-            "NEUTRAL 점수 3점 이상 같은 방향 변화 2회 연속 확인 "
-            f"| 연속 변화={delta_text}"
-        )
+        notifications[mode] = previous
+        _market_regime_state_save()
+        return False
 
     action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
     action_icon = "🟢" if action == "BUY" else "🔴"
