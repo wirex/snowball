@@ -5,7 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.22
+# Version: 12.03.25
+# 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
+# 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
+# 12.03.23: Intermediate KOR overnight-hold policy; superseded by worksheet CLOSE+10 liquidation in 12.03.24.
 # 12.03.22: Suppress NEUTRAL score-slope timing alerts; require confirmed BULLISH/BEARISH state.
 # 12.03.21: Persist daily risk counters/equity baselines across restarts and skip duplicate same-session resets.
 # 12.03.20: Preserve fixed 70/30 trend-momentum allocation and guarantee USA snapshot session metadata.
@@ -68,7 +71,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.22"
+VERSION = "12.03.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -163,7 +166,7 @@ from usa_market_time import (
 )
 from trading_time_policy import (
     is_trade_time_allowed, TRADE_ALLOWED_WINDOWS,
-    get_trade_allowed_windows, parse_trade_time_value,
+    get_trade_allowed_windows, get_market_close_window, parse_trade_time_value,
 )
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
@@ -1089,7 +1092,7 @@ def is_regular_auto_trade_session(mode, side="BUY", now_kst=None):
     if not is_open:
         return False
 
-    if not is_trade_time_allowed(market, current_kst, LIVE_CONFIG):
+    if not is_trade_time_allowed(market, current_kst, LIVE_CONFIG, side=order_side):
         return False
 
     if market == "KOR":
@@ -1219,13 +1222,25 @@ def notify_market_session_boundaries():
             trade_window_label = str(
                 trade_window.get("label") or "워크시트 시간표 확인 불가"
             )
-            order_window_active = is_trade_time_allowed(
-                market, now_kst, LIVE_CONFIG
+            buy_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG, side="BUY"
+            )
+            sell_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG, side="SELL"
+            )
+            if buy_window_active:
+                order_phase_label = "매수·매도 허용"
+            elif sell_window_active:
+                order_phase_label = "청산 전용 (신규 매수 차단)"
+            else:
+                order_phase_label = "허용 시간 외"
+            liquidation_label = str(
+                trade_window.get("liquidation_label") or "CLOSE+10분"
             )
             order_window_lines = [
                 f"• 주문 허용 시간(SETTING): {trade_window_label}",
-                "• 현재 시각의 주문 시간창: "
-                + ("허용 시간 내" if order_window_active else "허용 시간 외"),
+                f"• 청산 전용 시간(SETTING): {liquidation_label}",
+                f"• 현재 시각의 주문 구분: {order_phase_label}",
             ]
 
             # Advance the hidden observer state for the non-selected market.
@@ -7509,6 +7524,58 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
+def cancel_working_order(ticker, mode, order_no, order_orgno=""):
+    """Cancel only the unfilled remainder of a forced market-close SELL order."""
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    order_no = str(order_no or "").strip()
+    order_orgno = str(order_orgno or "").strip()
+    if not ticker or not order_no:
+        return False
+
+    if mode == "USA":
+        return _cancel_passive_entry_order(ticker, mode, order_no, order_orgno)
+
+    if mode != "KOR" or not order_orgno:
+        return False
+
+    try:
+        is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
+        url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-rvsecncl"
+        tr_id = "VTTC0803U" if is_mock else "TTTC0803U"
+        data = {
+            "CANO": CONFIG.get("CANO"),
+            "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+            "KRX_FWDG_ORD_ORGNO": order_orgno,
+            "ORGN_ODNO": order_no,
+            "ORD_DVSN": "01",
+            "RVSE_CNCL_DVSN_CD": "02",
+            "ORD_QTY": "0",
+            "ORD_UNPR": "0",
+            "QTY_ALL_ORD_YN": "Y",
+        }
+        response = kis_request(
+            "POST", url, headers=build_headers(tr_id), json=data, timeout=8
+        ).json()
+        if str(response.get("rt_cd")) == "0":
+            log_to_file(
+                f"🧹 [MARKET CLOSE CANCEL] KOR {ticker} 미체결 잔량 취소 접수 "
+                f"| ODNO={order_no}"
+            )
+            return True
+        log_to_file(
+            f"⚠️ [MARKET CLOSE CANCEL] KOR {ticker} 취소 실패 "
+            f"| ODNO={order_no} | {response.get('msg1') or response.get('msg_cd')}"
+        )
+        return False
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [MARKET CLOSE CANCEL] KOR {ticker} 취소 예외 "
+            f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
 
 
 def get_current_order_result():
@@ -7525,200 +7592,6 @@ def get_current_order_result():
     return {}
 
 
-
-
-def _close_manual_positions_at_market_close(mode, close_reason=""):
-    """Close /b-managed positions at final close, independently of /auto.
-
-    KOR: 15:20~15:30 KST close window.
-    USA: final AFTER close only (KST 06:50~07:00); DAY is an intermediate boundary.
-    """
-    mode = str(mode or "").upper().strip()
-    close_reason = str(close_reason or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return True
-    if mode == "USA" and close_reason != "USA_AFTER":
-        return True
-
-    state = _manual_position_get_state()
-    positions = state.setdefault("positions", {})
-    tracked = [
-        (str(ticker).upper().strip(), position)
-        for ticker, position in list(positions.items())
-        if isinstance(position, dict)
-        and str(position.get("mode") or "").upper().strip() == mode
-    ]
-    if not tracked:
-        return True
-
-    try:
-        account_balance(mode=mode, force=True)
-    except Exception as exc:
-        log_event_keepalive(
-            f"MANUAL_EOD_BALANCE_ERROR_{mode}",
-            f"⚠️ [MANUAL EOD] {mode} 잔고 조회 실패: {type(exc).__name__}: {exc}",
-            interval_sec=60,
-        )
-        return False
-
-    cache = BALANCE_CACHE.get(mode, {}) or {}
-    cache_ts = float(cache.get("timestamp", 0) or 0)
-    cache_age = time.time() - cache_ts if cache_ts > 0 else float("inf")
-    if cache_ts <= 0 or cache_age > 45.0:
-        log_event_keepalive(
-            f"MANUAL_EOD_BALANCE_STALE_{mode}",
-            f"🟡 [MANUAL EOD] {mode} 최신 잔고 미확인 — 매도 보류 (age={cache_age:.1f}s)",
-            interval_sec=60,
-        )
-        return False
-
-    holdings = {
-        str(key).upper().strip(): value
-        for key, value in (cache.get("holdings") or {}).items()
-        if isinstance(value, dict)
-    }
-    failed = []
-
-    for ticker, position in tracked:
-        info = holdings.get(ticker) or {}
-        try:
-            actual_qty = max(0.0, float(info.get("qty", 0) or 0))
-        except (TypeError, ValueError, OverflowError):
-            failed.append(ticker)
-            continue
-
-        if actual_qty <= 0:
-            _manual_position_remove(state, ticker)
-            continue
-
-        pending_side = str(position.get("pending_side") or "").upper().strip()
-        if pending_side in ("SELL", "SELL_SUBMITTING", "SELL_UNCERTAIN"):
-            order_no = str(position.get("pending_order_no") or "").strip()
-            if order_no:
-                fill = _query_order_fill(
-                    ticker, "SELL", mode, order_no,
-                    float(position.get("pending_requested_qty", actual_qty) or actual_qty),
-                )
-                position["last_order_status"] = str(fill.get("status") or "UNKNOWN")
-                position["last_order_filled_qty"] = float(fill.get("filled_qty", 0) or 0)
-                position["last_order_fill_price"] = float(fill.get("avg_fill_price", 0) or 0)
-                _manual_position_save_state(state)
-            log_event_keepalive(
-                f"MANUAL_EOD_SELL_PENDING_{ticker}",
-                f"🟡 [MANUAL EOD] {ticker} 기존 매도 주문 확인 중 — 중복 매도 방지",
-                interval_sec=60,
-            )
-            continue
-
-        if pending_side == "BUY":
-            failed.append(ticker)
-            log_event_keepalive(
-                f"MANUAL_EOD_BUY_PENDING_{ticker}",
-                f"⚠️ [MANUAL EOD] {ticker} 매수 체결 확인 중 — 매도 보류",
-                interval_sec=60,
-            )
-            continue
-
-        now_ts = time.time()
-        if now_ts - float(position.get("last_attempt_ts", 0) or 0) < 30.0:
-            failed.append(ticker)
-            continue
-
-        sell_qty = int(actual_qty)
-        if sell_qty <= 0:
-            failed.append(ticker)
-            continue
-
-        if mode == "USA":
-            bid, ask = fetch_usa_bid_ask(ticker)
-            fallback_price = float(info.get("current_price", 0) or 0)
-            order_price = float(bid or fallback_price or 0)
-            if order_price <= 0 or (ask > 0 and bid > ask):
-                failed.append(ticker)
-                log_event_keepalive(
-                    f"MANUAL_EOD_QUOTE_WAIT_{ticker}",
-                    f"⚠️ [MANUAL EOD] {ticker} 매도호가 미확인 — 재시도",
-                    interval_sec=30,
-                )
-                continue
-            order_price = round(order_price, 2)
-        else:
-            order_price = None
-
-        position.update({
-            "pending_side": "SELL_SUBMITTING",
-            "pending_reason": "MARKET_CLOSE",
-            "pending_since_ts": now_ts,
-            "pending_before_qty": actual_qty,
-            "pending_requested_qty": sell_qty,
-            "last_attempt_ts": now_ts,
-        })
-        _manual_position_save_state(state)
-
-        try:
-            order_ok = execute_order(
-                ticker, "SELL", sell_qty,
-                order_price=order_price,
-                is_manual=True,
-                mode=mode,
-                is_market_close=True,
-                single_attempt=True,
-            )
-            order_result = dict(get_current_order_result())
-            order_no = str(order_result.get("order_no") or "").strip()
-            order_status = str(order_result.get("status") or "UNKNOWN").upper()
-            rejected = order_status in (
-                "REJECTED", "FAILED", "NOT_SENT", "BLOCKED", "CANCELLED", "CANCELED"
-            )
-            accepted = bool(order_ok) or bool(order_no) or (
-                not rejected and order_status in (
-                    "PENDING", "PARTIAL", "FILLED", "SUBMITTED",
-                    "SUBMISSION_UNKNOWN", "UNKNOWN",
-                )
-            )
-            if accepted:
-                position.update({
-                    "pending_side": "SELL" if order_no else "SELL_UNCERTAIN",
-                    "pending_order_no": order_no,
-                    "pending_reason": "MARKET_CLOSE",
-                    "last_order_status": order_status,
-                    "last_order_ok": bool(order_ok),
-                    "last_order_filled_qty": float(order_result.get("filled_qty", 0) or 0),
-                    "last_order_fill_price": float(order_result.get("avg_fill_price", 0) or 0),
-                })
-                _manual_position_save_state(state)
-                send_telegram_message(
-                    f"🌙 [MANUAL MARKET CLOSE] {ticker} 장마감 전량 매도 제출\n"
-                    f"• 시장: {mode} | 요청: {sell_qty}주\n"
-                    f"• 상태: {order_status} | 주문번호: {order_no or '확인 대기'}\n"
-                    "• /auto OFF와 무관하게 처리하며 중복 매도하지 않습니다.",
-                    apply_direction_light=False,
-                )
-            else:
-                position.update({
-                    "pending_side": "",
-                    "pending_reason": "",
-                    "pending_order_no": "",
-                    "last_order_status": order_status,
-                    "last_attempt_ts": now_ts,
-                })
-                _manual_position_save_state(state)
-                failed.append(ticker)
-        except Exception as exc:
-            position.update({
-                "pending_side": "SELL_UNCERTAIN",
-                "pending_reason": "MARKET_CLOSE",
-                "last_order_status": "EXCEPTION",
-                "last_error": f"{type(exc).__name__}: {exc}",
-            })
-            _manual_position_save_state(state)
-            failed.append(ticker)
-            log_to_file(
-                f"🛑 [MANUAL EOD] {ticker} 매도 결과 불확실 — 중복 주문 차단: "
-                f"{type(exc).__name__}: {exc}"
-            )
-
-    return not failed
 
 
 def _range_guard_blocks_non_guard_sell(side, ticker, is_range_guard=False):
@@ -8526,323 +8399,6 @@ def manual_position_guard_thread():
 
 
 
-def close_all_positions_at_market_close(close_reason=""):
-    """KOR 장마감 강제 청산
-
-    USA 전략 포지션은 이 함수의 자동 EOD 청산 대상이 아니다.
-
-    핵심 보호:
-    1) 실제 주문 전송 성공을 1차 성공으로 인정한다.
-    2) 주문 직후 잔고가 아직 반영되지 않았다고 같은 수량을 재매도하지 않는다.
-    3) 잔고 확인은 주문 후 충분히 기다린 뒤, 제한된 횟수로만 수행한다.
-    4) 이미 매도 성공한 종목은 당일 장마감 청산 완료 후보로 기록한다.
-    """
-    global BALANCE_REFRESH_REQUESTED
-
-    with STATE_LOCK:
-        if not IS_ENGINE_RUNNING:
-            log_to_file(
-                "🛑 [MARKET_CLOSE_CANCEL] 엔진이 중지 상태이므로 장마감 강제 청산을 취소합니다."
-            )
-            return False
-
-    # ★ 동일 장마감 루틴의 중복 실행 방지
-    # check_market_time()은 짧은 주기로 반복 호출되므로, 장마감 함수 자체가
-    # 완료 상태를 기억하지 않으면 /auto off(관망) 모드에서 동일 메시지/처리가 반복된다.
-    if bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False)):
-        return True
-
-    # 다른 스레드가 이미 장마감 처리를 수행 중이면 재진입하지 않는다.
-    if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
-        log_to_file("ℹ️ [MARKET_CLOSE] 장마감 처리 이미 진행 중 → 중복 호출 무시")
-        return True
-
-    mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-    if mode not in ("KOR", "USA"):
-        mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
-
-    # 장마감 처리 중임을 다른 스레드에 명시한다.
-    LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = True
-    LIVE_CONFIG["MARKET_CLOSE_TS"] = time.time()
-
-    _manual_eod_ok = _close_manual_positions_at_market_close(mode, close_reason)
-    if not _manual_eod_ok:
-        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-        log_event_keepalive(
-            f"MANUAL_EOD_RETRY_{mode}",
-            f"⚠️ [MANUAL EOD] {mode} 수동 포지션 장마감 매도 미완료 — 잔고/주문상태 확인 후 재시도",
-            interval_sec=30,
-        )
-        return False
-
-    if is_observation_mode():
-        obs_close_msg = (
-            f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리"
-        )
-        # Keep the observation-mode lifecycle notice separate from the virtual P&L report.
-        _obs_virtual_daily_summary = ""
-        if mode == "KOR":
-            try:
-                _obs_virtual_daily_summary = format_kor_observation_virtual_daily_summary(
-                    close_open_position=True
-                ) or ""
-            except Exception as _kor_virtual_close_error:
-                log_to_file(
-                    f"⚠️ [KOR OBS VIRTUAL] 장마감 집계 실패: "
-                    f"{type(_kor_virtual_close_error).__name__}: {_kor_virtual_close_error}"
-                )
-                _obs_virtual_daily_summary = (
-                    "📊 [당일 가상매매 집계] KOR\n⚠️ 집계 실패 — 로그를 확인해 주세요."
-                )
-        elif mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
-            try:
-                _obs_virtual_daily_summary = format_usa_observation_virtual_daily_summary(
-                    close_open_position=True
-                ) or ""
-            except Exception as _usa_virtual_close_error:
-                log_to_file(
-                    f"⚠️ [USA OBS VIRTUAL] AFTER 장마감 집계 실패: "
-                    f"{type(_usa_virtual_close_error).__name__}: {_usa_virtual_close_error}"
-                )
-                _obs_virtual_daily_summary = (
-                    "📊 [당일 가상매매 집계] USA\n⚠️ 집계 실패 — 로그를 확인해 주세요."
-                )
-        log_to_all(COL_SUMM, obs_close_msg)
-        # /auto off(관망) 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
-        send_telegram_message(obs_close_msg)
-        if _obs_virtual_daily_summary:
-            log_to_all(COL_SUMM, _obs_virtual_daily_summary)
-            send_telegram_message(_obs_virtual_daily_summary)
-        LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-        LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-        # ★ 핵심: /auto off(관망)에서도 장마감 처리를 1회만 수행
-        LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
-        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
-            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = _as_kst_datetime().astimezone(
-                ZoneInfo("America/New_York")
-            ).strftime("%Y%m%d")
-            log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 관망 모드 청산 처리 완료 — 07:00 일일 초기화 가능")
-        return True
-
-    target_lev = str(USA_LEV if mode == "USA" else KOR_LEV).strip().upper()
-    target_inv = str(USA_INV if mode == "USA" else KOR_INV).strip().upper()
-
-    log_to_all(
-        COL_SUMM,
-        f"🚨 [MARKET_CLOSE] 장마감 강제 청산 프로세스 개시 ({mode})",
-    )
-
-    targets = (target_lev, target_inv)
-    _manual_state_close = _manual_position_get_state()
-    _manual_tickers_close = {
-        str(key).upper().strip()
-        for key in (_manual_state_close.get("positions") or {})
-    }
-    _managed_close_tickers = _manual_tickers_close
-    if _managed_close_tickers:
-        targets = tuple(t for t in targets if t not in _managed_close_tickers)
-        log_to_file(
-            "🛡️ [MARKET_CLOSE] /b 수동 등록 포지션은 별도 감시 중이므로 일괄청산에서 제외 "
-            f"| manual={sorted(_manual_tickers_close)}"
-        )
-    order_success = set()
-
-    try:
-        # -------------------------------------------------------------
-        # 1. 최초 잔고를 한 번만 읽는다.
-        #    잔고 응답이 오래된 캐시이면 "보유 없음"으로 오판하지 않는다.
-        # -------------------------------------------------------------
-        _, _, holdings = account_balance(mode=mode, force=True)
-        balance_snapshot = BALANCE_CACHE.get(mode, {}) or {}
-        balance_ts = float(balance_snapshot.get("timestamp", 0) or 0)
-        balance_age = time.time() - balance_ts if balance_ts > 0 else float("inf")
-        if balance_age > 45.0:
-            log_event_keepalive(
-                f"MARKET_CLOSE_BALANCE_STALE_{mode}",
-                f"⚠️ [MARKET_CLOSE] {mode} 잔고 최신 확인 실패(age={balance_age:.1f}s) "
-                "| 보유 여부를 확인할 수 없어 청산 완료로 처리하지 않음",
-                interval_sec=30,
-            )
-            return False
-
-        norm_holdings = {
-            str(k).strip().upper(): v
-            for k, v in (holdings or {}).items()
-        }
-        initial_target_positions = {}
-        for ticker in targets:
-            info = norm_holdings.get(ticker, {}) or {}
-            qty = float(info.get("qty", 0) or 0)
-            if mode == "KOR":
-                qty = int(qty)
-            if qty > 0:
-                initial_target_positions[ticker] = qty
-
-        if not initial_target_positions:
-            no_position_msg = (
-                f"✅ [MARKET_CLOSE] {mode} 청산 대상 없음 — "
-                f"{target_lev}/{target_inv} 미보유, 당일 청산 처리 완료"
-            )
-            log_to_all(COL_SUMM, no_position_msg)
-            send_telegram_message(no_position_msg)
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
-            return True
-
-        for ticker in targets:
-            info = norm_holdings.get(ticker, {}) or {}
-            qty = float(info.get("qty", 0) or 0)
-            if mode == "KOR":
-                qty = int(qty)
-            if qty <= 0:
-                continue
-
-            log_to_file(
-                f"⏳ [MARKET_CLOSE] {ticker} {qty}주 청산 주문 전송"
-            )
-
-            order_price = (
-                float(info.get("current_price", 0) or 0)
-                if mode == "USA"
-                else None
-            )
-
-            # ★ 주문 자체의 성공 여부를 우선 기록한다.
-            ok = execute_order(
-                ticker,
-                "SELL",
-                qty,
-                order_price=order_price,
-                is_manual=False,
-                mode=mode,
-                is_market_close=True,
-            )
-
-            if ok:
-                order_success.add(ticker)
-                log_to_file(
-                    f"✅ [MARKET_CLOSE_ORDER_OK] {ticker} {qty}주 매도 주문 성공"
-                    " → 잔고 반영 대기, 중복 매도 금지"
-                )
-            else:
-                log_to_file(
-                    f"❌ [MARKET_CLOSE_ORDER_FAIL] {ticker} {qty}주 매도 주문 자체 실패"
-                )
-
-        BALANCE_REFRESH_REQUESTED = True
-
-        # -------------------------------------------------------------
-        # 2. 국내장은 15:20~15:30 동시호가 구간이다.
-        #    이 구간에는 체결/잔고가 즉시 확정되지 않을 수 있으므로
-        #    ★ 잔고 재조회도 하지 않고 ★ 재매도도 하지 않는다.
-        # -------------------------------------------------------------
-        if mode == "KOR":
-            from datetime import datetime
-            from zoneinfo import ZoneInfo
-
-            close_deadline = datetime.now(ZoneInfo("Asia/Seoul")).replace(
-                hour=15, minute=30, second=0, microsecond=0
-            )
-
-            while True:
-                now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-                remain = (close_deadline - now_kst).total_seconds()
-                if remain <= 0:
-                    break
-
-                wait_sec = min(10.0, max(1.0, remain))
-                log_to_file(
-                    f"⏳ [MARKET_CLOSE_WAIT] 국내 동시호가 대기 "
-                    f"→ 15:30까지 {remain:.0f}초 | 재매도 금지"
-                )
-                time.sleep(wait_sec)
-
-            # 15:30 이후에 실제 체결 결과/잔고를 처음 확인한다.
-            time.sleep(2.0)
-
-        # -------------------------------------------------------------
-        # 3. 15:30 이후 잔고 확인.
-        #    확인만 하고 자동 재매도하지 않는다.
-        # -------------------------------------------------------------
-        _, _, verify_holdings = account_balance(mode=mode, force=True)
-        verify_norm = {
-            str(k).strip().upper(): v
-            for k, v in (verify_holdings or {}).items()
-        }
-
-        remaining = {}
-        for ticker in targets:
-            info = verify_norm.get(ticker, {}) or {}
-            qty = float(info.get("qty", 0) or 0)
-            if mode == "KOR":
-                qty = int(qty)
-            if qty > 0:
-                remaining[ticker] = qty
-
-        # 주문 성공 종목이 잔고에 남아 있으면 '미체결/잔고 반영 확인 필요'로 기록.
-        # ★ 절대로 여기서 같은 수량을 재매도하지 않는다.
-        pending_after_close = {
-            t: q for t, q in remaining.items() if t in order_success
-        }
-        order_failed_remaining = {
-            t: q for t, q in remaining.items() if t not in order_success
-        }
-
-        # -------------------------------------------------------------
-        # 4. 최종 판정
-        # -------------------------------------------------------------
-        if order_success and not order_failed_remaining:
-            if pending_after_close:
-                log_to_all(
-                    COL_SUMM,
-                    "⚠️ [MARKET_CLOSE_PENDING] 15:30 이후에도 잔고가 남아 있습니다: "
-                    f"{list(pending_after_close.items())} → 자동 재매도하지 않음",
-                )
-            else:
-                result_msg = "✅ [MARKET_CLOSE] 장마감 전량 청산 결과 확인 완료!"
-                log_to_all(COL_SUMM, result_msg)
-                send_telegram_message(result_msg)
-
-            if not pending_after_close:
-                LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-                LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-                LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-                return True
-
-            LIVE_CONFIG["CURRENT_POSITION"] = (
-                "BULLISH"
-                if any((t in (USA_LEV,KOR_LEV)) and q>0 for t,q in pending_after_close.items())
-                else "BEARISH"
-            )
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            return False
-
-        if order_failed_remaining:
-            result_msg = (
-                "❌ [MARKET_CLOSE_FAIL] 주문 자체가 실패한 종목이 남아 있습니다: "
-                f"{list(order_failed_remaining.items())}"
-            )
-            log_to_all(COL_SUMM, result_msg)
-            send_telegram_message(result_msg)
-        else:
-            result_msg = "❌ [MARKET_CLOSE_FAIL] 장마감 청산 주문 자체가 실패했습니다."
-            log_to_all(COL_SUMM, result_msg)
-            send_telegram_message(result_msg)
-        # ★ 이번 장마감 사이클은 종료. 같은 세션에서 자동 재호출하지 않는다.
-        LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-        return False
-
-    finally:
-        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
-            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = _as_kst_datetime().astimezone(
-                ZoneInfo("America/New_York")
-            ).strftime("%Y%m%d")
-            log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 전량 청산 처리 시도 완료 — 07:00 일일 초기화 가능")
-        BALANCE_REFRESH_REQUESTED = True
 def stop_loss_thread():
     """고정 비율 Hard Stop을 최후의 비상 안전장치로 감시하는 전담 스레드.
 
@@ -9269,29 +8825,15 @@ def _set_ai_final_direction(direction):
 
 
 def check_market_time():
-    """Keep KOR close handling; route USA across supported sessions without EOD liquidation."""
+    """Gate the legacy KOR session loop; scheduled close never liquidates holdings."""
     mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     now_kst = _as_kst_datetime()
     kst_str = now_kst.strftime("%H%M")
 
     if mode == "KOR":
-        if "1520" <= kst_str <= "1530":
-            # 장마감 강제청산은 기존대로 한 번 수행하되, 이 가드 시간에도
-            # Quant 분석/매매 신호 처리는 계속한다. 일반 매매는 주문 시간 게이트가 막는다.
-            if not LIVE_CONFIG.get("MARKET_CLOSE_DONE"):
-                if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED"):
-                    close_msg = "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
-                    log_to_all(COL_SUMM, close_msg)
-                    send_telegram_message(close_msg)
-                    LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
-                close_all_positions_at_market_close()
-            return True
-        elif kst_str < "0900":
-            return False
-        elif kst_str > "1530":
-            return False
-        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
-        return True
+        # Regular-session state only. KOR positions may carry overnight; actual
+        # exits must come from confirmed strategy signals or independent risk guards.
+        return "0900" <= kst_str < "1530"
 
     if mode == "USA":
         now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
@@ -11449,7 +10991,7 @@ def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
 
 
 def _decision_engine_poll_positions(mode, now_kst):
-    """Reconcile positions, retain USA holdings overnight, and keep the KOR EOD exit."""
+    """Reconcile positions without scheduling exits at KOR session or date boundaries."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return
@@ -11468,27 +11010,24 @@ def _decision_engine_poll_positions(mode, now_kst):
         return
 
     reason = str(position.get("exit_reason") or "") if position.get("exit_requested") else ""
-    if mode == "KOR":
-        current_date = now_kst.strftime("%Y%m%d")
-        entry_date = str(position.get("session_date") or "")
-        if entry_date and entry_date != current_date:
-            reason = "OVERNIGHT_SAFETY_EXIT"
-        local_now = now_kst
-        local_clock = local_now.time().replace(tzinfo=None)
-        if local_clock >= dtime(15, 15):
-            reason = "EOD_15_15"
-    else:
-        # Clear legacy auto-EOD flags once after upgrade. Real strategy/risk exits
-        # (NEUTRAL confirmation, trend reversal, Hard Stop, etc.) are preserved.
-        if reason.upper().startswith(("EOD_", "OVERNIGHT_")):
-            position["exit_requested"] = False
-            position["exit_reason"] = ""
-            position.pop("exit_source", None)
-            state["positions"][mode] = position
-            _decision_engine_trade_state_save()
-            reason = ""
-        local_now = now_kst.astimezone(ZoneInfo("America/New_York"))
+    # Discard EOD/overnight exit requests persisted by older releases. These
+    # were calendar/session liquidation policies, not strategy or risk exits.
+    saved_reason = str(position.get("exit_reason") or "").upper().strip()
+    if saved_reason.startswith(("EOD_", "OVERNIGHT_")):
+        position["exit_requested"] = False
+        position["exit_reason"] = ""
+        position.pop("exit_source", None)
+        state["positions"][mode] = position
+        _decision_engine_trade_state_save()
+        reason = ""
+    elif reason.upper().startswith(("EOD_", "OVERNIGHT_")):
+        reason = ""
 
+    local_now = (
+        now_kst
+        if mode == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York"))
+    )
     if not reason:
         return
     market_open, _market_reason = is_trading_day(mode=mode)
@@ -11502,17 +11041,455 @@ def _decision_engine_poll_positions(mode, now_kst):
         DECISION_EXIT_LAST_POLL[mode] = poll_key
     _decision_engine_process_exit(mode, ticker, reason, now_kst)
 
+def _market_close_liquidation_tick(mode, now_kst=None):
+    """Sell tracked market positions from worksheet CLOSE through CLOSE+10m."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+
+    now_kst = _as_kst_datetime(now_kst)
+    state = _decision_engine_trade_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+
+    market_states = state.setdefault("market_close", {})
+    if not isinstance(market_states, dict):
+        market_states = {}
+        state["market_close"] = market_states
+    session = market_states.get(mode) or {}
+    if not isinstance(session, dict):
+        session = {}
+    close_window = get_market_close_window(mode, now_kst, LIVE_CONFIG)
+
+    def _sync_active_flag():
+        flags = LIVE_CONFIG.setdefault("MARKET_CLOSE_LIQUIDATION", {})
+        flags[mode] = {
+            "active": bool(session.get("active")),
+            "session_key": str(session.get("session_key") or ""),
+            "deadline_kst": str(session.get("deadline_kst") or ""),
+        }
+        any_active = any(
+            bool(item.get("active"))
+            for item in flags.values()
+            if isinstance(item, dict)
+        )
+        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any_active
+
+    # Restore the close-priority gate immediately after restart as well as
+    # during normal in-process updates. The state is persisted per market.
+    _sync_active_flag()
+
+    def _save():
+        market_states[mode] = session
+        state["market_close"] = market_states
+        _decision_engine_trade_state_save()
+        _sync_active_flag()
+
+    def _finish(outcome, remaining=None):
+        remaining = remaining if isinstance(remaining, dict) else {}
+        session["active"] = False
+        session["completed"] = outcome == "SOLD"
+        session["outcome"] = outcome
+        session["finished_at_kst"] = now_kst.isoformat()
+        session["remaining"] = dict(remaining)
+        _save()
+        summary = (
+            f"✅ [{mode} MARKET CLOSE] 전량 청산 확인 완료 "
+            f"| 기준={session.get('close_at_kst')} | 기한={session.get('deadline_kst')}"
+            if outcome == "SOLD"
+            else
+            f"🚨 [{mode} MARKET CLOSE] 10분 청산 시간 종료 — 잔여수량 확인 필요 "
+            f"| 잔여={remaining or '잔고 확인 불가'} "
+            f"| 기준={session.get('close_at_kst')} | 기한={session.get('deadline_kst')}"
+        )
+        log_to_all(COL_SUMM, summary)
+        send_telegram_message(summary)
+        return outcome == "SOLD"
+
+    # If the ten-minute interval has ended, freeze orders and report any residue.
+    if close_window is None:
+        if session.get("active"):
+            try:
+                deadline = datetime.fromisoformat(str(session.get("deadline_kst") or ""))
+            except Exception:
+                deadline = None
+            if deadline is not None and deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+            if deadline is not None and now_kst >= deadline:
+                remaining = {}
+                try:
+                    _, _, holdings = account_balance(mode=mode, force=True)
+                    balance_cache = BALANCE_CACHE.get(mode, {}) or {}
+                    balance_ts = float(balance_cache.get("timestamp", 0) or 0)
+                    balance_age = (
+                        max(0.0, time.time() - balance_ts)
+                        if balance_ts > 0 else float("inf")
+                    )
+                    if balance_ts <= 0 or balance_age > 20.0:
+                        remaining = {"BALANCE": "UNVERIFIED"}
+                    else:
+                        norm_holdings = {
+                            str(key).upper().strip(): value
+                            for key, value in (holdings or {}).items()
+                            if isinstance(value, dict)
+                        }
+                        for ticker in (session.get("tickers") or []):
+                            qty = max(0.0, float((norm_holdings.get(str(ticker).upper().strip()) or {}).get("qty", 0) or 0))
+                            if qty > 0:
+                                remaining[ticker] = qty
+                except Exception:
+                    remaining = {"BALANCE": "UNVERIFIED"}
+
+                # Never leave an unverified working SELL silently running past
+                # the configured window. Attempt cancellation where possible.
+                # A fresh zero holding is definitive for the requested position
+                # quantity; a filled order awaiting balance refresh is not itself
+                # an outstanding order once the fresh balance is flat.
+                pending_at_deadline = session.get("pending_orders") or {}
+                if isinstance(pending_at_deadline, dict):
+                    for ticker, pending in pending_at_deadline.items():
+                        if not isinstance(pending, dict):
+                            continue
+                        ticker_key = str(ticker or "").upper().strip()
+                        order_no = str(pending.get("order_no") or "").strip()
+                        cancel_ok = bool(pending.get("cancel_requested_at"))
+                        if order_no and not cancel_ok and not bool(pending.get("await_balance")):
+                            try:
+                                cancel_ok = bool(cancel_working_order(
+                                    ticker_key, mode, order_no,
+                                    str(pending.get("order_orgno") or ""),
+                                ))
+                            except Exception:
+                                cancel_ok = False
+                        if remaining.get(ticker_key, 0) > 0 or (
+                            remaining.get("BALANCE") == "UNVERIFIED"
+                        ):
+                            remaining[f"{ticker_key}:ORDER"] = (
+                                "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
+                            )
+                return _finish("SOLD" if not remaining else "DEADLINE", remaining)
+        return False
+
+    is_open, day_reason = is_trading_day(mode=mode, now_kst=now_kst)
+    if not is_open:
+        return False
+
+    session_key = str(close_window.get("session_key") or "")
+    if str(session.get("session_key") or "") != session_key:
+        manual_state = _manual_position_get_state()
+        manual_positions = (manual_state or {}).get("positions") or {}
+        manual_tickers = {
+            str(ticker).upper().strip()
+            for ticker, item in manual_positions.items()
+            if isinstance(item, dict)
+            and str(item.get("mode") or "").upper().strip() == mode
+        }
+        strategy_tickers = (
+            [KOR_LEV, KOR_INV] if mode == "KOR" else [USA_LEV, USA_INV]
+        )
+        ledger_position = (state.get("positions") or {}).get(mode)
+        ledger_ticker = (
+            str(ledger_position.get("ticker") or "").upper().strip()
+            if isinstance(ledger_position, dict) else ""
+        )
+        targets = {
+            str(ticker).upper().strip()
+            for ticker in (strategy_tickers + list(manual_tickers) + [ledger_ticker])
+            if str(ticker or "").strip()
+        }
+        session = {
+            "session_key": session_key,
+            "close_at_kst": close_window["close_at"].isoformat(),
+            "deadline_kst": close_window["deadline"].isoformat(),
+            "started_at_kst": now_kst.isoformat(),
+            "active": True,
+            "completed": False,
+            "outcome": "IN_PROGRESS",
+            "tickers": sorted(targets),
+            "manual_tickers": sorted(manual_tickers),
+            "pending_orders": {},
+            "retry_after": {},
+            "reported": False,
+        }
+        market_states[mode] = session
+        state["market_close"] = market_states
+        _decision_engine_trade_state_save()
+        _sync_active_flag()
+        start_msg = (
+            f"🔒 [{mode} MARKET CLOSE] 워크시트 CLOSE 도달 "
+            f"| 신규 BUY 차단 | {close_window['close_at']:%H:%M}~"
+            f"{close_window['deadline']:%H:%M} KST 전량 청산 시작"
+        )
+        log_to_all(COL_SUMM, start_msg)
+        send_telegram_message(start_msg)
+
+    if bool(session.get("completed")) or not bool(session.get("active")):
+        return False
+
+    # AUTO OFF remains a hard block for strategy-owned automatic orders. /b-managed
+    # positions are handled as manual sells, consistent with their independent guard.
+    manual_tickers = set(session.get("manual_tickers") or [])
+    pending_orders = session.setdefault("pending_orders", {})
+    retry_after = session.setdefault("retry_after", {})
+    if not isinstance(pending_orders, dict):
+        pending_orders = {}
+        session["pending_orders"] = pending_orders
+    if not isinstance(retry_after, dict):
+        retry_after = {}
+        session["retry_after"] = retry_after
+
+    try:
+        account_balance(mode=mode, force=True)
+    except Exception as exc:
+        log_event_keepalive(
+            f"MARKET_CLOSE_BALANCE_{mode}",
+            f"⚠️ [{mode} MARKET CLOSE] 잔고 갱신 실패: {type(exc).__name__}: {exc}",
+            interval_sec=10,
+        )
+        return False
+
+    balance_cache = BALANCE_CACHE.get(mode, {}) or {}
+    balance_ts = float(balance_cache.get("timestamp", 0) or 0)
+    balance_age = max(0.0, time.time() - balance_ts) if balance_ts > 0 else float("inf")
+    if balance_ts <= 0 or balance_age > 20.0:
+        log_event_keepalive(
+            f"MARKET_CLOSE_STALE_BALANCE_{mode}",
+            f"⏳ [{mode} MARKET CLOSE] 최신 잔고 확인 대기 | age={balance_age:.1f}s",
+            interval_sec=10,
+        )
+        return False
+    raw_holdings = balance_cache.get("holdings") or {}
+    holdings = {
+        str(key).upper().strip(): value
+        for key, value in raw_holdings.items()
+        if isinstance(value, dict)
+    }
+
+    for ticker in list(session.get("tickers") or []):
+        ticker = str(ticker or "").upper().strip()
+        if not ticker:
+            continue
+        info = holdings.get(ticker) or holdings.get(ticker.upper()) or {}
+        try:
+            remaining_qty = max(0.0, float(info.get("qty", 0) or 0))
+        except (TypeError, ValueError, OverflowError):
+            remaining_qty = 0.0
+
+        pending = pending_orders.get(ticker)
+        if isinstance(pending, dict):
+            submitted_at = float(pending.get("submitted_at", 0) or 0)
+            cancel_requested_at = float(pending.get("cancel_requested_at", 0) or 0)
+            order_no = str(pending.get("order_no") or "").strip()
+
+            # After a full fill or a successful cancel, require a newer broker
+            # balance snapshot before calculating and submitting any remainder.
+            if bool(pending.get("await_balance")):
+                required_after = max(submitted_at, cancel_requested_at)
+                if balance_ts <= required_after:
+                    continue
+                pending_orders.pop(ticker, None)
+                _save()
+                pending = None
+            else:
+                query = {}
+                if not order_no:
+                    # An accepted order with no recoverable order number is
+                    # ambiguous. Only a fresh zero balance can clear the lock;
+                    # never submit a duplicate SELL against an unknown live order.
+                    if remaining_qty <= 0:
+                        pending_orders.pop(ticker, None)
+                        _save()
+                    else:
+                        log_event_keepalive(
+                            f"MARKET_CLOSE_ORDER_NO_ID_{mode}_{ticker}",
+                            f"🛑 [{mode} MARKET CLOSE] {ticker} 원주문번호 확인 불가 "
+                            "| 잔량 재매도 잠금 — 중복 SELL 방지",
+                            interval_sec=15,
+                        )
+                    continue
+                try:
+                    query = _query_order_fill(
+                        ticker, "SELL", mode, order_no,
+                        float(pending.get("requested_qty", 0) or 0),
+                    ) or {}
+                except Exception as query_error:
+                    log_event_keepalive(
+                        f"MARKET_CLOSE_ORDER_QUERY_{mode}_{ticker}",
+                        f"⚠️ [{mode} MARKET CLOSE] {ticker} 체결 조회 실패: {query_error}",
+                        interval_sec=10,
+                    )
+
+                if str(query.get("status") or "").upper() == "FILLED":
+                    pending["await_balance"] = True
+                    pending["submitted_at"] = time.time()
+                    _save()
+                    continue
+
+                last_cancel_attempt = float(pending.get("last_cancel_attempt", 0) or 0)
+                cancel_due = (
+                    time.time() - submitted_at >= 2.0
+                    or str(query.get("status") or "").upper() in ("PARTIAL", "NO_FILL")
+                )
+                if (
+                    cancel_due
+                    and not bool(pending.get("cancel_requested_at"))
+                    and time.time() - last_cancel_attempt >= 2.0
+                ):
+                    cancel_ok = cancel_working_order(
+                        ticker, mode, order_no, str(pending.get("order_orgno") or "")
+                    )
+                    if cancel_ok:
+                        pending["cancel_requested_at"] = time.time()
+                        pending["await_balance"] = True
+                        _save()
+                    else:
+                        pending["last_cancel_attempt"] = time.time()
+                        _save()
+                continue
+
+        if remaining_qty <= 0:
+            retry_after.pop(ticker, None)
+            continue
+
+        # Do not start or resubmit a liquidation order after the configured deadline.
+        if now_kst >= close_window["deadline"]:
+            continue
+        if time.time() < float(retry_after.get(ticker, 0) or 0):
+            continue
+
+        is_manual = ticker in manual_tickers
+        if is_observation_mode() and not is_manual:
+            log_event_keepalive(
+                f"MARKET_CLOSE_AUTO_OFF_{mode}",
+                f"👁️ [{mode} MARKET CLOSE] /auto OFF — 전략 포지션 실주문 청산 보류 "
+                "| /auto ON에서 실제 전량 청산",
+                interval_sec=60,
+            )
+            retry_after[ticker] = time.time() + 15.0
+            _save()
+            continue
+
+        order_qty = int(remaining_qty)
+        if order_qty <= 0:
+            log_event_keepalive(
+                f"MARKET_CLOSE_FRACTIONAL_{mode}_{ticker}",
+                f"⚠️ [{mode} MARKET CLOSE] {ticker} 잔량 {remaining_qty:g}주 "
+                "| 정수 주문수량으로 변환 불가",
+                interval_sec=30,
+            )
+            continue
+
+        log_to_file(
+            f"📤 [{mode} MARKET CLOSE] {ticker} 전량 매도 주문 "
+            f"| qty={order_qty:g} | remaining={remaining_qty:g} "
+            f"| deadline={close_window['deadline']:%H:%M:%S}"
+        )
+        try:
+            execute_order(
+                ticker, "SELL", order_qty,
+                is_manual=is_manual,
+                mode=mode,
+                is_market_close=True,
+                single_attempt=True,
+            )
+            result = get_current_order_result() or {}
+        except Exception as order_error:
+            try:
+                result = get_current_order_result() or {}
+            except Exception:
+                result = {}
+            # A transport exception may happen after KIS accepted the order.
+            # Treat every raised exception as ambiguous even if the local
+            # result still says NOT_SENT; never retry without an order ID or
+            # a fresh zero-balance confirmation.
+            result = dict(result) if isinstance(result, dict) else {}
+            result.update({
+                "status": "PENDING_UNVERIFIED",
+                "fully_filled": False,
+                "reason": f"{type(order_error).__name__}: {order_error}",
+            })
+            log_event_keepalive(
+                f"MARKET_CLOSE_ORDER_EXCEPTION_{mode}_{ticker}",
+                f"⚠️ [{mode} MARKET CLOSE] {ticker} 매도 상태 확인 필요: "
+                f"{type(order_error).__name__}: {order_error}",
+                interval_sec=10,
+            )
+
+        order_status = str(result.get("status") or "UNKNOWN").upper()
+        order_no = str(result.get("order_no") or "").strip()
+        order_orgno = str(result.get("order_orgno") or "").strip()
+        fully_filled = bool(result.get("fully_filled")) or order_status == "FILLED"
+        submitted_at = time.time()
+
+        if fully_filled:
+            pending_orders[ticker] = {
+                "order_no": order_no,
+                "order_orgno": order_orgno,
+                "requested_qty": float(order_qty),
+                "submitted_at": submitted_at,
+                "await_balance": True,
+                "cancel_requested_at": 0.0,
+            }
+            _save()
+            continue
+
+        if order_status in ("PENDING", "PARTIAL", "UNKNOWN", "PENDING_UNVERIFIED") or order_no:
+            pending_orders[ticker] = {
+                "order_no": order_no,
+                "order_orgno": order_orgno,
+                "requested_qty": float(order_qty),
+                "submitted_at": submitted_at,
+                "await_balance": False,
+                "cancel_requested_at": 0.0,
+                "unverified_order_number": not bool(order_no),
+            }
+            if not order_no:
+                log_event_keepalive(
+                    f"MARKET_CLOSE_ORDER_NUMBER_MISSING_{mode}_{ticker}",
+                    f"🛑 [{mode} MARKET CLOSE] {ticker} 매도 접수/상태 불명이나 "
+                    "주문번호가 없어 중복 매도 금지 — 잔고/주문 확인 필요",
+                    interval_sec=10,
+                )
+            _save()
+            continue
+
+        retry_after[ticker] = time.time() + 2.0
+        _save()
+
+    # Evaluate current broker holdings and pending orders to determine completion.
+    refreshed_cache = BALANCE_CACHE.get(mode, {}) or {}
+    refreshed_holdings = refreshed_cache.get("holdings") or {}
+    remaining = {}
+    pending_any = False
+    for ticker in list(session.get("tickers") or []):
+        info = refreshed_holdings.get(ticker) or {}
+        try:
+            qty = max(0.0, float(info.get("qty", 0) or 0))
+        except (TypeError, ValueError, OverflowError):
+            qty = 0.0
+        if qty > 0:
+            remaining[ticker] = qty
+        if isinstance(pending_orders.get(ticker), dict):
+            pending_any = True
+
+    if not remaining and not pending_any:
+        return _finish("SOLD", {})
+    _save()
+    return False
 
 def decision_engine_exit_monitor_thread():
-    """Maintain strategy/risk exits; only KOR has a scheduled end-of-day liquidation."""
+    """Monitor strategy exits and execute worksheet-driven 10-minute market-close liquidation."""
     log_to_file(
-        "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 "
-        "| KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지"
+        "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 및 워크시트 CLOSE+10분 청산 감시 시작 "
+        "| KOR/USA 모두 CLOSE 시각부터 신규 BUY 차단 / 10분 내 전량 SELL"
     )
     while True:
         try:
             if IS_ENGINE_RUNNING:
                 now_kst = _as_kst_datetime()
+                # CLOSE liquidation gets priority over independent strategy/risk SELLs.
+                _market_close_liquidation_tick("KOR", now_kst)
+                _market_close_liquidation_tick("USA", now_kst)
                 _decision_engine_poll_positions("KOR", now_kst)
                 _decision_engine_poll_positions("USA", now_kst)
         except Exception as exc:
