@@ -3,6 +3,7 @@
 ## Shared missing-data handling
 - Generalize the previous-cycle fallback from QQQ/SOXX-only DAY anchors and slow IEF/UUP context to all six USA ETF inputs: QQQ, SOXX, VIXY, USO, IEF, and UUP.
 - When an ETF has no usable current-session trend, search that symbol's own SQLite database for the newest completed 5-minute session/cycle group with a valid trend.
+- If that cycle has only 1-minute candles, aggregate its own completed 1-minute bars into real 5-minute candles and run the same trend-quality checks.
 - Keep exchange, source session, and trade-cycle groups separate; never splice candles across a session or venue to manufacture continuity.
 - Use the common 10-candle trend model for QQQ/SOXX and the existing support-ETF sparse regression (at least 4 real 5-minute candles spanning 15 minutes) for VIXY/USO/IEF/UUP.
 - Retain a newer current-session quote when available. Fill missing quote/time and missing momentum horizons from that ETF's latest valid stored history. If there is no current snapshot, rebuild it from the newest valid per-symbol history.
