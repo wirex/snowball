@@ -51,7 +51,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("_fetch_kis_usa_instrument_snapshot", installed)
         self.assertTrue(callable(installed["_fetch_kis_usa_simple_snapshot"]))
 
-    def test_kor_0800_1600_and_usa_24_hour_windows(self):
+    def test_kor_and_usa_analysis_are_active_24_hours(self):
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
             "dtime": dtime,
@@ -63,21 +63,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         def at(hour, minute=0, second=0):
             return datetime(2026, 11, 30, hour, minute, second, tzinfo=kst)
 
-        # USA analysis is active at every KST clock time, including the old 17:00~18:00 pause.
-        for hour in range(24):
-            self.assertTrue(is_active("USA", at(hour)), f"USA {hour:02d}:00")
-        self.assertTrue(is_active("USA", at(0, 0)))
-        self.assertTrue(is_active("USA", at(17, 59, 59)))
-        self.assertTrue(is_active("USA", at(23, 59, 59)))
-
-        # KOR scoring window remains unchanged.
-        self.assertTrue(is_active("KOR", at(8, 0)))
-        self.assertTrue(is_active("KOR", at(15, 59)))
-        self.assertFalse(is_active("KOR", at(7, 59)))
-        self.assertFalse(is_active("KOR", at(16, 0)))
+        # Analysis is continuously active for both markets; this is not an order schedule.
+        for mode in ("KOR", "USA"):
+            for hour in range(24):
+                self.assertTrue(is_active(mode, at(hour)), f"{mode} {hour:02d}:00")
+            self.assertTrue(is_active(mode, at(0, 0)))
+            self.assertTrue(is_active(mode, at(7, 59, 59)))
+            self.assertTrue(is_active(mode, at(16, 0)))
+            self.assertTrue(is_active(mode, at(23, 59, 59)))
+        self.assertFalse(is_active("WAIT", at(12, 0)))
 
 
-    def test_kor_worker_and_direct_engine_ticks_obey_0800_1600_window(self):
+    def test_kor_worker_and_direct_engine_ticks_run_24h_without_order_schedule(self):
         worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
         worker = SERVER[worker_start:worker_end]
@@ -90,7 +87,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         self.assertIn('"_market_regime_engine_window_active"', REGIME)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', worker)
-        self.assertIn("if not window_active:", worker)
+        self.assertNotIn("window_active", worker)
+        self.assertIn("분석시간=24시간", worker)
+        self.assertNotIn("08:00~16:00", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
@@ -222,26 +221,36 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
                 "score": 20.0,
             }
 
-        # First scoreable sample sets a baseline silently; same state stays silent.
+        # Initial BULLISH/BEARISH/NEUTRAL status is announced only after two
+        # distinct, scoreable completed samples, regardless of /auto or order hours.
         self.assertFalse(notify("USA", result("NEUTRAL", "bar-1"), start))
         self.assertFalse(notify("USA", result("NEUTRAL", "bar-2"), start + timedelta(seconds=10)))
-        self.assertEqual(messages, [])
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-3"), start + timedelta(seconds=20)))
+        self.assertEqual(len(messages), 1)
         self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
 
-        # A change must be seen on two distinct completed bars. No time-based
-        # Telegram cooldown remains, so the second confirmation sends right away.
-        self.assertFalse(notify("USA", result("BULLISH", "bar-3"), start + timedelta(seconds=20)))
-        self.assertTrue(notify("USA", result("BULLISH", "bar-4"), start + timedelta(seconds=30)))
-        self.assertEqual(len(messages), 1)
+        # Later direction changes still require two different completed samples.
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-4"), start + timedelta(seconds=30)))
+        self.assertFalse(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
+        self.assertTrue(notify("USA", result("BULLISH", "bar-6"), start + timedelta(seconds=50)))
+        self.assertEqual(len(messages), 2)
         self.assertEqual(state["notifications"]["USA"]["direction"], "BULLISH")
 
-        # Identical state is ignored again; the reverse transition also sends
-        # as soon as its second distinct completed sample confirms it.
-        self.assertFalse(notify("USA", result("BULLISH", "bar-5"), start + timedelta(seconds=40)))
-        self.assertFalse(notify("USA", result("NEUTRAL", "bar-6"), start + timedelta(seconds=50)))
-        self.assertTrue(notify("USA", result("NEUTRAL", "bar-7"), start + timedelta(seconds=55)))
-        self.assertEqual(len(messages), 2)
+        # Stable states stay silent; the reverse transition is also confirmed twice.
+        self.assertFalse(notify("USA", result("BULLISH", "bar-7"), start + timedelta(seconds=55)))
+        self.assertFalse(notify("USA", result("NEUTRAL", "bar-8"), start + timedelta(seconds=60)))
+        self.assertTrue(notify("USA", result("NEUTRAL", "bar-9"), start + timedelta(seconds=65)))
+        self.assertEqual(len(messages), 3)
         self.assertEqual(state["notifications"]["USA"]["direction"], "NEUTRAL")
+
+        # DATA_WAIT is never a Telegram direction signal.
+        data_wait = result("NEUTRAL", "bar-10")
+        data_wait["status"] = "DATA_WAIT"
+        self.assertFalse(notify("USA", data_wait, start + timedelta(seconds=70)))
+        self.assertEqual(len(messages), 3)
+        notifier_start = REGIME.index("def _market_regime_notify_direction_change(")
+        notifier_end = REGIME.index("def _market_regime_publish_status(", notifier_start)
+        self.assertNotIn("is_regular_auto_trade_session", REGIME[notifier_start:notifier_end])
         self.assertNotIn("MARKET_REGIME_TELEGRAM_MIN_INTERVAL_SEC", SERVER)
         self.assertNotIn("sent_at_ts", REGIME)
 
@@ -362,7 +371,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("COL_SUMM, message, dedup_sec=5", notice)
         self.assertIn('("TELEGRAM", "SHEET")', notice)
         self.assertIn("notify_market_session_boundaries()", SERVER[SERVER.index("_system_start_msg ="):])
-        self.assertIn("KOR 08:00~16:00 KST / USA 24시간", SERVER)
+        self.assertIn("분석시간=24시간 (00:00~24:00 KST)", SERVER)
 
     def test_session_and_boot_messages_pass_the_telegram_background_filter(self):
         start = SERVER.index("def send_telegram_message(")
