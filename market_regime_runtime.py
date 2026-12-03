@@ -2,8 +2,28 @@
 from __future__ import annotations
 
 from server_runtime_binding import bind_server_function
+from dual_market_routing import is_market_selected
 
 USA_ETF_INPUT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+
+
+def _market_regime_mode_selected(mode):
+    """Honor explicit sheet/Telegram market selection before dual AUTO routing."""
+    config = globals().get("LIVE_CONFIG")
+    if not isinstance(config, dict):
+        return True
+    sheet_mode = (
+        config.get("SHEET_CURRENT_MODE")
+        or config.get("RAW_CURRENT_MODE")
+        or config.get("MarketType")
+    )
+    return is_market_selected(
+        mode,
+        sheet_mode=sheet_mode,
+        manual_override=config.get("MANUAL_MODE_OVERRIDE"),
+        runtime_mode=config.get("CURRENT_MODE") or globals().get("CURRENT_MODE"),
+        dual_monitor_enabled=config.get("DUAL_MARKET_MONITOR_ENABLED", True),
+    )
 
 
 def _market_regime_engine_window_active(mode, now_kst=None):
@@ -803,6 +823,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     if not MARKET_REGIME_TRADING_ENABLED or mode not in ("KOR", "USA"):
         return False
+    if not _market_regime_mode_selected(mode):
+        return False
     now_kst = _as_kst_datetime(now_kst)
     if not _market_regime_engine_window_active(mode, now_kst):
         return False
@@ -1231,8 +1253,10 @@ def _market_regime_kor_result(now_kst, market):
         "KOR", completed_bar_key, snapshot=snapshot
     )
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score and publish KOR continuously; order execution is gated separately."""
+    """Score and publish KOR only when KOR is the selected market."""
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
@@ -1243,8 +1267,10 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
-    tick_started = time.perf_counter()
     now_kst = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("USA"):
+        return None
+    tick_started = time.perf_counter()
     if not _market_regime_engine_window_active("USA", now_kst):
         return _market_regime_engine_window_wait_result("USA", now_kst)
     session = get_usa_session(now_kst)
@@ -1353,8 +1379,9 @@ def usa_market_regime_thread():
 
 
 def install_market_regime_runtime(namespace):
+    namespace.setdefault("is_market_selected", is_market_selected)
     names = (
-        "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
+        "_market_regime_mode_selected", "_market_regime_engine_window_active", "_market_regime_engine_window_wait_result",
         "_market_regime_state_default", "_market_regime_state_load",
         "_market_regime_state_save", "_market_regime_market_state",
         "_market_regime_local_clock", "_market_regime_position_direction",
