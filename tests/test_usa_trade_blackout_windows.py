@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from trading_time_policy import TRADE_ALLOWED_WINDOWS, is_trade_time_allowed
+from trading_time_policy import (TRADE_ALLOWED_WINDOWS, is_trade_time_allowed, get_trade_allowed_windows, parse_trade_time_value)
 
 KST = ZoneInfo("Asia/Seoul")
 
@@ -15,7 +15,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertEqual(set(TRADE_ALLOWED_WINDOWS), {"KOR", "USA"})
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["start"].strftime("%H:%M"), "10:30")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["KOR"]["end"].strftime("%H:%M"), "15:20")
-        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "12:00")
+        self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["start"].strftime("%H:%M"), "00:00")
         self.assertEqual(TRADE_ALLOWED_WINDOWS["USA"]["end"].strftime("%H:%M"), "05:50")
 
     def test_kor_boundary_semantics(self):
@@ -24,14 +24,35 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 19)))
         self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 15, 20)))
 
-    def test_usa_window_crosses_midnight(self):
-        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 11, 59)))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 12)))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 59)))
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0)))
+    def test_usa_midnight_window_boundaries(self):
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 23, 59)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 0)))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49)))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50)))
         self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 11, 59)))
+
+    def test_google_sheet_hhmm_settings_override_the_default_table(self):
+        settings = {
+            "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
+            "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
+            "REGULAR_TRADING_HOURS_OPEN_USA": "2400",
+            "REGULAR_TRADING_HOURS_CLOSE_USA": "550.00",
+        }
+        windows = get_trade_allowed_windows(settings)
+        self.assertEqual(windows["KOR"]["start"].strftime("%H:%M"), "10:30")
+        self.assertEqual(windows["KOR"]["end"].strftime("%H:%M"), "15:20")
+        self.assertEqual(windows["USA"]["start"].strftime("%H:%M"), "00:00")
+        self.assertEqual(windows["USA"]["end"].strftime("%H:%M"), "05:50")
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0), settings))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49), settings))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50), settings))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 23, 59), settings))
+
+    def test_2400_and_decimal_formatted_sheet_values_are_normalized(self):
+        self.assertEqual(parse_trade_time_value("2400").strftime("%H:%M"), "00:00")
+        self.assertEqual(parse_trade_time_value("550.00").strftime("%H:%M"), "05:50")
+        self.assertIsNone(parse_trade_time_value("2561"))
+        self.assertIsNone(parse_trade_time_value("24:01"))
 
     def test_aware_datetime_is_converted_to_kst(self):
         self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 12).astimezone(timezone.utc)))
