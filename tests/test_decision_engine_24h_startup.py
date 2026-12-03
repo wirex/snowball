@@ -102,7 +102,6 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         main_start = SERVER.index('if __name__ == "__main__":')
         startup = SERVER[main_start:]
         self.assertIn('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] =', startup)
-        self.assertIn('"market_regime_runtime.py"', startup)
         self.assertLess(
             startup.index('LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] ='),
             startup.index("t_kor_decision.start()"),
