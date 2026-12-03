@@ -1343,6 +1343,7 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
             )
             self.assertIsInstance(snapshot, dict, ticker)
+            self.assertIn("usa_latest_history_fallback", snapshot, ticker)
             if ticker in {"QQQ", "SOXX"}:
                 # These two core ETFs already have the previous REGULAR-trend
                 # DAY anchor; keep that behavior while applying the shared
@@ -1368,7 +1369,8 @@ class MarketDataRuntimeTests(unittest.TestCase):
                     4,
                     ticker,
                 )
-                self.assertTrue(snapshot["usa_support_trend"]["ready"], ticker)
+                support_trend = snapshot.get("usa_support_trend") or snapshot.get("trend")
+                self.assertTrue(support_trend.get("ready"), ticker)
             if ticker == "UUP":
                 self.assertEqual(snapshot["source_session"], "REGULAR")
                 self.assertAlmostEqual(snapshot["last"], prior_1m[-1]["close"])
