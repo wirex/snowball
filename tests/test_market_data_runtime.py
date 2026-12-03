@@ -1248,6 +1248,127 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertEqual(len(history_state["bars"]["VIXY"]), 3)
         self.assertEqual(combined[-1]["close"], 20.2)
 
+    def test_all_usa_etfs_fall_back_to_latest_persisted_completed_cycle(self):
+        from forecast_engine import score_usa_decision
+        from market_regime_strategy import usa_market_cycle_key
+
+        now_kst = datetime(2026, 12, 3, 11, 54, tzinfo=ZoneInfo("Asia/Seoul"))
+        now_ts = now_kst.timestamp()
+        current_cycle = usa_market_cycle_key(now_ts)
+        regular_open = datetime(
+            2026, 12, 2, 9, 30, tzinfo=ZoneInfo("America/New_York")
+        ).timestamp()
+        day_partial_open = datetime(
+            2026, 12, 3, 11, 45, tzinfo=ZoneInfo("Asia/Seoul")
+        ).timestamp()
+        upsert_bars = self.installed["_symbol_market_db_upsert_bars"]
+
+        routes = {
+            "QQQ": ("BAQ", "NAS"),
+            "SOXX": ("BAQ", "NAS"),
+            "VIXY": ("BAA", "AMS"),
+            "USO": ("BAA", "AMS"),
+            "IEF": ("BAQ", "NAS"),
+            "UUP": ("BAA", "AMS"),
+        }
+        snapshots = {}
+
+        def history_bars(start, count, interval, base, cycle, session):
+            rows = []
+            for index in range(count):
+                stamp = start + index * interval * 60.0
+                close = base + index * 0.015
+                rows.append({
+                    "timestamp": stamp,
+                    "open": close - 0.005,
+                    "high": close + 0.02,
+                    "low": close - 0.02,
+                    "close": close,
+                    "volume": 100.0,
+                    "_cycle_key": cycle,
+                    "_source_session": session,
+                })
+            return rows
+
+        self.namespace["usa_session_from_kst"] = lambda _value: "DAY"
+        self.namespace["_kis_market_regime_api_get"] = lambda *args, **kwargs: {
+            "rt_cd": "0",
+            "msg_cd": "MCA00000",
+            "msg1": "정상처리 되었습니다.",
+            "output1": {"ektm": "", "etim": "", "more": "", "n": ""},
+            "output2": [],
+        }
+
+        for index, (ticker, (day_exchange, regular_exchange)) in enumerate(routes.items()):
+            base_price = 100.0 + index * 10.0
+            prior_5m = history_bars(
+                regular_open, 78, 5, base_price, "2026-12-02", "REGULAR"
+            )
+            prior_1m = history_bars(
+                regular_open, 390, 1, base_price, "2026-12-02", "REGULAR"
+            )
+            partial_5m = history_bars(
+                day_partial_open, 1, 5, base_price + 2.0, current_cycle, "DAY"
+            )
+            partial_1m = history_bars(
+                day_partial_open + 3 * 60.0, 5, 1,
+                base_price + 2.1, current_cycle, "DAY"
+            )
+            upsert_bars(
+                ticker, 5, prior_5m, source_exchange=regular_exchange,
+                source_timezone="America/New_York", fetched_at=now_ts,
+                source_session="REGULAR", cycle_key="2026-12-02",
+            )
+            upsert_bars(
+                ticker, 1, prior_1m, source_exchange=regular_exchange,
+                source_timezone="America/New_York", fetched_at=now_ts,
+                source_session="REGULAR", cycle_key="2026-12-02",
+            )
+            upsert_bars(
+                ticker, 5, partial_5m, source_exchange=day_exchange,
+                source_timezone="Asia/Seoul", fetched_at=now_ts,
+                source_session="DAY", cycle_key=current_cycle,
+            )
+            upsert_bars(
+                ticker, 1, partial_1m, source_exchange=day_exchange,
+                source_timezone="Asia/Seoul", fetched_at=now_ts,
+                source_session="DAY", cycle_key=current_cycle,
+            )
+
+            snapshot, _errors = self.installed["_fetch_kis_usa_instrument_snapshot"](
+                ticker, (day_exchange,), now_ts,
+                "/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice",
+            )
+            self.assertIsInstance(snapshot, dict, ticker)
+            self.assertIn("usa_latest_history_fallback", snapshot, ticker)
+            self.assertEqual(
+                snapshot["usa_latest_history_fallback"]["source_session"],
+                "REGULAR",
+                ticker,
+            )
+            self.assertEqual(
+                snapshot["usa_latest_history_fallback"]["source_exchange"],
+                regular_exchange,
+                ticker,
+            )
+            self.assertGreaterEqual(
+                snapshot["usa_latest_history_fallback"]["five_minute_bars"],
+                10 if ticker in {"QQQ", "SOXX"} else 4,
+                ticker,
+            )
+            if ticker in {"VIXY", "USO", "IEF", "UUP"}:
+                self.assertTrue(snapshot["usa_support_trend"]["ready"], ticker)
+            else:
+                self.assertTrue(snapshot["usa_day_anchor_trend"]["ready"], ticker)
+            self.assertEqual(snapshot["session"], "DAY", ticker)
+            self.assertEqual(snapshot["source"], "KIS OpenAPI per-symbol SQLite", ticker)
+            snapshots[ticker] = snapshot
+
+        result = score_usa_decision(snapshots, now_ts=now_ts)
+        self.assertNotEqual(result["status"], "DATA_WAIT")
+        self.assertIsNotNone(result["score"])
+        self.assertNotIn("VIXY", result["missing"])
+
     def test_usa_kis_instrument_uses_only_per_symbol_db_rows_for_trend_and_momentum(self):
         source = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
         collector_start = source.index("def _fetch_kis_usa_instrument_snapshot(")
