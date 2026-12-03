@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.25
+# Version: 12.03.26
+# 12.03.26: Respect explicit CURRENT_MODE selection and suppress the unselected Decision Engine.
 # 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
 # 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
 # 12.03.23: Intermediate KOR overnight-hold policy; superseded by worksheet CLOSE+10 liquidation in 12.03.24.
@@ -71,7 +72,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.25"
+VERSION = "12.03.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -171,6 +172,7 @@ from trading_time_policy import (
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
+    is_market_selected,
 )
 from market_regime_strategy import analyze_completed_close_points as analyze_market_trend
 
@@ -4174,8 +4176,8 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: manual Telegram /mode always wins. With dual monitoring,
-        # a sheet KOR/USA label must not collapse AUTO to one market's engine.
+        # CURRENT_MODE: explicit KOR/USA worksheet values select one market.
+        # AUTO is the only worksheet value that enables optional dual monitoring.
         if "CURRENT_MODE" in row:
             sheet_mode = str(row.get("CURRENT_MODE") or "").strip().upper()
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -4194,7 +4196,13 @@ def sync_sheet_settings():
                         f"CURRENT_MODE={sheet_mode or 'AUTO'} → {runtime_mode} (듀얼 감시 유지)"
                     )
 
-                active_mode = LIVE_CONFIG.get("CURRENT_MODE")
+                active_mode = (
+                    runtime_mode
+                    if runtime_mode in ("KOR", "USA")
+                    else LIVE_CONFIG.get("CURRENT_MODE")
+                    if runtime_mode == "AUTO"
+                    else "NONE"
+                )
                 if active_mode == "USA":
                     LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
                     LIVE_CONFIG["CURRENT_INV"] = "SOXS"
@@ -8931,7 +8939,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO selects the USA primary loop; the independent KOR CONTEXT worker runs its own KOR session."""
+    """Explicit KOR/USA selects one market; AUTO may run the dual-market workers."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -8952,9 +8960,8 @@ def resolve_session_mode():
 
     now_kst = _as_kst_datetime()
 
-    # 11.26.14: DUAL AUTO routing. KOR CONTEXT is processed by its own worker;
-    # the legacy data_thread remains dedicated to USA QUANT whenever a USA
-    # tradable session is active. DAY intentionally overlaps KOR 09:00~15:30.
+    # 11.26.14: DUAL AUTO routing applies only when CURRENT_MODE=AUTO.
+    # Explicit KOR/USA selections return above and never fall through to AUTO.
     if bool(LIVE_CONFIG.get("DUAL_MARKET_MONITOR_ENABLED", True)):
         usa_session = get_usa_session(now_kst)
         primary_mode = resolve_dual_market_auto_mode(usa_session)
@@ -10548,6 +10555,8 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_DECISION_CONTEXT_STATE
     now = _as_kst_datetime(now_kst)
+    if not _market_regime_mode_selected("KOR"):
+        return None
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
     is_kor_trading_calendar_day = (
@@ -10614,6 +10623,10 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
+            if not _market_regime_mode_selected("KOR"):
+                last_minute_key = ""
+                time.sleep(1.0)
+                continue
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
                 # Keep the pre-open KOSPI200 futures sample as an extra input.
