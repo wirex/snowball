@@ -1148,15 +1148,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
     # First entry after two distinct completed samples. AUTO OFF records the signal only.
     if is_observation_mode():
-        if market_state.get("pending_initial_direction") != direction:
-            market_state["pending_initial_direction"] = direction
-            market_state["last_notified_direction"] = ""
-        if market_state.get("last_notified_direction") != direction:
-            message = _market_regime_signal_message(
-                mode, direction, result, "신호만 기록 — /auto ON 대기"
-            )
-            send_telegram_message(message, apply_direction_light=False)
-            market_state["last_notified_direction"] = direction
+        # The independent timing notifier already sent the confirmed BULLISH/
+        # BEARISH market timing. Observation mode records the target only;
+        # it does not emit a second legacy status message or submit an order.
+        market_state["pending_initial_direction"] = direction
+        market_state["last_notified_direction"] = direction
         _market_regime_state_save()
         return False
 
