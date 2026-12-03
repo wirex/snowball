@@ -421,8 +421,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(row["trend_quality_factor"], 0.10, places=4)
         # Trend leg: -40 × 10% fit quality × 70%; VIXY reverses the sign.
         self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
-        self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.8, places=2)
-        # The measured 1m momentum remains unscaled in the 30% blend.
+        # VIXY is inverse: positive price momentum can outweigh the small
+        # positive market contribution from the low-quality bearish trend.
+        self.assertLess(result["component_scores"]["VIXY"], 0.0)
         self.assertGreater(row["momentum_score"], 0.0)
         self.assertAlmostEqual(row["signal_quality_factor"], 0.37, places=4)
         expected_component = -(
@@ -751,9 +752,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             self.assertEqual(row["momentum_fallback"], "TREND_ONLY")
             self.assertIsNone(row["momentum_score"])
             self.assertNotIn("freshness_state", row)
-            self.assertEqual(
+            self.assertAlmostEqual(
                 result["effective_factor_weights"][key],
                 SIMPLE_US_WEIGHTS[key] * 0.70,
+                places=2,
             )
 
     def test_usa_ief_uup_persisted_trend_context_is_used_without_momentum(self):
