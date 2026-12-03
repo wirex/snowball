@@ -396,16 +396,16 @@ def _market_regime_status_message(
     lines.append("• 판단 근거: " + str(result.get("reason") or "없음"))
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
-def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send only confirmed market buy/sell timing alerts, independent of sessions/orders."""
+def _market_regime_notify_trade_timing(
+    mode, action, direction, result, now_kst=None, confirmation_text=""
+):
+    """Notify a strategy-confirmed BUY/SELL action, never infer action from direction alone."""
     mode = str(mode or "").upper().strip()
+    action = str(action or "").upper().strip()
+    direction = str(direction or "NEUTRAL").upper().strip()
     result = result if isinstance(result, dict) else {}
-    if mode not in ("KOR", "USA"):
+    if mode not in ("KOR", "USA") or action not in ("BUY", "SELL"):
         return False
-
-    # Telegram is an alert channel, not a second scoring/order engine.
-    # Keep only distinct, scoreable directional samples; neutral/data-wait/duplicates
-    # update no trade signal and are intentionally silent.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
@@ -413,106 +413,54 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
     if not source_key:
         return False
 
-    state = _market_regime_state_load()
-    if bool(state.get("state_load_error")):
-        return False
-    notifications = state.get("notifications")
-    if not isinstance(notifications, dict):
-        notifications = {"KOR": None, "USA": None}
-        state["notifications"] = notifications
-
-    previous = notifications.get(mode)
-    if isinstance(previous, dict):
-        previous_direction = str(previous.get("direction") or "").upper()
-        last_source_key = str(previous.get("last_source_key") or "")
-        candidate_direction = str(previous.get("candidate_direction") or "").upper()
-        candidate_count = int(previous.get("candidate_count") or 0)
-        previous_sent_at = str(previous.get("sent_at") or "")
-    else:
-        previous_direction = str(previous or "").upper()
-        last_source_key = ""
-        candidate_direction = ""
-        candidate_count = 0
-        previous_sent_at = ""
-
-    if source_key == last_source_key:
-        return False
-
-    now_kst = _as_kst_datetime(now_kst)
     status = str(result.get("status") or "DATA_WAIT").upper()
-    direction = str(result.get("direction") or "NEUTRAL").upper().strip()
     confidence = _safe_float(result.get("confidence"), 0.0)
     score_value = _safe_float(result.get("score"), None)
     scoreable = (
         status in {"READY", "PARTIAL"}
         and (status == "READY" or confidence >= 60.0)
-        and direction in {"BULLISH", "BEARISH"}
     )
-
-    required_samples = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES))
-    if not scoreable:
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": "",
-            "candidate_count": 0,
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "confidence": confidence,
-            "status": status,
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
+    if not scoreable or direction not in {"BULLISH", "BEARISH", "NEUTRAL"}:
         return False
 
-    if previous_direction in {"BULLISH", "BEARISH"} and direction == previous_direction:
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": "",
-            "candidate_count": 0,
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "confidence": confidence,
-            "status": status,
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
+    state = _market_regime_state_load()
+    if bool(state.get("state_load_error")):
+        return False
+    notifications = state.get("notifications")
+    if not isinstance(notifications, dict):
+        notifications = {}
+        state["notifications"] = notifications
+    previous = notifications.get(mode)
+    previous = previous if isinstance(previous, dict) else {}
+
+    # Suppress repeated same-action timing alerts. A BUY after a SELL (or a
+    # SELL after a BUY) remains a new event and is sent once.
+    if str(previous.get("last_timing_action") or "").upper() == action:
         return False
 
-    if candidate_direction == direction:
-        candidate_count += 1
-    else:
-        candidate_direction = direction
-        candidate_count = 1
-
-    if candidate_count < required_samples:
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": candidate_direction,
-            "candidate_count": candidate_count,
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "confidence": confidence,
-            "status": status,
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
-        return False
-
-    # BULLISH is a market buy timing; BEARISH is a market sell/risk-off timing.
-    action = "매수 타이밍" if direction == "BULLISH" else "매도 타이밍"
-    light = "🟢" if direction == "BULLISH" else "🔴"
+    now_kst = _as_kst_datetime(now_kst)
+    action_label = "매수 타이밍" if action == "BUY" else "매도 타이밍"
+    action_icon = "🟢" if action == "BUY" else "🔴"
+    direction_label = {
+        "BULLISH": "상승 방향",
+        "BEARISH": "하락 방향",
+        "NEUTRAL": "중립 점수 악화",
+    }[direction]
     score_text = f"{score_value:+.2f}/100" if score_value is not None else "산출 불가"
-    reason = str(result.get("reason") or "").strip()
-    message_lines = [
-        f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action} 확정",
-        f"• 시장 방향: {direction} | 점수: {score_text} | 방향 합의도: {confidence:.0f}%",
-        f"• 확인: 서로 다른 완료봉 {required_samples}개에서 연속 확인",
+    lines = [
+        f"{action_icon} [{mode}] [DIRECTION] [DECISION ENGINE] [매매 타이밍] {action_label} 확정",
+        f"• 실행 방향: {action} | 시장 판단: {direction} ({direction_label})",
+        f"• 점수: {score_text} | 방향 합의도: {confidence:.0f}%",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
     ]
-    if reason:
-        message_lines.append(f"• 판단 근거: {reason[:260]}")
-    message_lines.append("• 실제 주문은 /auto 및 기존 주문시간·세션·리스크 조건을 별도로 통과해야 합니다.")
-    message = "\n".join(message_lines)
+    if confirmation_text:
+        lines.append(f"• 확인 근거: {str(confirmation_text)[:220]}")
+    else:
+        lines.append("• 확인 근거: 실제 전략의 확정된 매수/매도 조건")
+    lines.append(
+        "• 실제 주문은 이 알림과 별개이며 /auto, 워크시트 시간, 세션, 리스크 조건을 통과해야 합니다."
+    )
+    message = "\n".join(lines)
 
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
@@ -520,42 +468,31 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         sent = False
         log_event_keepalive(
             f"MARKET_TIMING_TELEGRAM_ERROR_{mode}",
-            f"⚠️ [MARKET TIMING] {mode} 매수/매도 타이밍 알림 오류 "
+            f"⚠️ [MARKET TIMING] {mode} {action_label} Telegram 오류 "
             f"| {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
-
     if not sent:
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": direction,
-            "candidate_count": max(candidate_count, required_samples),
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "confidence": confidence,
-            "status": status,
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
         return False
 
     notifications[mode] = {
-        "direction": direction,
-        "candidate_direction": "",
-        "candidate_count": 0,
-        "last_source_key": source_key,
-        "score": result.get("score"),
-        "confidence": confidence,
-        "status": status,
-        "sent_at": now_kst.isoformat(timespec="seconds"),
+        **previous,
+        "last_timing_action": action,
+        "last_timing_direction": direction,
+        "last_timing_source_key": source_key,
+        "last_timing_at": now_kst.isoformat(timespec="seconds"),
     }
     _market_regime_state_save()
     log_to_file(
-        f"✅ [MARKET TIMING] {mode} {action} Telegram 전송 "
-        f"| direction={direction} | score={score_text} "
-        f"| confirmed_samples={required_samples}"
+        f"✅ [MARKET TIMING] {mode} {action_label} Telegram 전송 "
+        f"| market_direction={direction} | score={score_text} | source={source_key}"
     )
     return True
+
+
+def _market_regime_notify_direction_change(mode, result, now_kst=None):
+    """Legacy compatibility shim: full status snapshots are not Telegram alerts."""
+    return False
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
@@ -563,7 +500,8 @@ def _market_regime_publish_status(mode, result, now_kst=None):
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
-    _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
+    # Confirmed BUY/SELL timing alerts are emitted only by the strategy action
+    # branches in _market_regime_apply_direction. Full status stays on Sheets.
 
     # The Decision Engine worker runs once per minute, but may see the same
     # completed source candle again. Never append duplicate worksheet rows.
@@ -802,9 +740,8 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         _kor_trade_window = get_trade_allowed_windows(LIVE_CONFIG)["KOR"]
         entry_start = _kor_trade_window["start"]
         close_start = _kor_trade_window["end"]
-        if local_clock >= close_start:
-            _market_regime_state_save()
-            return False
+        # Market-timing evaluation continues outside the order window.
+        # Actual BUY/SELL submission remains protected by independent order gates.
     else:
         # USA direction management runs on every supported data session.
         # The final order gate applies the centralized blackout timetable and session calendar.
@@ -851,6 +788,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     if pending_flip in ("BULLISH", "BEARISH"):
         if isinstance(position, dict):
             ticker = str(position.get("ticker") or "").upper().strip()
+            _market_regime_notify_trade_timing(
+                mode, "SELL", held_direction or direction, result, now_kst,
+                "반대 방향이 2개 완료봉에서 확인되어 기존 포지션 청산 대기",
+            )
             _decision_engine_process_exit(
                 mode, ticker,
                 str(market_state.get("pending_flip_reason") or "Decision Engine 추세 반전"),
@@ -915,6 +856,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             return True
         signal_key = f"{mode}:{session_date}:REGIME_FLIP:{source_key}:{pending_flip}"
         reason = str(market_state.get("pending_flip_reason") or result.get("reason") or "종합 시장점수 반전")
+        _market_regime_notify_trade_timing(
+            mode, "BUY", pending_flip, result, now_kst,
+            "기존 포지션 정리 후 반대 방향 진입 조건 확인",
+        )
         return _market_regime_try_buy(
             mode, pending_flip, reason, now_kst, market_state, signal_key
         )
@@ -996,6 +941,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
 
                 neutral_exit_reason = "MARKET_REGIME_NEUTRAL_SCORE_DETERIORATION"
                 if ticker:
+                    _market_regime_notify_trade_timing(
+                        mode, "SELL", "NEUTRAL", result, now_kst,
+                        "보유 방향 대비 NEUTRAL 점수 악화 확인",
+                    )
                     # Notify once, but retry the exit manager on every fresh neutral
                     # score while the trigger remains sticky and an exit is pending.
                     if not _market_regime_exit_request_matches(
@@ -1043,6 +992,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
             )
             _market_regime_state_save()
             ticker = str(position.get("ticker") or "").upper().strip()
+            _market_regime_notify_trade_timing(
+                mode, "SELL", direction, result, now_kst,
+                "보유 방향과 반대 방향이 서로 다른 완료봉 2개에서 확인",
+            )
             _decision_engine_process_exit(
                 mode, ticker, f"MARKET_REGIME_REVERSAL_TO_{target}", now_kst
             )
@@ -1076,6 +1029,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_reason"] = str(result.get("reason") or "서로 다른 데이터 표본에서 반대 방향 2회 확인")
         _market_regime_state_save()
         ticker = str(position.get("ticker") or "").upper().strip()
+        _market_regime_notify_trade_timing(
+            mode, "SELL", direction, result, now_kst,
+            "보유 방향과 반대 방향이 서로 다른 완료봉 2개에서 확인",
+        )
         _decision_engine_process_exit(
             mode, ticker, f"MARKET_REGIME_REVERSAL_TO_{direction}", now_kst
         )
@@ -1111,6 +1068,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
         market_state["pending_flip_direction"] = direction
         market_state["pending_flip_reason"] = str(result.get("reason") or "청산 후 반대 방향 2회 확인")
         _market_regime_state_save()
+        _market_regime_notify_trade_timing(
+            mode, "BUY", direction, result, now_kst,
+            "포지션 정리 후 반대 방향 재진입 조건 2회 확인",
+        )
         if mode == "KOR" and local_clock < entry_start:
             _market_regime_state_save()
             return False
@@ -1145,6 +1106,11 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     market_state["candidate_direction"] = ""
     market_state["candidate_count"] = 0
     _market_regime_state_save()
+
+    _market_regime_notify_trade_timing(
+        mode, "BUY", direction, result, now_kst,
+        "최초 진입 방향이 서로 다른 완료봉 2개에서 확인",
+    )
 
     # First entry after two distinct completed samples. AUTO OFF records the signal only.
     if is_observation_mode():
@@ -1330,6 +1296,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_exit_request_matches",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
+        "_market_regime_notify_trade_timing",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
         "_market_regime_usa_neutral_confirmation",
