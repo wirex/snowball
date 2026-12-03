@@ -9,7 +9,7 @@ TELEGRAM_SOURCE = (ROOT / "telegram_commands_runtime.py").read_text(encoding="ut
 class AutoOnNoticeTests(unittest.TestCase):
     def test_usa_auto_on_notice_contains_only_current_operational_rules(self):
         start = TELEGRAM_SOURCE.index('                "🤖 자동매매 ON\\n"')
-        end = TELEGRAM_SOURCE.index("\\n            )", start)
+        end = TELEGRAM_SOURCE.index("\n            )", start)
         notice = TELEGRAM_SOURCE[start:end]
 
         required = (
