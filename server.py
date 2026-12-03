@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.27
+# Version: 12.03.28
+# 12.03.28: Use latest KIS 1m momentum for QQQ/SOXX/VIXY/USO when their trend leg is not ready.
 # 12.03.27: Force-refresh KIS AccessToken once on explicit EGW00123 expiry responses.
 # 12.03.26: Respect explicit CURRENT_MODE selection and suppress the unselected Decision Engine.
 # 12.03.25: Require a fresh verified balance before declaring CLOSE+10 liquidation complete.
@@ -73,7 +74,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.27"
+VERSION = "12.03.28"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
