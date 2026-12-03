@@ -156,6 +156,15 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn("return False", block)
         self.assertNotIn("is_manual", block)
 
+    def test_market_close_liquidation_runner_uses_worksheet_close_and_priority(self):
+        self.assertIn("def _market_close_liquidation_tick(", SERVER_SOURCE)
+        self.assertIn("get_market_close_window(mode, now_kst, LIVE_CONFIG)", SERVER_SOURCE)
+        self.assertIn('execute_order(\n                ticker, "SELL", order_qty', SERVER_SOURCE)
+        self.assertIn("is_market_close=True", SERVER_SOURCE)
+        self.assertIn("cancel_working_order(", SERVER_SOURCE)
+        self.assertIn('_market_close_liquidation_tick("KOR", now_kst)', SERVER_SOURCE)
+        self.assertIn('_market_close_liquidation_tick("USA", now_kst)', SERVER_SOURCE)
+
     def test_order_modules_bind_the_automatic_session_gate(self):
         self.assertIn("is_regular_auto_trade_session(mode, side)", ORDER_SOURCE)
         self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', 
