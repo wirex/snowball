@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.16
+# Version: 12.03.17
 # 12.03.12: BULLISH=BUY, BEARISH=SELL; second NEUTRAL uses total-score change.
 # 12.03.11: Tie Telegram BUY/SELL timing alerts to actual strategy actions, not BULLISH/BEARISH alone.
 # 12.03.10: Telegram sends confirmed buy/sell timing only, regardless of session; SESSION notices stay in Sheets.
@@ -63,7 +63,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.16"
+VERSION = "12.03.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -542,8 +542,6 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     # Per-market last full direction/EMA/structure reset date (not the daily session date).
     "_ENGINE_RESET_DATE": {},
-    # MARKET_TYPE는 시장상태 정책(AUTO/TREND/SIDEWAYS) 설정값이며 KOR/USA나 엔진명이 아니다.
-    "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
     "CURRENT_RESOLVED_MARKET_TYPE": "DECISION_ENGINE",
@@ -849,7 +847,6 @@ LIVE_CONFIG = {
     "KOR_STRONG_FLIP_MIN_3M_PCT": 0.35,
     "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.20,
     "KOR_STRONG_FLIP_MIN_SCORE": 3,
-    "SIGNAL_CONFIRM_COUNT": 2,         # 정규장 기본: 서로 다른 1분 완료봉 2회 확인
     # USA 프리마켓은 정규장보다 보수적으로 확인한다.
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
@@ -3973,17 +3970,6 @@ def sync_sheet_settings():
                     f"{_trade_time_key}={_parsed_trade_time:%H:%M} KST"
                 )
 
-        # Optional intraday backup feed for critical US macro series.
-        if "STOCKDATA_API_KEY" in row:
-            stockdata_key = str(row.get("STOCKDATA_API_KEY") or "").strip()
-            if LIVE_CONFIG.get("STOCKDATA_API_KEY") != stockdata_key:
-                LIVE_CONFIG["STOCKDATA_API_KEY"] = stockdata_key
-                updated_keys.append(
-                    "STOCKDATA_API_KEY=" + ("SET" if stockdata_key else "CLEARED")
-                )
-
-        # 11.30.17: Stochastic settings removed with the retired indicator strategy.
-
         # 11.26.14: Dual-market monitoring is enabled by default; SETTING can explicitly disable it.
         if "DUAL_MARKET_MONITOR_ENABLED" in row and str(row.get("DUAL_MARKET_MONITOR_ENABLED") or "").strip():
             dual_value = parse_bool(row.get("DUAL_MARKET_MONITOR_ENABLED"), default=True)
@@ -4095,25 +4081,6 @@ def sync_sheet_settings():
                 elif active_mode == "KOR":
                     LIVE_CONFIG["CURRENT_LEV"] = "069500"
                     LIVE_CONFIG["CURRENT_INV"] = "114800"
-
-        # MARKET_TYPE
-        if "MARKET_TYPE" in row:
-            val = str(row["MARKET_TYPE"]).strip().upper()
-            if val not in ["AUTO", "TREND", "SIDEWAYS"]:
-                val = "AUTO"
-            if LIVE_CONFIG.get("MARKET_TYPE") != val:
-                LIVE_CONFIG["MARKET_TYPE"] = val
-                updated_keys.append(f"MarketType={val}")
-
-        # SIGNAL_CONFIRM_COUNT
-        if "SIGNAL_CONFIRM_COUNT" in row:
-            val = max(1, int(parse_num(row["SIGNAL_CONFIRM_COUNT"], 2)))
-            if LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT") != val:
-                LIVE_CONFIG["SIGNAL_CONFIRM_COUNT"] = val
-                updated_keys.append(f"SignalConfirm={val}")
-
-                updated_keys.append(f"STMultHigh={val}")
-                updated_keys.append(f"STMultLow={val}")
 
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
