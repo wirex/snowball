@@ -1,3 +1,5 @@
+**KOR overnight holding — 12.03.23:** Remove KOR scheduled 15:15 / 15:20~15:30 forced liquidation and calendar-date rollover exits. KOR positions may remain held across session and calendar-date transitions; only confirmed strategy exits and genuine risk exits can sell. The exchange-session, worksheet order-time, holiday, /auto, and broker safety gates remain unchanged.
+
 **Confirmed directional Telegram timing — 12.03.22:** NEUTRAL remains a non-action state and never emits BUY/SELL timing alerts from score changes. Only BULLISH/BEARISH directions confirmed on two distinct completed samples can emit timing alerts. The existing +10/-10 direction boundaries, scoring, confidence rules for directional samples, order/session gates, and risk safeguards are unchanged.
 
 **Restart-safe daily risk state — 12.03.21:** Persist daily trade/loss counters, cumulative realized loss, daily Equity baseline/current/loss, account-loss shutdown, stop-loss cooldowns, re-entry locks, and EMA520 whipsaw guard state to an atomic market-scoped snapshot. Restore only a snapshot matching the current market session before any trading worker starts. A same-session restart advances the engine session marker without resetting the existing daily risk state. A corrupt/unreadable snapshot fails closed and blocks new automatic entries.
@@ -32,7 +34,7 @@
 
 # SnowBall
 
-## Current production architecture — 12.03.22
+## Current production architecture — 12.03.23
 
 KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Daily trade/loss counters and Equity risk state are persisted across restarts. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only.
 
@@ -145,7 +147,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 - **Orders and direction transitions:** `/auto on` enables automatic orders. When holding SOXL/SOXS, the first distinct completed `NEUTRAL` sample keeps the ETF; the second consecutive distinct `NEUTRAL` sample requests a sale and waits in cash. A renewed BULLISH/BEARISH sample or DATA_WAIT breaks the neutral sequence. `NEUTRAL → BULLISH` and `NEUTRAL → BEARISH` open the mapped ETF only after two distinct consecutive completed 1-minute samples and the existing session/order gates. An opposite BULLISH/BEARISH flip sells the held ETF, verifies the account is flat, then buys the opposite ETF; a single temporary NEUTRAL preserves a pending flip, while two consecutive NEUTRAL samples cancel the new-side entry. USA positions otherwise carry overnight; only strategy/risk exits cause automatic sells. A flip requires two distinct completed samples; no separate ±35 strong-regime threshold is used.
 - **Retired strategy paths:** BOS, Stochastic, legacy KOR opening-range/VWAP entry/exit, the independent SOXL accumulation/INVEST watcher, and the EMA-whipsaw/resistance-breakout side paths do not create orders or user alerts. The retired `runtime_loop.py`, standalone `kor_session_vwap_strategy.py`, and unused strategy modules have been deleted; only the KOR/USA Decision Engine workers evaluate automatic direction.
 - **Source pruning — 12.01.15:** Removed eight unreferenced legacy strategy modules and their module-only tests. Also removed uncalled server-side strategy/order helpers and stale EMA/session observers. KOR investor-flow and USD/KRW data collectors, KIS balance adapters used by Decision Engine, broker execution, pending-order reconciliation, and independent position-exit protection remain active.
-- **Exit:** Decision Engine trend reversal and confirmed two-sample NEUTRAL are USA strategy exits. USA has no scheduled 15:50 NY or overnight/date-rollover forced liquidation. KOR 15:15 KST forced liquidation remains unchanged.
+- **Exit:** Decision Engine trend reversal, confirmed two-sample NEUTRAL, and genuine risk exits remain active for both markets. Neither KOR nor USA has scheduled end-of-day or calendar-date-rollover forced liquidation. Positions may be carried across sessions and dates.
 - **Output:** the TRADING worksheet and automatic Telegram trade notifications contain verified BUY/SELL fill history only. Telegram command replies remain command responses.
 
 ## Historical automatic order safety gates — 11.26.24 (superseded by 12.02.07)
@@ -154,6 +156,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 - **KOR automatic orders:** KST 09:00–15:30 on Korean trading days only.
 - **USA automatic orders:** KIS DAY, PREMARKET, REGULAR, and AFTER sessions are all eligible for BUY/SELL while `/auto on` and the USA Decision Engine window are active. KIS GAP (KST 07:00~10:00), weekends, holidays, CLOSED, and the engine pause (KST 17:00~18:00) remain blocked.
+- **KOR holding policy:** No scheduled 15:15 / 15:20~15:30 forced liquidation and no KST calendar-date-rollover forced liquidation. Holdings may remain overnight; confirmed strategy exits and genuine risk exits remain active.
 - **USA holding policy:** No automatic liquidation at NY 15:50, DAY/AFTER session close, or New York calendar-date rollover. SOXL/SOXS may remain held overnight and across dates. A confirmed market-direction reversal, two consecutive distinct NEUTRAL samples, or a genuine risk exit can still sell the position.
 - The USA order gate is enforced again at the final broker-order layer. Fresh-balance verification, pending-order reconciliation, duplicate-order protection, manual-position protection, Hard Stop, stop-loss, and observation-mode blocks remain active.
 - The former KOR VWAP, Fast Stochastic BUY, USA SOXX ORB, and continuous EMA/BOS direction-switch order paths are retired. KOR flow/futures/FX analysis remains active only as the 10:30 direction source.
@@ -174,7 +177,7 @@ SnowBall uses one shared **Decision Engine** as the only automatic market-direct
 
 ## Historical automatic mode and stop/profit behavior — 11.26.12 (superseded by 12.02.07)
 
-- Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode; market-close handling for strategy-owned positions is observation/virtual only.
+- Server startup defaults to `OBSERVATION_MODE = True` (general `/auto OFF`). General strategy LIVE BUY/SELL and automatic hard/soft-stop SELL orders are blocked in this mode. Scheduled KOR/USA end-of-day liquidation is disabled; observation mode continues to prevent actual order execution.
 - `/auto on` enables KOR automatic execution during its existing regular session. For USA, it enables BUY/SELL in supported DAY/PREMARKET/REGULAR/AFTER sessions inside the 18:00~17:00 KST Decision Engine window. KIS GAP, the 17:00~18:00 engine pause, CLOSED, weekends, and holidays remain blocked. USA positions may remain overnight; the existing three-minute stop/auto-switch arming delay remains in effect after enabling.
 - The general KOR/USA strategy does not use the manual `PROFIT_PCT` as a fixed take-profit target. Its exits remain the strategy's direction/risk/stop rules.
 - `/man on` only permits new manual `/b`, `/bu`, and `/buy` entries; it does not turn on the general automatic strategy.
@@ -290,7 +293,7 @@ This is a normalized indicator angle, not the pixel angle seen on a chart. Scree
 
 ## Historical direction and execution policy — 11.30.11 (superseded)
 
-This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.07**. The old USA 15:50 forced-close safeguard is retired; KOR 15:15 remains.
+This paragraph records an earlier execution policy and is not authoritative for current trading. Current direction, entries, reversals, USA supported-session timing, and overnight holding are defined by **Current production architecture — 12.02.07**. The old USA 15:50 and KOR 15:15 forced-close safeguards are retired in 12.03.23.
 
 ## Emergency Hard Stop protection
 
