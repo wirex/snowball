@@ -7,7 +7,6 @@ are installed from focused runtime modules.
 """
 # Version: 12.04.01
 # 12.04.01: AUTO adopts and exits opposite-direction USA ETF holdings before any reverse entry.
-# 12.03.35:
 # 12.03.35: Display USA ETF factor rows in VIXY, SOXX, QQQ, USO, IEF, UUP order.
 # 12.03.34: Color USA factor rows by the sign of each displayed component score.
 # 12.03.33: Prefix USA ETF Decision Engine rows with native completed-trend traffic lights.
@@ -10976,10 +10975,10 @@ def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, n
         interval_sec=60,
     )
     send_telegram_message(
-        f"🔄 [DECISION ENGINE] AUTO 반대방향 계좌 보유분 확인 [USA]\\n"
-        f"• 현재 시장 방향: {direction} → 목표 ETF {target_ticker}\\n"
-        f"• 현재 반대 보유: {opposite_ticker} {opposite_qty:,}주\\n"
-        f"• 계좌 평단: {average_text}\\n"
+        f"🔄 [DECISION ENGINE] AUTO 반대방향 계좌 보유분 확인 [USA]\n"
+        f"• 현재 시장 방향: {direction} → 목표 ETF {target_ticker}\n"
+        f"• 현재 반대 보유: {opposite_ticker} {opposite_qty:,}주\n"
+        f"• 계좌 평단: {average_text}\n"
         "• 반전 방향이 연속 확인되면 기존 보유분을 먼저 매도하고, "
         "잔고 청산 확인 전에는 반대 ETF를 매수하지 않습니다."
     )
