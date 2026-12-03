@@ -397,121 +397,23 @@ def _market_regime_status_message(
     lines.append("• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용")
     return "\n".join(lines)
 def _market_regime_notify_direction_change(mode, result, now_kst=None):
-    """Send the first confirmed state and later confirmed changes, independent of order permission."""
+    """Send every KOR/USA Decision Engine status snapshot to Telegram.
+
+    This is an information-delivery path, not a trade-confirmation gate.
+    PARTIAL, low-consensus, NEUTRAL, DATA_WAIT, and repeated-bar snapshots
+    are all sent. Order and position confirmation rules remain elsewhere.
+    """
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     if mode not in ("KOR", "USA"):
         return False
 
-    notification_status = str(result.get("status") or "").upper()
-    notification_confidence = _safe_float(result.get("confidence"), 0.0)
-    if notification_status not in {"READY", "PARTIAL"} or (
-        notification_status == "PARTIAL" and notification_confidence < 60.0
-    ):
-        return False
-
-    direction = str(result.get("direction") or "NEUTRAL").upper().strip()
-    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        return False
-    if result.get("evaluated") is False:
-        return False
-
-    source_key = str(result.get("data_key") or result.get("bar_key") or "").strip()
-    if not source_key:
-        return False
-
-    state = _market_regime_state_load()
-    if bool(state.get("state_load_error")):
-        return False
-    notifications = state.get("notifications")
-    if not isinstance(notifications, dict):
-        notifications = {"KOR": None, "USA": None}
-        state["notifications"] = notifications
-
-    previous = notifications.get(mode)
-    if isinstance(previous, dict):
-        previous_direction = str(previous.get("direction") or "").upper()
-        last_source_key = str(previous.get("last_source_key") or "")
-        candidate_direction = str(previous.get("candidate_direction") or "")
-        candidate_count = int(previous.get("candidate_count") or 0)
-        previous_sent_at = str(previous.get("sent_at") or "")
-        previous_score = previous.get("score")
-        previous_confidence = previous.get("confidence")
-        previous_status = previous.get("status")
-    else:
-        previous_direction = str(previous or "").upper()
-        last_source_key = ""
-        candidate_direction = ""
-        candidate_count = 0
-        previous_sent_at = ""
-        previous_score = None
-        previous_confidence = None
-        previous_status = ""
-
-    if source_key == last_source_key:
-        return False
-
     now_kst = _as_kst_datetime(now_kst)
-    required_samples = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES))
-
-    if not previous_direction:
-        # Establish and announce an initial baseline only after two distinct,
-        # scoreable completed samples. This does not depend on /auto or order hours.
-        if candidate_direction == direction:
-            candidate_count += 1
-        else:
-            candidate_direction = direction
-            candidate_count = 1
-        if candidate_count < required_samples:
-            notifications[mode] = {
-                "direction": "",
-                "candidate_direction": candidate_direction,
-                "candidate_count": candidate_count,
-                "last_source_key": source_key,
-                "score": result.get("score"),
-                "confidence": result.get("confidence"),
-                "status": result.get("status"),
-                "sent_at": previous_sent_at,
-            }
-            _market_regime_state_save()
-            return False
-    elif direction == previous_direction:
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": "",
-            "candidate_count": 0,
-            "last_source_key": source_key,
-            "score": result.get("score"),
-            "confidence": result.get("confidence"),
-            "status": result.get("status"),
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
-        return False
-    else:
-        if candidate_direction == direction:
-            candidate_count += 1
-        else:
-            candidate_direction = direction
-            candidate_count = 1
-        if candidate_count < required_samples:
-            notifications[mode] = {
-                "direction": previous_direction,
-                "candidate_direction": candidate_direction,
-                "candidate_count": candidate_count,
-                "last_source_key": source_key,
-                # Keep the last confirmed direction visible while a reversal is pending.
-                "score": previous_score,
-                "confidence": previous_confidence,
-                "status": previous_status,
-                "sent_at": previous_sent_at,
-            }
-            _market_regime_state_save()
-            return False
-
     message = _market_regime_status_message(
         mode, result, now_kst=now_kst, include_quality_diagnostics=False
     )
+    status = str(result.get("status") or "DATA_WAIT").upper()
+    direction = str(result.get("direction") or "WAIT").upper()
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
@@ -523,40 +425,27 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             interval_sec=60,
         )
     if not sent:
-        # Keep the pending target so a later distinct completed sample can retry.
-        notifications[mode] = {
-            "direction": previous_direction,
-            "candidate_direction": direction,
-            "candidate_count": max(candidate_count, required_samples),
-            "last_source_key": source_key,
-            "score": previous_score,
-            "confidence": previous_confidence,
-            "status": previous_status,
-            "sent_at": previous_sent_at,
-        }
-        _market_regime_state_save()
+        log_event_keepalive(
+            f"DECISION_ENGINE_TELEGRAM_NOT_SENT_{mode}",
+            f"⚠️ [DECISION ENGINE] {mode} 상태 Telegram 미전송 "
+            f"| status={status} | direction={direction} "
+            f"| evaluated={bool(result.get('evaluated'))} "
+            f"| duplicate={bool(result.get('duplicate_bar'))}",
+            interval_sec=60,
+        )
         return False
 
-    notifications[mode] = {
-        "direction": direction,
-        "candidate_direction": "",
-        "candidate_count": 0,
-        "last_source_key": source_key,
-        "score": result.get("score"),
-        "confidence": result.get("confidence"),
-        "status": result.get("status"),
-        "sent_at": now_kst.isoformat(timespec="seconds"),
-    }
-    _market_regime_state_save()
     log_to_file(
-        f"✅ [DECISION ENGINE] {mode} 확정 방향 Telegram 전송 "
-        f"| {previous_direction or '초기'} → {direction}"
+        f"📨 [DECISION ENGINE] {mode} 상태 Telegram 전송 "
+        f"| status={status} | direction={direction} "
+        f"| evaluated={bool(result.get('evaluated'))} "
+        f"| duplicate={bool(result.get('duplicate_bar'))}"
     )
     return True
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Write each distinct evaluated market sample to the log and worksheet."""
+    """Send every status to Telegram; write only distinct evaluated samples to the worksheet."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
