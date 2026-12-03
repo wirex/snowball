@@ -2175,12 +2175,6 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
 
         selected_snapshot["exchange_diagnostics"] = route_diagnostics
         selected_snapshot["exchange_errors"] = list(exchange_errors)
-        effective_trend = (
-            selected_snapshot.get("usa_support_trend")
-            if isinstance(selected_snapshot.get("usa_support_trend"), dict)
-            and bool(selected_snapshot.get("usa_support_trend", {}).get("ready"))
-            else trend
-        )
         trend = (
             selected_snapshot.get("trend")
             if isinstance(selected_snapshot.get("trend"), dict) else {}
