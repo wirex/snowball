@@ -11056,6 +11056,8 @@ def _market_close_liquidation_tick(mode, now_kst=None):
         market_states = {}
         state["market_close"] = market_states
     session = market_states.get(mode) or {}
+    if not isinstance(session, dict):
+        session = {}
     close_window = get_market_close_window(mode, now_kst, LIVE_CONFIG)
 
     def _sync_active_flag():
@@ -11106,6 +11108,8 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 deadline = datetime.fromisoformat(str(session.get("deadline_kst") or ""))
             except Exception:
                 deadline = None
+            if deadline is not None and deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=ZoneInfo("Asia/Seoul"))
             if deadline is not None and now_kst >= deadline:
                 remaining = {}
                 try:
@@ -11120,22 +11124,24 @@ def _market_close_liquidation_tick(mode, now_kst=None):
                 # Never leave an unverified working SELL silently running past
                 # the configured window. Attempt to cancel its unfilled remainder
                 # and report the order state as unresolved until the broker confirms.
-                for ticker, pending in (session.get("pending_orders") or {}).items():
-                    if not isinstance(pending, dict):
-                        continue
-                    order_no = str(pending.get("order_no") or "").strip()
-                    cancel_ok = False
-                    if order_no:
-                        try:
-                            cancel_ok = bool(cancel_working_order(
-                                ticker, mode, order_no,
-                                str(pending.get("order_orgno") or ""),
-                            ))
-                        except Exception:
-                            cancel_ok = False
-                    remaining[f"{ticker}:ORDER"] = (
-                        "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
-                    )
+                pending_at_deadline = session.get("pending_orders") or {}
+                if isinstance(pending_at_deadline, dict):
+                    for ticker, pending in pending_at_deadline.items():
+                        if not isinstance(pending, dict):
+                            continue
+                        order_no = str(pending.get("order_no") or "").strip()
+                        cancel_ok = bool(pending.get("cancel_requested_at"))
+                        if order_no and not cancel_ok:
+                            try:
+                                cancel_ok = bool(cancel_working_order(
+                                    ticker, mode, order_no,
+                                    str(pending.get("order_orgno") or ""),
+                                ))
+                            except Exception:
+                                cancel_ok = False
+                        remaining[f"{ticker}:ORDER"] = (
+                            "CANCEL_REQUESTED_UNVERIFIED" if cancel_ok else "PENDING_UNVERIFIED"
+                        )
                 return _finish("SOLD" if not remaining else "DEADLINE", remaining)
         return False
 
@@ -11200,6 +11206,12 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     manual_tickers = set(session.get("manual_tickers") or [])
     pending_orders = session.setdefault("pending_orders", {})
     retry_after = session.setdefault("retry_after", {})
+    if not isinstance(pending_orders, dict):
+        pending_orders = {}
+        session["pending_orders"] = pending_orders
+    if not isinstance(retry_after, dict):
+        retry_after = {}
+        session["retry_after"] = retry_after
 
     try:
         account_balance(mode=mode, force=True)
