@@ -461,6 +461,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_count": 0,
             "last_source_key": source_key,
             "score": result.get("score"),
+            "confidence": result.get("confidence"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
         }
@@ -473,6 +474,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_count": 0,
             "last_source_key": source_key,
             "score": result.get("score"),
+            "confidence": result.get("confidence"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
         }
@@ -520,6 +522,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
             "candidate_count": candidate_count,
             "last_source_key": last_source_key,
             "score": result.get("score"),
+            "confidence": result.get("confidence"),
             "status": result.get("status"),
             "sent_at": previous_sent_at,
         }
@@ -532,6 +535,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         "candidate_count": 0,
         "last_source_key": source_key,
         "score": result.get("score"),
+        "confidence": result.get("confidence"),
         "status": result.get("status"),
         "sent_at": now_kst.isoformat(timespec="seconds"),
     }
@@ -646,7 +650,7 @@ def _market_regime_notify_trade_window_start(mode, now_kst=None):
         message = (
             f"{light} [{mode}] [SESSION] [DECISION ENGINE] START — {direction} 방향 시작\n"
             f"• 기준: 주문 허용 시작 시각 직전 마지막 유효 상태\n"
-            f"• 이전 확정 방향: {light} {direction}\n"
+            f"• 직전 상태: {light} {direction}\n"
             f"• 점수: {score_text} | 방향 합의도: {confidence_text} | 판정: {status or 'UNKNOWN'}\n"
             f"• 주문 허용 시간: {window.get('label') or '설정 테이블 참조'}\n"
             "• 이 알림은 시장 방향 안내이며, 주문 실행과는 별개입니다.\n"
