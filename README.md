@@ -361,6 +361,7 @@ The category prefix is applied at the final Telegram presentation layer after ma
 - Verified order requests, fills, and order lifecycle rows remain `ORDER_EXECUTION`.
 - The TRADING column C header remains `DIRECTION_ALGORITHM`; `SETTING.CURRENT_MODE` selects the active market (`KOR`/`USA`).
 - `SETTING.DUAL_MARKET_MONITOR_ENABLED` controls the KOR context worker while USA is active and remains an active setting.
+- USA ETF inputs fall back per symbol to the newest persisted valid completed-candle cycle when the current session has insufficient data; current-session prices are retained when available.
 - Historical rows are not silently rewritten.
 
 ## Supported markets
