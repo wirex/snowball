@@ -24,6 +24,8 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("abs(delta) < 3.0", function_source)
         self.assertIn("telegram_neutral_candidate_action", function_source)
         self.assertIn("candidate_count < 2", function_source)
+        self.assertIn('for core_key in ("QQQ", "SOXX")', function_source)
+        self.assertIn('core_row.get("effective_score")', function_source)
         self.assertIn("send_telegram_message(message", function_source)
         self.assertNotIn("is_regular_auto_trade_session", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
@@ -55,7 +57,20 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
-        return installed["_market_regime_notify_direction_change"], messages, state, fixed_now
+        raw_notify = installed["_market_regime_notify_direction_change"]
+
+        def notify(mode, result, now_kst=None):
+            payload = dict(result)
+            core_scores = payload.pop("core_scores", (20.0, 20.0))
+            payload.setdefault("details", {
+                "factor_rows": {
+                    "QQQ": {"effective_score": core_scores[0]},
+                    "SOXX": {"effective_score": core_scores[1]},
+                }
+            })
+            return raw_notify(mode, payload, now_kst=now_kst)
+
+        return notify, messages, state, fixed_now
 
     def test_neutral_timing_rejects_the_recent_score_whipsaw(self):
         notify, messages, _state, now = self._timing_notifier_harness()
@@ -76,6 +91,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notify("USA", {
             "evaluated": True, "data_key": "neutral-5", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
+            "core_scores": (-20.0, -15.0),
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: SELL", messages[0])
@@ -105,6 +121,35 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
         self.assertIn("방향 합의도: 60%", messages[0])
+
+    def test_usa_neutral_sell_is_blocked_while_qqq_and_soxx_scores_are_bullish(self):
+        notify, messages, _state, now = self._timing_notifier_harness()
+        for index, score in enumerate((0.0, -4.5, -8.0, -12.0), start=1):
+            self.assertFalse(notify("USA", {
+                "evaluated": True,
+                "data_key": f"bullish-core-{index}",
+                "status": "READY",
+                "direction": "NEUTRAL",
+                "confidence": 65.0,
+                "score": score,
+                "core_scores": (18.0, 12.0),
+            }, now_kst=now))
+        self.assertEqual(messages, [])
+
+        # Once both QQQ and SOXX factor scores turn negative, two further
+        # consecutive score declines are eligible to confirm SELL.
+        self.assertFalse(notify("USA", {
+            "evaluated": True, "data_key": "bearish-core-5", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 65.0, "score": -16.0,
+            "core_scores": (-8.0, -5.0),
+        }, now_kst=now))
+        self.assertTrue(notify("USA", {
+            "evaluated": True, "data_key": "bearish-core-6", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 65.0, "score": -20.0,
+            "core_scores": (-10.0, -7.0),
+        }, now_kst=now))
+        self.assertEqual(len(messages), 1)
+        self.assertIn("알림 동작: SELL", messages[0])
 
     def test_bullish_bearish_two_sample_confirmation_is_unchanged(self):
         notify, messages, _state, now = self._timing_notifier_harness()
