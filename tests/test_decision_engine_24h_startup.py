@@ -441,7 +441,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("send_telegram_message(", publisher)
         self.assertIn("log_to_all(", publisher)
 
-    def test_market_timing_notifier_uses_two_samples_and_neutral_total_score_delta(self):
+    def test_market_timing_notifier_requires_two_same_direction_neutral_score_moves(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_publish_status(", start)
         notifier = REGIME[start:end]
