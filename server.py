@@ -1221,13 +1221,25 @@ def notify_market_session_boundaries():
             trade_window_label = str(
                 trade_window.get("label") or "워크시트 시간표 확인 불가"
             )
-            order_window_active = is_trade_time_allowed(
-                market, now_kst, LIVE_CONFIG
+            buy_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG, side="BUY"
+            )
+            sell_window_active = is_trade_time_allowed(
+                market, now_kst, LIVE_CONFIG, side="SELL"
+            )
+            if buy_window_active:
+                order_phase_label = "매수·매도 허용"
+            elif sell_window_active:
+                order_phase_label = "청산 전용 (신규 매수 차단)"
+            else:
+                order_phase_label = "허용 시간 외"
+            liquidation_label = str(
+                trade_window.get("liquidation_label") or "CLOSE+10분"
             )
             order_window_lines = [
                 f"• 주문 허용 시간(SETTING): {trade_window_label}",
-                "• 현재 시각의 주문 시간창: "
-                + ("허용 시간 내" if order_window_active else "허용 시간 외"),
+                f"• 청산 전용 시간(SETTING): {liquidation_label}",
+                f"• 현재 시각의 주문 구분: {order_phase_label}",
             ]
 
             # Advance the hidden observer state for the non-selected market.
