@@ -24,6 +24,31 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 19)))
         self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 15, 20)))
 
+    def test_close_time_switches_to_sell_only_for_ten_minutes(self):
+        # KOR: worksheet CLOSE=15:20, so BUY stops at 15:20 and SELL ends at 15:30.
+        self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 19), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 15, 20), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 20), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("KOR", self.kst(3, 15, 29), side="SELL"))
+        self.assertFalse(is_trade_time_allowed("KOR", self.kst(3, 15, 30), side="SELL"))
+
+        # USA: worksheet CLOSE=05:50, so only SELL is allowed until 06:00.
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 49), side="BUY"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 50), side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 5, 59), side="SELL"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 6, 0), side="SELL"))
+
+    def test_custom_overnight_window_sell_cutoff_wraps_midnight(self):
+        settings = {
+            "REGULAR_TRADING_HOURS_OPEN_USA": "1700",
+            "REGULAR_TRADING_HOURS_CLOSE_USA": "2355",
+        }
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 23, 56), settings, side="BUY"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 23, 56), settings, side="SELL"))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 4), settings, side="SELL"))
+        self.assertFalse(is_trade_time_allowed("USA", self.kst(4, 0, 5), settings, side="SELL"))
+
     def test_usa_midnight_window_boundaries(self):
         self.assertFalse(is_trade_time_allowed("USA", self.kst(3, 23, 59)))
         self.assertTrue(is_trade_time_allowed("USA", self.kst(4, 0, 0)))
