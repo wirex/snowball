@@ -2019,7 +2019,10 @@ def _fetch_kis_usa_instrument_snapshot(symbol, exchanges, now_ts, stock_path):
                         now_ts=now_ts,
                         bar_interval_minutes=fallback_interval,
                         source="KIS OpenAPI per-symbol SQLite",
-                        trend_history_bars=fallback_5m_bars,
+                        **(
+                            {"trend_history_bars": fallback_5m_bars}
+                            if fallback_interval == 5 else {}
+                        ),
                     )
                 except Exception:
                     fallback_snapshot = None
