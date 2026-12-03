@@ -82,6 +82,14 @@ class AccountRuntimeTests(unittest.TestCase):
             )
         )
 
+    def test_cold_start_empty_snapshot_is_rejected_when_equity_exceeds_cash(self):
+        self.assertTrue(
+            _account_usa_empty_snapshot_is_suspicious(
+                {"total_eval": 0.0, "cash": 0.0, "holdings": {}},
+                500.0, 120.0, {},
+            )
+        )
+
     def test_empty_usa_snapshot_is_not_rejected_without_prior_holdings(self):
         self.assertFalse(
             _account_usa_empty_snapshot_is_suspicious(
