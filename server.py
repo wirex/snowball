@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.06
+# Version: 12.03.07
+# 12.03.07: Read KOR/USA order windows from SETTING worksheet; preserve 24h analysis.
 # 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
 # 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
@@ -57,7 +58,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.06"
+VERSION = "12.03.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -150,7 +151,10 @@ from usa_market_time import (
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
 )
-from trading_time_policy import is_trade_time_allowed, TRADE_ALLOWED_WINDOWS
+from trading_time_policy import (
+    is_trade_time_allowed, TRADE_ALLOWED_WINDOWS,
+    get_trade_allowed_windows, parse_trade_time_value,
+)
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
@@ -499,6 +503,11 @@ LIVE_CONFIG = {
     "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
+    # 12.03.07: Google SETTING worksheet controls actual KOR/USA order windows (KST).
+    "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
+    "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
+    "REGULAR_TRADING_HOURS_OPEN_USA": "2400",
+    "REGULAR_TRADING_HOURS_CLOSE_USA": "550",
     "MAX_DAILY_LOSS_PERCENT": 1.5,
     # 실제 계좌 Equity 기준 일일 손실 감시
     "DAILY_EQUITY_BASELINE": {},
@@ -3911,6 +3920,35 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
+
+        # 12.03.07: Dynamic order windows from the existing SETTING worksheet.
+        # Blank/missing values preserve the last valid runtime value; invalid values
+        # are rejected rather than widening or disabling the order safety gate.
+        for _trade_time_key in (
+            "REGULAR_TRADING_HOURS_OPEN_KOR",
+            "REGULAR_TRADING_HOURS_CLOSE_KOR",
+            "REGULAR_TRADING_HOURS_OPEN_USA",
+            "REGULAR_TRADING_HOURS_CLOSE_USA",
+        ):
+            if _trade_time_key not in row:
+                continue
+            _raw_trade_time = row.get(_trade_time_key)
+            if _raw_trade_time is None or not str(_raw_trade_time).strip():
+                continue
+            _parsed_trade_time = parse_trade_time_value(_raw_trade_time)
+            if _parsed_trade_time is None:
+                log_event_keepalive(
+                    f"SETTING_INVALID_{_trade_time_key}",
+                    f"⚠️ [SETTING] {_trade_time_key} 값 오류({_raw_trade_time!r}) — 마지막 정상값 유지",
+                    interval_sec=300,
+                )
+                continue
+            _normalized_trade_time = _parsed_trade_time.strftime("%H%M")
+            if str(LIVE_CONFIG.get(_trade_time_key) or "") != _normalized_trade_time:
+                LIVE_CONFIG[_trade_time_key] = _normalized_trade_time
+                updated_keys.append(
+                    f"{_trade_time_key}={_parsed_trade_time:%H:%M} KST"
+                )
 
         # Optional intraday backup feed for critical US macro series.
         if "STOCKDATA_API_KEY" in row:
