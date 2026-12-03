@@ -1314,11 +1314,14 @@ class MarketDataRuntimeTests(unittest.TestCase):
                 day_partial_open + 3 * 60.0, 5, 1,
                 base_price + 2.1, current_cycle, "DAY"
             )
-            upsert_bars(
-                ticker, 5, prior_5m, source_exchange=regular_exchange,
-                source_timezone="America/New_York", fetched_at=now_ts,
-                source_session="REGULAR", cycle_key="2026-12-02",
-            )
+            # UUP deliberately has no stored 5m history either; verify
+            # its previous 1m candles can still rebuild a valid trend.
+            if ticker != "UUP":
+                upsert_bars(
+                    ticker, 5, prior_5m, source_exchange=regular_exchange,
+                    source_timezone="America/New_York", fetched_at=now_ts,
+                    source_session="REGULAR", cycle_key="2026-12-02",
+                )
             upsert_bars(
                 ticker, 1, prior_1m, source_exchange=regular_exchange,
                 source_timezone="America/New_York", fetched_at=now_ts,
