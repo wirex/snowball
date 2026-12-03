@@ -327,6 +327,7 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
+        save_daily_risk_state(reason="TELEGRAM_RESET_ALL")
         LIVE_CONFIG["_LAST_FLAT_FILL"] = None
         LIVE_CONFIG["_LAST_OBS_DECISION"] = None
 
@@ -561,17 +562,10 @@ def handle_telegram_command(text, chat_id):
             target_mode = parts[1].upper()
             if target_mode in ["KOR", "USA", "NONE", "WAIT"]:
                 target_mode = "NONE" if target_mode == "WAIT" else target_mode
-                _old_risk_mode = str(
-                    LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-                ).upper().strip()
-                if _old_risk_mode in ("KOR", "USA"):
-                    save_daily_risk_state(mode=_old_risk_mode, reason="MODE_SWITCH")
                 LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = target_mode
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
                 update_hybrid_market_mode()
-                if target_mode in ("KOR", "USA"):
-                    restore_daily_risk_state(mode=target_mode)
                 _mode_msg = f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 {target_mode}로 변경됨"
                 log_to_file(_mode_msg)
                 log_to_sheet_col(COL_SUMM, _mode_msg)
@@ -581,24 +575,10 @@ def handle_telegram_command(text, chat_id):
                     f"• Target INV: {CURRENT_INV}"
                 )
             elif target_mode == "AUTO":
-                _old_risk_mode = str(
-                    LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-                ).upper().strip()
-                if _old_risk_mode in ("KOR", "USA"):
-                    save_daily_risk_state(mode=_old_risk_mode, reason="MODE_SWITCH_AUTO")
                 LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = ""
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
                 LIVE_CONFIG["CURRENT_MODE"] = "AUTO"
                 update_hybrid_market_mode()
-                try:
-                    _, _new_risk_mode = resolve_session_mode()
-                    if _new_risk_mode in ("KOR", "USA"):
-                        restore_daily_risk_state(mode=_new_risk_mode)
-                except Exception as _mode_risk_restore_error:
-                    log_to_file(
-                        f"⚠️ [DAILY RISK MODE] AUTO 모드 위험상태 복원 실패: "
-                        f"{type(_mode_risk_restore_error).__name__}: {_mode_risk_restore_error}"
-                    )
                 _mode_msg = "🔄 [MODE] 사용자 명령어에 의해 매매 모드가 AUTO로 전환됨"
                 log_to_file(_mode_msg)
                 log_to_sheet_col(COL_SUMM, _mode_msg)
