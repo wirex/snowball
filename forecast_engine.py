@@ -1327,9 +1327,11 @@ def score_usa_decision(snapshot, now_ts=None):
                 # only; never replay a cached minute-momentum value.
                 scoring_item["source_frequency"] = "5m"
 
-        session = str(
-            (scoring_item or {}).get("session") or snapshot.get("session") or ""
-        ).upper()
+        session_value = (
+            scoring_item.get("session")
+            if isinstance(scoring_item, dict) else None
+        ) or snapshot.get("session") or ""
+        session = str(session_value).upper()
         day_core_input = session == "DAY" and key in {"QQQ", "SOXX"}
         if day_core_input and isinstance(scoring_item, dict):
             current_trend_score = _snapshot_trend_score(scoring_item)
