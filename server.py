@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.05
+# Version: 12.03.07
+# 12.03.07: Read KOR/USA order windows from SETTING worksheet; preserve 24h analysis.
+# 12.03.06: Keep KOR/USA analysis and confirmed Telegram direction updates 24h; isolate order permissions.
 # 12.03.04: Replace legacy no-trade schedules with one KST KOR/USA allowed-hours table.
 # 12.03.02: Remove Telegram and worksheet status throttles; log each distinct evaluated bar and move signal lights to the start of Telegram titles.
 # 12.03.01: Enforce a 60-second minimum between confirmed Decision Engine Telegram direction alerts; add USA tick timing diagnostics.
@@ -56,7 +58,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.05"
+VERSION = "12.03.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -149,7 +151,10 @@ from usa_market_time import (
     usa_session_from_kst,
     usa_regular_session_bounds_kst,
 )
-from trading_time_policy import is_trade_time_allowed, TRADE_ALLOWED_WINDOWS
+from trading_time_policy import (
+    is_trade_time_allowed, TRADE_ALLOWED_WINDOWS,
+    get_trade_allowed_windows, parse_trade_time_value,
+)
 from dual_market_routing import (
     resolve_dual_market_auto_mode,
     normalize_sheet_current_mode,
@@ -498,6 +503,11 @@ LIVE_CONFIG = {
     "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
+    # 12.03.07: Google SETTING worksheet controls actual KOR/USA order windows (KST).
+    "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
+    "REGULAR_TRADING_HOURS_CLOSE_KOR": "1520",
+    "REGULAR_TRADING_HOURS_OPEN_USA": "2400",
+    "REGULAR_TRADING_HOURS_CLOSE_USA": "550",
     "MAX_DAILY_LOSS_PERCENT": 1.5,
     # 실제 계좌 Equity 기준 일일 손실 감시
     "DAILY_EQUITY_BASELINE": {},
@@ -3910,6 +3920,35 @@ def sync_sheet_settings():
             return str(v).strip().upper() in ["TRUE", "1", "Y", "YES", "ON"]
 
         updated_keys = []
+
+        # 12.03.07: Dynamic order windows from the existing SETTING worksheet.
+        # Blank/missing values preserve the last valid runtime value; invalid values
+        # are rejected rather than widening or disabling the order safety gate.
+        for _trade_time_key in (
+            "REGULAR_TRADING_HOURS_OPEN_KOR",
+            "REGULAR_TRADING_HOURS_CLOSE_KOR",
+            "REGULAR_TRADING_HOURS_OPEN_USA",
+            "REGULAR_TRADING_HOURS_CLOSE_USA",
+        ):
+            if _trade_time_key not in row:
+                continue
+            _raw_trade_time = row.get(_trade_time_key)
+            if _raw_trade_time is None or not str(_raw_trade_time).strip():
+                continue
+            _parsed_trade_time = parse_trade_time_value(_raw_trade_time)
+            if _parsed_trade_time is None:
+                log_event_keepalive(
+                    f"SETTING_INVALID_{_trade_time_key}",
+                    f"⚠️ [SETTING] {_trade_time_key} 값 오류({_raw_trade_time!r}) — 마지막 정상값 유지",
+                    interval_sec=300,
+                )
+                continue
+            _normalized_trade_time = _parsed_trade_time.strftime("%H%M")
+            if str(LIVE_CONFIG.get(_trade_time_key) or "") != _normalized_trade_time:
+                LIVE_CONFIG[_trade_time_key] = _normalized_trade_time
+                updated_keys.append(
+                    f"{_trade_time_key}={_parsed_trade_time:%H:%M} KST"
+                )
 
         # Optional intraday backup feed for critical US macro series.
         if "STOCKDATA_API_KEY" in row:
@@ -10936,15 +10975,14 @@ def run_kor_decision_engine_tick_serialized(df_lev, now_kst=None, allow_new_entr
 
 
 def kor_decision_engine_thread():
-    """Run the KOR Decision Engine only from 08:00 through 16:00 KST."""
+    """Run KOR Decision Engine analysis continuously, 24 hours a day."""
     log_to_file(
         "🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 "
-        "| 실행시간=08:00~16:00 KST "
-        "| 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 "
-        "| 실제 주문은 KOR 정규장 + /auto on에서만 허용"
+        "| 분석시간=24시간 (00:00~24:00 KST) "
+        "| 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 "
+        "| 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용"
     )
     last_minute_key = ""
-    last_window_active = None
     while True:
         try:
             if not IS_ENGINE_RUNNING:
@@ -10952,18 +10990,6 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
-            window_active = _market_regime_engine_window_active("KOR", now_kst)
-            if window_active != last_window_active:
-                status = "ACTIVE" if window_active else "SUSPENDED"
-                log_to_file(
-                    f"🇰🇷 [KOR DECISION ENGINE] {status} "
-                    f"| 허용시간=08:00~16:00 KST | 현재={now_kst:%H:%M:%S}"
-                )
-                last_window_active = window_active
-            if not window_active:
-                time.sleep(1.0)
-                continue
-
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
                 # Keep the pre-open KOSPI200 futures sample as an extra input.
