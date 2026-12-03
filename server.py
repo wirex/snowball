@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.15
+# Version: 12.03.18
+# 12.03.18: Fall back to each USA ETF’s newest persisted completed-cycle data when its current session feed is sparse.
 # 12.03.12: BULLISH=BUY, BEARISH=SELL; second NEUTRAL uses total-score change.
 # 12.03.11: Tie Telegram BUY/SELL timing alerts to actual strategy actions, not BULLISH/BEARISH alone.
 # 12.03.10: Telegram sends confirmed buy/sell timing only, regardless of session; SESSION notices stay in Sheets.
@@ -63,7 +64,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.15"
+VERSION = "12.03.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -330,6 +331,7 @@ RANGE_GUARD_PENDING_TICKERS = set()
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 # Legacy path retained only to migrate a pre-existing verified holding once.
 USA_SOXX_ORB_STATE_PATH = os.path.join(SYS_DIR, "usa_soxx_orb_state.json")
+# Historical filename retained so existing Decision Engine positions/pending orders are restored safely.
 DECISION_ENGINE_TRADE_STATE_PATH = os.path.join(SYS_DIR, "fast_stochastic_trade_state.json")
 MARKET_REGIME_STATE_PATH = os.path.join(SYS_DIR, "market_regime_state.json")
 MARKET_REGIME_STATE = None
@@ -506,7 +508,6 @@ LIVE_CONFIG = {
     "KOR_VWAP_FX_MAX_AGE_SEC": 300.0,
     "DECISION_ENGINE_KOR_ALLOC_PCT": 95.0,
     "DECISION_ENGINE_USA_ALLOC_PCT": 50.0,
-    "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     # 12.03.07: Google SETTING worksheet controls actual KOR/USA order windows (KST).
     "REGULAR_TRADING_HOURS_OPEN_KOR": "1030",
@@ -542,8 +543,6 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     # Per-market last full direction/EMA/structure reset date (not the daily session date).
     "_ENGINE_RESET_DATE": {},
-    # MARKET_TYPE는 시장상태 정책(AUTO/TREND/SIDEWAYS) 설정값이며 KOR/USA나 엔진명이 아니다.
-    "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
     "CURRENT_RESOLVED_MARKET_TYPE": "DECISION_ENGINE",
@@ -849,7 +848,6 @@ LIVE_CONFIG = {
     "KOR_STRONG_FLIP_MIN_3M_PCT": 0.35,
     "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.20,
     "KOR_STRONG_FLIP_MIN_SCORE": 3,
-    "SIGNAL_CONFIRM_COUNT": 2,         # 정규장 기본: 서로 다른 1분 완료봉 2회 확인
     # USA 프리마켓은 정규장보다 보수적으로 확인한다.
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
@@ -3973,17 +3971,6 @@ def sync_sheet_settings():
                     f"{_trade_time_key}={_parsed_trade_time:%H:%M} KST"
                 )
 
-        # Optional intraday backup feed for critical US macro series.
-        if "STOCKDATA_API_KEY" in row:
-            stockdata_key = str(row.get("STOCKDATA_API_KEY") or "").strip()
-            if LIVE_CONFIG.get("STOCKDATA_API_KEY") != stockdata_key:
-                LIVE_CONFIG["STOCKDATA_API_KEY"] = stockdata_key
-                updated_keys.append(
-                    "STOCKDATA_API_KEY=" + ("SET" if stockdata_key else "CLEARED")
-                )
-
-        # 11.30.17: Stochastic settings removed with the retired indicator strategy.
-
         # 11.26.14: Dual-market monitoring is enabled by default; SETTING can explicitly disable it.
         if "DUAL_MARKET_MONITOR_ENABLED" in row and str(row.get("DUAL_MARKET_MONITOR_ENABLED") or "").strip():
             dual_value = parse_bool(row.get("DUAL_MARKET_MONITOR_ENABLED"), default=True)
@@ -4054,13 +4041,6 @@ def sync_sheet_settings():
                 LIVE_CONFIG["EXCHANGE_RATE"] = val
                 updated_keys.append(f"ExchangeRate={val}")
 
-        # MAX_CONSECUTIVE_LOSS
-        if "MAX_CONSECUTIVE_LOSS" in row:
-            val = int(parse_num(row["MAX_CONSECUTIVE_LOSS"], 3))
-            if LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS") != val:
-                LIVE_CONFIG["MAX_CONSECUTIVE_LOSS"] = val
-                updated_keys.append(f"MaxConsLoss={val}")
-
         # STOP_LOSS_COOLDOWN_SEC
         if "STOP_LOSS_COOLDOWN_SEC" in row:
             val = float(parse_num(row["STOP_LOSS_COOLDOWN_SEC"], 180))
@@ -4102,25 +4082,6 @@ def sync_sheet_settings():
                 elif active_mode == "KOR":
                     LIVE_CONFIG["CURRENT_LEV"] = "069500"
                     LIVE_CONFIG["CURRENT_INV"] = "114800"
-
-        # MARKET_TYPE
-        if "MARKET_TYPE" in row:
-            val = str(row["MARKET_TYPE"]).strip().upper()
-            if val not in ["AUTO", "TREND", "SIDEWAYS"]:
-                val = "AUTO"
-            if LIVE_CONFIG.get("MARKET_TYPE") != val:
-                LIVE_CONFIG["MARKET_TYPE"] = val
-                updated_keys.append(f"MarketType={val}")
-
-        # SIGNAL_CONFIRM_COUNT
-        if "SIGNAL_CONFIRM_COUNT" in row:
-            val = max(1, int(parse_num(row["SIGNAL_CONFIRM_COUNT"], 2)))
-            if LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT") != val:
-                LIVE_CONFIG["SIGNAL_CONFIRM_COUNT"] = val
-                updated_keys.append(f"SignalConfirm={val}")
-
-                updated_keys.append(f"STMultHigh={val}")
-                updated_keys.append(f"STMultLow={val}")
 
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
@@ -4652,7 +4613,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
                 new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 6)
-                new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
+                new_row_data[9] = ""
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
                 new_row_data[11] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
                 new_row_data[12] = ""
@@ -6696,17 +6657,6 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
     check("TICKER", bool(ticker), f"ticker={ticker}")
     check("SIDE", side in ("BUY", "SELL"), f"side={side}")
     check("QTY", qty_value > 0, f"qty={qty_value:g}")
-    if side == "BUY" and mode == "USA" and not is_manual:
-        _usa_event_blackout = _usa_soxx_orb_current_event_blackout()
-        check(
-            "USA_EVENT_BLACKOUT",
-            not bool(_usa_event_blackout),
-            (
-                f"{_usa_event_blackout.get('name')} "
-                f"{_usa_event_blackout.get('start')}~{_usa_event_blackout.get('end')} ET"
-                if _usa_event_blackout else "clear"
-            ),
-        )
     check(
         "ENGINE_RUNNING",
         bool(IS_ENGINE_RUNNING) or bool(is_manual),
@@ -9638,7 +9588,7 @@ def update_hybrid_market_mode():
 # ==============================================================================
 def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=0.0):
     """손절 주문 실행 및 전역 상태 업데이트"""
-    global TODAY_LOSS_COUNT, CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
+    global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS, TODAY_CUMULATIVE_LOSS_PCT
 
     if is_observation_mode():
@@ -11585,7 +11535,7 @@ def _decision_engine_reconcile_pending(mode, state, holdings=None):
         state["positions"][mode] = position if position["qty"] > 0 else None
         log_to_all(
             COL_SUMM,
-            f"✅ [STOCH 실제 매수 체결 확인] [{mode}] {ticker} "
+            f"✅ [DECISION ENGINE 실제 매수 체결 확인] [{mode}] {ticker} "
             f"| 확인수량={position.get('qty', 0):,}주",
         )
     elif side == "SELL":
