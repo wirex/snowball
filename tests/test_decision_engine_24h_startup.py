@@ -124,7 +124,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("18:00~익일 17:00 KST", REGIME)
         self.assertNotIn("17:00~18:00 중지", REGIME)
         self.assertNotIn("17:00~18:00 KST", REGIME)
-        self.assertIn('if mode == "USA":\n        return True', REGIME)
+        self.assertIn('return str(mode or "").upper().strip() in ("KOR", "USA")', REGIME)
 
     def test_usa_evaluates_each_completed_minute_with_native_five_minute_trend(self):
         worker_start = REGIME.index("def usa_market_regime_thread():")
@@ -179,7 +179,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         builder = REGIME[start:end]
         self.assertIn('"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"', builder)
         self.assertIn(
-            'f"{direction_light} 🧭 [DIRECTION] [DECISION ENGINE] [{mode}]',
+            'f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE]',
             builder,
         )
 
@@ -194,6 +194,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
                 return default
 
         namespace = {
+            "__builtins__": __builtins__,
             "_safe_float": safe_float,
             "_as_kst_datetime": lambda value=None: value,
             "_market_regime_state_load": lambda: state,
@@ -382,7 +383,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("or _telegram_decision_status", send)
 
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
-        self.assertIn("[DECISION ENGINE] [{mode}] 총점", REGIME)
+        self.assertIn("[{mode}] [DIRECTION] [DECISION ENGINE] 총점", REGIME)
         self.assertIn("항목별 평가 점수", REGIME)
         self.assertIn("QQQ 나스닥 ETF", REGIME)
         self.assertIn("SOXX 반도체 ETF", REGIME)
@@ -393,7 +394,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("include_quality_diagnostics=False", REGIME)
         self.assertIn("include_quality_diagnostics=True", REGIME)
         self.assertIn('if mode == "USA" and include_quality_diagnostics:', REGIME)
-        self.assertIn("log_to_all(COL_SUMM, message", REGIME)
+        self.assertIn("log_to_all(\n        COL_SUMM,\n        message,", REGIME)
         self.assertNotIn("STALE_CONTEXT×80%", REGIME)
         self.assertNotIn("STALE_CONTEXT×50%", REGIME)
         self.assertNotIn("STALE_CONTEXT×25%", REGIME)
