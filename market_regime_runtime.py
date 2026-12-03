@@ -265,6 +265,22 @@ def _market_regime_status_message(
             value = _safe_float(factors.get(key), None)
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
+            trend_direction = str(row.get("trend_direction") or "").upper().strip()
+            if trend_direction == "BULLISH":
+                trend_light = "🟢"
+            elif trend_direction == "BEARISH":
+                trend_light = "🔴"
+            elif trend_direction in {"WAIT", "FLAT", "NEUTRAL", "SIDEWAYS"}:
+                trend_light = "🟡"
+            else:
+                # Backward-compatible fallback for cached rows created before
+                # trend_direction was included in factor_rows.
+                raw_trend_score = _safe_float(row.get("trend_score"), None)
+                trend_light = (
+                    "🟢" if raw_trend_score is not None and raw_trend_score >= 18.0
+                    else "🔴" if raw_trend_score is not None and raw_trend_score <= -18.0
+                    else "🟡"
+                )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
@@ -303,7 +319,7 @@ def _market_regime_status_message(
                 else f"{base_weight:.0f}%"
             )
             lines.append(
-                f"  - {names[key]}: {suffix} "
+                f"  - {trend_light} {names[key]}: {suffix} "
                 f"({weight_label}){price_suffix}"
             )
         us_scores = factors
