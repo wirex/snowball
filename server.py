@@ -7,7 +7,7 @@ are installed from focused runtime modules.
 """
 # Version: 12.03.24
 # 12.03.24: Use worksheet CLOSE times for buy cutoff and ten-minute KOR/USA position liquidation.
-# 12.03.23: Remove KOR scheduled EOD/overnight exits; preserve positions across session/date transitions.
+# 12.03.23: Intermediate KOR overnight-hold policy; superseded by worksheet CLOSE+10 liquidation in 12.03.24.
 # 12.03.22: Suppress NEUTRAL score-slope timing alerts; require confirmed BULLISH/BEARISH state.
 # 12.03.21: Persist daily risk counters/equity baselines across restarts and skip duplicate same-session resets.
 # 12.03.20: Preserve fixed 70/30 trend-momentum allocation and guarantee USA snapshot session metadata.
