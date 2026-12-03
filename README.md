@@ -1,3 +1,5 @@
+**Explicit Telegram order authorization — 12.03.32:** Direct `/b`, `/bu`, and `/buy` commands are user-authorized actions and do not depend on either `/auto` or the legacy `/manual` toggle. `/auto` controls only strategy-originated automatic orders. Direct commands still pass the configured order-time/session gate, fresh KIS balance checks, duplicate-position protection, order verification, and captured stop/profit management.
+
 **Worksheet CLOSE sell-only liquidation — 12.03.25:** CLOSE+10 completion now requires a fresh, verified KIS balance; stale or unavailable balance data is reported as UNVERIFIED and cannot produce a false flat-position result.
 
 **Worksheet CLOSE sell-only liquidation — 12.03.24:** KOR/USA use `REGULAR_TRADING_HOURS_CLOSE_KOR` and `REGULAR_TRADING_HOURS_CLOSE_USA` from the SETTING worksheet as the start of a ten-minute liquidation interval. At CLOSE, every new BUY (automatic and manual) is blocked; SELL-only liquidation runs until CLOSE+10 minutes. The monitor checks real broker balances, tracks order numbers, cancels unfilled remainders before retrying, and reports any residual quantity at the deadline. The existing /auto, exchange-session, holiday, risk, and broker safeguards remain in force. KOR/USA analysis remains available 24 hours.
@@ -36,7 +38,7 @@
 
 # SnowBall
 
-## Current production architecture — 12.03.25
+## Current production architecture — 12.03.32
 
 KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Daily trade/loss counters and Equity risk state are persisted across restarts. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only.
 
