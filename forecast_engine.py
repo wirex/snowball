@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.03.19"
+VERSION = "12.03.20"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -938,8 +938,10 @@ def _factor_signal(
         signal = MOMENTUM_WEIGHT * momentum
         row["signal_quality_factor"] = MOMENTUM_WEIGHT
     elif momentum is None:
-        signal = trend_signal
-        row["signal_quality_factor"] = row["trend_quality_factor"]
+        # Momentum is unavailable, not implicitly renormalized into the trend.
+        # Keep only the trend leg's fixed 70% share in the total factor weight.
+        signal = TREND_WEIGHT * trend_signal
+        row["signal_quality_factor"] = TREND_WEIGHT * row["trend_quality_factor"]
     else:
         signal = _clamp(
             TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum
@@ -1407,6 +1409,7 @@ def score_usa_decision(snapshot, now_ts=None):
         if signal is not None:
             if (
                 key in USA_SUPPORT_ETF_KEYS
+                and key not in USA_SLOW_CONTEXT_ETF_KEYS
                 and isinstance(nested_trend, dict)
                 and str(nested_trend.get("basis") or "").upper()
                 == "SUPPORT_SPARSE_5M_REGRESSION"
