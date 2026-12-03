@@ -179,6 +179,24 @@ class RegularAutoSessionGateTests(unittest.TestCase):
         self.assertIn('flags[mode] = {', close_runner)
         self.assertIn('LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any_active', close_runner)
 
+    def test_close_deadline_requires_fresh_balance_before_flat_confirmation(self):
+        start = SERVER_SOURCE.index("def _market_close_liquidation_tick(")
+        end = SERVER_SOURCE.index(
+            "\ndef decision_engine_exit_monitor_thread(", start
+        )
+        close_runner = SERVER_SOURCE[start:end]
+        deadline_start = close_runner.index(
+            "# If the ten-minute interval has ended"
+        )
+        deadline_end = close_runner.index(
+            "    is_open, day_reason = is_trading_day", deadline_start
+        )
+        deadline = close_runner[deadline_start:deadline_end]
+        self.assertIn("balance_age > 20.0", deadline)
+        self.assertIn('remaining = {"BALANCE": "UNVERIFIED"}', deadline)
+        self.assertIn('remaining.get("BALANCE") == "UNVERIFIED"', deadline)
+        self.assertIn('bool(pending.get("await_balance"))', deadline)
+
     def test_order_modules_bind_the_automatic_session_gate(self):
         self.assertIn("is_regular_auto_trade_session(mode, side)", ORDER_SOURCE)
         self.assertIn('is_regular_auto_trade_session(mode, "BUY", now_kst)', 
