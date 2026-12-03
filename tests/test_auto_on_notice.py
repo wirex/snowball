@@ -53,18 +53,16 @@ class AutoOnNoticeTests(unittest.TestCase):
         off_start = TELEGRAM_SOURCE.index('        elif arg in ("off", "false"')
         off_end = TELEGRAM_SOURCE.index("        else:", off_start)
         off_notice = TELEGRAM_SOURCE[off_start:off_end]
-        self.assertIn('"🤖 자동매매 OFF → 모든 자동매매 차단', off_notice)
+        self.assertIn('f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단', off_notice)
         self.assertIn("apply_direction_light=False", off_notice)
-        self.assertNotIn("🟢", off_notice)
-        self.assertNotIn("🔴", off_notice)
-        self.assertNotIn("🟡", off_notice)
-        self.assertNotIn("⚪", off_notice)
+        self.assertNotIn("🤖", off_notice)
+        self.assertIn("_auto_on_direction_light()", off_notice)
 
         self.assertIn(
             'f"🤖{_auto_on_direction_light()} 자동매매: ON"',
             TELEGRAM_SOURCE,
         )
-        self.assertIn('"🤖 자동매매: OFF"', TELEGRAM_SOURCE)
+        self.assertIn('if auto_on else f"{_auto_on_direction_light()} 자동매매: OFF"', TELEGRAM_SOURCE)
 
 
 if __name__ == "__main__":
