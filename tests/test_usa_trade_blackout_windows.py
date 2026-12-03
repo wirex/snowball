@@ -55,7 +55,7 @@ class TradeAllowedWindowTests(unittest.TestCase):
         self.assertIsNone(parse_trade_time_value("24:01"))
 
     def test_aware_datetime_is_converted_to_kst(self):
-        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 12).astimezone(timezone.utc)))
+        self.assertTrue(is_trade_time_allowed("USA", self.kst(3, 0, 30).astimezone(timezone.utc)))
 
     def test_unknown_market_fails_closed(self):
         self.assertFalse(is_trade_time_allowed("WAIT", self.kst(3, 13)))
