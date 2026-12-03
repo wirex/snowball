@@ -408,6 +408,18 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertRegex(kor_score, r"data_key\s*=\s*_data_key\s*\(")
         self.assertRegex(usa_score, r"data_key\s*=\s*_data_key\s*\(")
 
+    def test_session_notice_uses_dynamic_worksheet_order_windows(self):
+        notice_start = SERVER.index("def notify_market_session_boundaries():")
+        notice_end = SERVER.index("def is_usa_open_warmup_active", notice_start)
+        notice = SERVER[notice_start:notice_end]
+        self.assertIn("get_trade_allowed_windows(LIVE_CONFIG)", notice)
+        self.assertIn("is_trade_time_allowed(", notice)
+        self.assertIn("order_window_lines", notice)
+        self.assertIn("주문 허용 시간(SETTING)", notice)
+        self.assertIn("현재 시각의 주문 시간창", notice)
+        self.assertIn("*order_window_lines", notice)
+        self.assertIn("start_lines.extend(order_window_lines)", notice)
+
     def test_telegram_status_delivery_is_unfiltered_and_window_independent(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
         end = REGIME.index("def _market_regime_publish_status(", start)
