@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.13
+# Version: 12.03.14
 # 12.03.12: BULLISH=BUY, BEARISH=SELL; second NEUTRAL uses total-score change.
 # 12.03.11: Tie Telegram BUY/SELL timing alerts to actual strategy actions, not BULLISH/BEARISH alone.
 # 12.03.10: Telegram sends confirmed buy/sell timing only, regardless of session; SESSION notices stay in Sheets.
@@ -1352,7 +1352,7 @@ def notify_market_session_boundaries():
                 notice_state[market] = current
                 partial_transitions.pop(transition_key, None)
                 for part_id in expected_parts:
-                    for channel in ("SHEET",)
+                    for channel in ("SHEET",):
                         attempts.pop(f"{transition_key}:{part_id}:{channel}", None)
                 if market == "KOR" and current_session == "REGULAR":
                     LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
