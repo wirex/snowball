@@ -84,17 +84,23 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         # The score must then fall by at least 3 points on two consecutive
         # distinct completed samples before SELL is confirmed.
+        # A small rebound breaks the one-step SELL candidate.
         self.assertFalse(notify("USA", {
             "evaluated": True, "data_key": "neutral-5", "status": "READY",
+            "direction": "NEUTRAL", "confidence": 60.0, "score": 2.00,
+        }, now_kst=now))
+        # Two subsequent declines of at least 3 points confirm SELL.
+        self.assertFalse(notify("USA", {
+            "evaluated": True, "data_key": "neutral-6", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
         }, now_kst=now))
         self.assertTrue(notify("USA", {
-            "evaluated": True, "data_key": "neutral-6", "status": "READY",
+            "evaluated": True, "data_key": "neutral-7", "status": "READY",
             "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
         }, now_kst=now))
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: SELL", messages[0])
-        self.assertIn("연속 변화=-5.16 → -3.90", messages[0])
+        self.assertIn("연속 변화=-6.20 → -3.90", messages[0])
 
     def test_neutral_timing_requires_60_percent_and_three_point_moves(self):
         notify, messages, _state, now = self._timing_notifier_harness()
