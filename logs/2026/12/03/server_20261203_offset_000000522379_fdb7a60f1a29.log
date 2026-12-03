@@ -1,0 +1,1491 @@
+• 추세 품질 진단: QQQ:-32.9점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-39.0점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 6개, 공백 유지)) | VIXY:-18.2점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 2개, 공백 유지)) | USO:-21.6점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:30:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:30:00 KST | fetch=11.06s | score=0.00s | publish=0.00s | order_check=0.00s | total=11.07s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:361s USO:61s IEF:781s UUP:6541s
+[2026-12-03 08:30:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:31:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -27.13/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:31:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -33.0점 (30%) | 마지막 완료봉 가격 $662.85
+  - SOXX 반도체 ETF: -46.0점 (30%) | 마지막 완료봉 가격 $139.68
+  - VIXY 변동성 ETF: -15.4점 (12%) | 마지막 완료봉 가격 $18.45
+  - USO 원유 ETF: -18.8점 (8%) | 마지막 완료봉 가격 $145.42
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-33.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-46.0점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 6개, 공백 유지)) | VIXY:-15.4점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 2개, 공백 유지)) | USO:-18.8점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:31:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:31:00 KST | fetch=6.95s | score=0.00s | publish=0.01s | order_check=0.00s | total=6.96s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:840s UUP:6600s
+[2026-12-03 08:32:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -24.55/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:32:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -33.3점 (30%) | 마지막 완료봉 가격 $662.85
+  - SOXX 반도체 ETF: -40.3점 (30%) | 마지막 완료봉 가격 $139.74
+  - VIXY 변동성 ETF: -15.4점 (12%) | 마지막 완료봉 가격 $18.45
+  - USO 원유 ETF: -6.5점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-33.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-40.3점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 6개, 공백 유지)) | VIXY:-15.4점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 2개, 공백 유지)) | USO:-6.5점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:32:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:32:00 KST | fetch=6.78s | score=0.00s | publish=0.01s | order_check=0.00s | total=6.79s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:120s USO:60s IEF:900s UUP:6660s
+[2026-12-03 08:32:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:33:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:33:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -32.05/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:33:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -42.6점 (30%) | 마지막 완료봉 가격 $662.21
+  - SOXX 반도체 ETF: -56.0점 (30%) | 마지막 완료봉 가격 $139.47
+  - VIXY 변동성 ETF: -15.4점 (12%) | 마지막 완료봉 가격 $18.45
+  - USO 원유 ETF: -6.5점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-42.6점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-56.0점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 6개, 공백 유지)) | VIXY:-15.4점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 2개, 공백 유지)) | USO:-6.5점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:33:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:33:00 KST | fetch=5.87s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:181s USO:121s IEF:961s UUP:6721s
+[2026-12-03 08:34:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -26.52/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:34:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -33.5점 (30%) | 마지막 완료봉 가격 $662.56
+  - SOXX 반도체 ETF: -45.6점 (30%) | 마지막 완료봉 가격 $139.59
+  - VIXY 변동성 ETF: -18.2점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -6.5점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-33.5점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-45.6점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 6개, 공백 유지)) | VIXY:-18.2점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 2개, 공백 유지)) | USO:-6.5점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:34:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:34:00 KST | fetch=6.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.89s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:61s USO:181s IEF:1021s UUP:6781s
+[2026-12-03 08:34:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:35:10] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -34.11/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:35:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -41.0점 (30%) | 마지막 완료봉 가격 $662.46
+  - SOXX 반도체 ETF: -53.6점 (30%) | 마지막 완료봉 가격 $139.57
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -4.6점 (8%) | 마지막 완료봉 가격 $145.44
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-41.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-53.6점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-4.6점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:35:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:35:00 KST | fetch=9.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.95s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:121s USO:61s IEF:1081s UUP:6841s
+[2026-12-03 08:36:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:36:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -37.80/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:36:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -45.0점 (30%) | 마지막 완료봉 가격 $662.13
+  - SOXX 반도체 ETF: -61.8점 (30%) | 마지막 완료봉 가격 $139.42
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -4.6점 (8%) | 마지막 완료봉 가격 $145.44
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-45.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-61.8점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-4.6점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:36:00 KST | fetch=6.22s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.22s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:180s USO:120s IEF:1140s UUP:6900s
+[2026-12-03 08:36:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:37:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -33.33/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:37:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -38.0점 (30%) | 마지막 완료봉 가격 $662.44
+  - SOXX 반도체 ETF: -54.0점 (30%) | 마지막 완료봉 가격 $139.50
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -4.6점 (8%) | 마지막 완료봉 가격 $145.44
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-38.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-54.0점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-4.6점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:37:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:37:00 KST | fetch=6.42s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.42s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:240s USO:180s IEF:1200s UUP:6960s
+[2026-12-03 08:37:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:38:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -28.89/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:38:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -35.2점 (30%) | 마지막 완료봉 가격 $662.50
+  - SOXX 반도체 ETF: -41.9점 (30%) | 마지막 완료봉 가격 $139.62
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -4.6점 (8%) | 마지막 완료봉 가격 $145.44
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.63
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-35.2점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-41.9점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-4.6점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:38:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:38:00 KST | fetch=6.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.85s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:300s USO:240s IEF:1260s UUP:7020s
+[2026-12-03 08:39:04] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:39:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -31.50/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:39:01 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -33.3점 (30%) | 마지막 완료봉 가격 $662.81
+  - SOXX 반도체 ETF: -52.3점 (30%) | 마지막 완료봉 가격 $139.56
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -5.7점 (8%) | 마지막 완료봉 가격 $145.30
+  - IEF 미국채 ETF: -0.4점 (12%→5.0% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-33.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-52.3점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 7개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-5.7점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:39:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:39:01 KST | fetch=5.83s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.83s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:361s USO:61s IEF:61s UUP:7081s
+[2026-12-03 08:40:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:40:11] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -28.46/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:40:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -29.5점 (30%) | 마지막 완료봉 가격 $662.91
+  - SOXX 반도체 ETF: -46.6점 (30%) | 마지막 완료봉 가격 $139.61
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -3.1점 (8%) | 마지막 완료봉 가격 $145.30
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-29.5점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-46.6점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-3.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:40:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:40:00 KST | fetch=11.23s | score=0.00s | publish=0.01s | order_check=0.00s | total=11.24s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:420s USO:120s IEF:120s UUP:7140s
+[2026-12-03 08:40:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:41:13] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -22.48/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:41:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -25.1점 (30%) | 마지막 완료봉 가격 $663.11
+  - SOXX 반도체 ETF: -31.1점 (30%) | 마지막 완료봉 가격 $139.87
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -3.1점 (8%) | 마지막 완료봉 가격 $145.30
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-25.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-31.1점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-3.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:41:13] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:41:00 KST | fetch=12.89s | score=0.00s | publish=0.01s | order_check=0.00s | total=12.90s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:480s USO:180s IEF:180s UUP:7200s
+[2026-12-03 08:42:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -25.22/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:42:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -26.8점 (30%) | 마지막 완료봉 가격 $663.23
+  - SOXX 반도체 ETF: -38.4점 (30%) | 마지막 완료봉 가격 $139.87
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -3.7점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-26.8점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-38.4점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-3.7점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:42:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:42:00 KST | fetch=6.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.92s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:540s USO:60s IEF:240s UUP:7260s
+[2026-12-03 08:42:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:43:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:43:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -25.55/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:43:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -29.2점 (30%) | 마지막 완료봉 가격 $663.15
+  - SOXX 반도체 ETF: -37.0점 (30%) | 마지막 완료봉 가격 $139.92
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -3.7점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-29.2점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-37.0점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-3.7점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:43:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:43:00 KST | fetch=7.00s | score=0.00s | publish=0.01s | order_check=0.00s | total=7.01s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:601s USO:121s IEF:301s UUP:7321s
+[2026-12-03 08:43:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:44:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -30.44/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:44:00 KST
+• 방향 합의도: 91% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -31.1점 (30%) | 마지막 완료봉 가격 $663.12
+  - SOXX 반도체 ETF: -51.4점 (30%) | 마지막 완료봉 가격 $139.69
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: -3.7점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-31.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-51.4점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 8개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:-3.7점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:44:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:44:00 KST | fetch=6.97s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.98s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:661s USO:181s IEF:361s UUP:7381s
+[2026-12-03 08:44:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (데이터 없음)
+[2026-12-03 08:45:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=826.70 | 주간선물대비=-0.49% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:45:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -11.04/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-03 08:45:00 KST
+• 방향 합의도: 58% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +2.6점 (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:45:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-11.04 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+[2026-12-03 08:45:11] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -27.73/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:45:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -32.6점 (30%) | 마지막 완료봉 가격 $662.95
+  - SOXX 반도체 ETF: -48.6점 (30%) | 마지막 완료봉 가격 $139.67
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +24.9점 (8%) | 마지막 완료봉 가격 $145.28
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-32.6점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-48.6점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+24.9점, ex=AMS, trend_ready=Y, bars=10/10 routes=[AMS:READY/10x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용, USO: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:45:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:45:00 KST | fetch=10.61s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.62s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:721s USO:241s IEF:421s UUP:7441s
+[2026-12-03 08:46:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:46:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.40 | 주간선물대비=-0.41% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:46:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -25.25/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:46:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -31.7점 (30%) | 마지막 완료봉 가격 $663.00
+  - SOXX 반도체 ETF: -40.1점 (30%) | 마지막 완료봉 가격 $139.92
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +21.0점 (8%) | 마지막 완료봉 가격 $145.29
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-31.7점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-40.1점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+21.0점, ex=AMS, trend_ready=Y, bars=10/10 routes=[AMS:READY/10x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:46:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:46:00 KST | fetch=6.40s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.40s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:781s USO:61s IEF:481s UUP:7501s
+[2026-12-03 08:46:07] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -9.36/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-03 08:46:00 KST
+• 방향 합의도: 58% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +6.7점 (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F: 추세 점수만 사용, US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: K200F: 추세 점수만 사용, US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:46:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-9.36 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: K200F: 추세 점수만 사용, US_USO: 추세 점수만 사용
+[2026-12-03 08:47:00] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.15 | 주간선물대비=-0.32% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:47:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -33.68/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:47:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -36.3점 (30%) | 마지막 완료봉 가격 $662.78
+  - SOXX 반도체 ETF: -64.2점 (30%) | 마지막 완료봉 가격 $139.58
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +23.1점 (8%) | 마지막 완료봉 가격 $145.20
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-36.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-64.2점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+23.1점, ex=AMS, trend_ready=Y, bars=10/10 routes=[AMS:READY/10x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:47:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:47:00 KST | fetch=6.45s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.46s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:840s USO:60s IEF:540s UUP:7560s
+[2026-12-03 08:47:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -8.97/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-03 08:47:00 KST
+• 방향 합의도: 58% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +7.7점 (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:48:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.40 | 주간선물대비=-0.29% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:48:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -28.68/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:48:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -34.7점 (30%) | 마지막 완료봉 가격 $662.67
+  - SOXX 반도체 ETF: -48.2점 (30%) | 마지막 완료봉 가격 $139.73
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +19.5점 (8%) | 마지막 완료봉 가격 $145.21
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-34.7점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-48.2점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+19.5점, ex=AMS, trend_ready=Y, bars=10/10 routes=[AMS:READY/10x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:48:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:48:00 KST | fetch=6.41s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.41s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:901s USO:61s IEF:601s UUP:7621s
+[2026-12-03 08:48:07] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -7.79/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-03 08:48:00 KST
+• 방향 합의도: 58% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +10.7점 (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:48:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=-7.79 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+[2026-12-03 08:49:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.15 | 주간선물대비=-0.32% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:49:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:49:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -32.78/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:49:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -39.3점 (30%) | 마지막 완료봉 가격 $662.34
+  - SOXX 반도체 ETF: -58.3점 (30%) | 마지막 완료봉 가격 $139.55
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +23.3점 (8%) | 마지막 완료봉 가격 $145.18
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-39.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-58.3점, ex=NAS, trend_ready=Y, bars=120/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 9개, 공백 유지)) | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+23.3점, ex=AMS, trend_ready=Y, bars=10/10 routes=[AMS:READY/10x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:49:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:49:00 KST | fetch=6.25s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.26s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:960s USO:60s IEF:660s UUP:7680s
+[2026-12-03 08:49:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 -11.97/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: CLOSED | 평가 시각: 2026-12-03 08:49:00 KST
+• 방향 합의도: 58% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +0.2점 (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:50:00] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.15 | 주간선물대비=-0.44% | 야간변화=0.38517091959557603% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:50:05] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:50:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:50:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:50:10] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -37.73/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:50:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -44.6점 (30%) | 마지막 완료봉 가격 $662.18
+  - SOXX 반도체 ETF: -67.8점 (30%) | 마지막 완료봉 가격 $139.42
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +17.3점 (8%) | 마지막 완료봉 가격 $145.18
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-44.6점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-67.8점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+17.3점, ex=AMS, trend_ready=Y, bars=11/10 routes=[AMS:READY/11x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:50:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:50:00 KST | fetch=9.58s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.59s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:1021s USO:121s IEF:721s UUP:7741s
+[2026-12-03 08:51:00] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.00 | 주간선물대비=-0.34% | 야간변화=0.38517091959557603% | 5분=0.1573% | 10분=N/A%
+[2026-12-03 08:51:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -34.22/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:51:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -42.8점 (30%) | 마지막 완료봉 가격 $662.20
+  - SOXX 반도체 ETF: -57.9점 (30%) | 마지막 완료봉 가격 $139.60
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +17.3점 (8%) | 마지막 완료봉 가격 $145.18
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-42.8점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-57.9점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+17.3점, ex=AMS, trend_ready=Y, bars=11/10 routes=[AMS:READY/11x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:51:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:51:00 KST | fetch=5.79s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.80s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:1081s USO:181s IEF:781s UUP:7801s
+[2026-12-03 08:51:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:51:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:51:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:52:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.90 | 주간선물대비=-0.35% | 야간변화=0.38517091959557603% | 5분=-0.0302% | 10분=N/A%
+[2026-12-03 08:52:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:52:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -36.22/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:52:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -43.3점 (30%) | 마지막 완료봉 가격 $662.13
+  - SOXX 반도체 ETF: -64.2점 (30%) | 마지막 완료봉 가격 $139.45
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.48
+  - USO 원유 ETF: +17.3점 (8%) | 마지막 완료봉 가격 $145.18
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-43.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-64.2점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+17.3점, ex=AMS, trend_ready=Y, bars=11/10 routes=[AMS:READY/11x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:52:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:52:00 KST | fetch=6.30s | score=0.00s | publish=0.01s | order_check=0.00s | total=6.31s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:1141s USO:241s IEF:841s UUP:7861s
+[2026-12-03 08:52:07] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:52:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:52:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:53:00] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.25 | 주간선물대비=-0.31% | 야간변화=0.38517091959557603% | 5분=0.0121% | 10분=N/A%
+[2026-12-03 08:53:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -40.03/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:53:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -47.0점 (30%) | 마지막 완료봉 가격 $661.81
+  - SOXX 반도체 ETF: -73.1점 (30%) | 마지막 완료봉 가격 $139.30
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +17.3점 (8%) | 마지막 완료봉 가격 $145.18
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-47.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-73.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+17.3점, ex=AMS, trend_ready=Y, bars=11/10 routes=[AMS:READY/11x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:53:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:53:00 KST | fetch=6.42s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.43s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:60s USO:300s IEF:900s UUP:7920s
+[2026-12-03 08:53:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:53:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:54:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.70 | 주간선물대비=-0.37% | 야간변화=0.38517091959557603% | 5분=-0.0543% | 10분=N/A%
+[2026-12-03 08:54:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -37.92/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: PARTIAL | 세션: GAP | 평가 시각: 2026-12-03 08:54:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -43.1점 (30%) | 마지막 완료봉 가격 $661.82
+  - SOXX 반도체 ETF: -68.1점 (30%) | 마지막 완료봉 가격 $139.25
+  - VIXY 변동성 ETF: -44.1점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +10.3점 (8%) | 마지막 완료봉 가격 $145.23
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-43.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-68.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-44.1점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+10.3점, ex=AMS, trend_ready=Y, bars=11/10 routes=[AMS:READY/11x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: VIXY: 모멘텀 미수신, 추세 점수만 사용, IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 판단 근거: USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | 모멘텀 입력 부족은 추세 점수만 사용: VIXY: 모멘텀 미수신, 추세 점수만 사용 | 희소 데이터 보완 추세: IEF: 실측 희소 5m 회귀 추세, UUP: 실측 희소 5m 회귀 추세
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:54:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:54:00 KST | fetch=6.34s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.34s | evaluated=True | status=PARTIAL | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:61s VIXY:121s USO:61s IEF:961s UUP:7981s
+[2026-12-03 08:54:07] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:54:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:54:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:55:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.85 | 주간선물대비=-0.36% | 야간변화=0.38517091959557603% | 5분=0.0846% | 10분=N/A%
+[2026-12-03 08:55:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:55:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:55:10] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -39.01/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:55:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -52.7점 (30%) | 마지막 완료봉 가격 $661.60
+  - SOXX 반도체 ETF: -72.5점 (30%) | 마지막 완료봉 가격 $139.20
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +19.0점 (8%) | 마지막 완료봉 가격 $145.16
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-52.7점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-72.5점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+19.0점, ex=AMS, trend_ready=Y, bars=12/10 routes=[AMS:READY/12x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:55:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:55:00 KST | fetch=10.46s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.46s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:60s USO:60s IEF:1020s UUP:8040s
+[2026-12-03 08:56:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:56:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.05 | 주간선물대비=-0.33% | 야간변화=0.38517091959557603% | 5분=0.006% | 10분=0.1633%
+[2026-12-03 08:56:07] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -43.55/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:56:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -55.8점 (30%) | 마지막 완료봉 가격 $661.31
+  - SOXX 반도체 ETF: -83.1점 (30%) | 마지막 완료봉 가격 $139.06
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +13.3점 (8%) | 마지막 완료봉 가격 $145.17
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-55.8점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-83.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+13.3점, ex=AMS, trend_ready=Y, bars=12/10 routes=[AMS:READY/12x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:56:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:56:00 KST | fetch=7.14s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.14s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:120s USO:60s IEF:1080s UUP:8100s
+[2026-12-03 08:56:07] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:56:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:56:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:57:01] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=827.75 | 주간선물대비=-0.37% | 야간변화=0.38517091959557603% | 5분=-0.0302% | 10분=-0.0483%
+[2026-12-03 08:57:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -39.98/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:57:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -52.7점 (30%) | 마지막 완료봉 가격 $661.36
+  - SOXX 반도체 ETF: -78.0점 (30%) | 마지막 완료봉 가격 $139.04
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +27.7점 (8%) | 마지막 완료봉 가격 $145.02
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-52.7점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-78.0점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+27.7점, ex=AMS, trend_ready=Y, bars=12/10 routes=[AMS:READY/12x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:57:00 KST | fetch=6.38s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.38s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:180s USO:60s IEF:1140s UUP:8160s
+[2026-12-03 08:57:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:57:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:58:00] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=828.65 | 주간선물대비=-0.26% | 야간변화=0.38517091959557603% | 5분=0.0906% | 10분=0.0604%
+[2026-12-03 08:58:06] 🔴 🧭 [DIRECTION] [DECISION ENGINE] [USA] 총점 -41.73/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:58:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -57.1점 (30%) | 마지막 완료봉 가격 $660.94
+  - SOXX 반도체 ETF: -77.6점 (30%) | 마지막 완료봉 가격 $138.99
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +20.8점 (8%) | 마지막 완료봉 가격 $145.00
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-57.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-77.6점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+20.8점, ex=AMS, trend_ready=Y, bars=12/10 routes=[AMS:READY/12x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:58:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:58:00 KST | fetch=6.29s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.29s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:240s USO:60s IEF:1200s UUP:8220s
+[2026-12-03 08:58:06] 🟡 🧭 [DIRECTION] [DECISION ENGINE] [KOR] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:58:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:58:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:58:43] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-03 08:58:43] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, HardStopUSA=20.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-03 08:58:44] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-03 08:58:44] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-03 08:58:44] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-03 08:58:44] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-03 08:58:44] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 | KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지
+[2026-12-03 08:58:44] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-03 08:58:44] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-03 08:58:44] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.03.04 | 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST | 시장 분석·모니터링은 24시간 유지
+[2026-12-03 08:58:44] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-03 08:58:44] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 | DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용
+[2026-12-03 08:58:44] 🇰🇷 [KOR DECISION ENGINE] ACTIVE | 허용시간=08:00~16:00 KST | 현재=08:58:44
+[2026-12-03 08:58:44] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 08:58:44] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=24시간 | 현재=08:58:44
+[2026-12-03 08:58:44] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-03 08:58:44] 🔐 [AUTH] 저장된 KIS AccessToken 복원 완료 | 남은 유효시간=818분 | 신규 발급 요청 생략
+[2026-12-03 08:58:44] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -41.73/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 08:58:44 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -57.1점 (30%) | 마지막 완료봉 가격 $660.94
+  - SOXX 반도체 ETF: -77.6점 (30%) | 마지막 완료봉 가격 $138.99
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +20.8점 (8%) | 마지막 완료봉 가격 $145.00
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-57.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-77.6점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+20.8점, ex=AMS, trend_ready=Y, bars=12/10 routes=[AMS:READY/12x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:58:44] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:58:44 KST | fetch=0.64s | score=0.00s | publish=0.00s | order_check=0.00s | total=0.65s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:104s SOXX:104s VIXY:284s USO:104s IEF:1244s UUP:8264s
+[2026-12-03 08:58:44] 🔎 [K200F PREV] A01612 기준일=20261202 정규장 종가=830.80
+[2026-12-03 08:58:44] 🌙 [K200F NIGHT] A01612 야간마감=834.00 기준가=830.80 변화=+3.20pt (+0.39%)
+[2026-12-03 08:58:45] 📡 [K200F PREOPEN] A01612 | 세션=PREOPEN_F 현재=829.05 | 주간선물대비=-0.21% | 야간변화=N/A% | 5분=N/A% | 10분=N/A%
+[2026-12-03 08:58:46] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 08:58:46] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 08:58:46] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 08:58:46] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-03 08:58:46] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-03 08:58:46] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-03 08:58:47] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-03 08:58:44 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -34.2점 (20%)
+  - SK하이닉스: -20.1점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 08:58:47] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 08:59:00] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 08:59:00 KST | fetch=0.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=0.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:121s SOXX:121s VIXY:301s USO:121s IEF:1261s UUP:8281s
+[2026-12-03 08:59:30] 📊 [KOR] 잔고 조회 완료: total=40,989원, cash=40,989원, holdings=[]
+[2026-12-03 08:59:30] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩40,989 | KOR_OPEN_SESSION
+[2026-12-03 09:00:01] ✅ [SESSION NOTICE] KOR START TELEGRAM 전송 성공 | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:00:01] ✅ [SESSION NOTICE] KOR START SHEET 전송 성공 | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:00:01] ✅ [SESSION NOTICE] KOR 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=START | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:00:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:00:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SAMSUNG (오래된 분봉(46861s, 허용 180s)), SK_HYNIX (오래된 분봉(46861s, 허용 180s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:00:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 09:00:12] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -35.34/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 09:00:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -48.3점 (30%) | 마지막 완료봉 가격 $661.10
+  - SOXX 반도체 ETF: -73.9점 (30%) | 마지막 완료봉 가격 $139.05
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +53.6점 (8%) | 마지막 완료봉 가격 $145.00
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-48.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-73.9점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: KIS returned no valid parsed candles | rt_cd=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. | output2_ro (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+53.6점, ex=AMS, trend_ready=Y, bars=13/10 routes=[AMS:READY/13x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:00:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:00:00 KST | fetch=12.45s | score=0.00s | publish=0.00s | order_check=0.00s | total=12.45s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:60s SOXX:60s VIXY:360s USO:120s IEF:1320s UUP:8340s
+[2026-12-03 09:01:04] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:01:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -39.3점 (20%)
+  - SK하이닉스: -21.4점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:01:06] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -34.18/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 09:01:00 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -44.5점 (30%) | 마지막 완료봉 가격 $661.22
+  - SOXX 반도체 ETF: -73.9점 (30%) | 마지막 완료봉 가격 $139.05
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +53.6점 (8%) | 마지막 완료봉 가격 $145.00
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-44.5점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-73.9점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+53.6점, ex=AMS, trend_ready=Y, bars=13/10 routes=[AMS:READY/13x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:01:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:01:00 KST | fetch=5.54s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.54s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:61s SOXX:121s VIXY:421s USO:181s IEF:1381s UUP:8401s
+[2026-12-03 09:02:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:02:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:02:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: +2.5점 (20%)
+  - SK하이닉스: +15.0점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:02:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 09:02:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:02:00 KST | fetch=6.40s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.41s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:121s SOXX:181s VIXY:481s USO:241s IEF:1441s UUP:8461s
+[2026-12-03 09:03:03] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:03:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: -53.1점 (20%)
+  - SK하이닉스: -32.0점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:03:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:03:00 KST | fetch=5.78s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:180s SOXX:240s VIXY:540s USO:300s IEF:1500s UUP:8520s
+[2026-12-03 09:04:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:04:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:240s SOXX:300s VIXY:600s USO:360s IEF:1560s UUP:8580s
+[2026-12-03 09:04:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:04:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: +2.5점 (20%)
+  - SK하이닉스: +15.0점 (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:04:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+[2026-12-03 09:05:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:05:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:05:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:05:18] ⏰ [KIS API] GET https://openapi.koreainvestment.com:9443/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice 요청 시간 초과 (Timeout)
+[2026-12-03 09:05:20] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:05:00 KST | fetch=20.24s | score=0.00s | publish=0.00s | order_check=0.00s | total=20.24s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:300s SOXX:360s VIXY:660s USO:420s IEF:1620s UUP:8640s
+[2026-12-03 09:06:12] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:06:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:06:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:06:14] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:06:00 KST | fetch=14.28s | score=0.00s | publish=0.00s | order_check=0.00s | total=14.28s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:361s SOXX:421s VIXY:721s USO:481s IEF:1681s UUP:8701s
+[2026-12-03 09:07:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:07:00 KST | fetch=5.75s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:420s SOXX:480s VIXY:780s USO:540s IEF:1740s UUP:8760s
+[2026-12-03 09:07:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:07:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:08:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:08:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:08:00 KST | fetch=5.75s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.75s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:480s SOXX:540s VIXY:840s USO:600s IEF:1800s UUP:8820s
+[2026-12-03 09:08:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:08:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:08:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:09:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:09:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:540s SOXX:600s VIXY:900s USO:660s IEF:1860s UUP:8880s
+[2026-12-03 09:09:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:09:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:09:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:10:02] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=581.0 | futures_institution=-446.0 | spot_foreign=1682.0 | spot_institution=379.0 | program=None | errors=-
+[2026-12-03 09:10:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:10:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:10:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:10:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:10:00 KST | fetch=12.04s | score=0.00s | publish=0.00s | order_check=0.00s | total=12.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:600s SOXX:660s VIXY:960s USO:720s IEF:1920s UUP:8940s
+[2026-12-03 09:11:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:11:04] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=592.0 | futures_institution=-465.0 | spot_foreign=1741.0 | spot_institution=405.0 | program=None | errors=-
+[2026-12-03 09:11:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:11:00 KST | fetch=7.02s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:660s SOXX:720s VIXY:1020s USO:780s IEF:1980s UUP:9000s
+[2026-12-03 09:11:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:11:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:11:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:12:04] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:12:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:12:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:12:00 KST | fetch=5.98s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:721s SOXX:781s VIXY:1081s USO:841s IEF:2041s UUP:9061s
+[2026-12-03 09:13:02] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=764.0 | futures_institution=-646.0 | spot_foreign=1825.0 | spot_institution=405.0 | program=None | errors=-
+[2026-12-03 09:13:15] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:13:00 KST | fetch=14.98s | score=0.00s | publish=0.00s | order_check=0.00s | total=14.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:781s SOXX:841s VIXY:1141s USO:901s IEF:2101s UUP:9121s
+[2026-12-03 09:13:15] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:13:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:13:15] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:14:03] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:14:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:14:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:840s SOXX:900s VIXY:1200s USO:960s IEF:2160s UUP:9180s
+[2026-12-03 09:15:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:15:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=800.0 | futures_institution=-667.0 | spot_foreign=2022.0 | spot_institution=486.0 | program=None | errors=-
+[2026-12-03 09:15:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:15:00 KST | fetch=12.02s | score=0.00s | publish=0.00s | order_check=0.00s | total=12.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:900s SOXX:960s VIXY:1260s USO:1020s IEF:2220s UUP:9240s
+[2026-12-03 09:15:12] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:15:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:16:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:16:00 KST | fetch=5.95s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:960s SOXX:1020s VIXY:1320s USO:1080s IEF:2280s UUP:9300s
+[2026-12-03 09:16:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:17:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=848.0 | futures_institution=-722.0 | spot_foreign=2233.0 | spot_institution=563.0 | program=None | errors=-
+[2026-12-03 09:17:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:17:00 KST | fetch=7.65s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.65s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1021s SOXX:1081s VIXY:1381s USO:1141s IEF:2341s UUP:9361s
+[2026-12-03 09:17:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:17:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:18:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:18:04] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:18:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1081s SOXX:1141s VIXY:1441s USO:1201s IEF:2401s UUP:9421s
+[2026-12-03 09:19:02] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=796.0 | futures_institution=-660.0 | spot_foreign=2218.0 | spot_institution=587.0 | program=None | errors=-
+[2026-12-03 09:19:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:19:00 KST | fetch=7.53s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.54s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1141s SOXX:1201s VIXY:1501s USO:1261s IEF:2461s UUP:9481s
+[2026-12-03 09:19:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 0/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:19:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:20:08] ⏰ [KIS API] GET https://openapi.koreainvestment.com:9443/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market 요청 시간 초과 (Timeout)
+[2026-12-03 09:20:20] ⏰ [KIS API] GET https://openapi.koreainvestment.com:9443/uapi/domestic-stock/v1/quotations/investor-program-trade-today 요청 시간 초과 (Timeout)
+[2026-12-03 09:20:20] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=None | futures_institution=None | spot_foreign=2403.0 | spot_institution=569.0 | program=None | errors=선물:ReadTimeout:HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Read timed out. (read timeout=6),프로그램:ReadTimeout:HTTPSConnectionPool(host='openapi.koreainvestment.com', port=9443): Read timed out. (read timeout=6)
+[2026-12-03 09:20:29] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:20:00 KST | fetch=28.75s | score=0.00s | publish=0.00s | order_check=0.00s | total=28.75s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1200s SOXX:1260s VIXY:1560s USO:1320s IEF:2520s UUP:9540s
+[2026-12-03 09:20:29] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:20:29] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:21:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:21:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:21:00 KST | fetch=3.99s | score=0.00s | publish=0.00s | order_check=0.00s | total=3.99s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1260s SOXX:1320s VIXY:1620s USO:1380s IEF:2580s UUP:9600s
+[2026-12-03 09:22:02] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=903.0 | futures_institution=-733.0 | spot_foreign=2504.0 | spot_institution=601.0 | program=None | errors=-
+[2026-12-03 09:22:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:22:00 KST | fetch=7.45s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.46s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1320s SOXX:1380s VIXY:1680s USO:1440s IEF:2640s UUP:9660s
+[2026-12-03 09:22:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:22:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:22:45] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-03 09:22:45] 🔄 [SETTING] 시트 설정 변경 반영됨: PROFIT_PCT=3%, HardStopUSA=20.0%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-12-03 09:22:45] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-03 09:22:45] 🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 
+[2026-12-03 09:22:45] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-03 09:22:45] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 실행시간=08:00~16:00 KST | 1분마다 KOSPI 수급·환율·삼성전자·SK하이닉스·미국 반도체/매크로 평가 | 실제 주문은 KOR 정규장 + /auto on에서만 허용
+[2026-12-03 09:22:45] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-03 09:22:45] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 | DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용
+[2026-12-03 09:22:45] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 관리 시작 | KOR 15:15 KST 전량청산 / USA는 날짜 변경·장마감에도 보유 유지
+[2026-12-03 09:22:45] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-03 09:22:45] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-03 09:22:45] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.03.05 | 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST | 시장 분석·모니터링은 24시간 유지
+[2026-12-03 09:22:45] 🇰🇷 [KOR DECISION ENGINE] ACTIVE | 허용시간=08:00~16:00 KST | 현재=09:22:45
+[2026-12-03 09:22:45] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=24시간 | 현재=09:22:45
+[2026-12-03 09:22:45] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:22:45] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-03 09:22:45] 🔐 [AUTH] 저장된 KIS AccessToken 복원 완료 | 남은 유효시간=794분 | 신규 발급 요청 생략
+[2026-12-03 09:22:46] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -32.67/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: GAP | 평가 시각: 2026-12-03 09:22:45 KST
+• 방향 합의도: 83% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - QQQ 나스닥 ETF: -39.4점 (30%) | 마지막 완료봉 가격 $661.22
+  - SOXX 반도체 ETF: -73.9점 (30%) | 마지막 완료봉 가격 $139.05
+  - VIXY 변동성 ETF: -24.0점 (12%) | 마지막 완료봉 가격 $18.44
+  - USO 원유 ETF: +53.6점 (8%) | 마지막 완료봉 가격 $145.00
+  - IEF 미국채 ETF: -0.4점 (12%→4.7% 유효) | 마지막 완료봉 가격 $90.50
+  - UUP 달러 ETF: -0.6점 (8%→6.1% 유효) | 마지막 완료봉 가격 $29.99
+• 추세 품질 진단: QQQ:-39.4점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-73.9점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-24.0점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 1개, 공백 유지)) | USO:+53.6점, ex=AMS, trend_ready=Y, bars=13/10 routes=[AMS:READY/13x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:-0.4점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.15, 추세신뢰도=39%, 종합신호신뢰도=39% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:22:46] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:22:45 KST | fetch=0.63s | score=0.00s | publish=0.00s | order_check=0.00s | total=0.63s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:1366s SOXX:1426s VIXY:1726s USO:1486s IEF:2686s UUP:9706s
+[2026-12-03 09:22:47] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:22:45 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:22:47] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:22:47] ✅ [SESSION NOTICE] KOR ACTIVE TELEGRAM 전송 성공 | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:22:47] ✅ [SESSION NOTICE] KOR ACTIVE SHEET 전송 성공 | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:22:47] ✅ [SESSION NOTICE] KOR 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=REGULAR key=KOR:2026-12-03:REGULAR
+[2026-12-03 09:22:48] ✅ [SESSION NOTICE] USA ACTIVE TELEGRAM 전송 성공 | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 09:22:48] ✅ [SESSION NOTICE] USA ACTIVE SHEET 전송 성공 | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 09:22:48] ✅ [SESSION NOTICE] USA 세션 알림 완료 | channels=TELEGRAM+SHEET | parts=ACTIVE | session=GAP key=USA:2026-12-02:GAP
+[2026-12-03 09:22:48] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-03 09:22:48] 🧩 [ENGINE STATE KEEP] KOR 이전 거래일 방향/EMA/구조 데이터 유지 | 1일 경과 | 2일 경과 시 초기화
+[2026-12-03 09:22:48] 🔄 [SYSTEM] 일일 매매 누적 데이터·리스크·EMA 휩소 카운터/중단 상태 초기화 | market=KOR
+[2026-12-03 09:22:50] 📊 [KOR] 잔고 조회 완료: total=40,989원, cash=40,989원, holdings=[]
+[2026-12-03 09:22:50] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩40,989 | KOR_LATE_START
+[2026-12-03 09:23:00] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:23:00 KST | fetch=0.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=0.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1380s SOXX:1440s VIXY:1740s USO:1500s IEF:2700s UUP:9720s
+[2026-12-03 09:23:01] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=741.0 | futures_institution=-634.0 | spot_foreign=2580.0 | spot_institution=656.0 | program=None | errors=-
+[2026-12-03 09:24:03] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:24:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:24:03] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:24:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:24:00 KST | fetch=5.50s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.50s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1441s SOXX:1501s VIXY:1801s USO:1561s IEF:2761s UUP:9781s
+[2026-12-03 09:25:02] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=795.0 | futures_institution=-716.0 | spot_foreign=2661.0 | spot_institution=726.0 | program=None | errors=-
+[2026-12-03 09:25:15] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:25:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:25:15] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:25:19] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:25:00 KST | fetch=19.40s | score=0.00s | publish=0.00s | order_check=0.00s | total=19.40s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1500s SOXX:1560s VIXY:1860s USO:1620s IEF:2820s UUP:9840s
+[2026-12-03 09:26:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:26:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=794.0 | futures_institution=-705.0 | spot_foreign=2605.0 | spot_institution=720.0 | program=None | errors=-
+[2026-12-03 09:26:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:26:00 KST | fetch=6.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1560s SOXX:1620s VIXY:1920s USO:1680s IEF:2880s UUP:9900s
+[2026-12-03 09:26:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:26:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:27:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=819.0 | futures_institution=-707.0 | spot_foreign=2790.0 | spot_institution=728.0 | program=None | errors=-
+[2026-12-03 09:27:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:27:00 KST | fetch=6.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1620s SOXX:1680s VIXY:1980s USO:1740s IEF:2940s UUP:9960s
+[2026-12-03 09:27:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:27:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:27:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:28:04] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=731.0 | futures_institution=-651.0 | spot_foreign=2790.0 | spot_institution=728.0 | program=None | errors=-
+[2026-12-03 09:28:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:28:00 KST | fetch=7.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1680s SOXX:1740s VIXY:2040s USO:1800s IEF:3000s UUP:10020s
+[2026-12-03 09:28:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:28:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:28:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:29:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:29:03] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:29:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:29:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:29:00 KST | fetch=5.54s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.55s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1741s SOXX:1801s VIXY:2101s USO:1861s IEF:3061s UUP:10081s
+[2026-12-03 09:30:01] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=773.0 | futures_institution=-601.0 | spot_foreign=2626.0 | spot_institution=640.0 | program=None | errors=-
+[2026-12-03 09:30:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:30:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:30:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 20봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:30:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:30:00 KST | fetch=11.72s | score=0.00s | publish=0.00s | order_check=0.00s | total=11.72s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1800s SOXX:1860s VIXY:2160s USO:1920s IEF:3120s UUP:10140s
+[2026-12-03 09:31:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=745.0 | futures_institution=-566.0 | spot_foreign=2752.0 | spot_institution=662.0 | program=None | errors=-
+[2026-12-03 09:31:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:31:00 KST | fetch=7.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1860s SOXX:1920s VIXY:2220s USO:1980s IEF:3180s UUP:10200s
+[2026-12-03 09:31:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:31:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:31:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:32:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:32:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:32:00 KST | fetch=5.82s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.82s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1920s SOXX:1980s VIXY:2280s USO:2040s IEF:3240s UUP:10260s
+[2026-12-03 09:32:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:32:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:33:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=729.0 | futures_institution=-603.0 | spot_foreign=2917.0 | spot_institution=765.0 | program=None | errors=-
+[2026-12-03 09:33:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:33:00 KST | fetch=7.63s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.63s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:1980s SOXX:2040s VIXY:2340s USO:2100s IEF:3300s UUP:10320s
+[2026-12-03 09:33:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:33:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:33:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+[2026-12-03 09:34:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:34:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2040s SOXX:2100s VIXY:2400s USO:2160s IEF:3360s UUP:10380s
+[2026-12-03 09:34:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: REGULAR | 평가 시각: 2026-12-03 09:34:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: N/A (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (추세 대기(실측 19봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:35:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:35:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=755.0 | futures_institution=-613.0 | spot_foreign=2732.0 | spot_institution=760.0 | program=None | errors=-
+[2026-12-03 09:35:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:35:00 KST | fetch=11.78s | score=0.00s | publish=0.00s | order_check=0.00s | total=11.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2100s SOXX:2160s VIXY:2460s USO:2220s IEF:3420s UUP:10440s
+[2026-12-03 09:35:12] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +9.61/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:35:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +27.0점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:35:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=9.61 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+[2026-12-03 09:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:36:00 KST | fetch=5.87s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2160s SOXX:2220s VIXY:2520s USO:2280s IEF:3480s UUP:10500s
+[2026-12-03 09:36:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +8.74/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:36:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +24.9점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:37:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=859.0 | futures_institution=-681.0 | spot_foreign=2544.0 | spot_institution=776.0 | program=None | errors=-
+[2026-12-03 09:37:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:37:00 KST | fetch=7.60s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.61s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2220s SOXX:2280s VIXY:2580s USO:2340s IEF:3540s UUP:10560s
+[2026-12-03 09:37:08] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +11.14/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:37:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +30.9점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:37:08] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=11.14 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+[2026-12-03 09:38:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-03 09:38:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:38:00 KST | fetch=5.96s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.96s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2280s SOXX:2340s VIXY:2640s USO:2400s IEF:3600s UUP:10620s
+[2026-12-03 09:38:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +13.37/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:38:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +36.4점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:39:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=844.0 | futures_institution=-724.0 | spot_foreign=2526.0 | spot_institution=866.0 | program=None | errors=-
+[2026-12-03 09:39:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:39:00 KST | fetch=7.47s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.48s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2340s SOXX:2400s VIXY:2700s USO:2460s IEF:3660s UUP:10680s
+[2026-12-03 09:39:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +8.96/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:39:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +25.4점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:39:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=8.96 | status=PARTIAL | 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+[2026-12-03 09:40:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 +21.62/100 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: PARTIAL | 세션: REGULAR | 평가 시각: 2026-12-03 09:40:00 KST
+• 방향 합의도: 42% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (요인점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - KOSPI200 선물: +57.1점 (40%)
+  - 삼성전자: N/A (20%)
+  - SK하이닉스: N/A (20%)
+  - 미국시장 종합: -6.0점 (20%)
+• 미국시장 세부 항목
+  - QQQ[QQQ]: -8.4 (30%)
+  - SOXX[SOXX]: -37.0 (30%)
+  - VIXY[VIXY]: +78.7 (12%)
+  - USO[USO]: -13.2 (8%)
+  - IEF[IEF]: -3.5 (12%)
+  - UUP[UUP]: -4.8 (8%)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)), US_USO: 추세 점수만 사용
+• 판단 근거: 공통 예측엔진 KOR 부분 점수 | 일부 입력 누락은 해당 가중치 0점 처리: SAMSUNG (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)); SK_HYNIX (추세 대기(실측 23봉, 기준 10봉): 희소 5m 시간 기준 추세 변화율 부족(유효 구간 1/2 이상)) | 모멘텀 입력 부족은 추세 점수만 사용: US_USO: 추세 점수만 사용
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-03 09:40:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:40:00 KST | fetch=10.44s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.44s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2400s SOXX:2460s VIXY:2760s USO:2520s IEF:3720s UUP:10740s
+[2026-12-03 09:41:03] 📡 [KOR CONTEXT FLOW] 수급 표본 저장 | futures_foreign=839.0 | futures_institution=-708.0 | spot_foreign=2658.0 | spot_institution=889.0 | program=None | errors=-
+[2026-12-03 09:41:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-03 09:41:00 KST | fetch=7.79s | score=0.00s | publish=0.00s | order_check=0.00s | total=7.79s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:2461s SOXX:2521s VIXY:2821s USO:2581s IEF:3781s UUP:10801s
