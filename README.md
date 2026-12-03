@@ -38,9 +38,9 @@
 
 # SnowBall
 
-## Current production architecture — 12.03.32
+## Current production architecture — 12.03.33
 
-KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Daily trade/loss counters and Equity risk state are persisted across restarts. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only.
+KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Daily trade/loss counters and Equity risk state are persisted across restarts. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only. USA ETF factor rows are prefixed with traffic lights from each ETF's native completed-bar trend (BULLISH/BEARISH/WAIT), independent of its sentiment contribution score.
 
 **IEF/UUP runtime binding and KIS route regression — 12.02.42:** Export the persisted slow-trend read/write helpers into the shared server namespace used by rebound market-data functions, preventing runtime NameError while retaining SQLite trend persistence. Align route tests with the corrected IEF/UUP KIS exchange mapping (DAY BAA, standard sessions AMS). No scoring, age policy, order, or risk behavior changes.
 
