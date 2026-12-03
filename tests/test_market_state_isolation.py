@@ -101,10 +101,10 @@ class MarketStateIsolationTests(unittest.TestCase):
         self.assertIn('LIVE_CONFIG["RAW_CURRENT_MODE"] = runtime_mode', sync)
         self.assertIn('active_mode = (', sync)
 
-    def test_source_version_is_12_03_30(self):
+    def test_source_version_is_12_03_31(self):
         version_line = next(line for line in self.source.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
-        self.assertEqual(version, "12.03.30")
+        self.assertEqual(version, "12.03.31")
         self.assertIn(f"# Version: {version}", self.source.splitlines()[:10])
 
 if __name__ == "__main__":
