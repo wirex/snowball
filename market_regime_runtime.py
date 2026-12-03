@@ -795,8 +795,10 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     market_state["last_result_direction"] = str(result.get("direction") or "WAIT").upper()
 
     if mode == "KOR":
-        entry_start, close_start = dtime(10, 30), dtime(15, 15)
-        # KOR keeps its existing entry start and scheduled liquidation cutoff.
+        # The worksheet order window is also the KOR direction-to-order time boundary.
+        _kor_trade_window = get_trade_allowed_windows(LIVE_CONFIG)["KOR"]
+        entry_start = _kor_trade_window["start"]
+        close_start = _kor_trade_window["end"]
         if local_clock >= close_start:
             _market_regime_state_save()
             return False
