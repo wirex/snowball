@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.03.35
+# Version: 12.04.01
+# 12.04.01: AUTO adopts and exits opposite-direction USA ETF holdings before any reverse entry.
 # 12.03.35: Display USA ETF factor rows in VIXY, SOXX, QQQ, USO, IEF, UUP order.
 # 12.03.34: Color USA factor rows by the sign of each displayed component score.
 # 12.03.33: Prefix USA ETF Decision Engine rows with native completed-trend traffic lights.
@@ -81,7 +82,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.03.35"
+VERSION = "12.04.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10858,6 +10859,132 @@ def _daily_single_trade_adopt_matching_account_holding(mode, state, direction, n
     return True
 
 
+
+def _daily_single_trade_adopt_opposite_account_holding(mode, state, direction, now_kst):
+    """In AUTO, import an opposite-direction USA ETF holding so reversal logic can sell it.
+
+    The account snapshot must be usable, the opposite ETF must be the only held
+    member of the SOXL/SOXS pair, and manual/protected positions are never adopted.
+    """
+    mode = str(mode or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if mode != "USA" or direction not in ("BULLISH", "BEARISH"):
+        return False
+    if is_observation_mode():
+        return False
+    if not isinstance(state, dict) or bool(state.get("state_load_error")):
+        return False
+
+    positions = state.setdefault("positions", {"KOR": None, "USA": None})
+    pending_orders = state.setdefault("pending_orders", {"KOR": None, "USA": None})
+    if isinstance(positions.get("USA"), dict) or isinstance(pending_orders.get("USA"), dict):
+        return False
+
+    target_ticker = USA_LEV if direction == "BULLISH" else USA_INV
+    opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV
+    opposite_direction = "BEARISH" if opposite_ticker == USA_INV else "BULLISH"
+
+    manual_state = _manual_position_get_state() or {}
+    manual_tickers = {
+        str(item).upper().strip()
+        for item in ((manual_state.get("positions") or {}).keys())
+    }
+    protected_tickers = {
+        str(item).upper().strip()
+        for item in (MANUAL_PROTECTED_TICKERS or [])
+    }
+    if opposite_ticker in manual_tickers or opposite_ticker in protected_tickers:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_OPPOSITE_MANUAL_BLOCK_{opposite_ticker}",
+            f"🔐 [DECISION ENGINE] AUTO 반전 청산 보류 | {opposite_ticker}는 수동 보호 대상",
+            interval_sec=120,
+        )
+        return False
+
+    holdings = _decision_engine_market_holdings("USA")
+    if holdings is None:
+        log_event_keepalive(
+            f"DAILY_SINGLE_TRADE_OPPOSITE_BALANCE_WAIT_{opposite_ticker}",
+            "⏳ [DECISION ENGINE] AUTO 반전 청산 보류 | USA KIS 잔고 확인 실패",
+            interval_sec=60,
+        )
+        return False
+
+    opposite_qty = _decision_engine_holding_qty("USA", holdings, opposite_ticker)
+    if opposite_qty <= 0:
+        return False
+    target_qty = _decision_engine_holding_qty("USA", holdings, target_ticker)
+    if target_qty > 0:
+        long_qty = _decision_engine_holding_qty("USA", holdings, USA_LEV)
+        inverse_qty = _decision_engine_holding_qty("USA", holdings, USA_INV)
+        log_event_keepalive(
+            "DAILY_SINGLE_TRADE_BOTH_DIRECTION_HOLDINGS_BLOCK",
+            f"🛡️ [DECISION ENGINE] SOXL/SOXS 양방향 동시 보유 확인 "
+            f"| {USA_LEV}={long_qty}주 | {USA_INV}={inverse_qty}주 "
+            "| 자동 방향 전환·신규매수 보류",
+            interval_sec=120,
+        )
+        return False
+
+    info = holdings.get(opposite_ticker) if isinstance(holdings.get(opposite_ticker), dict) else {}
+    entry_price = _safe_float(
+        info.get("avg_price")
+        or info.get("pchs_avg_pric")
+        or info.get("avg_buy_price")
+        or info.get("current_price")
+        or info.get("now_pric2"),
+        0.0,
+    )
+
+    now_kst = _as_kst_datetime(now_kst)
+    session_date = now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    position = {
+        "mode": "USA",
+        "ticker": opposite_ticker,
+        "direction": opposite_direction,
+        "qty": int(opposite_qty),
+        "entry_price": float(entry_price),
+        "signal_key": f"AUTO_OPPOSITE_ACCOUNT:{opposite_ticker}:{session_date}",
+        "entry_at": now_kst.isoformat(timespec="seconds"),
+        "session_date": session_date,
+        "allocation_pct": 100.0,
+        "paper": False,
+        "exit_requested": False,
+        "exit_reason": "",
+        "exit_source": "AUTO_OPPOSITE_ACCOUNT_ADOPTION",
+        "account_adopted": True,
+        "account_adopted_opposite": True,
+        "last_order_attempt_ts": 0.0,
+    }
+
+    if isinstance((state.get("positions") or {}).get("USA"), dict):
+        return False
+    if isinstance((state.get("pending_orders") or {}).get("USA"), dict):
+        return False
+    state["positions"]["USA"] = position
+    if not _decision_engine_trade_state_save():
+        state["positions"]["USA"] = None
+        return False
+
+    average_text = f"평단 {entry_price:,.4f} USD" if entry_price > 0 else "계좌 평단 미확인"
+    log_event_keepalive(
+        f"DAILY_SINGLE_TRADE_OPPOSITE_ADOPTED_{opposite_ticker}",
+        f"🔄 [DECISION ENGINE] AUTO 반대방향 보유분 인수 "
+        f"| 현재={direction} | 보유={opposite_ticker} {opposite_qty:,}주 "
+        f"| {average_text} | 2개 연속 방향 표본 확인 후 청산",
+        interval_sec=60,
+    )
+    send_telegram_message(
+        f"🔄 [DECISION ENGINE] AUTO 반대방향 계좌 보유분 확인 [USA]\n"
+        f"• 현재 시장 방향: {direction} → 목표 ETF {target_ticker}\n"
+        f"• 현재 반대 보유: {opposite_ticker} {opposite_qty:,}주\n"
+        f"• 계좌 평단: {average_text}\n"
+        "• 반전 방향이 연속 확인되면 기존 보유분을 먼저 매도하고, "
+        "잔고 청산 확인 전에는 반대 ETF를 매수하지 않습니다."
+    )
+    return True
+
+
 def _daily_single_trade_adopt_legacy_position(mode, state, now_kst):
     """Adopt only a previously strategy-tracked position after live KIS verification.
 
@@ -11860,11 +11987,12 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         opposite_ticker = USA_INV if ticker == USA_LEV else USA_LEV
         if held.get(opposite_ticker, 0) > 0:
             log_event_keepalive(
-                f"DAILY_SINGLE_TRADE_OPPOSITE_HOLDING_IGNORED_{opposite_ticker}",
-                f"ℹ️ [DAILY SINGLE TRADE] 반대 방향 ETF {opposite_ticker} "
-                f"{held[opposite_ticker]:,}주 보유 확인 — 자동 인수·청산하지 않고 무시합니다.",
-                interval_sec=300,
+                f"DAILY_SINGLE_TRADE_OPPOSITE_HOLDING_BLOCK_{opposite_ticker}",
+                f"🛡️ [DAILY SINGLE TRADE] 반대 방향 ETF {opposite_ticker} "
+                f"{held[opposite_ticker]:,}주 보유 확인 — 청산/잔고 확인 전 {ticker} 신규매수 차단",
+                interval_sec=60,
             )
+            return False
 
     price = float(fetch_current_price(ticker, mode=mode) or 0.0)
     if price <= 0:
