@@ -101,5 +101,93 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("  - 🟡 SOXX 반도체 ETF:", message)
 
 
+    def test_vixy_rising_raw_risk_signal_becomes_negative_market_contribution(self):
+        from forecast_engine import _factor_signal
+
+        now_ts = 1_800_000_000.0
+
+        def snapshot(trend_score, change):
+            return {
+                "last": 18.32,
+                "timestamp": now_ts - 60.0,
+                "age_sec": 60.0,
+                "source": "KIS OpenAPI",
+                "source_frequency": "1m",
+                "trend": {
+                    "ready": True,
+                    "trend_score": trend_score,
+                    "five_minute_bars": 12,
+                    "required_bars": 10,
+                },
+                "trend_score": trend_score,
+                "change_1m_pct": change * 0.5,
+                "change_5m_pct": change,
+                "change_15m_pct": change * 1.5,
+            }
+
+        rising_signal, rising_row, rising_reason = _factor_signal(
+            "VIXY",
+            snapshot(30.0, 0.25),
+            now_ts=now_ts,
+            max_age_sec=None,
+            enforce_freshness=False,
+            allow_trend_only=True,
+        )
+        falling_signal, falling_row, falling_reason = _factor_signal(
+            "VIXY",
+            snapshot(-30.0, -0.25),
+            now_ts=now_ts,
+            max_age_sec=None,
+            enforce_freshness=False,
+            allow_trend_only=True,
+        )
+
+        self.assertEqual(rising_reason, "")
+        self.assertEqual(falling_reason, "")
+        self.assertLess(rising_signal, 0.0)
+        self.assertLess(rising_row["score"], 0.0)
+        self.assertGreater(falling_signal, 0.0)
+        self.assertGreater(falling_row["score"], 0.0)
+
+    def test_adverse_vixy_contribution_is_red_even_when_raw_quote_is_up(self):
+        namespace = {
+            "_safe_float": _safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "get_usa_session": lambda _value: "DAY",
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "dtime": __import__("datetime").time,
+            "KOR_HOLIDAYS": set(),
+        }
+        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        result = {
+            "direction": "NEUTRAL",
+            "status": "PARTIAL",
+            "score": -4.0,
+            "confidence": 77.0,
+            "reason": "test",
+            "details": {
+                "component_scores": {"VIXY": -47.3},
+                "factor_weights": {"VIXY": 12.0},
+                "factor_rows": {
+                    "VIXY": {
+                        "last_value": 18.32,
+                        "previous_close": 18.28,
+                        "previous_close_cycle_key": "2026-12-03",
+                    }
+                },
+            },
+        }
+        now_kst = datetime(
+            2026, 12, 4, 10, 12, tzinfo=timezone(timedelta(hours=9))
+        )
+        message = builder("USA", result, now_kst, include_quality_diagnostics=False)
+
+        self.assertIn("🟢 시장에 유리한 기여", message)
+        self.assertIn("🔴 시장에 불리한 기여", message)
+        self.assertIn("🔴 VIXY 변동성 ETF: 시장기여 -47.3점", message)
+        self.assertIn("원시 가격 참고", message)
+        self.assertIn("+0.22%", message)
+
+
 if __name__ == "__main__":
     unittest.main()
