@@ -28,9 +28,11 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
 
     def test_decision_engine_direction_change_reaches_telegram_and_sheet(self):
         self.assertIn(
-            "sent = bool(send_telegram_message(message, apply_direction_light=False))",
+            "send_telegram_message(",
             self.runtime,
         )
+        self.assertIn("include_quality_diagnostics=False", self.runtime)
+        self.assertIn("apply_direction_light=False", self.runtime)
         self.assertIn("def _market_regime_publish_status(", self.runtime)
         self.assertIn("log_to_all(\n        COL_SUMM,\n        message,", self.runtime)
         self.assertIn("trend_direction=str(result.get", self.runtime)
