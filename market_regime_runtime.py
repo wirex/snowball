@@ -234,7 +234,7 @@ def _market_regime_status_message(
         f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
         f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
-        "• 항목별 평가 점수 (요인점수 / 전체 가중치)",
+        "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
         "• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
     ]
 
@@ -263,13 +263,16 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
+        lines.append("• 신호등 기준: 🟢 시장에 유리한 기여 | 🔴 시장에 불리한 기여 | 🟡 중립/미산출")
+        lines.append("  - VIXY·USO·UUP는 역방향 보정 후 시장기여 점수로 표시")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
-            suffix = f"{value:+.1f}점" if value is not None else "N/A"
+            suffix = f"시장기여 {value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
-            # The sign of the displayed component score determines its light.
-            # This is a presentation rule only; it does not change engine scoring.
-            trend_light = (
+            # component_scores are already normalized into market contribution:
+            # positive helps broad risk assets, negative is adverse. Raw quote changes
+            # shown below are informational only and never determine the traffic light.
+            contribution_light = (
                 "🟢" if value is not None and value > 0.0
                 else "🔴" if value is not None and value < 0.0
                 else "🟡"
@@ -281,7 +284,7 @@ def _market_regime_status_message(
                 price_suffix = ""
             elif previous_close is None or previous_close <= 0:
                 price_suffix = (
-                    f" | 완료봉 가격 ${price:,.2f} (전일 종가 비교 불가)"
+                    f" | 원시 가격 참고 ${price:,.2f} (전일 종가 비교 불가)"
                 )
             else:
                 price_change = price - previous_close
@@ -298,7 +301,7 @@ def _market_regime_status_message(
                     else "전일 종가"
                 )
                 price_suffix = (
-                    f" | 완료봉 가격 ${price:,.2f} "
+                    f" | 원시 가격 참고 ${price:,.2f} "
                     f"({previous_date} ${previous_close:,.2f} 대비 "
                     f"{price_change_pct:+.2f}%, {price_change_text})"
                 )
@@ -312,7 +315,7 @@ def _market_regime_status_message(
                 else f"{base_weight:.0f}%"
             )
             lines.append(
-                f"  - {trend_light} {names[key]}: {suffix} "
+                f"  - {contribution_light} {names[key]}: {suffix} "
                 f"({weight_label}){price_suffix}"
             )
         us_scores = factors
