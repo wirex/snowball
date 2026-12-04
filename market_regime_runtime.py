@@ -250,10 +250,23 @@ def _market_regime_status_message(
             "K200F": "KOSPI200 선물", "SAMSUNG": "삼성전자",
             "SK_HYNIX": "SK하이닉스", "US_MARKET": "미국시장 종합",
         }
+        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 시장기여 점수")
         for key in ("K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"):
             value = _safe_float(factors.get(key), None)
+            displayed_contribution = (
+                _safe_float(f"{value:.1f}", None)
+                if value is not None else None
+            )
+            contribution_light = (
+                "🟢" if displayed_contribution is not None and displayed_contribution > 0.0
+                else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
+                else "🟡"
+            )
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
-            lines.append(f"  - {factor_labels[key]}: {suffix} ({_safe_float(weights.get(key), 0.0):.0f}%)")
+            lines.append(
+                f"  - {contribution_light} {factor_labels[key]}: {suffix} "
+                f"({_safe_float(weights.get(key), 0.0):.0f}%)"
+            )
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
         us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
@@ -263,7 +276,7 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 미산출 | 원시점수→시장기여")
+        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여")
         lines.append("  - VIXY·USO·UUP는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
@@ -272,9 +285,15 @@ def _market_regime_status_message(
             # component_scores are already normalized into market contribution:
             # positive helps broad risk assets, negative is adverse. Raw quote changes
             # shown below are informational only and never determine the traffic light.
+            # Match the traffic light to the one-decimal contribution shown
+            # in the message. Tiny signed values rendered as +0.0/-0.0 are neutral.
+            displayed_contribution = (
+                _safe_float(f"{value:.1f}", None)
+                if value is not None else None
+            )
             contribution_light = (
-                "🟢" if value is not None and value > 0.0
-                else "🔴" if value is not None and value < 0.0
+                "🟢" if displayed_contribution is not None and displayed_contribution > 0.0
+                else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
                 else "🟡"
             )
             base_weight = _safe_float(weights.get(key), 0.0)
@@ -338,8 +357,20 @@ def _market_regime_status_message(
             row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
             proxy = str(row.get("proxy_symbol") or row.get("symbol") or "")
             weight = _safe_float(us_weights.get(key), 0.0)
+            displayed_contribution = (
+                _safe_float(f"{value:.1f}", None)
+                if value is not None else None
+            )
+            contribution_light = (
+                "🟢" if displayed_contribution is not None and displayed_contribution > 0.0
+                else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
+                else "🟡"
+            )
             score_label = f"{value:+.1f}" if value is not None else "N/A"
-            lines.append(f"  - {key}{'[' + proxy + ']' if proxy else ''}: {score_label} ({weight:.0f}%)")
+            lines.append(
+                f"  - {contribution_light} {key}{'[' + proxy + ']' if proxy else ''}: "
+                f"{score_label} ({weight:.0f}%)"
+            )
 
     # Show trend readiness, sparse-fit quality, and per-route fetch diagnostics.
     if mode == "USA" and include_quality_diagnostics:

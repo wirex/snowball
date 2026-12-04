@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.12
+# Version: 12.04.14
+# 12.04.14: Align KOR/USA factor traffic lights with displayed one-decimal contribution.
+# 12.04.13: Retry same-bucket market-data fetches after KIS token recovery.
 # 12.04.12: Redact KIS request parameters in exceptions propagated to caller logs.
 # 12.04.11: Add KIS connect-timeout circuit breaker and distinguish connect/read timeouts.
 # 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
@@ -91,7 +93,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.12"
+VERSION = "12.04.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6708,6 +6710,64 @@ from daily_risk_state_runtime import install_daily_risk_state_runtime as _instal
 globals().update(_install_daily_risk_state_runtime(globals()))
 from market_data_runtime import install_market_data_runtime as _install_market_data_runtime
 globals().update(_install_market_data_runtime(globals()))
+
+# A failed authorization attempt must not suppress the symbol's 5m/1m fetch
+# for the rest of its current bucket after KIS has since issued a valid token.
+# Keep ordinary empty-candle responses de-duplicated until the next bucket.
+def _symbol_market_db_should_fetch(
+    symbol, interval_minutes, source_exchange, source_session,
+    cycle_key, bucket_key, now_ts=None,
+):
+    state = _symbol_market_db_get_fetch_state(
+        symbol, interval_minutes, source_exchange, source_session, cycle_key
+    )
+    if not state:
+        return True
+    if str(state.get("bucket_key") or "") != str(bucket_key or ""):
+        return True
+    if bool(state.get("success")):
+        return False
+
+    error_text = str(state.get("message") or "").lower()
+    message_code = str(state.get("message_code") or "").upper()
+    auth_failure = (
+        message_code == "EGW00123"
+        or any(marker in error_text for marker in (
+            "accesstoken", "access token", "egw00123",
+            "인증 헤더", "토큰 재발급",
+        ))
+    )
+    if not auth_failure:
+        return False
+
+    try:
+        current_ts = float(time.time() if now_ts is None else now_ts)
+    except (TypeError, ValueError, OverflowError):
+        current_ts = time.time()
+    access_token = str(globals().get("ACCESS_TOKEN") or "").strip()
+    try:
+        token_expires_at = float(globals().get("TOKEN_EXPIRE_TIME") or 0.0)
+        token_retry_after = float(globals().get("KIS_TOKEN_RETRY_AFTER") or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+    # Match get_access_token()'s 10-minute safety margin. Only retry when the
+    # replacement token is actually usable and the issuance cooldown has ended.
+    token_recovered = (
+        bool(access_token)
+        and token_expires_at > current_ts + 600.0
+        and token_retry_after <= current_ts
+    )
+    if token_recovered:
+        logger = globals().get("log_to_file")
+        if callable(logger):
+            logger(
+                f"♻️ [KIS DATA RETRY] {str(symbol or '').upper()} "
+                f"{int(interval_minutes)}m 인증 복구 확인 — 동일 버킷 재조회"
+            )
+        return True
+    return False
+
 
 # 9. Order Execution
 # ==============================================================================
