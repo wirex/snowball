@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.14
-# 12.04.14: Align KOR/USA factor traffic lights with displayed one-decimal contribution.
+# Version: 12.04.15
+# 12.04.15: Use the same USA ETF data/scoring path in KOR and compact KOR context labels.
 # 12.04.13: Retry same-bucket market-data fetches after KIS token recovery.
 # 12.04.12: Redact KIS request parameters in exceptions propagated to caller logs.
 # 12.04.11: Add KIS connect-timeout circuit breaker and distinguish connect/read timeouts.
