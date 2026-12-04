@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.04.10"
+VERSION = "12.04.15"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1187,26 +1187,59 @@ def score_kor_decision(snapshot, now_ts=None):
             extra={"source_errors": dict(snapshot.get("errors") or {})},
         )
 
+    # Use the exact USA Decision Engine scorer for every embedded U.S. ETF.
+    # This preserves its session-specific trend anchors, support-trend fallbacks,
+    # 1m momentum handling, inverse adjustments, and quality-weighted consensus.
+    usa_context_result = score_usa_decision(us_market, now_ts=now_value)
+    usa_component_scores = (
+        usa_context_result.get("component_scores")
+        if isinstance(usa_context_result.get("component_scores"), dict) else {}
+    )
+    usa_component_values = (
+        usa_context_result.get("component_values")
+        if isinstance(usa_context_result.get("component_values"), dict) else {}
+    )
+    us_rows = (
+        usa_context_result.get("factor_rows")
+        if isinstance(usa_context_result.get("factor_rows"), dict) else {}
+    )
+    us_effective_weights = (
+        usa_context_result.get("unrounded_effective_factor_weights")
+        if isinstance(usa_context_result.get("unrounded_effective_factor_weights"), dict)
+        else usa_context_result.get("effective_factor_weights")
+        if isinstance(usa_context_result.get("effective_factor_weights"), dict)
+        else dict(SIMPLE_US_WEIGHTS)
+    )
     us_values = {}
-    us_rows = {}
     for key in SIMPLE_US_WEIGHTS:
         source_snapshot = us_market.get(key)
-        signal, row, reason = _factor_signal(
-            key,
-            source_snapshot,
-            now_ts=now_value,
-            max_age_sec=us_context_limit,
-            inverse=key in _INVERSE_FACTORS,
-            allow_trend_only=True,
-        )
-        us_rows[key] = row
         all_snapshots.append(source_snapshot)
-        if signal is None:
+        row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
+        signal = _number(usa_component_values.get(key), None)
+        component_score = _number(usa_component_scores.get(key), None)
+        if signal is None or component_score is None:
+            missing_fields = [
+                str(item).strip()
+                for item in (row.get("missing_fields") or [])
+                if str(item).strip()
+            ]
+            reason = " · ".join(missing_fields) or "미장 공통 점수 미산출"
             missing.append(f"US_{key} ({reason})")
         else:
-            us_values[key] = signal
-            if row.get("momentum_fallback"):
-                fallbacks.append(f"US_{key}: 추세 점수만 사용")
+            # Keep the unrounded signal for the KOR composite and directional
+            # consensus; the displayed factor score remains the USA scorer's
+            # identical two-decimal component score.
+            us_values[key] = _clamp(signal)
+        fallback = str(row.get("momentum_fallback") or "").upper()
+        if fallback == "TREND_ONLY":
+            fallbacks.append(f"US_{key}: 미장과 동일하게 완료 추세만 사용")
+        elif fallback == "MOMENTUM_ONLY":
+            fallbacks.append(f"US_{key}: 미장과 동일하게 확인된 모멘텀만 사용")
+    for field in ("trend_fallbacks", "signal_quality_fallbacks"):
+        for item in (usa_context_result.get(field) or []):
+            item_text = str(item).strip()
+            if item_text:
+                fallbacks.append(f"미국시장 {item_text}")
 
     if us_values:
         us_group_signal = _clamp(sum(
@@ -1231,8 +1264,14 @@ def score_kor_decision(snapshot, now_ts=None):
     top_rows["US_MARKET"] = {
         "score": us_group_score,
         "confidence": max(
-            sum(SIMPLE_US_WEIGHTS[key] for key, value in us_values.items() if value > 0),
-            sum(SIMPLE_US_WEIGHTS[key] for key, value in us_values.items() if value < 0),
+            sum(
+                _number(us_effective_weights.get(key), SIMPLE_US_WEIGHTS[key]) or 0.0
+                for key, value in us_values.items() if value > 0
+            ),
+            sum(
+                _number(us_effective_weights.get(key), SIMPLE_US_WEIGHTS[key]) or 0.0
+                for key, value in us_values.items() if value < 0
+            ),
         ),
         "members": {key: dict(us_rows[key]) for key in SIMPLE_US_WEIGHTS},
         "available_inputs": len(us_values),
@@ -1240,13 +1279,15 @@ def score_kor_decision(snapshot, now_ts=None):
     }
 
     us_market_scores = {
-        key: round(us_values[key] * 100.0, 2) if key in us_values else None
+        key: _number(usa_component_scores.get(key), None)
         for key in SIMPLE_US_WEIGHTS
     }
     extra = {
         "us_market_scores": us_market_scores,
         "us_market_weights": dict(SIMPLE_US_WEIGHTS),
         "us_market_rows": us_rows,
+        "us_market_effective_weights": dict(us_effective_weights),
+        "us_market_engine_status": str(usa_context_result.get("status") or ""),
         "source_errors": dict(snapshot.get("errors") or {}),
         "momentum_fallbacks": fallbacks,
     }
@@ -1274,7 +1315,9 @@ def score_kor_decision(snapshot, now_ts=None):
         "SAMSUNG": 20.0,
         "SK_HYNIX": 20.0,
         **{
-            f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * inner_weight / 100.0
+            f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * (
+                _number(us_effective_weights.get(key), inner_weight) or 0.0
+            ) / 100.0
             for key, inner_weight in SIMPLE_US_WEIGHTS.items()
         },
     }
@@ -1490,6 +1533,14 @@ def score_usa_decision(snapshot, now_ts=None):
         "trend_fallbacks": trend_fallbacks,
         "signal_quality_fallbacks": signal_quality_fallbacks,
         "effective_factor_weights": effective_factor_weights,
+        # Internal precision contract used by KOR's 20% U.S. context group.
+        # Display values remain the rounded component_scores above.
+        "component_values": {
+            key: raw_values.get(key) for key in SIMPLE_US_WEIGHTS
+        },
+        "unrounded_effective_factor_weights": {
+            key: consensus_weights.get(key, 0.0) for key in SIMPLE_US_WEIGHTS
+        },
     }
     data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
 
