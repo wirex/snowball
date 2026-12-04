@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.06
+# Version: 12.04.08
+# 12.04.08: Run KOR/USA analysis and confirmed timing alerts concurrently; keep trade-market selection unchanged.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
 # 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
 # 12.04.04: Persist explicit AUTO state; accept complete cold-start holdings and require fresh USA account snapshots.
@@ -87,7 +88,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.06"
+VERSION = "12.04.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10655,8 +10656,6 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
     """Collect KOR flow/FX context and evaluate the trend Decision Engine only."""
     global KOR_DECISION_CONTEXT_STATE
     now = _as_kst_datetime(now_kst)
-    if not _market_regime_mode_selected("KOR"):
-        return None
     if not _market_regime_engine_window_active("KOR", now):
         return _market_regime_engine_window_wait_result("KOR", now)
     is_kor_trading_calendar_day = (
@@ -10723,10 +10722,6 @@ def kor_decision_engine_thread():
                 continue
 
             now_kst = _as_kst_datetime()
-            if not _market_regime_mode_selected("KOR"):
-                last_minute_key = ""
-                time.sleep(1.0)
-                continue
             minute_key = now_kst.strftime("%Y%m%d%H%M")
             if minute_key != last_minute_key:
                 # Keep the pre-open KOSPI200 futures sample as an extra input.
@@ -12308,24 +12303,13 @@ if __name__ == "__main__":
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
         ).upper().strip()
 
-    # After restart, send exactly one fresh Decision Engine direction summary
-    # for the selected market. It is armed before workers start and is never
-    # reused as a trading signal or as an entry confirmation.
-    _startup_direction_mode = str(
-        _daily_risk_start_mode
-        or LIVE_CONFIG.get("CURRENT_MODE")
-        or CURRENT_MODE
-        or ""
-    ).upper().strip()
-    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = (
-        {_startup_direction_mode}
-        if _startup_direction_mode in ("KOR", "USA")
-        else set()
-    )
+    # After restart, arm one concise current-direction notice for each market.
+    # This is informational only; the trade-market selection is enforced separately.
+    _startup_direction_markets = {"KOR", "USA"}
+    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = set(_startup_direction_markets)
     log_to_file(
-        f"🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
-        f"| market={_startup_direction_mode or 'NONE'} "
-        f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
+        "🧭 [STARTUP DIRECTION] 재시작 시장별 방향 알림 대기 "
+        f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING']))}"
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {DECISION_ENGINE_TREND} (READ-ONLY DIAGNOSTIC) | "
