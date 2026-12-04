@@ -185,6 +185,9 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         )
         message = builder("KOR", result, now_kst, include_quality_diagnostics=False)
 
+        self.assertIn("• 시장기여 점수 | 🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
+        self.assertNotIn("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 시장기여 점수", message)
+
         for expected in (
             "  - 🟢 KOSPI200 선물: +24.1점 (40%)",
             "  - 🟢 삼성전자: +1.6점 (20%)",
