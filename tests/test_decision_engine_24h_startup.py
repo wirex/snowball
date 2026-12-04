@@ -74,6 +74,16 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertFalse(is_active("WAIT", at(12, 0)))
 
 
+    def test_kor_scoring_receives_usa_session_and_session_changes_advance_bar_key(self):
+        start = REGIME.index("def _market_regime_kor_result(")
+        end = REGIME.index("def _market_regime_kor_tick(", start)
+        kor_result = REGIME[start:end]
+
+        self.assertIn('"usa_session": get_usa_session(now_kst)', kor_result)
+        self.assertIn("session_key = (", kor_result)
+        self.assertIn("snapshot['usa_session']", kor_result)
+        self.assertIn("completed_bar_key = f\"{session_key}:{data_bar_key}\"", kor_result)
+
     def test_kor_worker_and_direct_engine_ticks_run_24h_without_order_schedule(self):
         worker_start = SERVER.index("def kor_decision_engine_thread():")
         worker_end = SERVER.index("DECISION_EXIT_POLL_LOCK =", worker_start)
