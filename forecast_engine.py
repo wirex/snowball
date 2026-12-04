@@ -1,8 +1,8 @@
 """Shared KOR/USA completed-bar forecast calculation and input-quality gates.
 
 Market-specific collectors provide KIS completed-bar trend and momentum features.
-This module owns the common trend/momentum blend, fixed-weight score, consensus
-confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
+This module owns the common trend/momentum blend, session-selected KOR factor
+weights, fixed USA ETF weights, consensus confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
 contribute zero; a valid trend may be used when minute momentum is unavailable.
 It never issues orders or synthesizes market data.
 """
