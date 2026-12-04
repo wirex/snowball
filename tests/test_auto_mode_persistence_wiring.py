@@ -23,7 +23,7 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertIn("OBSERVATION_MODE = not AUTO_MODE_RESTORED_ENABLED", SERVER)
         self.assertIn('LIVE_CONFIG["STOP_ARM_TS"] = _auto_restore_arm_until', SERVER)
         self.assertIn('LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = _auto_restore_arm_until', SERVER)
-        self.assertIn('LIVE_CONFIG["OBSERVATION_MODE"]: True', SERVER.replace(" ", ""))
+        self.assertIn('"OBSERVATION_MODE": OBSERVATION_MODE', SERVER)
 
     def test_auto_on_persists_before_enabling_live_orders(self):
         command = _block(
