@@ -3357,18 +3357,19 @@ def _market_regime_read_kor_us_context_snapshot(now_ts=None):
 
 
 def _market_regime_fetch_kor_us_context(force=False, now_ts=None):
-    """Read the latest completed U.S. REGULAR context for the KOR scorer."""
+    """Return the exact six-ETF snapshot already used by the USA Decision Engine."""
     current_ts = float(now_ts if now_ts is not None else time.time())
-    errors = _fetch_kis_usa_kor_context_history(now_ts=current_ts)
-    snapshot = _market_regime_read_kor_us_context_snapshot(now_ts=current_ts)
-    existing = snapshot.get("errors") if isinstance(snapshot.get("errors"), dict) else {}
-    for key, message in errors.items():
-        existing[key] = (
-            str(existing.get(key) or "") + (" | " if existing.get(key) else "")
-            + str(message)
-        )[:500]
-    snapshot["errors"] = existing
-    return snapshot
+    snapshot = _market_regime_fetch_usa_snapshot(
+        force=force,
+        allow_fetch=True,
+        range_period="5d",
+        now_ts=current_ts,
+    )
+    return snapshot if isinstance(snapshot, dict) else {
+        "source": "KIS OpenAPI shared USA per-symbol database",
+        "errors": {"KIS": "공용 USA ETF 스냅샷 조회 결과 없음"},
+        **{ticker: None for ticker in ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")},
+    }
 
 
 def _market_regime_fetch_usa_snapshot(

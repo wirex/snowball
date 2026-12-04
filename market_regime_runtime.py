@@ -352,10 +352,16 @@ def _market_regime_status_message(
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
+        us_market_labels = {
+            "QQQ": "나스닥지수",
+            "SOXX": "필라델피아",
+            "VIXY": "변동성 ETF",
+            "USO": "원유 ETF",
+            "IEF": "미국채 ETF",
+            "UUP": "달러 ETF",
+        }
         for key in USA_ETF_INPUT_KEYS:
             value = _safe_float(us_scores.get(key), None)
-            row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
-            proxy = str(row.get("proxy_symbol") or row.get("symbol") or "")
             weight = _safe_float(us_weights.get(key), 0.0)
             displayed_contribution = (
                 _safe_float(f"{value:.1f}", None)
@@ -368,7 +374,7 @@ def _market_regime_status_message(
             )
             score_label = f"{value:+.1f}" if value is not None else "N/A"
             lines.append(
-                f"  - {contribution_light} {key}{'[' + proxy + ']' if proxy else ''}: "
+                f"  - {contribution_light} {key}[{us_market_labels.get(key, key)}]: "
                 f"{score_label} ({weight:.0f}%)"
             )
 
