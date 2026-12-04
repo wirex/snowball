@@ -77,6 +77,7 @@ class DailyRiskStatePersistenceTests(unittest.TestCase):
             },
         }
         self.functions = install_daily_risk_state_runtime(self.namespace)
+        self.namespace.update(self.functions)
 
     def tearDown(self):
         self.tempdir.cleanup()

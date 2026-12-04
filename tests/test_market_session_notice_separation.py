@@ -93,8 +93,8 @@ class SessionNoticeSeparationTests(unittest.TestCase):
         self.assertIn("주문 허용 시간(SETTING): KST 00:00~05:50", sheet_rows[1])
         self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[0])
         self.assertIn("청산 전용 시간(SETTING): KST 05:50~06:00", sheet_rows[1])
-        self.assertIn("현재 시각의 주문 구분: 허용 시간 외", sheet_rows[0])
-        self.assertIn("현재 시각의 주문 구분: 허용 시간 외", sheet_rows[1])
+        self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", sheet_rows[0])
+        self.assertIn("현재 시각의 주문 시간창 구분: 허용 시간 외", sheet_rows[1])
         self.assertIn("감지 시각:", sheet_rows[0])
         self.assertIn("감지 시각:", sheet_rows[1])
 

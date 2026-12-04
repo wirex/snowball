@@ -5,7 +5,10 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.03
+# Version: 12.04.06
+# 12.04.06: Align final regression assertions with current status and timing boundaries.
+# 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
+# 12.04.04: Persist explicit AUTO state; accept complete cold-start holdings and require fresh USA account snapshots.
 # 12.04.03: Clarify USA factor lights as market contribution after inverse-risk adjustment.
 # 12.04.02: Export USA empty-balance guard into the shared server namespace.
 # 12.04.01: AUTO adopts and exits opposite-direction USA ETF holdings before any reverse entry.
@@ -84,7 +87,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.03"
+VERSION = "12.04.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -116,6 +119,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
+from auto_mode_state_runtime import load_auto_mode_state, save_auto_mode_state
 
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
@@ -373,14 +377,16 @@ KOR_DECISION_ENGINE_LOCK = threading.RLock()
 USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
+AUTO_MODE_STATE_PATH = os.path.join(SYS_DIR, "auto_mode_state.json")
+AUTO_MODE_RESTORED_ENABLED = load_auto_mode_state(AUTO_MODE_STATE_PATH, default=False)
 
-# 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
-OBSERVATION_MODE = True
+# 관망 모드. 명시적으로 저장된 AUTO ON만 재시작 후 복원하며, 그 외에는 OFF.
+OBSERVATION_MODE = not AUTO_MODE_RESTORED_ENABLED
 # USA: Decision Engine은 24시간 분석·시장 상태 감시를 계속한다.
 # 주문만 usa_market_time.py의 중앙 매매 금지 시간표와 거래 가능 세션/휴장일 규칙으로 제한한다.
 # KOR 자동 주문은 기존 정규장 시간으로 제한한다.
-# 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
-# /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
+# 저장된 명시 AUTO ON이 없으면 관망으로 시작한다.
+# 명시 AUTO ON 복원 시에도 재가동 유예와 실계좌/세션/위험 게이트를 다시 적용한다.
 
 # 휴장일/장외 테스트용 강제 실행 모드
 # OFF = 실거래 시간 규칙 그대로
@@ -925,7 +931,7 @@ LIVE_CONFIG = {
     "EXCHANGE_RATE": 1450.0,
     # 10.01.12: 이벤트 keepalive 기본 간격.
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
-    "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
+    "OBSERVATION_MODE": OBSERVATION_MODE, # 저장된 명시 AUTO 상태 또는 기본 관망 모드
     "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
     "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
     "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
@@ -955,6 +961,14 @@ LIVE_CONFIG = {
 
 
 }
+
+# A restored AUTO session is re-armed exactly like an explicit /auto on.
+# It does not bypass the normal account, session, pending-order, or risk gates.
+if AUTO_MODE_RESTORED_ENABLED:
+    _auto_restore_arm_until = time.time() + 180.0
+    LIVE_CONFIG["STOP_ARM_TS"] = _auto_restore_arm_until
+    LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = _auto_restore_arm_until
+    LIVE_CONFIG["AUTO_RESTORED_FROM_STATE_FILE"] = True
 
 # 잔고 캐시
 BALANCE_CACHE = {
@@ -1254,7 +1268,7 @@ def notify_market_session_boundaries():
             order_window_lines = [
                 f"• 주문 허용 시간(SETTING): {trade_window_label}",
                 f"• 청산 전용 시간(SETTING): {liquidation_label}",
-                f"• 현재 시각의 주문 구분: {order_phase_label}",
+                f"• 현재 시각의 주문 시간창 구분: {order_phase_label}",
             ]
 
             # Advance the hidden observer state for the non-selected market.
@@ -12321,11 +12335,20 @@ if __name__ == "__main__":
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
+    _auto_startup_label = (
+        "ON 복원 (180초 보호 재가동 유예 적용)"
+        if not is_observation_mode() else "OFF (안전 기본값/저장된 OFF)"
+    )
     log_to_file(
-        "🔐 [TRADING POLICY] 일반 자동매매=OFF (서버 시작 관망) — /auto on 시 일반 자동 BUY/SELL 및 자동 손절 활성 "
-        "| /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 "
-        "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립 "
-
+        f"🔐 [AUTO STATE] {_auto_startup_label} | "
+        "저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문"
+    )
+    log_to_file(
+        "🔐 [TRADING POLICY] 일반 자동매매="
+        + ("ON (저장 상태 복원)" if not is_observation_mode() else "OFF (관망)")
+        + " — /auto on/off 상태는 재시작 후 복원 | "
+        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 "
+        "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립"
     )
     t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)

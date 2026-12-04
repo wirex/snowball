@@ -256,7 +256,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
         self.assertIn(
-            "완료봉 가격 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
+            "마지막 완료봉 가격 참고 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
             message,
         )
 
@@ -554,23 +554,21 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("send_telegram_message(", publisher)
         self.assertIn("log_to_all(", publisher)
 
-    def test_market_timing_notifier_requires_two_same_direction_neutral_score_moves(self):
+    def test_market_timing_notifier_suppresses_neutral_score_changes(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
-        end = REGIME.index("def _market_regime_publish_status(", start)
+        end = REGIME.index("def _market_regime_startup_direction_notice(", start)
         notifier = REGIME[start:end]
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
-        self.assertIn("telegram_neutral_count", notifier)
-        self.assertIn("telegram_neutral_score", notifier)
-        self.assertIn("confidence >= 60.0", notifier)
-        self.assertIn("abs(delta) < 3.0", notifier)
-        self.assertIn("telegram_neutral_candidate_action", notifier)
-        self.assertIn("candidate_count < 2", notifier)
-        self.assertIn("send_telegram_message(message", notifier)
+        self.assertIn('if direction == "NEUTRAL":', notifier)
+        self.assertIn('"telegram_neutral_count": 0', notifier)
+        self.assertIn('"telegram_neutral_score": None', notifier)
+        self.assertIn('"telegram_neutral_candidate_action": ""', notifier)
+        self.assertIn('"telegram_neutral_candidate_deltas": []', notifier)
+        self.assertIn("return False", notifier)
+        self.assertNotIn("abs(delta)", notifier)
         self.assertNotIn("is_regular_auto_trade_session", notifier)
         self.assertNotIn("is_trade_time_allowed", notifier)
         self.assertNotIn("get_usa_session", notifier)
-
-
 
     def test_auto_and_manual_fills_are_always_marked_as_execution_alerts(self):
         send_start = SERVER.index("def send_telegram_message(")
@@ -598,6 +596,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             "log_to_all": lambda column, message, trend_direction=None: sheet_rows.append(
                 (column, message, trend_direction)
             ),
+            "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
             "COL_SUMM": 14,
         }
         publish = install_market_regime_runtime(namespace)["_market_regime_publish_status"]

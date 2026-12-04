@@ -194,7 +194,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "🔴 VIXY 변동성 ETF: 원시 추세·모멘텀 +47.3 → 시장기여 -47.3점",
             message,
         )
-        self.assertIn("원시 가격 참고", message)
+        self.assertIn("마지막 완료봉 가격 참고", message)
         self.assertIn("+0.22%", message)
 
 
