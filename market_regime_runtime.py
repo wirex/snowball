@@ -716,23 +716,56 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
 
 
 def _market_regime_publish_status(mode, result, now_kst=None):
-    """Write status to Sheets and send one fresh startup direction summary."""
+    """Publish each distinct KOR/USA Decision Engine sample to logs, Sheets and Telegram."""
     mode = str(mode or "").upper().strip()
     result = result if isinstance(result, dict) else {}
     now_kst = _as_kst_datetime(now_kst)
     _market_regime_notify_direction_change(mode, result, now_kst=now_kst)
 
-    # Keep the full score breakdown on Sheets. Telegram gets confirmed trade
-    # timing alerts plus one current-direction summary after each process restart.
+    # A duplicate completed-bar snapshot is not a new market sample. Keep it out
+    # of Telegram and the trading sheet so repeated polling cannot create chatter.
     if result.get("evaluated") is False or bool(result.get("duplicate_bar")):
         return False
 
+    # Preserve the complete diagnostics in server.log and Google Sheets.
     message = _market_regime_status_message(mode, result, now_kst=now_kst)
     log_to_all(
         COL_SUMM,
         message,
         trend_direction=str(result.get("direction") or "NEUTRAL"),
     )
+
+    # Telegram receives the detailed market progress for every newly evaluated
+    # completed-bar sample, regardless of /auto ON/OFF. Route-level API diagnostics
+    # stay in server.log/Sheets to keep the Telegram status within message limits.
+    telegram_message = _market_regime_status_message(
+        mode,
+        result,
+        now_kst=now_kst,
+        include_quality_diagnostics=False,
+    )
+    try:
+        telegram_sent = bool(
+            send_telegram_message(
+                telegram_message,
+                apply_direction_light=False,
+            )
+        )
+        if not telegram_sent:
+            log_event_keepalive(
+                f"MARKET_DECISION_STATUS_TELEGRAM_FAILED_{mode}",
+                f"⚠️ [{mode}] [DECISION ENGINE] 진행 현황 Telegram 전송 실패 "
+                f"| 평가 시각={now_kst:%Y-%m-%d %H:%M:%S} KST",
+                interval_sec=60,
+            )
+    except Exception as exc:
+        log_event_keepalive(
+            f"MARKET_DECISION_STATUS_TELEGRAM_ERROR_{mode}",
+            f"⚠️ [{mode}] [DECISION ENGINE] 진행 현황 Telegram 오류 "
+            f"| {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+
     _market_regime_startup_direction_notice(mode, result, now_kst=now_kst)
     return True
 
