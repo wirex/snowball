@@ -191,11 +191,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         gap = source[gap_start:gap_end]
         self.assertIn("and not _telegram_market_timing", gap)
 
-    def test_startup_direction_notice_waits_for_fresh_valid_selected_market_sample_and_sends_once(self):
+    def test_startup_direction_notices_are_independent_for_kor_and_usa(self):
         messages = []
         pending = {"KOR", "USA"}
         fixed_now = datetime(
-            2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
+            2026, 12, 4, 15, 31, 33, tzinfo=timezone(timedelta(hours=9))
         )
 
         def safe_float(value, default=0.0):
@@ -228,47 +228,52 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
-        namespace["_market_regime_state_load"] = lambda: {
-            "markets": {
-                "KOR": {
-                    "last_result_direction": "BEARISH",
-                    "last_score": -21.50,
-                    "last_eval_key": "202612030945",
-                },
-                "USA": {},
-            }
-        }
         notice = installed["_market_regime_startup_direction_notice"]
 
-        # DATA_WAIT must not be presented as a current confirmed direction.
+        # DATA_WAIT is not a valid startup direction and must leave its own
+        # pending notification available for the next distinct completed bar.
         self.assertFalse(notice("USA", {
             "evaluated": True, "status": "DATA_WAIT", "direction": "NEUTRAL",
             "score": None, "confidence": 0.0,
         }, now_kst=fixed_now))
-        self.assertIn("USA", pending)
         self.assertEqual(messages, [])
+        self.assertEqual(pending, {"KOR", "USA"})
 
-        result = {
-            "evaluated": True, "status": "READY", "direction": "BULLISH",
-            "score": 18.25, "confidence": 72.0,
+        kor_result = {
+            "evaluated": True, "status": "READY", "direction": "BEARISH",
+            "score": -42.76, "confidence": 90.0,
         }
-        self.assertTrue(notice("USA", result, now_kst=fixed_now))
+        self.assertTrue(notice("KOR", kor_result, now_kst=fixed_now))
         self.assertEqual(len(messages), 1)
-        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("KOR/USA 양 시장 방향 확인", messages[0])
-        self.assertIn("• KOR: 🔴 BEARISH", messages[0])
-        self.assertIn("점수 -21.50/100", messages[0])
-        self.assertIn("• USA: 🟢 BULLISH", messages[0])
-        self.assertIn("이번 재시작 새 완료봉", messages[0])
+        self.assertIn("[KOR] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
+        self.assertIn("BEARISH (하락)", messages[0])
+        self.assertIn("-42.76/100", messages[0])
+        self.assertIn("판정: READY", messages[0])
+        self.assertIn("세션: REGULAR", messages[0])
+        self.assertNotIn("USA", messages[0])
+        self.assertEqual(pending, {"USA"})
+
+        # KOR cannot repeat, but its successful send must not suppress USA.
+        self.assertFalse(notice("KOR", kor_result, now_kst=fixed_now))
+        usa_result = {
+            "evaluated": True, "status": "PARTIAL", "direction": "BEARISH",
+            "score": -29.98, "confidence": 85.0,
+        }
+        self.assertTrue(notice("USA", usa_result, now_kst=fixed_now))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[1])
+        self.assertIn("BEARISH (하락)", messages[1])
+        self.assertIn("-29.98/100", messages[1])
+        self.assertIn("판정: PARTIAL", messages[1])
+        self.assertIn("방향 합의도: 85%", messages[1])
+        self.assertIn("세션: DAY", messages[1])
+        self.assertNotIn("KOR", messages[1])
         self.assertEqual(pending, set())
 
-        # One combined boot summary covers both selected markets and cannot repeat.
-        self.assertFalse(notice("USA", result, now_kst=fixed_now))
-        self.assertFalse(notice("KOR", {
-            "evaluated": True, "status": "READY", "direction": "BEARISH",
-            "score": -20.0, "confidence": 80.0,
-        }, now_kst=fixed_now))
-        self.assertEqual(len(messages), 1)
+        # Neither market can emit its startup message twice in this process.
+        self.assertFalse(notice("USA", usa_result, now_kst=fixed_now))
+        self.assertFalse(notice("KOR", kor_result, now_kst=fixed_now))
+        self.assertEqual(len(messages), 2)
 
     def test_startup_direction_notice_does_not_send_unselected_market(self):
         messages = []
