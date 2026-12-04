@@ -960,8 +960,12 @@ def _factor_signal(
     row["trend_quality_adjusted_score"] = round(
         trend_signal * 100.0, 2
     )
+    # Keep the pre-inversion blend visible so diagnostics can explain
+    # why raw ETF direction and market contribution may point oppositely.
+    row["raw_signal_score"] = round(signal * 100.0, 2)
     # Normalize inverse risk proxies into the same market-impact convention:
     # positive means supportive for risk assets; negative means adverse.
+    row["inverse_adjustment"] = bool(inverse or key in _INVERSE_FACTORS)
     if inverse or key in _INVERSE_FACTORS:
         signal = -signal
     row["score"] = round(signal * 100.0, 2)
