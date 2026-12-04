@@ -272,9 +272,15 @@ def _market_regime_status_message(
             # component_scores are already normalized into market contribution:
             # positive helps broad risk assets, negative is adverse. Raw quote changes
             # shown below are informational only and never determine the traffic light.
+            # Match the traffic light to the one-decimal contribution shown
+            # in the message. Tiny signed values rendered as +0.0/-0.0 are neutral.
+            displayed_contribution = (
+                _safe_float(f"{value:.1f}", None)
+                if value is not None else None
+            )
             contribution_light = (
-                "🟢" if value is not None and value > 0.0
-                else "🔴" if value is not None and value < 0.0
+                "🟢" if displayed_contribution is not None and displayed_contribution > 0.0
+                else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
                 else "🟡"
             )
             base_weight = _safe_float(weights.get(key), 0.0)
