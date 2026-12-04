@@ -1764,7 +1764,9 @@ class MarketDataRuntimeTests(unittest.TestCase):
         logs = []
 
         def fake_request(method, url, **kwargs):
-            request_calls.append((method, url, dict(kwargs)))
+            captured_kwargs = dict(kwargs)
+            captured_kwargs["headers"] = dict(kwargs.get("headers") or {})
+            request_calls.append((method, url, captured_kwargs))
             return expired if len(request_calls) == 1 else success
 
         def fake_refresh(force=False, rejected_token=None):
