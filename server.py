@@ -1804,7 +1804,7 @@ def send_telegram_message(
     apply_direction_light=True,
     execution_fill=False,
 ):
-    """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
+    """Send fills, manual command replies, and each distinct KOR/USA Decision Engine status."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
     # Other non-trading/background message policy remains unchanged.
     _opening_warmup_mode = str(
@@ -1853,8 +1853,8 @@ def send_telegram_message(
         "[STARTUP DIRECTION]" in str(msg)
         and _telegram_decision_status
     )
-    # Market-state chatter remains silent except for one fresh startup direction
-    # summary per selected market, after the Decision Engine returns a valid sample.
+    # Distinct KOR/USA Decision Engine status is informational and allowed through
+    # this gate independently of /auto; order authorization remains elsewhere.
     if not (
         _manual_command_output
         or _verified_trade_fill
@@ -1959,7 +1959,8 @@ def send_telegram_message(
         # Treat intentional suppression as handled: do not retry or replay it at 10:00.
         return True
 
-    # 10.21.02: Telegram은 매매·실제 실행 결과·수동 요청/명령 응답만 유지한다.
+    # 10.21.02/12.04.07: Keep trade execution, manual replies, confirmed timing,
+    # and each distinct KOR/USA Decision Engine progress status.
     _telegram_trade_or_execution = any(
         marker in str(msg)
         for marker in (
