@@ -624,7 +624,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertIn("직전 REGULAR", result["reason"])
         self.assertIn("DAY 초기 추세 미확정", result["reason"])
 
-    def test_usa_regular_does_not_use_day_core_warmup_fallback(self):
+    def test_usa_regular_uses_momentum_without_day_core_warmup_fallback(self):
         snapshot = {
             key: snap(
                 -30.0 if key in {"VIXY", "USO", "UUP"} else 30.0,
@@ -651,9 +651,16 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             }
 
         result = score_usa_decision(snapshot, now_ts=NOW)
-        self.assertEqual(result["status"], "DATA_WAIT")
-        self.assertIsNone(result["component_scores"]["QQQ"])
-        self.assertIsNone(result["component_scores"]["SOXX"])
+        self.assertEqual(result["status"], "PARTIAL")
+        for key in ("QQQ", "SOXX"):
+            self.assertIsNotNone(result["component_scores"][key])
+            row = result["factor_rows"][key]
+            self.assertEqual(row["momentum_fallback"], "MOMENTUM_ONLY")
+            self.assertIsNone(row["trend_score"])
+        self.assertFalse(any(
+            "직전 REGULAR 완료" in item
+            for item in result.get("trend_fallbacks", [])
+        ))
 
     def test_usa_old_uso_data_is_scored_without_age_decay(self):
         result = score_usa_decision({

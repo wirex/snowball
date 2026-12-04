@@ -384,6 +384,20 @@ def handle_telegram_command(text, chat_id):
             }.get(direction, "⚪")
 
         if arg in ("on", "true", "1", "auto", "자동"):
+            # Do not enable live orders unless the explicit choice is durable.
+            if not save_auto_mode_state(AUTO_MODE_STATE_PATH, True):
+                OBSERVATION_MODE = True
+                LIVE_CONFIG["OBSERVATION_MODE"] = True
+                LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+                log_to_file(
+                    "❌ [/auto on] AUTO 상태 저장 실패 — 안전을 위해 자동매매 OFF 유지"
+                )
+                send_telegram_message(
+                    "❌ 자동매매 ON을 저장하지 못했습니다.\n"
+                    "• 저장 파일(auto_mode_state.json) 쓰기 실패\n"
+                    "• 실수로 재시작 후 ON/OFF가 달라지지 않도록 이번 ON 요청은 적용하지 않았습니다."
+                )
+                return
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
 
@@ -510,11 +524,23 @@ def handle_telegram_command(text, chat_id):
                 apply_direction_light=False,
             )
         elif arg in ("off", "false", "0", "관망"):
+            _auto_off_saved = save_auto_mode_state(AUTO_MODE_STATE_PATH, False)
             OBSERVATION_MODE = True
             LIVE_CONFIG["OBSERVATION_MODE"] = True
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+            _auto_off_warning = (
+                ""
+                if _auto_off_saved
+                else "\n⚠️ AUTO OFF는 현재 프로세스에는 적용됐지만 상태 파일 저장에 실패했습니다. "
+                     "재시작 전에 저장 경로를 확인하세요."
+            )
+            if not _auto_off_saved:
+                log_to_file(
+                    "⚠️ [/auto off] 현재 프로세스는 관망으로 전환했지만 AUTO OFF 영구저장 실패"
+                )
             send_telegram_message(
-                f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단\n"
+                f"{_auto_on_direction_light()} 자동매매 OFF → 모든 자동매매 차단"
+                + _auto_off_warning + "\n"
                 "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
                 "직접 신규매수: /b lev 또는 /buy lev (AUTO/MANUAL 스위치와 무관)",
                 apply_direction_light=False,

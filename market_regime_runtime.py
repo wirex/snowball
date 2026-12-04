@@ -294,7 +294,7 @@ def _market_regime_status_message(
                 price_suffix = ""
             elif previous_close is None or previous_close <= 0:
                 price_suffix = (
-                    f" | 원시 가격 참고 ${price:,.2f} (전일 종가 비교 불가)"
+                    f" | 마지막 완료봉 가격 참고 ${price:,.2f} (전일 종가 비교 불가)"
                 )
             else:
                 price_change = price - previous_close
@@ -311,7 +311,7 @@ def _market_regime_status_message(
                     else "전일 종가"
                 )
                 price_suffix = (
-                    f" | 원시 가격 참고 ${price:,.2f} "
+                    f" | 마지막 완료봉 가격 참고 ${price:,.2f} "
                     f"({previous_date} ${previous_close:,.2f} 대비 "
                     f"{price_change_pct:+.2f}%, {price_change_text})"
                 )

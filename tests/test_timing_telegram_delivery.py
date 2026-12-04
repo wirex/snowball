@@ -7,7 +7,7 @@ from market_regime_runtime import install_market_regime_runtime
 
 
 class TestDecisionEngineTelegramDelivery(unittest.TestCase):
-    def test_notifier_requires_strong_confirmed_neutral_score_momentum(self):
+    def test_notifier_disables_neutral_score_momentum_alerts(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = path.read_text(encoding="utf-8")
         tree = ast.parse(source)
@@ -20,10 +20,10 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', function_source)
         self.assertIn("telegram_neutral_count", function_source)
         self.assertIn("telegram_neutral_score", function_source)
-        self.assertIn("confidence >= 60.0", function_source)
-        self.assertIn("abs(delta) < 3.0", function_source)
-        self.assertIn("telegram_neutral_candidate_action", function_source)
-        self.assertIn("candidate_count < 2", function_source)
+        self.assertIn('if direction == "NEUTRAL":', function_source)
+        self.assertIn('"telegram_neutral_candidate_action": ""', function_source)
+        self.assertIn('"telegram_neutral_candidate_deltas": []', function_source)
+        self.assertNotIn("abs(delta)", function_source)
         self.assertIn("send_telegram_message(message", function_source)
         self.assertNotIn("is_regular_auto_trade_session", function_source)
         self.assertNotIn("is_trade_time_allowed", function_source)
@@ -68,9 +68,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
         return notify, messages, state, fixed_now
 
-    def test_neutral_timing_rejects_the_recent_score_whipsaw(self):
-        notify, messages, _state, now = self._timing_notifier_harness()
-        scores = (4.83, -0.98, 6.89, 0.96)
+    def test_neutral_score_whipsaw_never_emits_timing_alerts(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        scores = (4.83, -0.98, 6.89, 0.96, 2.00, -4.20, -8.10)
         for index, score in enumerate(scores, start=1):
             sent = notify("USA", {
                 "evaluated": True,
@@ -82,55 +82,43 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             }, now_kst=now)
             self.assertFalse(sent)
 
-        # The score must then fall by at least 3 points on two consecutive
-        # distinct completed samples before SELL is confirmed.
-        # A small rebound breaks the one-step SELL candidate.
-        self.assertFalse(notify("USA", {
-            "evaluated": True, "data_key": "neutral-5", "status": "READY",
-            "direction": "NEUTRAL", "confidence": 60.0, "score": 2.00,
-        }, now_kst=now))
-        # Two subsequent declines of at least 3 points confirm SELL.
-        self.assertFalse(notify("USA", {
-            "evaluated": True, "data_key": "neutral-6", "status": "READY",
-            "direction": "NEUTRAL", "confidence": 60.0, "score": -4.20,
-        }, now_kst=now))
-        self.assertTrue(notify("USA", {
-            "evaluated": True, "data_key": "neutral-7", "status": "READY",
-            "direction": "NEUTRAL", "confidence": 60.0, "score": -8.10,
-        }, now_kst=now))
-        self.assertEqual(len(messages), 1)
-        self.assertIn("알림 동작: SELL", messages[0])
-        self.assertIn("연속 변화=-6.20 → -3.90", messages[0])
+        self.assertEqual(messages, [])
+        market_state = state["notifications"]["USA"]
+        self.assertNotIn("last_timing_action", market_state)
+        self.assertEqual(market_state.get("telegram_neutral_candidate_action"), "")
+        self.assertEqual(market_state.get("telegram_neutral_candidate_count"), 0)
+        self.assertEqual(market_state.get("telegram_neutral_candidate_deltas"), [])
 
-    def test_neutral_timing_requires_60_percent_and_three_point_moves(self):
-        notify, messages, _state, now = self._timing_notifier_harness()
-
-        def sample(key, score, confidence=60.0):
-            return notify("USA", {
+    def test_neutral_score_changes_are_suppressed_at_any_confidence(self):
+        notify, messages, state, now = self._timing_notifier_harness()
+        samples = (
+            ("n1", 0.0, 60.0),
+            ("n2", 4.0, 59.0),
+            ("n3", 8.0, 60.0),
+            ("n4", 10.0, 60.0),
+            ("n5", 13.0, 75.0),
+            ("n6", 16.0, 80.0),
+        )
+        for key, score, confidence in samples:
+            self.assertFalse(notify("USA", {
                 "evaluated": True,
                 "data_key": key,
                 "status": "READY",
                 "direction": "NEUTRAL",
                 "confidence": confidence,
                 "score": score,
-            }, now_kst=now)
+            }, now_kst=now))
 
-        self.assertFalse(sample("n1", 0.0))
-        # A 59% sample breaks the run instead of contributing to it.
-        self.assertFalse(sample("n2", 4.0, confidence=59.0))
-        self.assertFalse(sample("n3", 8.0))
-        # Less than 3 points is noise and resets the candidate.
-        self.assertFalse(sample("n4", 10.0))
-        self.assertFalse(sample("n5", 13.0))
-        self.assertTrue(sample("n6", 16.0))
-        self.assertEqual(len(messages), 1)
-        self.assertIn("알림 동작: BUY", messages[0])
-        self.assertIn("방향 합의도: 60%", messages[0])
+        self.assertEqual(messages, [])
+        market_state = state["notifications"]["USA"]
+        self.assertNotIn("last_timing_action", market_state)
+        self.assertEqual(market_state.get("telegram_neutral_candidate_action"), "")
+        self.assertEqual(market_state.get("telegram_neutral_candidate_count"), 0)
 
-    def test_kor_and_usa_neutral_timing_use_identical_score_confirmation(self):
+    def test_kor_and_usa_neutral_score_changes_are_both_suppressed(self):
         for mode in ("KOR", "USA"):
             with self.subTest(mode=mode):
-                notify, messages, _state, now = self._timing_notifier_harness()
+                notify, messages, state, now = self._timing_notifier_harness()
                 scores = (0.0, -4.5, -8.0)
                 for index, score in enumerate(scores, start=1):
                     sent = notify(mode, {
@@ -141,9 +129,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
                         "confidence": 65.0,
                         "score": score,
                     }, now_kst=now)
-                    self.assertEqual(sent, index == 3)
-                self.assertEqual(len(messages), 1)
-                self.assertIn("알림 동작: SELL", messages[0])
+                    self.assertFalse(sent)
+                self.assertEqual(messages, [])
+                market_state = state["notifications"][mode]
+                self.assertNotIn("last_timing_action", market_state)
+                self.assertEqual(market_state.get("telegram_neutral_candidate_count"), 0)
 
     def test_bullish_bearish_two_sample_confirmation_is_unchanged(self):
         notify, messages, _state, now = self._timing_notifier_harness()
