@@ -216,6 +216,9 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
             "CURRENT_MODE": "AUTO",
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
+            "datetime": datetime,
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
             "get_usa_session": lambda _now=None: "DAY",
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
