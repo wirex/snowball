@@ -12300,7 +12300,7 @@ PAPER_ORB_SYMBOLS = (
 PAPER_ORB_RISK_FRACTION = 0.01
 PAPER_ORB_MAX_LEVERAGE = 4.0
 PAPER_ORB_REWARD_R = 10.0
-PAPER_ORB_ENTRY_CUTOFF_ET = "093700"
+PAPER_ORB_ENTRY_CUTOFF_ET = "093659"
 PAPER_ORB_EOD_FALLBACK_ET = "1605"
 PAPER_ORB_POLL_SECONDS = 10
 PAPER_ORB_NY_TZ = ZoneInfo("America/New_York")
@@ -12512,19 +12512,30 @@ def _paper_orb_start_position(state, ticker, signal_direction, target_opening, t
     # QQQ selects the instrument. Both selected ETFs are bought long, so their
     # own opening-range low is the protective stop.
     opening["direction"] = 1
-    entry_bar = next(
-        (row for row in target_rows if row["minute_key"][8:12] == "0935"),
-        None,
+    planned_position, sizing_reason = _paper_orb_create_position(
+        ticker,
+        opening,
+        target_rows,
+        float(total_eval),
+        risk_fraction=PAPER_ORB_RISK_FRACTION,
+        max_leverage=PAPER_ORB_MAX_LEVERAGE,
+        reward_r=PAPER_ORB_REWARD_R,
+        signal_direction=signal_direction,
     )
-    if entry_bar is None:
-        return "WAIT"
+    if planned_position is None:
+        if sizing_reason == "SECOND_CANDLE_OPEN_WAIT":
+            return "WAIT"
+        _paper_orb_log(
+            f"🟡 [ORB LIVE] [{ticker}] ORB 수량/손절 계산 불가 | {sizing_reason}"
+        )
+        return "SKIP"
 
     quote = _paper_orb_quote(ticker, "BUY")
     if quote <= 0:
         _paper_orb_log(f"🟡 [ORB LIVE] [{ticker}] Ask/현재가 조회 실패 — 진입 보류")
         return "SKIP"
 
-    stop_price = float(opening.get("low") or 0)
+    stop_price = float(planned_position["stop_price"])
     risk_per_share = quote - stop_price
     if stop_price <= 0 or risk_per_share <= 0:
         _paper_orb_log(
