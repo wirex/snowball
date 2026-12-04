@@ -57,26 +57,47 @@ class PaperOrbEngineTests(unittest.TestCase):
         self.assertEqual(position["target_price"], 121.0)
         self.assertEqual(position["shares"], 125)
 
-    def test_falling_first_candle_enters_short(self):
-        rows = [
+    def test_bearish_qqq_signal_selects_sqqq_but_position_is_long_only(self):
+        qqq_rows = [
             minute("0930", 100.0, 102.0, 99.0, 99.5),
             minute("0931", 99.5, 100.0, 98.8, 99.0),
             minute("0932", 99.0, 99.6, 98.5, 98.8),
             minute("0933", 98.8, 99.2, 98.0, 98.4),
             minute("0934", 98.4, 99.0, 97.9, 98.0),
-            minute("0935", 98.5, 99.0, 98.0, 98.2),
         ]
-        opening, reason = build_opening_range(
-            rows, TRADE_DATE, datetime(2026, 12, 7, 9, 36, tzinfo=NY)
+        qqq_opening, reason = build_opening_range(
+            qqq_rows, TRADE_DATE, datetime(2026, 12, 7, 9, 36, tzinfo=NY)
         )
         self.assertEqual(reason, "")
-        self.assertEqual(opening["direction"], -1)
-        position, reason = create_position("QQQ", opening, rows, 25_000)
+        self.assertEqual(qqq_opening["direction"], -1)
+
+        sqqq_rows = [
+            minute("0930", 50.0, 50.5, 49.5, 50.3),
+            minute("0931", 50.3, 50.6, 50.0, 50.4),
+            minute("0932", 50.4, 50.8, 50.2, 50.6),
+            minute("0933", 50.6, 50.9, 50.4, 50.7),
+            minute("0934", 50.7, 51.0, 50.5, 50.9),
+            minute("0935", 51.0, 51.5, 50.8, 51.2),
+        ]
+        sqqq_opening, reason = build_opening_range(
+            sqqq_rows, TRADE_DATE, datetime(2026, 12, 7, 9, 36, tzinfo=NY)
+        )
         self.assertEqual(reason, "")
-        self.assertEqual(position["side"], "SHORT")
-        self.assertEqual(position["entry_price"], 98.5)
-        self.assertEqual(position["stop_price"], 102.0)
-        self.assertEqual(position["target_price"], 63.5)
+        # QQQ decides direction. SQQQ is purchased long; it is never shorted.
+        sqqq_opening["direction"] = 1
+        position, reason = create_position(
+            "SQQQ", sqqq_opening, sqqq_rows, 25_000,
+            signal_direction=qqq_opening["direction"],
+        )
+        self.assertEqual(reason, "")
+        self.assertEqual(position["symbol"], "SQQQ")
+        self.assertEqual(position["signal_source"], "QQQ")
+        self.assertEqual(position["signal_direction"], -1)
+        self.assertEqual(position["side"], "LONG")
+        self.assertEqual(position["side_sign"], 1)
+        self.assertEqual(position["entry_price"], 51.0)
+        self.assertEqual(position["stop_price"], 49.5)
+        self.assertEqual(position["target_price"], 66.0)
 
     def test_doji_skips_the_day(self):
         rows = [
