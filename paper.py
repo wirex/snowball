@@ -12578,6 +12578,11 @@ def _paper_orb_cycle_symbol(state, symbol, frame, now_ny):
         return
 
     clock = now_ny.strftime("%H%M%S")
+    # Never label a closed/after-hours account as a missed opening entry.
+    if clock >= "160000":
+        account["traded_today"] = True
+        account["missed_entry_reason"] = "SESSION_CLOSED"
+        return
     if clock < "093500":
         return
     if clock > PAPER_ORB_ENTRY_CUTOFF_ET:
