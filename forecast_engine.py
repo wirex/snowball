@@ -1137,7 +1137,6 @@ def score_kor_decision(snapshot, now_ts=None):
         now_value = time.time()
     off_session = bool(snapshot.get("off_session"))
     domestic_limit = 86400.0 if off_session else 180.0
-    us_context_limit = 259200.0
     stocks = snapshot.get("stocks") if isinstance(snapshot.get("stocks"), dict) else {}
     us_market = snapshot.get("us_market") if isinstance(snapshot.get("us_market"), dict) else {}
 
