@@ -5,8 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.08
-# 12.04.08: Send separate restart direction notices for KOR and USA.
+# Version: 12.04.09
+# 12.04.09: Arm restart notices for every selected KOR/USA market.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
 # 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
 # 12.04.04: Persist explicit AUTO state; accept complete cold-start holdings and require fresh USA account snapshots.
@@ -88,7 +88,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.08"
+VERSION = "12.04.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12309,23 +12309,19 @@ if __name__ == "__main__":
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
         ).upper().strip()
 
-    # After restart, send exactly one fresh Decision Engine direction summary
-    # for the selected market. It is armed before workers start and is never
-    # reused as a trading signal or as an entry confirmation.
-    _startup_direction_mode = str(
-        _daily_risk_start_mode
-        or LIVE_CONFIG.get("CURRENT_MODE")
-        or CURRENT_MODE
-        or ""
-    ).upper().strip()
-    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = (
-        {_startup_direction_mode}
-        if _startup_direction_mode in ("KOR", "USA")
-        else set()
+    # After restart, independently arm one fresh direction notice for every
+    # market enabled by the current KOR/USA selection. In AUTO + dual-monitor
+    # mode this includes both markets; explicit KOR/USA remains single-market.
+    _startup_direction_markets = {
+        mode for mode in ("KOR", "USA")
+        if _market_regime_mode_selected(mode)
+    }
+    LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = set(
+        _startup_direction_markets
     )
     log_to_file(
-        f"🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
-        f"| market={_startup_direction_mode or 'NONE'} "
+        "🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 "
+        f"| selected={','.join(sorted(_startup_direction_markets)) or 'NONE'} "
         f"| pending={','.join(sorted(LIVE_CONFIG['_STARTUP_DIRECTION_NOTICE_PENDING'])) or '-'}"
     )
     log_to_file(
