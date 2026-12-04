@@ -1,0 +1,53 @@
+"""Wiring tests for persisted AUTO mode and safe startup restoration."""
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
+TELEGRAM = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+
+
+def _block(source, start, end):
+    start_at = source.index(start)
+    end_at = source.index(end, start_at)
+    return source[start_at:end_at]
+
+
+class AutoModePersistenceWiringTests(unittest.TestCase):
+    def test_startup_restores_only_explicit_saved_state_and_rearms(self):
+        self.assertIn(
+            'AUTO_MODE_RESTORED_ENABLED = load_auto_mode_state(AUTO_MODE_STATE_PATH, default=False)',
+            SERVER,
+        )
+        self.assertIn("OBSERVATION_MODE = not AUTO_MODE_RESTORED_ENABLED", SERVER)
+        self.assertIn('LIVE_CONFIG["STOP_ARM_TS"] = _auto_restore_arm_until', SERVER)
+        self.assertIn('LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = _auto_restore_arm_until', SERVER)
+        self.assertIn('LIVE_CONFIG["OBSERVATION_MODE"]: True', SERVER.replace(" ", ""))
+
+    def test_auto_on_persists_before_enabling_live_orders(self):
+        command = _block(
+            TELEGRAM,
+            'if arg in ("on", "true", "1", "auto", "자동"):',
+            'elif arg in ("off", "false", "0", "관망"):',
+        )
+        persist_at = command.index("save_auto_mode_state(AUTO_MODE_STATE_PATH, True)")
+        enable_at = command.index("OBSERVATION_MODE = False")
+        self.assertLess(persist_at, enable_at)
+        self.assertIn("if not save_auto_mode_state", command)
+        self.assertIn("안전을 위해 자동매매 OFF 유지", command)
+
+    def test_auto_off_persists_even_though_runtime_turns_off_immediately(self):
+        command = _block(
+            TELEGRAM,
+            'elif arg in ("off", "false", "0", "관망"):',
+            'else:\n            auto_on = not is_observation_mode()',
+        )
+        persist_at = command.index("save_auto_mode_state(AUTO_MODE_STATE_PATH, False)")
+        enable_off_at = command.index("OBSERVATION_MODE = True")
+        self.assertLess(persist_at, enable_off_at)
+        self.assertIn("AUTO OFF 영구저장 실패", command)
+
+
+if __name__ == "__main__":
+    unittest.main()
