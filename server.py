@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.11
+# Version: 12.04.12
+# 12.04.12: Redact KIS request parameters in exceptions propagated to caller logs.
 # 12.04.11: Add KIS connect-timeout circuit breaker and distinguish connect/read timeouts.
 # 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
 # 12.04.09: Arm restart notices for every selected KOR/USA market.
@@ -90,7 +91,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.11"
+VERSION = "12.04.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1098,6 +1099,7 @@ def is_trading_day(mode="KOR", now_kst=None):
             return False, f"지정 공휴일 ({today_str})"
         return True, "정상 개장일"
     except Exception as exc:
+            safe_detail = _sanitize_exception_for_caller(exc)
         log_to_file(
             f"⚠️ [TRADING DAY] KST 기준 거래일 확인 실패: {type(exc).__name__}: {exc}"
         )
@@ -4856,6 +4858,16 @@ def kis_request(method, url, **kwargs):
         )
         return detail[:240]
 
+    def _sanitize_exception_for_caller(error):
+        # Keep the original Requests exception class (ConnectTimeout/ReadTimeout
+        # detection remains intact), but replace its string args before re-raising.
+        safe_detail = _safe_error_detail(error)
+        try:
+            error.args = (safe_detail,)
+        except Exception:
+            pass
+        return safe_detail
+
     with KIS_API_LOCK:
         now = time.monotonic()
 
@@ -4927,6 +4939,7 @@ def kis_request(method, url, **kwargs):
             return response
 
         except requests.exceptions.ConnectTimeout as exc:
+            safe_detail = _sanitize_exception_for_caller(exc)
             request_finished = time.monotonic()
             KIS_LAST_REQUEST_TIME = request_finished
             elapsed_sec = request_finished - request_started
@@ -4964,11 +4977,12 @@ def kis_request(method, url, **kwargs):
                 f"⏰ [KIS API] {method} {request_target} ConnectTimeout"
                 f" | elapsed={elapsed_sec:.2f}s"
                 f" | consecutive={failure_count}"
-                f" | detail={_safe_error_detail(exc)}"
+                f" | detail={safe_detail}"
             )
             raise
 
         except requests.exceptions.ReadTimeout as exc:
+            safe_detail = _sanitize_exception_for_caller(exc)
             request_finished = time.monotonic()
             KIS_LAST_REQUEST_TIME = request_finished
             elapsed_sec = request_finished - request_started
@@ -4984,13 +4998,14 @@ def kis_request(method, url, **kwargs):
                 f"⏰ [KIS API] {method} {request_target} ReadTimeout"
                 f" | elapsed={elapsed_sec:.2f}s"
                 f" | TCP 연결 후 응답 대기 시간 초과"
-                f" | detail={_safe_error_detail(exc)}"
+                f" | detail={safe_detail}"
             )
             if was_half_open:
                 log_to_file("✅ [KIS CIRCUIT] TCP 연결 복구 확인(ReadTimeout); 회로차단 해제")
             raise
 
         except requests.exceptions.Timeout as exc:
+            safe_detail = _sanitize_exception_for_caller(exc)
             request_finished = time.monotonic()
             KIS_LAST_REQUEST_TIME = request_finished
             elapsed_sec = request_finished - request_started
@@ -5010,7 +5025,7 @@ def kis_request(method, url, **kwargs):
             log_to_file(
                 f"⏰ [KIS API] {method} {request_target} {type(exc).__name__}"
                 f" | elapsed={elapsed_sec:.2f}s"
-                f" | detail={_safe_error_detail(exc)}"
+                f" | detail={safe_detail}"
             )
             raise
 
@@ -5028,12 +5043,12 @@ def kis_request(method, url, **kwargs):
                 log_to_file(
                     f"🛑 [KIS CIRCUIT] HALF-OPEN 확인 요청 실패"
                     f" | {KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 추가 차단"
-                    f" | {type(exc).__name__}: {_safe_error_detail(exc)[:160]}"
+                    f" | {type(exc).__name__}: {safe_detail[:160]}"
                 )
 
             log_to_file(
                 f"❌ [KIS API] {method} 요청 실패: {request_target}"
-                f" | {type(exc).__name__}: {str(exc)[:240]}"
+                f" | {type(exc).__name__}: {safe_detail}"
             )
             raise
 
