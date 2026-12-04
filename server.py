@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.16
+# Version: 12.04.17
+# 12.04.17: Match KOR market-contribution legend order to the USA traffic-light format.
 # 12.04.16: Put the KOR market-contribution legend before its traffic-light key.
 # 12.04.15: Use the same USA ETF data/scoring path in KOR and compact KOR context labels.
 # 12.04.13: Retry same-bucket market-data fetches after KIS token recovery.
@@ -94,7 +95,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.16"
+VERSION = "12.04.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
