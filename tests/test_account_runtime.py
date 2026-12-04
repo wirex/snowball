@@ -18,6 +18,7 @@ EXPECTED = {
 
 class AccountRuntimeTests(unittest.TestCase):
     def setUp(self):
+        self.balance_timestamp = time_module.time()
         self.namespace = {
             "BALANCE_QUERY_LOCK": threading.RLock(),
             "time": time_module,
@@ -25,7 +26,7 @@ class AccountRuntimeTests(unittest.TestCase):
             "log_event_keepalive": lambda *args, **kwargs: None,
             "BALANCE_CACHE": {
                 "USA": {
-                    "timestamp": time_module.time(),
+                    "timestamp": self.balance_timestamp,
                     "total_eval": 500.0,
                     "cash": 120.0,
                     "holdings": {
@@ -155,7 +156,7 @@ class AccountRuntimeTests(unittest.TestCase):
             "current_price": 95.0,
             "cash": 120.0,
             "total_eval": 500.0,
-            "timestamp": 123.0,
+            "timestamp": self.balance_timestamp,
         })
 
     def test_market_holdings_adapter_preserves_market_specific_sources(self):
