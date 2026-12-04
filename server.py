@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.09
+# Version: 12.04.10
+# 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
 # 12.04.09: Arm restart notices for every selected KOR/USA market.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
 # 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
@@ -88,7 +89,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.09"
+VERSION = "12.04.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
