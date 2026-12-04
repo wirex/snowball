@@ -1,4 +1,4 @@
-**Runtime namespace and regression cleanup — 12.04.05:** Ensure rebound runtime functions retain Python builtins, repair isolated installer test harnesses to mirror production bindings, preserve the confirmed NEUTRAL non-action timing policy, and align session/status wording and release metadata. No scoring, order authorization, or risk thresholds are changed.
+**Regression test alignment — 12.04.06:** Update four stale assertions to match the completed-bar price label, worksheet order-window label, and NEUTRAL notifier function boundary. No production scoring, Telegram timing, order authorization, or risk behavior changes.
 
 **Explicit Telegram order authorization — 12.03.32:** Direct `/b`, `/bu`, and `/buy` commands are user-authorized actions and do not depend on either `/auto` or the legacy `/manual` toggle. `/auto` controls only strategy-originated automatic orders. Direct commands still pass the configured order-time/session gate, fresh KIS balance checks, duplicate-position protection, order verification, and captured stop/profit management.
 
@@ -40,7 +40,7 @@
 
 # SnowBall
 
-## Current production architecture — 12.04.05
+## Current production architecture — 12.04.06
 
 KOR and USA share one Decision Engine and one forecast scorer; market-specific KIS collectors provide their inputs. Each factor uses completed-bar trend for 70% of its fixed allocation and confirmed 1m/5m/15m momentum for up to 30%. Missing inputs contribute zero rather than increasing the weight of other factors. USA scoring does not decay a valid ETF input solely because its quote is older. Order submission remains separate and is checked against the SETTING worksheet time window and independent session, risk, and broker safeguards. Daily trade/loss counters and Equity risk state are persisted across restarts. Full Decision Engine status is recorded in Sheets; Telegram is reserved for confirmed BUY/SELL timing alerts, while session notices remain Sheets-only. USA ETF factor rows are prefixed with traffic lights from the displayed component score: positive is green, negative is red, and zero or unavailable is yellow. Their display order is VIXY, SOXX, QQQ, USO, IEF, UUP; this presentation order does not change input collection or scoring.
 
@@ -452,7 +452,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.04.05 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.04.05".
+12.04.06 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.04.06".
 
 
 ## Legacy market-tag compatibility — 11.30.01
