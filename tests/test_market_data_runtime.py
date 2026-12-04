@@ -502,55 +502,23 @@ class MarketDataRuntimeTests(unittest.TestCase):
         self.assertIsNotNone(row["change_15m_pct"])
         self.assertIsNone(snapshot["errors"].get("QQQ"))
 
-    def test_kor_and_usa_use_same_symbol_databases_with_distinct_session_views(self):
+    def test_kor_and_usa_share_the_exact_same_usa_snapshot(self):
         calls = []
         symbols = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
         sample_ts = datetime(
             2026, 12, 2, 14, 56, tzinfo=ZoneInfo("Asia/Seoul")
         ).timestamp()
-        regular_open = datetime(
-            2026, 12, 1, 9, 30, tzinfo=ZoneInfo("America/New_York")
-        ).timestamp()
-        upsert_bars = self.installed["_symbol_market_db_upsert_bars"]
-
-        for ticker in symbols:
-            minute_bars = [{
-                "timestamp": regular_open + index * 60.0,
-                "open": 100.0 + index * 0.01,
-                "high": 100.2 + index * 0.01,
-                "low": 99.8 + index * 0.01,
-                "close": 100.0 + index * 0.01,
-                "volume": 100.0,
-                "_cycle_key": "2026-12-01",
-                "_source_session": "REGULAR",
-            } for index in range(70)]
-            five_minute_bars = [{
-                "timestamp": regular_open + index * 300.0,
-                "open": 100.0 + index * 0.05,
-                "high": 100.3 + index * 0.05,
-                "low": 99.8 + index * 0.05,
-                "close": 100.0 + index * 0.05,
-                "volume": 500.0,
-                "_cycle_key": "2026-12-01",
-                "_source_session": "REGULAR",
-            } for index in range(12)]
-            upsert_bars(
-                ticker, 1, minute_bars, source_exchange="NAS",
-                source_timezone="America/New_York", fetched_at=sample_ts,
-                source_session="REGULAR", cycle_key="2026-12-01",
-            )
-            upsert_bars(
-                ticker, 5, five_minute_bars, source_exchange="NAS",
-                source_timezone="America/New_York", fetched_at=sample_ts,
-                source_session="REGULAR", cycle_key="2026-12-01",
-            )
 
         def fake_collector(now_ts):
             calls.append(now_ts)
             result = {"errors": {}, "source": "KIS OpenAPI"}
             for index, ticker in enumerate(symbols):
                 result[ticker] = {
-                    "symbol": ticker, "session": "DAY",
+                    "symbol": ticker,
+                    "source_symbol": ticker,
+                    "proxy_symbol": ticker,
+                    "session": "DAY",
+                    "source_session": "DAY",
                     "last": 120.0 + index,
                     "timestamp": now_ts - 120.0,
                     "age_sec": 59.0,
@@ -562,12 +530,12 @@ class MarketDataRuntimeTests(unittest.TestCase):
                         "ready": True, "trend_score": float(index),
                         "five_minute_bars": 10, "required_bars": 10,
                     },
+                    "change_1m_pct": 0.05,
+                    "change_5m_pct": 0.10,
+                    "change_15m_pct": 0.15,
                 }
             return result
 
-        self.namespace["_fetch_kis_usa_kor_context_history"] = (
-            lambda now_ts=None: {}
-        )
         self.namespace["_fetch_kis_usa_simple_snapshot"] = fake_collector
         kor_snapshot = self.installed["_market_regime_fetch_kor_us_context"](
             force=True, now_ts=sample_ts
@@ -578,13 +546,20 @@ class MarketDataRuntimeTests(unittest.TestCase):
 
         self.assertEqual(len(calls), 1)
         for ticker in symbols:
-            self.assertEqual(kor_snapshot[ticker]["source_session"], "REGULAR")
-            self.assertEqual(kor_snapshot[ticker]["symbol_db"]["cycle_key"], "2026-12-01")
-            self.assertEqual(usa_snapshot[ticker]["session"], "DAY")
-            self.assertNotEqual(kor_snapshot[ticker]["last"], usa_snapshot[ticker]["last"])
-            self.assertEqual(kor_snapshot[ticker]["symbol_db"]["symbol"], ticker)
-            self.assertEqual(usa_snapshot[ticker]["symbol_db"]["symbol"], ticker)
-        self.assertNotIn("us_market_snapshot", self.namespace["MARKET_DATA_RUNTIME"]["KOR"])
+            for field in (
+                "last", "timestamp", "session", "trend",
+                "change_1m_pct", "change_5m_pct", "change_15m_pct",
+            ):
+                self.assertEqual(
+                    kor_snapshot[ticker].get(field),
+                    usa_snapshot[ticker].get(field),
+                    f"{ticker}.{field} must be shared by KOR and USA",
+                )
+        self.assertNotIn(
+            "us_market_snapshot",
+            self.namespace["MARKET_DATA_RUNTIME"]["KOR"],
+        )
+
     def test_slow_ief_uup_history_merges_native_and_complete_1m_aggregates(self):
         now_ts = 1_800_000_000.0
         base = (int(now_ts) // 300 - 100) * 300.0
