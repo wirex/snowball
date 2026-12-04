@@ -111,6 +111,40 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             startup.index("t_usa_regime.start()"),
         )
         self.assertIn("_market_regime_startup_direction_notice(mode, result", REGIME)
+        self.assertIn(
+            'mode for mode in ("KOR", "USA")',
+            startup,
+        )
+        self.assertIn("_market_regime_mode_selected(mode)", startup)
+        self.assertNotIn("_daily_risk_start_mode\n        or LIVE_CONFIG.get(\"CURRENT_MODE\")", startup)
+
+        # The existing selection helper determines which markets are armed.
+        routing = install_market_regime_runtime({
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+            },
+            "CURRENT_MODE": "USA",
+        })
+        is_selected = routing["_market_regime_mode_selected"]
+        armed = {mode for mode in ("KOR", "USA") if is_selected(mode)}
+        self.assertEqual(armed, {"KOR", "USA"})
+
+        # Explicit single-market selection remains single-market.
+        routing = install_market_regime_runtime({
+            "LIVE_CONFIG": {
+                "SHEET_CURRENT_MODE": "USA",
+                "RAW_CURRENT_MODE": "USA",
+                "CURRENT_MODE": "USA",
+                "DUAL_MARKET_MONITOR_ENABLED": True,
+            },
+            "CURRENT_MODE": "USA",
+        })
+        is_selected = routing["_market_regime_mode_selected"]
+        armed = {mode for mode in ("KOR", "USA") if is_selected(mode)}
+        self.assertEqual(armed, {"USA"})
 
     def test_explicit_sheet_market_selection_gates_the_unselected_engine(self):
         namespace = {
