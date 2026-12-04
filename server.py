@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.19
+# Version: 12.05.01
 # 12.04.19: Set session-aware KOR weights and fade stale domestic inputs during active U.S. sessions.
 # 12.04.18: Render KOR's embedded U.S. ETF detail rows in the same format/order as USA.
 # 12.04.17: Match KOR market-contribution legend order to the USA traffic-light format.
@@ -97,8 +97,8 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-# 12.04.20: Remove redundant factor legend from KOR/USA direction output.
-VERSION = "12.04.20"
+# 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
+VERSION = "12.05.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -130,7 +130,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 from telegram_html import escape_telegram_html
-from auto_mode_state_runtime import load_auto_mode_state, save_auto_mode_state
+from auto_mode_state_runtime import save_auto_mode_state
 
 # 11.30.17: Automatic direction and reversal are owned exclusively by the shared Decision Engine.
 # Trend scoring uses completed source bars; no BOS, Stochastic, or legacy EMA strategy is loaded.
@@ -389,15 +389,12 @@ USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trad
 TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
 AUTO_MODE_STATE_PATH = os.path.join(SYS_DIR, "auto_mode_state.json")
-AUTO_MODE_RESTORED_ENABLED = load_auto_mode_state(AUTO_MODE_STATE_PATH, default=False)
+AUTO_MODE_RESTORED_ENABLED = False  # 안전 정책: 서버 재시작 시 저장된 ON 상태를 복원하지 않는다.
 
-# 관망 모드. 명시적으로 저장된 AUTO ON만 재시작 후 복원하며, 그 외에는 OFF.
-OBSERVATION_MODE = not AUTO_MODE_RESTORED_ENABLED
-# USA: Decision Engine은 24시간 분석·시장 상태 감시를 계속한다.
-# 주문만 usa_market_time.py의 중앙 매매 금지 시간표와 거래 가능 세션/휴장일 규칙으로 제한한다.
-# KOR 자동 주문은 기존 정규장 시간으로 제한한다.
-# 저장된 명시 AUTO ON이 없으면 관망으로 시작한다.
-# 명시 AUTO ON 복원 시에도 재가동 유예와 실계좌/세션/위험 게이트를 다시 적용한다.
+# AUTO는 서버 시작 때 항상 OFF. 실주문은 사용자가 텔레그램에서 /auto on을 명시해야만 허용한다.
+OBSERVATION_MODE = True
+# USA: Decision Engine 분석은 24시간 유지하고, 보유 포지션은 추세/위험 청산 조건에서만 매도한다.
+# 미국장 CLOSE 시각에는 강제 전량 청산하지 않고 다음 세션까지 보유할 수 있다.
 
 # 휴장일/장외 테스트용 강제 실행 모드
 # OFF = 실거래 시간 규칙 그대로
@@ -985,14 +982,6 @@ LIVE_CONFIG = {
 
 
 }
-
-# A restored AUTO session is re-armed exactly like an explicit /auto on.
-# It does not bypass the normal account, session, pending-order, or risk gates.
-if AUTO_MODE_RESTORED_ENABLED:
-    _auto_restore_arm_until = time.time() + 180.0
-    LIVE_CONFIG["STOP_ARM_TS"] = _auto_restore_arm_until
-    LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = _auto_restore_arm_until
-    LIVE_CONFIG["AUTO_RESTORED_FROM_STATE_FILE"] = True
 
 # 잔고 캐시
 BALANCE_CACHE = {
@@ -11536,9 +11525,20 @@ def _decision_engine_poll_positions(mode, now_kst):
     _decision_engine_process_exit(mode, ticker, reason, now_kst)
 
 def _market_close_liquidation_tick(mode, now_kst=None):
-    """Sell tracked market positions from worksheet CLOSE through CLOSE+10m."""
+    """Liquidate KOR strategy positions only; USA holdings may carry overnight."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
+        return False
+    if mode == "USA":
+        # Hard safety guard: never force-sell U.S. holdings at worksheet CLOSE.
+        # The independent Decision Engine trend/risk exit monitor remains active.
+        flags = LIVE_CONFIG.setdefault("MARKET_CLOSE_LIQUIDATION", {})
+        flags["USA"] = {"active": False, "session_key": "", "deadline_kst": ""}
+        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = any(
+            bool(item.get("active"))
+            for item in flags.values()
+            if isinstance(item, dict)
+        )
         return False
 
     now_kst = _as_kst_datetime(now_kst)
@@ -11972,10 +11972,10 @@ def _market_close_liquidation_tick(mode, now_kst=None):
     return False
 
 def decision_engine_exit_monitor_thread():
-    """Monitor strategy exits and execute worksheet-driven 10-minute market-close liquidation."""
+    """Monitor strategy exits; worksheet CLOSE+10 liquidation is KOR-only."""
     log_to_file(
-        "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 및 워크시트 CLOSE+10분 청산 감시 시작 "
-        "| KOR/USA 모두 CLOSE 시각부터 신규 BUY 차단 / 10분 내 전량 SELL"
+        "📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 "
+        "| KOR만 워크시트 CLOSE+10분 청산 / USA는 익일 보유 허용"
     )
     while True:
         try:
@@ -11983,7 +11983,6 @@ def decision_engine_exit_monitor_thread():
                 now_kst = _as_kst_datetime()
                 # CLOSE liquidation gets priority over independent strategy/risk SELLs.
                 _market_close_liquidation_tick("KOR", now_kst)
-                _market_close_liquidation_tick("USA", now_kst)
                 _decision_engine_poll_positions("KOR", now_kst)
                 _decision_engine_poll_positions("USA", now_kst)
         except Exception as exc:
@@ -12586,19 +12585,15 @@ if __name__ == "__main__":
         "Both evaluated on fresh minute data; 2 opposite samples confirm reversal. "
         "Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight."
     )
-    _auto_startup_label = (
-        "ON 복원 (180초 보호 재가동 유예 적용)"
-        if not is_observation_mode() else "OFF (안전 기본값/저장된 OFF)"
-    )
+    _auto_startup_label = "OFF (재시작 시 항상 안전 기본값)"
     log_to_file(
         f"🔐 [AUTO STATE] {_auto_startup_label} | "
         "저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문"
     )
     log_to_file(
         "🔐 [TRADING POLICY] 일반 자동매매="
-        + ("ON (저장 상태 복원)" if not is_observation_mode() else "OFF (관망)")
-        + " — /auto on/off 상태는 재시작 후 복원 | "
-        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 "
+        + "OFF (관망; 재시작 시 항상 OFF) — /auto on은 명시적 명령으로만 활성화 | "
+        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립"
     )
     t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)

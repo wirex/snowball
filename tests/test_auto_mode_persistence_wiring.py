@@ -1,4 +1,4 @@
-"""Wiring tests for persisted AUTO mode and safe startup restoration."""
+"""Wiring tests for explicit AUTO enable and always-OFF startup."""
 from pathlib import Path
 import unittest
 
@@ -15,14 +15,12 @@ def _block(source, start, end):
 
 
 class AutoModePersistenceWiringTests(unittest.TestCase):
-    def test_startup_restores_only_explicit_saved_state_and_rearms(self):
-        self.assertIn(
-            'AUTO_MODE_RESTORED_ENABLED = load_auto_mode_state(AUTO_MODE_STATE_PATH, default=False)',
-            SERVER,
-        )
-        self.assertIn("OBSERVATION_MODE = not AUTO_MODE_RESTORED_ENABLED", SERVER)
-        self.assertIn('LIVE_CONFIG["STOP_ARM_TS"] = _auto_restore_arm_until', SERVER)
-        self.assertIn('LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = _auto_restore_arm_until', SERVER)
+    def test_startup_always_defaults_auto_to_off(self):
+        self.assertIn("AUTO_MODE_RESTORED_ENABLED = False", SERVER)
+        self.assertIn("OBSERVATION_MODE = True", SERVER)
+        self.assertNotIn("load_auto_mode_state(", SERVER)
+        self.assertNotIn("_auto_restore_arm_until", SERVER)
+        self.assertIn("재시작 시 항상 OFF", SERVER)
         self.assertIn('"OBSERVATION_MODE": OBSERVATION_MODE', SERVER)
 
     def test_auto_on_persists_before_enabling_live_orders(self):
