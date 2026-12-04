@@ -652,9 +652,6 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
         return False
-    if not _market_regime_mode_selected(mode):
-        return False
-
     result = result if isinstance(result, dict) else {}
     if not bool(result.get("evaluated")) or bool(result.get("duplicate_bar")):
         return False
@@ -1380,10 +1377,8 @@ def _market_regime_kor_result(now_kst, market):
         "KOR", completed_bar_key, snapshot=snapshot
     )
 def _market_regime_kor_tick(now_kst=None, market=None):
-    """Score and publish KOR only when KOR is the selected market."""
+    """Score and publish KOR independently; order routing remains market-selected."""
     now_kst = _as_kst_datetime(now_kst)
-    if not _market_regime_mode_selected("KOR"):
-        return None
     if not _market_regime_engine_window_active("KOR", now_kst):
         return _market_regime_engine_window_wait_result("KOR", now_kst)
     result = _market_regime_kor_result(now_kst, market)
@@ -1395,8 +1390,6 @@ def _market_regime_kor_tick(now_kst=None, market=None):
 
 def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     now_kst = _as_kst_datetime(now_kst)
-    if not _market_regime_mode_selected("USA"):
-        return None
     tick_started = time.perf_counter()
     if not _market_regime_engine_window_active("USA", now_kst):
         return _market_regime_engine_window_wait_result("USA", now_kst)
