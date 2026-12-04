@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.06
+# Version: 12.04.07
+# 12.04.07: Send every distinct KOR/USA Decision Engine status to Telegram independently of AUTO orders.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
 # 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
 # 12.04.04: Persist explicit AUTO state; accept complete cold-start holdings and require fresh USA account snapshots.
@@ -87,7 +88,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.06"
+VERSION = "12.04.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1803,7 +1804,7 @@ def send_telegram_message(
     apply_direction_light=True,
     execution_fill=False,
 ):
-    """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
+    """Send fills, manual command replies, and each distinct KOR/USA Decision Engine status."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
     # Other non-trading/background message policy remains unchanged.
     _opening_warmup_mode = str(
@@ -1852,11 +1853,12 @@ def send_telegram_message(
         "[STARTUP DIRECTION]" in str(msg)
         and _telegram_decision_status
     )
-    # Market-state chatter remains silent except for one fresh startup direction
-    # summary per selected market, after the Decision Engine returns a valid sample.
+    # Distinct KOR/USA Decision Engine status is informational and allowed through
+    # this gate independently of /auto; order authorization remains elsewhere.
     if not (
         _manual_command_output
         or _verified_trade_fill
+        or _telegram_decision_status
         or _telegram_market_timing
         or _telegram_startup_direction
     ):
@@ -1957,7 +1959,8 @@ def send_telegram_message(
         # Treat intentional suppression as handled: do not retry or replay it at 10:00.
         return True
 
-    # 10.21.02: Telegram은 매매·실제 실행 결과·수동 요청/명령 응답만 유지한다.
+    # 10.21.02/12.04.07: Keep trade execution, manual replies, confirmed timing,
+    # and each distinct KOR/USA Decision Engine progress status.
     _telegram_trade_or_execution = any(
         marker in str(msg)
         for marker in (
@@ -1995,6 +1998,7 @@ def send_telegram_message(
 
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
+        and not _telegram_decision_status
         and not _telegram_market_timing
         and not _telegram_startup_direction
         and "[매매]" not in str(msg)
