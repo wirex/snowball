@@ -11,6 +11,9 @@ def bind_server_function(function: Any, namespace: dict[str, Any]) -> Any:
     This keeps legacy global-state dependencies intact while code is moved into
     focused modules. All server globals remain a single shared dictionary.
     """
+    # Rebound functions use the supplied shared namespace as __globals__.
+    # Preserve Python builtins in isolated runtime/test namespaces as well.
+    namespace.setdefault("__builtins__", __builtins__)
     rebound = FunctionType(
         function.__code__,
         namespace,

@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.04
+# Version: 12.04.05
+# 12.04.05: Harden shared runtime binding and align session/status diagnostics and regression coverage.
 # 12.04.04: Persist explicit AUTO state; accept complete cold-start holdings and require fresh USA account snapshots.
 # 12.04.03: Clarify USA factor lights as market contribution after inverse-risk adjustment.
 # 12.04.02: Export USA empty-balance guard into the shared server namespace.
@@ -85,7 +86,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.04"
+VERSION = "12.04.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1266,7 +1267,7 @@ def notify_market_session_boundaries():
             order_window_lines = [
                 f"• 주문 허용 시간(SETTING): {trade_window_label}",
                 f"• 청산 전용 시간(SETTING): {liquidation_label}",
-                f"• 현재 시각의 주문 구분: {order_phase_label}",
+                f"• 현재 시각의 주문 시간창 구분: {order_phase_label}",
             ]
 
             # Advance the hidden observer state for the non-selected market.
