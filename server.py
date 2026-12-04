@@ -98,7 +98,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.01"
+VERSION = "12.05.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12593,7 +12593,7 @@ if __name__ == "__main__":
     log_to_file(
         "🔐 [TRADING POLICY] 일반 자동매매="
         + "OFF (관망; 재시작 시 항상 OFF) — /auto on은 명시적 명령으로만 활성화 | "
-        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 
+        "/manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | "
         "| /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립"
     )
     t_kor_decision = threading.Thread(target=kor_decision_engine_thread, name="KorDecisionEngineThread", daemon=True)
