@@ -170,13 +170,41 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                     "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
                     "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
                 },
+                "us_market_effective_weights": {
+                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
+                    "USO": 8.0, "IEF": 0.4, "UUP": 3.6,
+                },
                 "us_market_rows": {
-                    "QQQ": {"proxy_symbol": "QQQ"},
-                    "SOXX": {"proxy_symbol": "SOXX"},
-                    "VIXY": {"proxy_symbol": "VIXY"},
-                    "USO": {"proxy_symbol": "USO"},
-                    "IEF": {"proxy_symbol": "IEF"},
-                    "UUP": {"proxy_symbol": "UUP"},
+                    "QQQ": {
+                        "proxy_symbol": "QQQ", "raw_signal_score": -5.9,
+                        "last_value": 661.17, "previous_close": 672.01,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "SOXX": {
+                        "proxy_symbol": "SOXX", "raw_signal_score": -20.1,
+                        "last_value": 140.34, "previous_close": 147.28,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "VIXY": {
+                        "proxy_symbol": "VIXY", "raw_signal_score": 38.0,
+                        "last_value": 18.73, "previous_close": 18.28,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "USO": {
+                        "proxy_symbol": "USO", "raw_signal_score": -10.7,
+                        "last_value": 137.09, "previous_close": 140.26,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "IEF": {
+                        "proxy_symbol": "IEF", "raw_signal_score": -0.04,
+                        "last_value": 90.39, "previous_close": 90.38,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "UUP": {
+                        "proxy_symbol": "UUP", "raw_signal_score": 0.5,
+                        "last_value": 30.07, "previous_close": 30.04,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
                 },
             },
         }
@@ -193,13 +221,31 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "  - 🟢 삼성전자: +1.6점 (20%)",
             "  - 🟢 SK하이닉스: +7.8점 (20%)",
             "  - 🔴 미국시장 종합: -12.6점 (20%)",
-            "  - 🔴 QQQ[나스닥지수]: -5.9 (30%)",
-            "  - 🔴 SOXX[필라델피아]: -20.1 (30%)",
-            "  - 🟡 IEF[미국채 ETF]: -0.0 (12%)",
-            "  - 🔴 UUP[달러 ETF]: -0.5 (8%)",
+            "  - 🟢 VIXY 변동성 ETF: +38.0→-38.0 | 12% 반영 -4.56점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
+            "  - 🔴 SOXX 반도체 ETF: -20.1→-20.1 | 30% 반영 -6.03점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
+            "  - 🔴 QQQ 나스닥 ETF: -5.9→-5.9 | 30% 반영 -1.77점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
+            "  - 🟢 USO 원유 ETF: -10.7→+10.7 | 8% 반영 +0.86점 | $137.09 (-2.26%, -$3.17 vs 12/03 $140.26)",
+            "  - 🟡 IEF 미국채 ETF: -0.0→-0.0 | 12%(합의 0.4%) 반영 -0.00점 | $90.39 (+0.01%, +$0.01 vs 12/03 $90.38)",
+            "  - 🔴 UUP 달러 ETF: +0.5→-0.5 | 8%(합의 3.6%) 반영 -0.04점 | $30.07 (+0.10%, +$0.03 vs 12/03 $30.04)",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, message)
+
+        us_detail_markers = (
+            "  - 🟢 VIXY 변동성 ETF:",
+            "  - 🔴 SOXX 반도체 ETF:",
+            "  - 🔴 QQQ 나스닥 ETF:",
+            "  - 🟢 USO 원유 ETF:",
+            "  - 🟡 IEF 미국채 ETF:",
+            "  - 🔴 UUP 달러 ETF:",
+        )
+        positions = [message.index(marker) for marker in us_detail_markers]
+        self.assertEqual(
+            positions, sorted(positions),
+            "KOR embedded U.S. ETF rows must match USA display order",
+        )
+        self.assertIn("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여", message)
+        self.assertIn("  - VIXY·USO·UUP는 역방향 보정", message)
 
     def test_vixy_rising_raw_risk_signal_becomes_negative_market_contribution(self):
         from forecast_engine import _factor_signal
