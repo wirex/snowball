@@ -97,7 +97,6 @@ class TestManualPositionGuard(unittest.TestCase):
         version_line = next(line for line in SOURCE.splitlines() if line.startswith('VERSION = "'))
         version = version_line.split('"')[1]
         self.assertRegex(version, r"^[0-9]{1,2}[.][0-9]{2}[.][0-9]{2}$")
-        self.assertRegex(version, r"^\d{1,2}\.\d{2}\.\d{2}$")
         self.assertIn(f"# Version: {version}", SOURCE.splitlines()[:10])
 
 

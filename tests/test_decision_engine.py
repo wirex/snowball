@@ -654,12 +654,12 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "PARTIAL")
         for key in ("QQQ", "SOXX"):
             self.assertIsNotNone(result["component_scores"][key])
-            row = result["details"]["factor_rows"][key]
+            row = result["factor_rows"][key]
             self.assertEqual(row["momentum_fallback"], "MOMENTUM_ONLY")
             self.assertIsNone(row["trend_score"])
         self.assertFalse(any(
             "직전 REGULAR 완료" in item
-            for item in result["details"].get("trend_fallbacks", [])
+            for item in result.get("trend_fallbacks", [])
         ))
 
     def test_usa_old_uso_data_is_scored_without_age_decay(self):
