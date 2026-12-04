@@ -86,6 +86,66 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
         self.assertNotIn("오래된 분봉", result["reason"])
 
+    def test_kor_us_context_scores_match_usa_engine_for_identical_etf_snapshot(self):
+        from forecast_engine import score_kor_decision, score_usa_decision
+
+        now_ts = 1_800_000_000.0
+
+        def ready_factor(trend_score, change):
+            return {
+                "last": 100.0,
+                "timestamp": now_ts - 60.0,
+                "age_sec": 60.0,
+                "source": "KIS OpenAPI",
+                "session": "REGULAR",
+                "source_frequency": "1m",
+                "trend": {
+                    "ready": True,
+                    "trend_score": trend_score,
+                    "five_minute_bars": 12,
+                    "required_bars": 10,
+                },
+                "trend_score": trend_score,
+                "change_1m_pct": change * 0.5,
+                "change_5m_pct": change,
+                "change_15m_pct": change * 1.5,
+            }
+
+        us_snapshot = {
+            "QQQ": ready_factor(32.0, 0.22),
+            "SOXX": ready_factor(-18.0, -0.16),
+            "VIXY": ready_factor(-28.0, -0.18),
+            "USO": ready_factor(14.0, 0.12),
+            "IEF": ready_factor(-2.0, -0.01),
+            "UUP": ready_factor(4.0, 0.01),
+        }
+        domestic_snapshot = {
+            "off_session": True,
+            "futures": ready_factor(24.0, 0.20),
+            "stocks": {
+                "SAMSUNG": ready_factor(12.0, 0.10),
+                "SK_HYNIX": ready_factor(18.0, 0.14),
+            },
+            "us_market": us_snapshot,
+        }
+
+        usa_result = score_usa_decision(us_snapshot, now_ts=now_ts)
+        kor_result = score_kor_decision(domestic_snapshot, now_ts=now_ts)
+
+        self.assertEqual(
+            kor_result["us_market_scores"],
+            usa_result["component_scores"],
+        )
+        self.assertAlmostEqual(
+            kor_result["component_scores"]["US_MARKET"],
+            usa_result["score"],
+            places=2,
+        )
+        self.assertEqual(
+            kor_result["us_market_rows"],
+            usa_result["factor_rows"],
+        )
+
     def test_kor_partial_score_lists_missing_us_context_without_blaming_ready_factors(self):
         from forecast_engine import score_kor_decision
 
