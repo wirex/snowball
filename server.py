@@ -1099,7 +1099,6 @@ def is_trading_day(mode="KOR", now_kst=None):
             return False, f"지정 공휴일 ({today_str})"
         return True, "정상 개장일"
     except Exception as exc:
-            safe_detail = _sanitize_exception_for_caller(exc)
         log_to_file(
             f"⚠️ [TRADING DAY] KST 기준 거래일 확인 실패: {type(exc).__name__}: {exc}"
         )
@@ -5030,6 +5029,7 @@ def kis_request(method, url, **kwargs):
             raise
 
         except Exception as exc:
+            safe_detail = _sanitize_exception_for_caller(exc)
             request_finished = time.monotonic()
             KIS_LAST_REQUEST_TIME = request_finished
             KIS_CONNECT_TIMEOUT_COUNT = 0
