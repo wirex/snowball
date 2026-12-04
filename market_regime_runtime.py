@@ -267,8 +267,18 @@ def _market_regime_status_message(
         lines.append("  - VIXY·USO·UUP는 역방향 보정 후 시장기여 점수로 표시")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
-            suffix = f"시장기여 {value:+.1f}점" if value is not None else "N/A"
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
+            raw_signal_score = _safe_float(row.get("raw_signal_score"), None)
+            inverse_adjustment = bool(row.get("inverse_adjustment")) or key in {"VIXY", "USO", "UUP"}
+            if value is None:
+                suffix = "N/A"
+            elif inverse_adjustment and raw_signal_score is not None:
+                suffix = (
+                    f"원시 추세·모멘텀 {raw_signal_score:+.1f} → "
+                    f"시장기여 {value:+.1f}점"
+                )
+            else:
+                suffix = f"시장기여 {value:+.1f}점"
             # component_scores are already normalized into market contribution:
             # positive helps broad risk assets, negative is adverse. Raw quote changes
             # shown below are informational only and never determine the traffic light.
