@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.10
+# Version: 12.04.11
+# 12.04.11: Enforce one exclusive process for server.py and paper.py.
 # 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
 # 12.04.09: Arm restart notices for every selected KOR/USA market.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
@@ -89,7 +90,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.10"
+VERSION = "12.04.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12275,6 +12276,15 @@ def _usa_soxx_orb_reconcile_pending(state):
 
 
 if __name__ == "__main__":
+    try:
+        from single_runner_lock import acquire_single_runner_lock
+        _SNOWBALL_RUNTIME_LOCK_FD = acquire_single_runner_lock("server.py")
+    except Exception as _runtime_lock_error:
+        print(
+            f"🛑 [RUNTIME LOCK] server.py 시작 차단 — paper.py 또는 server.py 실행 중: {_runtime_lock_error}",
+            flush=True,
+        )
+        raise SystemExit(2)
     try:
         sync_sheet_settings()
     except Exception as _startup_setting_error:
