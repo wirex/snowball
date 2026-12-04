@@ -91,9 +91,14 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("08:00~16:00", worker)
         self.assertIn('_market_regime_engine_window_active("KOR", now)', strategy)
         self.assertIn('_market_regime_engine_window_active("KOR", now_kst)', tick)
-        self.assertIn('if not _market_regime_mode_selected("KOR"):', strategy)
-        self.assertIn('if not _market_regime_mode_selected("KOR"):', tick)
-        self.assertIn('if not _market_regime_mode_selected("KOR"):', worker)
+        # Both market analyzers run regardless of the selected order market.
+        self.assertNotIn('if not _market_regime_mode_selected("KOR"):', strategy)
+        self.assertNotIn('if not _market_regime_mode_selected("KOR"):', tick)
+        self.assertNotIn('if not _market_regime_mode_selected("KOR"):', worker)
+        apply_start = REGIME.index("def _market_regime_apply_direction(")
+        apply_end = REGIME.index("def _market_regime_initial_entry_confirmation(", apply_start)
+        apply_direction = REGIME[apply_start:apply_end]
+        self.assertIn("if not _market_regime_mode_selected(mode):", apply_direction)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
         self.assertIn("_market_regime_engine_window_wait_result", tick)
         self.assertIn("run_kor_decision_engine_tick_serialized(", worker)
@@ -111,8 +116,13 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             startup.index("t_usa_regime.start()"),
         )
         self.assertIn("_market_regime_startup_direction_notice(mode, result", REGIME)
+        self.assertIn('{"KOR", "USA"}', startup)
+        notice_start = REGIME.index("def _market_regime_startup_direction_notice(")
+        notice_end = REGIME.index("def _market_regime_publish_status(", notice_start)
+        startup_notice = REGIME[notice_start:notice_end]
+        self.assertNotIn("_market_regime_mode_selected", startup_notice)
 
-    def test_explicit_sheet_market_selection_gates_the_unselected_engine(self):
+    def test_explicit_sheet_market_selection_gates_the_unselected_trade_market(self):
         namespace = {
             "LIVE_CONFIG": {
                 "SHEET_CURRENT_MODE": "USA",
@@ -125,6 +135,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         selected = install_market_regime_runtime(namespace)["_market_regime_mode_selected"]
         self.assertFalse(selected("KOR"))
         self.assertTrue(selected("USA"))
+
+        # The selected market remains the only market allowed to place orders.
+        apply_start = REGIME.index("def _market_regime_apply_direction(")
+        apply_end = REGIME.index("def _market_regime_initial_entry_confirmation(", apply_start)
+        apply_direction = REGIME[apply_start:apply_end]
+        self.assertIn("if not _market_regime_mode_selected(mode):", apply_direction)
 
         # AUTO deliberately restores dual monitoring; an explicit /mode wins over it.
         namespace["LIVE_CONFIG"]["SHEET_CURRENT_MODE"] = "AUTO"
@@ -160,7 +176,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("24시간 (00:00~24:00 KST", REGIME)
         self.assertIn('if session in {"DAY", "PREMARKET", "REGULAR", "AFTER"}:', tick)
         self.assertIn('_market_regime_engine_window_active("USA", now_kst)', tick)
-        self.assertIn('if not _market_regime_mode_selected("USA"):', tick)
+        self.assertNotIn('if not _market_regime_mode_selected("USA"):', tick)
         self.assertIn("_market_regime_fetch_usa_snapshot(", tick)
         self.assertNotIn("18:00~익일 17:00 KST", REGIME)
         self.assertNotIn("17:00~18:00 중지", REGIME)
