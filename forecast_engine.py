@@ -1,8 +1,8 @@
 """Shared KOR/USA completed-bar forecast calculation and input-quality gates.
 
 Market-specific collectors provide KIS completed-bar trend and momentum features.
-This module owns the common trend/momentum blend, fixed-weight score, consensus
-confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
+This module owns the common trend/momentum blend, session-selected KOR factor
+weights, fixed USA ETF weights, consensus confidence, and READY/PARTIAL/DATA_WAIT contract. Missing supporting inputs
 contribute zero; a valid trend may be used when minute momentum is unavailable.
 It never issues orders or synthesizes market data.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.04.18"
+VERSION = "12.04.19"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -23,12 +23,29 @@ USA_SUPPORT_TREND_MIN_SPAN_SEC = 900.0
 
 # The two markets have separate input profiles, but use exactly the same
 # scoring and confidence calculation below.
+# KOR weights follow the active market session. SIMPLE_KOR_WEIGHTS remains
+# the KOR regular-session default for backward-compatible callers/tests.
 SIMPLE_KOR_WEIGHTS = {
     "K200F": 40.0,
     "SAMSUNG": 20.0,
     "SK_HYNIX": 20.0,
     "US_MARKET": 20.0,
 }
+KOR_US_ACTIVE_WEIGHTS = {
+    "K200F": 35.0,
+    "SAMSUNG": 15.0,
+    "SK_HYNIX": 15.0,
+    "US_MARKET": 35.0,
+}
+KOR_US_REGULAR_WEIGHTS = {
+    "K200F": 30.0,
+    "SAMSUNG": 10.0,
+    "SK_HYNIX": 10.0,
+    "US_MARKET": 50.0,
+}
+KOR_DOMESTIC_FRESHNESS_START_SEC = 180.0
+KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC = 86400.0
+
 SIMPLE_US_WEIGHTS = {
     "QQQ": 30.0,
     "SOXX": 30.0,
@@ -1128,6 +1145,103 @@ def _data_key(*snapshots):
     return ":".join(stamps)
 
 
+
+
+def _kor_weight_profile(snapshot):
+    """Select the KOR factor weights from KOR and current U.S. market sessions."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    off_session = bool(snapshot.get("off_session"))
+    usa_session = str(snapshot.get("usa_session") or "CLOSED").upper().strip()
+    if not off_session:
+        return dict(SIMPLE_KOR_WEIGHTS), "KOR_REGULAR"
+    if usa_session == "REGULAR":
+        return dict(KOR_US_REGULAR_WEIGHTS), "KOR_OFF_US_REGULAR"
+    if usa_session in {"PREMARKET", "DAY", "AFTER"}:
+        return dict(KOR_US_ACTIVE_WEIGHTS), "KOR_OFF_US_ACTIVE"
+    return dict(SIMPLE_KOR_WEIGHTS), "KOR_OFF_US_INACTIVE"
+
+
+def _kor_apply_domestic_freshness(weights, rows, available_values, *, active_us_session):
+    """Fade old KOR-only observations during active U.S. sessions.
+
+    The weight removed from an available but stale domestic factor is reassigned
+    to the U.S. ETF group, keeping the total factor weight at exactly 100%.
+    Missing/unavailable factors keep their fixed zero-contribution allocation.
+    """
+    adjusted = dict(weights)
+    freshness = {}
+    reallocated = 0.0
+    if not active_us_session:
+        return adjusted, freshness, reallocated
+
+    for key in ("K200F", "SAMSUNG", "SK_HYNIX"):
+        row = rows.get(key) if isinstance(rows, dict) else None
+        row = row if isinstance(row, dict) else {}
+        missing_fields = {
+            str(item).strip().lower()
+            for item in (row.get("missing_fields") or [])
+        }
+        # Reallocate an over-age factor even when the freshness gate has
+        # already rejected its score. Other unavailable/malformed inputs keep
+        # their existing zero-contribution allocation.
+        if key not in available_values and "stale" not in missing_fields:
+            continue
+        age = _number(row.get("age_sec"), None)
+        if age is None:
+            factor = 0.0
+        elif age <= KOR_DOMESTIC_FRESHNESS_START_SEC:
+            factor = 1.0
+        else:
+            factor = max(
+                0.0,
+                min(
+                    1.0,
+                    (KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC - age)
+                    / (
+                        KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC
+                        - KOR_DOMESTIC_FRESHNESS_START_SEC
+                    ),
+                ),
+            )
+        base_weight = float(adjusted.get(key, 0.0))
+        effective_weight = base_weight * factor
+        moved_weight = max(0.0, base_weight - effective_weight)
+        adjusted[key] = effective_weight
+        reallocated += moved_weight
+        freshness[key] = {
+            "age_sec": age,
+            "factor": round(factor, 4),
+            "base_weight": round(base_weight, 4),
+            "effective_weight": round(effective_weight, 4),
+            "reallocated_weight": round(moved_weight, 4),
+        }
+
+    adjusted["US_MARKET"] = float(adjusted.get("US_MARKET", 0.0)) + reallocated
+    return adjusted, freshness, reallocated
+
+
+def _kor_weight_profile_description(profile, weights, reallocated):
+    """Create a concise audit string for the selected KOR weight schedule."""
+    if profile == "KOR_REGULAR":
+        label = "국장 정규장"
+    elif profile == "KOR_OFF_US_REGULAR":
+        label = "국장 장외·미국 정규장"
+    elif profile == "KOR_OFF_US_ACTIVE":
+        label = "국장 장외·미국 프리마켓/DAY/AFTER"
+    else:
+        label = "국장 장외·미국 비활성"
+    text = (
+        f"가중치 프로필 {label}: "
+        f"KOSPI200 {weights['K200F']:.1f}% · "
+        f"삼성전자 {weights['SAMSUNG']:.1f}% · "
+        f"SK하이닉스 {weights['SK_HYNIX']:.1f}% · "
+        f"미국시장 {weights['US_MARKET']:.1f}%"
+    )
+    if reallocated > 0.01:
+        text += f" (국내 입력 경과시간 보정으로 미국시장에 {reallocated:.1f}% 재배분)"
+    return text
+
+
 def score_kor_decision(snapshot, now_ts=None):
     """KOR: KOSPI200 is the anchor; missing supporting factors contribute zero."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
@@ -1136,6 +1250,11 @@ def score_kor_decision(snapshot, now_ts=None):
         import time
         now_value = time.time()
     off_session = bool(snapshot.get("off_session"))
+    usa_session = str(snapshot.get("usa_session") or "CLOSED").upper().strip()
+    base_kor_weights, kor_weight_profile = _kor_weight_profile(snapshot)
+    active_us_session = off_session and usa_session in {
+        "PREMARKET", "DAY", "REGULAR", "AFTER"
+    }
     domestic_limit = 86400.0 if off_session else 180.0
     stocks = snapshot.get("stocks") if isinstance(snapshot.get("stocks"), dict) else {}
     us_market = snapshot.get("us_market") if isinstance(snapshot.get("us_market"), dict) else {}
@@ -1179,7 +1298,7 @@ def score_kor_decision(snapshot, now_ts=None):
             "KOR",
             "KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: "
             + next((item for item in missing if item.startswith("K200F ")), "K200F 데이터 없음"),
-            weights=SIMPLE_KOR_WEIGHTS,
+            weights=base_kor_weights,
             component_scores=component_scores,
             factor_rows=top_rows,
             missing=missing or ["K200F (필수 선물 입력 없음)"],
@@ -1281,12 +1400,29 @@ def score_kor_decision(snapshot, now_ts=None):
         key: _number(usa_component_scores.get(key), None)
         for key in SIMPLE_US_WEIGHTS
     }
+    kor_weights, domestic_freshness, domestic_weight_reallocated = (
+        _kor_apply_domestic_freshness(
+            base_kor_weights,
+            top_rows,
+            top_values,
+            active_us_session=active_us_session,
+        )
+    )
+    weight_profile_text = _kor_weight_profile_description(
+        kor_weight_profile, kor_weights, domestic_weight_reallocated
+    )
     extra = {
         "us_market_scores": us_market_scores,
         "us_market_weights": dict(SIMPLE_US_WEIGHTS),
         "us_market_rows": us_rows,
         "us_market_effective_weights": dict(us_effective_weights),
         "us_market_engine_status": str(usa_context_result.get("status") or ""),
+        "kor_weight_profile": kor_weight_profile,
+        "kor_base_factor_weights": dict(base_kor_weights),
+        "kor_domestic_freshness": domestic_freshness,
+        "kor_domestic_weight_reallocated_to_us_pct": round(
+            domestic_weight_reallocated, 2
+        ),
         "source_errors": dict(snapshot.get("errors") or {}),
         "momentum_fallbacks": fallbacks,
     }
@@ -1310,11 +1446,11 @@ def score_kor_decision(snapshot, now_ts=None):
         },
     }
     consensus_weights = {
-        "K200F": 40.0,
-        "SAMSUNG": 20.0,
-        "SK_HYNIX": 20.0,
+        "K200F": kor_weights["K200F"],
+        "SAMSUNG": kor_weights["SAMSUNG"],
+        "SK_HYNIX": kor_weights["SK_HYNIX"],
         **{
-            f"US_{key}": SIMPLE_KOR_WEIGHTS["US_MARKET"] * (
+            f"US_{key}": kor_weights["US_MARKET"] * (
                 _number(us_effective_weights.get(key), inner_weight) or 0.0
             ) / 100.0
             for key, inner_weight in SIMPLE_US_WEIGHTS.items()
@@ -1330,10 +1466,10 @@ def score_kor_decision(snapshot, now_ts=None):
         return _partial_result(
             "KOR",
             top_values,
-            SIMPLE_KOR_WEIGHTS,
+            kor_weights,
             component_rows=top_rows,
             data_key=data_key,
-            reason="공통 예측엔진 KOR 부분 점수 | " + " | ".join(reasons),
+            reason="공통 예측엔진 KOR 부분 점수 | " + weight_profile_text + " | " + " | ".join(reasons),
             missing=missing + fallbacks,
             extra=extra,
             consensus_values=consensus_values,
@@ -1343,12 +1479,12 @@ def score_kor_decision(snapshot, now_ts=None):
     return _ready_result(
         "KOR",
         top_values,
-        SIMPLE_KOR_WEIGHTS,
+        kor_weights,
         component_rows=top_rows,
         data_key=data_key,
         reason=(
             "공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; "
-            "KOSPI200 40% · 삼성전자 20% · SK하이닉스 20% · 미국 ETF 묶음 20%"
+            + weight_profile_text
         ),
         extra=extra,
         consensus_values=consensus_values,
