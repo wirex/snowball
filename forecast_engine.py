@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.04.02"
+VERSION = "12.04.03"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -960,6 +960,8 @@ def _factor_signal(
     row["trend_quality_adjusted_score"] = round(
         trend_signal * 100.0, 2
     )
+    # Normalize inverse risk proxies into the same market-impact convention:
+    # positive means supportive for risk assets; negative means adverse.
     if inverse or key in _INVERSE_FACTORS:
         signal = -signal
     row["score"] = round(signal * 100.0, 2)
