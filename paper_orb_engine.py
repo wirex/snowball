@@ -108,13 +108,16 @@ def create_position(
     risk_fraction: float = PAPER_ORB_RISK_FRACTION,
     max_leverage: float = PAPER_ORB_MAX_LEVERAGE,
     reward_r: float = PAPER_ORB_REWARD_R,
+    signal_direction: int = 1,
 ) -> tuple[dict | None, str]:
-    """Enter at the 09:35 ET second-candle open using the paper's sizing formula."""
+    """Create a long ETF position from an already selected QQQ direction.
+
+    The market signal is supplied by QQQ. The traded ETF's own opening-range
+    low defines long-position risk for both TQQQ and SQQQ. No short sale is
+    represented or submitted by this strategy.
+    """
     if not isinstance(opening_range, dict):
         return None, "OPENING_RANGE_MISSING"
-    direction = int(opening_range.get("direction") or 0)
-    if direction == 0:
-        return None, "DOJI_NO_TRADE"
 
     normalized = normalize_minute_rows(rows, str(opening_range["trade_date"]))
     entry_bar = next(
@@ -126,17 +129,15 @@ def create_position(
 
     equity = _finite_number(account_equity)
     entry_price = _finite_number(entry_bar.get("open"))
-    stop_price = _finite_number(
-        opening_range.get("low") if direction > 0 else opening_range.get("high")
-    )
+    stop_price = _finite_number(opening_range.get("low"))
     if equity is None or equity <= 0 or entry_price is None or entry_price <= 0:
         return None, "INVALID_ACCOUNT_OR_ENTRY_PRICE"
     if stop_price is None or stop_price <= 0:
         return None, "INVALID_STOP_PRICE"
 
-    risk_per_share = (
-        entry_price - stop_price if direction > 0 else stop_price - entry_price
-    )
+    # TQQQ and SQQQ are both bought long; the QQQ direction only selects which
+    # ETF is purchased. The selected ETF's first-candle low is the protective stop.
+    risk_per_share = entry_price - stop_price
     if risk_per_share <= 0:
         return None, "NON_POSITIVE_RISK_DISTANCE"
 
@@ -147,19 +148,18 @@ def create_position(
     if shares < 1:
         return None, "POSITION_SIZE_ZERO"
 
-    target_price = (
-        entry_price + float(reward_r) * risk_per_share
-        if direction > 0
-        else entry_price - float(reward_r) * risk_per_share
-    )
+    target_price = entry_price + float(reward_r) * risk_per_share
     if target_price <= 0:
         return None, "INVALID_TARGET_PRICE"
 
+    selected_signal = int(signal_direction or 0)
     position = {
         "symbol": str(symbol).upper(),
         "trade_date": str(opening_range["trade_date"]),
-        "side": "LONG" if direction > 0 else "SHORT",
-        "side_sign": direction,
+        "side": "LONG",
+        "side_sign": 1,
+        "signal_direction": selected_signal,
+        "signal_source": "QQQ",
         "entry_minute_key": entry_bar["minute_key"],
         "entry_time_et": "09:35",
         "entry_price": float(entry_price),
@@ -174,7 +174,6 @@ def create_position(
         "max_leverage": float(max_leverage),
         "risk_fraction": float(risk_fraction),
         "opening_range": dict(opening_range),
-        # The 09:35 bar is processed after its minute completes.
         "last_processed_minute": "0934",
     }
     return position, ""
