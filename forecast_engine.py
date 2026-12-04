@@ -1175,10 +1175,17 @@ def _kor_apply_domestic_freshness(weights, rows, available_values, *, active_us_
         return adjusted, freshness, reallocated
 
     for key in ("K200F", "SAMSUNG", "SK_HYNIX"):
-        if key not in available_values:
-            continue
         row = rows.get(key) if isinstance(rows, dict) else None
         row = row if isinstance(row, dict) else {}
+        missing_fields = {
+            str(item).strip().lower()
+            for item in (row.get("missing_fields") or [])
+        }
+        # Reallocate an over-age factor even when the freshness gate has
+        # already rejected its score. Other unavailable/malformed inputs keep
+        # their existing zero-contribution allocation.
+        if key not in available_values and "stale" not in missing_fields:
+            continue
         age = _number(row.get("age_sec"), None)
         if age is None:
             factor = 0.0
