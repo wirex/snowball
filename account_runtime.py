@@ -29,9 +29,13 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
 
     if not previous_holdings:
         # A complete first snapshot may legitimately contain held positions.
-        # Only suspect the snapshot when both the previous cache and the
-        # current holdings list are empty while equity materially exceeds cash.
-        if current_holdings:
+        # Require at least one positive held quantity before accepting a
+        # large equity/cash gap as a valid position snapshot.
+        has_current_position = any(
+            isinstance(item, dict) and number(item.get("qty")) > 0.0
+            for item in current_holdings.values()
+        )
+        if has_current_position:
             return False
         return current_total >= max(current_cash * 1.5, current_cash + 50.0)
 
