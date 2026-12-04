@@ -263,9 +263,15 @@ def _market_regime_status_message(
                 else "🟡"
             )
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
+            factor_weight = _safe_float(weights.get(key), 0.0)
+            weight_text = (
+                f"{factor_weight:.0f}%"
+                if abs(factor_weight - round(factor_weight)) < 0.05
+                else f"{factor_weight:.1f}%"
+            )
             lines.append(
                 f"  - {contribution_light} {factor_labels[key]}: {suffix} "
-                f"({_safe_float(weights.get(key), 0.0):.0f}%)"
+                f"({weight_text})"
             )
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
@@ -1452,6 +1458,7 @@ def _market_regime_kor_result(now_kst, market):
     domestic = dict(domestic) if isinstance(domestic, dict) else {}
     snapshot = {
         "off_session": not is_kor_regular,
+        "usa_session": get_usa_session(now_kst),
         "futures": domestic.get("futures"),
         "stocks": domestic.get("stocks") if isinstance(domestic.get("stocks"), dict) else {},
         "us_market": us_market if isinstance(us_market, dict) else {},
@@ -1465,9 +1472,19 @@ def _market_regime_kor_result(now_kst, market):
     ):
         stamp = _safe_float((item or {}).get("timestamp"), 0.0)
         key_parts.append(str(int(stamp) // 60) if stamp > 0 else "NA")
-    completed_bar_key = ":".join(key_parts)
-    if completed_bar_key.replace("NA", "") == "":
-        completed_bar_key = "NO_DATA:" + now_kst.strftime("%Y%m%d%H%M")
+    session_key = (
+        f"KOR_{'REGULAR' if is_kor_regular else 'OFF'}:"
+        f"USA_{snapshot['usa_session']}"
+    )
+    data_bar_key = ":".join(key_parts)
+    # A session transition must trigger a fresh score even when the market
+    # feeds have not produced a new completed bar at that exact boundary.
+    if data_bar_key.replace("NA", "") == "":
+        completed_bar_key = (
+            f"NO_DATA:{session_key}:{now_kst.strftime('%Y%m%d%H%M')}"
+        )
+    else:
+        completed_bar_key = f"{session_key}:{data_bar_key}"
     return DECISION_ENGINE.evaluate_minute(
         "KOR", completed_bar_key, snapshot=snapshot
     )

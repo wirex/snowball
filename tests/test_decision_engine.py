@@ -56,6 +56,93 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
         })
 
+
+    def test_kor_weights_follow_kor_and_usa_sessions(self):
+        def ready_snapshot(off_session=False, usa_session="CLOSED", stock_age=60.0):
+            return {
+                "off_session": off_session,
+                "usa_session": usa_session,
+                "futures": snap(20, "KOSPI200 FUTURES", age=60.0),
+                "stocks": {
+                    "SAMSUNG": snap(20, "005930", age=stock_age),
+                    "SK_HYNIX": snap(20, "000660", age=stock_age),
+                },
+                "us_market": {
+                    "QQQ": snap(20, "QQQ"),
+                    "SOXX": snap(20, "SOXX"),
+                    "VIXY": snap(-20, "VIXY", "VIXY"),
+                    "USO": snap(-10, "USO", "USO"),
+                    "IEF": snap(5, "IEF", "IEF"),
+                    "UUP": snap(-5, "UUP", "UUP"),
+                },
+            }
+
+        kor_regular = score_kor_decision(
+            ready_snapshot(off_session=False, usa_session="REGULAR"), now_ts=NOW
+        )
+        self.assertEqual(kor_regular["factor_weights"], {
+            "K200F": 40.0, "SAMSUNG": 20.0,
+            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+        })
+        self.assertEqual(kor_regular["kor_weight_profile"], "KOR_REGULAR")
+
+        usa_premarket = score_kor_decision(
+            ready_snapshot(off_session=True, usa_session="PREMARKET"), now_ts=NOW
+        )
+        self.assertEqual(usa_premarket["factor_weights"], {
+            "K200F": 35.0, "SAMSUNG": 15.0,
+            "SK_HYNIX": 15.0, "US_MARKET": 35.0,
+        })
+        self.assertEqual(usa_premarket["kor_weight_profile"], "KOR_OFF_US_ACTIVE")
+
+        usa_regular = score_kor_decision(
+            ready_snapshot(off_session=True, usa_session="REGULAR"), now_ts=NOW
+        )
+        self.assertEqual(usa_regular["factor_weights"], {
+            "K200F": 30.0, "SAMSUNG": 10.0,
+            "SK_HYNIX": 10.0, "US_MARKET": 50.0,
+        })
+        self.assertEqual(usa_regular["kor_weight_profile"], "KOR_OFF_US_REGULAR")
+
+        usa_closed = score_kor_decision(
+            ready_snapshot(off_session=True, usa_session="CLOSED"), now_ts=NOW
+        )
+        self.assertEqual(usa_closed["factor_weights"], {
+            "K200F": 40.0, "SAMSUNG": 20.0,
+            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+        })
+        self.assertEqual(usa_closed["kor_weight_profile"], "KOR_OFF_US_INACTIVE")
+
+    def test_kor_stale_domestic_inputs_shift_weight_to_live_us_context(self):
+        snapshot = {
+            "off_session": True,
+            "usa_session": "REGULAR",
+            "futures": snap(25, "KOSPI200 FUTURES", age=60.0),
+            "stocks": {
+                "SAMSUNG": snap(20, "005930", age=43200.0),
+                "SK_HYNIX": snap(15, "000660", age=43200.0),
+            },
+            "us_market": {
+                "QQQ": snap(20, "QQQ"),
+                "SOXX": snap(20, "SOXX"),
+                "VIXY": snap(-20, "VIXY", "VIXY"),
+                "USO": snap(-10, "USO", "USO"),
+                "IEF": snap(5, "IEF", "IEF"),
+                "UUP": snap(-5, "UUP", "UUP"),
+            },
+        }
+        result = score_kor_decision(snapshot, now_ts=NOW)
+        weights = result["factor_weights"]
+
+        self.assertAlmostEqual(weights["K200F"], 30.0, places=2)
+        self.assertLess(weights["SAMSUNG"], 10.0)
+        self.assertLess(weights["SK_HYNIX"], 10.0)
+        self.assertGreater(weights["US_MARKET"], 50.0)
+        self.assertAlmostEqual(sum(weights.values()), 100.0, places=6)
+        self.assertGreater(
+            result["kor_domestic_weight_reallocated_to_us_pct"], 0.0
+        )
+        self.assertIn("국내 입력 경과시간 보정으로 미국시장에", result["reason"])
     def test_kor_scores_partial_when_optional_inputs_are_missing(self):
         result = score_kor_decision({
             "futures": snap(80, "KOSPI200 FUTURES"),
