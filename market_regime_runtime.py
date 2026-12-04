@@ -270,6 +270,10 @@ def _market_regime_status_message(
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
         us_rows = details.get("us_market_rows") if isinstance(details.get("us_market_rows"), dict) else {}
+        us_effective_weights = (
+            details.get("us_market_effective_weights")
+            if isinstance(details.get("us_market_effective_weights"), dict) else {}
+        )
     else:
         names = {
             "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
@@ -349,20 +353,21 @@ def _market_regime_status_message(
         us_scores = factors
         us_weights = weights
         us_rows = rows
+        us_effective_weights = effective_weights
 
     if mode == "KOR" and us_scores:
         lines.append("• 미국시장 세부 항목")
-        us_market_labels = {
-            "QQQ": "나스닥지수",
-            "SOXX": "필라델피아",
-            "VIXY": "변동성 ETF",
-            "USO": "원유 ETF",
-            "IEF": "미국채 ETF",
-            "UUP": "달러 ETF",
+        names = {
+            "QQQ": "QQQ 나스닥 ETF", "SOXX": "SOXX 반도체 ETF",
+            "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
+            "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        for key in USA_ETF_INPUT_KEYS:
+        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여")
+        lines.append("  - VIXY·USO·UUP는 역방향 보정")
+        for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(us_scores.get(key), None)
-            weight = _safe_float(us_weights.get(key), 0.0)
+            row = us_rows.get(key) if isinstance(us_rows.get(key), dict) else {}
+            raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
             displayed_contribution = (
                 _safe_float(f"{value:.1f}", None)
                 if value is not None else None
@@ -372,10 +377,53 @@ def _market_regime_status_message(
                 else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
                 else "🟡"
             )
-            score_label = f"{value:+.1f}" if value is not None else "N/A"
+            base_weight = _safe_float(us_weights.get(key), 0.0)
+            effective_weight = _safe_float(
+                us_effective_weights.get(key, base_weight), base_weight
+            )
+            weighted_contribution = (
+                value * base_weight / 100.0 if value is not None else 0.0
+            )
+            raw_label = (
+                f"{raw_signal_score:+.1f}→{value:+.1f}"
+                if value is not None and raw_signal_score is not None
+                else "N/A"
+            )
+            weight_label = f"{base_weight:.0f}%"
+            if effective_weight + 0.001 < base_weight:
+                weight_label += f"(합의 {effective_weight:.1f}%)"
+            suffix = (
+                f"{raw_label} | {weight_label} 반영 "
+                f"{weighted_contribution:+.2f}점"
+            )
+            price = _safe_float(row.get("last_value"), None)
+            previous_close = _safe_float(row.get("previous_close"), None)
+            previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
+            if price is None:
+                price_suffix = ""
+            elif previous_close is None or previous_close <= 0:
+                price_suffix = f" | ${price:,.2f}"
+            else:
+                price_change = price - previous_close
+                price_change_pct = price_change / previous_close * 100.0
+                price_change_text = (
+                    f"+${abs(price_change):,.2f}"
+                    if price_change >= 0
+                    else f"-${abs(price_change):,.2f}"
+                )
+                previous_date = (
+                    f"{previous_cycle[5:7]}/{previous_cycle[8:10]}"
+                    if len(previous_cycle) >= 10
+                    and previous_cycle[4:5] == "-"
+                    else "전일"
+                )
+                price_suffix = (
+                    f" | ${price:,.2f} "
+                    f"({price_change_pct:+.2f}%, {price_change_text} vs "
+                    f"{previous_date} ${previous_close:,.2f})"
+                )
             lines.append(
-                f"  - {contribution_light} {key}[{us_market_labels.get(key, key)}]: "
-                f"{score_label} ({weight:.0f}%)"
+                f"  - {contribution_light} {names[key]}: {suffix}{price_suffix}"
             )
 
     # Show trend readiness, sparse-fit quality, and per-route fetch diagnostics.
