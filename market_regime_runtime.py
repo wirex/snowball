@@ -647,7 +647,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
 
 
 def _market_regime_startup_direction_notice(mode, result, now_kst=None):
-    """Send one fresh, read-only current-direction summary after a server restart."""
+    """Send one restart-only summary containing both KOR and USA directions."""
     mode = str(mode or "").upper().strip()
     pending = LIVE_CONFIG.get("_STARTUP_DIRECTION_NOTICE_PENDING")
     if mode not in ("KOR", "USA") or not isinstance(pending, set) or mode not in pending:
@@ -672,33 +672,106 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
         return False
 
     now_kst = _as_kst_datetime(now_kst)
-    session = get_usa_session(now_kst) if mode == "USA" else (
-        "REGULAR"
-        if now_kst.weekday() < 5
-        and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
-        and dtime(9, 0) <= now_kst.time().replace(tzinfo=None) < dtime(15, 30)
-        else "CLOSED"
-    )
-    light = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}[direction]
-    label = {
+    direction_lights = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "WAIT": "⚪"}
+    direction_labels = {
         "BULLISH": "BULLISH (상승)",
         "BEARISH": "BEARISH (하락)",
         "NEUTRAL": "NEUTRAL (중립)",
-    }[direction]
+        "WAIT": "WAIT (분석 대기)",
+    }
+
+    def _session_label(target):
+        if target == "USA":
+            return str(get_usa_session(now_kst) or "UNKNOWN")
+        local_clock = now_kst.time().replace(tzinfo=None)
+        is_open = (
+            now_kst.weekday() < 5
+            and now_kst.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+            and dtime(9, 0) <= local_clock < dtime(15, 30)
+        )
+        return "REGULAR" if is_open else "CLOSED"
+
+    def _saved_evaluation_time(target, key):
+        digits = "".join(char for char in str(key or "") if char.isdigit())[:12]
+        if len(digits) != 12:
+            return "평가 시각 미확인"
+        try:
+            stamp = datetime.strptime(digits, "%Y%m%d%H%M")
+        except (TypeError, ValueError, OverflowError):
+            return "평가 시각 미확인"
+        if target == "USA":
+            return f"NY {stamp:%Y-%m-%d %H:%M}"
+        return f"{stamp:%Y-%m-%d %H:%M} KST"
+
+    try:
+        saved_root = _market_regime_state_load()
+        saved_markets = (
+            saved_root.get("markets", {})
+            if isinstance(saved_root, dict) and not saved_root.get("state_load_error")
+            else {}
+        )
+        if not isinstance(saved_markets, dict):
+            saved_markets = {}
+    except Exception:
+        saved_markets = {}
+
+    summary_lines = []
+    for target in ("KOR", "USA"):
+        session = _session_label(target)
+        if target == mode:
+            target_direction = direction
+            target_score = score
+            label = direction_labels[target_direction]
+            light = direction_lights[target_direction]
+            score_text = f"{target_score:+.2f}/100"
+            status_text = status
+            if confidence > 0:
+                status_text += f" | 합의 {confidence:.0f}%"
+            evaluated_at = f"{now_kst:%Y-%m-%d %H:%M:%S} KST"
+            summary_lines.append(
+                f"• {target}: {light} {label} | 점수 {score_text} | 판정 {status_text}"
+                f" | 세션 {session} | 평가 {evaluated_at} (이번 재시작 새 완료봉)"
+            )
+            continue
+
+        saved = saved_markets.get(target, {})
+        saved = saved if isinstance(saved, dict) else {}
+        target_direction = str(
+            saved.get("last_result_direction") or saved.get("last_direction") or "WAIT"
+        ).upper().strip()
+        if target_direction not in direction_labels:
+            target_direction = "WAIT"
+        light = direction_lights[target_direction]
+        label = direction_labels[target_direction]
+        target_score = _safe_float(saved.get("last_score"), None)
+        score_text = f"{target_score:+.2f}/100" if target_score is not None else "미산출"
+        last_eval_key = str(saved.get("last_eval_key") or "").strip()
+        selected_note = "" if _market_regime_mode_selected(target) else " | 현재 미선택"
+        if target_direction == "WAIT" and not last_eval_key:
+            summary_lines.append(
+                f"• {target}: {light} 분석 대기 | 점수 미산출 | 세션 {session}"
+                f" | 최근 평가 기록 없음{selected_note}"
+            )
+        else:
+            evaluated_at = _saved_evaluation_time(target, last_eval_key)
+            summary_lines.append(
+                f"• {target}: {light} {label} | 점수 {score_text} | 세션 {session}"
+                f" | 마지막 평가 {evaluated_at} (최근 저장 기록){selected_note}"
+            )
+
+    light = direction_lights[direction]
     message = (
-        f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] 재시작 후 현재 방향 확인\n"
-        f"• 현재 방향: {label}\n"
-        f"• 종합 점수: {score:+.2f}/100 | 판정: {status}"
-        + (f" | 방향 합의도: {confidence:.0f}%" if status == "READY" or confidence > 0 else "")
-        + f"\n• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
-        + "\n• 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
+        f"{light} [{mode}] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION] "
+        "재시작 후 KOR/USA 양 시장 방향 확인\n"
+        + "\n".join(summary_lines)
+        + "\n• 최신 또는 마지막 저장 방향 현황이며, 신규 매수·매도 주문 지시가 아닙니다."
     )
     try:
         sent = bool(send_telegram_message(message, apply_direction_light=False))
     except Exception as exc:
         log_event_keepalive(
             f"STARTUP_DIRECTION_NOTICE_ERROR_{mode}",
-            f"⚠️ [{mode}] 재시작 현재 방향 텔레그램 전송 실패 "
+            f"⚠️ [{mode}] 재시작 양 시장 방향 텔레그램 전송 실패 "
             f"| {type(exc).__name__}: {exc}",
             interval_sec=60,
         )
@@ -706,11 +779,12 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
     if not sent:
         return False
 
-    pending.discard(mode)
+    # One combined message covers every selected market; do not send a second boot notice.
+    pending.clear()
     LIVE_CONFIG["_STARTUP_DIRECTION_NOTICE_PENDING"] = pending
     log_to_file(
-        f"✅ [{mode}] 재시작 현재 방향 텔레그램 전송 완료 "
-        f"| direction={direction} | score={score:+.2f} | status={status}"
+        f"✅ [KOR/USA] 재시작 양 시장 방향 텔레그램 전송 완료 "
+        f"| trigger={mode} | {summary_lines[0]} | {summary_lines[1]}"
     )
     return True
 
