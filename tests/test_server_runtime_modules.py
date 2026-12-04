@@ -1,5 +1,6 @@
 """Regression tests for the extracted server runtime modules."""
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from server_runtime_binding import bind_server_function
@@ -123,6 +124,69 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
         )
         self.assertIs(installed["_market_regime_usa_tick"].__globals__, namespace)
+
+    def test_usa_factor_rows_show_raw_market_and_weighted_contribution_compactly(self):
+        def safe_float(value, default=None):
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value: value or datetime(2026, 12, 4, 15, 0, 0),
+            "get_usa_session": lambda _now: "REGULAR",
+        }
+        installed = install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        result = {
+            "direction": "BEARISH",
+            "status": "READY",
+            "score": -10.0,
+            "confidence": 75.0,
+            "details": {
+                "component_scores": {
+                    "VIXY": -17.1, "SOXX": 10.0, "QQQ": 5.0,
+                    "USO": -10.0, "IEF": 3.5, "UUP": -4.0,
+                },
+                "factor_weights": {
+                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
+                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                },
+                "effective_factor_weights": {
+                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
+                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                },
+                "factor_rows": {
+                    "VIXY": {
+                        "raw_signal_score": 17.1,
+                        "inverse_adjustment": True,
+                        "last_value": 19.01,
+                        "previous_close": 18.28,
+                        "previous_close_cycle_key": "2026-12-03",
+                    },
+                    "SOXX": {"raw_signal_score": 10.0},
+                    "QQQ": {"raw_signal_score": 5.0},
+                    "USO": {"raw_signal_score": 10.0, "inverse_adjustment": True},
+                    "IEF": {"raw_signal_score": 3.5},
+                    "UUP": {"raw_signal_score": 4.0, "inverse_adjustment": True},
+                },
+            },
+        }
+        message = installed["_market_regime_status_message"](
+            "USA",
+            result,
+            now_kst=datetime(2026, 12, 4, 15, 0, 0),
+            include_quality_diagnostics=False,
+        )
+        self.assertIn(
+            "VIXY 변동성 ETF: +17.1→-17.1 | 12% 반영 -2.05점 "
+            "| $19.01 (+3.99%, +$0.73 vs 12/03 $18.28)",
+            message,
+        )
+        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 30% 반영 +3.00점", message)
+        self.assertNotIn("원시 추세·모멘텀", message)
+        self.assertNotIn("마지막 완료봉 가격 참고", message)
 
     def test_market_data_runtime_installs_kis_adapters(self):
         namespace = {"SERVER_SENTINEL": "shared"}
