@@ -190,10 +190,10 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "  - 🟢 삼성전자: +1.6점 (20%)",
             "  - 🟢 SK하이닉스: +7.8점 (20%)",
             "  - 🔴 미국시장 종합: -12.6점 (20%)",
-            "  - 🔴 QQQ[QQQ]: -5.9 (30%)",
-            "  - 🔴 SOXX[SOXX]: -20.1 (30%)",
-            "  - 🟡 IEF[IEF]: -0.0 (12%)",
-            "  - 🔴 UUP[UUP]: -0.5 (8%)",
+            "  - 🔴 QQQ[나스닥지수]: -5.9 (30%)",
+            "  - 🔴 SOXX[필라델피아]: -20.1 (30%)",
+            "  - 🟡 IEF[미국채 ETF]: -0.0 (12%)",
+            "  - 🔴 UUP[달러 ETF]: -0.5 (8%)",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, message)
