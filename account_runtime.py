@@ -28,8 +28,11 @@ def _account_usa_empty_snapshot_is_suspicious(previous_cache, total_eval, cash, 
     current_cash = number(cash)
 
     if not previous_holdings:
-        # On cold start, an empty position list cannot explain a large gap
-        # between account equity and cash: at least one holding is missing.
+        # A complete first snapshot may legitimately contain held positions.
+        # Only suspect the snapshot when both the previous cache and the
+        # current holdings list are empty while equity materially exceeds cash.
+        if current_holdings:
+            return False
         return current_total >= max(current_cash * 1.5, current_cash + 50.0)
 
     previous_total = number(previous.get("total_eval"))
@@ -406,7 +409,27 @@ def _decision_engine_market_holdings(mode):
     if mode == "KOR":
         return _kor_decision_engine_holdings(force=True)
     if mode == "USA":
-        return _usa_soxx_orb_holdings(force=True)
+        # The account adapter can return a cached empty dict after a failed
+        # KIS request. Never let that masquerade as a verified flat account.
+        holdings = _usa_soxx_orb_holdings(force=True)
+        if holdings is None:
+            return None
+        cache = (BALANCE_CACHE or {}).get("USA") or {}
+        try:
+            received_at = float(cache.get("timestamp", 0.0) or 0.0)
+            age_sec = time.time() - received_at
+        except (TypeError, ValueError, OverflowError):
+            received_at = 0.0
+            age_sec = float("inf")
+        if received_at <= 0.0 or age_sec < -5.0 or age_sec > 90.0:
+            log_event_keepalive(
+                "DECISION_ENGINE_USA_BALANCE_NOT_VERIFIED",
+                "⏳ [DECISION ENGINE] USA KIS 잔고 미확인/오래된 스냅샷 "
+                f"| age={age_sec:.1f}s | 보유분 인수·청산·신규진입 보류",
+                interval_sec=60,
+            )
+            return None
+        return holdings
     return None
 
 
