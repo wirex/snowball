@@ -250,7 +250,7 @@ def _market_regime_status_message(
             "K200F": "KOSPI200 선물", "SAMSUNG": "삼성전자",
             "SK_HYNIX": "SK하이닉스", "US_MARKET": "미국시장 종합",
         }
-        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 시장기여 점수")
+
         for key in ("K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"):
             value = _safe_float(factors.get(key), None)
             displayed_contribution = (
@@ -286,7 +286,7 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여")
+
         lines.append("  - VIXY·USO·UUP는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
@@ -368,7 +368,7 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여")
+
         lines.append("  - VIXY·USO·UUP는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(us_scores.get(key), None)

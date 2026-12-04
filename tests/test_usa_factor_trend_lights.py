@@ -213,8 +213,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         )
         message = builder("KOR", result, now_kst, include_quality_diagnostics=False)
 
-        self.assertIn("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 시장기여 점수", message)
-        self.assertNotIn("• 시장기여 점수 | 🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
+        self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
 
         for expected in (
             "  - 🟢 KOSPI200 선물: +24.1점 (40%)",
@@ -244,7 +243,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             positions, sorted(positions),
             "KOR embedded U.S. ETF rows must match USA display order",
         )
-        self.assertIn("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 원시점수→시장기여", message)
+        self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
         self.assertIn("  - VIXY·USO·UUP는 역방향 보정", message)
 
     def test_vixy_rising_raw_risk_signal_becomes_negative_market_contribution(self):
@@ -334,6 +333,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         )
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
+        self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
         self.assertIn("🟢 시장에 유리한 기여", message)
         self.assertIn("🔴 시장에 불리한 기여", message)
         self.assertIn(
