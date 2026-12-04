@@ -1466,9 +1466,19 @@ def _market_regime_kor_result(now_kst, market):
     ):
         stamp = _safe_float((item or {}).get("timestamp"), 0.0)
         key_parts.append(str(int(stamp) // 60) if stamp > 0 else "NA")
-    completed_bar_key = ":".join(key_parts)
-    if completed_bar_key.replace("NA", "") == "":
-        completed_bar_key = "NO_DATA:" + now_kst.strftime("%Y%m%d%H%M")
+    session_key = (
+        f"KOR_{'REGULAR' if is_kor_regular else 'OFF'}:"
+        f"USA_{snapshot['usa_session']}"
+    )
+    data_bar_key = ":".join(key_parts)
+    # A session transition must trigger a fresh score even when the market
+    # feeds have not produced a new completed bar at that exact boundary.
+    if data_bar_key.replace("NA", "") == "":
+        completed_bar_key = (
+            f"NO_DATA:{session_key}:{now_kst.strftime('%Y%m%d%H%M')}"
+        )
+    else:
+        completed_bar_key = f"{session_key}:{data_bar_key}"
     return DECISION_ENGINE.evaluate_minute(
         "KOR", completed_bar_key, snapshot=snapshot
     )
