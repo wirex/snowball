@@ -174,7 +174,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 "factor_weights": {"VIXY": 12.0},
                 "factor_rows": {
                     "VIXY": {
-                        "raw_signal_score": -47.3,
+                        "raw_signal_score": 47.3,
                         "inverse_adjustment": True,
                         "last_value": 18.32,
                         "previous_close": 18.28,
@@ -191,7 +191,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("🟢 시장에 유리한 기여", message)
         self.assertIn("🔴 시장에 불리한 기여", message)
         self.assertIn(
-            "🔴 VIXY 변동성 ETF: 원시 추세·모멘텀 -47.3 → 시장기여 -47.3점",
+            "🔴 VIXY 변동성 ETF: 원시 추세·모멘텀 +47.3 → 시장기여 -47.3점",
             message,
         )
         self.assertIn("원시 가격 참고", message)
