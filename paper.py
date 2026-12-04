@@ -5,8 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.11
-# 12.04.11: Add isolated paper-only 5-minute ORB runner based on Zarattini & Aziz.
+# Version: 12.04.12
+# 12.04.12: QQQ-signal ORB live KIS runner; BUY TQQQ/SQQQ only, no short sales.
+# 12.04.11: Enforce one exclusive process for server.py and paper.py.
 # 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
 # 12.04.09: Arm restart notices for every selected KOR/USA market.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
@@ -90,7 +91,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.11"
+VERSION = "12.04.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12277,111 +12278,85 @@ def _usa_soxx_orb_reconcile_pending(state):
 
 
 # ==============================================================================
-# PAPER ONLY — Zarattini & Aziz 5-minute ORB
-# This is a standalone research simulator. The live SnowBall worker threads are
-# intentionally NOT started here. No broker order function is called.
+# ORB LIVE TEST — QQQ direction, long-only TQQQ/SQQQ via KIS
+# This program shares a hard process lock with server.py. Do not run both.
+# All entries are BUYs; all exits SELL only shares this program actually bought.
 # ==============================================================================
-import math as _paper_math
-import json as _paper_json
-from datetime import timedelta as _paper_timedelta
-
 from paper_orb_engine import (
     build_opening_range as _paper_orb_build_opening_range,
     create_position as _paper_orb_create_position,
     find_exit as _paper_orb_find_exit,
-    realize_trade as _paper_orb_realize_trade,
     normalize_minute_rows as _paper_orb_normalize_rows,
 )
 
-PAPER_ONLY = True
-PAPER_ORB_SYMBOLS = ("QQQ", "TQQQ")
-PAPER_ORB_DEFAULT_CAPITAL_USD = 25000.0
-PAPER_ORB_STATE_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "paper_orb_state.json"
+PAPER_ORB_SIGNAL_SYMBOL = "QQQ"
+PAPER_ORB_LONG_SYMBOL = "TQQQ"
+PAPER_ORB_BEAR_SYMBOL = "SQQQ"
+PAPER_ORB_SYMBOLS = (
+    PAPER_ORB_SIGNAL_SYMBOL,
+    PAPER_ORB_LONG_SYMBOL,
+    PAPER_ORB_BEAR_SYMBOL,
 )
-PAPER_ORB_LOG_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "logs", "paper_orb.log"
-)
-PAPER_ORB_POLL_SECONDS = 20
+PAPER_ORB_RISK_FRACTION = 0.01
+PAPER_ORB_MAX_LEVERAGE = 4.0
+PAPER_ORB_REWARD_R = 10.0
 PAPER_ORB_ENTRY_CUTOFF_ET = "093700"
 PAPER_ORB_EOD_FALLBACK_ET = "1605"
+PAPER_ORB_POLL_SECONDS = 10
 PAPER_ORB_NY_TZ = ZoneInfo("America/New_York")
+PAPER_ORB_STATE_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "orb_live_test_state.json"
+)
+PAPER_ORB_LOG_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "logs", "orb_live_test.log"
+)
 
 
 def _paper_orb_default_state():
-    try:
-        capital = float(os.getenv(
-            "PAPER_ORB_INITIAL_CAPITAL_USD",
-            str(PAPER_ORB_DEFAULT_CAPITAL_USD),
-        ))
-    except (TypeError, ValueError):
-        capital = PAPER_ORB_DEFAULT_CAPITAL_USD
-    if not _paper_math.isfinite(capital) or capital <= 0:
-        capital = PAPER_ORB_DEFAULT_CAPITAL_USD
     return {
-        "version": 1,
-        "initial_capital_usd": capital,
-        "accounts": {
-            symbol: {
-                "equity": capital,
-                "trade_date": "",
-                "traded_today": False,
-                "position": None,
-                "history": [],
-                "last_regular_price": None,
-                "last_regular_minute_key": "",
-                "recovery_blocked": False,
-                "missed_entry_reason": "",
-            }
-            for symbol in PAPER_ORB_SYMBOLS
-        },
+        "version": 2,
+        "trade_date": "",
+        "traded_today": False,
+        "position": None,
+        "pending_order": None,
+        "halted_reason": "",
+        "history": [],
         "updated_at": "",
     }
 
 
 def _paper_orb_load_state():
     state = _paper_orb_default_state()
+    if not os.path.exists(PAPER_ORB_STATE_PATH):
+        return state
     try:
-        if os.path.exists(PAPER_ORB_STATE_PATH):
-            with open(PAPER_ORB_STATE_PATH, "r", encoding="utf-8") as handle:
-                loaded = _paper_json.load(handle)
-            if not isinstance(loaded, dict):
-                raise ValueError("paper state root must be an object")
-            if int(loaded.get("version", 0)) != 1:
-                raise ValueError("unsupported paper state version")
-            state.update(loaded)
-            accounts = state.get("accounts")
-            if not isinstance(accounts, dict):
-                raise ValueError("paper accounts must be an object")
-            defaults = _paper_orb_default_state()["accounts"]
-            for symbol in PAPER_ORB_SYMBOLS:
-                account = accounts.setdefault(symbol, dict(defaults[symbol]))
-                if not isinstance(account, dict):
-                    raise ValueError(f"{symbol} paper account is not an object")
-                for key, value in defaults[symbol].items():
-                    account.setdefault(key, value)
-                account["history"] = (
-                    account["history"] if isinstance(account["history"], list) else []
-                )
-    except FileNotFoundError:
-        pass
+        with open(PAPER_ORB_STATE_PATH, "r", encoding="utf-8") as handle:
+            loaded = json.load(handle)
+        if not isinstance(loaded, dict) or int(loaded.get("version", 0)) != 2:
+            raise ValueError("unsupported ORB live-test state version")
+        state.update(loaded)
+        if not isinstance(state.get("history"), list):
+            raise ValueError("ORB history is not a list")
+        if state.get("position") is not None and not isinstance(state["position"], dict):
+            raise ValueError("ORB position state is invalid")
+        if state.get("pending_order") is not None:
+            raise ValueError("unresolved prior KIS order exists in state")
+        return state
     except Exception as exc:
-        # Fail closed: an unreadable paper ledger must not silently restart with
-        # a fresh $25,000 balance and erase the visible paper trading history.
         raise RuntimeError(
-            f"paper ledger load failed; manual review required: {type(exc).__name__}: {exc}"
+            f"ORB state load failed; no orders will be sent: {type(exc).__name__}: {exc}"
         ) from exc
-    return state
 
 
 def _paper_orb_save_state(state):
-    state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(
-        timespec="seconds"
-    )
-    os.makedirs(os.path.dirname(PAPER_ORB_STATE_PATH), exist_ok=True)
+    state["updated_at"] = datetime.now(
+        ZoneInfo("Asia/Seoul")
+    ).isoformat(timespec="seconds")
+    directory = os.path.dirname(PAPER_ORB_STATE_PATH)
+    os.makedirs(directory, exist_ok=True)
     temporary = PAPER_ORB_STATE_PATH + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
-        _paper_json.dump(state, handle, ensure_ascii=False, indent=2, allow_nan=False)
+        json.dump(state, handle, ensure_ascii=False, indent=2, allow_nan=False)
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(temporary, PAPER_ORB_STATE_PATH)
@@ -12396,16 +12371,12 @@ def _paper_orb_log(message, telegram=False):
         with open(PAPER_ORB_LOG_PATH, "a", encoding="utf-8") as handle:
             handle.write(line + "\n")
     except Exception as exc:
-        print(
-            f"[PAPER ORB LOG ERROR] {type(exc).__name__}: {exc}",
-            flush=True,
-        )
+        print(f"[ORB LOG ERROR] {type(exc).__name__}: {exc}", flush=True)
     if telegram:
         _paper_orb_send_telegram(message)
 
 
 def _paper_orb_send_telegram(message):
-    """Send paper-only notifications without marking them as real broker fills."""
     config = globals().get("CONFIG")
     config = config if isinstance(config, dict) else {}
     token = str(config.get("TELEGRAM_TOKEN") or "").strip()
@@ -12419,254 +12390,587 @@ def _paper_orb_send_telegram(message):
             json={"chat_id": chat_id, "text": str(message)},
             timeout=8,
         )
-        if not response.ok:
-            _paper_orb_log(
-                f"⚠️ [PAPER ORB] Telegram 전송 실패 | HTTP {response.status_code}"
-            )
-            return False
-        return True
+        return bool(response.ok)
     except Exception as exc:
-        print(
-            f"[PAPER ORB TELEGRAM ERROR] {type(exc).__name__}: {exc}",
-            flush=True,
-        )
+        print(f"[ORB TELEGRAM ERROR] {type(exc).__name__}: {exc}", flush=True)
         return False
 
 
-def _paper_orb_rows_from_frame(frame, trade_date):
+def _paper_orb_rows(frame, trade_date):
     if frame is None or getattr(frame, "empty", True):
         return []
     try:
         records = frame.to_dict("records")
     except Exception:
         return []
-    rows = _paper_orb_normalize_rows(records, trade_date)
     return [
-        row for row in rows
+        row for row in _paper_orb_normalize_rows(records, trade_date)
         if "0930" <= row["minute_key"][8:12] <= "1559"
     ]
 
 
-def _paper_orb_completed_regular_price(rows, now_ny):
-    completed = []
-    for row in rows:
-        key = row["minute_key"]
-        try:
-            bar_start = datetime.strptime(key, "%Y%m%d%H%M").replace(
-                tzinfo=now_ny.tzinfo
-            )
-        except (TypeError, ValueError):
-            continue
-        if bar_start + _paper_timedelta(minutes=1) <= now_ny:
-            completed.append(row)
-    return completed[-1] if completed else None
+def _paper_orb_quote(ticker, side):
+    bid, ask = fetch_usa_bid_ask(ticker)
+    if side == "BUY" and ask and ask > 0:
+        return float(ask)
+    if side == "SELL" and bid and bid > 0:
+        return float(bid)
+    last = float(fetch_current_price(ticker, mode="USA") or 0)
+    return last if last > 0 else 0.0
 
 
-def _paper_orb_finish_position(account, symbol, exit_info, notify=True):
-    position = account.get("position")
-    if not isinstance(position, dict):
-        return None
-    trade = _paper_orb_realize_trade(position, exit_info)
-    account["equity"] = float(trade["equity_after"])
-    history = account.setdefault("history", [])
-    history.append(trade)
-    if len(history) > 1000:
-        del history[:-1000]
-    account["position"] = None
-    account["traded_today"] = True
-    account["last_trade"] = trade
-    sign = "+" if trade["net_pnl"] >= 0 else ""
-    text = (
-        f"🧪 [PAPER ORB] [{symbol}] {trade['side']} {trade['exit_reason']} "
-        f"| {trade['shares']:,}주 | 진입 USD {trade['entry_price']:.2f} "
-        f"→ 청산 USD {trade['exit_price']:.2f} "
-        f"| 순손익 {sign}USD {trade['net_pnl']:,.2f} "
-        f"(수수료 USD {trade['commission']:.2f}, {trade['r_multiple']:+.2f}R) "
-        f"| 가상잔고 USD {trade['equity_after']:,.2f} "
-        f"| {trade['exit_time_et']} ET"
-    )
-    _paper_orb_log(text, telegram=notify)
-    return trade
-
-
-def _paper_orb_reset_trade_date(account, symbol, trade_date):
-    previous_date = str(account.get("trade_date") or "")
-    if previous_date == trade_date:
-        return
-
-    position = account.get("position")
-    if isinstance(position, dict):
-        last_key = str(account.get("last_regular_minute_key") or "")
-        last_price = _paper_orb_float(account.get("last_regular_price"))
-        if (
-            last_price is not None
-            and len(last_key) == 12
-            and last_key[:8] == str(position.get("trade_date") or "")
-            and "1555" <= last_key[8:12] <= "1559"
-        ):
-            _paper_orb_finish_position(
-                account,
-                symbol,
-                {
-                    "minute_key": last_key,
-                    "time_et": "16:00",
-                    "price": last_price,
-                    "reason": "EOD_RECOVERY",
-                },
-                notify=True,
-            )
-        else:
-            account["recovery_blocked"] = True
-            _paper_orb_log(
-                f"🛑 [PAPER ORB] [{symbol}] 이전 세션 미청산 포지션 복구 가격 없음 "
-                f"| 신규 거래 차단"
-            )
-
-    account["trade_date"] = str(trade_date)
-    account["traded_today"] = bool(account.get("recovery_blocked"))
-    account["missed_entry_reason"] = ""
-    account["last_regular_price"] = None
-    account["last_regular_minute_key"] = ""
-
-
-def _paper_orb_float(value):
+def _paper_orb_refresh_balance():
+    total_eval, cash, holdings = account_balance(mode="USA", force=True)
+    cache = (BALANCE_CACHE or {}).get("USA") or {}
     try:
-        result = float(value)
-        return result if _paper_math.isfinite(result) else None
+        stamp = float(cache.get("timestamp", 0) or 0)
+        age = time.time() - stamp
     except (TypeError, ValueError, OverflowError):
-        return None
-
-
-def _paper_orb_cycle_symbol(state, symbol, frame, now_ny):
-    trade_date = now_ny.strftime("%Y%m%d")
-    account = state["accounts"][symbol]
-    _paper_orb_reset_trade_date(account, symbol, trade_date)
-    rows = _paper_orb_rows_from_frame(frame, trade_date)
-
-    latest_completed = _paper_orb_completed_regular_price(rows, now_ny)
-    if latest_completed is not None:
-        account["last_regular_price"] = float(latest_completed["close"])
-        account["last_regular_minute_key"] = latest_completed["minute_key"]
-
-    position = account.get("position")
-    if isinstance(position, dict):
-        exit_info, last_processed = _paper_orb_find_exit(
-            position, rows, now_ny
+        age = float("inf")
+    if stamp <= 0 or age < -5 or age > 30:
+        raise RuntimeError(
+            f"KIS USA balance is not fresh (age={age:.1f}s); order blocked"
         )
-        position["last_processed_minute"] = last_processed
-        if exit_info is not None:
-            _paper_orb_finish_position(account, symbol, exit_info)
-            return
-        if (
-            now_ny.strftime("%H%M") >= PAPER_ORB_EOD_FALLBACK_ET
-            and account.get("last_regular_price") is not None
-            and str(account.get("last_regular_minute_key") or "")[8:12] >= "1555"
-        ):
-            _paper_orb_finish_position(
-                account,
-                symbol,
-                {
-                    "minute_key": account["last_regular_minute_key"],
-                    "time_et": "16:00",
-                    "price": float(account["last_regular_price"]),
-                    "reason": "EOD_FALLBACK",
-                },
+    total_eval = float(total_eval or 0)
+    cash = float(cash or 0)
+    if not math.isfinite(total_eval) or total_eval <= 0:
+        raise RuntimeError("KIS USA account equity is zero or invalid")
+    return total_eval, cash, holdings if isinstance(holdings, dict) else {}
+
+
+def _paper_orb_reconcile_holdings(state, holdings):
+    position = state.get("position")
+    if isinstance(position, dict):
+        ticker = str(position.get("symbol") or "").upper()
+        expected = float(position.get("shares") or 0)
+        actual = float((holdings.get(ticker) or {}).get("qty", 0) or 0)
+        if expected <= 0 or abs(actual - expected) > 0.0001:
+            raise RuntimeError(
+                f"KIS holdings mismatch for {ticker}: state={expected:g}, account={actual:g}; "
+                "manual reconciliation required"
+            )
+        other = PAPER_ORB_BEAR_SYMBOL if ticker == PAPER_ORB_LONG_SYMBOL else PAPER_ORB_LONG_SYMBOL
+        other_qty = float((holdings.get(other) or {}).get("qty", 0) or 0)
+        if other_qty > 0:
+            raise RuntimeError(
+                f"unexpected opposite ETF holding {other}={other_qty:g}; manual reconciliation required"
             )
         return
+    for ticker in (PAPER_ORB_LONG_SYMBOL, PAPER_ORB_BEAR_SYMBOL):
+        quantity = float((holdings.get(ticker) or {}).get("qty", 0) or 0)
+        if quantity > 0:
+            raise RuntimeError(
+                f"pre-existing {ticker} holding={quantity:g}; refusing to adopt or sell an unmanaged position"
+            )
 
-    if account.get("recovery_blocked") or account.get("traded_today"):
-        return
 
-    clock = now_ny.strftime("%H%M%S")
-    # Never label a closed/after-hours account as a missed opening entry.
-    if clock >= "160000":
-        account["traded_today"] = True
-        account["missed_entry_reason"] = "SESSION_CLOSED"
-        return
-    if clock < "093500":
-        return
-    if clock > PAPER_ORB_ENTRY_CUTOFF_ET:
-        account["traded_today"] = True
-        account["missed_entry_reason"] = "ENTRY_WINDOW_MISSED"
-        _paper_orb_log(
-            f"🟡 [PAPER ORB] [{symbol}] 09:35 진입 데이터 시간 초과 — 당일 거래 생략"
-        )
-        return
+def _paper_orb_pre_snapshot(ticker):
+    _paper_orb_refresh_balance()
+    return _get_position_snapshot("USA", ticker)
 
-    opening_range, reason = _paper_orb_build_opening_range(
-        rows, trade_date, now_ny
+
+def _paper_orb_resolve_order(ticker, side, result, requested_qty):
+    """Cancel an unfilled remainder and confirm the final KIS fill quantity."""
+    item = dict(result or {})
+    status = str(item.get("status") or "UNKNOWN").upper()
+    order_no = str(item.get("order_no") or "").strip()
+    if status in ("FILLED", "PARTIAL"):
+        if status == "FILLED" or not order_no:
+            return item, ""
+    elif status == "PENDING" and order_no:
+        pass
+    elif status in ("NO_FILL", "REJECTED", "BLOCKED", "NOT_SENT", "CANCELLED"):
+        return item, ""
+    else:
+        return None, f"unrecognized KIS order state={status}"
+
+    if not order_no:
+        return None, f"{side} order status={status} but KIS order number is missing"
+    order_orgno = str(item.get("order_orgno") or "")
+    cancelled = cancel_working_order(
+        ticker, "USA", order_no, order_orgno=order_orgno
     )
-    if opening_range is None:
-        return
+    if not cancelled:
+        return None, f"KIS {side} remainder cancellation unconfirmed (ODNO={order_no})"
 
-    if int(opening_range.get("direction") or 0) == 0:
-        account["traded_today"] = True
-        account["missed_entry_reason"] = "DOJI_NO_TRADE"
-        _paper_orb_log(
-            f"🟡 [PAPER ORB] [{symbol}] 첫 5분봉 도지 — 당일 거래 없음"
-        )
-        return
-
-    position, reason = _paper_orb_create_position(
-        symbol,
-        opening_range,
-        rows,
-        float(account.get("equity") or 0.0),
+    final = _query_order_fill(
+        ticker, side, "USA", order_no, float(requested_qty or 0)
     )
-    if position is None:
-        if reason == "SECOND_CANDLE_OPEN_WAIT":
-            return
-        account["traded_today"] = True
-        account["missed_entry_reason"] = reason
-        _paper_orb_log(
-            f"🟡 [PAPER ORB] [{symbol}] 진입 생략 | {reason}"
-        )
-        return
+    final_status = str(final.get("status") or "UNKNOWN").upper()
+    if final_status in ("FILLED", "PARTIAL", "NO_FILL"):
+        return dict(final), ""
+    return None, (
+        f"KIS {side} order remains unresolved after cancel "
+        f"(ODNO={order_no}, status={final_status})"
+    )
 
-    account["position"] = position
-    account["traded_today"] = True
+
+def _paper_orb_start_position(state, ticker, signal_direction, target_opening, target_rows, total_eval):
+    if ticker not in (PAPER_ORB_LONG_SYMBOL, PAPER_ORB_BEAR_SYMBOL):
+        raise ValueError("only TQQQ/SQQQ long purchases are allowed")
+    opening = dict(target_opening)
+    # QQQ selects the instrument. Both selected ETFs are bought long, so their
+    # own opening-range low is the protective stop.
+    opening["direction"] = 1
+    entry_bar = next(
+        (row for row in target_rows if row["minute_key"][8:12] == "0935"),
+        None,
+    )
+    if entry_bar is None:
+        return "WAIT"
+
+    quote = _paper_orb_quote(ticker, "BUY")
+    if quote <= 0:
+        _paper_orb_log(f"🟡 [ORB LIVE] [{ticker}] Ask/현재가 조회 실패 — 진입 보류")
+        return "SKIP"
+
+    stop_price = float(opening.get("low") or 0)
+    risk_per_share = quote - stop_price
+    if stop_price <= 0 or risk_per_share <= 0:
+        _paper_orb_log(
+            f"🟡 [ORB LIVE] [{ticker}] 유효한 롱 손절 거리 없음 "
+            f"| quote={quote:.4f}, stop={stop_price:.4f}"
+        )
+        return "SKIP"
+
+    risk_budget = float(total_eval) * PAPER_ORB_RISK_FRACTION
+    risk_shares = math.floor(risk_budget / risk_per_share)
+    leverage_shares = math.floor(
+        float(total_eval) * PAPER_ORB_MAX_LEVERAGE / quote
+    )
+    planned_qty = max(0, min(risk_shares, leverage_shares))
+    if planned_qty < 1:
+        _paper_orb_log(
+            f"🟡 [ORB LIVE] [{ticker}] 위험/레버리지 한도 내 매수수량 0 "
+            f"| equity={total_eval:.2f}, risk={risk_budget:.2f}, R/share={risk_per_share:.4f}"
+        )
+        return "SKIP"
+
+    pre_snapshot = _paper_orb_pre_snapshot(ticker)
     _paper_orb_log(
-        f"🧪 [PAPER ORB] [{symbol}] {position['side']} 진입 "
-        f"| {position['shares']:,}주 @ USD {position['entry_price']:.2f} "
-        f"| 손절 USD {position['stop_price']:.2f} "
-        f"| 10R 목표 USD {position['target_price']:.2f} "
-        f"| 1R USD {position['risk_per_share']:.2f}/주 "
-        f"| 위험예산 USD {position['risk_budget']:,.2f} "
-        f"| 노출 USD {position['gross_exposure']:,.2f} "
-        f"| 계좌 USD {position['equity_before']:,.2f} "
-        f"| 진입 기준 09:35 ET (슬리피지 0 가정)",
+        f"📤 [ORB LIVE ORDER] QQQ signal={'BULLISH' if signal_direction > 0 else 'BEARISH'} "
+        f"→ BUY {ticker} {planned_qty:,}주 "
+        f"| quote={quote:.4f} stop={stop_price:.4f} "
+        f"| risk_budget=USD {risk_budget:,.2f} "
+        f"| equity=USD {total_eval:,.2f} | max_exposure=4x"
+    )
+    # is_manual=True marks this separately launched strategy as explicitly
+    # user-authorized; execute_buy still uses KIS buying-power sizing and KIS
+    # order/fill verification. single_attempt prevents hidden re-submissions.
+    success = execute_buy(
+        ticker,
+        mode="USA",
+        is_manual=True,
+        max_total_qty=planned_qty,
+        single_attempt=True,
+    )
+    order_result = get_current_order_result()
+    resolved, error = _paper_orb_resolve_order(
+        ticker,
+        "BUY",
+        order_result,
+        float(order_result.get("requested_qty") or planned_qty),
+    )
+    if error:
+        state["pending_order"] = {
+            "ticker": ticker,
+            "side": "BUY",
+            "order_no": str(order_result.get("order_no") or ""),
+            "reason": error,
+        }
+        state["halted_reason"] = "KIS BUY state unresolved; no more orders"
+        _paper_orb_save_state(state)
+        _paper_orb_log(f"🛑 [ORB LIVE] {error} — runner halted", telegram=True)
+        return "HALT"
+
+    final_status = str((resolved or {}).get("status") or "UNKNOWN").upper()
+    filled_qty = float((resolved or {}).get("filled_qty") or 0)
+    avg_fill = float((resolved or {}).get("avg_fill_price") or 0)
+    if not success and filled_qty <= 0:
+        state["traded_today"] = True
+        state["last_entry_result"] = final_status
+        _paper_orb_log(
+            f"❌ [ORB LIVE] [{ticker}] KIS 매수 미체결/거부 "
+            f"| status={final_status} | 주문번호={order_result.get('order_no') or '-'}",
+            telegram=True,
+        )
+        return "SKIP"
+    if filled_qty <= 0 or avg_fill <= 0:
+        state["pending_order"] = {
+            "ticker": ticker,
+            "side": "BUY",
+            "order_no": str((resolved or {}).get("order_no") or ""),
+            "reason": "KIS reported no valid fill quantity/average price",
+        }
+        state["halted_reason"] = "KIS BUY fill not verified; no more orders"
+        _paper_orb_save_state(state)
+        _paper_orb_log("🛑 [ORB LIVE] 매수 체결정보 불일치 — runner halted", telegram=True)
+        return "HALT"
+
+    actual_risk_per_share = avg_fill - stop_price
+    if actual_risk_per_share <= 0:
+        state["pending_order"] = {
+            "ticker": ticker, "side": "SELL_REQUIRED",
+            "reason": "buy fill is already below opening-range stop",
+        }
+        state["halted_reason"] = "fill below stop; manual review required"
+        _paper_orb_save_state(state)
+        _paper_orb_log(
+            f"🛑 [ORB LIVE] [{ticker}] 실제 체결가가 손절선 아래 "
+            f"| fill={avg_fill:.4f}, stop={stop_price:.4f} — 신규주문 중단",
+            telegram=True,
+        )
+        return "HALT"
+
+    position = {
+        "symbol": ticker,
+        "signal_source": "QQQ",
+        "signal_direction": int(signal_direction),
+        "signal_label": "BULLISH" if signal_direction > 0 else "BEARISH",
+        "side": "LONG",
+        "shares": filled_qty,
+        "initial_shares": filled_qty,
+        "entry_price": avg_fill,
+        "stop_price": stop_price,
+        "risk_per_share": actual_risk_per_share,
+        "target_price": avg_fill + PAPER_ORB_REWARD_R * actual_risk_per_share,
+        "risk_budget": risk_budget,
+        "equity_before": float(total_eval),
+        "entry_order_no": str((resolved or {}).get("order_no") or ""),
+        "entry_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+        "trade_date": str(opening["trade_date"]),
+        "last_processed_minute": "0934",
+        "realized_gross_pnl": 0.0,
+        "exited_shares": 0.0,
+        "exit_value": 0.0,
+        "exit_trigger": None,
+    }
+    state["position"] = position
+    state["traded_today"] = True
+    _paper_orb_save_state(state)
+    _paper_orb_log(
+        f"✅ [ORB LIVE FILL] QQQ {position['signal_label']} "
+        f"→ BUY {ticker} {filled_qty:g}주 @ {avg_fill:.4f} "
+        f"| 손절 {stop_price:.4f} | 10R 목표 {position['target_price']:.4f} "
+        f"| KIS 체결 확인 | 계좌평가 USD {total_eval:,.2f}",
         telegram=True,
     )
+    return "FILLED"
+
+
+def _paper_orb_submit_exit(state, position, exit_reason, now_ny):
+    ticker = str(position.get("symbol") or "").upper()
+    if ticker not in (PAPER_ORB_LONG_SYMBOL, PAPER_ORB_BEAR_SYMBOL):
+        raise RuntimeError("refusing to SELL a symbol outside TQQQ/SQQQ")
+    actual_total, _cash, holdings = _paper_orb_refresh_balance()
+    actual_qty = float((holdings.get(ticker) or {}).get("qty", 0) or 0)
+    tracked_qty = float(position.get("shares") or 0)
+    if actual_qty <= 0 or actual_qty + 0.0001 < tracked_qty:
+        raise RuntimeError(
+            f"KIS position quantity mismatch before SELL: {ticker} state={tracked_qty:g}, account={actual_qty:g}"
+        )
+    if actual_qty > tracked_qty + 0.0001:
+        raise RuntimeError(
+            f"unmanaged extra holding before SELL: {ticker} state={tracked_qty:g}, account={actual_qty:g}"
+        )
+
+    pre_snapshot = _get_position_snapshot("USA", ticker)
+    requested = int(tracked_qty)
+    if requested <= 0:
+        raise RuntimeError("invalid tracked holding quantity")
+    position["exit_trigger"] = str(exit_reason)
+    _paper_orb_log(
+        f"📤 [ORB LIVE EXIT] SELL {ticker} {requested}주 "
+        f"| trigger={exit_reason} | stop={position['stop_price']:.4f} "
+        f"| target={position['target_price']:.4f}"
+    )
+    success = execute_order(
+        ticker,
+        "SELL",
+        requested,
+        is_manual=True,
+        mode="USA",
+        is_market_close=str(exit_reason).startswith("EOD"),
+        single_attempt=True,
+    )
+    order_result = get_current_order_result()
+    resolved, error = _paper_orb_resolve_order(
+        ticker, "SELL", order_result, float(requested)
+    )
+    if error:
+        state["pending_order"] = {
+            "ticker": ticker,
+            "side": "SELL",
+            "order_no": str(order_result.get("order_no") or ""),
+            "reason": error,
+        }
+        state["halted_reason"] = "KIS SELL state unresolved; no more orders"
+        _paper_orb_save_state(state)
+        _paper_orb_log(f"🛑 [ORB LIVE] {error} — runner halted", telegram=True)
+        return "HALT"
+
+    status = str((resolved or {}).get("status") or "UNKNOWN").upper()
+    filled_qty = float((resolved or {}).get("filled_qty") or 0)
+    avg_fill = float((resolved or {}).get("avg_fill_price") or 0)
+    if filled_qty <= 0 or avg_fill <= 0:
+        # No verified fill: retain the position and retry only while the KIS
+        # worksheet/session gates continue to permit SELL.
+        position["last_exit_attempt"] = datetime.now(
+            ZoneInfo("Asia/Seoul")
+        ).isoformat(timespec="seconds")
+        _paper_orb_save_state(state)
+        if status not in ("BLOCKED", "REJECTED", "NOT_SENT", "NO_FILL", "UNKNOWN", "PENDING"):
+            state["halted_reason"] = f"unrecognized exit result: {status}"
+        _paper_orb_log(
+            f"⚠️ [ORB LIVE EXIT] [{ticker}] 매도 체결 미확인 "
+            f"| status={status} | KIS 보유 {actual_qty:g}주 유지",
+            telegram=True,
+        )
+        return "WAIT"
+
+    filled_qty = min(filled_qty, tracked_qty)
+    position["realized_gross_pnl"] = float(
+        position.get("realized_gross_pnl") or 0
+    ) + (avg_fill - float(position["entry_price"])) * filled_qty
+    position["exit_value"] = float(position.get("exit_value") or 0) + avg_fill * filled_qty
+    position["exited_shares"] = float(
+        position.get("exited_shares") or 0
+    ) + filled_qty
+    position["shares"] = max(0.0, tracked_qty - filled_qty)
+    position["last_processed_minute"] = str(
+        (position.get("exit_trigger_minute") or position.get("last_processed_minute") or "0934")
+    )
+    position["last_exit_order_no"] = str((resolved or {}).get("order_no") or "")
+    if position["shares"] > 0.0001:
+        # A verified partial fill is accounted for. Recheck the remaining KIS
+        # balance next cycle before another SELL; never infer a short position.
+        _paper_orb_save_state(state)
+        _paper_orb_log(
+            f"🟡 [ORB LIVE EXIT] 부분체결 {filled_qty:g}주 "
+            f"| 잔여 {position['shares']:g}주 | KIS 상태={status}",
+            telegram=True,
+        )
+        return "PARTIAL"
+
+    exited = max(0.0001, float(position.get("exited_shares") or 0))
+    entry_price = float(position["entry_price"])
+    gross_pnl = float(position.get("realized_gross_pnl") or 0)
+    weighted_exit = float(position.get("exit_value") or 0) / exited
+    trade = {
+        "trade_date": str(position["trade_date"]),
+        "signal_source": "QQQ",
+        "signal": str(position["signal_label"]),
+        "symbol": ticker,
+        "side": "LONG",
+        "shares": exited,
+        "entry_price": entry_price,
+        "avg_exit_price": weighted_exit,
+        "stop_price": float(position["stop_price"]),
+        "target_price": float(position["target_price"]),
+        "gross_realized_pnl": gross_pnl,
+        "fees_and_taxes": "not included; consult KIS account ledger",
+        "exit_reason": str(exit_reason),
+        "exit_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+        "entry_order_no": str(position.get("entry_order_no") or ""),
+        "exit_order_no": str(position.get("last_exit_order_no") or ""),
+    }
+    state.setdefault("history", []).append(trade)
+    state["history"] = state["history"][-1000:]
+    state["position"] = None
+    state["traded_today"] = True
+    state["last_trade"] = trade
+    _paper_orb_save_state(state)
+    sign = "+" if gross_pnl >= 0 else ""
+    _paper_orb_log(
+        f"✅ [ORB LIVE CLOSED] {ticker} {exited:g}주 "
+        f"| 매수 {entry_price:.4f} → 평균매도 {weighted_exit:.4f} "
+        f"| 실현손익(수수료·세금 전) {sign}USD {gross_pnl:,.2f} "
+        f"| trigger={exit_reason} | KIS 매도체결 확인",
+        telegram=True,
+    )
+    return "CLOSED"
+
+
+def _paper_orb_manage_position(state, position, frame, now_ny):
+    ticker = str(position["symbol"]).upper()
+    trade_date = now_ny.strftime("%Y%m%d")
+    rows = _paper_orb_rows(frame, trade_date)
+    if position.get("trade_date") != trade_date:
+        # A restart after the prior session must not silently carry this day-trade.
+        position["exit_trigger"] = "OVERNIGHT_RECOVERY"
+        position["exit_trigger_minute"] = position.get("last_processed_minute", "0934")
+        return _paper_orb_submit_exit(
+            state, position, "OVERNIGHT_RECOVERY", now_ny
+        )
+
+    if position.get("exit_trigger"):
+        return _paper_orb_submit_exit(
+            state, position, position["exit_trigger"], now_ny
+        )
+
+    exit_info, last_processed = _paper_orb_find_exit(position, rows, now_ny)
+    position["last_processed_minute"] = last_processed
+    if exit_info is None and now_ny.strftime("%H%M") >= PAPER_ORB_EOD_FALLBACK_ET:
+        latest = rows[-1] if rows else None
+        if (
+            latest
+            and "1555" <= latest["minute_key"][8:12] <= "1559"
+        ):
+            exit_info = {
+                "minute_key": latest["minute_key"],
+                "time_et": "16:00",
+                "price": float(latest["close"]),
+                "reason": "EOD_FALLBACK",
+            }
+    if exit_info is None:
+        return "WAIT"
+
+    position["exit_trigger"] = str(exit_info["reason"])
+    position["exit_trigger_minute"] = str(exit_info["minute_key"][8:12])
+    _paper_orb_save_state(state)
+    return _paper_orb_submit_exit(
+        state, position, exit_info["reason"], now_ny
+    )
+
+
+def _paper_orb_try_entry(state, now_ny):
+    trade_date = now_ny.strftime("%Y%m%d")
+    clock = now_ny.strftime("%H%M%S")
+    if clock < "093500":
+        return "WAIT"
+    if clock > PAPER_ORB_ENTRY_CUTOFF_ET:
+        state["traded_today"] = True
+        state["last_entry_result"] = "ENTRY_WINDOW_MISSED"
+        _paper_orb_save_state(state)
+        _paper_orb_log(
+            "🟡 [ORB LIVE] QQQ 09:35 ET 진입창 경과 — 당일 신규진입 생략"
+        )
+        return "SKIP"
+
+    qqq_frame = fetch_usa_kis_minute_dataframe("QQQ", force_refresh=True)
+    qqq_rows = _paper_orb_rows(qqq_frame, trade_date)
+    qqq_opening, reason = _paper_orb_build_opening_range(
+        qqq_rows, trade_date, now_ny
+    )
+    if qqq_opening is None:
+        return "WAIT"
+    direction = int(qqq_opening.get("direction") or 0)
+    if direction == 0:
+        state["traded_today"] = True
+        state["last_entry_result"] = "QQQ_DOJI"
+        _paper_orb_save_state(state)
+        _paper_orb_log(
+            "🟡 [ORB LIVE] QQQ 첫 5분봉 도지 — TQQQ/SQQQ 주문 없음",
+            telegram=True,
+        )
+        return "SKIP"
+
+    target_ticker = (
+        PAPER_ORB_LONG_SYMBOL if direction > 0 else PAPER_ORB_BEAR_SYMBOL
+    )
+    target_frame = fetch_usa_kis_minute_dataframe(
+        target_ticker, force_refresh=True
+    )
+    target_rows = _paper_orb_rows(target_frame, trade_date)
+    target_opening, target_reason = _paper_orb_build_opening_range(
+        target_rows, trade_date, now_ny
+    )
+    if target_opening is None:
+        return "WAIT"
+
+    total_eval, _cash, holdings = _paper_orb_refresh_balance()
+    _paper_orb_reconcile_holdings(state, holdings)
+    result = _paper_orb_start_position(
+        state,
+        target_ticker,
+        direction,
+        target_opening,
+        target_rows,
+        total_eval,
+    )
+    if result in ("SKIP", "FILLED"):
+        state["trade_date"] = trade_date
+        state["traded_today"] = True
+        _paper_orb_save_state(state)
+    return result
 
 
 def _paper_orb_run():
-    # Strictly disable the production broker-execution entry points in this copy.
-    def _blocked_live_order(*args, **kwargs):
-        raise RuntimeError("PAPER_ONLY: live broker order calls are disabled in paper.py")
+    global _SNOWBALL_RUNTIME_LOCK_FD, CURRENT_MODE
+    from single_runner_lock import acquire_single_runner_lock
 
-    for _order_name in (
-        "execute_buy", "execute_decision", "_execute_order_impl", "execute_order"
-    ):
-        if callable(globals().get(_order_name)):
-            globals()[_order_name] = _blocked_live_order
-    LIVE_CONFIG["PAPER_ONLY"] = True
+    try:
+        _SNOWBALL_RUNTIME_LOCK_FD = acquire_single_runner_lock("paper.py")
+    except Exception as exc:
+        _paper_orb_log(
+            f"🛑 [RUNTIME LOCK] paper.py 실행 차단 — server.py 또는 paper.py가 이미 실행 중: {exc}",
+            telegram=True,
+        )
+        raise SystemExit(2)
 
+    sync_sheet_settings()
     try:
         _restore_kis_access_token_from_disk()
     except Exception as exc:
         _paper_orb_log(
-            f"⚠️ [PAPER ORB] KIS 토큰 복원 실패: {type(exc).__name__}: {exc}"
+            f"⚠️ [ORB LIVE] KIS 토큰 복원/확인 실패: {type(exc).__name__}: {exc}"
         )
+        raise SystemExit(3)
+
+    is_mock = "openapivts" in str(CONFIG.get("URL_BASE") or "").lower()
+    live_enabled = str(
+        os.getenv("PAPER_ORB_LIVE_TRADING_ENABLED")
+        or CONFIG.get("PAPER_ORB_LIVE_TRADING_ENABLED")
+        or ""
+    ).strip().lower() in ("1", "true", "yes", "on")
+    if not is_mock and not live_enabled:
+        _paper_orb_log(
+            "🛑 [ORB LIVE] 실계좌 주문 차단 — 실전 URL 사용 시 "
+            "config.json 또는 환경변수 PAPER_ORB_LIVE_TRADING_ENABLED=true 필요",
+            telegram=True,
+        )
+        raise SystemExit(4)
 
     state = _paper_orb_load_state()
-    capital = float(state["initial_capital_usd"])
+    if state.get("halted_reason") or state.get("pending_order"):
+        _paper_orb_log(
+            f"🛑 [ORB LIVE] 기존 미해결 상태로 시작 차단 "
+            f"| {state.get('halted_reason') or state.get('pending_order')}",
+            telegram=True,
+        )
+        raise SystemExit(5)
+
+    LIVE_CONFIG["CURRENT_MODE"] = "USA"
+    CURRENT_MODE = "USA"
+
+    # Ensure all order-fill Telegram notices from the copied SnowBall KIS
+    # execution layer carry a clear ORB runner label.
+    _send_telegram_original = send_telegram_message
+    def _paper_orb_tag_telegram(message, *args, **kwargs):
+        return _send_telegram_original(
+            f"🧭 [ORB LIVE TEST] {message}", *args, **kwargs
+        )
+    globals()["send_telegram_message"] = _paper_orb_tag_telegram
+
+    try:
+        total_eval, cash, holdings = _paper_orb_refresh_balance()
+        _paper_orb_reconcile_holdings(state, holdings)
+    except Exception as exc:
+        _paper_orb_log(
+            f"🛑 [ORB LIVE] KIS 계좌 사전검사 실패 — 신규주문 차단 "
+            f"| {type(exc).__name__}: {exc}",
+            telegram=True,
+        )
+        raise SystemExit(6)
+
+    account_label = "KIS VTS/모의" if is_mock else "KIS 실계좌"
     _paper_orb_log(
-        f"🧪 [PAPER ORB] PAPER ONLY 시작 | VERSION={VERSION} "
-        f"| 종목={','.join(PAPER_ORB_SYMBOLS)} "
-        f"| 종목별 독립 가상계좌=USD {capital:,.2f} "
-        f"| 첫 5분봉 방향 → 09:35 ET 진입 → 손절/10R/EOD 청산 "
-        f"| 위험 1% | 최대 레버리지 4x | 수수료 USD 0.0005/주/편도 "
-        f"| 실주문·기존 자동매매 스레드 미실행",
+        f"🚀 [ORB LIVE TEST] 시작 | VERSION={VERSION} | 계좌={account_label} "
+        f"| QQQ 5분봉 분석 | 상승→BUY TQQQ / 하락→BUY SQQQ "
+        f"| 공매도 주문 없음 | 실제 KIS 체결로 손익 산출 "
+        f"| USA 평가금액 USD {total_eval:,.2f} | USD 현금 {cash:,.2f} "
+        f"| 1회 위험 1% / 최대 노출 4x / 목표 10R "
+        f"| 09:35 ET 진입 / 16:00 ET 청산 | server.py와 동시 실행 불가",
         telegram=True,
     )
     _paper_orb_save_state(state)
@@ -12676,44 +12980,68 @@ def _paper_orb_run():
             now_kst = _as_kst_datetime()
             now_ny = now_kst.astimezone(PAPER_ORB_NY_TZ)
             session = get_usa_session(now_kst)
-            active_positions = any(
-                isinstance(state["accounts"][symbol].get("position"), dict)
-                for symbol in PAPER_ORB_SYMBOLS
-            )
+            trade_date = now_ny.strftime("%Y%m%d")
+            clock = now_ny.strftime("%H%M%S")
+            position = state.get("position")
 
-            if session in {"REGULAR", "AFTER"}:
-                # Once the regular session is over, keep fetching only while an
-                # open paper position still needs its mandatory EOD liquidation.
-                if not (
-                    now_ny.strftime("%H%M") >= "1610"
-                    and not active_positions
-                ):
-                    for symbol in PAPER_ORB_SYMBOLS:
-                        try:
-                            frame = fetch_usa_kis_minute_dataframe(
-                                symbol, force_refresh=True
-                            )
-                            _paper_orb_cycle_symbol(
-                                state, symbol, frame, now_ny
-                            )
-                        except Exception as symbol_exc:
-                            _paper_orb_log(
-                                f"⚠️ [PAPER ORB] [{symbol}] 데이터/평가 오류 "
-                                f"| {type(symbol_exc).__name__}: {symbol_exc}"
-                            )
-                    _paper_orb_save_state(state)
+            if (
+                session in {"REGULAR", "AFTER"}
+                and isinstance(position, dict)
+            ):
+                ticker = str(position.get("symbol") or "").upper()
+                frame = fetch_usa_kis_minute_dataframe(
+                    ticker, force_refresh=True
+                )
+                _paper_orb_manage_position(state, position, frame, now_ny)
+                _paper_orb_save_state(state)
+            elif (
+                session == "REGULAR"
+                and not state.get("traded_today")
+                and not state.get("halted_reason")
+                and not state.get("pending_order")
+            ):
+                if state.get("trade_date") != trade_date:
+                    state["trade_date"] = trade_date
+                    state["traded_today"] = False
+                    state["last_entry_result"] = ""
+                _paper_orb_try_entry(state, now_ny)
+                _paper_orb_save_state(state)
+            elif (
+                session in {"REGULAR", "AFTER"}
+                and state.get("trade_date") != trade_date
+                and not isinstance(position, dict)
+            ):
+                state["trade_date"] = trade_date
+                state["traded_today"] = False
+                state["last_entry_result"] = ""
+
+            if (
+                state.get("pending_order")
+                or state.get("halted_reason")
+            ):
+                _paper_orb_log(
+                    f"🛑 [ORB LIVE] 안전정지 상태 — 추가 KIS 주문 금지 "
+                    f"| {state.get('halted_reason') or state.get('pending_order')}"
+                )
+                _paper_orb_save_state(state)
+                break
 
             time.sleep(PAPER_ORB_POLL_SECONDS)
         except KeyboardInterrupt:
             _paper_orb_save_state(state)
-            _paper_orb_log("🛑 [PAPER ORB] 사용자 종료 — 가상 포지션/계좌 저장")
+            _paper_orb_log("🛑 [ORB LIVE TEST] 사용자 종료 — 실제 포지션은 KIS 계좌에서 확인")
             break
         except Exception as exc:
             _paper_orb_log(
-                f"⚠️ [PAPER ORB] 실행 루프 오류 "
-                f"| {type(exc).__name__}: {exc}"
+                f"⚠️ [ORB LIVE] 루프 오류 — 주문 중지 "
+                f"| {type(exc).__name__}: {exc}",
+                telegram=True,
             )
-            time.sleep(10)
+            state["halted_reason"] = (
+                f"runtime exception: {type(exc).__name__}: {str(exc)[:180]}"
+            )
+            _paper_orb_save_state(state)
+            break
 
 
 if __name__ == "__main__":
