@@ -256,7 +256,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
         self.assertIn(
-            "완료봉 가격 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
+            "마지막 완료봉 가격 참고 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
             message,
         )
 
@@ -556,7 +556,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
     def test_market_timing_notifier_suppresses_neutral_score_changes(self):
         start = REGIME.index("def _market_regime_notify_direction_change(")
-        end = REGIME.index("def _market_regime_publish_status(", start)
+        end = REGIME.index("def _market_regime_startup_direction_notice(", start)
         notifier = REGIME[start:end]
         self.assertIn('action = "BUY" if direction == "BULLISH" else "SELL"', notifier)
         self.assertIn('if direction == "NEUTRAL":', notifier)
