@@ -1,5 +1,6 @@
 """Regression tests for the extracted KIS account and live-holdings runtime."""
 import threading
+import time as time_module
 import unittest
 
 from account_runtime import _account_usa_empty_snapshot_is_suspicious, install_account_runtime
@@ -19,9 +20,12 @@ class AccountRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.namespace = {
             "BALANCE_QUERY_LOCK": threading.RLock(),
+            "time": time_module,
+            "LIVE_CONFIG": {},
+            "log_event_keepalive": lambda *args, **kwargs: None,
             "BALANCE_CACHE": {
                 "USA": {
-                    "timestamp": 123.0,
+                    "timestamp": time_module.time(),
                     "total_eval": 500.0,
                     "cash": 120.0,
                     "holdings": {
@@ -91,6 +95,16 @@ class AccountRuntimeTests(unittest.TestCase):
             )
         )
 
+    def test_cold_start_snapshot_with_actual_holdings_is_accepted(self):
+        self.assertFalse(
+            _account_usa_empty_snapshot_is_suspicious(
+                {"total_eval": 0.0, "cash": 0.0, "holdings": {}},
+                500.0,
+                120.0,
+                {"SOXL": {"qty": 4, "current_price": 95.0}},
+            )
+        )
+
     def test_empty_usa_snapshot_is_not_rejected_without_prior_holdings(self):
         self.assertFalse(
             _account_usa_empty_snapshot_is_suspicious(
@@ -154,6 +168,14 @@ class AccountRuntimeTests(unittest.TestCase):
             {"SOXL": {"qty": 4}},
         )
         self.assertIsNone(self.namespace["_decision_engine_market_holdings"]("OTHER"))
+
+    def test_market_holdings_adapter_blocks_stale_usa_balance_cache(self):
+        self.namespace["BALANCE_CACHE"]["USA"]["timestamp"] = time_module.time() - 120.0
+        self.assertIsNone(self.namespace["_decision_engine_market_holdings"]("USA"))
+
+    def test_market_holdings_adapter_blocks_missing_usa_balance_cache(self):
+        self.namespace["BALANCE_CACHE"]["USA"]["timestamp"] = 0.0
+        self.assertIsNone(self.namespace["_decision_engine_market_holdings"]("USA"))
 
     def test_holding_quantity_adapter_uses_market_specific_helpers(self):
         self.assertEqual(
