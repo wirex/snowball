@@ -1452,6 +1452,7 @@ def _market_regime_kor_result(now_kst, market):
     domestic = dict(domestic) if isinstance(domestic, dict) else {}
     snapshot = {
         "off_session": not is_kor_regular,
+        "usa_session": get_usa_session(now_kst),
         "futures": domestic.get("futures"),
         "stocks": domestic.get("stocks") if isinstance(domestic.get("stocks"), dict) else {},
         "us_market": us_market if isinstance(us_market, dict) else {},
