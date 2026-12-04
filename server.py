@@ -4839,6 +4839,23 @@ def kis_request(method, url, **kwargs):
 
     request_target = str(url).split("?", 1)[0]
 
+    def _safe_error_detail(error):
+        # requests 예외의 URL query에서 계좌번호/인증 파라미터를 숨긴다.
+        detail = str(error)
+        detail = re.sub(
+            r"(\burl:\s*[^?\s]+)\?[^\s)]*",
+            r"\1?<query-redacted>",
+            detail,
+            flags=re.IGNORECASE,
+        )
+        detail = re.sub(
+            r"\b(CANO|APP_KEY|APP_SECRET|ACCESS_TOKEN|AUTH|KEYB)=([^&\s)]+)",
+            r"\1=<redacted>",
+            detail,
+            flags=re.IGNORECASE,
+        )
+        return detail[:240]
+
     with KIS_API_LOCK:
         now = time.monotonic()
 
@@ -4947,7 +4964,7 @@ def kis_request(method, url, **kwargs):
                 f"⏰ [KIS API] {method} {request_target} ConnectTimeout"
                 f" | elapsed={elapsed_sec:.2f}s"
                 f" | consecutive={failure_count}"
-                f" | detail={str(exc)[:240]}"
+                f" | detail={_safe_error_detail(exc)}"
             )
             raise
 
@@ -4967,7 +4984,7 @@ def kis_request(method, url, **kwargs):
                 f"⏰ [KIS API] {method} {request_target} ReadTimeout"
                 f" | elapsed={elapsed_sec:.2f}s"
                 f" | TCP 연결 후 응답 대기 시간 초과"
-                f" | detail={str(exc)[:240]}"
+                f" | detail={_safe_error_detail(exc)}"
             )
             if was_half_open:
                 log_to_file("✅ [KIS CIRCUIT] TCP 연결 복구 확인(ReadTimeout); 회로차단 해제")
@@ -4993,7 +5010,7 @@ def kis_request(method, url, **kwargs):
             log_to_file(
                 f"⏰ [KIS API] {method} {request_target} {type(exc).__name__}"
                 f" | elapsed={elapsed_sec:.2f}s"
-                f" | detail={str(exc)[:240]}"
+                f" | detail={_safe_error_detail(exc)}"
             )
             raise
 
@@ -5011,7 +5028,7 @@ def kis_request(method, url, **kwargs):
                 log_to_file(
                     f"🛑 [KIS CIRCUIT] HALF-OPEN 확인 요청 실패"
                     f" | {KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 추가 차단"
-                    f" | {type(exc).__name__}: {str(exc)[:160]}"
+                    f" | {type(exc).__name__}: {_safe_error_detail(exc)[:160]}"
                 )
 
             log_to_file(
