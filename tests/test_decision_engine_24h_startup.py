@@ -96,7 +96,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn('if not _market_regime_mode_selected("KOR"):', tick)
         self.assertNotIn('if not _market_regime_mode_selected("KOR"):', worker)
         apply_start = REGIME.index("def _market_regime_apply_direction(")
-        apply_end = REGIME.index("def _market_regime_initial_entry_confirmation(", apply_start)
+        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
         apply_direction = REGIME[apply_start:apply_end]
         self.assertIn("if not _market_regime_mode_selected(mode):", apply_direction)
         self.assertIn("_market_regime_engine_window_wait_result", strategy)
@@ -138,7 +138,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         # The selected market remains the only market allowed to place orders.
         apply_start = REGIME.index("def _market_regime_apply_direction(")
-        apply_end = REGIME.index("def _market_regime_initial_entry_confirmation(", apply_start)
+        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
         apply_direction = REGIME[apply_start:apply_end]
         self.assertIn("if not _market_regime_mode_selected(mode):", apply_direction)
 
