@@ -263,9 +263,15 @@ def _market_regime_status_message(
                 else "🟡"
             )
             suffix = f"{value:+.1f}점" if value is not None else "N/A"
+            factor_weight = _safe_float(weights.get(key), 0.0)
+            weight_text = (
+                f"{factor_weight:.0f}%"
+                if abs(factor_weight - round(factor_weight)) < 0.05
+                else f"{factor_weight:.1f}%"
+            )
             lines.append(
                 f"  - {contribution_light} {factor_labels[key]}: {suffix} "
-                f"({_safe_float(weights.get(key), 0.0):.0f}%)"
+                f"({weight_text})"
             )
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
