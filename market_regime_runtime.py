@@ -263,22 +263,12 @@ def _market_regime_status_message(
             "VIXY": "VIXY 변동성 ETF", "USO": "USO 원유 ETF",
             "IEF": "IEF 미국채 ETF", "UUP": "UUP 달러 ETF",
         }
-        lines.append("• 신호등 기준: 🟢 시장에 유리한 기여 | 🔴 시장에 불리한 기여 | 🟡 중립/미산출")
-        lines.append("  - VIXY·USO·UUP는 역방향 보정 후 시장기여 점수로 표시")
+        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 미산출 | 원시점수→시장기여")
+        lines.append("  - VIXY·USO·UUP는 역방향 보정")
         for key in USA_ETF_DISPLAY_ORDER:
             value = _safe_float(factors.get(key), None)
             row = rows.get(key) if isinstance(rows.get(key), dict) else {}
-            raw_signal_score = _safe_float(row.get("raw_signal_score"), None)
-            inverse_adjustment = bool(row.get("inverse_adjustment")) or key in {"VIXY", "USO", "UUP"}
-            if value is None:
-                suffix = "N/A"
-            elif inverse_adjustment and raw_signal_score is not None:
-                suffix = (
-                    f"원시 추세·모멘텀 {raw_signal_score:+.1f} → "
-                    f"시장기여 {value:+.1f}점"
-                )
-            else:
-                suffix = f"시장기여 {value:+.1f}점"
+            raw_signal_score = _safe_float(row.get("raw_signal_score"), value)
             # component_scores are already normalized into market contribution:
             # positive helps broad risk assets, negative is adverse. Raw quote changes
             # shown below are informational only and never determine the traffic light.
@@ -287,15 +277,34 @@ def _market_regime_status_message(
                 else "🔴" if value is not None and value < 0.0
                 else "🟡"
             )
+            base_weight = _safe_float(weights.get(key), 0.0)
+            effective_weight = _safe_float(
+                effective_weights.get(key, base_weight), base_weight
+            )
+            # The total Decision Engine score uses the fixed base factor weight.
+            # Effective weight is used only for directional-consensus confidence.
+            weighted_contribution = (
+                value * base_weight / 100.0 if value is not None else 0.0
+            )
+            raw_label = (
+                f"{raw_signal_score:+.1f}→{value:+.1f}"
+                if value is not None and raw_signal_score is not None
+                else "N/A"
+            )
+            weight_label = f"{base_weight:.0f}%"
+            if effective_weight + 0.001 < base_weight:
+                weight_label += f"(합의 {effective_weight:.1f}%)"
+            suffix = (
+                f"{raw_label} | {weight_label} 반영 "
+                f"{weighted_contribution:+.2f}점"
+            )
             price = _safe_float(row.get("last_value"), None)
             previous_close = _safe_float(row.get("previous_close"), None)
             previous_cycle = str(row.get("previous_close_cycle_key") or "").strip()
             if price is None:
                 price_suffix = ""
             elif previous_close is None or previous_close <= 0:
-                price_suffix = (
-                    f" | 마지막 완료봉 가격 참고 ${price:,.2f} (전일 종가 비교 불가)"
-                )
+                price_suffix = f" | ${price:,.2f}"
             else:
                 price_change = price - previous_close
                 price_change_pct = price_change / previous_close * 100.0
@@ -305,28 +314,18 @@ def _market_regime_status_message(
                     else f"-${abs(price_change):,.2f}"
                 )
                 previous_date = (
-                    f"{previous_cycle[5:7]}/{previous_cycle[8:10]} 종가"
+                    f"{previous_cycle[5:7]}/{previous_cycle[8:10]}"
                     if len(previous_cycle) >= 10
                     and previous_cycle[4:5] == "-"
-                    else "전일 종가"
+                    else "전일"
                 )
                 price_suffix = (
-                    f" | 마지막 완료봉 가격 참고 ${price:,.2f} "
-                    f"({previous_date} ${previous_close:,.2f} 대비 "
-                    f"{price_change_pct:+.2f}%, {price_change_text})"
+                    f" | ${price:,.2f} "
+                    f"({price_change_pct:+.2f}%, {price_change_text} vs "
+                    f"{previous_date} ${previous_close:,.2f})"
                 )
-            base_weight = _safe_float(weights.get(key), 0.0)
-            effective_weight = _safe_float(
-                effective_weights.get(key, base_weight), base_weight
-            )
-            weight_label = (
-                f"{base_weight:.0f}%→{effective_weight:.1f}% 유효"
-                if effective_weight + 0.001 < base_weight
-                else f"{base_weight:.0f}%"
-            )
             lines.append(
-                f"  - {contribution_light} {names[key]}: {suffix} "
-                f"({weight_label}){price_suffix}"
+                f"  - {contribution_light} {names[key]}: {suffix}{price_suffix}"
             )
         us_scores = factors
         us_weights = weights
