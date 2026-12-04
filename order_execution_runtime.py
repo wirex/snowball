@@ -162,7 +162,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             f"(누적 {accumulated_bought_qty}주)",
         )
 
-        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct, is_daily_strategy=is_daily_strategy):
+        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct, single_attempt=single_attempt, is_daily_strategy=is_daily_strategy):
             order_result=get_current_order_result()
             filled_now=float(order_result.get("filled_qty",0) or 0)
             if filled_now<=0:
