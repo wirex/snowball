@@ -93,7 +93,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.14"
+VERSION = "12.04.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
