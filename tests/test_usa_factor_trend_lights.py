@@ -144,10 +144,14 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
 
         self.assertEqual(rising_reason, "")
         self.assertEqual(falling_reason, "")
+        self.assertGreater(rising_row["raw_signal_score"], 0.0)
         self.assertLess(rising_signal, 0.0)
         self.assertLess(rising_row["score"], 0.0)
+        self.assertTrue(rising_row["inverse_adjustment"])
+        self.assertLess(falling_row["raw_signal_score"], 0.0)
         self.assertGreater(falling_signal, 0.0)
         self.assertGreater(falling_row["score"], 0.0)
+        self.assertTrue(falling_row["inverse_adjustment"])
 
     def test_adverse_vixy_contribution_is_red_even_when_raw_quote_is_up(self):
         namespace = {
@@ -170,6 +174,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 "factor_weights": {"VIXY": 12.0},
                 "factor_rows": {
                     "VIXY": {
+                        "raw_signal_score": -47.3,
+                        "inverse_adjustment": True,
                         "last_value": 18.32,
                         "previous_close": 18.28,
                         "previous_close_cycle_key": "2026-12-03",
@@ -184,7 +190,10 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
 
         self.assertIn("🟢 시장에 유리한 기여", message)
         self.assertIn("🔴 시장에 불리한 기여", message)
-        self.assertIn("🔴 VIXY 변동성 ETF: 시장기여 -47.3점", message)
+        self.assertIn(
+            "🔴 VIXY 변동성 ETF: 원시 추세·모멘텀 -47.3 → 시장기여 -47.3점",
+            message,
+        )
         self.assertIn("원시 가격 참고", message)
         self.assertIn("+0.22%", message)
 
