@@ -1,3 +1,5 @@
+**KOR/USA restart direction summary — 12.04.07:** After the first fresh selected-market sample following a restart, send one compact Telegram message showing both KOR and USA directions. The active market uses its fresh result; the other market shows its last saved direction, score, and evaluation time, or a clear analysis-waiting label when no record exists. This is display-only; market selection, scoring, direction confirmation, AUTO/MANUAL controls, order routing, session gates, and risk rules are unchanged.
+
 **Regression test alignment — 12.04.06:** Update four stale assertions to match the completed-bar price label, worksheet order-window label, and NEUTRAL notifier function boundary. No production scoring, Telegram timing, order authorization, or risk behavior changes.
 
 **Explicit Telegram order authorization — 12.03.32:** Direct `/b`, `/bu`, and `/buy` commands are user-authorized actions and do not depend on either `/auto` or the legacy `/manual` toggle. `/auto` controls only strategy-originated automatic orders. Direct commands still pass the configured order-time/session gate, fresh KIS balance checks, duplicate-position protection, order verification, and captured stop/profit management.
@@ -452,7 +454,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.04.06 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.04.06".
+12.04.07 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.04.07".
 
 
 ## Legacy market-tag compatibility — 11.30.01

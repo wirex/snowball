@@ -193,7 +193,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
 
     def test_startup_direction_notice_waits_for_fresh_valid_selected_market_sample_and_sends_once(self):
         messages = []
-        pending = {"USA"}
+        pending = {"KOR", "USA"}
         fixed_now = datetime(
             2026, 12, 3, 10, 45, tzinfo=timezone(timedelta(hours=9))
         )
@@ -207,15 +207,18 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         namespace = {
             "__builtins__": __builtins__,
             "LIVE_CONFIG": {
-                "SHEET_CURRENT_MODE": "USA",
-                "RAW_CURRENT_MODE": "USA",
-                "CURRENT_MODE": "USA",
+                "SHEET_CURRENT_MODE": "AUTO",
+                "RAW_CURRENT_MODE": "AUTO",
+                "CURRENT_MODE": "AUTO",
                 "DUAL_MARKET_MONITOR_ENABLED": True,
                 "_STARTUP_DIRECTION_NOTICE_PENDING": pending,
             },
-            "CURRENT_MODE": "USA",
+            "CURRENT_MODE": "AUTO",
             "_as_kst_datetime": lambda value=None: value or fixed_now,
             "_safe_float": safe_float,
+            "datetime": datetime,
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
             "get_usa_session": lambda _now=None: "DAY",
             "send_telegram_message": (
                 lambda message, **kwargs: messages.append(message) or True
@@ -225,6 +228,16 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         }
         installed = install_market_regime_runtime(namespace)
         namespace.update(installed)
+        namespace["_market_regime_state_load"] = lambda: {
+            "markets": {
+                "KOR": {
+                    "last_result_direction": "BEARISH",
+                    "last_score": -21.50,
+                    "last_eval_key": "202612030945",
+                },
+                "USA": {},
+            }
+        }
         notice = installed["_market_regime_startup_direction_notice"]
 
         # DATA_WAIT must not be presented as a current confirmed direction.
@@ -242,11 +255,19 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertTrue(notice("USA", result, now_kst=fixed_now))
         self.assertEqual(len(messages), 1)
         self.assertIn("[USA] [DIRECTION] [DECISION ENGINE] [STARTUP DIRECTION]", messages[0])
-        self.assertIn("BULLISH", messages[0])
-        self.assertNotIn("USA", pending)
+        self.assertIn("KOR/USA 양 시장 방향 확인", messages[0])
+        self.assertIn("• KOR: 🔴 BEARISH", messages[0])
+        self.assertIn("점수 -21.50/100", messages[0])
+        self.assertIn("• USA: 🟢 BULLISH", messages[0])
+        self.assertIn("이번 재시작 새 완료봉", messages[0])
+        self.assertEqual(pending, set())
 
-        # The boot summary cannot repeat during the same process.
+        # One combined boot summary covers both selected markets and cannot repeat.
         self.assertFalse(notice("USA", result, now_kst=fixed_now))
+        self.assertFalse(notice("KOR", {
+            "evaluated": True, "status": "READY", "direction": "BEARISH",
+            "score": -20.0, "confidence": 80.0,
+        }, now_kst=fixed_now))
         self.assertEqual(len(messages), 1)
 
     def test_startup_direction_notice_does_not_send_unselected_market(self):
