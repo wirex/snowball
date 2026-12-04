@@ -150,16 +150,19 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertEqual(len(messages), 1)
         self.assertIn("알림 동작: BUY", messages[0])
 
-    def test_notifier_runs_from_publisher_but_full_status_is_not_sent(self):
+    def test_publisher_sends_each_distinct_full_status_to_telegram(self):
         path = Path(__file__).resolve().parents[1] / "market_regime_runtime.py"
         source = path.read_text(encoding="utf-8")
         start = source.index("def _market_regime_publish_status(")
         end = source.index("def _market_regime_try_buy(", start)
         publisher = source[start:end]
         self.assertIn("_market_regime_notify_direction_change(", publisher)
-        self.assertNotIn("send_telegram_message(", publisher)
+        self.assertIn("send_telegram_message(", publisher)
+        self.assertIn("include_quality_diagnostics=False", publisher)
+        self.assertIn("result.get(\"evaluated\") is False", publisher)
+        self.assertIn("result.get(\"duplicate_bar\")", publisher)
 
-    def test_telegram_gate_does_not_allow_session_or_full_status_messages(self):
+    def test_telegram_gate_allows_full_decision_status_messages(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
         source = path.read_text(encoding="utf-8")
         start = source.index("def send_telegram_message(")
@@ -168,11 +171,11 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         gate = source[gate_start:gate_end]
         self.assertIn("_manual_command_output", gate)
         self.assertIn("_verified_trade_fill", gate)
+        self.assertIn("_telegram_decision_status", gate)
         self.assertIn("_telegram_market_timing", gate)
         self.assertIn("_telegram_startup_direction", gate)
         self.assertNotIn("_telegram_session_boundary", gate)
         self.assertNotIn("_telegram_startup_notice", gate)
-        self.assertNotIn("_telegram_decision_status", gate)
 
     def test_timing_bypasses_regular_open_warmup_and_usa_gap_quiet(self):
         path = Path(__file__).resolve().parents[1] / "server.py"
@@ -184,6 +187,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         )
         token_start = source.index("    token = CONFIG.get(\"TELEGRAM_TOKEN\")", warmup_start)
         warmup = source[warmup_start:token_start]
+        self.assertIn("and not _telegram_decision_status", warmup)
         self.assertIn("and not _telegram_market_timing", warmup)
         self.assertIn("and not _telegram_startup_direction", warmup)
         gap_start = source.index("    if (\n        _telegram_usa_gap", start)
