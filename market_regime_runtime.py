@@ -250,7 +250,7 @@ def _market_regime_status_message(
             "K200F": "KOSPI200 선물", "SAMSUNG": "삼성전자",
             "SK_HYNIX": "SK하이닉스", "US_MARKET": "미국시장 종합",
         }
-        lines.append("• 🟢 유리 / 🔴 불리 / 🟡 중립·미산출 | 시장기여 점수")
+        lines.append("• 시장기여 점수 | 🟢 유리 / 🔴 불리 / 🟡 중립·미산출")
         for key in ("K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"):
             value = _safe_float(factors.get(key), None)
             displayed_contribution = (
