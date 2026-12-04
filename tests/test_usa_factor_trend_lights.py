@@ -137,6 +137,67 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertIn("🔴 VIXY 변동성 ETF: -0.2→-0.2", message)
         self.assertIn("🟢 USO 원유 ETF: +0.2→+0.2", message)
 
+    def test_kor_component_and_us_context_rows_show_matching_traffic_lights(self):
+        namespace = {
+            "_safe_float": _safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "get_usa_session": lambda _value: "PREMARKET",
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "dtime": __import__("datetime").time,
+            "KOR_HOLIDAYS": set(),
+        }
+        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        result = {
+            "direction": "NEUTRAL",
+            "status": "READY",
+            "score": 9.01,
+            "confidence": 82.0,
+            "reason": "test",
+            "details": {
+                "component_scores": {
+                    "K200F": 24.1, "SAMSUNG": 1.6,
+                    "SK_HYNIX": 7.8, "US_MARKET": -12.6,
+                },
+                "factor_weights": {
+                    "K200F": 40.0, "SAMSUNG": 20.0,
+                    "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+                },
+                "us_market_scores": {
+                    "QQQ": -5.9, "SOXX": -20.1, "VIXY": -38.0,
+                    "USO": 10.7, "IEF": -0.04, "UUP": -0.5,
+                },
+                "us_market_weights": {
+                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
+                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                },
+                "us_market_rows": {
+                    "QQQ": {"proxy_symbol": "QQQ"},
+                    "SOXX": {"proxy_symbol": "SOXX"},
+                    "VIXY": {"proxy_symbol": "VIXY"},
+                    "USO": {"proxy_symbol": "USO"},
+                    "IEF": {"proxy_symbol": "IEF"},
+                    "UUP": {"proxy_symbol": "UUP"},
+                },
+            },
+        }
+        now_kst = datetime(
+            2026, 12, 4, 21, 31, tzinfo=timezone(timedelta(hours=9))
+        )
+        message = builder("KOR", result, now_kst, include_quality_diagnostics=False)
+
+        for expected in (
+            "  - 🟢 KOSPI200 선물: +24.1점 (40%)",
+            "  - 🟢 삼성전자: +1.6점 (20%)",
+            "  - 🟢 SK하이닉스: +7.8점 (20%)",
+            "  - 🔴 미국시장 종합: -12.6점 (20%)",
+            "  - 🔴 QQQ[QQQ]: -5.9 (30%)",
+            "  - 🔴 SOXX[SOXX]: -20.1 (30%)",
+            "  - 🟡 IEF[IEF]: -0.0 (12%)",
+            "  - 🔴 UUP[UUP]: -0.5 (8%)",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, message)
+
     def test_vixy_rising_raw_risk_signal_becomes_negative_market_contribution(self):
         from forecast_engine import _factor_signal
 
