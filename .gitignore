@@ -30,3 +30,6 @@ ai_trade_review.json.tmp
 # Paper-only ORB simulator runtime state
 paper_orb_state.json
 paper_orb_state.json.tmp
+
+# Shared lock for mutually exclusive server.py / paper.py runners
+.snowball_runtime.lock
