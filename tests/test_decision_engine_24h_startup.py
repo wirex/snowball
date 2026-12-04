@@ -493,7 +493,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("or _telegram_market_timing", send)
         self.assertIn("not _telegram_market_timing", send)
         self.assertNotIn("or _telegram_session_boundary", send)
-        self.assertIn("or _telegram_decision_status", send)
+        self.assertNotIn("or _telegram_decision_status", send)
 
     def test_status_output_is_score_first_and_contains_factor_breakdown(self):
         self.assertIn("[{mode}] [DIRECTION] [DECISION ENGINE] 총점", REGIME)
@@ -546,13 +546,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("*order_window_lines", notice)
         self.assertIn("start_lines.extend(order_window_lines)", notice)
 
-    def test_status_publisher_sends_per_sample_status_and_keeps_sheet_logging(self):
+    def test_status_publisher_invokes_filtered_market_timing_notifier(self):
         start = REGIME.index("def _market_regime_publish_status(")
         end = REGIME.index("def _market_regime_try_buy(", start)
         publisher = REGIME[start:end]
         self.assertIn("_market_regime_notify_direction_change(", publisher)
-        self.assertIn("send_telegram_message(", publisher)
-        self.assertIn("include_quality_diagnostics=False", publisher)
+        self.assertNotIn("send_telegram_message(", publisher)
         self.assertIn("log_to_all(", publisher)
 
     def test_market_timing_notifier_suppresses_neutral_score_changes(self):
@@ -583,26 +582,21 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("• 매수 체결시각:", TRADES)
         self.assertIn("• 매도 체결시각:", TRADES)
 
-    def test_detailed_status_writes_each_distinct_bar_to_sheet_and_telegram(self):
+    def test_detailed_sheet_status_writes_each_distinct_evaluated_bar(self):
         sheet_rows = []
         telegram_statuses = []
-        telegram_messages = []
         namespace = {
             "_as_kst_datetime": lambda value=None: value,
             "_market_regime_notify_direction_change": lambda mode, result, **_kwargs: (
                 telegram_statuses.append(f"{mode}:{result.get('bar_key')}:{result.get('status')}") or True
             ),
-            "_market_regime_status_message": lambda mode, result, now_kst=None, include_quality_diagnostics=True: (
-                f"{mode}:{result.get('bar_key')}:{include_quality_diagnostics}"
-            ),
-            "send_telegram_message": lambda message, **kwargs: (
-                telegram_messages.append(message) or True
+            "_market_regime_status_message": lambda mode, result, now_kst=None: (
+                f"{mode}:{result.get('bar_key')}"
             ),
             "log_to_all": lambda column, message, trend_direction=None: sheet_rows.append(
                 (column, message, trend_direction)
             ),
             "_market_regime_startup_direction_notice": lambda *args, **kwargs: False,
-            "log_event_keepalive": lambda *args, **kwargs: None,
             "COL_SUMM": 14,
         }
         publish = install_market_regime_runtime(namespace)["_market_regime_publish_status"]
@@ -613,7 +607,8 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
             {"evaluated": True, "bar_key": "bar-1", "direction": "NEUTRAL"},
             start,
         ))
-        # A second distinct completed bar is published; duplicate snapshots are not.
+        # A second distinct bar with the same NEUTRAL state is written to the sheet.
+        # Duplicate snapshots never create duplicate sheet rows or timing notifications.
         self.assertTrue(publish(
             "USA",
             {"evaluated": True, "bar_key": "bar-2", "direction": "NEUTRAL"},
@@ -625,17 +620,12 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
              "direction": "NEUTRAL"},
             start + timedelta(seconds=20),
         ))
-        self.assertEqual([row[1] for row in sheet_rows], [
-            "USA:bar-1:True", "USA:bar-2:True"
-        ])
+        self.assertEqual([row[1] for row in sheet_rows], ["USA:bar-1", "USA:bar-2"])
         self.assertEqual([row[2] for row in sheet_rows], ["NEUTRAL", "NEUTRAL"])
         self.assertEqual(
             telegram_statuses,
             ["USA:bar-1:None", "USA:bar-2:None", "USA:bar-2:None"],
         )
-        self.assertEqual(telegram_messages, [
-            "USA:bar-1:False", "USA:bar-2:False"
-        ])
         publish_source_start = REGIME.index("def _market_regime_publish_status(")
         publish_source_end = REGIME.index("def _market_regime_try_buy(", publish_source_start)
         publish_source = REGIME[publish_source_start:publish_source_end]
