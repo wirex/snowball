@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.04.06"
+VERSION = "12.04.08"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
