@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.04.10
+# Version: 12.04.11
+# 12.04.11: Add KIS connect-timeout circuit breaker and distinguish connect/read timeouts.
 # 12.04.10: Compact USA ETF factor rows and show weighted total-score impact.
 # 12.04.09: Arm restart notices for every selected KOR/USA market.
 # 12.04.06: Align final regression assertions with current status and timing boundaries.
@@ -89,7 +90,7 @@ are installed from focused runtime modules.
 # 12.01.23: Allow prior-session USO data off-session and decode KIS permission errors.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
-VERSION = "12.04.10"
+VERSION = "12.04.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -477,8 +478,21 @@ KIS_LAST_REQUEST_TIME = 0.0
 KIS_REQUEST_COUNT = 0
 KIS_LAST_REQUEST_TS = 0.0
 
+# 12.04.11: Stop request pileups when the shared KIS gateway cannot establish TCP connections.
+KIS_CONNECT_TIMEOUT_THRESHOLD = 3
+KIS_CIRCUIT_COOLDOWN_SEC = 60.0
+KIS_CONNECT_TIMEOUT_COUNT = 0
+KIS_CIRCUIT_OPEN_UNTIL = 0.0
+KIS_CIRCUIT_HALF_OPEN = False
+KIS_CIRCUIT_LAST_LOG_TS = 0.0
+KIS_CIRCUIT_LOG_INTERVAL_SEC = 15.0
+
 # 락
 KIS_API_LOCK = threading.Lock()
+
+
+class KISCircuitOpenError(requests.exceptions.ConnectionError):
+    """KIS gateway circuit is cooling down; the network request was not sent."""
 # 11.28.06: Serialize K200F pre-open sampling and cache the prior night session summary.
 K200F_PREOPEN_LOCK = threading.Lock()
 KOR_NXT_PREMARKET_LOCK = threading.Lock()
@@ -4814,30 +4828,87 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
 
 def kis_request(method, url, **kwargs):
-    """한국투자증권 REST API 공통 호출 (타임아웃 + 유량 제어)"""
+    """한국투자증권 REST API 공통 호출 (유량 제어 + 연결 장애 회로차단기)"""
     global KIS_LAST_REQUEST_TIME, KIS_REQUEST_COUNT, KIS_LAST_REQUEST_TS
+    global KIS_CONNECT_TIMEOUT_COUNT, KIS_CIRCUIT_OPEN_UNTIL
+    global KIS_CIRCUIT_HALF_OPEN, KIS_CIRCUIT_LAST_LOG_TS
 
     method = method.upper()
     if "timeout" not in kwargs:
         kwargs["timeout"] = 5
 
+    request_target = str(url).split("?", 1)[0]
+
+    def _safe_error_detail(error):
+        # requests 예외의 URL query에서 계좌번호/인증 파라미터를 숨긴다.
+        detail = str(error)
+        detail = re.sub(
+            r"(\burl:\s*[^?\s]+)\?[^\s)]*",
+            r"\1?<query-redacted>",
+            detail,
+            flags=re.IGNORECASE,
+        )
+        detail = re.sub(
+            r"\b(CANO|APP_KEY|APP_SECRET|ACCESS_TOKEN|AUTH|KEYB)=([^&\s)]+)",
+            r"\1=<redacted>",
+            detail,
+            flags=re.IGNORECASE,
+        )
+        return detail[:240]
+
     with KIS_API_LOCK:
         now = time.monotonic()
+
+        # OPEN 상태에서는 네트워크 호출을 보내지 않고 즉시 실패시킨다.
+        # 락이 전체 요청을 직렬화하므로 cooldown 만료 후 첫 호출 하나만
+        # HALF-OPEN 복구 확인 요청(probe)을 수행한다.
+        if KIS_CIRCUIT_OPEN_UNTIL > 0:
+            remaining = KIS_CIRCUIT_OPEN_UNTIL - now
+            if remaining > 0:
+                if now - KIS_CIRCUIT_LAST_LOG_TS >= KIS_CIRCUIT_LOG_INTERVAL_SEC:
+                    log_to_file(
+                        f"🛡️ [KIS CIRCUIT] OPEN | 남은 차단시간={remaining:.1f}s"
+                        f" | 요청 생략: {method} {request_target}"
+                    )
+                    KIS_CIRCUIT_LAST_LOG_TS = now
+                raise KISCircuitOpenError(
+                    f"KIS API connection circuit is open; retry in {remaining:.1f}s"
+                )
+
+            if not KIS_CIRCUIT_HALF_OPEN:
+                KIS_CIRCUIT_HALF_OPEN = True
+                KIS_CIRCUIT_LAST_LOG_TS = now
+                log_to_file(
+                    f"🔄 [KIS CIRCUIT] HALF-OPEN | 연결 복구 확인 요청: "
+                    f"{method} {request_target}"
+                )
+
         elapsed = now - KIS_LAST_REQUEST_TIME
         if elapsed < KIS_MIN_REQUEST_INTERVAL:
             time.sleep(KIS_MIN_REQUEST_INTERVAL - elapsed)
 
+        request_started = time.monotonic()
         try:
             response = requests.request(method, url, **kwargs)
-            KIS_LAST_REQUEST_TIME = time.monotonic()
+            request_finished = time.monotonic()
+            KIS_LAST_REQUEST_TIME = request_finished
             KIS_LAST_REQUEST_TS = time.time()
             KIS_REQUEST_COUNT += 1
 
+            had_connection_failures = KIS_CONNECT_TIMEOUT_COUNT > 0
+            was_half_open = KIS_CIRCUIT_HALF_OPEN
+            was_circuit_open = KIS_CIRCUIT_OPEN_UNTIL > 0
+            KIS_CONNECT_TIMEOUT_COUNT = 0
+            KIS_CIRCUIT_OPEN_UNTIL = 0.0
+            KIS_CIRCUIT_HALF_OPEN = False
+            KIS_CIRCUIT_LAST_LOG_TS = 0.0
+            if had_connection_failures or was_half_open or was_circuit_open:
+                log_to_file(
+                    f"✅ [KIS CIRCUIT] 연결 복구 확인 | HTTP {response.status_code}"
+                    f" | elapsed={request_finished - request_started:.2f}s"
+                )
+
             if response.status_code == 403:
-                request_target = str(url).split("?", 1)[0]
-                if "://" in request_target:
-                    request_target = request_target.split("://", 1)[1]
-                    request_target = "/" + request_target.split("/", 1)[1] if "/" in request_target else "/"
                 content_type = str(
                     (getattr(response, "headers", {}) or {}).get("Content-Type") or ""
                 ).split(";", 1)[0]
@@ -4855,13 +4926,115 @@ def kis_request(method, url, **kwargs):
 
             return response
 
-        except requests.exceptions.Timeout:
-            KIS_LAST_REQUEST_TIME = time.monotonic()
-            log_to_file(f"⏰ [KIS API] {method} {url} 요청 시간 초과 (Timeout)")
+        except requests.exceptions.ConnectTimeout as exc:
+            request_finished = time.monotonic()
+            KIS_LAST_REQUEST_TIME = request_finished
+            elapsed_sec = request_finished - request_started
+
+            if KIS_CIRCUIT_HALF_OPEN:
+                # 복구 probe에서도 연결이 되지 않으면 즉시 cooldown을 다시 시작한다.
+                KIS_CIRCUIT_OPEN_UNTIL = request_finished + KIS_CIRCUIT_COOLDOWN_SEC
+                KIS_CIRCUIT_HALF_OPEN = False
+                KIS_CONNECT_TIMEOUT_COUNT = 0
+                KIS_CIRCUIT_LAST_LOG_TS = request_finished
+                log_to_file(
+                    f"🛑 [KIS CIRCUIT] 복구 확인 실패 | "
+                    f"{KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 추가 차단"
+                )
+                failure_count = "HALF-OPEN"
+            else:
+                KIS_CONNECT_TIMEOUT_COUNT += 1
+                failure_count = (
+                    f"{KIS_CONNECT_TIMEOUT_COUNT}/{KIS_CONNECT_TIMEOUT_THRESHOLD}"
+                )
+                if KIS_CONNECT_TIMEOUT_COUNT >= KIS_CONNECT_TIMEOUT_THRESHOLD:
+                    KIS_CIRCUIT_OPEN_UNTIL = (
+                        request_finished + KIS_CIRCUIT_COOLDOWN_SEC
+                    )
+                    KIS_CONNECT_TIMEOUT_COUNT = 0
+                    KIS_CIRCUIT_HALF_OPEN = False
+                    KIS_CIRCUIT_LAST_LOG_TS = request_finished
+                    log_to_file(
+                        f"🛑 [KIS CIRCUIT] ConnectTimeout "
+                        f"{KIS_CONNECT_TIMEOUT_THRESHOLD}회 연속 발생"
+                        f" | {KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 요청 차단"
+                    )
+
+            log_to_file(
+                f"⏰ [KIS API] {method} {request_target} ConnectTimeout"
+                f" | elapsed={elapsed_sec:.2f}s"
+                f" | consecutive={failure_count}"
+                f" | detail={_safe_error_detail(exc)}"
+            )
             raise
-        except Exception as e:
-            KIS_LAST_REQUEST_TIME = time.monotonic()
-            log_to_file(f"❌ [KIS API] {method} 요청 실패: {url} / {e}")
+
+        except requests.exceptions.ReadTimeout as exc:
+            request_finished = time.monotonic()
+            KIS_LAST_REQUEST_TIME = request_finished
+            elapsed_sec = request_finished - request_started
+
+            # ReadTimeout은 TCP 연결이 성립된 뒤 응답을 기다리다 난 오류이므로
+            # 연결 실패 누적 횟수에는 포함하지 않고 HALF-OPEN도 해제한다.
+            was_half_open = KIS_CIRCUIT_HALF_OPEN
+            KIS_CONNECT_TIMEOUT_COUNT = 0
+            KIS_CIRCUIT_OPEN_UNTIL = 0.0
+            KIS_CIRCUIT_HALF_OPEN = False
+            KIS_CIRCUIT_LAST_LOG_TS = 0.0
+            log_to_file(
+                f"⏰ [KIS API] {method} {request_target} ReadTimeout"
+                f" | elapsed={elapsed_sec:.2f}s"
+                f" | TCP 연결 후 응답 대기 시간 초과"
+                f" | detail={_safe_error_detail(exc)}"
+            )
+            if was_half_open:
+                log_to_file("✅ [KIS CIRCUIT] TCP 연결 복구 확인(ReadTimeout); 회로차단 해제")
+            raise
+
+        except requests.exceptions.Timeout as exc:
+            request_finished = time.monotonic()
+            KIS_LAST_REQUEST_TIME = request_finished
+            elapsed_sec = request_finished - request_started
+            KIS_CONNECT_TIMEOUT_COUNT = 0
+
+            if KIS_CIRCUIT_HALF_OPEN:
+                KIS_CIRCUIT_OPEN_UNTIL = (
+                    request_finished + KIS_CIRCUIT_COOLDOWN_SEC
+                )
+                KIS_CIRCUIT_HALF_OPEN = False
+                KIS_CIRCUIT_LAST_LOG_TS = request_finished
+                log_to_file(
+                    f"🛑 [KIS CIRCUIT] HALF-OPEN 확인 요청 시간 초과"
+                    f" | {KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 추가 차단"
+                )
+
+            log_to_file(
+                f"⏰ [KIS API] {method} {request_target} {type(exc).__name__}"
+                f" | elapsed={elapsed_sec:.2f}s"
+                f" | detail={_safe_error_detail(exc)}"
+            )
+            raise
+
+        except Exception as exc:
+            request_finished = time.monotonic()
+            KIS_LAST_REQUEST_TIME = request_finished
+            KIS_CONNECT_TIMEOUT_COUNT = 0
+
+            if KIS_CIRCUIT_HALF_OPEN:
+                KIS_CIRCUIT_OPEN_UNTIL = (
+                    request_finished + KIS_CIRCUIT_COOLDOWN_SEC
+                )
+                KIS_CIRCUIT_HALF_OPEN = False
+                KIS_CIRCUIT_LAST_LOG_TS = request_finished
+                log_to_file(
+                    f"🛑 [KIS CIRCUIT] HALF-OPEN 확인 요청 실패"
+                    f" | {KIS_CIRCUIT_COOLDOWN_SEC:.0f}s 추가 차단"
+                    f" | {type(exc).__name__}: {_safe_error_detail(exc)[:160]}"
+                )
+
+            log_to_file(
+                f"❌ [KIS API] {method} 요청 실패: {request_target}"
+                f" | {type(exc).__name__}: {str(exc)[:240]}"
+            )
             raise
 
 
