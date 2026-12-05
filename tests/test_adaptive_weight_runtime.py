@@ -1,0 +1,102 @@
+import copy
+import tempfile
+import unittest
+from pathlib import Path
+
+from adaptive_weight_runtime import (
+    USA_ADAPTIVE_BASE_PROFILE,
+    install_adaptive_weight_runtime,
+)
+
+
+class AdaptiveWeightRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp_dir.name) / "adaptive_weights.sqlite3")
+        self.namespace = {"USA_ADAPTIVE_WEIGHTS_DB_PATH": self.db_path}
+        self.installed = install_adaptive_weight_runtime(self.namespace)
+        self.namespace.update(self.installed)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def valid_candidate(self):
+        return {
+            "etf_weights": {
+                "QQQ": 26.0, "SOXX": 36.0, "VIXY": 14.0,
+                "USO": 6.0, "IEF": 9.0, "UUP": 9.0,
+            },
+            "trend_momentum_weights": {"trend": 55.0, "momentum": 45.0},
+            "momentum_horizon_weights": {"1m": 25.0, "5m": 45.0, "15m": 30.0},
+        }
+
+    def test_default_profile_is_well_formed_and_totals_one_hundred(self):
+        profile = copy.deepcopy(USA_ADAPTIVE_BASE_PROFILE)
+        self.assertEqual(sum(profile["etf_weights"].values()), 100.0)
+        self.assertEqual(sum(profile["trend_momentum_weights"].values()), 100.0)
+        self.assertEqual(sum(profile["momentum_horizon_weights"].values()), 100.0)
+
+    def test_candidate_within_daily_limits_is_accepted(self):
+        candidate, error = self.installed["_adaptive_weights_validate_profile"](
+            self.valid_candidate()
+        )
+        self.assertEqual(error, "")
+        self.assertEqual(candidate["etf_weights"]["SOXX"], 36.0)
+        self.assertEqual(candidate["trend_momentum_weights"]["momentum"], 45.0)
+
+    def test_candidate_over_daily_etf_limit_is_rejected(self):
+        candidate = self.valid_candidate()
+        candidate["etf_weights"]["SOXX"] = 39.0
+        candidate["etf_weights"]["QQQ"] = 25.0
+        candidate["etf_weights"]["VIXY"] = 15.0
+        candidate["etf_weights"]["USO"] = 5.0
+        candidate["etf_weights"]["IEF"] = 10.0
+        candidate["etf_weights"]["UUP"] = 6.0
+        accepted, error = self.installed["_adaptive_weights_validate_profile"](candidate)
+        self.assertIsNone(accepted)
+        self.assertIn("일일 변경 한도 초과", error)
+
+    def test_candidate_with_wrong_section_total_is_rejected(self):
+        candidate = self.valid_candidate()
+        candidate["momentum_horizon_weights"]["1m"] = 30.0
+        accepted, error = self.installed["_adaptive_weights_validate_profile"](candidate)
+        self.assertIsNone(accepted)
+        self.assertIn("합계", error)
+
+    def test_only_shadow_profiles_are_returned_for_parallel_scoring(self):
+        save = self.installed["_adaptive_weights_save_daily"]
+        profile_for_day = self.installed["_adaptive_weights_profile_for_day"]
+        candidate = self.valid_candidate()
+        save("2026-12-07", "SHADOW", profile=candidate, reason="test candidate")
+        self.assertEqual(profile_for_day("2026-12-07"), candidate)
+
+        save("2026-12-08", "INVALID_PROPOSAL", profile=candidate)
+        self.assertIsNone(profile_for_day("2026-12-08"))
+
+    def test_shadow_outcome_summary_compares_baseline_and_adaptive_predictions(self):
+        record = self.installed["_adaptive_weights_record_shadow"]
+        resolve = self.installed["_adaptive_weights_resolve_shadow_outcomes"]
+        summary = self.installed["_adaptive_weights_shadow_summary"]
+        snapshot = {"SOXX": {"timestamp": 1000.0, "last": 100.0}}
+        self.assertTrue(record(
+            "2026-12-07",
+            "bar-1",
+            {"score": 15.0, "direction": "BULLISH"},
+            {"score": -15.0, "direction": "BEARISH"},
+            snapshot,
+        ))
+        resolved = resolve([
+            {"timestamp": 1000.0, "close": 100.0},
+            {"timestamp": 1900.0, "close": 101.0},
+        ])
+        self.assertEqual(resolved, 1)
+
+        result = summary(days=20)
+        self.assertEqual(result["market_days"], 1)
+        self.assertEqual(result["resolved_samples"], 1)
+        self.assertEqual(result["baseline"]["accuracy_pct"], 100.0)
+        self.assertEqual(result["adaptive"]["accuracy_pct"], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
