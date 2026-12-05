@@ -1570,8 +1570,18 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         market_date = now_kst.astimezone(
             ZoneInfo("America/New_York")
         ).strftime("%Y-%m-%d")
-        adaptive_profile = _adaptive_weights_profile_for_day(market_date)
-        if adaptive_profile and result.get("evaluated") and not result.get("duplicate_bar"):
+        profile_getter = globals().get("_adaptive_weights_profile_for_day")
+        sample_writer = globals().get("_adaptive_weights_record_shadow")
+        outcome_resolver = globals().get("_adaptive_weights_resolve_shadow_outcomes")
+        adaptive_profile = (
+            profile_getter(market_date) if callable(profile_getter) else None
+        )
+        if (
+            adaptive_profile
+            and callable(sample_writer)
+            and result.get("evaluated")
+            and not result.get("duplicate_bar")
+        ):
             from forecast_engine import score_usa_decision
 
             adaptive_shadow_result = score_usa_decision(
@@ -1579,26 +1589,30 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
                 now_ts=now_kst.timestamp(),
                 adaptive_profile=adaptive_profile,
             )
-            _adaptive_weights_record_shadow(
+            sample_writer(
                 market_date,
                 completed_bar_key,
                 result,
                 adaptive_shadow_result,
                 snapshot,
             )
-        soxx_shadow_bars = _symbol_market_db_get_bars(
-            "SOXX", 1, max_bars=1200,
-            now_ts=now_kst.timestamp(), cycle_key=None,
-        )
-        _adaptive_weights_resolve_shadow_outcomes(soxx_shadow_bars)
+        bar_reader = globals().get("_symbol_market_db_get_bars")
+        if callable(bar_reader) and callable(outcome_resolver):
+            soxx_shadow_bars = bar_reader(
+                "SOXX", 1, max_bars=1200,
+                now_ts=now_kst.timestamp(), cycle_key=None,
+            )
+            outcome_resolver(soxx_shadow_bars)
     except Exception as shadow_exc:
-        log_event_keepalive(
-            "USA_ADAPTIVE_WEIGHTS_SHADOW_ERROR",
-            f"⚠️ [USA ADAPTIVE WEIGHTS] Shadow 계산/기록 실패 "
-            f"| {type(shadow_exc).__name__}: {str(shadow_exc)[:120]} "
-            "| 실시간 기준 점수·주문 경로는 유지",
-            interval_sec=300,
-        )
+        shadow_logger = globals().get("log_event_keepalive")
+        if callable(shadow_logger):
+            shadow_logger(
+                "USA_ADAPTIVE_WEIGHTS_SHADOW_ERROR",
+                f"⚠️ [USA ADAPTIVE WEIGHTS] Shadow 계산/기록 실패 "
+                f"| {type(shadow_exc).__name__}: {str(shadow_exc)[:120]} "
+                "| 실시간 기준 점수·주문 경로는 유지",
+                interval_sec=300,
+            )
     shadow_elapsed = time.perf_counter() - shadow_started
 
     publish_started = time.perf_counter()
