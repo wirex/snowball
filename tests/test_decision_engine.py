@@ -282,7 +282,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_weights"], SIMPLE_KOR_WEIGHTS)
         self.assertTrue(any(item.startswith("K200F ") for item in result["missing"]))
 
-    def test_kor_uses_only_four_primary_factor_groups(self):
+    def test_kor_scores_all_six_primary_factor_groups_with_macro_trend_fallbacks(self):
         result = score_kor_decision({
             "futures": snap(70, "KOSPI200"),
             "stocks": {
@@ -297,13 +297,35 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "IEF": snap(-20, "IEF", "IEF"),
                 "UUP": snap(-10, "UUP", "UUP"),
             },
+            "foreign_flow": {
+                "timestamp": NOW - 30.0,
+                "futures_foreign_net_qty": 1500.0,
+                "spot_foreign_net_qty": 12000.0,
+            },
+            "usdkrw": {
+                "status": "READY",
+                "timestamp": NOW - 30.0,
+                "age_sec": 30.0,
+                "trend_score": -10.0,
+                "last": 1450.0,
+                "change_15m_pct": -0.05,
+            },
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
+        # KOR's six top-level factor groups are all scored. IEF/UUP are
+        # intentionally trend-only slow macro context, so the overall result
+        # remains PARTIAL and must disclose those two momentum fallbacks.
+        self.assertEqual(result["status"], "PARTIAL")
         self.assertGreater(result["score"], 18.0)
-        self.assertEqual(set(result["component_scores"]), {
-            "K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET",
-            "FOREIGN_FLOW", "USDKRW",
-        })
+        self.assertEqual(set(result["component_scores"]), set(SIMPLE_KOR_WEIGHTS))
+        self.assertTrue(all(
+            value is not None for value in result["component_scores"].values()
+        ))
+        self.assertTrue(any(
+            item.startswith("US_IEF:") for item in result["momentum_fallbacks"]
+        ))
+        self.assertTrue(any(
+            item.startswith("US_UUP:") for item in result["momentum_fallbacks"]
+        ))
 
     def test_usa_risk_factor_directions_are_inverted_and_proxies_are_supported(self):
         result = score_usa_decision({
@@ -489,11 +511,11 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_usa_decision(snapshot, now_ts=NOW)
         row = result["factor_rows"]["VIXY"]
         self.assertAlmostEqual(row["trend_quality_factor"], 0.1)
-        self.assertAlmostEqual(row["signal_quality_factor"], 0.37)
-        self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.8, places=2)
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.46)
+        self.assertAlmostEqual(result["component_scores"]["VIXY"], 2.4, places=2)
         self.assertAlmostEqual(row["effective_score"], row["raw_score"])
         self.assertAlmostEqual(
-            result["effective_factor_weights"]["VIXY"], 15.0 * 0.37, places=2
+            result["effective_factor_weights"]["VIXY"], 15.0 * 0.46, places=2
         )
 
     def test_vixy_old_trend_without_current_momentum_remains_a_core_signal(self):
@@ -702,16 +724,16 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "PARTIAL")
         self.assertAlmostEqual(row["trend_quality_r2"], 0.01, places=4)
         self.assertAlmostEqual(row["trend_quality_factor"], 0.10, places=4)
-        # Trend leg: -40 × 10% fit quality × 70%; VIXY reverses the sign.
+        # Trend leg: -40 × 10% fit quality × 60%; VIXY reverses the sign.
         self.assertAlmostEqual(row["trend_quality_adjusted_score"], -4.0, places=2)
         # VIXY is inverse: positive price momentum can outweigh the small
         # positive market contribution from the low-quality bearish trend.
         self.assertLess(result["component_scores"]["VIXY"], 0.0)
         self.assertGreater(row["momentum_score"], 0.0)
-        self.assertAlmostEqual(row["signal_quality_factor"], 0.37, places=4)
+        self.assertAlmostEqual(row["signal_quality_factor"], 0.46, places=4)
         expected_component = -(
-            0.7 * (-0.40 * 0.10)
-            + 0.3 * (row["momentum_score"] / 100.0)
+            0.6 * (-0.40 * 0.10)
+            + 0.4 * (row["momentum_score"] / 100.0)
         ) * 100.0
         self.assertAlmostEqual(
             result["component_scores"]["VIXY"], expected_component, places=2
@@ -719,7 +741,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertAlmostEqual(row["effective_score"], expected_component, places=2)
         self.assertAlmostEqual(
             result["effective_factor_weights"]["VIXY"],
-            SIMPLE_US_WEIGHTS["VIXY"] * 0.37,
+            SIMPLE_US_WEIGHTS["VIXY"] * 0.46,
             places=2,
         )
         self.assertTrue(any(

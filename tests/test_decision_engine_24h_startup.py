@@ -366,7 +366,7 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
 
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
         self.assertIn(
-            "마지막 완료봉 가격 참고 $658.33 (12/02 종가 $666.50 대비 -1.23%, -$8.17)",
+            "$658.33 (-1.23%, -$8.17 vs 12/02 $666.50)",
             message,
         )
 
@@ -374,7 +374,9 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         unavailable_message = builder(
             "USA", result, now_kst, include_quality_diagnostics=False
         )
-        self.assertIn("전일 종가 비교 불가", unavailable_message)
+        self.assertIn("$658.33", unavailable_message)
+        self.assertNotIn("전일 종가 비교 불가", unavailable_message)
+        self.assertNotIn("12/02", unavailable_message)
 
     def test_decision_engine_status_title_starts_with_direction_light(self):
         start = REGIME.index("def _market_regime_status_message(")
@@ -627,7 +629,19 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertNotIn("STALE_CONTEXT×50%", REGIME)
         self.assertNotIn("STALE_CONTEXT×25%", REGIME)
         self.assertIn("effective_factor_weights", REGIME)
-        self.assertIn("마지막 완료봉 가격", REGIME)
+        self.assertIn('row.get("previous_close")', REGIME)
+        self.assertIn(
+            "price_change_pct = price_change / previous_close * 100.0",
+            REGIME,
+        )
+        self.assertIn(
+            "완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40%",
+            REGIME,
+        )
+        self.assertNotIn(
+            "완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30%",
+            REGIME,
+        )
         self.assertIn("추세 품질 진단:", REGIME)
         self.assertNotIn("데이터 신선도", REGIME)
         self.assertIn("KOSPI200 선물", REGIME)

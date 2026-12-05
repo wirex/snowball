@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import market_regime_strategy as strategy
 
@@ -99,15 +99,32 @@ class MarketRegimeStrategyTests(unittest.TestCase):
             "status": "READY", "age_sec": 30.0,
             "trend_score": -20.0, "last": 1450.0,
         }
-        with patch.object(runtime, "_market_regime_fetch_kor_bluechips", return_value={
-            "futures": None, "stocks": {},
-        }), patch.object(runtime, "_market_regime_fetch_kor_us_context", return_value={}), patch.object(
-            runtime, "get_usa_session", return_value="CLOSED"
-        ), patch.object(runtime, "DECISION_ENGINE") as engine:
-            engine.evaluate_minute.return_value = {"status": "DATA_WAIT"}
-            runtime._market_regime_kor_result(now, {
-                "flow_context": flow, "fx_context": fx,
-            })
+        engine = Mock()
+        engine.evaluate_minute.return_value = {"status": "DATA_WAIT"}
+
+        def safe_float(value, default=0.0):
+            try:
+                return float(value) if value is not None else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_market_regime_fetch_kor_bluechips": lambda force=False: {
+                "futures": None, "stocks": {},
+            },
+            "_market_regime_fetch_kor_us_context": (
+                lambda force=False, now_ts=None: {}
+            ),
+            "get_usa_session": lambda _now: "CLOSED",
+            "DECISION_ENGINE": engine,
+            "_safe_float": safe_float,
+        }
+        installed = runtime.install_market_regime_runtime(namespace)
+        namespace.update(installed)
+        installed["_market_regime_kor_result"](now, {
+            "flow_context": flow, "fx_context": fx,
+        })
+
         passed = engine.evaluate_minute.call_args.kwargs["snapshot"]
         self.assertEqual(passed["foreign_flow"], flow)
         self.assertEqual(passed["usdkrw"], fx)

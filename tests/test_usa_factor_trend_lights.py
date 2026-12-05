@@ -45,8 +45,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                     "USO": 52.6, "IEF": 1.3, "UUP": -0.5,
                 },
                 "factor_weights": {
-                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "effective_factor_weights": {"IEF": 7.4, "UUP": 4.6},
                 "factor_rows": rows,
@@ -89,7 +89,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "reason": "test",
             "details": {
                 "component_scores": {"QQQ": 0.0, "SOXX": None},
-                "factor_weights": {"QQQ": 30.0, "SOXX": 30.0},
+                "factor_weights": {"QQQ": 25.0, "SOXX": 35.0},
                 "factor_rows": {},
             },
         }
@@ -122,7 +122,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                     "QQQ": -0.04, "SOXX": 0.04, "VIXY": -0.16, "USO": 0.16,
                 },
                 "factor_weights": {
-                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0, "USO": 8.0,
+                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0, "USO": 5.0,
                 },
                 "factor_rows": {},
             },
@@ -132,7 +132,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         )
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
-        self.assertIn("🟡 QQQ 나스닥 ETF: +0.0→-0.0", message)
+        self.assertIn("🟡 QQQ 나스닥 ETF: -0.0→-0.0", message)
         self.assertIn("🟡 SOXX 반도체 ETF: +0.0→+0.0", message)
         self.assertIn("🔴 VIXY 변동성 ETF: -0.2→-0.2", message)
         self.assertIn("🟢 USO 원유 ETF: +0.2→+0.2", message)
@@ -157,22 +157,24 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
                 "component_scores": {
                     "K200F": 24.1, "SAMSUNG": 1.6,
                     "SK_HYNIX": 7.8, "US_MARKET": -12.6,
+                    "FOREIGN_FLOW": 6.2, "USDKRW": -3.2,
                 },
                 "factor_weights": {
-                    "K200F": 40.0, "SAMSUNG": 20.0,
-                    "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+                    "K200F": 30.0, "SAMSUNG": 10.0,
+                    "SK_HYNIX": 10.0, "US_MARKET": 35.0,
+                    "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
                 },
                 "us_market_scores": {
                     "QQQ": -5.9, "SOXX": -20.1, "VIXY": -38.0,
                     "USO": 10.7, "IEF": -0.04, "UUP": -0.5,
                 },
                 "us_market_weights": {
-                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "us_market_effective_weights": {
-                    "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
-                    "USO": 8.0, "IEF": 0.4, "UUP": 3.6,
+                    "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+                    "USO": 5.0, "IEF": 0.4, "UUP": 3.6,
                 },
                 "us_market_rows": {
                     "QQQ": {
@@ -216,22 +218,24 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
 
         for expected in (
-            "  - 🟢 KOSPI200 선물: +24.1점 (40%)",
-            "  - 🟢 삼성전자: +1.6점 (20%)",
-            "  - 🟢 SK하이닉스: +7.8점 (20%)",
-            "  - 🔴 미국시장 종합: -12.6점 (20%)",
-            "  - 🟢 VIXY 변동성 ETF: +38.0→-38.0 | 12% 반영 -4.56점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
-            "  - 🔴 SOXX 반도체 ETF: -20.1→-20.1 | 30% 반영 -6.03점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
-            "  - 🔴 QQQ 나스닥 ETF: -5.9→-5.9 | 30% 반영 -1.77점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
-            "  - 🟢 USO 원유 ETF: -10.7→+10.7 | 8% 반영 +0.86점 | $137.09 (-2.26%, -$3.17 vs 12/03 $140.26)",
-            "  - 🟡 IEF 미국채 ETF: -0.0→-0.0 | 12%(합의 0.4%) 반영 -0.00점 | $90.39 (+0.01%, +$0.01 vs 12/03 $90.38)",
-            "  - 🔴 UUP 달러 ETF: +0.5→-0.5 | 8%(합의 3.6%) 반영 -0.04점 | $30.07 (+0.10%, +$0.03 vs 12/03 $30.04)",
+            "  - 🟢 KOSPI200 선물: +24.1점 | 30% 반영 +7.23점",
+            "  - 🟢 삼성전자: +1.6점 | 10% 반영 +0.16점",
+            "  - 🟢 SK하이닉스: +7.8점 | 10% 반영 +0.78점",
+            "  - 🔴 미국시장 종합: -12.6점 | 35% 반영 -4.41점",
+            "  - 🟢 외국인 선물·현물 수급: +6.2점 | 5% 반영 +0.31점",
+            "  - 🔴 원/달러 환율: -3.2점 | 10% 반영 -0.32점",
+            "  - 🔴 VIXY 변동성 ETF: +38.0→-38.0 | 15% 반영 -5.70점 | $18.73 (+2.46%, +$0.45 vs 12/03 $18.28)",
+            "  - 🔴 SOXX 반도체 ETF: -20.1→-20.1 | 35% 반영 -7.04점 | $140.34 (-4.71%, -$6.94 vs 12/03 $147.28)",
+            "  - 🔴 QQQ 나스닥 ETF: -5.9→-5.9 | 25% 반영 -1.48점 | $661.17 (-1.61%, -$10.84 vs 12/03 $672.01)",
+            "  - 🟢 USO 원유 ETF: -10.7→+10.7 | 5% 반영 +0.54점 | $137.09 (-2.26%, -$3.17 vs 12/03 $140.26)",
+            "  - 🟡 IEF 미국채 ETF: -0.0→-0.0 | 10%(합의 0.4%) 반영 -0.00점 | $90.39 (+0.01%, +$0.01 vs 12/03 $90.38)",
+            "  - 🔴 UUP 달러 ETF: +0.5→-0.5 | 10%(합의 3.6%) 반영 -0.05점 | $30.07 (+0.10%, +$0.03 vs 12/03 $30.04)",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, message)
 
         us_detail_markers = (
-            "  - 🟢 VIXY 변동성 ETF:",
+            "  - 🔴 VIXY 변동성 ETF:",
             "  - 🔴 SOXX 반도체 ETF:",
             "  - 🔴 QQQ 나스닥 ETF:",
             "  - 🟢 USO 원유 ETF:",
@@ -316,7 +320,7 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
             "reason": "test",
             "details": {
                 "component_scores": {"VIXY": -47.3},
-                "factor_weights": {"VIXY": 12.0},
+                "factor_weights": {"VIXY": 15.0},
                 "factor_rows": {
                     "VIXY": {
                         "raw_signal_score": 47.3,
@@ -334,14 +338,8 @@ class USAFactorScoreTrafficLightTests(unittest.TestCase):
         message = builder("USA", result, now_kst, include_quality_diagnostics=False)
 
         self.assertNotIn("🟢 유리 / 🔴 불리 / 🟡 중립·미산출", message)
-        self.assertIn("🟢 시장에 유리한 기여", message)
-        self.assertIn("🔴 시장에 불리한 기여", message)
-        self.assertIn(
-            "🔴 VIXY 변동성 ETF: 원시 추세·모멘텀 +47.3 → 시장기여 -47.3점",
-            message,
-        )
-        self.assertIn("마지막 완료봉 가격 참고", message)
-        self.assertIn("+0.22%", message)
+        self.assertIn("🔴 VIXY 변동성 ETF: +47.3→-47.3 | 15% 반영", message)
+        self.assertIn("$18.32 (+0.22%, +$0.04 vs 12/03 $18.28)", message)
 
 
 if __name__ == "__main__":

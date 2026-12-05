@@ -1,6 +1,6 @@
 import ast
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
@@ -249,7 +249,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("BEARISH (하락)", messages[0])
         self.assertIn("-42.76/100", messages[0])
         self.assertIn("판정: READY", messages[0])
-        self.assertIn("세션: REGULAR", messages[0])
+        self.assertIn("세션: CLOSED", messages[0])
         self.assertNotIn("USA", messages[0])
         self.assertEqual(pending, {"USA"})
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.06"
+VERSION = "12.05.08"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -964,13 +964,13 @@ def _factor_signal(
         if trend is not None else 0.0
     )
     if trend is None and momentum is not None and allow_momentum_only:
-        # Preserve the original 70/30 allocation: without a usable trend,
-        # only the actually observed 30% momentum share contributes.
+        # Preserve the fixed 60/40 allocation: without a usable trend,
+        # only the actually observed 40% momentum share contributes.
         signal = MOMENTUM_WEIGHT * momentum
         row["signal_quality_factor"] = MOMENTUM_WEIGHT
     elif momentum is None:
         # Momentum is unavailable, not implicitly renormalized into the trend.
-        # Keep only the trend leg's fixed 70% share in the total factor weight.
+        # Keep only the trend leg's fixed 60% share in the total factor weight.
         signal = TREND_WEIGHT * trend_signal
         row["signal_quality_factor"] = TREND_WEIGHT * row["trend_quality_factor"]
     else:
@@ -1677,7 +1677,7 @@ def score_usa_decision(snapshot, now_ts=None):
             inverse=key in _INVERSE_FACTORS,
             allow_trend_only=True,
             # Every directional ETF can use its latest confirmed 1m momentum
-            # while its completed trend is unavailable. The fixed 30% momentum
+            # while its completed trend is unavailable. The fixed 40% momentum
             # share remains the only contribution; IEF/UUP stay trend-only.
             allow_momentum_only=(key not in USA_SLOW_CONTEXT_ETF_KEYS or day_core_input),
             trend_quality_factor=trend_quality_factor,
@@ -1729,11 +1729,11 @@ def score_usa_decision(snapshot, now_ts=None):
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
                 if day_core_input:
                     trend_fallbacks.append(
-                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 30%만 사용"
+                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 40%만 사용"
                     )
                 else:
                     fallbacks.append(
-                        f"{key}: 추세 대기, 최신 확인 모멘텀 30%만 사용"
+                        f"{key}: 추세 대기, 최신 확인 모멘텀 40%만 사용"
                     )
         else:
             missing.append(f"{key} ({reason})")
