@@ -65,12 +65,22 @@ def _adaptive_weights_connect():
             adaptive_direction TEXT NOT NULL DEFAULT 'NEUTRAL',
             forward_return_pct REAL,
             outcome_ts REAL,
+            outcome_status TEXT NOT NULL DEFAULT 'PENDING',
             PRIMARY KEY (market_date, bar_key)
         );
         CREATE INDEX IF NOT EXISTS idx_adaptive_shadow_outcomes
             ON adaptive_shadow_predictions(market_date, outcome_ts);
         """
     )
+    existing_columns = {
+        str(row["name"])
+        for row in connection.execute("PRAGMA table_info(adaptive_shadow_predictions)")
+    }
+    if "outcome_status" not in existing_columns:
+        connection.execute(
+            "ALTER TABLE adaptive_shadow_predictions "
+            "ADD COLUMN outcome_status TEXT NOT NULL DEFAULT 'PENDING'"
+        )
     connection.commit()
     return connection
 
@@ -572,10 +582,11 @@ def _adaptive_weights_resolve_shadow_outcomes(soxx_bars):
             """
             SELECT market_date, bar_key, sample_ts, soxx_price
             FROM adaptive_shadow_predictions
-            WHERE forward_return_pct IS NULL
+            WHERE outcome_status='PENDING' AND forward_return_pct IS NULL
             ORDER BY sample_ts LIMIT 2000
             """
         ).fetchall()
+        latest_bar_ts = float(bars[-1]["timestamp"])
         for row in pending:
             target_ts = float(row["sample_ts"]) + USA_ADAPTIVE_SHADOW_HORIZON_SEC
             match = next(
@@ -583,6 +594,15 @@ def _adaptive_weights_resolve_shadow_outcomes(soxx_bars):
                 None,
             )
             if match is None:
+                if latest_bar_ts > target_ts + 1800.0:
+                    connection.execute(
+                        """
+                        UPDATE adaptive_shadow_predictions
+                        SET outcome_status='EXPIRED', outcome_ts=?
+                        WHERE market_date=? AND bar_key=? AND outcome_status='PENDING'
+                        """,
+                        (latest_bar_ts, str(row["market_date"]), str(row["bar_key"])),
+                    )
                 continue
             entry = float(row["soxx_price"])
             exit_price = float(match["close"])
@@ -592,8 +612,8 @@ def _adaptive_weights_resolve_shadow_outcomes(soxx_bars):
             connection.execute(
                 """
                 UPDATE adaptive_shadow_predictions
-                SET forward_return_pct=?, outcome_ts=?
-                WHERE market_date=? AND bar_key=? AND forward_return_pct IS NULL
+                SET forward_return_pct=?, outcome_ts=?, outcome_status='RESOLVED'
+                WHERE market_date=? AND bar_key=? AND outcome_status='PENDING'
                 """,
                 (
                     round(forward_return, 6), float(match["timestamp"]),
