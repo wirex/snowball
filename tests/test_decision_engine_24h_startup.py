@@ -258,6 +258,72 @@ class DecisionEngineScheduleAndStartupTests(unittest.TestCase):
         self.assertIn("fetch={fetch_elapsed:.2f}s", tick)
         self.assertIn("order_check={apply_elapsed:.2f}s", tick)
 
+    def test_kor_status_message_includes_foreign_flow_and_fx(self):
+        def safe_float(value, default=None):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        namespace = {
+            "_safe_float": safe_float,
+            "_as_kst_datetime": lambda value=None: value,
+            "dtime": dtime,
+            "KOR_HOLIDAYS": set(),
+            "USA_ETF_INPUT_KEYS": ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP"),
+            "USA_ETF_DISPLAY_ORDER": ("VIXY", "SOXX", "QQQ", "USO", "IEF", "UUP"),
+        }
+        builder = install_market_regime_runtime(namespace)["_market_regime_status_message"]
+        result = {
+            "direction": "NEUTRAL",
+            "status": "DATA_WAIT",
+            "score": None,
+            "confidence": 0.0,
+            "reason": "KOSPI200 선물 유효 완료봉 없음",
+            "details": {
+                "component_scores": {
+                    "K200F": None,
+                    "SAMSUNG": 20.0,
+                    "SK_HYNIX": -30.0,
+                    "US_MARKET": 15.0,
+                    "FOREIGN_FLOW": 24.5,
+                    "USDKRW": -31.5,
+                },
+                "factor_weights": {
+                    "K200F": 35.0,
+                    "SAMSUNG": 15.0,
+                    "SK_HYNIX": 15.0,
+                    "US_MARKET": 20.0,
+                    "FOREIGN_FLOW": 5.0,
+                    "USDKRW": 10.0,
+                },
+                "factor_rows": {
+                    "K200F": {"reason": "오래된 분봉"},
+                    "FOREIGN_FLOW": {"reason": "외국인 선물·현물 수급"},
+                    "USDKRW": {"reason": "원/달러 추세"},
+                },
+                "us_market_scores": {},
+                "us_market_weights": {},
+                "us_market_rows": {},
+                "us_market_effective_weights": {},
+                "missing": ["K200F (오래된 분봉)"],
+            },
+        }
+        now = datetime(2026, 12, 5, 14, 5, tzinfo=timezone(timedelta(hours=9)))
+
+        message = builder(
+            "KOR", result, now, include_quality_diagnostics=False
+        )
+
+        for label in (
+            "KOSPI200 선물", "삼성전자", "SK하이닉스", "미국시장 종합",
+            "외국인 선물·현물 수급", "원/달러 환율",
+        ):
+            self.assertIn(label, message)
+        self.assertIn("N/A (오래된 분봉)", message)
+        self.assertIn("5% 반영 +1.23점", message)
+        self.assertIn("10% 반영 -3.15점", message)
+
     def test_decision_engine_status_shows_change_from_previous_regular_close(self):
         def safe_float(value, default=None):
             try:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.05"
+VERSION = "12.05.06"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1021,6 +1021,7 @@ def _missing_result(
     factor_rows,
     missing,
     extra=None,
+    data_key="",
 ):
     result = {
         "market": market,
@@ -1035,7 +1036,7 @@ def _missing_result(
         "factor_weights": dict(weights),
         "factor_rows": factor_rows,
         "missing": list(missing),
-        "data_key": "",
+        "data_key": str(data_key or ""),
     }
     if isinstance(extra, dict):
         result.update(extra)
@@ -1352,24 +1353,6 @@ def score_kor_decision(snapshot, now_ts=None):
             if row.get("momentum_fallback"):
                 fallbacks.append(f"{key}: 추세 점수만 사용")
 
-    # KOSPI200 futures remain the indispensable KOR anchor. The other domestic
-    # factors and all U.S. ETF context inputs are supporting factors.
-    if "K200F" not in top_values:
-        component_scores = {
-            key: round(top_values[key] * 100.0, 2) if key in top_values else None
-            for key in SIMPLE_KOR_WEIGHTS
-        }
-        return _missing_result(
-            "KOR",
-            "KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: "
-            + next((item for item in missing if item.startswith("K200F ")), "K200F 데이터 없음"),
-            weights=base_kor_weights,
-            component_scores=component_scores,
-            factor_rows=top_rows,
-            missing=missing or ["K200F (필수 선물 입력 없음)"],
-            extra={"source_errors": dict(snapshot.get("errors") or {})},
-        )
-
     # Use the exact USA Decision Engine scorer for every embedded U.S. ETF.
     # This preserves its session-specific trend anchors, support-trend fallbacks,
     # 1m momentum handling, inverse adjustments, and quality-weighted consensus.
@@ -1543,6 +1526,28 @@ def score_kor_decision(snapshot, now_ts=None):
             for key, inner_weight in SIMPLE_US_WEIGHTS.items()
         },
     }
+
+    # Evaluate every KOR factor before applying the indispensable KOSPI200
+    # direction gate. Supporting scores remain visible even while final direction
+    # is DATA_WAIT because the futures anchor is missing or stale.
+    if "K200F" not in top_values:
+        anchor_reason = next(
+            (item for item in missing if item.startswith("K200F ")),
+            "K200F 데이터 없음",
+        )
+        return _missing_result(
+            "KOR",
+            "KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: "
+            + anchor_reason
+            + " | 나머지 항목은 개별 평가 완료 | "
+            + weight_profile_text,
+            weights=kor_weights,
+            component_scores=component_scores,
+            factor_rows=top_rows,
+            missing=missing + fallbacks,
+            extra=extra,
+            data_key=data_key,
+        )
 
     if missing or fallbacks:
         reasons = []

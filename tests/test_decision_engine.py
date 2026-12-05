@@ -228,6 +228,60 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertLess(negative["component_scores"]["FOREIGN_FLOW"], 0.0)
         self.assertLess(negative["component_scores"]["USDKRW"], 0.0)
 
+    def test_kor_scores_all_supporting_factors_when_futures_anchor_is_missing(self):
+        snapshot = {
+            "off_session": False,
+            "usa_session": "CLOSED",
+            "futures": snap(35, "KOSPI200 FUTURES", age=181.0),
+            "stocks": {
+                "SAMSUNG": snap(25, "005930", age=30.0),
+                "SK_HYNIX": snap(30, "000660", age=30.0),
+            },
+            "us_market": {
+                "QQQ": snap(25, "QQQ"),
+                "SOXX": snap(30, "SOXX"),
+                "VIXY": snap(-20, "VIXY", "VIXY"),
+                "USO": snap(-10, "USO", "USO"),
+                "IEF": snap(5, "IEF", "IEF"),
+                "UUP": snap(-5, "UUP", "UUP"),
+            },
+            "foreign_flow": {
+                "timestamp": NOW - 30.0,
+                "futures_foreign_net_qty": 1500.0,
+                "spot_foreign_net_qty": 12000.0,
+            },
+            "usdkrw": {
+                "status": "READY",
+                "age_sec": 30.0,
+                "trend_score": -35.0,
+                "last": 1450.0,
+                "change_15m_pct": -0.05,
+            },
+        }
+
+        result = score_kor_decision(snapshot, now_ts=NOW)
+
+        # The futures anchor still blocks a final direction, but it must not
+        # prevent the other five KOR factors and all six U.S. ETF context inputs
+        # from being scored and exposed for diagnostics.
+        self.assertEqual(result["status"], "DATA_WAIT")
+        self.assertIsNone(result["score"])
+        self.assertIn("KOSPI200 선물", result["reason"])
+        self.assertEqual(set(result["component_scores"]), set(SIMPLE_KOR_WEIGHTS))
+        self.assertIsNone(result["component_scores"]["K200F"])
+        for key in ("SAMSUNG", "SK_HYNIX", "US_MARKET", "FOREIGN_FLOW", "USDKRW"):
+            self.assertIsNotNone(result["component_scores"][key], key)
+
+        self.assertGreater(result["component_scores"]["FOREIGN_FLOW"], 0.0)
+        self.assertGreater(result["component_scores"]["USDKRW"], 0.0)
+        self.assertEqual(result["factor_rows"]["US_MARKET"]["available_inputs"], 6)
+        self.assertEqual(set(result["us_market_scores"]), set(SIMPLE_US_WEIGHTS))
+        self.assertTrue(all(
+            value is not None for value in result["us_market_scores"].values()
+        ))
+        self.assertEqual(result["factor_weights"], SIMPLE_KOR_WEIGHTS)
+        self.assertTrue(any(item.startswith("K200F ") for item in result["missing"]))
+
     def test_kor_uses_only_four_primary_factor_groups(self):
         result = score_kor_decision({
             "futures": snap(70, "KOSPI200"),
