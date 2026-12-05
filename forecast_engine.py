@@ -1649,14 +1649,12 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
                 )
                 and 55.0 <= parsed_blend["trend"] <= 65.0
                 and 35.0 <= parsed_blend["momentum"] <= 45.0
-                and all(
-                    low <= parsed_horizons[key] <= high
-                    and abs(parsed_horizons[key] - base) <= 5.0
-                    for key, (low, high), base in (
-                        (key, horizon_limits[key], base)
-                        for key, base in (("1m", 20.0), ("5m", 50.0), ("15m", 30.0))
-                    )
-                )
+                and 15.0 <= parsed_horizons["1m"] <= 25.0
+                and abs(parsed_horizons["1m"] - 20.0) <= 5.0
+                and 45.0 <= parsed_horizons["5m"] <= 55.0
+                and abs(parsed_horizons["5m"] - 50.0) <= 5.0
+                and 25.0 <= parsed_horizons["15m"] <= 35.0
+                and abs(parsed_horizons["15m"] - 30.0) <= 5.0
             )
             if (
                 all(math.isfinite(value) and value >= 0.0 for value in all_values)
