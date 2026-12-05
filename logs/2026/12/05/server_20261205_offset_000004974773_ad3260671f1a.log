@@ -1,0 +1,1881 @@
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:13:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:13:00 KST | fetch=5.85s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40381s SOXX:40441s VIXY:40621s USO:40441s IEF:41161s UUP:47581s
+[2026-12-05 20:14:16] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87301s, 허용 86400s)), SK_HYNIX (오래된 분봉(87301s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:14:16] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:14:16] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:14:00 KST | fetch=15.59s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=15.63s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40441s SOXX:40501s VIXY:40681s USO:40501s IEF:41221s UUP:47641s
+[2026-12-05 20:15:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87361s, 허용 86400s)), SK_HYNIX (오래된 분봉(87361s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:15:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:15:00 KST | fetch=10.10s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40501s SOXX:40561s VIXY:40741s USO:40561s IEF:41281s UUP:47701s
+[2026-12-05 20:16:01] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-05 20:16:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87421s, 허용 86400s)), SK_HYNIX (오래된 분봉(87421s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:16:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:16:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:16:00 KST | fetch=5.93s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40561s SOXX:40621s VIXY:40801s USO:40621s IEF:41341s UUP:47761s
+[2026-12-05 20:17:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(87480s, 허용 86400s)), SK_HYNIX (오래된 분봉(87480s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:17:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:17:00 KST | fetch=5.88s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40620s SOXX:40680s VIXY:40860s USO:40680s IEF:41400s UUP:47820s
+[2026-12-05 20:18:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87541s, 허용 86400s)), SK_HYNIX (오래된 분봉(87541s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:18:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:18:00 KST | fetch=5.96s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40680s SOXX:40740s VIXY:40920s USO:40740s IEF:41460s UUP:47880s
+[2026-12-05 20:19:00] 💾 [AUTH] KIS AccessToken 안전 저장 완료 | 저장 위치=.kis_auth/ (파일 권한 0600)
+[2026-12-05 20:19:00] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-12-05 20:19:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87601s, 허용 86400s)), SK_HYNIX (오래된 분봉(87601s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:19:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:19:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:19:00 KST | fetch=6.59s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=6.62s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40740s SOXX:40800s VIXY:40980s USO:40800s IEF:41520s UUP:47940s
+[2026-12-05 20:20:09] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(87660s, 허용 86400s)), SK_HYNIX (오래된 분봉(87660s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:20:09] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:20:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:20:00 KST | fetch=9.78s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=9.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40800s SOXX:40860s VIXY:41040s USO:40860s IEF:41580s UUP:48000s
+[2026-12-05 20:21:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:21:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87721s, 허용 86400s)), SK_HYNIX (오래된 분봉(87721s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:21:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:21:00 KST | fetch=5.75s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40860s SOXX:40920s VIXY:41100s USO:40920s IEF:41640s UUP:48060s
+[2026-12-05 20:22:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87781s, 허용 86400s)), SK_HYNIX (오래된 분봉(87781s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:22:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:22:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:22:00 KST | fetch=5.94s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.96s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40920s SOXX:40980s VIXY:41160s USO:40980s IEF:41700s UUP:48120s
+[2026-12-05 20:23:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:23:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87841s, 허용 86400s)), SK_HYNIX (오래된 분봉(87841s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:23:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:23:00 KST | fetch=5.71s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=5.74s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:40980s SOXX:41040s VIXY:41220s USO:41040s IEF:41760s UUP:48180s
+[2026-12-05 20:24:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:24:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87901s, 허용 86400s)), SK_HYNIX (오래된 분봉(87901s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:24:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:24:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:24:00 KST | fetch=5.94s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41040s SOXX:41100s VIXY:41280s USO:41100s IEF:41820s UUP:48240s
+[2026-12-05 20:25:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:25:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(87961s, 허용 86400s)), SK_HYNIX (오래된 분봉(87961s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:25:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:25:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:25:00 KST | fetch=10.02s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=10.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41101s SOXX:41161s VIXY:41341s USO:41161s IEF:41881s UUP:48301s
+[2026-12-05 20:26:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:26:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88021s, 허용 86400s)), SK_HYNIX (오래된 분봉(88021s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:26:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:26:00 KST | fetch=5.82s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.84s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41161s SOXX:41221s VIXY:41401s USO:41221s IEF:41941s UUP:48361s
+[2026-12-05 20:27:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:27:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88081s, 허용 86400s)), SK_HYNIX (오래된 분봉(88081s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:27:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:27:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:27:00 KST | fetch=5.83s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41221s SOXX:41281s VIXY:41461s USO:41281s IEF:42001s UUP:48421s
+[2026-12-05 20:28:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:28:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88141s, 허용 86400s)), SK_HYNIX (오래된 분봉(88141s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:28:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:28:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:28:00 KST | fetch=5.95s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41281s SOXX:41341s VIXY:41521s USO:41341s IEF:42061s UUP:48481s
+[2026-12-05 20:29:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:29:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(88200s, 허용 86400s)), SK_HYNIX (오래된 분봉(88200s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:29:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:29:00 KST | fetch=5.90s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41340s SOXX:41400s VIXY:41580s USO:41400s IEF:42120s UUP:48540s
+[2026-12-05 20:30:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:30:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88261s, 허용 86400s)), SK_HYNIX (오래된 분봉(88261s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:30:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:30:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:30:00 KST | fetch=10.00s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=10.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41400s SOXX:41460s VIXY:41640s USO:41460s IEF:42180s UUP:48600s
+[2026-12-05 20:31:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:31:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88321s, 허용 86400s)), SK_HYNIX (오래된 분봉(88321s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:31:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:31:00 KST | fetch=5.75s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41460s SOXX:41520s VIXY:41700s USO:41520s IEF:42240s UUP:48660s
+[2026-12-05 20:32:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:32:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88381s, 허용 86400s)), SK_HYNIX (오래된 분봉(88381s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:32:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:32:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:32:00 KST | fetch=5.89s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41521s SOXX:41581s VIXY:41761s USO:41581s IEF:42301s UUP:48721s
+[2026-12-05 20:33:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:33:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88441s, 허용 86400s)), SK_HYNIX (오래된 분봉(88441s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:33:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:33:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:33:00 KST | fetch=5.91s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41581s SOXX:41641s VIXY:41821s USO:41641s IEF:42361s UUP:48781s
+[2026-12-05 20:34:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:34:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88501s, 허용 86400s)), SK_HYNIX (오래된 분봉(88501s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:34:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:34:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:34:00 KST | fetch=5.85s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41641s SOXX:41701s VIXY:41881s USO:41701s IEF:42421s UUP:48841s
+[2026-12-05 20:35:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:35:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88561s, 허용 86400s)), SK_HYNIX (오래된 분봉(88561s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:35:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:35:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:35:00 KST | fetch=9.93s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=9.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41701s SOXX:41761s VIXY:41941s USO:41761s IEF:42481s UUP:48901s
+[2026-12-05 20:36:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:36:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88621s, 허용 86400s)), SK_HYNIX (오래된 분봉(88621s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:36:00 KST | fetch=5.94s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41761s SOXX:41821s VIXY:42001s USO:41821s IEF:42541s UUP:48961s
+[2026-12-05 20:37:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:37:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(88680s, 허용 86400s)), SK_HYNIX (오래된 분봉(88680s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:37:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:37:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:37:00 KST | fetch=5.72s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.75s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41820s SOXX:41880s VIXY:42060s USO:41880s IEF:42600s UUP:49020s
+[2026-12-05 20:38:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:38:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88741s, 허용 86400s)), SK_HYNIX (오래된 분봉(88741s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:38:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:38:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:38:00 KST | fetch=5.76s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=5.80s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41881s SOXX:41941s VIXY:42121s USO:41941s IEF:42661s UUP:49081s
+[2026-12-05 20:39:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:39:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88801s, 허용 86400s)), SK_HYNIX (오래된 분봉(88801s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:39:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:39:00 KST | fetch=5.66s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.68s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:41941s SOXX:42001s VIXY:42181s USO:42001s IEF:42721s UUP:49141s
+[2026-12-05 20:40:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:40:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88861s, 허용 86400s)), SK_HYNIX (오래된 분봉(88861s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:40:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:40:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:40:00 KST | fetch=10.24s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.27s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42001s SOXX:42061s VIXY:42241s USO:42061s IEF:42781s UUP:49201s
+[2026-12-05 20:41:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:41:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(88920s, 허용 86400s)), SK_HYNIX (오래된 분봉(88920s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:41:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:41:00 KST | fetch=5.76s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.80s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42060s SOXX:42120s VIXY:42300s USO:42120s IEF:42840s UUP:49260s
+[2026-12-05 20:42:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:42:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(88981s, 허용 86400s)), SK_HYNIX (오래된 분봉(88981s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:42:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:42:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:42:00 KST | fetch=5.89s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42120s SOXX:42180s VIXY:42360s USO:42180s IEF:42900s UUP:49320s
+[2026-12-05 20:43:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:43:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89041s, 허용 86400s)), SK_HYNIX (오래된 분봉(89041s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:43:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:43:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:43:00 KST | fetch=6.03s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42180s SOXX:42240s VIXY:42420s USO:42240s IEF:42960s UUP:49380s
+[2026-12-05 20:44:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:44:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89101s, 허용 86400s)), SK_HYNIX (오래된 분봉(89101s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:44:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:44:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:44:00 KST | fetch=5.82s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42240s SOXX:42300s VIXY:42480s USO:42300s IEF:43020s UUP:49440s
+[2026-12-05 20:45:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:45:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(89160s, 허용 86400s)), SK_HYNIX (오래된 분봉(89160s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:45:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:45:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:45:00 KST | fetch=9.89s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=9.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42300s SOXX:42360s VIXY:42540s USO:42360s IEF:43080s UUP:49500s
+[2026-12-05 20:46:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:46:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89221s, 허용 86400s)), SK_HYNIX (오래된 분봉(89221s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:46:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:46:00 KST | fetch=5.91s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42360s SOXX:42420s VIXY:42600s USO:42420s IEF:43140s UUP:49560s
+[2026-12-05 20:47:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:47:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89281s, 허용 86400s)), SK_HYNIX (오래된 분봉(89281s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:47:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:47:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:47:00 KST | fetch=5.85s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42421s SOXX:42481s VIXY:42661s USO:42481s IEF:43201s UUP:49621s
+[2026-12-05 20:48:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:48:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89341s, 허용 86400s)), SK_HYNIX (오래된 분봉(89341s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:48:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:48:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:48:00 KST | fetch=6.16s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.19s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42481s SOXX:42541s VIXY:42721s USO:42541s IEF:43261s UUP:49681s
+[2026-12-05 20:49:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:49:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89401s, 허용 86400s)), SK_HYNIX (오래된 분봉(89401s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:49:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:49:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:49:00 KST | fetch=5.93s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42541s SOXX:42601s VIXY:42781s USO:42601s IEF:43321s UUP:49741s
+[2026-12-05 20:50:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:50:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(89460s, 허용 86400s)), SK_HYNIX (오래된 분봉(89460s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:50:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:50:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:50:00 KST | fetch=10.00s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=10.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42600s SOXX:42660s VIXY:42840s USO:42660s IEF:43380s UUP:49800s
+[2026-12-05 20:51:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:51:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89521s, 허용 86400s)), SK_HYNIX (오래된 분봉(89521s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:51:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:51:00 KST | fetch=5.89s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42660s SOXX:42720s VIXY:42900s USO:42720s IEF:43440s UUP:49860s
+[2026-12-05 20:52:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:52:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89581s, 허용 86400s)), SK_HYNIX (오래된 분봉(89581s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:52:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:52:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:52:00 KST | fetch=5.88s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42720s SOXX:42780s VIXY:42960s USO:42780s IEF:43500s UUP:49920s
+[2026-12-05 20:53:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:53:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89641s, 허용 86400s)), SK_HYNIX (오래된 분봉(89641s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:53:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:53:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:53:00 KST | fetch=5.88s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42780s SOXX:42840s VIXY:43020s USO:42840s IEF:43560s UUP:49980s
+[2026-12-05 20:54:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:54:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89701s, 허용 86400s)), SK_HYNIX (오래된 분봉(89701s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:54:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:54:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:54:00 KST | fetch=6.47s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.50s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42840s SOXX:42900s VIXY:43080s USO:42900s IEF:43620s UUP:50040s
+[2026-12-05 20:55:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:55:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(89760s, 허용 86400s)), SK_HYNIX (오래된 분봉(89760s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:55:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:55:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:55:00 KST | fetch=9.86s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=9.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42900s SOXX:42960s VIXY:43140s USO:42960s IEF:43680s UUP:50100s
+[2026-12-05 20:56:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:56:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89821s, 허용 86400s)), SK_HYNIX (오래된 분봉(89821s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:56:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:56:00 KST | fetch=5.83s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:42960s SOXX:43020s VIXY:43200s USO:43020s IEF:43740s UUP:50160s
+[2026-12-05 20:57:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:57:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89881s, 허용 86400s)), SK_HYNIX (오래된 분봉(89881s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:57:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:57:00 KST | fetch=5.82s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43020s SOXX:43080s VIXY:43260s USO:43080s IEF:43800s UUP:50220s
+[2026-12-05 20:58:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:58:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(89941s, 허용 86400s)), SK_HYNIX (오래된 분봉(89941s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:58:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:58:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:58:00 KST | fetch=5.81s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.84s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43081s SOXX:43141s VIXY:43321s USO:43141s IEF:43861s UUP:50281s
+[2026-12-05 20:59:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 20:59:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90001s, 허용 86400s)), SK_HYNIX (오래된 분봉(90001s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 20:59:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 20:59:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 20:59:00 KST | fetch=5.81s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43141s SOXX:43201s VIXY:43381s USO:43201s IEF:43921s UUP:50341s
+[2026-12-05 21:00:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:00:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (데이터 없음), SAMSUNG (오래된 분봉(90061s, 허용 86400s)), SK_HYNIX (오래된 분봉(90061s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (데이터 없음) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:00:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (데이터 없음) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:00:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:00:00 KST | fetch=11.24s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=11.26s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43201s SOXX:43261s VIXY:43441s USO:43261s IEF:43981s UUP:50401s
+[2026-12-05 21:01:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:01:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(90120s, 허용 86400s)), SK_HYNIX (오래된 분봉(90120s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:01:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:01:00 KST | fetch=5.84s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43260s SOXX:43320s VIXY:43500s USO:43320s IEF:44040s UUP:50460s
+[2026-12-05 21:02:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:02:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90181s, 허용 86400s)), SK_HYNIX (오래된 분봉(90181s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:02:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:02:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:02:00 KST | fetch=5.85s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43320s SOXX:43380s VIXY:43560s USO:43380s IEF:44100s UUP:50520s
+[2026-12-05 21:03:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:03:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90241s, 허용 86400s)), SK_HYNIX (오래된 분봉(90241s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:03:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:03:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:03:00 KST | fetch=6.00s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=6.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43380s SOXX:43440s VIXY:43620s USO:43440s IEF:44160s UUP:50580s
+[2026-12-05 21:04:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:04:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90301s, 허용 86400s)), SK_HYNIX (오래된 분봉(90301s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:04:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:04:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:04:00 KST | fetch=5.82s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43441s SOXX:43501s VIXY:43681s USO:43501s IEF:44221s UUP:50641s
+[2026-12-05 21:05:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:05:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90361s, 허용 86400s)), SK_HYNIX (오래된 분봉(90361s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:05:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:05:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:05:00 KST | fetch=10.07s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43501s SOXX:43561s VIXY:43741s USO:43561s IEF:44281s UUP:50701s
+[2026-12-05 21:06:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:06:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(90420s, 허용 86400s)), SK_HYNIX (오래된 분봉(90420s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:06:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:06:00 KST | fetch=4.84s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43561s SOXX:43621s VIXY:43801s USO:43621s IEF:44341s UUP:50761s
+[2026-12-05 21:07:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:07:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(90480s, 허용 86400s)), SK_HYNIX (오래된 분봉(90480s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:07:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:07:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:07:00 KST | fetch=5.87s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43620s SOXX:43680s VIXY:43860s USO:43680s IEF:44400s UUP:50820s
+[2026-12-05 21:08:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:08:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90541s, 허용 86400s)), SK_HYNIX (오래된 분봉(90541s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:08:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:08:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:08:00 KST | fetch=5.86s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43680s SOXX:43740s VIXY:43920s USO:43740s IEF:44460s UUP:50880s
+[2026-12-05 21:09:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:09:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90601s, 허용 86400s)), SK_HYNIX (오래된 분봉(90601s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:09:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:09:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:09:00 KST | fetch=5.79s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=5.83s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43740s SOXX:43800s VIXY:43980s USO:43800s IEF:44520s UUP:50940s
+[2026-12-05 21:10:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:10:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90661s, 허용 86400s)), SK_HYNIX (오래된 분봉(90661s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:10:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:10:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:10:00 KST | fetch=10.14s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.17s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43800s SOXX:43860s VIXY:44040s USO:43860s IEF:44580s UUP:51000s
+[2026-12-05 21:11:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:11:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90721s, 허용 86400s)), SK_HYNIX (오래된 분봉(90721s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:11:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:11:00 KST | fetch=5.89s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43861s SOXX:43921s VIXY:44101s USO:43921s IEF:44641s UUP:51061s
+[2026-12-05 21:12:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:12:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90781s, 허용 86400s)), SK_HYNIX (오래된 분봉(90781s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:12:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:12:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:12:00 KST | fetch=5.85s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43921s SOXX:43981s VIXY:44161s USO:43981s IEF:44701s UUP:51121s
+[2026-12-05 21:13:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:13:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(90840s, 허용 86400s)), SK_HYNIX (오래된 분봉(90840s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:13:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:13:00 KST | fetch=6.02s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:43980s SOXX:44040s VIXY:44220s USO:44040s IEF:44760s UUP:51180s
+[2026-12-05 21:14:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90901s, 허용 86400s)), SK_HYNIX (오래된 분봉(90901s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:14:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:14:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:14:00 KST | fetch=6.07s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.11s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44040s SOXX:44100s VIXY:44280s USO:44100s IEF:44820s UUP:51240s
+[2026-12-05 21:15:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(90961s, 허용 86400s)), SK_HYNIX (오래된 분봉(90961s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:15:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:15:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:15:00 KST | fetch=10.17s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.20s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44101s SOXX:44161s VIXY:44341s USO:44161s IEF:44881s UUP:51301s
+[2026-12-05 21:16:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(91020s, 허용 86400s)), SK_HYNIX (오래된 분봉(91020s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:16:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:16:00 KST | fetch=5.82s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.84s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44160s SOXX:44220s VIXY:44400s USO:44220s IEF:44940s UUP:51360s
+[2026-12-05 21:17:01] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-05 21:17:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(91082s, 허용 86400s)), SK_HYNIX (오래된 분봉(91082s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:17:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:17:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:17:00 KST | fetch=5.92s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44220s SOXX:44280s VIXY:44460s USO:44280s IEF:45000s UUP:51420s
+[2026-12-05 21:18:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91141s, 허용 86400s)), SK_HYNIX (오래된 분봉(91141s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:18:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:18:00 KST | fetch=5.78s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44280s SOXX:44340s VIXY:44520s USO:44340s IEF:45060s UUP:51480s
+[2026-12-05 21:19:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91201s, 허용 86400s)), SK_HYNIX (오래된 분봉(91201s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:19:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:19:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:19:00 KST | fetch=5.89s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44340s SOXX:44400s VIXY:44580s USO:44400s IEF:45120s UUP:51540s
+[2026-12-05 21:20:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91261s, 허용 86400s)), SK_HYNIX (오래된 분봉(91261s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:20:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:20:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:20:00 KST | fetch=10.08s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.11s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44401s SOXX:44461s VIXY:44641s USO:44461s IEF:45181s UUP:51601s
+[2026-12-05 21:21:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:21:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91321s, 허용 86400s)), SK_HYNIX (오래된 분봉(91321s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:21:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:21:00 KST | fetch=5.91s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44461s SOXX:44521s VIXY:44701s USO:44521s IEF:45241s UUP:51661s
+[2026-12-05 21:22:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(91380s, 허용 86400s)), SK_HYNIX (오래된 분봉(91380s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:22:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:22:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:22:00 KST | fetch=5.89s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44520s SOXX:44580s VIXY:44760s USO:44580s IEF:45300s UUP:51720s
+[2026-12-05 21:23:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:23:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91441s, 허용 86400s)), SK_HYNIX (오래된 분봉(91441s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:23:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:23:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:23:00 KST | fetch=5.89s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44580s SOXX:44640s VIXY:44820s USO:44640s IEF:45360s UUP:51780s
+[2026-12-05 21:24:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:24:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91501s, 허용 86400s)), SK_HYNIX (오래된 분봉(91501s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:24:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:24:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:24:00 KST | fetch=5.78s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.80s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44640s SOXX:44700s VIXY:44880s USO:44700s IEF:45420s UUP:51840s
+[2026-12-05 21:25:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:25:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91561s, 허용 86400s)), SK_HYNIX (오래된 분봉(91561s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:25:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:25:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:25:00 KST | fetch=10.01s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=10.04s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44700s SOXX:44760s VIXY:44940s USO:44760s IEF:45480s UUP:51900s
+[2026-12-05 21:26:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:26:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91621s, 허용 86400s)), SK_HYNIX (오래된 분봉(91621s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:26:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:26:00 KST | fetch=5.90s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44761s SOXX:44821s VIXY:45001s USO:44821s IEF:45541s UUP:51961s
+[2026-12-05 21:27:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:27:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(91681s, 허용 86400s)), SK_HYNIX (오래된 분봉(91681s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:27:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 21:27:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:27:00 KST | fetch=5.97s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44821s SOXX:44881s VIXY:45061s USO:44881s IEF:45601s UUP:52021s
+[2026-12-05 21:28:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:28:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(91740s, 허용 86400s)), SK_HYNIX (오래된 분봉(91740s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 21:28:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 21:28:00 KST | fetch=5.88s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:44880s SOXX:44940s VIXY:45120s USO:44940s IEF:45660s UUP:52080s
+[2026-12-05 21:29:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 21:29:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
