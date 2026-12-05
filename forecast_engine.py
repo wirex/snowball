@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.01"
+VERSION = "12.05.05"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -26,37 +26,43 @@ USA_SUPPORT_TREND_MIN_SPAN_SEC = 900.0
 # KOR weights follow the active market session. SIMPLE_KOR_WEIGHTS remains
 # the KOR regular-session default for backward-compatible callers/tests.
 SIMPLE_KOR_WEIGHTS = {
-    "K200F": 40.0,
-    "SAMSUNG": 20.0,
-    "SK_HYNIX": 20.0,
-    "US_MARKET": 20.0,
-}
-KOR_US_ACTIVE_WEIGHTS = {
     "K200F": 35.0,
     "SAMSUNG": 15.0,
     "SK_HYNIX": 15.0,
-    "US_MARKET": 35.0,
+    "US_MARKET": 20.0,
+    "FOREIGN_FLOW": 5.0,
+    "USDKRW": 10.0,
 }
-KOR_US_REGULAR_WEIGHTS = {
+KOR_US_ACTIVE_WEIGHTS = {
     "K200F": 30.0,
     "SAMSUNG": 10.0,
     "SK_HYNIX": 10.0,
-    "US_MARKET": 50.0,
+    "US_MARKET": 35.0,
+    "FOREIGN_FLOW": 5.0,
+    "USDKRW": 10.0,
+}
+KOR_US_REGULAR_WEIGHTS = {
+    "K200F": 25.0,
+    "SAMSUNG": 10.0,
+    "SK_HYNIX": 10.0,
+    "US_MARKET": 40.0,
+    "FOREIGN_FLOW": 5.0,
+    "USDKRW": 10.0,
 }
 KOR_DOMESTIC_FRESHNESS_START_SEC = 180.0
 KOR_DOMESTIC_FRESHNESS_MAX_AGE_SEC = 86400.0
 
 SIMPLE_US_WEIGHTS = {
-    "QQQ": 30.0,
-    "SOXX": 30.0,
-    "VIXY": 12.0,
-    "USO": 8.0,
-    "IEF": 12.0,
-    "UUP": 8.0,
+    "QQQ": 25.0,
+    "SOXX": 35.0,
+    "VIXY": 15.0,
+    "USO": 5.0,
+    "IEF": 10.0,
+    "UUP": 10.0,
 }
 
-TREND_WEIGHT = 0.70
-MOMENTUM_WEIGHT = 0.30
+TREND_WEIGHT = 0.60
+MOMENTUM_WEIGHT = 0.40
 BULLISH_THRESHOLD = 10.0
 BEARISH_THRESHOLD = -10.0
 MIN_DIRECTION_CONFIDENCE = 60.0
@@ -1221,7 +1227,7 @@ def _kor_apply_domestic_freshness(weights, rows, available_values, *, active_us_
 
 
 def _kor_weight_profile_description(profile, weights, reallocated):
-    """Create a concise audit string for the selected KOR weight schedule."""
+    """Create a concise audit string for the selected KOR factor schedule."""
     if profile == "KOR_REGULAR":
         label = "국장 정규장"
     elif profile == "KOR_OFF_US_REGULAR":
@@ -1235,11 +1241,70 @@ def _kor_weight_profile_description(profile, weights, reallocated):
         f"KOSPI200 {weights['K200F']:.1f}% · "
         f"삼성전자 {weights['SAMSUNG']:.1f}% · "
         f"SK하이닉스 {weights['SK_HYNIX']:.1f}% · "
-        f"미국시장 {weights['US_MARKET']:.1f}%"
+        f"미국시장 {weights['US_MARKET']:.1f}% · "
+        f"외국인 수급 {weights['FOREIGN_FLOW']:.1f}% · "
+        f"원/달러 {weights['USDKRW']:.1f}%"
     )
     if reallocated > 0.01:
         text += f" (국내 입력 경과시간 보정으로 미국시장에 {reallocated:.1f}% 재배분)"
     return text
+
+
+def _kor_context_factor(context, key, now_ts):
+    """Convert existing foreign-flow and USD/KRW context into bounded KOR signals."""
+    context = context if isinstance(context, dict) else {}
+    stamp = _number(context.get("timestamp"), None)
+    reported_age = _number(context.get("age_sec"), None)
+    if stamp is None and reported_age is not None:
+        stamp = float(now_ts) - reported_age
+    age = max(0.0, float(now_ts) - stamp) if stamp is not None else None
+    row = {"timestamp": stamp, "age_sec": age, "source": "KIS_CONTEXT"}
+    if key == "FOREIGN_FLOW":
+        if age is None or age > 600.0:
+            row.update({"score": None, "reason": "수급 표본 없음/10분 초과"})
+            return None, row
+        parts = []
+        futures = _number(context.get("futures_foreign_net_qty"), None)
+        spot = _number(context.get("spot_foreign_net_qty"), None)
+        if futures is not None:
+            parts.append((0.70, math.tanh(futures / 1000.0)))
+        if spot is not None:
+            parts.append((0.30, math.tanh(spot / 10000.0)))
+        if not parts:
+            row.update({"score": None, "reason": "외국인 선물·현물 수급 없음"})
+            return None, row
+        total_weight = sum(weight for weight, _ in parts)
+        signal = sum(weight * value for weight, value in parts) / total_weight
+        row.update({
+            "score": round(signal * 100.0, 2),
+            "futures_foreign_net_qty": futures,
+            "spot_foreign_net_qty": spot,
+            "reason": "외국인 선물 70%·현물 30% (가용 입력 기준)",
+        })
+        return _clamp(signal), row
+
+    if key == "USDKRW":
+        if str(context.get("status") or "").upper() != "READY" or age is None or age > 300.0:
+            row.update({"score": None, "reason": "환율 추세 미확정/5분 초과"})
+            return None, row
+        trend_score = _number(context.get("trend_score"), None)
+        change_15m = _number(context.get("change_15m_pct"), None)
+        if trend_score is not None:
+            signal = -_clamp(trend_score / 100.0)
+        elif change_15m is not None:
+            signal = -math.tanh(change_15m / 0.15)
+        else:
+            row.update({"score": None, "reason": "환율 추세 점수 없음"})
+            return None, row
+        row.update({
+            "score": round(signal * 100.0, 2),
+            "last": _number(context.get("last"), None),
+            "change_15m_pct": change_15m,
+            "reason": "원/달러 상승은 부정적, 하락은 긍정적",
+        })
+        return _clamp(signal), row
+
+    raise ValueError(f"unsupported KOR context factor: {key}")
 
 
 def score_kor_decision(snapshot, now_ts=None):
@@ -1379,6 +1444,22 @@ def score_kor_decision(snapshot, now_ts=None):
             f"누락: {', '.join(missing_us)})"
         )
 
+    flow_signal, flow_row = _kor_context_factor(
+        snapshot.get("foreign_flow"), "FOREIGN_FLOW", now_value
+    )
+    fx_signal, fx_row = _kor_context_factor(
+        snapshot.get("usdkrw"), "USDKRW", now_value
+    )
+    for key, signal, row in (
+        ("FOREIGN_FLOW", flow_signal, flow_row),
+        ("USDKRW", fx_signal, fx_row),
+    ):
+        top_rows[key] = row
+        if signal is None:
+            missing.append(f"{key} ({row.get('reason') or '데이터 없음'})")
+        else:
+            top_values[key] = signal
+
     top_rows["US_MARKET"] = {
         "score": us_group_score,
         "confidence": max(
@@ -1435,11 +1516,15 @@ def score_kor_decision(snapshot, now_ts=None):
         stocks.get("SAMSUNG"),
         stocks.get("SK_HYNIX"),
         *(us_market.get(key) for key in SIMPLE_US_WEIGHTS),
+        snapshot.get("foreign_flow"),
+        snapshot.get("usdkrw"),
     )
     consensus_values = {
         "K200F": top_values.get("K200F", 0.0),
         "SAMSUNG": top_values.get("SAMSUNG", 0.0),
         "SK_HYNIX": top_values.get("SK_HYNIX", 0.0),
+        "FOREIGN_FLOW": top_values.get("FOREIGN_FLOW", 0.0),
+        "USDKRW": top_values.get("USDKRW", 0.0),
         **{
             f"US_{key}": us_values.get(key, 0.0)
             for key in SIMPLE_US_WEIGHTS
@@ -1449,6 +1534,8 @@ def score_kor_decision(snapshot, now_ts=None):
         "K200F": kor_weights["K200F"],
         "SAMSUNG": kor_weights["SAMSUNG"],
         "SK_HYNIX": kor_weights["SK_HYNIX"],
+        "FOREIGN_FLOW": kor_weights["FOREIGN_FLOW"],
+        "USDKRW": kor_weights["USDKRW"],
         **{
             f"US_{key}": kor_weights["US_MARKET"] * (
                 _number(us_effective_weights.get(key), inner_weight) or 0.0
@@ -1483,7 +1570,7 @@ def score_kor_decision(snapshot, now_ts=None):
         component_rows=top_rows,
         data_key=data_key,
         reason=(
-            "공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; "
+            "공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; "
             + weight_profile_text
         ),
         extra=extra,
@@ -1731,8 +1818,8 @@ def score_usa_decision(snapshot, now_ts=None):
         component_rows=rows,
         data_key=data_key,
         reason=(
-            "공통 예측 계산: 완료봉 추세 70% + 1m/5m/15m 모멘텀 30%; "
-            "QQQ 30% · SOXX 30% · VIXY 12% · USO 8% · IEF 12% · UUP 8%"
+            "공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; "
+            "QQQ 25% · SOXX 35% · VIXY 15% · USO 5% · IEF 10% · UUP 10%"
         ),
         extra=extra,
         consensus_values=raw_values,
