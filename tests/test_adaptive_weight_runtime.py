@@ -78,6 +78,33 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.assertEqual(attempted, ["key-2"])
         self.assertEqual(result, {"used_key": "key-2"})
 
+    def test_prompt_has_strict_shadow_evidence_gate_and_baseline_fallback(self):
+        validation = {
+            "market_days": 2,
+            "resolved_samples": 25,
+            "baseline": {"directional_samples": 20},
+            "adaptive": {"directional_samples": 18},
+        }
+        prompt = self.installed["_adaptive_weights_build_prompt"](
+            {"tickers": {}}, validation,
+        )
+        gate = prompt["analysis_protocol"]["step_4_evidence_gate"]
+        self.assertEqual(gate["minimum_market_days"], 5)
+        self.assertEqual(gate["minimum_resolved_samples"], 100)
+        self.assertEqual(gate["minimum_directional_samples_per_method"], 30)
+        self.assertIn("exact base_profile unchanged", gate["rule"])
+        self.assertEqual(prompt["recent_shadow_validation"], validation)
+
+    def test_prompt_explains_inverse_and_slow_context_factor_semantics(self):
+        prompt = self.installed["_adaptive_weights_build_prompt"]({}, {})
+        semantics = prompt["analysis_protocol"]["step_2_factor_semantics"]
+        combined = " ".join(semantics)
+        self.assertIn("VIXY, USO, and UUP are inverse-scored", combined)
+        self.assertIn("IEF and UUP are slow macro context factors", combined)
+        self.assertIn("per-factor ablation tests", " ".join(
+            prompt["analysis_protocol"]["step_5_weight_decision"]
+        ))
+
     def valid_candidate(self):
         return {
             "etf_weights": {
