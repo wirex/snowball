@@ -295,7 +295,8 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
         return {
             "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
-            "last": latest, "age_sec": age, "sample_count_15m": len(recent_15),
+            "last": latest, "timestamp": latest_ts, "age_sec": age,
+            "sample_count_15m": len(recent_15),
             "trend": trend, "trend_score": trend.get("trend_score"), "points": [
                 {"timestamp": ts, "close": value} for ts, value in clean[-180:]
             ],
@@ -309,7 +310,7 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
         "status": "READY",
         "down_stable": bool(change_15 <= -0.02 and stable),
         "up_stable": bool(change_15 >= 0.02 and stable),
-        "last": latest, "age_sec": age,
+        "last": latest, "timestamp": latest_ts, "age_sec": age,
         "change_15m_pct": change_15, "range_5m_pct": five_min_range,
         "stable_5m": stable, "sample_count_15m": len(recent_15),
         "trend": trend, "trend_score": trend.get("trend_score"),
