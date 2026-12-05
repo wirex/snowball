@@ -1,0 +1,710 @@
+"""Daily AI-assisted USA weight proposals and order-free shadow evaluation."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sqlite3
+import threading
+import time
+
+from server_runtime_binding import bind_server_function
+
+
+VERSION = "12.05.09"
+USA_ADAPTIVE_WEIGHT_KEYS = ("QQQ", "SOXX", "VIXY", "USO", "IEF", "UUP")
+USA_ADAPTIVE_BASE_PROFILE = {
+    "etf_weights": {
+        "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+        "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
+    },
+    "trend_momentum_weights": {"trend": 60.0, "momentum": 40.0},
+    "momentum_horizon_weights": {"1m": 20.0, "5m": 50.0, "15m": 30.0},
+}
+USA_ADAPTIVE_ETF_DAILY_MAX_DELTA = 3.0
+USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA = 5.0
+USA_ADAPTIVE_SHADOW_HORIZON_SEC = 900.0
+
+
+def _adaptive_weights_db_path():
+    configured = str(globals().get("USA_ADAPTIVE_WEIGHTS_DB_PATH") or "").strip()
+    if configured:
+        path = os.path.abspath(os.path.expanduser(configured))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+    root = str(globals().get("SYS_DIR") or "").strip() or os.path.join(os.getcwd(), "data")
+    os.makedirs(root, exist_ok=True)
+    return os.path.join(os.path.abspath(os.path.expanduser(root)), "adaptive_weights.sqlite3")
+
+
+def _adaptive_weights_connect():
+    connection = sqlite3.connect(_adaptive_weights_db_path(), timeout=8.0)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout=8000")
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS adaptive_daily_profiles (
+            market_date TEXT PRIMARY KEY,
+            status TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT '',
+            profile_json TEXT NOT NULL DEFAULT '{}',
+            context_json TEXT NOT NULL DEFAULT '{}',
+            response_json TEXT NOT NULL DEFAULT '{}',
+            reason TEXT NOT NULL DEFAULT '',
+            created_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS adaptive_shadow_predictions (
+            market_date TEXT NOT NULL,
+            bar_key TEXT NOT NULL,
+            sample_ts REAL NOT NULL,
+            soxx_price REAL NOT NULL,
+            baseline_score REAL,
+            baseline_direction TEXT NOT NULL DEFAULT 'NEUTRAL',
+            adaptive_score REAL,
+            adaptive_direction TEXT NOT NULL DEFAULT 'NEUTRAL',
+            forward_return_pct REAL,
+            outcome_ts REAL,
+            PRIMARY KEY (market_date, bar_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_adaptive_shadow_outcomes
+            ON adaptive_shadow_predictions(market_date, outcome_ts);
+        """
+    )
+    connection.commit()
+    return connection
+
+
+def _adaptive_weights_json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _adaptive_weights_save_daily(
+    market_date,
+    status,
+    *,
+    model="",
+    profile=None,
+    context=None,
+    response=None,
+    reason="",
+):
+    connection = _adaptive_weights_connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO adaptive_daily_profiles (
+                market_date, status, model, profile_json, context_json,
+                response_json, reason, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(market_date) DO UPDATE SET
+                status=excluded.status,
+                model=excluded.model,
+                profile_json=excluded.profile_json,
+                context_json=excluded.context_json,
+                response_json=excluded.response_json,
+                reason=excluded.reason,
+                created_at=excluded.created_at
+            """,
+            (
+                str(market_date), str(status), str(model or ""),
+                _adaptive_weights_json(profile or {}),
+                _adaptive_weights_json(context or {}),
+                _adaptive_weights_json(response or {}),
+                str(reason or "")[:1200], time.time(),
+            ),
+        )
+        connection.commit()
+        return True
+    finally:
+        connection.close()
+
+
+def _adaptive_weights_daily_record(market_date):
+    connection = _adaptive_weights_connect()
+    try:
+        row = connection.execute(
+            "SELECT * FROM adaptive_daily_profiles WHERE market_date=?",
+            (str(market_date),),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        for field in ("profile_json", "context_json", "response_json"):
+            try:
+                result[field.replace("_json", "")] = json.loads(result.get(field) or "{}")
+            except (TypeError, ValueError):
+                result[field.replace("_json", "")] = {}
+        return result
+    finally:
+        connection.close()
+
+
+def _adaptive_weights_profile_for_day(market_date):
+    """Return today's candidate for parallel shadow scoring only."""
+    record = _adaptive_weights_daily_record(market_date)
+    if not isinstance(record, dict) or record.get("status") != "SHADOW":
+        return None
+    profile = record.get("profile")
+    return dict(profile) if isinstance(profile, dict) else None
+
+
+def _adaptive_weights_validate_profile(candidate):
+    """Strictly validate AI output; never silently normalize unsafe allocations."""
+    if not isinstance(candidate, dict):
+        return None, "응답이 JSON 객체가 아님"
+    sections = (
+        ("etf_weights", USA_ADAPTIVE_BASE_PROFILE["etf_weights"], 100.0, 3.0),
+        ("trend_momentum_weights", USA_ADAPTIVE_BASE_PROFILE["trend_momentum_weights"], 100.0, 5.0),
+        ("momentum_horizon_weights", USA_ADAPTIVE_BASE_PROFILE["momentum_horizon_weights"], 100.0, 5.0),
+    )
+    validated = {}
+    for section, base, expected_total, max_delta in sections:
+        supplied = candidate.get(section)
+        if not isinstance(supplied, dict) or set(supplied) != set(base):
+            return None, f"{section} 항목 구성이 기본 스키마와 다름"
+        values = {}
+        for key, base_value in base.items():
+            try:
+                value = float(supplied[key])
+            except (TypeError, ValueError, OverflowError):
+                return None, f"{section}.{key} 숫자 형식 오류"
+            if not math.isfinite(value):
+                return None, f"{section}.{key} 유한 숫자가 아님"
+            low = max(0.0, base_value - max_delta)
+            high = min(100.0, base_value + max_delta)
+            if value < low - 1e-6 or value > high + 1e-6:
+                return None, f"{section}.{key} 일일 변경 한도 초과({low:.1f}~{high:.1f})"
+            values[key] = round(value, 2)
+        total = sum(values.values())
+        if abs(total - expected_total) > 0.05:
+            return None, f"{section} 합계가 {expected_total:.0f}%가 아님({total:.2f}%)"
+        validated[section] = values
+
+    etf_limits = {
+        "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
+        "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
+        "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+    }
+    for key, (low, high) in etf_limits.items():
+        value = validated["etf_weights"][key]
+        if value < low or value > high:
+            return None, f"ETF {key} 허용 범위({low:.0f}~{high:.0f}%) 초과"
+
+    tm = validated["trend_momentum_weights"]
+    if not 55.0 <= tm["trend"] <= 65.0 or not 35.0 <= tm["momentum"] <= 45.0:
+        return None, "추세/모멘텀 비중 허용 범위 초과"
+    horizons = validated["momentum_horizon_weights"]
+    horizon_limits = {"1m": (15.0, 25.0), "5m": (45.0, 55.0), "15m": (25.0, 35.0)}
+    for key, (low, high) in horizon_limits.items():
+        if not low <= horizons[key] <= high:
+            return None, f"{key} 모멘텀 비중 허용 범위 초과"
+
+    return validated, ""
+
+
+def _adaptive_weights_bar_metrics(bars, interval_minutes):
+    rows = [
+        row for row in (bars or [])
+        if isinstance(row, dict)
+        and _adaptive_weights_float(row.get("timestamp")) is not None
+        and _adaptive_weights_float(row.get("close")) is not None
+        and _adaptive_weights_float(row.get("close")) > 0
+    ]
+    rows.sort(key=lambda row: float(row["timestamp"]))
+    closes = [float(row["close"]) for row in rows]
+    latest = closes[-1] if closes else None
+
+    def change(back):
+        if latest is None or len(closes) <= back:
+            return None
+        return round((latest / closes[-1 - back] - 1.0) * 100.0, 4)
+
+    tail = closes[-30:]
+    returns = [
+        (tail[index] / tail[index - 1] - 1.0) * 100.0
+        for index in range(1, len(tail)) if tail[index - 1] > 0
+    ]
+    volatility = None
+    if len(returns) >= 2:
+        mean = sum(returns) / len(returns)
+        volatility = round(math.sqrt(sum((value - mean) ** 2 for value in returns) / len(returns)), 5)
+    range_pct = (
+        round((max(tail) / min(tail) - 1.0) * 100.0, 4)
+        if tail and min(tail) > 0 else None
+    )
+    return {
+        "interval_minutes": int(interval_minutes),
+        "sample_count": len(rows),
+        "last_timestamp": float(rows[-1]["timestamp"]) if rows else None,
+        "last_price": round(latest, 5) if latest is not None else None,
+        "return_1": change(1),
+        "return_3": change(3),
+        "return_5": change(5),
+        "return_15": change(15),
+        "return_30": change(30),
+        "return_60": change(60),
+        "realized_volatility_pct": volatility,
+        "range_30_pct": range_pct,
+    }
+
+
+def _adaptive_weights_float(value, default=None):
+    try:
+        result = float(value)
+        return result if math.isfinite(result) else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _adaptive_weights_collect_context(now_ts):
+    getter = globals().get("_symbol_market_db_get_bars")
+    if not callable(getter):
+        return None, "종목별 SQLite 분봉 조회 함수가 없음"
+    context = {"as_of_epoch": float(now_ts), "tickers": {}}
+    for ticker in USA_ADAPTIVE_WEIGHT_KEYS:
+        try:
+            bars_1m = getter(ticker, 1, max_bars=1200, now_ts=now_ts, cycle_key=None)
+            bars_5m = getter(ticker, 5, max_bars=500, now_ts=now_ts, cycle_key=None)
+            context["tickers"][ticker] = {
+                "1m": _adaptive_weights_bar_metrics(bars_1m, 1),
+                "5m": _adaptive_weights_bar_metrics(bars_5m, 5),
+            }
+        except Exception as exc:
+            context["tickers"][ticker] = {
+                "error": type(exc).__name__,
+            }
+    core = ("QQQ", "SOXX", "VIXY")
+    insufficient = [
+        ticker for ticker in core
+        if context["tickers"].get(ticker, {}).get("1m", {}).get("sample_count", 0) < 20
+        or context["tickers"].get(ticker, {}).get("5m", {}).get("sample_count", 0) < 10
+    ]
+    if insufficient:
+        return context, "핵심 ETF 완료봉 부족: " + ", ".join(insufficient)
+    return context, ""
+
+
+def _adaptive_weights_api_key():
+    import os
+
+    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        value = os.environ.get(key)
+        if value:
+            return str(value).strip()
+    for source_name in ("CONFIG", "LIVE_CONFIG"):
+        source = globals().get(source_name)
+        if isinstance(source, dict):
+            for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+                value = source.get(key)
+                if value:
+                    return str(value).strip()
+    return ""
+
+
+def _adaptive_weights_model():
+    for key in ("GEMINI_MODEL", "GOOGLE_GEMINI_MODEL"):
+        value = os.environ.get(key)
+        if value:
+            return str(value).strip()
+    for source_name in ("CONFIG", "LIVE_CONFIG"):
+        source = globals().get(source_name)
+        if isinstance(source, dict):
+            value = source.get("GEMINI_MODEL")
+            if value:
+                return str(value).strip()
+    return "gemini-3.6-flash"
+
+
+def _adaptive_weights_call_gemini(api_key, model, context, validation):
+    """Request one constrained JSON proposal; never log credentials or raw HTTP URLs."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            "market_regime": {"type": "STRING"},
+            "confidence": {"type": "NUMBER"},
+            "reason": {"type": "STRING"},
+            "etf_weights": {
+                "type": "OBJECT",
+                "properties": {key: {"type": "NUMBER"} for key in USA_ADAPTIVE_WEIGHT_KEYS},
+                "required": list(USA_ADAPTIVE_WEIGHT_KEYS),
+            },
+            "trend_momentum_weights": {
+                "type": "OBJECT",
+                "properties": {"trend": {"type": "NUMBER"}, "momentum": {"type": "NUMBER"}},
+                "required": ["trend", "momentum"],
+            },
+            "momentum_horizon_weights": {
+                "type": "OBJECT",
+                "properties": {"1m": {"type": "NUMBER"}, "5m": {"type": "NUMBER"}, "15m": {"type": "NUMBER"}},
+                "required": ["1m", "5m", "15m"],
+            },
+        },
+        "required": [
+            "market_regime", "confidence", "reason", "etf_weights",
+            "trend_momentum_weights", "momentum_horizon_weights",
+        ],
+    }
+    prompt = {
+        "role": (
+            "You are a quantitative market-weight analyst. Recommend bounded weights "
+            "for the next USA session using only the numeric local KIS ETF evidence below. "
+            "Do not predict the market direction, do not recommend trades, and do not invent data."
+        ),
+        "objective": (
+            "Suggest a small adjustment to factor weights and trend/momentum/horizon blend. "
+            "Treat these as candidate weights for shadow evaluation only."
+        ),
+        "hard_rules": {
+            "base_profile": USA_ADAPTIVE_BASE_PROFILE,
+            "etf_daily_max_change_percentage_points": 3,
+            "trend_momentum_daily_max_change_percentage_points": 5,
+            "horizon_daily_max_change_percentage_points": 5,
+            "all_sections_must_sum_to_100": True,
+            "etf_bounds": {
+                "QQQ": [22, 28], "SOXX": [32, 38], "VIXY": [12, 18],
+                "USO": [2, 8], "IEF": [7, 13], "UUP": [7, 13],
+            },
+            "trend_range": [55, 65],
+            "momentum_range": [35, 45],
+            "horizon_ranges": {"1m": [15, 25], "5m": [45, 55], "15m": [25, 35]},
+        },
+        "recent_shadow_validation": validation,
+        "local_market_evidence": context,
+        "output_instruction": (
+            "Return only the JSON schema. For insufficient or mixed evidence, stay close "
+            "to the base profile and state that uncertainty in reason."
+        ),
+    }
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": json.dumps(prompt, ensure_ascii=False)}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+            "responseJsonSchema": schema,
+        },
+    }
+    query = urllib.parse.urlencode({"key": api_key})
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        + urllib.parse.quote(str(model), safe=".-")
+        + ":generateContent?"
+        + query
+    )
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=35) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Gemini HTTP {int(exc.code)}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
+    candidates = payload.get("candidates") if isinstance(payload, dict) else None
+    parts = (
+        candidates[0].get("content", {}).get("parts", [])
+        if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict)
+        else []
+    )
+    text = next(
+        (str(part.get("text")) for part in parts if isinstance(part, dict) and part.get("text")),
+        "",
+    )
+    if not text:
+        raise ValueError("Gemini response has no text candidate")
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        raise ValueError("Gemini response is not valid JSON") from None
+    if not isinstance(parsed, dict):
+        raise ValueError("Gemini JSON root is not an object")
+    return parsed
+
+
+def _adaptive_weights_shadow_summary(days=20):
+    connection = _adaptive_weights_connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT market_date, baseline_direction, adaptive_direction, forward_return_pct
+            FROM adaptive_shadow_predictions
+            WHERE forward_return_pct IS NOT NULL
+            ORDER BY sample_ts DESC LIMIT 10000
+            """
+        ).fetchall()
+    finally:
+        connection.close()
+    selected_dates = sorted({str(row["market_date"]) for row in rows}, reverse=True)[:max(1, int(days))]
+    date_set = set(selected_dates)
+    eligible = [dict(row) for row in rows if str(row["market_date"]) in date_set]
+    summary = {
+        "market_days": len(selected_dates),
+        "resolved_samples": len(eligible),
+        "baseline": {"directional_samples": 0, "correct": 0, "accuracy_pct": None, "mean_signed_return_pct": None},
+        "adaptive": {"directional_samples": 0, "correct": 0, "accuracy_pct": None, "mean_signed_return_pct": None},
+    }
+    for label, direction_field in (
+        ("baseline", "baseline_direction"),
+        ("adaptive", "adaptive_direction"),
+    ):
+        values = []
+        for row in eligible:
+            direction = str(row.get(direction_field) or "").upper()
+            forward = _adaptive_weights_float(row.get("forward_return_pct"))
+            if direction not in {"BULLISH", "BEARISH"} or forward is None:
+                continue
+            signed = forward if direction == "BULLISH" else -forward
+            values.append((signed > 0.0, signed))
+        summary[label] = {
+            "directional_samples": len(values),
+            "correct": sum(1 for correct, _ in values if correct),
+            "accuracy_pct": round(100.0 * sum(1 for correct, _ in values if correct) / len(values), 2) if values else None,
+            "mean_signed_return_pct": round(sum(value for _, value in values) / len(values), 5) if values else None,
+        }
+    return summary
+
+
+def _adaptive_weights_run_daily(now_kst=None):
+    """Generate and persist one USA candidate for today's NY trading date."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+    market_date = now_ny.strftime("%Y-%m-%d")
+    existing = _adaptive_weights_daily_record(market_date)
+    if existing is not None:
+        return existing.get("status") == "SHADOW"
+
+    now_ts = now_kst.timestamp()
+    context, context_error = _adaptive_weights_collect_context(now_ts)
+    if context_error:
+        _adaptive_weights_save_daily(
+            market_date, "INSUFFICIENT_DATA", context=context or {},
+            reason=context_error,
+        )
+        log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 생성 보류 | {context_error}")
+        return False
+
+    api_key = _adaptive_weights_api_key()
+    model = _adaptive_weights_model()
+    if not api_key:
+        _adaptive_weights_save_daily(
+            market_date, "NO_API_KEY", model=model, context=context,
+            reason="GEMINI_API_KEY/GOOGLE_API_KEY 환경변수 또는 비밀 설정 없음",
+        )
+        log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} AI 호출 생략 | API 키 미설정")
+        return False
+
+    validation = _adaptive_weights_shadow_summary(days=20)
+    try:
+        response = _adaptive_weights_call_gemini(api_key, model, context, validation)
+        candidate, validation_error = _adaptive_weights_validate_profile(response)
+        confidence = _adaptive_weights_float(response.get("confidence"), 0.0)
+        if candidate is None:
+            _adaptive_weights_save_daily(
+                market_date, "INVALID_PROPOSAL", model=model, context=context,
+                response=response, reason=validation_error,
+            )
+            log_to_file(
+                f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 거부 | "
+                f"검증 실패: {validation_error}"
+            )
+            return False
+        reason = str(response.get("reason") or "AI 제안")[:1000]
+        regime = str(response.get("market_regime") or "UNSPECIFIED")[:80]
+        stored_response = {
+            "market_regime": regime,
+            "confidence": max(0.0, min(100.0, confidence or 0.0)),
+            "reason": reason,
+            "validation": validation,
+        }
+        _adaptive_weights_save_daily(
+            market_date, "SHADOW", model=model, profile=candidate,
+            context=context, response=stored_response,
+            reason=f"{regime} | {reason}",
+        )
+        log_to_file(
+            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} SHADOW 후보 저장 "
+            f"| model={model} | regime={regime} | confidence={confidence or 0.0:.0f}% "
+            f"| ETF={candidate['etf_weights']} "
+            f"| Trend/Momentum={candidate['trend_momentum_weights']} "
+            f"| Horizon={candidate['momentum_horizon_weights']} "
+            "| 실제 방향·주문에는 미반영"
+        )
+        return True
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {str(exc)[:180]}"
+        _adaptive_weights_save_daily(
+            market_date, "AI_ERROR", model=model, context=context,
+            reason=error,
+        )
+        log_to_file(
+            f"⚠️ [USA ADAPTIVE WEIGHTS] {market_date} AI 분석 실패 "
+            f"| {type(exc).__name__} | 기본 가중치 유지"
+        )
+        return False
+
+
+def _adaptive_weights_resolve_shadow_outcomes(soxx_bars):
+    bars = [
+        row for row in (soxx_bars or [])
+        if isinstance(row, dict)
+        and _adaptive_weights_float(row.get("timestamp")) is not None
+        and _adaptive_weights_float(row.get("close")) is not None
+        and float(row.get("close") or 0.0) > 0
+    ]
+    bars.sort(key=lambda row: float(row["timestamp"]))
+    if not bars:
+        return 0
+    connection = _adaptive_weights_connect()
+    resolved = 0
+    try:
+        pending = connection.execute(
+            """
+            SELECT market_date, bar_key, sample_ts, soxx_price
+            FROM adaptive_shadow_predictions
+            WHERE forward_return_pct IS NULL
+            ORDER BY sample_ts LIMIT 2000
+            """
+        ).fetchall()
+        for row in pending:
+            target_ts = float(row["sample_ts"]) + USA_ADAPTIVE_SHADOW_HORIZON_SEC
+            match = next(
+                (bar for bar in bars if target_ts <= float(bar["timestamp"]) <= target_ts + 180.0),
+                None,
+            )
+            if match is None:
+                continue
+            entry = float(row["soxx_price"])
+            exit_price = float(match["close"])
+            if entry <= 0:
+                continue
+            forward_return = (exit_price / entry - 1.0) * 100.0
+            connection.execute(
+                """
+                UPDATE adaptive_shadow_predictions
+                SET forward_return_pct=?, outcome_ts=?
+                WHERE market_date=? AND bar_key=? AND forward_return_pct IS NULL
+                """,
+                (
+                    round(forward_return, 6), float(match["timestamp"]),
+                    str(row["market_date"]), str(row["bar_key"]),
+                ),
+            )
+            resolved += 1
+        connection.commit()
+    finally:
+        connection.close()
+    return resolved
+
+
+def _adaptive_weights_record_shadow(
+    market_date, bar_key, baseline_result, adaptive_result, snapshot,
+):
+    """Persist paired results without publishing or submitting an order."""
+    if not isinstance(snapshot, dict):
+        return False
+    soxx = snapshot.get("SOXX")
+    if not isinstance(soxx, dict):
+        return False
+    sample_ts = _adaptive_weights_float(soxx.get("timestamp"))
+    price = _adaptive_weights_float(soxx.get("last") or soxx.get("close"))
+    if sample_ts is None or price is None or price <= 0:
+        return False
+    baseline_result = baseline_result if isinstance(baseline_result, dict) else {}
+    adaptive_result = adaptive_result if isinstance(adaptive_result, dict) else {}
+    connection = _adaptive_weights_connect()
+    try:
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO adaptive_shadow_predictions (
+                market_date, bar_key, sample_ts, soxx_price,
+                baseline_score, baseline_direction, adaptive_score, adaptive_direction
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(market_date), str(bar_key), float(sample_ts), float(price),
+                _adaptive_weights_float(baseline_result.get("score")),
+                str(baseline_result.get("direction") or "NEUTRAL"),
+                _adaptive_weights_float(adaptive_result.get("score")),
+                str(adaptive_result.get("direction") or "NEUTRAL"),
+            ),
+        )
+        connection.commit()
+        return True
+    finally:
+        connection.close()
+
+
+def usa_adaptive_weight_thread():
+    """Run one Gemini allocation proposal daily before the USA premarket."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    log_to_file(
+        "🧪 [USA ADAPTIVE WEIGHTS] 일일 AI 가중치 분석 스레드 시작 "
+        "| KST 16:50 이후 1회 | SQLite 저장 | Shadow Mode only"
+    )
+    while True:
+        try:
+            now_kst = _as_kst_datetime()
+            now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+            local_minute = now_kst.hour * 60 + now_kst.minute
+            if local_minute >= 16 * 60 + 50 and now_ny.weekday() < 5:
+                day_check = globals().get("is_trading_day")
+                is_open_day = True
+                if callable(day_check):
+                    try:
+                        answer = day_check(mode="USA")
+                        is_open_day = bool(answer[0] if isinstance(answer, tuple) else answer)
+                    except Exception:
+                        is_open_day = False
+                if is_open_day:
+                    _adaptive_weights_run_daily(now_kst=now_kst)
+            time.sleep(20.0)
+        except Exception as exc:
+            log_event_keepalive(
+                "USA_ADAPTIVE_WEIGHTS_THREAD_ERROR",
+                f"⚠️ [USA ADAPTIVE WEIGHTS] 일일 분석 오류 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=300,
+            )
+            time.sleep(30.0)
+
+
+def install_adaptive_weight_runtime(namespace):
+    """Bind adaptive functions into the shared server namespace."""
+    constants = {
+        "USA_ADAPTIVE_WEIGHT_KEYS": USA_ADAPTIVE_WEIGHT_KEYS,
+        "USA_ADAPTIVE_BASE_PROFILE": USA_ADAPTIVE_BASE_PROFILE,
+        "USA_ADAPTIVE_ETF_DAILY_MAX_DELTA": USA_ADAPTIVE_ETF_DAILY_MAX_DELTA,
+        "USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA": USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA,
+        "USA_ADAPTIVE_SHADOW_HORIZON_SEC": USA_ADAPTIVE_SHADOW_HORIZON_SEC,
+    }
+    names = (
+        "_adaptive_weights_db_path", "_adaptive_weights_connect",
+        "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
+        "_adaptive_weights_profile_for_day", "_adaptive_weights_validate_profile",
+        "_adaptive_weights_bar_metrics", "_adaptive_weights_float",
+        "_adaptive_weights_collect_context", "_adaptive_weights_api_key",
+        "_adaptive_weights_model", "_adaptive_weights_call_gemini",
+        "_adaptive_weights_shadow_summary", "_adaptive_weights_run_daily",
+        "_adaptive_weights_resolve_shadow_outcomes",
+        "_adaptive_weights_record_shadow", "usa_adaptive_weight_thread",
+    )
+    return {
+        **constants,
+        **{
+            name: bind_server_function(globals()[name], namespace)
+            for name in names
+        },
+    }
