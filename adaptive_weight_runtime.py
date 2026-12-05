@@ -24,6 +24,9 @@ USA_ADAPTIVE_BASE_PROFILE = {
 USA_ADAPTIVE_ETF_DAILY_MAX_DELTA = 3.0
 USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA = 5.0
 USA_ADAPTIVE_SHADOW_HORIZON_SEC = 900.0
+USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS = 5
+USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES = 100
+USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES = 30
 
 
 def _adaptive_weights_db_path():
@@ -354,6 +357,26 @@ def _adaptive_weights_model():
     return "gemini-3.6-flash"
 
 
+def _adaptive_weights_shadow_evidence_ready(validation):
+    """Hard evidence gate: insufficient history must stay on the baseline profile."""
+    if not isinstance(validation, dict):
+        return False
+    baseline = validation.get("baseline")
+    adaptive = validation.get("adaptive")
+    if not isinstance(baseline, dict) or not isinstance(adaptive, dict):
+        return False
+    market_days = _adaptive_weights_float(validation.get("market_days"), 0.0)
+    resolved_samples = _adaptive_weights_float(validation.get("resolved_samples"), 0.0)
+    baseline_samples = _adaptive_weights_float(baseline.get("directional_samples"), 0.0)
+    adaptive_samples = _adaptive_weights_float(adaptive.get("directional_samples"), 0.0)
+    return (
+        market_days >= USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS
+        and resolved_samples >= USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES
+        and baseline_samples >= USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES
+        and adaptive_samples >= USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES
+    )
+
+
 def _adaptive_weights_build_prompt(context, validation):
     """Build a conservative, evidence-led prompt for shadow-only weight proposals."""
     return {
@@ -404,9 +427,9 @@ def _adaptive_weights_build_prompt(context, validation):
                 "Minute-by-minute 15-minute forward samples overlap and are serially correlated. Do not treat every row as an independent experiment or claim statistical significance from raw sample count alone.",
             ],
             "step_4_evidence_gate": {
-                "minimum_market_days": 5,
-                "minimum_resolved_samples": 100,
-                "minimum_directional_samples_per_method": 30,
+                "minimum_market_days": USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS,
+                "minimum_resolved_samples": USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES,
+                "minimum_directional_samples_per_method": USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES,
                 "rule": (
                     "If market_days, resolved_samples, baseline.directional_samples, or "
                     "adaptive.directional_samples is missing or below its minimum, return "
@@ -647,6 +670,36 @@ def _adaptive_weights_run_daily(now_kst=None):
         log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 생성 보류 | {context_error}")
         return False
 
+    validation = _adaptive_weights_shadow_summary(days=20)
+    if not _adaptive_weights_shadow_evidence_ready(validation):
+        # Bootstrap the paired comparison with the exact baseline. No Gemini
+        # request is spent until the minimum amount of shadow evidence exists.
+        baseline_profile = json.loads(_adaptive_weights_json(USA_ADAPTIVE_BASE_PROFILE))
+        warmup_reason = (
+            "Shadow 검증 이력 부족: "
+            f"거래일 {validation.get('market_days', 0)}/"
+            f"{USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS}, "
+            f"완료 표본 {validation.get('resolved_samples', 0)}/"
+            f"{USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES}, "
+            "방향성 표본 기준 미충족 | 기본 가중치로 Shadow 학습"
+        )
+        warmup_response = {
+            "market_regime": "BASELINE_WARMUP",
+            "confidence": 0.0,
+            "reason": warmup_reason,
+            "validation": validation,
+        }
+        _adaptive_weights_save_daily(
+            market_date, "SHADOW", model="BASELINE_WARMUP",
+            profile=baseline_profile, context=context,
+            response=warmup_response, reason=warmup_reason,
+        )
+        log_to_file(
+            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} 기본 가중치 Shadow 준비 "
+            f"| {warmup_reason} | Gemini 호출 생략"
+        )
+        return True
+
     api_keys = _adaptive_weights_api_keys()
     model = _adaptive_weights_model()
     if not api_keys:
@@ -657,7 +710,6 @@ def _adaptive_weights_run_daily(now_kst=None):
         log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} AI 호출 생략 | API 키 미설정")
         return False
 
-    validation = _adaptive_weights_shadow_summary(days=20)
     try:
         # Rotate among configured keys by U.S. market date. Google enforces
         # quotas per project, so keys in one project still share the same limits.
@@ -863,6 +915,9 @@ def install_adaptive_weight_runtime(namespace):
         "USA_ADAPTIVE_ETF_DAILY_MAX_DELTA": USA_ADAPTIVE_ETF_DAILY_MAX_DELTA,
         "USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA": USA_ADAPTIVE_SPLIT_DAILY_MAX_DELTA,
         "USA_ADAPTIVE_SHADOW_HORIZON_SEC": USA_ADAPTIVE_SHADOW_HORIZON_SEC,
+        "USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS": USA_ADAPTIVE_MIN_SHADOW_MARKET_DAYS,
+        "USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES": USA_ADAPTIVE_MIN_SHADOW_RESOLVED_SAMPLES,
+        "USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES": USA_ADAPTIVE_MIN_SHADOW_DIRECTIONAL_SAMPLES,
     }
     names = (
         "_adaptive_weights_db_path", "_adaptive_weights_connect",
@@ -873,7 +928,8 @@ def install_adaptive_weight_runtime(namespace):
         "_adaptive_weights_api_keys",
         "_adaptive_weights_api_key", "_adaptive_weights_model",
         "_adaptive_weights_call_gemini", "_adaptive_weights_call_gemini_with_key_fallback",
-        "_adaptive_weights_shadow_summary", "_adaptive_weights_run_daily",
+        "_adaptive_weights_shadow_summary", "_adaptive_weights_shadow_evidence_ready",
+        "_adaptive_weights_run_daily",
         "_adaptive_weights_resolve_shadow_outcomes",
         "_adaptive_weights_record_shadow", "usa_adaptive_weight_thread",
     )
