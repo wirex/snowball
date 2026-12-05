@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.01
+# Version: 12.05.03
 # 12.04.19: Set session-aware KOR weights and fade stale domestic inputs during active U.S. sessions.
 # 12.04.18: Render KOR's embedded U.S. ETF detail rows in the same format/order as USA.
 # 12.04.17: Match KOR market-contribution legend order to the USA traffic-light format.
@@ -98,7 +98,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.02"
+VERSION = "12.05.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4770,10 +4770,34 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                     str(log_msg or ""),
                     flags=re.IGNORECASE,
                 )
+                # A fill/order row must be classified by the traded instrument,
+                # not by CURRENT_MODE. The active analysis mode may be KOR while
+                # an independently routed USA order (e.g. SOXL) is being executed.
+                _event_ticker_market = ""
+                if (
+                    is_confirmed_fill_row or is_order_request_row
+                    or is_order_status_row or is_buy_attempt_row
+                ):
+                    _event_text_upper = str(log_msg or "").upper()
+                    for _market_tickers, _ticker_market in (
+                        ((USA_LEV, USA_INV), "USA"),
+                        ((KOR_LEV, KOR_INV), "KOR"),
+                    ):
+                        if any(
+                            re.search(
+                                rf"(?<![A-Z0-9]){re.escape(str(_ticker).upper())}(?![A-Z0-9])",
+                                _event_text_upper,
+                            )
+                            for _ticker in _market_tickers
+                        ):
+                            _event_ticker_market = _ticker_market
+                            break
+
                 event_market_code = (
                     _event_market_match.group(1).upper()
                     if _event_market_match
-                    else str(event_market_mode or "").upper().strip()
+                    else _event_ticker_market
+                    or str(event_market_mode or "").upper().strip()
                 )
                 if event_market_code not in ("USA", "KOR"):
                     event_market_code = str(
