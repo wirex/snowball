@@ -114,6 +114,26 @@ class USADirectionalAccountAdoptionTests(unittest.TestCase):
         self.assertIn("return False", helper)
         self.assertNotIn('자동 인수·청산하지 않고 무시합니다', helper)
 
+    def test_auto_on_mismatch_exit_preempts_normal_two_sample_flip(self):
+        start = REGIME.index("def _market_regime_auto_on_mismatch_exit(")
+        end = REGIME.index("def _market_regime_usa_neutral_confirmation(", start)
+        helper = REGIME[start:end]
+        self.assertIn('"_AUTO_ON_POSITION_RECONCILE_PENDING"', helper)
+        self.assertIn("if is_observation_mode():", helper)
+        self.assertIn("AUTO OFF always wins", helper)
+        self.assertIn('status in {"READY", "PARTIAL"}', helper)
+        self.assertIn("_daily_single_trade_adopt_opposite_account_holding(", helper)
+        self.assertIn("_decision_engine_process_exit(mode, ticker, reason, now_kst)", helper)
+        self.assertIn("AUTO_ON_OPPOSITE_HOLDING_EXIT", helper)
+        self.assertIn("pending_orders", helper)
+
+        apply_start = REGIME.index("def _market_regime_apply_direction(")
+        apply_end = REGIME.index("def _market_regime_kor_result(", apply_start)
+        apply_block = REGIME[apply_start:apply_end]
+        check_at = apply_block.index("_market_regime_auto_on_mismatch_exit(")
+        normal_flip_at = apply_block.index("transition_action = _market_regime_usa_transition_action(")
+        self.assertLess(check_at, normal_flip_at)
+
     def test_regime_adopts_opposite_account_holding_before_same_direction_adoption(self):
         opposite = REGIME.index("_daily_single_trade_adopt_opposite_account_holding(")
         matching = REGIME.index("_daily_single_trade_adopt_matching_account_holding(", opposite)
