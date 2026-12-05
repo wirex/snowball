@@ -1639,6 +1639,7 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
         f"⏱️ [USA DECISION ENGINE TIMING] {now_kst:%Y-%m-%d %H:%M:%S} KST "
         f"| fetch={fetch_elapsed:.2f}s"
         f" | score={score_elapsed:.2f}s"
+        f" | shadow={shadow_elapsed:.2f}s"
         f" | publish={publish_elapsed:.2f}s"
         f" | order_check={apply_elapsed:.2f}s"
         f" | total={total_elapsed:.2f}s"
