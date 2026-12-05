@@ -182,7 +182,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertGreater(result["score"], 18.0)
         self.assertEqual(set(result["component_scores"]), {
-            "K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"
+            "K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET",
+            "FOREIGN_FLOW", "USDKRW",
         })
 
     def test_usa_risk_factor_directions_are_inverted_and_proxies_are_supported(self):
