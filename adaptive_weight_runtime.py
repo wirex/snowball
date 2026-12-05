@@ -354,6 +354,93 @@ def _adaptive_weights_model():
     return "gemini-3.6-flash"
 
 
+def _adaptive_weights_build_prompt(context, validation):
+    """Build a conservative, evidence-led prompt for shadow-only weight proposals."""
+    return {
+        "role": (
+            "You are a cautious quantitative market-weight analyst. Analyze the supplied "
+            "completed KIS ETF evidence and propose bounded candidate weights for the next "
+            "USA session. Never predict the market direction, recommend trades, invent data, "
+            "or claim causal evidence that is not present."
+        ),
+        "objective": (
+            "Evaluate whether small changes to ETF factor weights, the trend/momentum blend, "
+            "and momentum horizons are justified by the supplied evidence. The proposal is "
+            "for shadow evaluation only and has no live trading authority."
+        ),
+        "hard_rules": {
+            "base_profile": USA_ADAPTIVE_BASE_PROFILE,
+            "etf_daily_max_change_percentage_points": 3,
+            "trend_momentum_daily_max_change_percentage_points": 5,
+            "horizon_daily_max_change_percentage_points": 5,
+            "all_sections_must_sum_to_100": True,
+            "etf_bounds": {
+                "QQQ": [22, 28], "SOXX": [32, 38], "VIXY": [12, 18],
+                "USO": [2, 8], "IEF": [7, 13], "UUP": [7, 13],
+            },
+            "trend_range": [55, 65],
+            "momentum_range": [35, 45],
+            "horizon_ranges": {"1m": [15, 25], "5m": [45, 55], "15m": [25, 35]},
+        },
+        "analysis_protocol": {
+            "step_1_data_quality": [
+                "Inspect sample_count, interval_minutes, last_timestamp, and age_sec before interpreting each ETF.",
+                "Treat missing, null, stale, or insufficient observations as unknown; never fill them with assumptions.",
+                "A return_N field means N bars, not N minutes. Convert its horizon using interval_minutes before comparing 1m and 5m data.",
+                "Use completed-bar evidence only. Do not treat a forming candle or a single raw price move as a trend change.",
+            ],
+            "step_2_factor_semantics": [
+                "QQQ and SOXX are direct market-direction factors.",
+                "VIXY, USO, and UUP are inverse-scored by the SnowBall engine. Their raw price rises are not automatically bullish contributions; interpret them with the inverse sign already applied by the scoring engine.",
+                "IEF and UUP are slow macro context factors and are trend-only in the scorer; do not infer that 1m/5m/15m momentum weights directly change their contribution.",
+                "ETF weights are contribution weights, not standalone return forecasts. Do not raise a weight merely because that ETF recently rose or fell.",
+            ],
+            "step_3_shadow_comparison": [
+                "Compare baseline and adaptive statistics over the same resolved SOXX forward-return samples.",
+                "Read accuracy_pct together with directional_coverage_pct and neutral_or_wait_samples. Accuracy is calculated only on directional predictions; it is not comparable in isolation when coverage differs.",
+                "Read mean_signed_return_pct together with coverage. A high average from very few directional calls is not strong evidence.",
+                "The adaptive statistics summarize previously tested adaptive profiles, not the exact new profile you are about to propose. Do not present them as a backtest result for the new candidate.",
+                "Minute-by-minute 15-minute forward samples overlap and are serially correlated. Do not treat every row as an independent experiment or claim statistical significance from raw sample count alone.",
+            ],
+            "step_4_evidence_gate": {
+                "minimum_market_days": 5,
+                "minimum_resolved_samples": 100,
+                "minimum_directional_samples_per_method": 30,
+                "rule": (
+                    "If market_days, resolved_samples, baseline.directional_samples, or "
+                    "adaptive.directional_samples is missing or below its minimum, return "
+                    "the exact base_profile unchanged in all three weight sections."
+                ),
+                "also_keep_base_when": [
+                    "Baseline and adaptive accuracy and mean signed return are both unavailable.",
+                    "Adaptive accuracy and adaptive mean signed return are both no better than baseline.",
+                    "Adaptive directional coverage is materially lower than baseline without a clear improvement in mean signed return.",
+                    "The market evidence is mixed, stale, contradictory, or too weak to justify a change.",
+                ],
+            },
+            "step_5_weight_decision": [
+                "Only adjust a section when the supplied evidence gives a clear reason relevant to that section.",
+                "Prefer the smallest possible adjustment; do not use the full allowed daily change just because it is permitted.",
+                "Do not change all three weight sections automatically. Keep any unsupported section exactly at its base_profile values.",
+                "Do not infer a factor's marginal or causal contribution: the supplied summary does not include per-factor ablation tests. Use each ETF's trend, return, and volatility only as descriptive context.",
+                "Do not chase short-lived volatility, one-day outliers, or recent winners. Require agreement across multiple completed observations and market days.",
+            ],
+            "confidence": (
+                "Set confidence from evidence quality and consistency, not from how decisive the wording sounds. "
+                "Use low confidence when the evidence gate fails or metrics conflict."
+            ),
+        },
+        "recent_shadow_validation": validation,
+        "local_market_evidence": context,
+        "output_instruction": (
+            "Return only the required JSON object. If the evidence gate fails or no clear "
+            "improvement is supported, return the exact base_profile unchanged. In reason, "
+            "briefly cite the actual validation counts and the most relevant numeric evidence; "
+            "state uncertainty plainly. Do not include markdown or extra keys."
+        ),
+    }
+
+
 def _adaptive_weights_call_gemini(api_key, model, context, validation):
     """Request one constrained JSON proposal; never log credentials or raw HTTP URLs."""
     import urllib.error
@@ -387,37 +474,7 @@ def _adaptive_weights_call_gemini(api_key, model, context, validation):
             "trend_momentum_weights", "momentum_horizon_weights",
         ],
     }
-    prompt = {
-        "role": (
-            "You are a quantitative market-weight analyst. Recommend bounded weights "
-            "for the next USA session using only the numeric local KIS ETF evidence below. "
-            "Do not predict the market direction, do not recommend trades, and do not invent data."
-        ),
-        "objective": (
-            "Suggest a small adjustment to factor weights and trend/momentum/horizon blend. "
-            "Treat these as candidate weights for shadow evaluation only."
-        ),
-        "hard_rules": {
-            "base_profile": USA_ADAPTIVE_BASE_PROFILE,
-            "etf_daily_max_change_percentage_points": 3,
-            "trend_momentum_daily_max_change_percentage_points": 5,
-            "horizon_daily_max_change_percentage_points": 5,
-            "all_sections_must_sum_to_100": True,
-            "etf_bounds": {
-                "QQQ": [22, 28], "SOXX": [32, 38], "VIXY": [12, 18],
-                "USO": [2, 8], "IEF": [7, 13], "UUP": [7, 13],
-            },
-            "trend_range": [55, 65],
-            "momentum_range": [35, 45],
-            "horizon_ranges": {"1m": [15, 25], "5m": [45, 55], "15m": [25, 35]},
-        },
-        "recent_shadow_validation": validation,
-        "local_market_evidence": context,
-        "output_instruction": (
-            "Return only the JSON schema. For insufficient or mixed evidence, stay close "
-            "to the base profile and state that uncertainty in reason."
-        ),
-    }
+    prompt = _adaptive_weights_build_prompt(context, validation)
     body = {
         "contents": [{"role": "user", "parts": [{"text": json.dumps(prompt, ensure_ascii=False)}]}],
         "generationConfig": {
@@ -810,7 +867,8 @@ def install_adaptive_weight_runtime(namespace):
         "_adaptive_weights_json", "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
         "_adaptive_weights_profile_for_day", "_adaptive_weights_validate_profile",
         "_adaptive_weights_bar_metrics", "_adaptive_weights_float",
-        "_adaptive_weights_collect_context", "_adaptive_weights_api_keys",
+        "_adaptive_weights_collect_context", "_adaptive_weights_build_prompt",
+        "_adaptive_weights_api_keys",
         "_adaptive_weights_api_key", "_adaptive_weights_model",
         "_adaptive_weights_call_gemini", "_adaptive_weights_call_gemini_with_key_fallback",
         "_adaptive_weights_shadow_summary", "_adaptive_weights_run_daily",
