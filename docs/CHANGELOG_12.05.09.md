@@ -1,4 +1,5 @@
 # SnowBall 12.05.09 — daily AI USA adaptive weights (Shadow Mode)
+- To avoid a baseline-only warm-up deadlock, tied baseline/adaptive statistics are treated as inconclusive rather than proof against adaptation. After the evidence gate passes, the prompt may propose only a very small first exploratory shadow adjustment (max 1 percentage point per ETF and 2 points for blend/horizon weights).
 - Gemini analysis instructions now compare baseline/adaptive results on matched forward-return samples, account for directional coverage and signed return, require a minimum evidence gate (5 market days, 100 resolved samples, 30 directional samples per method), retain the exact baseline when evidence is weak, and explain inverse/slow-context factor semantics without unsupported causal attribution.
 
 ## Purpose
