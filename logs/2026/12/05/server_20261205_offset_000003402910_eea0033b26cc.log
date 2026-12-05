@@ -1,0 +1,2260 @@
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:42:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:43:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:43:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6181s SOXX:6241s VIXY:6421s USO:6241s IEF:6961s UUP:13381s
+[2026-12-05 10:43:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:43:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:43:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:44:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:44:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6241s SOXX:6301s VIXY:6481s USO:6301s IEF:7021s UUP:13441s
+[2026-12-05 10:44:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:44:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:44:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:45:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:45:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:45:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 10:45:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:45:00 KST | fetch=10.21s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.21s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6300s SOXX:6360s VIXY:6540s USO:6360s IEF:7080s UUP:13500s
+[2026-12-05 10:46:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 10:46:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:46:00 KST | fetch=6.04s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.04s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6361s SOXX:6421s VIXY:6601s USO:6421s IEF:7141s UUP:13561s
+[2026-12-05 10:46:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:46:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:47:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:47:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:47:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:47:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:47:00 KST | fetch=5.99s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6421s SOXX:6481s VIXY:6661s USO:6481s IEF:7201s UUP:13621s
+[2026-12-05 10:48:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:48:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:48:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:48:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6480s SOXX:6540s VIXY:6720s USO:6540s IEF:7260s UUP:13680s
+[2026-12-05 10:49:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 10:49:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:49:00 KST | fetch=5.83s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.83s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6540s SOXX:6600s VIXY:6780s USO:6600s IEF:7320s UUP:13740s
+[2026-12-05 10:49:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:49:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:49:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:50:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:50:00 KST | fetch=9.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6600s SOXX:6660s VIXY:6840s USO:6660s IEF:7380s UUP:13800s
+[2026-12-05 10:50:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:50:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:50:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:51:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:51:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6660s SOXX:6720s VIXY:6900s USO:6720s IEF:7440s UUP:13860s
+[2026-12-05 10:51:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:51:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:52:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 10:52:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:52:00 KST | fetch=5.82s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.82s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6720s SOXX:6780s VIXY:6960s USO:6780s IEF:7500s UUP:13920s
+[2026-12-05 10:52:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:52:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:52:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:53:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:53:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:53:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:53:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:53:00 KST | fetch=6.13s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6781s SOXX:6841s VIXY:7021s USO:6841s IEF:7561s UUP:13981s
+[2026-12-05 10:54:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:54:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:54:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:54:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:54:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6841s SOXX:6901s VIXY:7081s USO:6901s IEF:7621s UUP:14041s
+[2026-12-05 10:55:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 10:55:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:55:00 KST | fetch=10.44s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.44s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6901s SOXX:6961s VIXY:7141s USO:6961s IEF:7681s UUP:14101s
+[2026-12-05 10:55:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:55:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:55:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 10:56:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:56:00 KST | fetch=5.99s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:6961s SOXX:7021s VIXY:7201s USO:7021s IEF:7741s UUP:14161s
+[2026-12-05 10:56:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:56:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:57:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:57:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:57:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 10:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:57:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7021s SOXX:7081s VIXY:7261s USO:7081s IEF:7801s UUP:14221s
+[2026-12-05 10:58:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:58:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:58:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 10:58:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:58:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7081s SOXX:7141s VIXY:7321s USO:7141s IEF:7861s UUP:14281s
+[2026-12-05 10:59:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 10:59:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 10:59:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 10:59:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 10:59:00 KST | fetch=5.77s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.77s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7140s SOXX:7200s VIXY:7380s USO:7200s IEF:7920s UUP:14340s
+[2026-12-05 11:00:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:00:00 KST | fetch=10.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7200s SOXX:7260s VIXY:7440s USO:7260s IEF:7980s UUP:14400s
+[2026-12-05 11:00:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:00:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:00:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:01:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:01:00 KST | fetch=4.67s | score=0.00s | publish=0.00s | order_check=0.00s | total=4.67s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7260s SOXX:7320s VIXY:7500s USO:7320s IEF:8040s UUP:14460s
+[2026-12-05 11:01:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:01:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86403s, 허용 86400s)), SAMSUNG (오래된 분봉(86403s, 허용 86400s)), SK_HYNIX (오래된 분봉(86403s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86403s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:02:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:02:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:02:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7320s SOXX:7380s VIXY:7560s USO:7380s IEF:8100s UUP:14520s
+[2026-12-05 11:02:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:02:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:02:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:03:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:03:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:03:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 11:03:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:03:00 KST | fetch=6.51s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.51s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7380s SOXX:7440s VIXY:7620s USO:7440s IEF:8160s UUP:14580s
+[2026-12-05 11:04:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:04:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:04:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:04:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7440s SOXX:7500s VIXY:7680s USO:7500s IEF:8220s UUP:14640s
+[2026-12-05 11:05:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:05:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:05:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:05:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:05:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:05:00 KST | fetch=10.06s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7500s SOXX:7560s VIXY:7740s USO:7560s IEF:8280s UUP:14700s
+[2026-12-05 11:06:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:06:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:06:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:06:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7560s SOXX:7620s VIXY:7800s USO:7620s IEF:8340s UUP:14760s
+[2026-12-05 11:07:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:07:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:07:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:07:00 KST | fetch=6.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7620s SOXX:7680s VIXY:7860s USO:7680s IEF:8400s UUP:14820s
+[2026-12-05 11:07:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:08:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:08:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:08:00 KST | fetch=5.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7681s SOXX:7741s VIXY:7921s USO:7741s IEF:8461s UUP:14881s
+[2026-12-05 11:08:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:08:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:08:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:09:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:09:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:09:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:09:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:09:00 KST | fetch=6.00s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7741s SOXX:7801s VIXY:7981s USO:7801s IEF:8521s UUP:14941s
+[2026-12-05 11:10:09] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:10:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:10:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:10:00 KST | fetch=9.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7800s SOXX:7860s VIXY:8040s USO:7860s IEF:8580s UUP:15000s
+[2026-12-05 11:10:09] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:11:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:11:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:11:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:11:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7860s SOXX:7920s VIXY:8100s USO:7920s IEF:8640s UUP:15060s
+[2026-12-05 11:12:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:12:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:12:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:12:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:12:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:12:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7920s SOXX:7980s VIXY:8160s USO:7980s IEF:8700s UUP:15120s
+[2026-12-05 11:13:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:13:00 KST | fetch=6.45s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.45s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:7980s SOXX:8040s VIXY:8220s USO:8040s IEF:8760s UUP:15180s
+[2026-12-05 11:13:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:13:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:13:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 11:14:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:14:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:14:00 KST | fetch=5.98s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8040s SOXX:8100s VIXY:8280s USO:8100s IEF:8820s UUP:15240s
+[2026-12-05 11:15:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:15:00] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-05 11:15:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:15:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:15:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:15:00 KST | fetch=9.93s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8100s SOXX:8160s VIXY:8340s USO:8160s IEF:8880s UUP:15300s
+[2026-12-05 11:16:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:16:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:16:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8160s SOXX:8220s VIXY:8400s USO:8220s IEF:8940s UUP:15360s
+[2026-12-05 11:17:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:17:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:17:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:17:00 KST | fetch=5.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8221s SOXX:8281s VIXY:8461s USO:8281s IEF:9001s UUP:15421s
+[2026-12-05 11:18:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:18:00 KST | fetch=5.96s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8281s SOXX:8341s VIXY:8521s USO:8341s IEF:9061s UUP:15481s
+[2026-12-05 11:18:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:18:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:19:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:19:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8340s SOXX:8400s VIXY:8580s USO:8400s IEF:9120s UUP:15540s
+[2026-12-05 11:19:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:20:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:20:00 KST | fetch=10.02s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8400s SOXX:8460s VIXY:8640s USO:8460s IEF:9180s UUP:15600s
+[2026-12-05 11:20:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:20:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:21:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:21:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:21:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8460s SOXX:8520s VIXY:8700s USO:8520s IEF:9240s UUP:15660s
+[2026-12-05 11:21:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:21:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:22:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:22:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:22:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:22:00 KST | fetch=5.83s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.84s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8520s SOXX:8580s VIXY:8760s USO:8580s IEF:9300s UUP:15720s
+[2026-12-05 11:23:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:23:00 KST | fetch=6.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8581s SOXX:8641s VIXY:8821s USO:8641s IEF:9361s UUP:15781s
+[2026-12-05 11:23:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:23:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:23:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:24:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:24:00 KST | fetch=5.99s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.99s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8641s SOXX:8701s VIXY:8881s USO:8701s IEF:9421s UUP:15841s
+[2026-12-05 11:24:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:24:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:25:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:25:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:25:00 KST | fetch=10.00s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8701s SOXX:8761s VIXY:8941s USO:8761s IEF:9481s UUP:15901s
+[2026-12-05 11:25:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:25:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:25:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:26:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:26:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:26:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:26:00 KST | fetch=5.84s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.84s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8760s SOXX:8820s VIXY:9000s USO:8820s IEF:9540s UUP:15960s
+[2026-12-05 11:27:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:27:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:27:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:27:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:27:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8820s SOXX:8880s VIXY:9060s USO:8880s IEF:9600s UUP:16020s
+[2026-12-05 11:28:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:28:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:28:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:28:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:28:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:28:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8880s SOXX:8940s VIXY:9120s USO:8940s IEF:9660s UUP:16080s
+[2026-12-05 11:29:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:29:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:8940s SOXX:9000s VIXY:9180s USO:9000s IEF:9720s UUP:16140s
+[2026-12-05 11:29:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:29:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:29:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:30:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:30:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:30:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:30:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:30:00 KST | fetch=9.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9000s SOXX:9060s VIXY:9240s USO:9060s IEF:9780s UUP:16200s
+[2026-12-05 11:31:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:31:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:31:00 KST | fetch=5.83s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.83s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9061s SOXX:9121s VIXY:9301s USO:9121s IEF:9841s UUP:16261s
+[2026-12-05 11:31:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:31:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:32:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:32:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9121s SOXX:9181s VIXY:9361s USO:9181s IEF:9901s UUP:16321s
+[2026-12-05 11:32:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:32:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:32:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:33:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:33:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:33:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:33:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:33:00 KST | fetch=6.69s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.69s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9181s SOXX:9241s VIXY:9421s USO:9241s IEF:9961s UUP:16381s
+[2026-12-05 11:34:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:34:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:34:00 KST | fetch=5.87s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9241s SOXX:9301s VIXY:9481s USO:9301s IEF:10021s UUP:16441s
+[2026-12-05 11:34:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:34:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:35:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:35:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:35:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:35:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:35:00 KST | fetch=10.00s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9301s SOXX:9361s VIXY:9541s USO:9361s IEF:10081s UUP:16501s
+[2026-12-05 11:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:36:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9361s SOXX:9421s VIXY:9601s USO:9421s IEF:10141s UUP:16561s
+[2026-12-05 11:36:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:36:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:37:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:37:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:37:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:37:00 KST | fetch=5.80s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9420s SOXX:9480s VIXY:9660s USO:9480s IEF:10200s UUP:16620s
+[2026-12-05 11:37:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 11:38:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:38:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:38:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:38:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:38:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:38:00 KST | fetch=5.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9480s SOXX:9540s VIXY:9720s USO:9540s IEF:10260s UUP:16680s
+[2026-12-05 11:39:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:39:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:39:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 11:39:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:39:00 KST | fetch=5.77s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9540s SOXX:9600s VIXY:9780s USO:9600s IEF:10320s UUP:16740s
+[2026-12-05 11:40:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:40:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:40:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:40:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:40:00 KST | fetch=9.98s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9600s SOXX:9660s VIXY:9840s USO:9660s IEF:10380s UUP:16800s
+[2026-12-05 11:41:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:41:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:41:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:41:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:41:00 KST | fetch=5.95s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9660s SOXX:9720s VIXY:9900s USO:9720s IEF:10440s UUP:16860s
+[2026-12-05 11:42:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:42:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:42:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:42:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:42:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9720s SOXX:9780s VIXY:9960s USO:9780s IEF:10500s UUP:16920s
+[2026-12-05 11:43:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:43:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:43:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:43:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:43:00 KST | fetch=6.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.77s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9780s SOXX:9840s VIXY:10020s USO:9840s IEF:10560s UUP:16980s
+[2026-12-05 11:44:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:44:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:44:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:44:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:44:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9840s SOXX:9900s VIXY:10080s USO:9900s IEF:10620s UUP:17040s
+[2026-12-05 11:45:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:45:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:45:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:45:00 KST | fetch=9.98s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9901s SOXX:9961s VIXY:10141s USO:9961s IEF:10681s UUP:17101s
+[2026-12-05 11:45:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:46:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:46:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:46:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:46:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:9961s SOXX:10021s VIXY:10201s USO:10021s IEF:10741s UUP:17161s
+[2026-12-05 11:47:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:47:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:47:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:47:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:47:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:47:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10021s SOXX:10081s VIXY:10261s USO:10081s IEF:10801s UUP:17221s
+[2026-12-05 11:48:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:48:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:48:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:48:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:48:00 KST | fetch=5.93s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10081s SOXX:10141s VIXY:10321s USO:10141s IEF:10861s UUP:17281s
+[2026-12-05 11:49:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:49:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:49:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:49:00 KST | fetch=5.80s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10140s SOXX:10200s VIXY:10380s USO:10200s IEF:10920s UUP:17340s
+[2026-12-05 11:50:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:50:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:50:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:50:00 KST | fetch=10.17s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.17s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10200s SOXX:10260s VIXY:10440s USO:10260s IEF:10980s UUP:17400s
+[2026-12-05 11:50:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:51:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:51:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:51:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:51:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:51:00 KST | fetch=5.87s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10261s SOXX:10321s VIXY:10501s USO:10321s IEF:11041s UUP:17461s
+[2026-12-05 11:52:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:52:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10321s SOXX:10381s VIXY:10561s USO:10381s IEF:11101s UUP:17521s
+[2026-12-05 11:52:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:52:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:52:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:53:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:53:00 KST | fetch=6.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10381s SOXX:10441s VIXY:10621s USO:10441s IEF:11161s UUP:17581s
+[2026-12-05 11:53:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:53:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:53:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:54:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:54:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:54:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:54:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:54:00 KST | fetch=5.95s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10441s SOXX:10501s VIXY:10681s USO:10501s IEF:11221s UUP:17641s
+[2026-12-05 11:55:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:55:00 KST | fetch=10.19s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.19s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10501s SOXX:10561s VIXY:10741s USO:10561s IEF:11281s UUP:17701s
+[2026-12-05 11:55:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:55:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:55:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:56:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:56:00 KST | fetch=6.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10560s SOXX:10620s VIXY:10800s USO:10620s IEF:11340s UUP:17760s
+[2026-12-05 11:56:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:56:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:57:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 11:57:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:57:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:57:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:57:00 KST | fetch=6.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10621s SOXX:10681s VIXY:10861s USO:10681s IEF:11401s UUP:17821s
+[2026-12-05 11:58:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:58:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:58:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 11:58:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:58:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10681s SOXX:10741s VIXY:10921s USO:10741s IEF:11461s UUP:17881s
+[2026-12-05 11:59:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 11:59:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 11:59:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 11:59:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10740s SOXX:10800s VIXY:10980s USO:10800s IEF:11520s UUP:17940s
+[2026-12-05 12:00:09] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:00:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (데이터 없음), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:00:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:00:00 KST | fetch=9.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10800s SOXX:10860s VIXY:11040s USO:10860s IEF:11580s UUP:18000s
+[2026-12-05 12:00:09] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:01:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:01:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:01:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:01:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:01:00 KST | fetch=5.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10860s SOXX:10920s VIXY:11100s USO:10920s IEF:11640s UUP:18060s
+[2026-12-05 12:02:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:02:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10920s SOXX:10980s VIXY:11160s USO:10980s IEF:11700s UUP:18120s
+[2026-12-05 12:02:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:02:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:02:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:03:12] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:03:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:03:12] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:03:12] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:03:00 KST | fetch=12.45s | score=0.00s | publish=0.00s | order_check=0.00s | total=12.45s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:10980s SOXX:11040s VIXY:11220s USO:11040s IEF:11760s UUP:18180s
+[2026-12-05 12:04:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:04:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:04:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:04:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:04:00 KST | fetch=6.00s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11041s SOXX:11101s VIXY:11281s USO:11101s IEF:11821s UUP:18241s
+[2026-12-05 12:05:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:05:00 KST | fetch=10.07s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11101s SOXX:11161s VIXY:11341s USO:11161s IEF:11881s UUP:18301s
+[2026-12-05 12:05:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:05:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:05:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:06:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:06:00 KST | fetch=6.02s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.02s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11161s SOXX:11221s VIXY:11401s USO:11221s IEF:11941s UUP:18361s
+[2026-12-05 12:06:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:06:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:07:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:07:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:07:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:07:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 12:07:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:07:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11220s SOXX:11280s VIXY:11460s USO:11280s IEF:12000s UUP:18420s
+[2026-12-05 12:08:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:08:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:08:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:08:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:08:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11280s SOXX:11340s VIXY:11520s USO:11340s IEF:12060s UUP:18480s
+[2026-12-05 12:09:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:09:00 KST | fetch=5.82s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.82s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11340s SOXX:11400s VIXY:11580s USO:11400s IEF:12120s UUP:18540s
+[2026-12-05 12:09:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:09:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:10:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:10:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:10:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:10:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:10:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:10:00 KST | fetch=10.10s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11400s SOXX:11460s VIXY:11640s USO:11460s IEF:12180s UUP:18600s
+[2026-12-05 12:11:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:11:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:11:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:11:00 KST | fetch=6.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11460s SOXX:11520s VIXY:11700s USO:11520s IEF:12240s UUP:18660s
+[2026-12-05 12:12:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:12:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11520s SOXX:11580s VIXY:11760s USO:11580s IEF:12300s UUP:18720s
+[2026-12-05 12:12:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:12:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:12:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:13:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:13:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:13:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:13:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:13:00 KST | fetch=9.77s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.77s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11580s SOXX:11640s VIXY:11820s USO:11640s IEF:12360s UUP:18780s
+[2026-12-05 12:13:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:14:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:14:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:14:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11640s SOXX:11700s VIXY:11880s USO:11700s IEF:12420s UUP:18840s
+[2026-12-05 12:15:00] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-05 12:15:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:15:00 KST | fetch=10.05s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11700s SOXX:11760s VIXY:11940s USO:11760s IEF:12480s UUP:18900s
+[2026-12-05 12:15:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:15:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:16:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:16:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:16:00 KST | fetch=6.25s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.25s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11761s SOXX:11821s VIXY:12001s USO:11821s IEF:12541s UUP:18961s
+[2026-12-05 12:16:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:17:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:17:05] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 12:17:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:17:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11820s SOXX:11880s VIXY:12060s USO:11880s IEF:12600s UUP:19020s
+[2026-12-05 12:18:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:18:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:18:00 KST | fetch=6.06s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11880s SOXX:11940s VIXY:12120s USO:11940s IEF:12660s UUP:19080s
+[2026-12-05 12:19:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:19:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 12:19:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:19:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:11941s SOXX:12001s VIXY:12181s USO:12001s IEF:12721s UUP:19141s
+[2026-12-05 12:20:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:20:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:20:00 KST | fetch=10.10s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12001s SOXX:12061s VIXY:12241s USO:12061s IEF:12781s UUP:19201s
+[2026-12-05 12:20:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:20:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:21:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:21:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:21:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:21:00 KST | fetch=5.99s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.99s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12061s SOXX:12121s VIXY:12301s USO:12121s IEF:12841s UUP:19261s
+[2026-12-05 12:22:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:22:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12120s SOXX:12180s VIXY:12360s USO:12180s IEF:12900s UUP:19320s
+[2026-12-05 12:22:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:22:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 12:23:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:23:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:23:00 KST | fetch=6.57s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.57s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12180s SOXX:12240s VIXY:12420s USO:12240s IEF:12960s UUP:19380s
+[2026-12-05 12:23:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:23:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:23:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:24:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:24:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12240s SOXX:12300s VIXY:12480s USO:12300s IEF:13020s UUP:19440s
+[2026-12-05 12:24:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:24:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:25:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:25:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:25:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:25:00 KST | fetch=10.12s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12300s SOXX:12360s VIXY:12540s USO:12360s IEF:13080s UUP:19500s
+[2026-12-05 12:25:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:26:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:26:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:26:00 KST | fetch=5.93s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.93s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12361s SOXX:12421s VIXY:12601s USO:12421s IEF:13141s UUP:19561s
+[2026-12-05 12:26:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:26:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:27:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:27:00 KST | fetch=6.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.04s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12421s SOXX:12481s VIXY:12661s USO:12481s IEF:13201s UUP:19621s
+[2026-12-05 12:27:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:27:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:27:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:28:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:28:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:28:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:28:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:28:00 KST | fetch=5.95s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12481s SOXX:12541s VIXY:12721s USO:12541s IEF:13261s UUP:19681s
+[2026-12-05 12:29:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:29:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:29:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12541s SOXX:12601s VIXY:12781s USO:12601s IEF:13321s UUP:19741s
+[2026-12-05 12:29:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:29:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:29:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:30:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:30:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:30:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+[2026-12-05 12:30:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:30:00 KST | fetch=10.10s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.11s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12600s SOXX:12660s VIXY:12840s USO:12660s IEF:13380s UUP:19800s
+[2026-12-05 12:31:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:31:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:31:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:31:00 KST | fetch=5.87s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12660s SOXX:12720s VIXY:12900s USO:12720s IEF:13440s UUP:19860s
+[2026-12-05 12:32:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:32:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:32:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:32:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:32:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:32:00 KST | fetch=6.01s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.01s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12720s SOXX:12780s VIXY:12960s USO:12780s IEF:13500s UUP:19920s
+[2026-12-05 12:33:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:33:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:33:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:33:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:33:00 KST | fetch=6.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12780s SOXX:12840s VIXY:13020s USO:12840s IEF:13560s UUP:19980s
+[2026-12-05 12:34:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:34:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12840s SOXX:12900s VIXY:13080s USO:12900s IEF:13620s UUP:20040s
+[2026-12-05 12:34:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:34:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:35:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:35:00 KST | fetch=10.97s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12900s SOXX:12960s VIXY:13140s USO:12960s IEF:13680s UUP:20100s
+[2026-12-05 12:35:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:35:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:35:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:36:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:36:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:36:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:36:00 KST | fetch=6.14s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.14s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:12961s SOXX:13021s VIXY:13201s USO:13021s IEF:13741s UUP:20161s
+[2026-12-05 12:37:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:37:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13021s SOXX:13081s VIXY:13261s USO:13081s IEF:13801s UUP:20221s
+[2026-12-05 12:37:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:37:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:37:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:38:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:38:00 KST | fetch=6.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13081s SOXX:13141s VIXY:13321s USO:13141s IEF:13861s UUP:20281s
+[2026-12-05 12:38:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:38:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:38:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:39:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:39:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:39:00 KST | fetch=6.05s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13140s SOXX:13200s VIXY:13380s USO:13200s IEF:13920s UUP:20340s
+[2026-12-05 12:39:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:39:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:40:22] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:40:00 KST | fetch=22.33s | score=0.00s | publish=0.00s | order_check=0.00s | total=22.33s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13200s SOXX:13260s VIXY:13440s USO:13260s IEF:13980s UUP:20400s
+[2026-12-05 12:40:22] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:40:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:40:22] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:41:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:41:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:41:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:41:00 KST | fetch=5.95s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13261s SOXX:13321s VIXY:13501s USO:13321s IEF:14041s UUP:20461s
+[2026-12-05 12:42:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:42:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:42:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:42:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:42:00 KST | fetch=5.97s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.97s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13321s SOXX:13381s VIXY:13561s USO:13381s IEF:14101s UUP:20521s
+[2026-12-05 12:42:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 12:43:07] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:43:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:43:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:43:00 KST | fetch=6.67s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.68s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13381s SOXX:13441s VIXY:13621s USO:13441s IEF:14161s UUP:20581s
+[2026-12-05 12:43:07] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:44:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:44:00 KST | fetch=5.94s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.94s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13441s SOXX:13501s VIXY:13681s USO:13501s IEF:14221s UUP:20641s
+[2026-12-05 12:44:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:44:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:45:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:45:15] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:45:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:45:15] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:45:15] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:45:00 KST | fetch=14.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=14.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13501s SOXX:13561s VIXY:13741s USO:13561s IEF:14281s UUP:20701s
+[2026-12-05 12:46:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:46:00 KST | fetch=5.96s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.96s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13561s SOXX:13621s VIXY:13801s USO:13621s IEF:14341s UUP:20761s
+[2026-12-05 12:46:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:46:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:47:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:47:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.88s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13621s SOXX:13681s VIXY:13861s USO:13681s IEF:14401s UUP:20821s
+[2026-12-05 12:47:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:47:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:47:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 12:48:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:48:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:48:00 KST | fetch=6.06s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13680s SOXX:13740s VIXY:13920s USO:13740s IEF:14460s UUP:20880s
+[2026-12-05 12:48:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:48:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:49:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:49:00 KST | fetch=6.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13740s SOXX:13800s VIXY:13980s USO:13800s IEF:14520s UUP:20940s
+[2026-12-05 12:49:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:49:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:49:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:50:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:50:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:50:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:50:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:50:00 KST | fetch=10.29s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.29s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13801s SOXX:13861s VIXY:14041s USO:13861s IEF:14581s UUP:21001s
+[2026-12-05 12:51:02] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:51:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:51:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:51:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:51:00 KST | fetch=5.92s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13860s SOXX:13920s VIXY:14100s USO:13920s IEF:14640s UUP:21060s
+[2026-12-05 12:52:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:52:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:52:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:52:00 KST | fetch=6.00s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.00s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13920s SOXX:13980s VIXY:14160s USO:13980s IEF:14700s UUP:21120s
+[2026-12-05 12:52:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:53:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:53:00 KST | fetch=6.37s | score=0.00s | publish=0.00s | order_check=0.00s | total=6.37s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:13980s SOXX:14040s VIXY:14220s USO:14040s IEF:14760s UUP:21180s
+[2026-12-05 12:53:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:53:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:53:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:54:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:54:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:54:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:54:00 KST | fetch=5.88s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.89s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14040s SOXX:14100s VIXY:14280s USO:14100s IEF:14820s UUP:21240s
+[2026-12-05 12:55:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:55:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:55:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:55:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:55:00 KST | fetch=10.21s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.21s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14100s SOXX:14160s VIXY:14340s USO:14160s IEF:14880s UUP:21300s
+[2026-12-05 12:55:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:56:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:56:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:56:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:56:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.91s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14161s SOXX:14221s VIXY:14401s USO:14221s IEF:14941s UUP:21361s
+[2026-12-05 12:57:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:57:00 KST | fetch=5.96s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.96s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14221s SOXX:14281s VIXY:14461s USO:14281s IEF:15001s UUP:21421s
+[2026-12-05 12:57:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:57:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86402s, 허용 86400s)), SAMSUNG (오래된 분봉(86402s, 허용 86400s)), SK_HYNIX (오래된 분봉(86402s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:57:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86402s, 허용 86400s))
+[2026-12-05 12:58:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 12:58:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:58:00 KST | fetch=5.91s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.92s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14280s SOXX:14340s VIXY:14520s USO:14340s IEF:15060s UUP:21480s
+[2026-12-05 12:58:05] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:58:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:59:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 12:59:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 12:59:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 12:59:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 12:59:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14340s SOXX:14400s VIXY:14580s USO:14400s IEF:15120s UUP:21540s
+[2026-12-05 13:00:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:00:00 KST | fetch=10.03s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14400s SOXX:14460s VIXY:14640s USO:14460s IEF:15180s UUP:21600s
+[2026-12-05 13:00:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:00:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (데이터 없음)
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:00:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:01:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:01:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:01:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:01:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:01:00 KST | fetch=5.89s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14460s SOXX:14520s VIXY:14700s USO:14520s IEF:15240s UUP:21660s
+[2026-12-05 13:02:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:02:00 KST | fetch=5.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14521s SOXX:14581s VIXY:14761s USO:14581s IEF:15301s UUP:21721s
+[2026-12-05 13:02:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:02:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:02:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:03:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:03:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:03:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:03:00 KST | fetch=5.75s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.75s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14581s SOXX:14641s VIXY:14821s USO:14641s IEF:15361s UUP:21781s
+[2026-12-05 13:04:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:04:00 KST | fetch=5.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14641s SOXX:14701s VIXY:14881s USO:14701s IEF:15421s UUP:21841s
+[2026-12-05 13:04:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:04:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:04:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:05:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:05:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:05:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:05:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:05:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:05:00 KST | fetch=9.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14701s SOXX:14761s VIXY:14941s USO:14761s IEF:15481s UUP:21901s
+[2026-12-05 13:06:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:06:00 KST | fetch=5.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14761s SOXX:14821s VIXY:15001s USO:14821s IEF:15541s UUP:21961s
+[2026-12-05 13:06:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:06:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:07:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:07:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:07:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:07:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:07:00 KST | fetch=5.76s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.76s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14821s SOXX:14881s VIXY:15061s USO:14881s IEF:15601s UUP:22021s
+[2026-12-05 13:08:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:08:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:08:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:08:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:08:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:08:00 KST | fetch=5.77s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.77s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14881s SOXX:14941s VIXY:15121s USO:14941s IEF:15661s UUP:22081s
+[2026-12-05 13:09:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:09:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:09:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:09:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:09:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:14941s SOXX:15001s VIXY:15181s USO:15001s IEF:15721s UUP:22141s
+[2026-12-05 13:10:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:10:00 KST | fetch=9.90s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.90s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15001s SOXX:15061s VIXY:15241s USO:15061s IEF:15781s UUP:22201s
+[2026-12-05 13:10:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:10:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:10:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:11:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:11:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:11:00 KST | fetch=5.79s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.79s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15061s SOXX:15121s VIXY:15301s USO:15121s IEF:15841s UUP:22261s
+[2026-12-05 13:11:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:11:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:12:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:12:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:12:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:12:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:12:00 KST | fetch=5.72s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.73s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15121s SOXX:15181s VIXY:15361s USO:15181s IEF:15901s UUP:22321s
+[2026-12-05 13:13:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:13:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:13:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:13:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:13:00 KST | fetch=5.79s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.79s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15181s SOXX:15241s VIXY:15421s USO:15241s IEF:15961s UUP:22381s
+[2026-12-05 13:14:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:14:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:14:00 KST | fetch=5.78s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.78s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15241s SOXX:15301s VIXY:15481s USO:15301s IEF:16021s UUP:22441s
+[2026-12-05 13:14:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:14:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:15:01] ✅ [K200F CODE] 자동 만기 탐색: ['A01612', 'A01703', 'A01706']
+[2026-12-05 13:15:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:15:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:15:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:15:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:15:00 KST | fetch=9.85s | score=0.00s | publish=0.00s | order_check=0.00s | total=9.85s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15301s SOXX:15361s VIXY:15541s USO:15361s IEF:16081s UUP:22501s
+[2026-12-05 13:16:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:16:00 KST | fetch=5.77s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.77s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15361s SOXX:15421s VIXY:15601s USO:15421s IEF:16141s UUP:22561s
+[2026-12-05 13:16:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:16:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:17:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:17:00 KST | fetch=5.71s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.71s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15421s SOXX:15481s VIXY:15661s USO:15481s IEF:16201s UUP:22621s
+[2026-12-05 13:17:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:17:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:17:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:18:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:18:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:18:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15481s SOXX:15541s VIXY:15721s USO:15541s IEF:16261s UUP:22681s
+[2026-12-05 13:18:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:18:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:18:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:19:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:19:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.86s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15541s SOXX:15601s VIXY:15781s USO:15601s IEF:16321s UUP:22741s
+[2026-12-05 13:19:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:19:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:19:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:20:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:20:00 KST | fetch=10.07s | score=0.00s | publish=0.00s | order_check=0.00s | total=10.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15601s SOXX:15661s VIXY:15841s USO:15661s IEF:16381s UUP:22801s
+[2026-12-05 13:20:10] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:20:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:20:10] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:21:00] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
+[2026-12-05 13:21:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:21:00 KST | fetch=5.86s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15660s SOXX:15720s VIXY:15900s USO:15720s IEF:16440s UUP:22860s
+[2026-12-05 13:21:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:21:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(86400s, 허용 86400s)), SK_HYNIX (오래된 분봉(86400s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:22:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:22:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:22:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:22:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:22:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15720s SOXX:15780s VIXY:15960s USO:15780s IEF:16500s UUP:22920s
+[2026-12-05 13:23:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 13:23:00 KST | fetch=5.81s | score=0.00s | publish=0.00s | order_check=0.00s | total=5.81s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:15780s SOXX:15840s VIXY:16020s USO:15840s IEF:16560s UUP:22980s
+[2026-12-05 13:23:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 13:23:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 70% + 확인된 1m/5m/15m 모멘텀 최대 30% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A (40%)
+  - 🟡 삼성전자: N/A (20%)
+  - 🟡 SK하이닉스: N/A (20%)
+  - 🟡 미국시장 종합: N/A (20%)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(86401s, 허용 86400s)), SK_HYNIX (오래된 분봉(86401s, 허용 86400s))
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 13:23:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s))
+[2026-12-05 13:24:01] 👁️ [추세 청산 보류] [USA] /auto OFF — 청산 요청을 보존하고 실제 주문은 하지 않습니다.
