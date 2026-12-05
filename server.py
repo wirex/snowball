@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.11
+# Version: 12.05.12
+# 12.05.12: Remove the 180s emergency Hard Stop arming delay after /auto on.
 # 12.05.11: Show selected KOR/USA automatic-order rules in the /auto on confirmation.
 # 12.05.10: On explicit AUTO enable, immediately exit retained holdings opposite the first fresh qualified direction.
 # 12.05.09: Add daily AI USA weight proposals with SQLite shadow-only evaluation.
@@ -103,7 +104,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.11"
+VERSION = "12.05.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8844,15 +8845,8 @@ def stop_loss_thread():
                 time.sleep(5)
                 continue
 
-            arm_ts = float(LIVE_CONFIG.get("STOP_ARM_TS", 0) or 0)
-            if arm_ts and time.time() < arm_ts:
-                remain = int(arm_ts - time.time())
-                last_arm_log = float(LIVE_CONFIG.get("_STOP_ARM_LOG_TS", 0) or 0)
-                if time.time() - last_arm_log > 30:
-                    LIVE_CONFIG["_STOP_ARM_LOG_TS"] = time.time()
-                    log_to_file(f"🛡️ [STOP_ARM] 관망 해제 후 비상 Hard Stop 감시 유예 {remain}s")
-                time.sleep(5)
-                continue
+            # No post-/auto on arming delay: emergency Hard Stop is checked immediately
+            # on this normal risk-monitor cycle, subject to session/account/quote guards below.
 
             mode = str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper().strip()
             now = datetime.now(ZoneInfo("Asia/Seoul"))
