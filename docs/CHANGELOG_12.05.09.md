@@ -22,7 +22,7 @@ Introduce a separate daily AI proposal process for USA factor weights without ch
 - This release is Shadow Mode only. The AI profile is not passed to the production DecisionEngine, Telegram direction notifier, order router, or risk controls.
 - The production baseline remains QQQ 25%, SOXX 35%, VIXY 15%, USO 5%, IEF 10%, UUP 10%; trend/momentum remains 60/40; momentum horizons remain 20/50/30.
 - Missing API credentials, missing KIS history, AI errors, or validation errors leave the baseline scoring path unchanged.
-- Gemini API keys are read from `config.json` in the order `GEMINI_API_KEY`, `GEMINI_API_KEY2`, and `GEMINI_API_KEY3`. The first key rotates by U.S. market date; HTTP 401/403/429 errors fail over to the next key. `GOOGLE_API_KEY` and environment variables remain fallbacks. No key value is stored in SQLite or application logs.
+- Gemini API keys are read from `config.json` in the order `GEMINI_API_KEY`, `GEMINI_API_KEY2`, and `GEMINI_API_KEY3`. The first key rotates by U.S. market date; HTTP 401/403/429 errors fail over to the next key. Gemini quotas are project-scoped, not key-scoped, so multiple keys from one project share limits; rotation only provides separate quota when keys belong to different projects. `GOOGLE_API_KEY` and environment variables remain fallbacks. No key value is stored in SQLite or application logs.
 - Review at least 10–20 U.S. market days of shadow results before considering any live activation in a later release.
 
 ## Version
