@@ -400,6 +400,7 @@ def _adaptive_weights_build_prompt(context, validation):
                 "Read accuracy_pct together with directional_coverage_pct and neutral_or_wait_samples. Accuracy is calculated only on directional predictions; it is not comparable in isolation when coverage differs.",
                 "Read mean_signed_return_pct together with coverage. A high average from very few directional calls is not strong evidence.",
                 "The adaptive statistics summarize previously tested adaptive profiles, not the exact new profile you are about to propose. Do not present them as a backtest result for the new candidate.",
+                "If baseline and adaptive statistics are tied because earlier shadow profiles remained at the base profile, treat the result as an untested starting point, not proof that adaptation cannot help.",
                 "Minute-by-minute 15-minute forward samples overlap and are serially correlated. Do not treat every row as an independent experiment or claim statistical significance from raw sample count alone.",
             ],
             "step_4_evidence_gate": {
@@ -413,13 +414,14 @@ def _adaptive_weights_build_prompt(context, validation):
                 ),
                 "also_keep_base_when": [
                     "Baseline and adaptive accuracy and mean signed return are both unavailable.",
-                    "Adaptive accuracy and adaptive mean signed return are both no better than baseline.",
+                    "Adaptive accuracy and adaptive mean signed return are both materially worse than baseline, without better directional coverage.",
                     "Adaptive directional coverage is materially lower than baseline without a clear improvement in mean signed return.",
                     "The market evidence is mixed, stale, contradictory, or too weak to justify a change.",
                 ],
             },
             "step_5_weight_decision": [
                 "Only adjust a section when the supplied evidence gives a clear reason relevant to that section.",
+                "If the evidence gate passes but baseline/adaptive results are tied during the initial baseline-only shadow period, a first conservative experiment is allowed: change any ETF weight by no more than 1 percentage point, and the trend/momentum or horizon blend by no more than 2 percentage points. Mark it as an exploratory shadow candidate, not a proven improvement.",
                 "Prefer the smallest possible adjustment; do not use the full allowed daily change just because it is permitted.",
                 "Do not change all three weight sections automatically. Keep any unsupported section exactly at its base_profile values.",
                 "Do not infer a factor's marginal or causal contribution: the supplied summary does not include per-factor ablation tests. Use each ETF's trend, return, and volatility only as descriptive context.",
