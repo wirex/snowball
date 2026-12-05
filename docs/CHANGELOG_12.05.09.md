@@ -22,7 +22,7 @@ Introduce a separate daily AI proposal process for USA factor weights without ch
 - This release is Shadow Mode only. The AI profile is not passed to the production DecisionEngine, Telegram direction notifier, order router, or risk controls.
 - The production baseline remains QQQ 25%, SOXX 35%, VIXY 15%, USO 5%, IEF 10%, UUP 10%; trend/momentum remains 60/40; momentum horizons remain 20/50/30.
 - Missing API credentials, missing KIS history, AI errors, or validation errors leave the baseline scoring path unchanged.
-- Configure GEMINI_API_KEY (or GOOGLE_API_KEY) in the process environment. GEMINI_MODEL optionally overrides the default gemini-3.6-flash model.
+- The Gemini API key is read first from the existing config.json loaded into CONFIG (GEMINI_API_KEY, or GOOGLE_API_KEY); process environment variables are fallback only. GEMINI_MODEL optionally overrides the default gemini-3.6-flash model.
 - Review at least 10–20 U.S. market days of shadow results before considering any live activation in a later release.
 
 ## Version
