@@ -198,6 +198,114 @@ def _market_regime_signal_message(mode, direction, result, action_text):
 
 
 
+def _market_regime_confirmation_progress(mode, result, now_kst=None):
+    """Describe the live 2-sample entry/reversal confirmation without changing trade state.
+
+    Status publishing runs immediately before order evaluation. When this result
+    carries a new source sample, preview the count that the order evaluator will
+    record so the displayed 1/2 or 2/2 matches the sample being reported.
+    """
+    mode = str(mode or "").upper().strip()
+    result = result if isinstance(result, dict) else {}
+    direction = str(result.get("direction") or "WAIT").upper().strip()
+    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
+        return "• 진입 확인: 유효한 BULLISH/BEARISH 방향 대기"
+
+    status = str(result.get("status") or "DATA_WAIT").upper().strip()
+    confidence = _safe_float(result.get("confidence"), 0.0)
+    scoreable = status == "READY" or (
+        status == "PARTIAL" and confidence >= 60.0
+    )
+    if not scoreable:
+        return (
+            f"• 진입 확인: {direction} 신호는 있으나 판정 품질 미충족 "
+            f"(상태={status}, 합의도={confidence:.0f}%)"
+        )
+
+    try:
+        now_kst = _as_kst_datetime(now_kst)
+        _, _, session_date = _market_regime_local_clock(mode, now_kst)
+        market_state = _market_regime_market_state(mode, session_date)
+        if not isinstance(market_state, dict):
+            return "• 진입 확인: 저장 상태 조회 대기"
+
+        pending_reconcile = LIVE_CONFIG.get("_AUTO_ON_POSITION_RECONCILE_PENDING") or {}
+        if isinstance(pending_reconcile, dict) and pending_reconcile.get(mode):
+            return "• 진입 확인: AUTO ON 기존 보유분 방향 대조 중 — 신규 진입 판정 보류"
+
+        trade_state = _decision_engine_trade_state_load()
+        if not isinstance(trade_state, dict) or bool(trade_state.get("state_load_error")):
+            return "• 진입 확인: 포지션 상태 조회 대기"
+        positions = trade_state.get("positions") or {}
+        pending_orders = trade_state.get("pending_orders") or {}
+        if isinstance(pending_orders.get(mode), dict):
+            return "• 진입 확인: 기존 주문 체결·잔고 대조 대기"
+
+        position = positions.get(mode)
+        held_direction = _market_regime_position_direction(position)
+        if isinstance(position, dict) and held_direction == direction:
+            ticker = str(position.get("ticker") or "기존 ETF")
+            return (
+                f"• 진입 확인: {ticker} 기존 보유 방향과 일치 "
+                "— 중복 신규매수 확인 대상 아님"
+            )
+        if isinstance(position, dict) and held_direction not in ("BULLISH", "BEARISH"):
+            return "• 진입 확인: 기존 포지션 방향 확인 대기"
+
+        pending_flip = str(
+            market_state.get("pending_flip_direction") or ""
+        ).upper().strip()
+        if pending_flip == direction:
+            phase = "청산 후 재진입 확인"
+        elif isinstance(position, dict):
+            phase = "방향 전환 확인"
+        else:
+            last_trade_direction = str(
+                market_state.get("last_trade_direction") or ""
+            ).upper().strip()
+            if last_trade_direction == direction:
+                return (
+                    f"• 진입 확인: {direction} 당일 매매 기록 있음 "
+                    "— 동일 방향 중복 재진입 없음"
+                )
+            phase = "최초 진입 확인"
+
+        required = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES or 2))
+        candidate = str(
+            market_state.get("candidate_direction") or ""
+        ).upper().strip()
+        try:
+            count = max(0, int(market_state.get("candidate_count") or 0))
+        except (TypeError, ValueError, OverflowError):
+            count = 0
+
+        source_key = str(
+            result.get("data_key") or result.get("bar_key") or ""
+        ).strip()
+        last_source_key = str(market_state.get("last_source_key") or "").strip()
+        if source_key and source_key != last_source_key:
+            count = count + 1 if candidate == direction else 1
+        elif candidate != direction:
+            count = 0
+        count = min(required, count)
+
+        if count >= required:
+            suffix = "방향 확인 완료 — 실제 주문은 AUTO·시간·잔고·위험 조건 별도"
+        elif count > 0:
+            suffix = "다음 새 완료 표본 확인 대기"
+        else:
+            suffix = "새 완료 표본 대기"
+        return f"• {phase}: {direction} {count}/{required} — {suffix}"
+    except Exception as exc:
+        log_event_keepalive(
+            f"MARKET_REGIME_CONFIRMATION_STATUS_ERROR_{mode}",
+            f"⚠️ [{mode}] 진입 확인 단계 조회 실패 "
+            f"| {type(exc).__name__}: {str(exc)[:120]}",
+            interval_sec=300,
+        )
+        return "• 진입 확인: 상태 조회 대기"
+
+
 def _market_regime_status_message(
     mode, result, now_kst=None, include_quality_diagnostics=True
 ):
@@ -233,6 +341,7 @@ def _market_regime_status_message(
     lines = [
         f"{direction_light} [{mode}] [DIRECTION] [DECISION ENGINE] 총점 {score_text} | 현재 상태: {labels.get(direction, direction)}",
         f"• 판정 상태: {status} | 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+        _market_regime_confirmation_progress(mode, result, now_kst=now_kst),
         f"• 방향 합의도: {confidence_text} (가중치 기준 동일 방향 지지율; 예측 확률 아님)",
         "• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)",
         "• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용",
@@ -692,6 +801,7 @@ def _market_regime_notify_direction_change(mode, result, now_kst=None):
         f"• 시장 판단: {direction} | 알림 동작: {action}",
         f"• 총점: {score_text} | 방향 합의도: {confidence:.0f}%",
         f"• 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST",
+        f"• 방향 확인: {direction} 2/2 완료 (서로 다른 완료 표본 기준)",
         f"• 확인 근거: {confirmation_text}",
         "• 이 메시지는 시장 타이밍 알림이며 실제 주문은 /auto, 워크시트 시간, 세션, 리스크 조건을 별도로 통과해야 합니다.",
     ]
@@ -801,6 +911,7 @@ def _market_regime_startup_direction_notice(mode, result, now_kst=None):
         f"• 현재 방향: {label}\n"
         f"• 종합 점수: {score:+.2f}/100 | 판정: {status}"
         f"{confidence_text}\n"
+        f"{_market_regime_confirmation_progress(mode, result, now_kst=now_kst)}\n"
         f"• 세션: {session} | 평가 시각: {now_kst:%Y-%m-%d %H:%M:%S} KST"
         "\n• 해당 시장의 새 완료봉 데이터 기준 상태 보고이며, 신규 매수·매도 주문 지시가 아닙니다."
     )
@@ -1827,6 +1938,7 @@ def install_market_regime_runtime(namespace):
         "_market_regime_local_clock", "_market_regime_position_direction",
         "_market_regime_exit_request_matches", "_market_regime_auto_on_mismatch_exit",
         "_market_regime_direction_ticker", "_market_regime_signal_message",
+        "_market_regime_confirmation_progress",
         "_market_regime_status_message", "_market_regime_notify_direction_change",
         "_market_regime_publish_status",
         "_market_regime_try_buy", "_market_regime_usa_transition_action",
