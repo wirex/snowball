@@ -653,6 +653,9 @@ def _adaptive_weights_record_shadow(
         return False
     baseline_result = baseline_result if isinstance(baseline_result, dict) else {}
     adaptive_result = adaptive_result if isinstance(adaptive_result, dict) else {}
+    # One paired observation per completed SOXX 1m candle. Other ETF timestamps
+    # can advance independently and must not duplicate the same forward label.
+    shadow_bar_key = f"SOXX_1M:{int(float(sample_ts) // 60)}"
     connection = _adaptive_weights_connect()
     try:
         connection.execute(
@@ -663,7 +666,7 @@ def _adaptive_weights_record_shadow(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                str(market_date), str(bar_key), float(sample_ts), float(price),
+                str(market_date), shadow_bar_key, float(sample_ts), float(price),
                 _adaptive_weights_float(baseline_result.get("score")),
                 str(baseline_result.get("direction") or "NEUTRAL"),
                 _adaptive_weights_float(adaptive_result.get("score")),
