@@ -34,6 +34,9 @@ class AutoModePersistenceWiringTests(unittest.TestCase):
         self.assertLess(persist_at, enable_at)
         self.assertIn("if not save_auto_mode_state", command)
         self.assertIn("안전을 위해 자동매매 OFF 유지", command)
+        self.assertIn('LIVE_CONFIG["_AUTO_ON_POSITION_RECONCILE_PENDING"]', command)
+        self.assertIn("_market_regime_mode_selected(_candidate)", command)
+        self.assertIn("다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도", command)
 
     def test_auto_off_persists_even_though_runtime_turns_off_immediately(self):
         command = _block(
