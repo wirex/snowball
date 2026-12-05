@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.08
+# Version: 12.05.09
+# 12.05.09: Add daily AI USA weight proposals with SQLite shadow-only evaluation.
 # 12.05.08: Align regression tests and report the active 60/40 momentum fallback share.
 # 12.05.07: Align USA status text with 60/40 scoring and completed-bar price context.
 # 12.04.19: Set session-aware KOR weights and fade stale domestic inputs during active U.S. sessions.
@@ -100,7 +101,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.08"
+VERSION = "12.05.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12440,6 +12441,8 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
 # ==============================================================================
 from market_regime_runtime import install_market_regime_runtime as _install_market_regime_runtime
 globals().update(_install_market_regime_runtime(globals()))
+from adaptive_weight_runtime import install_adaptive_weight_runtime as _install_adaptive_weight_runtime
+globals().update(_install_adaptive_weight_runtime(globals()))
 from position_exit_runtime import install_position_exit_runtime as _install_position_exit_runtime
 globals().update(_install_position_exit_runtime(globals()))
 
@@ -12657,6 +12660,7 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_decision_exit = threading.Thread(target=decision_engine_exit_monitor_thread, name="DecisionEngineExitMonitor", daemon=True)
     t_usa_regime = threading.Thread(target=usa_market_regime_thread, name="USAMarketRegime", daemon=True)
+    t_adaptive_weights = threading.Thread(target=usa_adaptive_weight_thread, name="USAAdaptiveWeightAI", daemon=True)
     t_manual_guard = threading.Thread(target=manual_position_guard_thread, name="ManualPositionGuard", daemon=True)
     t_range_guard = threading.Thread(target=range_guard_thread, name="USARangeGuard", daemon=True)
     t_kor_decision.start()
@@ -12664,6 +12668,7 @@ if __name__ == "__main__":
     t_tele.start()
     t_decision_exit.start()
     t_usa_regime.start()
+    t_adaptive_weights.start()
     t_manual_guard.start()
     t_range_guard.start()
 

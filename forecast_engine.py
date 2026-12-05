@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.08"
+VERSION = "12.05.09"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -791,12 +791,28 @@ def _snapshot_trend_score(snapshot):
     return trend
 
 
-def _momentum_score(snapshot):
+def _momentum_score(snapshot, horizon_weights=None):
     if not isinstance(snapshot, dict):
         return None
+    components = _MOMENTUM_COMPONENTS
+    if isinstance(horizon_weights, dict):
+        supplied = {
+            "1m": _number(horizon_weights.get("1m"), None),
+            "5m": _number(horizon_weights.get("5m"), None),
+            "15m": _number(horizon_weights.get("15m"), None),
+        }
+        if all(value is not None and value >= 0.0 for value in supplied.values()):
+            total = sum(supplied.values())
+            if abs(total - 100.0) <= 0.05:
+                components = tuple(
+                    (field, supplied[label] / 100.0, scale_pct)
+                    for (field, _, scale_pct), label in zip(
+                        _MOMENTUM_COMPONENTS, ("1m", "5m", "15m")
+                    )
+                )
     weighted = 0.0
     total_weight = 0.0
-    for field, weight, scale_pct in _MOMENTUM_COMPONENTS:
+    for field, weight, scale_pct in components:
         change = _number(snapshot.get(field))
         if change is None:
             continue
@@ -821,6 +837,9 @@ def _factor_signal(
     allow_momentum_only=False,
     trend_quality_factor=1.0,
     trend_quality_r2=None,
+    trend_weight=TREND_WEIGHT,
+    momentum_weight=MOMENTUM_WEIGHT,
+    momentum_horizon_weights=None,
 ):
     """Build a KIS signal; age gating is optional and never used by USA scoring."""
     row = {
@@ -898,7 +917,7 @@ def _factor_signal(
 
     momentum_source_frequency = str(snapshot.get("source_frequency") or "").lower()
     momentum = (
-        _momentum_score(snapshot)
+        _momentum_score(snapshot, momentum_horizon_weights)
         if momentum_source_frequency == "1m" else None
     )
     if momentum is None:
@@ -963,22 +982,24 @@ def _factor_signal(
         _clamp(trend / 100.0) * row["trend_quality_factor"]
         if trend is not None else 0.0
     )
+    trend_share = max(0.0, min(1.0, _number(trend_weight, TREND_WEIGHT)))
+    momentum_share = max(0.0, min(1.0, _number(momentum_weight, MOMENTUM_WEIGHT)))
+    if abs((trend_share + momentum_share) - 1.0) > 1e-6:
+        trend_share, momentum_share = TREND_WEIGHT, MOMENTUM_WEIGHT
     if trend is None and momentum is not None and allow_momentum_only:
-        # Preserve the fixed 60/40 allocation: without a usable trend,
-        # only the actually observed 40% momentum share contributes.
-        signal = MOMENTUM_WEIGHT * momentum
-        row["signal_quality_factor"] = MOMENTUM_WEIGHT
+        # Only the observed momentum share contributes while trend is waiting.
+        signal = momentum_share * momentum
+        row["signal_quality_factor"] = momentum_share
     elif momentum is None:
-        # Momentum is unavailable, not implicitly renormalized into the trend.
-        # Keep only the trend leg's fixed 60% share in the total factor weight.
-        signal = TREND_WEIGHT * trend_signal
-        row["signal_quality_factor"] = TREND_WEIGHT * row["trend_quality_factor"]
+        # Missing momentum is not renormalized into the trend share.
+        signal = trend_share * trend_signal
+        row["signal_quality_factor"] = trend_share * row["trend_quality_factor"]
     else:
         signal = _clamp(
-            TREND_WEIGHT * trend_signal + MOMENTUM_WEIGHT * momentum
+            trend_share * trend_signal + momentum_share * momentum
         )
         row["signal_quality_factor"] = (
-            TREND_WEIGHT * row["trend_quality_factor"] + MOMENTUM_WEIGHT
+            trend_share * row["trend_quality_factor"] + momentum_share
         )
     row["trend_quality_adjusted_score"] = round(
         trend_signal * 100.0, 2
@@ -1586,13 +1607,70 @@ def score_kor_decision(snapshot, now_ts=None):
 
 
 
-def score_usa_decision(snapshot, now_ts=None):
-    """USA: score available KIS ETF inputs without age-based exclusion or decay."""
+def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
+    """USA scorer; optional validated adaptive profile is reserved for shadow scoring."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     now_value = _number(now_ts, None)
     if now_value is None:
         import time
         now_value = time.time()
+    usa_weights = dict(SIMPLE_US_WEIGHTS)
+    adaptive_used = False
+    trend_weight = TREND_WEIGHT
+    momentum_weight = MOMENTUM_WEIGHT
+    horizon_weights = {"1m": 20.0, "5m": 50.0, "15m": 30.0}
+    if isinstance(adaptive_profile, dict):
+        candidate_etf = adaptive_profile.get("etf_weights")
+        candidate_blend = adaptive_profile.get("trend_momentum_weights")
+        candidate_horizons = adaptive_profile.get("momentum_horizon_weights")
+        try:
+            parsed_etf = {key: float(candidate_etf[key]) for key in SIMPLE_US_WEIGHTS}
+            parsed_blend = {
+                "trend": float(candidate_blend["trend"]),
+                "momentum": float(candidate_blend["momentum"]),
+            }
+            parsed_horizons = {
+                key: float(candidate_horizons[key]) for key in ("1m", "5m", "15m")
+            }
+            all_values = list(parsed_etf.values()) + list(parsed_blend.values()) + list(parsed_horizons.values())
+            etf_limits = {
+                "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
+                "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
+                "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+            }
+            horizon_limits = {
+                "1m": (15.0, 25.0), "5m": (45.0, 55.0), "15m": (25.0, 35.0),
+            }
+            within_bounds = (
+                all(
+                    abs(parsed_etf[key] - SIMPLE_US_WEIGHTS[key]) <= 3.0
+                    and low <= parsed_etf[key] <= high
+                    for key, (low, high) in etf_limits.items()
+                )
+                and 55.0 <= parsed_blend["trend"] <= 65.0
+                and 35.0 <= parsed_blend["momentum"] <= 45.0
+                and 15.0 <= parsed_horizons["1m"] <= 25.0
+                and abs(parsed_horizons["1m"] - 20.0) <= 5.0
+                and 45.0 <= parsed_horizons["5m"] <= 55.0
+                and abs(parsed_horizons["5m"] - 50.0) <= 5.0
+                and 25.0 <= parsed_horizons["15m"] <= 35.0
+                and abs(parsed_horizons["15m"] - 30.0) <= 5.0
+            )
+            if (
+                all(math.isfinite(value) and value >= 0.0 for value in all_values)
+                and abs(sum(parsed_etf.values()) - 100.0) <= 0.05
+                and abs(sum(parsed_blend.values()) - 100.0) <= 0.05
+                and abs(sum(parsed_horizons.values()) - 100.0) <= 0.05
+                and within_bounds
+            ):
+                usa_weights = parsed_etf
+                adaptive_used = True
+                trend_weight = parsed_blend["trend"] / 100.0
+                momentum_weight = parsed_blend["momentum"] / 100.0
+                horizon_weights = parsed_horizons
+        except (KeyError, TypeError, ValueError, OverflowError):
+            # Invalid profiles never affect scoring; retain the fixed baseline.
+            pass
     values = {}
     raw_values = {}
     rows = {}
@@ -1602,7 +1680,7 @@ def score_usa_decision(snapshot, now_ts=None):
     signal_quality_fallbacks = []
     consensus_weights = {}
 
-    for key in SIMPLE_US_WEIGHTS:
+    for key in usa_weights:
         item = snapshot.get(key)
         if not isinstance(item, dict):
             scoring_item = item
@@ -1682,6 +1760,9 @@ def score_usa_decision(snapshot, now_ts=None):
             allow_momentum_only=(key not in USA_SLOW_CONTEXT_ETF_KEYS or day_core_input),
             trend_quality_factor=trend_quality_factor,
             trend_quality_r2=trend_quality_r2,
+            trend_weight=trend_weight,
+            momentum_weight=momentum_weight,
+            momentum_horizon_weights=horizon_weights,
         )
         # Keep no age/freshness fields in the USA score contract. Data age does
         # not block a score, reduce its value, or alter its consensus weight.
@@ -1714,7 +1795,7 @@ def score_usa_decision(snapshot, now_ts=None):
                 min(1.0, _number(row.get("signal_quality_factor"), 1.0) or 0.0),
             )
             consensus_weights[key] = (
-                float(SIMPLE_US_WEIGHTS[key]) * signal_quality_factor
+                float(usa_weights[key]) * signal_quality_factor
             )
             if signal_quality_factor < 0.9999 and key not in USA_SLOW_CONTEXT_ETF_KEYS:
                 r2 = row.get("trend_quality_r2")
@@ -1729,11 +1810,11 @@ def score_usa_decision(snapshot, now_ts=None):
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
                 if day_core_input:
                     trend_fallbacks.append(
-                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 40%만 사용"
+                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 {momentum_weight * 100:.0f}%만 사용"
                     )
                 else:
                     fallbacks.append(
-                        f"{key}: 추세 대기, 최신 확인 모멘텀 40%만 사용"
+                        f"{key}: 추세 대기, 최신 확인 모멘텀 {momentum_weight * 100:.0f}%만 사용"
                     )
         else:
             missing.append(f"{key} ({reason})")
@@ -1748,13 +1829,22 @@ def score_usa_decision(snapshot, now_ts=None):
     ]
     component_scores = {
         key: round(raw_values[key] * 100.0, 2) if key in raw_values else None
-        for key in SIMPLE_US_WEIGHTS
+        for key in usa_weights
     }
     effective_factor_weights = {
         key: round(consensus_weights.get(key, 0.0), 2)
-        for key in SIMPLE_US_WEIGHTS
+        for key in usa_weights
     }
     extra = {
+        "adaptive_profile_used": adaptive_used,
+        "adaptive_profile": {
+            "etf_weights": dict(usa_weights),
+            "trend_momentum_weights": {
+                "trend": round(trend_weight * 100.0, 2),
+                "momentum": round(momentum_weight * 100.0, 2),
+            },
+            "momentum_horizon_weights": dict(horizon_weights),
+        },
         "source_errors": dict(snapshot.get("errors") or {}),
         "momentum_fallbacks": fallbacks,
         "trend_fallbacks": trend_fallbacks,
@@ -1763,13 +1853,13 @@ def score_usa_decision(snapshot, now_ts=None):
         # Internal precision contract used by KOR's 20% U.S. context group.
         # Display values remain the rounded component_scores above.
         "component_values": {
-            key: raw_values.get(key) for key in SIMPLE_US_WEIGHTS
+            key: raw_values.get(key) for key in usa_weights
         },
         "unrounded_effective_factor_weights": {
-            key: consensus_weights.get(key, 0.0) for key in SIMPLE_US_WEIGHTS
+            key: consensus_weights.get(key, 0.0) for key in usa_weights
         },
     }
-    data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
+    data_key = _data_key(*(snapshot.get(key) for key in usa_weights))
 
     if primary_missing:
         required_missing = [
@@ -1780,7 +1870,7 @@ def score_usa_decision(snapshot, now_ts=None):
             "USA 3대 핵심 ETF(QQQ/SOXX/VIXY) 입력 부족: "
             + "; ".join(required_missing)
             + (" | " + "; ".join(missing) if missing else ""),
-            weights=SIMPLE_US_WEIGHTS,
+            weights=usa_weights,
             component_scores=component_scores,
             factor_rows=rows,
             missing=missing + required_missing,
@@ -1789,7 +1879,7 @@ def score_usa_decision(snapshot, now_ts=None):
 
     # Missing optional inputs retain zero contribution at their fixed weights.
     # No time-based decay or age-based confidence adjustment is applied.
-    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks or trend_fallbacks:
+    if len(values) < len(usa_weights) or fallbacks or trend_fallbacks:
         reasons = []
         if missing:
             reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
@@ -1805,7 +1895,7 @@ def score_usa_decision(snapshot, now_ts=None):
         return _partial_result(
             "USA",
             values,
-            SIMPLE_US_WEIGHTS,
+            usa_weights,
             component_rows=rows,
             data_key=data_key,
             reason="USA 핵심 ETF(QQQ/SOXX/VIXY) + 선택 보조 ETF 부분 점수 | " + " | ".join(reasons),
@@ -1819,12 +1909,13 @@ def score_usa_decision(snapshot, now_ts=None):
     return _ready_result(
         "USA",
         values,
-        SIMPLE_US_WEIGHTS,
+        usa_weights,
         component_rows=rows,
         data_key=data_key,
         reason=(
-            "공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; "
-            "QQQ 25% · SOXX 35% · VIXY 15% · USO 5% · IEF 10% · UUP 10%"
+            f"공통 예측 계산: 완료봉 추세 {trend_weight * 100:.0f}% + "
+            f"1m/5m/15m 모멘텀 {momentum_weight * 100:.0f}%; "
+            + " · ".join(f"{key} {usa_weights[key]:.0f}%" for key in usa_weights)
         ),
         extra=extra,
         consensus_values=raw_values,
