@@ -104,6 +104,8 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.assertEqual(result["resolved_samples"], 1)
         self.assertEqual(result["baseline"]["accuracy_pct"], 100.0)
         self.assertEqual(result["adaptive"]["accuracy_pct"], 0.0)
+        self.assertEqual(result["baseline"]["directional_coverage_pct"], 100.0)
+        self.assertEqual(result["adaptive"]["directional_coverage_pct"], 100.0)
 
 
 if __name__ == "__main__":
