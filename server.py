@@ -4412,8 +4412,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         return False
 
     # Resolve the event market before choosing B열. For trade lifecycle rows,
-    # the traded ticker outranks the active global mode; never borrow the other
-    # market's shared LIVE_CONFIG direction.
+    # the traded ticker, not CURRENT_MODE, outranks the active global mode;
+    # never borrow the other market's shared LIVE_CONFIG direction.
     _sheet_event_market_match = re.search(
         r"\[\s*(KOR|USA)\b[^\]]*\]",
         log_msg,
