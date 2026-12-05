@@ -6,7 +6,7 @@
 Introduce a separate daily AI proposal process for USA factor weights without changing the production market-direction or order path.
 
 ## Daily proposal
-- Run once per U.S. trading date after 16:50 KST, before the user's configured U.S. premarket window.
+- Run the daily USA evaluation once per U.S. trading date after 16:50 KST. During warm-up, save the exact baseline as a Shadow profile without calling Gemini until there are at least 5 market days, 100 resolved samples, and 30 directional samples per method.
 - Read recent completed KIS 1m and 5m bars for QQQ, SOXX, VIXY, USO, IEF, and UUP from the existing per-symbol SQLite stores.
 - Ask Gemini for three related allocations: six ETF factor weights, completed-trend versus momentum weights, and 1m/5m/15m momentum horizon weights.
 - Require each allocation section to total 100%.
