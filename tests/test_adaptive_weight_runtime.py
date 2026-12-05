@@ -129,6 +129,8 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.assertEqual(saved["model"], "BASELINE_WARMUP")
         self.assertEqual(saved["profile"], USA_ADAPTIVE_BASE_PROFILE)
         self.assertEqual(saved["slot_kst"], "21:00")
+        self.assertEqual(saved["context"]["evaluation_slot"]["slot_number"], 1)
+        self.assertEqual(saved["context"]["evaluation_slot"]["total_daily_slots"], 10)
 
     def test_prompt_has_strict_shadow_evidence_gate_and_baseline_fallback(self):
         validation = {
@@ -201,7 +203,7 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         candidate["etf_weights"]["UUP"] = 6.0
         accepted, error = self.installed["_adaptive_weights_validate_profile"](candidate)
         self.assertIsNone(accepted)
-        self.assertIn("일일 변경 한도 초과", error)
+        self.assertIn("기준 대비 시간별 후보 변경 한도 초과", error)
 
     def test_candidate_with_wrong_section_total_is_rejected(self):
         candidate = self.valid_candidate()
