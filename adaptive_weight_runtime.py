@@ -422,13 +422,30 @@ def _adaptive_weights_call_gemini(api_key, model, context, validation):
         },
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=35) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Gemini HTTP {int(exc.code)}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
+    payload = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(request, timeout=35) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            status_code = int(exc.code)
+            retryable = status_code in {429, 500, 502, 503, 504}
+            retry_after = _adaptive_weights_float(
+                (exc.headers or {}).get("Retry-After"), 2.0
+            )
+            exc.close()
+            if retryable and attempt == 0:
+                time.sleep(max(1.0, min(5.0, retry_after or 2.0)))
+                continue
+            raise RuntimeError(f"Gemini HTTP {status_code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt == 0:
+                time.sleep(2.0)
+                continue
+            raise RuntimeError(f"Gemini connection {type(exc).__name__}") from None
+    if not isinstance(payload, dict):
+        raise ValueError("Gemini returned no JSON response")
     candidates = payload.get("candidates") if isinstance(payload, dict) else None
     parts = (
         candidates[0].get("content", {}).get("parts", [])
