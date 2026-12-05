@@ -58,6 +58,22 @@ def _adaptive_weights_connect():
             reason TEXT NOT NULL DEFAULT '',
             created_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS adaptive_hourly_profiles (
+            run_key TEXT PRIMARY KEY,
+            market_date TEXT NOT NULL,
+            slot_index INTEGER NOT NULL,
+            slot_kst TEXT NOT NULL,
+            status TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT '',
+            profile_json TEXT NOT NULL DEFAULT '{}',
+            context_json TEXT NOT NULL DEFAULT '{}',
+            response_json TEXT NOT NULL DEFAULT '{}',
+            reason TEXT NOT NULL DEFAULT '',
+            created_at REAL NOT NULL,
+            UNIQUE(market_date, slot_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_adaptive_hourly_profiles_day
+            ON adaptive_hourly_profiles(market_date, slot_index DESC);
         CREATE TABLE IF NOT EXISTS adaptive_shadow_predictions (
             market_date TEXT NOT NULL,
             bar_key TEXT NOT NULL,
@@ -91,6 +107,125 @@ def _adaptive_weights_connect():
 
 def _adaptive_weights_json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _adaptive_weights_hourly_record(run_key):
+    connection = _adaptive_weights_connect()
+    try:
+        row = connection.execute(
+            "SELECT * FROM adaptive_hourly_profiles WHERE run_key=?",
+            (str(run_key),),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        for field in ("profile_json", "context_json", "response_json"):
+            try:
+                result[field.replace("_json", "")] = json.loads(result.get(field) or "{}")
+            except (TypeError, ValueError):
+                result[field.replace("_json", "")] = {}
+        return result
+    finally:
+        connection.close()
+
+
+def _adaptive_weights_latest_hourly_record(market_date):
+    connection = _adaptive_weights_connect()
+    try:
+        row = connection.execute(
+            """
+            SELECT * FROM adaptive_hourly_profiles
+            WHERE market_date=? AND status='SHADOW'
+            ORDER BY slot_index DESC LIMIT 1
+            """,
+            (str(market_date),),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        for field in ("profile_json", "context_json", "response_json"):
+            try:
+                result[field.replace("_json", "")] = json.loads(result.get(field) or "{}")
+            except (TypeError, ValueError):
+                result[field.replace("_json", "")] = {}
+        return result
+    finally:
+        connection.close()
+
+
+def _adaptive_weights_save_hourly(
+    market_date,
+    slot_index,
+    slot_kst,
+    status,
+    *,
+    model="",
+    profile=None,
+    context=None,
+    response=None,
+    reason="",
+):
+    slot_index = int(slot_index)
+    run_key = f"{str(market_date)}:{str(slot_kst)}"
+    connection = _adaptive_weights_connect()
+    try:
+        connection.execute(
+            """
+            INSERT INTO adaptive_hourly_profiles (
+                run_key, market_date, slot_index, slot_kst, status, model,
+                profile_json, context_json, response_json, reason, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_key) DO UPDATE SET
+                status=excluded.status,
+                model=excluded.model,
+                profile_json=excluded.profile_json,
+                context_json=excluded.context_json,
+                response_json=excluded.response_json,
+                reason=excluded.reason,
+                created_at=excluded.created_at
+            """,
+            (
+                run_key, str(market_date), slot_index, str(slot_kst),
+                str(status), str(model or ""),
+                _adaptive_weights_json(profile or {}),
+                _adaptive_weights_json(context or {}),
+                _adaptive_weights_json(response or {}),
+                str(reason or "")[:1200], time.time(),
+            ),
+        )
+        connection.commit()
+        return True
+    finally:
+        connection.close()
+
+
+def _adaptive_weights_slot_info(now_kst):
+    """Map KST 21:00..06:00 to ten stable hourly slots (index 0..9)."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    value = now_kst
+    if getattr(value, "tzinfo", None) is None:
+        value = value.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+    else:
+        value = value.astimezone(ZoneInfo("Asia/Seoul"))
+    hour = int(value.hour)
+    if hour >= 21:
+        slot_index = hour - 21
+        window_date = value.date()
+    elif hour <= 6:
+        slot_index = hour + 3
+        window_date = value.date() - timedelta(days=1)
+    else:
+        return None
+    slot_hour = (21 + slot_index) % 24
+    slot_kst = f"{slot_hour:02d}:00"
+    return {
+        "slot_index": slot_index,
+        "slot_kst": slot_kst,
+        "run_key": f"{value.astimezone(ZoneInfo('America/New_York')).strftime('%Y-%m-%d')}:{slot_kst}",
+        "window_date_kst": window_date.isoformat(),
+    }
 
 
 def _adaptive_weights_save_daily(
@@ -155,8 +290,12 @@ def _adaptive_weights_daily_record(market_date):
 
 
 def _adaptive_weights_profile_for_day(market_date):
-    """Return today's candidate for parallel shadow scoring only."""
-    record = _adaptive_weights_daily_record(market_date)
+    """Return the latest hourly candidate for today's parallel shadow scoring."""
+    record = _adaptive_weights_latest_hourly_record(market_date)
+    if record is None:
+        # Preserve compatibility with a pre-hourly database populated by an
+        # earlier version of the feature.
+        record = _adaptive_weights_daily_record(market_date)
     if not isinstance(record, dict) or record.get("status") != "SHADOW":
         return None
     profile = record.get("profile")
@@ -649,31 +788,51 @@ def _adaptive_weights_shadow_summary(days=20):
 
 
 def _adaptive_weights_run_daily(now_kst=None):
-    """Generate and persist one USA candidate for today's NY trading date."""
-    from datetime import datetime, timezone
+    """Generate one USA shadow candidate for the current hourly KST slot."""
+    from datetime import datetime, date
     from zoneinfo import ZoneInfo
 
     now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+    if getattr(now_kst, "tzinfo", None) is None:
+        now_kst = now_kst.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+    else:
+        now_kst = now_kst.astimezone(ZoneInfo("Asia/Seoul"))
+
+    slot = _adaptive_weights_slot_info(now_kst)
+    if slot is None:
+        return False
+
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     market_date = now_ny.strftime("%Y-%m-%d")
-    existing = _adaptive_weights_daily_record(market_date)
+    if now_ny.weekday() >= 5:
+        return False
+    holidays = globals().get("USA_HOLIDAYS")
+    holiday_dates = set(holidays) if isinstance(holidays, (set, list, tuple)) else set()
+    if market_date in holiday_dates:
+        return False
+
+    existing = _adaptive_weights_hourly_record(slot["run_key"])
     if existing is not None:
         return existing.get("status") == "SHADOW"
 
+    slot_args = (market_date, slot["slot_index"], slot["slot_kst"])
     now_ts = now_kst.timestamp()
     context, context_error = _adaptive_weights_collect_context(now_ts)
     if context_error:
-        _adaptive_weights_save_daily(
-            market_date, "INSUFFICIENT_DATA", context=context or {},
+        _adaptive_weights_save_hourly(
+            *slot_args, "INSUFFICIENT_DATA", context=context or {},
             reason=context_error,
         )
-        log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 생성 보류 | {context_error}")
+        log_to_file(
+            f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+            f"후보 생성 보류 | {context_error}"
+        )
         return False
 
     validation = _adaptive_weights_shadow_summary(days=20)
     if not _adaptive_weights_shadow_evidence_ready(validation):
-        # Bootstrap the paired comparison with the exact baseline. No Gemini
-        # request is spent until the minimum amount of shadow evidence exists.
+        # Bootstrap paired comparison with the exact baseline until there is
+        # enough independent market-day and resolved-sample history.
         baseline_profile = json.loads(_adaptive_weights_json(USA_ADAPTIVE_BASE_PROFILE))
         warmup_reason = (
             "Shadow 검증 이력 부족: "
@@ -689,45 +848,47 @@ def _adaptive_weights_run_daily(now_kst=None):
             "reason": warmup_reason,
             "validation": validation,
         }
-        _adaptive_weights_save_daily(
-            market_date, "SHADOW", model="BASELINE_WARMUP",
+        _adaptive_weights_save_hourly(
+            *slot_args, "SHADOW", model="BASELINE_WARMUP",
             profile=baseline_profile, context=context,
             response=warmup_response, reason=warmup_reason,
         )
         log_to_file(
-            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} 기본 가중치 Shadow 준비 "
-            f"| {warmup_reason} | Gemini 호출 생략"
+            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+            f"기본 가중치 Shadow 준비 | {warmup_reason} | Gemini 호출 생략"
         )
         return True
 
     api_keys = _adaptive_weights_api_keys()
     model = _adaptive_weights_model()
     if not api_keys:
-        _adaptive_weights_save_daily(
-            market_date, "NO_API_KEY", model=model, context=context,
+        _adaptive_weights_save_hourly(
+            *slot_args, "NO_API_KEY", model=model, context=context,
             reason="config.json의 GEMINI_API_KEY 계열 또는 환경변수에 API 키 없음",
         )
-        log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} AI 호출 생략 | API 키 미설정")
+        log_to_file(
+            f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+            "AI 호출 생략 | API 키 미설정"
+        )
         return False
 
     try:
-        # Rotate among configured keys by U.S. market date. Google enforces
-        # quotas per project, so keys in one project still share the same limits.
-        from datetime import date
-        key_rotation = date.fromisoformat(market_date).toordinal() % len(api_keys)
+        # Rotate keys every hour. Multiple keys in one Google project still
+        # share that project's quota, but rotation can distribute distinct projects.
+        key_rotation = (date.fromisoformat(market_date).toordinal() + slot["slot_index"]) % len(api_keys)
         response = _adaptive_weights_call_gemini_with_key_fallback(
             api_keys, model, context, validation, start_index=key_rotation,
         )
         candidate, validation_error = _adaptive_weights_validate_profile(response)
         confidence = _adaptive_weights_float(response.get("confidence"), 0.0)
         if candidate is None:
-            _adaptive_weights_save_daily(
-                market_date, "INVALID_PROPOSAL", model=model, context=context,
+            _adaptive_weights_save_hourly(
+                *slot_args, "INVALID_PROPOSAL", model=model, context=context,
                 response=response, reason=validation_error,
             )
             log_to_file(
-                f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 거부 | "
-                f"검증 실패: {validation_error}"
+                f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+                f"후보 거부 | 검증 실패: {validation_error}"
             )
             return False
         reason = str(response.get("reason") or "AI 제안")[:1000]
@@ -738,14 +899,15 @@ def _adaptive_weights_run_daily(now_kst=None):
             "reason": reason,
             "validation": validation,
         }
-        _adaptive_weights_save_daily(
-            market_date, "SHADOW", model=model, profile=candidate,
+        _adaptive_weights_save_hourly(
+            *slot_args, "SHADOW", model=model, profile=candidate,
             context=context, response=stored_response,
             reason=f"{regime} | {reason}",
         )
         log_to_file(
-            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} SHADOW 후보 저장 "
-            f"| model={model} | regime={regime} | confidence={confidence or 0.0:.0f}% "
+            f"🧪 [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+            f"SHADOW 후보 저장 | model={model} | regime={regime} "
+            f"| confidence={confidence or 0.0:.0f}% "
             f"| ETF={candidate['etf_weights']} "
             f"| Trend/Momentum={candidate['trend_momentum_weights']} "
             f"| Horizon={candidate['momentum_horizon_weights']} "
@@ -754,13 +916,13 @@ def _adaptive_weights_run_daily(now_kst=None):
         return True
     except Exception as exc:
         error = f"{type(exc).__name__}: {str(exc)[:180]}"
-        _adaptive_weights_save_daily(
-            market_date, "AI_ERROR", model=model, context=context,
+        _adaptive_weights_save_hourly(
+            *slot_args, "AI_ERROR", model=model, context=context,
             reason=error,
         )
         log_to_file(
-            f"⚠️ [USA ADAPTIVE WEIGHTS] {market_date} AI 분석 실패 "
-            f"| {type(exc).__name__} | 기본 가중치 유지"
+            f"⚠️ [USA ADAPTIVE WEIGHTS] {market_date} {slot['slot_kst']} "
+            f"AI 분석 실패 | {type(exc).__name__} | 기본 가중치 유지"
         )
         return False
 
@@ -870,30 +1032,31 @@ def _adaptive_weights_record_shadow(
 
 
 def usa_adaptive_weight_thread():
-    """Run one Gemini allocation proposal daily before the USA premarket."""
-    from datetime import datetime
+    """Run ten hourly USA weight evaluations from KST 21:00 through 06:00."""
     from zoneinfo import ZoneInfo
 
     log_to_file(
-        "🧪 [USA ADAPTIVE WEIGHTS] 일일 AI 가중치 분석 스레드 시작 "
-        "| KST 16:50 이후 1회 | SQLite 저장 | Shadow Mode only"
+        "🧪 [USA ADAPTIVE WEIGHTS] 시간별 AI 가중치 분석 스레드 시작 "
+        "| KST 21:00~익일 06:00 | 1시간 간격 10회 | Shadow Mode only"
     )
     while True:
         try:
-            now_kst = _as_kst_datetime()
-            now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-            local_minute = now_kst.hour * 60 + now_kst.minute
-            if local_minute >= 16 * 60 + 50 and now_ny.weekday() < 5:
+            now_kst = _as_kst_datetime().astimezone(ZoneInfo("Asia/Seoul"))
+            slot = _adaptive_weights_slot_info(now_kst)
+            # A 15-minute launch window makes startup/retry tolerant while
+            # the persisted slot key guarantees a maximum of one run per hour.
+            if slot is not None and now_kst.minute < 15:
+                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
                 market_date = now_ny.strftime("%Y-%m-%d")
                 holidays = globals().get("USA_HOLIDAYS")
                 holiday_dates = set(holidays) if isinstance(holidays, (set, list, tuple)) else set()
-                if market_date not in holiday_dates:
+                if now_ny.weekday() < 5 and market_date not in holiday_dates:
                     _adaptive_weights_run_daily(now_kst=now_kst)
             time.sleep(20.0)
         except Exception as exc:
             log_event_keepalive(
                 "USA_ADAPTIVE_WEIGHTS_THREAD_ERROR",
-                f"⚠️ [USA ADAPTIVE WEIGHTS] 일일 분석 오류 "
+                f"⚠️ [USA ADAPTIVE WEIGHTS] 시간별 분석 오류 "
                 f"| {type(exc).__name__}: {str(exc)[:120]}",
                 interval_sec=300,
             )
@@ -922,6 +1085,8 @@ def install_adaptive_weight_runtime(namespace):
     names = (
         "_adaptive_weights_db_path", "_adaptive_weights_connect",
         "_adaptive_weights_json", "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
+        "_adaptive_weights_hourly_record", "_adaptive_weights_latest_hourly_record",
+        "_adaptive_weights_save_hourly", "_adaptive_weights_slot_info",
         "_adaptive_weights_profile_for_day", "_adaptive_weights_validate_profile",
         "_adaptive_weights_bar_metrics", "_adaptive_weights_float",
         "_adaptive_weights_collect_context", "_adaptive_weights_build_prompt",
