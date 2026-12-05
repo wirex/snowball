@@ -1563,6 +1563,44 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
     )
     score_elapsed = time.perf_counter() - score_started
 
+    # Compare the AI candidate in parallel only. The baseline result above
+    # remains the sole input to status publishing, direction, and order routing.
+    shadow_started = time.perf_counter()
+    try:
+        market_date = now_kst.astimezone(
+            ZoneInfo("America/New_York")
+        ).strftime("%Y-%m-%d")
+        adaptive_profile = _adaptive_weights_profile_for_day(market_date)
+        if adaptive_profile and result.get("evaluated") and not result.get("duplicate_bar"):
+            from forecast_engine import score_usa_decision
+
+            adaptive_shadow_result = score_usa_decision(
+                snapshot,
+                now_ts=now_kst.timestamp(),
+                adaptive_profile=adaptive_profile,
+            )
+            _adaptive_weights_record_shadow(
+                market_date,
+                completed_bar_key,
+                result,
+                adaptive_shadow_result,
+                snapshot,
+            )
+        soxx_shadow_bars = _symbol_market_db_get_bars(
+            "SOXX", 1, max_bars=1200,
+            now_ts=now_kst.timestamp(), cycle_key=None,
+        )
+        _adaptive_weights_resolve_shadow_outcomes(soxx_shadow_bars)
+    except Exception as shadow_exc:
+        log_event_keepalive(
+            "USA_ADAPTIVE_WEIGHTS_SHADOW_ERROR",
+            f"⚠️ [USA ADAPTIVE WEIGHTS] Shadow 계산/기록 실패 "
+            f"| {type(shadow_exc).__name__}: {str(shadow_exc)[:120]} "
+            "| 실시간 기준 점수·주문 경로는 유지",
+            interval_sec=300,
+        )
+    shadow_elapsed = time.perf_counter() - shadow_started
+
     publish_started = time.perf_counter()
     _market_regime_publish_status("USA", result, now_kst=now_kst)
     publish_elapsed = time.perf_counter() - publish_started
