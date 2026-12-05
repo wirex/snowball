@@ -16,7 +16,7 @@ Introduce a separate daily AI proposal process for USA factor weights without ch
 - In parallel with the production USA result, compute a second score using that day's validated AI profile.
 - Save paired baseline/adaptive scores and directions once per distinct completed SOXX 1m candle, avoiding duplicates when other ETF feeds refresh independently.
 - Apply the same Decision Engine direction/confidence normalization to adaptive shadow scores. Label each sample using the first available completed SOXX 1m close at least 15 minutes after the sample time.
-- Include baseline versus adaptive directional accuracy and mean signed 15-minute SOXX return from the latest 20 market days in the next AI request.
+- Include baseline versus adaptive directional accuracy, directional coverage/NEUTRAL rate, and mean signed 15-minute SOXX return from the latest 20 market days in the next AI request.
 
 ## Safety and rollout
 - This release is Shadow Mode only. The AI profile is not passed to the production DecisionEngine, Telegram direction notifier, order router, or risk controls.
