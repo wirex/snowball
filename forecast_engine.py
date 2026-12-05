@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.06"
+VERSION = "12.05.07"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -964,13 +964,13 @@ def _factor_signal(
         if trend is not None else 0.0
     )
     if trend is None and momentum is not None and allow_momentum_only:
-        # Preserve the original 70/30 allocation: without a usable trend,
-        # only the actually observed 30% momentum share contributes.
+        # Preserve the fixed 60/40 allocation: without a usable trend,
+        # only the actually observed 40% momentum share contributes.
         signal = MOMENTUM_WEIGHT * momentum
         row["signal_quality_factor"] = MOMENTUM_WEIGHT
     elif momentum is None:
         # Momentum is unavailable, not implicitly renormalized into the trend.
-        # Keep only the trend leg's fixed 70% share in the total factor weight.
+        # Keep only the trend leg's fixed 60% share in the total factor weight.
         signal = TREND_WEIGHT * trend_signal
         row["signal_quality_factor"] = TREND_WEIGHT * row["trend_quality_factor"]
     else:
