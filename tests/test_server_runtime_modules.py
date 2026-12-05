@@ -150,12 +150,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
                     "USO": -10.0, "IEF": 3.5, "UUP": -4.0,
                 },
                 "factor_weights": {
-                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "effective_factor_weights": {
-                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "factor_rows": {
                     "VIXY": {
@@ -273,12 +273,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('from forecast_engine import (', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
-        self.assertIn('"QQQ": 30.0', forecast_source)
-        self.assertIn('"SOXX": 30.0', forecast_source)
-        self.assertIn('"VIXY": 12.0', forecast_source)
-        self.assertIn('"USO": 8.0', forecast_source)
-        self.assertIn('"IEF": 12.0', forecast_source)
-        self.assertIn('"UUP": 8.0', forecast_source)
+        self.assertIn('"QQQ": 25.0', forecast_source)
+        self.assertIn('"SOXX": 35.0', forecast_source)
+        self.assertIn('"VIXY": 15.0', forecast_source)
+        self.assertIn('"USO": 5.0', forecast_source)
+        self.assertIn('"IEF": 10.0', forecast_source)
+        self.assertIn('"UUP": 10.0', forecast_source)
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
