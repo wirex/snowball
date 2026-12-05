@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 
-VERSION = "12.05.08"
+VERSION = "12.05.09"
 
 USA_TREND_MIN_COMPLETED_5M_BARS = 10
 USA_CORE_ETF_KEYS = ("QQQ", "SOXX", "VIXY")
@@ -1615,6 +1615,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
         import time
         now_value = time.time()
     usa_weights = dict(SIMPLE_US_WEIGHTS)
+    adaptive_used = False
     trend_weight = TREND_WEIGHT
     momentum_weight = MOMENTUM_WEIGHT
     horizon_weights = {"1m": 20.0, "5m": 50.0, "15m": 30.0}
@@ -1639,6 +1640,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
                 and abs(sum(parsed_horizons.values()) - 100.0) <= 0.05
             ):
                 usa_weights = parsed_etf
+                adaptive_used = True
                 trend_weight = parsed_blend["trend"] / 100.0
                 momentum_weight = parsed_blend["momentum"] / 100.0
                 horizon_weights = parsed_horizons
@@ -1784,11 +1786,11 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             elif row.get("momentum_fallback") == "MOMENTUM_ONLY":
                 if day_core_input:
                     trend_fallbacks.append(
-                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 40%만 사용"
+                        f"{key}: DAY 초기 추세 미확정 — 실측 완료 1분 모멘텀 {momentum_weight * 100:.0f}%만 사용"
                     )
                 else:
                     fallbacks.append(
-                        f"{key}: 추세 대기, 최신 확인 모멘텀 40%만 사용"
+                        f"{key}: 추세 대기, 최신 확인 모멘텀 {momentum_weight * 100:.0f}%만 사용"
                     )
         else:
             missing.append(f"{key} ({reason})")
@@ -1810,7 +1812,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
         for key in usa_weights
     }
     extra = {
-        "adaptive_profile_used": bool(isinstance(adaptive_profile, dict) and usa_weights != SIMPLE_US_WEIGHTS),
+        "adaptive_profile_used": adaptive_used,
         "adaptive_profile": {
             "etf_weights": dict(usa_weights),
             "trend_momentum_weights": {
@@ -1833,7 +1835,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
             key: consensus_weights.get(key, 0.0) for key in usa_weights
         },
     }
-    data_key = _data_key(*(snapshot.get(key) for key in SIMPLE_US_WEIGHTS))
+    data_key = _data_key(*(snapshot.get(key) for key in usa_weights))
 
     if primary_missing:
         required_missing = [
@@ -1853,7 +1855,7 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
 
     # Missing optional inputs retain zero contribution at their fixed weights.
     # No time-based decay or age-based confidence adjustment is applied.
-    if len(values) < len(SIMPLE_US_WEIGHTS) or fallbacks or trend_fallbacks:
+    if len(values) < len(usa_weights) or fallbacks or trend_fallbacks:
         reasons = []
         if missing:
             reasons.append("미수신 가중치는 0점 처리: " + "; ".join(missing))
