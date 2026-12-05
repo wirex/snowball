@@ -10,15 +10,15 @@ Introduce a separate daily AI proposal process for USA factor weights without ch
 - Read recent completed KIS 1m and 5m bars for QQQ, SOXX, VIXY, USO, IEF, and UUP from the existing per-symbol SQLite stores.
 - Ask Gemini for three related allocations: six ETF factor weights, completed-trend versus momentum weights, and 1m/5m/15m momentum horizon weights.
 - Require each allocation section to total 100%.
-- Limit daily ETF changes to ±3 percentage points versus the existing baseline. Limit trend/momentum and horizon changes to ±5 percentage points.
+- Limit each hourly ETF candidate to ±3 percentage points versus the fixed baseline. Limit each hourly trend/momentum and horizon candidate to ±5 percentage points; hourly candidates do not compound against the prior hour.
 - Keep ETF, trend/momentum, and horizon bounds enforced locally. Invalid, incomplete, or non-finite AI output is rejected.
 
 ## Local persistence and shadow comparison
-- Save each hourly proposal, model name, quantitative input context, validation status, and rationale in a separate adaptive_weights.sqlite3 slot record under SYS_DIR; existing pre-hourly daily records remain readable as a fallback.
+- Save each hourly proposal, model name, quantitative input context (including New York market date and KST slot number), validation status, and rationale in a separate adaptive_weights.sqlite3 slot record under SYS_DIR; existing pre-hourly daily records remain readable as a fallback.
 - In parallel with the production USA result, compute a second score using that day's validated AI profile.
 - Save paired baseline/adaptive scores and directions once per distinct completed SOXX 1m candle, avoiding duplicates when other ETF feeds refresh independently.
 - Apply the same Decision Engine direction/confidence normalization to adaptive shadow scores. Label each sample using the first available completed SOXX 1m close at least 15 minutes after the sample time.
-- Include baseline versus adaptive directional accuracy, directional coverage/NEUTRAL rate, and mean signed 15-minute SOXX return from the latest 20 market days in the next AI request.
+- Include baseline versus adaptive directional accuracy, directional coverage/NEUTRAL rate, and mean signed 15-minute SOXX return from the latest 20 market days in every eligible hourly AI request.
 
 ## Safety and rollout
 - This release is Shadow Mode only. The AI profile is not passed to the production DecisionEngine, Telegram direction notifier, order router, or risk controls.
