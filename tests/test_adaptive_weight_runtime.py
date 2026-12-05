@@ -78,6 +78,56 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.assertEqual(attempted, ["key-2"])
         self.assertEqual(result, {"used_key": "key-2"})
 
+    def test_shadow_evidence_gate_requires_minimum_days_and_paired_samples(self):
+        ready = self.installed["_adaptive_weights_shadow_evidence_ready"]
+        insufficient = {
+            "market_days": 4,
+            "resolved_samples": 500,
+            "baseline": {"directional_samples": 250},
+            "adaptive": {"directional_samples": 250},
+        }
+        sufficient = {
+            "market_days": 5,
+            "resolved_samples": 100,
+            "baseline": {"directional_samples": 30},
+            "adaptive": {"directional_samples": 30},
+        }
+        self.assertFalse(ready(insufficient))
+        self.assertFalse(ready({**sufficient, "resolved_samples": 99}))
+        self.assertFalse(ready({**sufficient, "adaptive": {"directional_samples": 29}}))
+        self.assertTrue(ready(sufficient))
+
+    def test_daily_runner_saves_baseline_shadow_profile_without_gemini_during_warmup(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        saved = {}
+        self.namespace["_adaptive_weights_daily_record"] = lambda market_date: None
+        self.namespace["_adaptive_weights_collect_context"] = lambda now_ts: ({"tickers": {}}, "")
+        self.namespace["_adaptive_weights_shadow_summary"] = lambda days=20: {
+            "market_days": 1,
+            "resolved_samples": 12,
+            "baseline": {"directional_samples": 10},
+            "adaptive": {"directional_samples": 10},
+        }
+        self.namespace["_adaptive_weights_api_keys"] = lambda: (_ for _ in ()).throw(
+            AssertionError("Gemini key lookup must not run during baseline warm-up")
+        )
+        self.namespace["_adaptive_weights_save_daily"] = (
+            lambda market_date, status, **kwargs: saved.update(
+                {"market_date": market_date, "status": status, **kwargs}
+            ) or True
+        )
+        self.namespace["log_to_file"] = lambda message: None
+
+        result = self.installed["_adaptive_weights_run_daily"](
+            now_kst=datetime(2026, 12, 7, 17, 0, tzinfo=ZoneInfo("Asia/Seoul")),
+        )
+        self.assertTrue(result)
+        self.assertEqual(saved["status"], "SHADOW")
+        self.assertEqual(saved["model"], "BASELINE_WARMUP")
+        self.assertEqual(saved["profile"], USA_ADAPTIVE_BASE_PROFILE)
+
     def test_prompt_has_strict_shadow_evidence_gate_and_baseline_fallback(self):
         validation = {
             "market_days": 2,
