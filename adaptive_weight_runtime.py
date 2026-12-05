@@ -485,7 +485,12 @@ def _adaptive_weights_shadow_summary(days=20):
             signed = forward if direction == "BULLISH" else -forward
             values.append((signed > 0.0, signed))
         summary[label] = {
+            "total_resolved_samples": len(eligible),
             "directional_samples": len(values),
+            "neutral_or_wait_samples": max(0, len(eligible) - len(values)),
+            "directional_coverage_pct": (
+                round(100.0 * len(values) / len(eligible), 2) if eligible else None
+            ),
             "correct": sum(1 for correct, _ in values if correct),
             "accuracy_pct": round(100.0 * sum(1 for correct, _ in values if correct) / len(values), 2) if values else None,
             "mean_signed_return_pct": round(sum(value for _, value in values) / len(values), 5) if values else None,
