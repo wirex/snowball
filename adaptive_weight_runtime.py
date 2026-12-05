@@ -327,7 +327,7 @@ def _adaptive_weights_validate_profile(candidate):
             low = max(0.0, base_value - max_delta)
             high = min(100.0, base_value + max_delta)
             if value < low - 1e-6 or value > high + 1e-6:
-                return None, f"{section}.{key} 일일 변경 한도 초과({low:.1f}~{high:.1f})"
+                return None, f"{section}.{key} 기준 대비 시간별 후보 변경 한도 초과({low:.1f}~{high:.1f})"
             values[key] = round(value, 2)
         total = sum(values.values())
         if abs(total - expected_total) > 0.05:
@@ -522,19 +522,22 @@ def _adaptive_weights_build_prompt(context, validation):
         "role": (
             "You are a cautious quantitative market-weight analyst. Analyze the supplied "
             "completed KIS ETF evidence and propose bounded candidate weights for the next "
-            "USA session. Never predict the market direction, recommend trades, invent data, "
+            "upcoming or remaining USA evaluation window. Never predict the market direction, recommend trades, invent data, "
             "or claim causal evidence that is not present."
         ),
         "objective": (
-            "Evaluate whether small changes to ETF factor weights, the trend/momentum blend, "
-            "and momentum horizons are justified by the supplied evidence. The proposal is "
-            "for shadow evaluation only and has no live trading authority."
+            "At this hourly evaluation slot, reassess whether small changes to ETF factor weights, "
+            "the trend/momentum blend, and momentum horizons are justified by the latest supplied "
+            "evidence. Compare every candidate independently with the fixed base profile; do not "
+            "compound changes from prior hourly candidates. The proposal is for shadow evaluation "
+            "only and has no live trading authority."
         ),
         "hard_rules": {
             "base_profile": USA_ADAPTIVE_BASE_PROFILE,
-            "etf_daily_max_change_percentage_points": 3,
-            "trend_momentum_daily_max_change_percentage_points": 5,
-            "horizon_daily_max_change_percentage_points": 5,
+            "etf_max_change_from_base_per_hourly_proposal_percentage_points": 3,
+            "trend_momentum_max_change_from_base_per_hourly_proposal_percentage_points": 5,
+            "horizon_max_change_from_base_per_hourly_proposal_percentage_points": 5,
+            "each_hourly_proposal_is_compared_independently_to_base": True,
             "all_sections_must_sum_to_100": True,
             "etf_bounds": {
                 "QQQ": [22, 28], "SOXX": [32, 38], "VIXY": [12, 18],
@@ -584,7 +587,7 @@ def _adaptive_weights_build_prompt(context, validation):
             "step_5_weight_decision": [
                 "Only adjust a section when the supplied evidence gives a clear reason relevant to that section.",
                 "If the evidence gate passes but baseline/adaptive results are tied during the initial baseline-only shadow period, a first conservative experiment is allowed: change any ETF weight by no more than 1 percentage point, and the trend/momentum or horizon blend by no more than 2 percentage points. Mark it as an exploratory shadow candidate, not a proven improvement.",
-                "Prefer the smallest possible adjustment; do not use the full allowed daily change just because it is permitted.",
+                "Prefer the smallest possible adjustment; do not use the full allowed per-proposal change just because it is permitted.",
                 "Do not change all three weight sections automatically. Keep any unsupported section exactly at its base_profile values.",
                 "Do not infer a factor's marginal or causal contribution: the supplied summary does not include per-factor ablation tests. Use each ETF's trend, return, and volatility only as descriptive context.",
                 "Do not chase short-lived volatility, one-day outliers, or recent winners. Require agreement across multiple completed observations and market days.",
@@ -818,6 +821,13 @@ def _adaptive_weights_run_daily(now_kst=None):
     slot_args = (market_date, slot["slot_index"], slot["slot_kst"])
     now_ts = now_kst.timestamp()
     context, context_error = _adaptive_weights_collect_context(now_ts)
+    if isinstance(context, dict):
+        context["evaluation_slot"] = {
+            "market_date_new_york": market_date,
+            "kst_time": slot["slot_kst"],
+            "slot_number": slot["slot_index"] + 1,
+            "total_daily_slots": 10,
+        }
     if context_error:
         _adaptive_weights_save_hourly(
             *slot_args, "INSUFFICIENT_DATA", context=context or {},
