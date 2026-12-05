@@ -176,6 +176,50 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
 
+    def test_usa_adaptive_profile_changes_only_the_shadow_scorer_inputs(self):
+        from forecast_engine import score_usa_decision
+
+        trends = {
+            "QQQ": 28.0, "SOXX": 62.0, "VIXY": -24.0,
+            "USO": 18.0, "IEF": -8.0, "UUP": 12.0,
+        }
+        snapshot = {}
+        for ticker, trend in trends.items():
+            item = snap(trend, ticker, ticker if ticker in {"VIXY", "USO", "IEF", "UUP"} else "")
+            item.update({
+                "change_1m_pct": 0.18,
+                "change_5m_pct": 0.28,
+                "change_15m_pct": 0.42,
+            })
+            snapshot[ticker] = item
+
+        adaptive_profile = {
+            "etf_weights": {
+                "QQQ": 26.0, "SOXX": 36.0, "VIXY": 14.0,
+                "USO": 6.0, "IEF": 9.0, "UUP": 9.0,
+            },
+            "trend_momentum_weights": {"trend": 55.0, "momentum": 45.0},
+            "momentum_horizon_weights": {"1m": 25.0, "5m": 45.0, "15m": 30.0},
+        }
+
+        baseline = score_usa_decision(snapshot, now_ts=NOW)
+        shadow = score_usa_decision(
+            snapshot, now_ts=NOW, adaptive_profile=adaptive_profile
+        )
+        baseline_again = score_usa_decision(snapshot, now_ts=NOW)
+
+        self.assertEqual(baseline["factor_weights"], SIMPLE_US_WEIGHTS)
+        self.assertEqual(baseline_again["factor_weights"], SIMPLE_US_WEIGHTS)
+        self.assertEqual(shadow["factor_weights"], adaptive_profile["etf_weights"])
+        self.assertEqual(shadow["adaptive_profile"]["trend_momentum_weights"], {
+            "trend": 55.0, "momentum": 45.0,
+        })
+        self.assertEqual(shadow["adaptive_profile"]["momentum_horizon_weights"], {
+            "1m": 25.0, "5m": 45.0, "15m": 30.0,
+        })
+        self.assertTrue(shadow["adaptive_profile_used"])
+        self.assertFalse(baseline.get("adaptive_profile_used", False))
+
     def test_kor_foreign_flow_and_usdkrw_context_signs(self):
         from forecast_engine import score_kor_decision
 
