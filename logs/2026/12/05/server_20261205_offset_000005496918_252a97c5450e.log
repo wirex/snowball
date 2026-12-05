@@ -1,0 +1,309 @@
+• 추세 품질 진단: QQQ:-26.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-67.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-66.2점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 4개, 공백 유지)) | USO:+19.8점, ex=AMS, trend_ready=Y, bars=17/10 routes=[AMS:READY/17x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:+1.0점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.31, 추세신뢰도=56%, 종합신호신뢰도=33% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; QQQ 25% · SOXX 35% · VIXY 15% · USO 5% · IEF 10% · UUP 10%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:34:02] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 22:33:59 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(95701s, 허용 86400s)), SK_HYNIX (오래된 분봉(95701s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:34:02] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 22:34:03] ✅ [USA] 재시작 현재 방향 텔레그램 전송 완료 | direction=🔴 BEARISH | score=-38.90 | status=READY
+[2026-12-05 22:34:03] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:33:59 KST | fetch=1.97s | score=0.00s | shadow=0.02s | publish=1.08s | order_check=0.00s | total=3.08s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:48840s SOXX:48900s VIXY:49080s USO:48900s IEF:49620s UUP:56040s
+[2026-12-05 22:34:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:34:04 KST | fetch=0.03s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=0.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:48844s SOXX:48904s VIXY:49084s USO:48904s IEF:49624s UUP:56044s
+[2026-12-05 22:34:16] 📥 [TELEGRAM] 명령 수신: /auto on
+[2026-12-05 22:34:17] 🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료
+[2026-12-05 22:34:17] 📝 [TRADE COMMAND SHEET] KOR /auto 시트 기록 요청
+[2026-12-05 22:34:17] 🔎 [/auto on] 기존 보유분 방향 대조 예약 | markets=KOR,USA | 다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도
+[2026-12-05 22:34:17] 🟢 [/auto on] 사용자 수동 AUTO 재가동 — 당일 휩소 누적 유지(0/6)
+[2026-12-05 22:34:19] 🛡️ [STOP_MONITOR_SESSION] 활성 | KOR:REGULAR | 비상 Hard Stop 감시 가능
+[2026-12-05 22:34:20] 📊 [KOR] 잔고 조회 완료: total=40,989원, cash=40,989원, holdings=[]
+[2026-12-05 22:35:11] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 22:35:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(95761s, 허용 86400s)), SK_HYNIX (오래된 분봉(95761s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:35:11] ⏳ [/auto on] [KOR] 방향 데이터가 아직 유효하지 않아 잔여 보유분 방향 대조 대기 — 신규 자동진입도 기존 검증 유지
+[2026-12-05 22:35:11] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 22:35:11] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:35:00 KST | fetch=10.60s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=10.63s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:48900s SOXX:48960s VIXY:49140s USO:48960s IEF:49680s UUP:56100s
+[2026-12-05 22:36:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 22:36:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86400s, 허용 86400s)), SAMSUNG (오래된 분봉(95820s, 허용 86400s)), SK_HYNIX (오래된 분봉(95820s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86400s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:36:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:36:00 KST | fetch=5.85s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.87s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:48960s SOXX:49020s VIXY:49200s USO:49020s IEF:49740s UUP:56160s
+[2026-12-05 22:37:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 22:37:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(95881s, 허용 86400s)), SK_HYNIX (오래된 분봉(95881s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:37:06] ⏳ [/auto on] [KOR] 방향 데이터가 아직 유효하지 않아 잔여 보유분 방향 대조 대기 — 신규 자동진입도 기존 검증 유지
+[2026-12-05 22:37:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 22:37:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:37:00 KST | fetch=5.93s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=5.95s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49020s SOXX:49080s VIXY:49260s USO:49080s IEF:49800s UUP:56220s
+[2026-12-05 22:38:06] 🟡 [KOR] [DIRECTION] [DECISION ENGINE] 총점 산출 불가 | 현재 상태: 🟡 NEUTRAL 🟡
+• 판정 상태: DATA_WAIT | 세션: CLOSED | 평가 시각: 2026-12-05 22:38:00 KST
+• 방향 합의도: 산출 보류 (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - 🟡 KOSPI200 선물: N/A
+  - 🟡 삼성전자: N/A
+  - 🟡 SK하이닉스: N/A
+  - 🔴 미국시장 종합: -38.9점 | 20% 반영 -7.78점
+  - 🟡 외국인 선물·현물 수급: N/A (수급 표본 없음/10분 초과)
+  - 🟡 원/달러 환율: N/A (환율 추세 미확정/5분 초과)
+• 미국시장 세부 항목
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.2%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 미수신 입력: K200F (오래된 분봉(86401s, 허용 86400s)), SAMSUNG (오래된 분봉(95941s, 허용 86400s)), SK_HYNIX (오래된 분봉(95941s, 허용 86400s)), FOREIGN_FLOW (수급 표본 없음/10분 초과), USDKRW (환율 추세 미확정/5분 초과), US_IEF: 미장과 동일하게 완료 추세만 사용, US_UUP: 미장과 동일하게 완료 추세만 사용
+• 판단 근거: KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:38:06] ⏳ [/auto on] [KOR] 방향 데이터가 아직 유효하지 않아 잔여 보유분 방향 대조 대기 — 신규 자동진입도 기존 검증 유지
+[2026-12-05 22:38:06] 🇰🇷 [KOR DECISION ENGINE] 🟡 NEUTRAL | score=None | status=DATA_WAIT | KOSPI200 선물의 유효 완료봉 추세가 없어 최종 국장 방향 판정을 보류합니다: K200F (오래된 분봉(86401s, 허용 86400s)) | 나머지 항목은 개별 평가 완료 | 가중치 프로필 국장 장외·미국 비활성: KOSPI200 35.0% · 삼성전자 15.0% · SK하이닉스 15.0% · 미국시장 20.0% · 외국인 수급 5.0% · 원/달러 10.0%
+[2026-12-05 22:38:06] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:38:00 KST | fetch=5.95s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=5.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49081s SOXX:49141s VIXY:49321s USO:49141s IEF:49861s UUP:56281s
+[2026-12-05 22:38:45] 📥 [TELEGRAM] 명령 수신: /sync
+[2026-12-05 22:38:46] 🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료
+[2026-12-05 22:39:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:39:00 KST | fetch=4.08s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49141s SOXX:49201s VIXY:49381s USO:49201s IEF:49921s UUP:56341s
+[2026-12-05 22:40:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:40:00 KST | fetch=8.31s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.33s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49200s SOXX:49260s VIXY:49440s USO:49260s IEF:49980s UUP:56400s
+[2026-12-05 22:41:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:41:00 KST | fetch=4.30s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.33s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49261s SOXX:49321s VIXY:49501s USO:49321s IEF:50041s UUP:56461s
+[2026-12-05 22:42:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:42:00 KST | fetch=4.26s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.29s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49320s SOXX:49380s VIXY:49560s USO:49380s IEF:50100s UUP:56520s
+[2026-12-05 22:43:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:43:00 KST | fetch=3.95s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=3.98s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49381s SOXX:49441s VIXY:49621s USO:49441s IEF:50161s UUP:56581s
+[2026-12-05 22:44:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:44:00 KST | fetch=4.20s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.23s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49441s SOXX:49501s VIXY:49681s USO:49501s IEF:50221s UUP:56641s
+[2026-12-05 22:45:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:45:00 KST | fetch=8.23s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.26s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49500s SOXX:49560s VIXY:49740s USO:49560s IEF:50280s UUP:56700s
+[2026-12-05 22:46:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:46:00 KST | fetch=4.09s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49561s SOXX:49621s VIXY:49801s USO:49621s IEF:50341s UUP:56761s
+[2026-12-05 22:47:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:47:00 KST | fetch=4.04s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49620s SOXX:49680s VIXY:49860s USO:49680s IEF:50400s UUP:56820s
+[2026-12-05 22:48:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:48:00 KST | fetch=4.16s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49680s SOXX:49740s VIXY:49920s USO:49740s IEF:50460s UUP:56880s
+[2026-12-05 22:49:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:49:00 KST | fetch=4.13s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.15s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49741s SOXX:49801s VIXY:49981s USO:49801s IEF:50521s UUP:56941s
+[2026-12-05 22:50:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:50:00 KST | fetch=8.21s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.23s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49800s SOXX:49860s VIXY:50040s USO:49860s IEF:50580s UUP:57000s
+[2026-12-05 22:51:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:51:00 KST | fetch=4.15s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49861s SOXX:49921s VIXY:50101s USO:49921s IEF:50641s UUP:57061s
+[2026-12-05 22:52:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:52:00 KST | fetch=4.13s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=4.16s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49920s SOXX:49980s VIXY:50160s USO:49980s IEF:50700s UUP:57120s
+[2026-12-05 22:53:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:53:00 KST | fetch=4.14s | score=0.00s | shadow=0.04s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:49981s SOXX:50041s VIXY:50221s USO:50041s IEF:50761s UUP:57181s
+[2026-12-05 22:53:49] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-05 22:53:49] 🔄 [SETTING] 시트 설정 변경 반영됨: REGULAR_TRADING_HOURS_OPEN_USA=11:00 KST, REGULAR_TRADING_HOURS_CLOSE_USA=05:50 KST, PROFIT_PCT=3%, HardStopUSA=10.0%, DECISION_ENGINE_USA_ALLOC_PCT=95%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxDailyLoss=5.0%
+[2026-12-05 22:53:49] ℹ️ [DAILY RISK STATE] USA 이전 세션 데이터 무시 | 저장=2026-12-04 | 현재=2026-12-05
+[2026-12-05 22:53:49] 🔄 [SESSION] USA 장 초기화 (2일 경과 주기 초기화 | 마지막 초기화=2026-12-03 | 현재=2026-12-05) → 🟡 NEUTRAL | 2026-12-05
+[2026-12-05 22:53:49] 🔄 [ENGINE RESET] USA 방향/EMA/구조 상태 2일 주기 초기화 | 마지막 초기화=2026-12-03 | 현재=2026-12-05
+[2026-12-05 22:53:49] 🛡️ [DAILY RESET ISOLATION] USA 초기화 요청을 건너뜀 | 활성시장=KOR | 활성시장 위험 상태 보존
+[2026-12-05 22:53:49] 🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 | selected=USA | pending=USA
+[2026-12-05 22:53:49] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-05 22:53:49] 🔐 [AUTO STATE] OFF (재시작 시 항상 안전 기본값) | 저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문
+[2026-12-05 22:53:49] 🔐 [TRADING POLICY] 일반 자동매매=OFF (관망; 재시작 시 항상 OFF) — /auto on은 명시적 명령으로만 활성화 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립
+[2026-12-05 22:53:49] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-05 22:53:49] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 | 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용
+[2026-12-05 22:53:49] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 | KOR만 워크시트 CLOSE+10분 청산 / USA는 익일 보유 허용
+[2026-12-05 22:53:49] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-05 22:53:49] 🧪 [USA ADAPTIVE WEIGHTS] 시간별 AI 가중치 분석 스레드 시작 | KST 21:00~익일 06:00 | 1시간 간격 10회 | Shadow Mode only
+[2026-12-05 22:53:49] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 | DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용
+[2026-12-05 22:53:49] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-05 22:53:49] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.05.13 | 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST | 시장 분석·모니터링은 24시간 유지
+[2026-12-05 22:53:49] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-05 22:53:49] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=24시간 | 현재=22:53:49
+[2026-12-05 22:53:49] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-05 22:53:51] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -38.90/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-05 22:53:49 KST
+• 방향 합의도: 75% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.1%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 추세 품질 진단: QQQ:-26.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-67.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-66.2점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 4개, 공백 유지)) | USO:+19.8점, ex=AMS, trend_ready=Y, bars=17/10 routes=[AMS:READY/17x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:+1.0점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.31, 추세신뢰도=56%, 종합신호신뢰도=33% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; QQQ 25% · SOXX 35% · VIXY 15% · USO 5% · IEF 10% · UUP 10%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 22:53:52] ✅ [USA] 재시작 현재 방향 텔레그램 전송 완료 | direction=🔴 BEARISH | score=-38.90 | status=READY
+[2026-12-05 22:53:52] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:53:49 KST | fetch=2.03s | score=0.00s | shadow=0.02s | publish=1.03s | order_check=0.00s | total=3.09s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:50029s SOXX:50089s VIXY:50269s USO:50089s IEF:50809s UUP:57229s
+[2026-12-05 22:54:00] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:54:00 KST | fetch=0.03s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=0.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50041s SOXX:50101s VIXY:50281s USO:50101s IEF:50821s UUP:57241s
+[2026-12-05 22:55:00] 🔐 [AUTH] 저장된 KIS AccessToken 복원 완료 | 남은 유효시간=1283분 | 신규 발급 요청 생략
+[2026-12-05 22:55:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:55:00 KST | fetch=8.27s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.30s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50101s SOXX:50161s VIXY:50341s USO:50161s IEF:50881s UUP:57301s
+[2026-12-05 22:56:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:56:00 KST | fetch=4.21s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.24s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50160s SOXX:50220s VIXY:50400s USO:50220s IEF:50940s UUP:57360s
+[2026-12-05 22:57:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:57:00 KST | fetch=4.15s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50221s SOXX:50281s VIXY:50461s USO:50281s IEF:51001s UUP:57421s
+[2026-12-05 22:58:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:58:00 KST | fetch=4.15s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.17s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50280s SOXX:50340s VIXY:50520s USO:50340s IEF:51060s UUP:57480s
+[2026-12-05 22:59:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 22:59:00 KST | fetch=4.09s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50341s SOXX:50401s VIXY:50581s USO:50401s IEF:51121s UUP:57541s
+[2026-12-05 23:00:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:00:00 KST | fetch=8.42s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.44s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50400s SOXX:50460s VIXY:50640s USO:50460s IEF:51180s UUP:57600s
+[2026-12-05 23:01:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:01:00 KST | fetch=4.18s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.22s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50461s SOXX:50521s VIXY:50701s USO:50521s IEF:51241s UUP:57661s
+[2026-12-05 23:02:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:02:00 KST | fetch=4.11s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50520s SOXX:50580s VIXY:50760s USO:50580s IEF:51300s UUP:57720s
+[2026-12-05 23:03:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:03:00 KST | fetch=4.13s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.16s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50581s SOXX:50641s VIXY:50821s USO:50641s IEF:51361s UUP:57781s
+[2026-12-05 23:04:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:04:00 KST | fetch=4.04s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50641s SOXX:50701s VIXY:50881s USO:50701s IEF:51421s UUP:57841s
+[2026-12-05 23:05:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:05:00 KST | fetch=8.23s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.26s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50700s SOXX:50760s VIXY:50940s USO:50760s IEF:51480s UUP:57900s
+[2026-12-05 23:06:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:06:00 KST | fetch=4.00s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.03s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50761s SOXX:50821s VIXY:51001s USO:50821s IEF:51541s UUP:57961s
+[2026-12-05 23:07:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:07:00 KST | fetch=4.17s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.20s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50821s SOXX:50881s VIXY:51061s USO:50881s IEF:51601s UUP:58021s
+[2026-12-05 23:08:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:08:00 KST | fetch=4.07s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50880s SOXX:50940s VIXY:51120s USO:50940s IEF:51660s UUP:58080s
+[2026-12-05 23:09:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:09:00 KST | fetch=4.10s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:50941s SOXX:51001s VIXY:51181s USO:51001s IEF:51721s UUP:58141s
+[2026-12-05 23:10:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:10:00 KST | fetch=8.63s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.66s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51000s SOXX:51060s VIXY:51240s USO:51060s IEF:51780s UUP:58200s
+[2026-12-05 23:11:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:11:00 KST | fetch=4.13s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.16s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51061s SOXX:51121s VIXY:51301s USO:51121s IEF:51841s UUP:58261s
+[2026-12-05 23:12:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:12:00 KST | fetch=4.24s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.26s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51120s SOXX:51180s VIXY:51360s USO:51180s IEF:51900s UUP:58320s
+[2026-12-05 23:13:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:13:00 KST | fetch=4.16s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51181s SOXX:51241s VIXY:51421s USO:51241s IEF:51961s UUP:58381s
+[2026-12-05 23:14:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:14:00 KST | fetch=4.09s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51240s SOXX:51300s VIXY:51480s USO:51300s IEF:52020s UUP:58440s
+[2026-12-05 23:15:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:15:00 KST | fetch=8.30s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.32s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51300s SOXX:51360s VIXY:51540s USO:51360s IEF:52080s UUP:58500s
+[2026-12-05 23:16:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:16:00 KST | fetch=4.13s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.16s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51360s SOXX:51420s VIXY:51600s USO:51420s IEF:52140s UUP:58560s
+[2026-12-05 23:17:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:17:00 KST | fetch=4.09s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51420s SOXX:51480s VIXY:51660s USO:51480s IEF:52200s UUP:58620s
+[2026-12-05 23:18:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:18:00 KST | fetch=4.11s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.14s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51481s SOXX:51541s VIXY:51721s USO:51541s IEF:52261s UUP:58681s
+[2026-12-05 23:19:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:19:00 KST | fetch=4.10s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51540s SOXX:51600s VIXY:51780s USO:51600s IEF:52320s UUP:58740s
+[2026-12-05 23:20:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:20:00 KST | fetch=8.43s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.46s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51601s SOXX:51661s VIXY:51841s USO:51661s IEF:52381s UUP:58801s
+[2026-12-05 23:21:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:21:00 KST | fetch=4.41s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.44s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51660s SOXX:51720s VIXY:51900s USO:51720s IEF:52440s UUP:58860s
+[2026-12-05 23:22:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:22:00 KST | fetch=4.21s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.24s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51721s SOXX:51781s VIXY:51961s USO:51781s IEF:52501s UUP:58921s
+[2026-12-05 23:23:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:23:00 KST | fetch=4.09s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51780s SOXX:51840s VIXY:52020s USO:51840s IEF:52560s UUP:58980s
+[2026-12-05 23:24:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:24:00 KST | fetch=4.04s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51841s SOXX:51901s VIXY:52081s USO:51901s IEF:52621s UUP:59041s
+[2026-12-05 23:25:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:25:00 KST | fetch=8.36s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.39s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51900s SOXX:51960s VIXY:52140s USO:51960s IEF:52680s UUP:59100s
+[2026-12-05 23:26:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:26:00 KST | fetch=4.13s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.16s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:51961s SOXX:52021s VIXY:52201s USO:52021s IEF:52741s UUP:59161s
+[2026-12-05 23:27:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:27:00 KST | fetch=4.07s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52020s SOXX:52080s VIXY:52260s USO:52080s IEF:52800s UUP:59220s
+[2026-12-05 23:28:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:28:00 KST | fetch=4.13s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.15s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52080s SOXX:52140s VIXY:52320s USO:52140s IEF:52860s UUP:59280s
+[2026-12-05 23:29:07] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:29:00 KST | fetch=6.41s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=6.43s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52141s SOXX:52201s VIXY:52381s USO:52201s IEF:52921s UUP:59341s
+[2026-12-05 23:30:08] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:30:00 KST | fetch=8.24s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.27s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52200s SOXX:52260s VIXY:52440s USO:52260s IEF:52980s UUP:59400s
+[2026-12-05 23:31:05] ✅ [SETTING] VERTICAL 형식으로 설정값 읽기 완료
+[2026-12-05 23:31:05] 🔄 [SETTING] 시트 설정 변경 반영됨: REGULAR_TRADING_HOURS_OPEN_USA=11:00 KST, REGULAR_TRADING_HOURS_CLOSE_USA=05:50 KST, PROFIT_PCT=3%, HardStopUSA=10.0%, DECISION_ENGINE_USA_ALLOC_PCT=90%, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxDailyLoss=5.0%
+[2026-12-05 23:31:05] ℹ️ [DAILY RISK STATE] USA 이전 세션 데이터 무시 | 저장=2026-12-04 | 현재=2026-12-05
+[2026-12-05 23:31:05] 🧭 [STARTUP DIRECTION] 재시작 방향 알림 대기 | selected=USA | pending=USA
+[2026-12-05 23:31:05] 🧭 [MAIN SIGNAL SOURCE] DECISION_ENGINE (READ-ONLY DIAGNOSTIC) | AUTO DIRECTION/ENTRY: KOR KOSPI200 futures+Samsung+SK hynix+US ETF context / USA QQQ+SOXX+VIXY+USO+IEF. KOR and USA analysis run concurrently; USA analysis runs 24 hours. Both evaluated on fresh minute data; 2 opposite samples confirm reversal. Decision Engine trend reversal is the strategy exit; KOR 15:15 KST EOD only; USA positions may carry overnight.
+[2026-12-05 23:31:05] 🔐 [AUTO STATE] OFF (재시작 시 항상 안전 기본값) | 저장 파일=auto_mode_state.json | 잔고·세션·위험·미체결 주문 확인 후에만 실주문
+[2026-12-05 23:31:05] 🔐 [TRADING POLICY] 일반 자동매매=OFF (관망; 재시작 시 항상 OFF) — /auto on은 명시적 명령으로만 활성화 | /manual 기본 OFF — /man on 시 수동 /b 신규 진입 허용 | | /b 등록 포지션 손절/익절 감시는 /auto 및 /manual과 독립
+[2026-12-05 23:31:05] 🛡️ [RISK GUARD] 비상 Hard Stop 보호장치 가동 시작 (15초 주기)
+[2026-12-05 23:31:05] 🇰🇷 [KOR DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터 이용 가능 시 매분 KOSPI200 선물·삼성전자·SK하이닉스·미국 ETF 분석 | 실제 주문은 /auto ON + KOR 10:30~15:20 KST + 거래소·리스크 게이트 통과 시에만 허용
+[2026-12-05 23:31:05] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-12-05 23:31:05] 📊 [DECISION ENGINE] 보유 포지션 추세·위험 청산 감시 시작 | KOR만 워크시트 CLOSE+10분 청산 / USA는 익일 보유 허용
+[2026-12-05 23:31:05] 🇺🇸 [USA DECISION ENGINE] 실행 예약 시작 | 분석시간=24시간 (00:00~24:00 KST) | 데이터가 존재하면 매분 평가, 데이터 공백에는 기존 상태를 유지하고 DATA_WAIT 표시 | DAYMARKET/PREMARKET/REGULAR/AFTER 완료봉 연속 사용 | 추세필터=완료 5분봉 구조 | 입력=QQQ/SOXX/VIXY/USO/IEF/UUP ETF | 자동주문은 지원 세션 중 중앙 매매 금지 시간표 밖에서만 허용
+[2026-12-05 23:31:05] 🧪 [USA ADAPTIVE WEIGHTS] 시간별 AI 가중치 분석 스레드 시작 | KST 21:00~익일 06:00 | 1시간 간격 10회 | Shadow Mode only
+[2026-12-05 23:31:05] 🛡️ [MANUAL POSITION GUARD] 시작 | /b 전용 | /manual OFF 및 /auto OFF와 독립 | HARD_STOP_PERCENT_USA/KOR 손절 + PROFIT_PCT 익절
+[2026-12-05 23:31:05] 🚀 [SYSTEM] SnowBall Engine 시작 | VERSION=12.05.14 | 신규 주문 가능시간: KOR 10:30~15:20 / USA 12:00~익일 05:50 KST | 시장 분석·모니터링은 24시간 유지
+[2026-12-05 23:31:05] 🛡️ [USA RANGE GUARD] thread started | active=False | tickers=
+[2026-12-05 23:31:05] 🇺🇸 [USA DECISION ENGINE] ACTIVE | 분석시간=24시간 | 현재=23:31:05
+[2026-12-05 23:31:05] 🇰🇷 [SYSTEM] 한국장 거래일 세션 점검
+[2026-12-05 23:31:06] 🔐 [AUTH] 저장된 KIS AccessToken 복원 완료 | 남은 유효시간=1247분 | 신규 발급 요청 생략
+[2026-12-05 23:31:09] 🔴 [USA] [DIRECTION] [DECISION ENGINE] 총점 -38.90/100 | 현재 상태: 🔴 BEARISH 🔴
+• 판정 상태: READY | 세션: CLOSED | 평가 시각: 2026-12-05 23:31:05 KST
+• 방향 전환 확인: 🔴 BEARISH 1/2 — 다음 새 완료 표본 확인 대기
+• 방향 합의도: 75% (가중치 기준 동일 방향 지지율; 예측 확률 아님)
+• 항목별 평가 점수 (시장기여 점수 / 전체 가중치)
+• 계산 방식: 공통 예측엔진 | 완료봉 추세 60% + 확인된 1m/5m/15m 모멘텀 40% | 누락 가중치는 0점, 모멘텀 미수신은 추세 점수 사용
+  - VIXY·USO·UUP는 역방향 보정
+  - 🔴 VIXY 변동성 ETF: +66.2→-66.2 | 15% 반영 -9.93점 | $19.95 (+9.14%, +$1.67 vs 12/03 $18.28)
+  - 🔴 SOXX 반도체 ETF: -67.1→-67.1 | 35% 반영 -23.50점 | $135.31 (-8.13%, -$11.97 vs 12/03 $147.28)
+  - 🔴 QQQ 나스닥 ETF: -26.3→-26.3 | 25% 반영 -6.58점 | $649.17 (-3.40%, -$22.84 vs 12/03 $672.01)
+  - 🟢 USO 원유 ETF: -19.8→+19.8 | 5% 반영 +0.99점 | $138.08 (-1.55%, -$2.18 vs 12/03 $140.26)
+  - 🟢 IEF 미국채 ETF: +1.0→+1.0 | 10%(합의 3.3%) 반영 +0.10점 | $91.00 (+0.69%, +$0.62 vs 12/03 $90.38)
+  - 🟢 UUP 달러 ETF: -0.1→+0.1 | 10%(합의 2.1%) 반영 +0.01점 | $30.01 (-0.10%, -$0.03 vs 12/03 $30.04)
+• 추세 품질 진단: QQQ:-26.3점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | SOXX:-67.1점, ex=NAS, trend_ready=Y, bars=96/10 routes=[NAS:READY/96x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | VIXY:-66.2점, ex=AMS, trend_ready=Y, bars=120/10 routes=[AMS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ");NAS:NO_DATA/0x5m 5m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.) 1m=FAIL(raw=0,parsed=0,code=MCA00000,msg=정상처리 되었습니다.)] route_err=NAS/5m: previous bucket fetch empty/invalid | raw=0 parsed=0 msg_cd=MCA00000 msg1=정상처리 되었습니다. fields (추세 사유: 희소 5m 완료봉 시간기반 추세 분석(120개, 연속 4개, 공백 유지)) | USO:+19.8점, ex=AMS, trend_ready=Y, bars=17/10 routes=[AMS:READY/17x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ") 1m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리 되었습니다.,fields=["eamt", "evol", "high", "khms", "kymd", "last", "low", "open", ")] | IEF:+1.0점, ex=NAS, trend_ready=Y, bars=120/4, trend=SUPPORT_SPARSE_5M_REGRESSION, R²=0.31, 추세신뢰도=56%, 종합신호신뢰도=33% routes=[NAS:READY/120x5m 5m=OK(raw=120,parsed=120,code=MCA00000,msg=정상처리
+• 데이터 출처: NASDAQ ETF(QQQ)=QQQ(KIS OpenAPI per-symbol SQLite) | 반도체 ETF(SOXX)=SOXX(KIS OpenAPI per-symbol SQLite) | 변동성 ETF(VIXY)=VIXY(KIS OpenAPI per-symbol SQLite) | 원유 ETF(USO)=USO(KIS OpenAPI per-symbol SQLite) | 미국 국채 ETF(IEF)=IEF(KIS OpenAPI per-symbol SQLite) | 달러 ETF(UUP)=UUP(KIS OpenAPI per-symbol SQLite)
+• 판단 근거: 공통 예측 계산: 완료봉 추세 60% + 1m/5m/15m 모멘텀 40%; QQQ 25% · SOXX 35% · VIXY 15% · USO 5% · IEF 10% · UUP 10%
+• 실제 주문: /auto ON 및 독립적인 주문·리스크 조건 통과 시에만 허용
+[2026-12-05 23:31:10] ✅ [USA] 재시작 현재 방향 텔레그램 전송 완료 | direction=🔴 BEARISH | score=-38.90 | status=READY
+[2026-12-05 23:31:10] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:31:05 KST | fetch=3.79s | score=0.00s | shadow=0.02s | publish=1.04s | order_check=0.00s | total=4.86s | evaluated=True | status=READY | direction=🔴 BEARISH | inputs=QQQ:52266s SOXX:52326s VIXY:52506s USO:52326s IEF:53046s UUP:59466s
+[2026-12-05 23:32:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:32:00 KST | fetch=4.03s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52321s SOXX:52381s VIXY:52561s USO:52381s IEF:53101s UUP:59521s
+[2026-12-05 23:33:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:33:00 KST | fetch=4.12s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.14s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52380s SOXX:52440s VIXY:52620s USO:52440s IEF:53160s UUP:59580s
+[2026-12-05 23:34:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:34:00 KST | fetch=4.15s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52440s SOXX:52500s VIXY:52680s USO:52500s IEF:53220s UUP:59640s
+[2026-12-05 23:35:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:35:00 KST | fetch=8.28s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.31s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52501s SOXX:52561s VIXY:52741s USO:52561s IEF:53281s UUP:59701s
+[2026-12-05 23:36:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:36:00 KST | fetch=4.10s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.13s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52560s SOXX:52620s VIXY:52800s USO:52620s IEF:53340s UUP:59760s
+[2026-12-05 23:37:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:37:00 KST | fetch=4.12s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.15s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52621s SOXX:52681s VIXY:52861s USO:52681s IEF:53401s UUP:59821s
+[2026-12-05 23:38:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:38:00 KST | fetch=4.05s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52680s SOXX:52740s VIXY:52920s USO:52740s IEF:53460s UUP:59880s
+[2026-12-05 23:38:53] 📥 [TELEGRAM] 명령 수신: /auto on
+[2026-12-05 23:38:54] 🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료
+[2026-12-05 23:38:54] 📝 [TRADE COMMAND SHEET] KOR /auto 시트 기록 요청
+[2026-12-05 23:38:54] 🔎 [/auto on] 기존 보유분 방향 대조 예약 | markets=USA | 다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도
+[2026-12-05 23:38:54] 🟢 [/auto on] 사용자 수동 AUTO 재가동 — 당일 휩소 누적 유지(0/6)
+[2026-12-05 23:38:56] 🛡️ [STOP_MONITOR_SESSION] 활성 | KOR:REGULAR | 비상 Hard Stop 감시 가능
+[2026-12-05 23:38:56] 📊 [KOR] 잔고 조회 완료: total=40,989원, cash=40,989원, holdings=[]
+[2026-12-05 23:39:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:39:00 KST | fetch=4.07s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.09s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52741s SOXX:52801s VIXY:52981s USO:52801s IEF:53521s UUP:59941s
+[2026-12-05 23:40:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:40:00 KST | fetch=8.18s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=8.21s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52801s SOXX:52861s VIXY:53041s USO:52861s IEF:53581s UUP:60001s
+[2026-12-05 23:41:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:41:00 KST | fetch=4.07s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52860s SOXX:52920s VIXY:53100s USO:52920s IEF:53640s UUP:60060s
+[2026-12-05 23:42:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:42:00 KST | fetch=4.15s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.18s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52921s SOXX:52981s VIXY:53161s USO:52981s IEF:53701s UUP:60121s
+[2026-12-05 23:43:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:43:00 KST | fetch=4.06s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.08s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:52980s SOXX:53040s VIXY:53220s USO:53040s IEF:53760s UUP:60180s
+[2026-12-05 23:44:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:44:00 KST | fetch=4.14s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.17s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53041s SOXX:53101s VIXY:53281s USO:53101s IEF:53821s UUP:60241s
+[2026-12-05 23:45:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:45:00 KST | fetch=8.12s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.14s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53101s SOXX:53161s VIXY:53341s USO:53161s IEF:53881s UUP:60301s
+[2026-12-05 23:46:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:46:00 KST | fetch=4.26s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.29s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53160s SOXX:53220s VIXY:53400s USO:53220s IEF:53940s UUP:60360s
+[2026-12-05 23:47:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:47:00 KST | fetch=4.06s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.09s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53221s SOXX:53281s VIXY:53461s USO:53281s IEF:54001s UUP:60421s
+[2026-12-05 23:48:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:48:00 KST | fetch=4.23s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.26s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53280s SOXX:53340s VIXY:53520s USO:53340s IEF:54060s UUP:60480s
+[2026-12-05 23:49:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:49:00 KST | fetch=4.02s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.05s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53341s SOXX:53401s VIXY:53581s USO:53401s IEF:54121s UUP:60541s
+[2026-12-05 23:50:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:50:00 KST | fetch=8.20s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.22s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53401s SOXX:53461s VIXY:53641s USO:53461s IEF:54181s UUP:60601s
+[2026-12-05 23:51:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:51:00 KST | fetch=4.05s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.08s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53460s SOXX:53520s VIXY:53700s USO:53520s IEF:54240s UUP:60660s
+[2026-12-05 23:52:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:52:00 KST | fetch=4.09s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.12s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53521s SOXX:53581s VIXY:53761s USO:53581s IEF:54301s UUP:60721s
+[2026-12-05 23:53:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:53:00 KST | fetch=4.21s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.24s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53581s SOXX:53641s VIXY:53821s USO:53641s IEF:54361s UUP:60781s
+[2026-12-05 23:54:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:54:00 KST | fetch=4.27s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.29s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53640s SOXX:53700s VIXY:53880s USO:53700s IEF:54420s UUP:60840s
+[2026-12-05 23:55:09] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:55:00 KST | fetch=8.17s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=8.20s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53701s SOXX:53761s VIXY:53941s USO:53761s IEF:54481s UUP:60901s
+[2026-12-05 23:56:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:56:00 KST | fetch=4.05s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.07s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53760s SOXX:53820s VIXY:54000s USO:53820s IEF:54540s UUP:60960s
+[2026-12-05 23:57:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:57:00 KST | fetch=4.08s | score=0.00s | shadow=0.03s | publish=0.00s | order_check=0.00s | total=4.10s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53821s SOXX:53881s VIXY:54061s USO:53881s IEF:54601s UUP:61021s
+[2026-12-05 23:58:05] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:58:00 KST | fetch=4.05s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.08s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53881s SOXX:53941s VIXY:54121s USO:53941s IEF:54661s UUP:61081s
+[2026-12-05 23:59:04] ⏱️ [USA DECISION ENGINE TIMING] 2026-12-05 23:59:00 KST | fetch=4.04s | score=0.00s | shadow=0.02s | publish=0.00s | order_check=0.00s | total=4.06s | evaluated=False | status=READY | direction=🔴 BEARISH | inputs=QQQ:53940s SOXX:54000s VIXY:54180s USO:54000s IEF:54720s UUP:61140s
