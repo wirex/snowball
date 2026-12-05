@@ -460,7 +460,7 @@ The historical 11.25.x staged-accumulation observer is not part of the current a
 
 ## Current version
 
-12.04.07 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.04.07".
+12.05.06 — verified in server.py, decision_engine.py, and forecast_engine.py as VERSION = "12.05.06".
 
 
 ## Legacy market-tag compatibility — 11.30.01
