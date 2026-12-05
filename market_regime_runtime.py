@@ -930,6 +930,9 @@ def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state
     pending_modes = LIVE_CONFIG.get(pending_key)
     if not isinstance(pending_modes, dict) or not pending_modes.get(mode):
         return False
+    if is_observation_mode():
+        # /auto off always wins over a previously armed one-time reconciliation.
+        return True
 
     direction = str(direction or "").upper().strip()
     status = str((result or {}).get("status") or "DATA_WAIT").upper().strip()
