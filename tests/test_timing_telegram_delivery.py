@@ -249,7 +249,7 @@ class TestDecisionEngineTelegramDelivery(unittest.TestCase):
         self.assertIn("BEARISH (하락)", messages[0])
         self.assertIn("-42.76/100", messages[0])
         self.assertIn("판정: READY", messages[0])
-        self.assertIn("세션: REGULAR", messages[0])
+        self.assertIn("세션: CLOSED", messages[0])
         self.assertNotIn("USA", messages[0])
         self.assertEqual(pending, {"USA"})
 
