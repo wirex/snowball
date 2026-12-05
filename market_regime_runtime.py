@@ -1582,12 +1582,18 @@ def _market_regime_usa_tick(now_kst=None, force_fetch=False, allow_fetch=True):
             and result.get("evaluated")
             and not result.get("duplicate_bar")
         ):
+            from decision_engine import _normalize_result
             from forecast_engine import score_usa_decision
 
-            adaptive_shadow_result = score_usa_decision(
+            adaptive_shadow_raw = score_usa_decision(
                 snapshot,
                 now_ts=now_kst.timestamp(),
                 adaptive_profile=adaptive_profile,
+            )
+            # Apply exactly the same confidence and direction normalization
+            # used by the live DecisionEngine before comparing predictions.
+            adaptive_shadow_result = _normalize_result(
+                "USA", adaptive_shadow_raw
             )
             sample_writer(
                 market_date,
