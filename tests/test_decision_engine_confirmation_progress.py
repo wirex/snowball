@@ -77,6 +77,20 @@ class DecisionEngineConfirmationProgressTests(unittest.TestCase):
         }, now)
         self.assertIn("BEARISH 1/2", message)
 
+    def test_opposite_last_trade_is_labeled_as_direction_reentry(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "last_source_key": "bar-1",
+            "last_trade_direction": "BULLISH",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("방향 전환 재진입 확인: BEARISH 1/2", message)
+
     def test_unsupported_or_low_confidence_sample_does_not_claim_confirmation(self):
         progress, now = self._build_progress({
             "candidate_direction": "BEARISH",
