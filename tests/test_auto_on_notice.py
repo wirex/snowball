@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 TELEGRAM_SOURCE = (ROOT / "telegram_commands_runtime.py").read_text(encoding="utf-8")
+SERVER_SOURCE = (ROOT / "server.py").read_text(encoding="utf-8")
 
 
 class AutoOnNoticeTests(unittest.TestCase):
@@ -32,6 +33,26 @@ class AutoOnNoticeTests(unittest.TestCase):
         self.assertIn("_auto_on_market_notice(_auto_selected_modes)", TELEGRAM_SOURCE)
         self.assertIn("_market_regime_mode_selected(_candidate)", TELEGRAM_SOURCE)
         self.assertIn("apply_direction_light=False", TELEGRAM_SOURCE)
+
+    def test_auto_on_does_not_delay_emergency_hard_stop(self):
+        command_start = TELEGRAM_SOURCE.index('        if arg in ("on", "true"')
+        command_end = TELEGRAM_SOURCE.index('        elif arg in ("off", "false"', command_start)
+        auto_on = TELEGRAM_SOURCE[command_start:command_end]
+
+        # Emergency Hard Stop has no 180-second startup delay.
+        self.assertNotIn("STOP_ARM_TS", auto_on)
+        self.assertNotIn("STOP_ARM", auto_on)
+
+        # The unrelated anti-whipsaw delay for normal opposite-ETF switching remains.
+        self.assertIn('LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180', auto_on)
+
+        stop_start = SERVER_SOURCE.index("def stop_loss_thread():")
+        stop_end = SERVER_SOURCE.find("\ndef ", stop_start + 1)
+        stop_thread = SERVER_SOURCE[stop_start:] if stop_end < 0 else SERVER_SOURCE[stop_start:stop_end]
+        self.assertNotIn("STOP_ARM_TS", stop_thread)
+        self.assertNotIn("[STOP_ARM]", stop_thread)
+        self.assertIn("if is_observation_mode():", stop_thread)
+        self.assertIn('LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)', stop_thread)
 
     def test_auto_robot_icon_uses_current_direction_only_while_auto_is_on(self):
         start = TELEGRAM_SOURCE.index("        def _auto_on_direction_light():")

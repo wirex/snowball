@@ -562,7 +562,8 @@ def handle_telegram_command(text, chat_id):
                     )
                 )
             )
-            LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
+            # Emergency Hard Stop starts immediately; account/quote/session guards remain active.
+            # Keep only the separate 180s anti-whipsaw delay for automatic opposite-ETF switching.
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
                 _auto_on_kst = _as_kst_datetime()
