@@ -16,13 +16,13 @@ class KOSPI200FuturesDecisionInputTests(unittest.TestCase):
     def test_kospi200_future_is_a_live_kor_decision_factor(self):
         self.assertIn("def _fetch_kis_kor_decision_snapshot(", self.market_data)
         self.assertIn("inquire-time-fuopchartprice", self.market_data)
-        self.assertIn('"K200F": 40.0', self.forecast)
+        self.assertIn('"K200F": 35.0', self.forecast)
 
     def test_samsung_and_hynix_remain_explicit_kor_inputs(self):
         self.assertIn('"005930"', self.market_data)
         self.assertIn('"000660"', self.market_data)
-        self.assertIn('"SAMSUNG": 20.0', self.forecast)
-        self.assertIn('"SK_HYNIX": 20.0', self.forecast)
+        self.assertIn('"SAMSUNG": 15.0', self.forecast)
+        self.assertIn('"SK_HYNIX": 15.0', self.forecast)
 
     def test_retired_futures_etf_divergence_alert_remains_removed(self):
         self.assertNotIn("def monitor_kor_futures_etf_divergence(", self.server)

@@ -5,7 +5,9 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.06
+# Version: 12.05.08
+# 12.05.08: Align regression tests and report the active 60/40 momentum fallback share.
+# 12.05.07: Align USA status text with 60/40 scoring and completed-bar price context.
 # 12.04.19: Set session-aware KOR weights and fade stale domestic inputs during active U.S. sessions.
 # 12.04.18: Render KOR's embedded U.S. ETF detail rows in the same format/order as USA.
 # 12.04.17: Match KOR market-contribution legend order to the USA traffic-light format.
@@ -98,7 +100,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.06"
+VERSION = "12.05.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영

@@ -150,12 +150,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
                     "USO": -10.0, "IEF": 3.5, "UUP": -4.0,
                 },
                 "factor_weights": {
-                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "effective_factor_weights": {
-                    "VIXY": 12.0, "SOXX": 30.0, "QQQ": 30.0,
-                    "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+                    "VIXY": 15.0, "SOXX": 35.0, "QQQ": 25.0,
+                    "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
                 },
                 "factor_rows": {
                     "VIXY": {
@@ -180,11 +180,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             include_quality_diagnostics=False,
         )
         self.assertIn(
-            "VIXY 변동성 ETF: +17.1→-17.1 | 12% 반영 -2.05점 "
+            "VIXY 변동성 ETF: +17.1→-17.1 | 15% 반영 -2.56점 "
             "| $19.01 (+3.99%, +$0.73 vs 12/03 $18.28)",
             message,
         )
-        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 30% 반영 +3.00점", message)
+        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 35% 반영 +3.50점", message)
         self.assertNotIn("원시 추세·모멘텀", message)
         self.assertNotIn("마지막 완료봉 가격 참고", message)
 
@@ -273,12 +273,12 @@ class ServerRuntimeModuleTests(unittest.TestCase):
         self.assertIn('from forecast_engine import (', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS,', strategy_source)
         self.assertIn('SIMPLE_US_WEIGHTS = {', forecast_source)
-        self.assertIn('"QQQ": 30.0', forecast_source)
-        self.assertIn('"SOXX": 30.0', forecast_source)
-        self.assertIn('"VIXY": 12.0', forecast_source)
-        self.assertIn('"USO": 8.0', forecast_source)
-        self.assertIn('"IEF": 12.0', forecast_source)
-        self.assertIn('"UUP": 8.0', forecast_source)
+        self.assertIn('"QQQ": 25.0', forecast_source)
+        self.assertIn('"SOXX": 35.0', forecast_source)
+        self.assertIn('"VIXY": 15.0', forecast_source)
+        self.assertIn('"USO": 5.0', forecast_source)
+        self.assertIn('"IEF": 10.0', forecast_source)
+        self.assertIn('"UUP": 10.0', forecast_source)
         self.assertIn('if not source_name.upper().startswith("KIS"):', strategy_source)
         self.assertNotIn('_fetch_intraday_snapshot_with_fallbacks', strategy_source)
         self.assertIn("USA_TREND_MIN_COMPLETED_5M_BARS = 10", forecast_source)
