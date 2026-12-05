@@ -180,11 +180,11 @@ class ServerRuntimeModuleTests(unittest.TestCase):
             include_quality_diagnostics=False,
         )
         self.assertIn(
-            "VIXY 변동성 ETF: +17.1→-17.1 | 12% 반영 -2.05점 "
+            "VIXY 변동성 ETF: +17.1→-17.1 | 15% 반영 -2.56점 "
             "| $19.01 (+3.99%, +$0.73 vs 12/03 $18.28)",
             message,
         )
-        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 30% 반영 +3.00점", message)
+        self.assertIn("SOXX 반도체 ETF: +10.0→+10.0 | 35% 반영 +3.50점", message)
         self.assertNotIn("원시 추세·모멘텀", message)
         self.assertNotIn("마지막 완료봉 가격 참고", message)
 
