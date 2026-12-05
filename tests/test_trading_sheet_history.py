@@ -55,6 +55,20 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn('event_market_mode in ("KOR", "USA")', self.sheet_logger)
         self.assertIn(r"\[\s*(KOR|USA)\b[^\]]*\]", self.sheet_logger)
 
+    def test_trade_sheet_market_uses_traded_ticker_before_active_mode(self):
+        self.assertIn("_sheet_event_ticker_market = \"\"", self.sheet_logger)
+        self.assertIn("((USA_LEV, USA_INV), \"USA\")", self.sheet_logger)
+        self.assertIn("((KOR_LEV, KOR_INV), \"KOR\")", self.sheet_logger)
+        self.assertIn("else _sheet_event_ticker_market", self.sheet_logger)
+        self.assertIn("not by CURRENT_MODE", self.sheet_logger)
+
+    def test_trade_lifecycle_direction_uses_market_specific_cached_result(self):
+        self.assertIn("_sheet_event_market_code", self.sheet_logger)
+        self.assertIn("DECISION_ENGINE.last_result(_sheet_event_market_code)", self.sheet_logger)
+        self.assertIn("market result unavailable; recorded NEUTRAL", self.sheet_logger)
+        self.assertIn("not write the other", self.sheet_logger)
+        self.assertIn("or _sheet_event_ticker_market", self.sheet_logger)
+
     def test_source_version_matches_release_header(self):
         version_line = next(
             line for line in self.server.splitlines()
