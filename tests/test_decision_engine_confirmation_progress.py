@@ -1,0 +1,169 @@
+"""Regression tests for Decision Engine 2-sample confirmation progress display."""
+from datetime import datetime, timedelta, timezone
+import unittest
+
+from market_regime_runtime import install_market_regime_runtime
+
+
+class DecisionEngineConfirmationProgressTests(unittest.TestCase):
+    def _build_progress(self, market_state, position=None, pending_order=None, live_config=None):
+        kst = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 5, 23, 0, tzinfo=kst)
+        namespace = {
+            "LIVE_CONFIG": live_config or {},
+            "MARKET_REGIME_REVERSAL_CONFIRM_MINUTES": 2,
+            "_safe_float": lambda value, default=0.0: (
+                float(value) if value is not None else default
+            ),
+            "_as_kst_datetime": lambda value=None: value or now,
+            "_market_regime_local_clock": lambda mode, value: (
+                value, value.time(), "20261205"
+            ),
+            "_market_regime_market_state": lambda mode, date: market_state,
+            "_decision_engine_trade_state_load": lambda: {
+                "state_load_error": False,
+                "positions": {"KOR": None, "USA": position},
+                "pending_orders": {"KOR": None, "USA": pending_order},
+            },
+            "_market_regime_position_direction": lambda item: (
+                item.get("direction", "") if isinstance(item, dict) else ""
+            ),
+            "log_event_keepalive": lambda *_args, **_kwargs: None,
+        }
+        installed = install_market_regime_runtime(namespace)
+        return installed["_market_regime_confirmation_progress"], now
+
+    def test_saved_first_sample_advances_to_second_for_new_distinct_bar(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "BEARISH",
+            "candidate_count": 1,
+            "last_source_key": "bar-1",
+            "last_trade_direction": "",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("BEARISH 2/2", message)
+        self.assertIn("방향 확인 완료", message)
+
+    def test_first_sample_is_shown_as_one_of_two(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "last_source_key": "bar-0",
+            "last_trade_direction": "",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-1",
+        }, now)
+        self.assertIn("BEARISH 1/2", message)
+        self.assertIn("다음 새 완료 표본 확인 대기", message)
+
+    def test_direction_change_restarts_at_first_sample(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "BULLISH",
+            "candidate_count": 1,
+            "last_source_key": "bar-1",
+            "last_trade_direction": "",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("BEARISH 1/2", message)
+
+    def test_opposite_last_trade_is_labeled_as_direction_reentry(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "",
+            "candidate_count": 0,
+            "last_source_key": "bar-1",
+            "last_trade_direction": "BULLISH",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("방향 전환 재진입 확인: BEARISH 1/2", message)
+
+    def test_unsupported_or_low_confidence_sample_does_not_claim_confirmation(self):
+        progress, now = self._build_progress({
+            "candidate_direction": "BEARISH",
+            "candidate_count": 1,
+            "last_source_key": "bar-1",
+            "last_trade_direction": "",
+            "pending_flip_direction": "",
+        })
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "PARTIAL", "confidence": 59,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("판정 품질 미충족", message)
+        self.assertNotIn("BEARISH 2/2", message)
+
+    def test_same_direction_holding_is_not_reported_as_a_new_entry(self):
+        progress, now = self._build_progress(
+            {
+                "candidate_direction": "",
+                "candidate_count": 0,
+                "last_source_key": "bar-1",
+                "last_trade_direction": "",
+                "pending_flip_direction": "",
+            },
+            position={"ticker": "SOXS", "direction": "BEARISH"},
+        )
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("기존 보유 방향과 일치", message)
+        self.assertNotIn("BEARISH 1/2", message)
+
+    def test_opposite_position_is_labeled_as_reversal_confirmation(self):
+        progress, now = self._build_progress(
+            {
+                "candidate_direction": "",
+                "candidate_count": 0,
+                "last_source_key": "bar-1",
+                "last_trade_direction": "",
+                "pending_flip_direction": "",
+            },
+            position={"ticker": "SOXL", "direction": "BULLISH"},
+        )
+        message = progress("USA", {
+            "direction": "BEARISH", "status": "READY", "confidence": 80,
+            "data_key": "bar-2",
+        }, now)
+        self.assertIn("방향 전환 확인: BEARISH 1/2", message)
+
+    def test_confirmed_timing_and_restart_notices_expose_progress(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "market_regime_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("방향 확인: {direction} 2/2 완료", source)
+        self.assertIn("_market_regime_confirmation_progress(mode, result, now_kst=now_kst)", source)
+        startup_start = source.index("def _market_regime_startup_direction_notice(")
+        startup_end = source.index("def _market_regime_publish_status(", startup_start)
+        startup = source[startup_start:startup_end]
+        self.assertIn("_market_regime_confirmation_progress", startup)
+
+    def test_runtime_versions_are_synchronized(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        server = (root / "server.py").read_text(encoding="utf-8")
+        decision = (root / "decision_engine.py").read_text(encoding="utf-8")
+        forecast = (root / "forecast_engine.py").read_text(encoding="utf-8")
+        version = "12.05.14"
+        self.assertIn(f"# Version: {version}", server)
+        self.assertIn(f'VERSION = "{version}"', server)
+        self.assertIn(f'VERSION = "{version}"', decision)
+        self.assertIn(f'VERSION = "{version}"', forecast)
+
+
+if __name__ == "__main__":
+    unittest.main()
