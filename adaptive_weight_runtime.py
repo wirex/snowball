@@ -600,8 +600,8 @@ def _adaptive_weights_run_daily(now_kst=None):
 
     validation = _adaptive_weights_shadow_summary(days=20)
     try:
-        # Rotate the first key by market date so all configured free-tier keys
-        # share normal daily usage; quota/auth failures fall through to the next.
+        # Rotate among configured keys by U.S. market date. Google enforces
+        # quotas per project, so keys in one project still share the same limits.
         from datetime import date
         key_rotation = date.fromisoformat(market_date).toordinal() % len(api_keys)
         response = _adaptive_weights_call_gemini_with_key_fallback(
