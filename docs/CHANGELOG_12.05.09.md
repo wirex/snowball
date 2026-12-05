@@ -1,0 +1,32 @@
+# SnowBall 12.05.09 — daily AI USA adaptive weights (Shadow Mode)
+
+## Purpose
+Introduce a separate daily AI proposal process for USA factor weights without changing the production market-direction or order path.
+
+## Daily proposal
+- Run once per U.S. trading date after 16:50 KST, before the user's configured U.S. premarket window.
+- Read recent completed KIS 1m and 5m bars for QQQ, SOXX, VIXY, USO, IEF, and UUP from the existing per-symbol SQLite stores.
+- Ask Gemini for three related allocations: six ETF factor weights, completed-trend versus momentum weights, and 1m/5m/15m momentum horizon weights.
+- Require each allocation section to total 100%.
+- Limit daily ETF changes to ±3 percentage points versus the existing baseline. Limit trend/momentum and horizon changes to ±5 percentage points.
+- Keep ETF, trend/momentum, and horizon bounds enforced locally. Invalid, incomplete, or non-finite AI output is rejected.
+
+## Local persistence and shadow comparison
+- Save daily proposals, model name, quantitative input context, validation status, and rationale in adaptive_weights.sqlite3 under SYS_DIR.
+- In parallel with the production USA result, compute a second score using that day's validated AI profile.
+- Save paired baseline/adaptive scores and directions once per distinct completed input sample.
+- Label each sample using the first available completed SOXX 1m close at least 15 minutes after the sample time.
+- Include baseline versus adaptive directional accuracy and mean signed 15-minute SOXX return from the latest 20 market days in the next AI request.
+
+## Safety and rollout
+- This release is Shadow Mode only. The AI profile is not passed to the production DecisionEngine, Telegram direction notifier, order router, or risk controls.
+- The production baseline remains QQQ 25%, SOXX 35%, VIXY 15%, USO 5%, IEF 10%, UUP 10%; trend/momentum remains 60/40; momentum horizons remain 20/50/30.
+- Missing API credentials, missing KIS history, AI errors, or validation errors leave the baseline scoring path unchanged.
+- Configure GEMINI_API_KEY (or GOOGLE_API_KEY) in the process environment. GEMINI_MODEL optionally overrides the default gemini-3.6-flash model.
+- Review at least 10–20 U.S. market days of shadow results before considering any live activation in a later release.
+
+## Version
+- server.py: VERSION = "12.05.09"
+- decision_engine.py: VERSION = "12.05.09"
+- forecast_engine.py: VERSION = "12.05.09"
+- adaptive_weight_runtime.py: VERSION = "12.05.09"
