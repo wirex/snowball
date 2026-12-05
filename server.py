@@ -98,7 +98,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.04"
+VERSION = "12.05.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -295,7 +295,8 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
     if age > float(max_age_sec) or len(recent_15) < 8 or len(recent_5) < 3 or not trend.get("ready"):
         return {
             "status": "STALE_OR_INSUFFICIENT", "down_stable": False, "up_stable": False,
-            "last": latest, "age_sec": age, "sample_count_15m": len(recent_15),
+            "last": latest, "timestamp": latest_ts, "age_sec": age,
+            "sample_count_15m": len(recent_15),
             "trend": trend, "trend_score": trend.get("trend_score"), "points": [
                 {"timestamp": ts, "close": value} for ts, value in clean[-180:]
             ],
@@ -309,7 +310,7 @@ def analyze_kor_usdkrw_trend(points, now_ts, max_age_sec=300.0):
         "status": "READY",
         "down_stable": bool(change_15 <= -0.02 and stable),
         "up_stable": bool(change_15 >= 0.02 and stable),
-        "last": latest, "age_sec": age,
+        "last": latest, "timestamp": latest_ts, "age_sec": age,
         "change_15m_pct": change_15, "range_5m_pct": five_min_range,
         "stable_5m": stable, "sample_count_15m": len(recent_15),
         "trend": trend, "trend_score": trend.get("trend_score"),
@@ -10972,7 +10973,7 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
         and dtime(9, 10) <= now.time().replace(tzinfo=None) <= dtime(15, 14)
     ):
         _collect_kor_market_flow(force=False)
-    _fetch_kor_usdkrw_trend(force=False)
+    fx_context = _fetch_kor_usdkrw_trend(force=False)
 
     state = _kor_decision_context_state_load()
     history = state.get("flow_history") or []
@@ -10987,6 +10988,8 @@ def run_kor_decision_engine_tick(df_lev=None, now_kst=None, allow_new_entries=Fa
             str(int(float(current_flow.get("timestamp") or 0)))
             if isinstance(current_flow, dict) else ""
         ),
+        "flow_context": dict(current_flow) if isinstance(current_flow, dict) else None,
+        "fx_context": dict(fx_context) if isinstance(fx_context, dict) else None,
     }
 
     # Score every minute, including nights, weekends and holidays. The
