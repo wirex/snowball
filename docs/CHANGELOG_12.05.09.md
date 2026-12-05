@@ -1,4 +1,5 @@
 # SnowBall 12.05.09 — daily AI USA adaptive weights (Shadow Mode)
+- Gemini analysis instructions now compare baseline/adaptive results on matched forward-return samples, account for directional coverage and signed return, require a minimum evidence gate (5 market days, 100 resolved samples, 30 directional samples per method), retain the exact baseline when evidence is weak, and explain inverse/slow-context factor semantics without unsupported causal attribution.
 
 ## Purpose
 Introduce a separate daily AI proposal process for USA factor weights without changing the production market-direction or order path.
