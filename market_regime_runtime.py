@@ -297,12 +297,14 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
             suffix = "새 완료 표본 대기"
         return f"• {phase}: {direction} {count}/{required} — {suffix}"
     except Exception as exc:
-        log_event_keepalive(
-            f"MARKET_REGIME_CONFIRMATION_STATUS_ERROR_{mode}",
-            f"⚠️ [{mode}] 진입 확인 단계 조회 실패 "
-            f"| {type(exc).__name__}: {str(exc)[:120]}",
-            interval_sec=300,
-        )
+        logger = globals().get("log_event_keepalive")
+        if callable(logger):
+            logger(
+                f"MARKET_REGIME_CONFIRMATION_STATUS_ERROR_{mode}",
+                f"⚠️ [{mode}] 진입 확인 단계 조회 실패 "
+                f"| {type(exc).__name__}: {str(exc)[:120]}",
+                interval_sec=300,
+            )
         return "• 진입 확인: 상태 조회 대기"
 
 
