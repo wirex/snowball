@@ -47,13 +47,14 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
     def test_fixed_weights_are_simple_and_sum_to_100(self):
         self.assertEqual(SIMPLE_KOR_WEIGHTS, {
-            "K200F": 40.0, "SAMSUNG": 20.0,
-            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+            "K200F": 35.0, "SAMSUNG": 15.0,
+            "SK_HYNIX": 15.0, "US_MARKET": 20.0,
+            "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
         })
         self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
         self.assertEqual(SIMPLE_US_WEIGHTS, {
-            "QQQ": 30.0, "SOXX": 30.0, "VIXY": 12.0,
-            "USO": 8.0, "IEF": 12.0, "UUP": 8.0,
+            "QQQ": 25.0, "SOXX": 35.0, "VIXY": 15.0,
+            "USO": 5.0, "IEF": 10.0, "UUP": 10.0,
         })
 
 
@@ -81,8 +82,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             ready_snapshot(off_session=False, usa_session="REGULAR"), now_ts=NOW
         )
         self.assertEqual(kor_regular["factor_weights"], {
-            "K200F": 40.0, "SAMSUNG": 20.0,
-            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+            "K200F": 35.0, "SAMSUNG": 15.0,
+            "SK_HYNIX": 15.0, "US_MARKET": 20.0,
+            "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
         })
         self.assertEqual(kor_regular["kor_weight_profile"], "KOR_REGULAR")
 
@@ -90,8 +92,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             ready_snapshot(off_session=True, usa_session="PREMARKET"), now_ts=NOW
         )
         self.assertEqual(usa_premarket["factor_weights"], {
-            "K200F": 35.0, "SAMSUNG": 15.0,
-            "SK_HYNIX": 15.0, "US_MARKET": 35.0,
+            "K200F": 30.0, "SAMSUNG": 10.0,
+            "SK_HYNIX": 10.0, "US_MARKET": 35.0,
+            "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
         })
         self.assertEqual(usa_premarket["kor_weight_profile"], "KOR_OFF_US_ACTIVE")
 
@@ -99,8 +102,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             ready_snapshot(off_session=True, usa_session="REGULAR"), now_ts=NOW
         )
         self.assertEqual(usa_regular["factor_weights"], {
-            "K200F": 30.0, "SAMSUNG": 10.0,
-            "SK_HYNIX": 10.0, "US_MARKET": 50.0,
+            "K200F": 25.0, "SAMSUNG": 10.0,
+            "SK_HYNIX": 10.0, "US_MARKET": 40.0,
+            "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
         })
         self.assertEqual(usa_regular["kor_weight_profile"], "KOR_OFF_US_REGULAR")
 
@@ -108,8 +112,9 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             ready_snapshot(off_session=True, usa_session="CLOSED"), now_ts=NOW
         )
         self.assertEqual(usa_closed["factor_weights"], {
-            "K200F": 40.0, "SAMSUNG": 20.0,
-            "SK_HYNIX": 20.0, "US_MARKET": 20.0,
+            "K200F": 35.0, "SAMSUNG": 15.0,
+            "SK_HYNIX": 15.0, "US_MARKET": 20.0,
+            "FOREIGN_FLOW": 5.0, "USDKRW": 10.0,
         })
         self.assertEqual(usa_closed["kor_weight_profile"], "KOR_OFF_US_INACTIVE")
 
@@ -134,10 +139,10 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         result = score_kor_decision(snapshot, now_ts=NOW)
         weights = result["factor_weights"]
 
-        self.assertAlmostEqual(weights["K200F"], 30.0, places=2)
+        self.assertAlmostEqual(weights["K200F"], 25.0, places=2)
         self.assertLess(weights["SAMSUNG"], 10.0)
         self.assertLess(weights["SK_HYNIX"], 10.0)
-        self.assertGreater(weights["US_MARKET"], 50.0)
+        self.assertGreater(weights["US_MARKET"], 40.0)
         self.assertAlmostEqual(sum(weights.values()), 100.0, places=6)
         self.assertGreater(
             result["kor_domestic_weight_reallocated_to_us_pct"], 0.0
@@ -150,7 +155,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
             "us_market": {},
         }, now_ts=NOW)
         self.assertEqual(result["status"], "PARTIAL")
-        self.assertAlmostEqual(result["score"], 22.4, places=2)
+        self.assertAlmostEqual(result["score"], 16.8, places=2)
         self.assertTrue(result["missing"])
 
         engine = DecisionEngine(
@@ -160,8 +165,68 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         normalized = engine.evaluate_kor(snapshot={})
         self.assertEqual(normalized["direction"], "NEUTRAL")
         self.assertEqual(normalized["status"], "PARTIAL")
-        self.assertAlmostEqual(normalized["score"], 22.4, places=2)
+        self.assertAlmostEqual(normalized["score"], 16.8, places=2)
 
+
+    def test_usa_uses_60_40_blend_and_soxx_priority_weights(self):
+        from forecast_engine import MOMENTUM_WEIGHT, TREND_WEIGHT
+
+        self.assertAlmostEqual(TREND_WEIGHT, 0.60)
+        self.assertAlmostEqual(MOMENTUM_WEIGHT, 0.40)
+        self.assertEqual(SIMPLE_US_WEIGHTS["SOXX"], 35.0)
+        self.assertEqual(sum(SIMPLE_US_WEIGHTS.values()), 100.0)
+
+    def test_kor_foreign_flow_and_usdkrw_context_signs(self):
+        from forecast_engine import score_kor_decision
+
+        def factor(score, symbol):
+            return {
+                "timestamp": NOW - 30.0, "last": 100.0,
+                "trend_score": score, "source": "KIS OpenAPI",
+                "symbol": symbol, "source_frequency": "1m",
+                "change_1m_pct": 0.0, "change_5m_pct": 0.0,
+                "change_15m_pct": 0.0,
+            }
+
+        base = {
+            "off_session": False,
+            "futures": factor(35.0, "KOSPI200"),
+            "stocks": {
+                "SAMSUNG": factor(20.0, "005930"),
+                "SK_HYNIX": factor(25.0, "000660"),
+            },
+            "us_market": {},
+            "foreign_flow": {
+                "timestamp": NOW - 30.0,
+                "futures_foreign_net_qty": 1500.0,
+                "spot_foreign_net_qty": 12000.0,
+            },
+            "usdkrw": {
+                "status": "READY", "age_sec": 30.0,
+                "trend_score": -35.0, "last": 1450.0,
+                "change_15m_pct": -0.05,
+            },
+        }
+        positive = score_kor_decision(base, now_ts=NOW)
+        self.assertGreater(positive["component_scores"]["FOREIGN_FLOW"], 0.0)
+        self.assertGreater(positive["component_scores"]["USDKRW"], 0.0)
+        self.assertEqual(positive["factor_weights"]["FOREIGN_FLOW"], 5.0)
+        self.assertEqual(positive["factor_weights"]["USDKRW"], 10.0)
+
+        adverse = dict(base)
+        adverse["foreign_flow"] = {
+            "timestamp": NOW - 30.0,
+            "futures_foreign_net_qty": -1500.0,
+            "spot_foreign_net_qty": -12000.0,
+        }
+        adverse["usdkrw"] = {
+            "status": "READY", "age_sec": 30.0,
+            "trend_score": 35.0, "last": 1460.0,
+            "change_15m_pct": 0.05,
+        }
+        negative = score_kor_decision(adverse, now_ts=NOW)
+        self.assertLess(negative["component_scores"]["FOREIGN_FLOW"], 0.0)
+        self.assertLess(negative["component_scores"]["USDKRW"], 0.0)
 
     def test_kor_uses_only_four_primary_factor_groups(self):
         result = score_kor_decision({
@@ -284,8 +349,8 @@ class SimpleDecisionEngineTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["factor_weights"], SIMPLE_US_WEIGHTS)
-        self.assertEqual(result["effective_factor_weights"]["QQQ"], 30.0)
-        self.assertEqual(result["effective_factor_weights"]["SOXX"], 30.0)
+        self.assertEqual(result["effective_factor_weights"]["QQQ"], 25.0)
+        self.assertEqual(result["effective_factor_weights"]["SOXX"], 35.0)
         self.assertIsNotNone(result["component_scores"]["VIXY"])
 
     def test_usa_quote_age_does_not_change_score_or_consensus(self):
