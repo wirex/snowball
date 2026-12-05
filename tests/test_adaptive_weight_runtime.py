@@ -95,6 +95,16 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
         self.assertIn("exact base_profile unchanged", gate["rule"])
         self.assertEqual(prompt["recent_shadow_validation"], validation)
 
+    def test_prompt_allows_a_small_first_experiment_when_baseline_and_adaptive_are_tied(self):
+        prompt = self.installed["_adaptive_weights_build_prompt"]({}, {})
+        protocol = prompt["analysis_protocol"]
+        comparison = " ".join(protocol["step_3_shadow_comparison"])
+        decisions = " ".join(protocol["step_5_weight_decision"])
+        self.assertIn("untested starting point", comparison)
+        self.assertIn("first conservative experiment is allowed", decisions)
+        self.assertIn("no more than 1 percentage point", decisions)
+        self.assertIn("exploratory shadow candidate", decisions)
+
     def test_prompt_explains_inverse_and_slow_context_factor_semantics(self):
         prompt = self.installed["_adaptive_weights_build_prompt"]({}, {})
         semantics = prompt["analysis_protocol"]["step_2_factor_semantics"]
