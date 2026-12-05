@@ -207,7 +207,7 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
 
     def test_candidate_with_wrong_section_total_is_rejected(self):
         candidate = self.valid_candidate()
-        candidate["momentum_horizon_weights"]["1m"] = 30.0
+        candidate["momentum_horizon_weights"]["1m"] = 24.0
         accepted, error = self.installed["_adaptive_weights_validate_profile"](candidate)
         self.assertIsNone(accepted)
         self.assertIn("합계", error)
