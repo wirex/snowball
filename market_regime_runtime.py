@@ -919,6 +919,113 @@ def _market_regime_exit_request_matches(position, reason):
     return str(position.get("exit_reason") or "").strip() == str(reason or "").strip()
 
 
+def _market_regime_auto_on_mismatch_exit(mode, direction, result, now_kst, state):
+    """Exit a retained opposite-direction USA holding on the first fresh qualified sample after /auto on.
+
+    This is an exit-only recovery check. It does not bypass broker reconciliation,
+    manual-position protection, session gates, or the order manager's duplicate guards.
+    """
+    mode = str(mode or "").upper().strip()
+    pending_key = "_AUTO_ON_POSITION_RECONCILE_PENDING"
+    pending_modes = LIVE_CONFIG.get(pending_key)
+    if not isinstance(pending_modes, dict) or not pending_modes.get(mode):
+        return False
+
+    direction = str(direction or "").upper().strip()
+    status = str((result or {}).get("status") or "DATA_WAIT").upper().strip()
+    confidence = _safe_float((result or {}).get("confidence"), 0.0)
+    scoreable = status in {"READY", "PARTIAL"} and (
+        status != "PARTIAL" or confidence >= 60.0
+    )
+    if not scoreable:
+        log_event_keepalive(
+            f"AUTO_ON_POSITION_RECONCILE_WAIT_{mode}",
+            f"⏳ [/auto on] [{mode}] 방향 데이터가 아직 유효하지 않아 "
+            "잔여 보유분 방향 대조 대기 — 신규 자동진입도 기존 검증 유지",
+            interval_sec=60,
+        )
+        return True
+    if direction not in ("BULLISH", "BEARISH"):
+        # NEUTRAL is not evidence that an existing directional holding is wrong.
+        return False
+
+    position = (state.get("positions") or {}).get(mode)
+    if mode == "USA" and not isinstance(position, dict):
+        # On restart, account holdings may not yet exist in the Decision Engine ledger.
+        # Verify the real KIS balance before deciding whether to adopt and liquidate.
+        holdings = _decision_engine_market_holdings("USA")
+        if holdings is None:
+            log_event_keepalive(
+                "AUTO_ON_POSITION_RECONCILE_BALANCE_WAIT_USA",
+                "⏳ [/auto on] [USA] KIS 잔고 확인 실패 — "
+                "기존 SOXL/SOXS 보유분 방향 대조 및 신규진입 대기",
+                interval_sec=60,
+            )
+            return True
+
+        target_ticker = USA_LEV if direction == "BULLISH" else USA_INV
+        opposite_ticker = USA_INV if direction == "BULLISH" else USA_LEV
+        target_qty = _decision_engine_holding_qty("USA", holdings, target_ticker)
+        opposite_qty = _decision_engine_holding_qty("USA", holdings, opposite_ticker)
+        if target_qty > 0 and opposite_qty > 0:
+            log_event_keepalive(
+                "AUTO_ON_POSITION_RECONCILE_BOTH_SIDES_USA",
+                f"🛡️ [/auto on] [USA] SOXL/SOXS 동시 보유 확인 "
+                f"| SOXL={_decision_engine_holding_qty('USA', holdings, USA_LEV):,}주 "
+                f"| SOXS={_decision_engine_holding_qty('USA', holdings, USA_INV):,}주 "
+                "| 수동 확인 전 자동 청산·신규진입 보류",
+                interval_sec=60,
+            )
+            return True
+        if opposite_qty > 0:
+            if not _daily_single_trade_adopt_opposite_account_holding(
+                "USA", state, direction, now_kst
+            ):
+                # This includes /b-managed or explicitly protected shares and
+                # positions whose account metadata is not safe enough to adopt.
+                return True
+            position = (state.get("positions") or {}).get("USA")
+
+    if isinstance(position, dict):
+        held_direction = _market_regime_position_direction(position)
+        ticker = str(position.get("ticker") or "").upper().strip()
+        if held_direction in ("BULLISH", "BEARISH") and held_direction != direction:
+            reason = "AUTO_ON_OPPOSITE_HOLDING_EXIT"
+            if not _market_regime_exit_request_matches(position, reason):
+                log_event_keepalive(
+                    f"AUTO_ON_OPPOSITE_HOLDING_EXIT_{mode}_{ticker}",
+                    f"🔴 [/auto on] [{mode}] 보유 방향 불일치 확인 "
+                    f"| 현재 방향={direction} | 보유={ticker}({held_direction}) "
+                    "| 기존 보유분 즉시 청산 요청",
+                    interval_sec=300,
+                )
+            _decision_engine_process_exit(mode, ticker, reason, now_kst)
+
+            # Keep retrying/reconciling until KIS confirms that the holding is flat.
+            current_position = (state.get("positions") or {}).get(mode)
+            current_pending = (state.get("pending_orders") or {}).get(mode)
+            if not isinstance(current_position, dict) and not isinstance(current_pending, dict):
+                pending_modes.pop(mode, None)
+                if pending_modes:
+                    LIVE_CONFIG[pending_key] = pending_modes
+                else:
+                    LIVE_CONFIG.pop(pending_key, None)
+            return True
+
+    # The account is flat or already aligned with the latest qualified direction.
+    pending_modes.pop(mode, None)
+    if pending_modes:
+        LIVE_CONFIG[pending_key] = pending_modes
+    else:
+        LIVE_CONFIG.pop(pending_key, None)
+    log_event_keepalive(
+        f"AUTO_ON_POSITION_RECONCILE_DONE_{mode}",
+        f"✅ [/auto on] [{mode}] 기존 보유분 방향 대조 완료 — 반대 방향 잔여 포지션 없음",
+        interval_sec=300,
+    )
+    return False
+
+
 def _market_regime_usa_neutral_confirmation(market_state, required_samples=2):
     """Count one already-deduplicated READY sample toward a USA neutral exit."""
     if not isinstance(market_state, dict):
@@ -1111,6 +1218,13 @@ def _market_regime_apply_direction(mode, result, now_kst=None):
     scoreable_status = status in {"READY", "PARTIAL"} and (
         status != "PARTIAL" or confidence >= 60.0
     )
+    # Explicit /auto on authorizes an immediate exit-only reconciliation of
+    # retained opposite-direction holdings before normal two-sample flip logic.
+    if _market_regime_auto_on_mismatch_exit(
+        mode, direction, result, now_kst, fast_state
+    ):
+        _market_regime_state_save()
+        return False
     # ETF trend scores are the only direction inputs; no spot-VIX emergency override.
     pending_flip = str(market_state.get("pending_flip_direction") or "").upper().strip()
 
