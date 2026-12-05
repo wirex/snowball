@@ -1,6 +1,8 @@
 import copy
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from adaptive_weight_runtime import (
@@ -19,6 +21,23 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+
+    def test_api_key_prefers_the_config_json_loaded_server_config(self):
+        self.namespace["CONFIG"] = {
+            "GEMINI_API_KEY": "test-key-from-config-json",
+        }
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                self.installed["_adaptive_weights_api_key"](),
+                "test-key-from-config-json",
+            )
+
+    def test_api_key_uses_environment_only_as_a_fallback(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key-from-env"}, clear=True):
+            self.assertEqual(
+                self.installed["_adaptive_weights_api_key"](),
+                "test-key-from-env",
+            )
 
     def valid_candidate(self):
         return {
