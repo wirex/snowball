@@ -62,6 +62,13 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn("else _event_ticker_market", self.sheet_logger)
         self.assertIn("not by CURRENT_MODE", self.sheet_logger)
 
+    def test_trade_lifecycle_direction_uses_market_specific_cached_result(self):
+        self.assertIn("_sheet_event_market_code", self.sheet_logger)
+        self.assertIn("DECISION_ENGINE.last_result(_sheet_event_market_code)", self.sheet_logger)
+        self.assertIn("market result unavailable; recorded NEUTRAL", self.sheet_logger)
+        self.assertIn("not write the other", self.sheet_logger)
+        self.assertIn("or _sheet_event_ticker_market", self.sheet_logger)
+
     def test_source_version_matches_release_header(self):
         version_line = next(
             line for line in self.server.splitlines()
