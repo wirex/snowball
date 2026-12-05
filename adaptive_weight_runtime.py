@@ -30,7 +30,8 @@ def _adaptive_weights_db_path():
     configured = str(globals().get("USA_ADAPTIVE_WEIGHTS_DB_PATH") or "").strip()
     if configured:
         path = os.path.abspath(os.path.expanduser(configured))
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        parent = os.path.dirname(path) or os.getcwd()
+        os.makedirs(parent, exist_ok=True)
         return path
     root = str(globals().get("SYS_DIR") or "").strip() or os.path.join(os.getcwd(), "data")
     os.makedirs(root, exist_ok=True)
@@ -407,17 +408,18 @@ def _adaptive_weights_call_gemini(api_key, model, context, validation):
             "responseJsonSchema": schema,
         },
     }
-    query = urllib.parse.urlencode({"key": api_key})
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         + urllib.parse.quote(str(model), safe=".-")
-        + ":generateContent?"
-        + query
+        + ":generateContent"
     )
     request = urllib.request.Request(
         url,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": str(api_key),
+        },
         method="POST",
     )
     try:
