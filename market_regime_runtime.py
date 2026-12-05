@@ -247,12 +247,20 @@ def _market_regime_status_message(
     rows = details.get("factor_rows") if isinstance(details.get("factor_rows"), dict) else {}
     if mode == "KOR":
         factor_labels = {
-            "K200F": "KOSPI200 선물", "SAMSUNG": "삼성전자",
-            "SK_HYNIX": "SK하이닉스", "US_MARKET": "미국시장 종합",
+            "K200F": "KOSPI200 선물",
+            "SAMSUNG": "삼성전자",
+            "SK_HYNIX": "SK하이닉스",
+            "US_MARKET": "미국시장 종합",
+            "FOREIGN_FLOW": "외국인 선물·현물 수급",
+            "USDKRW": "원/달러 환율",
         }
 
-        for key in ("K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET"):
+        for key in (
+            "K200F", "SAMSUNG", "SK_HYNIX",
+            "US_MARKET", "FOREIGN_FLOW", "USDKRW",
+        ):
             value = _safe_float(factors.get(key), None)
+            row = rows.get(key) if isinstance(rows.get(key), dict) else {}
             displayed_contribution = (
                 _safe_float(f"{value:.1f}", None)
                 if value is not None else None
@@ -262,16 +270,23 @@ def _market_regime_status_message(
                 else "🔴" if displayed_contribution is not None and displayed_contribution < 0.0
                 else "🟡"
             )
-            suffix = f"{value:+.1f}점" if value is not None else "N/A"
             factor_weight = _safe_float(weights.get(key), 0.0)
             weight_text = (
                 f"{factor_weight:.0f}%"
                 if abs(factor_weight - round(factor_weight)) < 0.05
                 else f"{factor_weight:.1f}%"
             )
+            if value is None:
+                reason = str(row.get("reason") or row.get("trend_reason") or "").strip()
+                suffix = f"N/A ({reason})" if reason else "N/A"
+            else:
+                weighted_contribution = value * factor_weight / 100.0
+                suffix = (
+                    f"{value:+.1f}점 | {weight_text} 반영 "
+                    f"{weighted_contribution:+.2f}점"
+                )
             lines.append(
-                f"  - {contribution_light} {factor_labels[key]}: {suffix} "
-                f"({weight_text})"
+                f"  - {contribution_light} {factor_labels[key]}: {suffix}"
             )
         us_scores = details.get("us_market_scores") if isinstance(details.get("us_market_scores"), dict) else {}
         us_weights = details.get("us_market_weights") if isinstance(details.get("us_market_weights"), dict) else {}
