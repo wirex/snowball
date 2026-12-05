@@ -7,35 +7,31 @@ TELEGRAM_SOURCE = (ROOT / "telegram_commands_runtime.py").read_text(encoding="ut
 
 
 class AutoOnNoticeTests(unittest.TestCase):
-    def test_usa_auto_on_notice_contains_only_current_operational_rules(self):
-        start = TELEGRAM_SOURCE.index('                f"🤖{_auto_on_direction_light()} 자동매매 ON\\n"')
-        end = TELEGRAM_SOURCE.index("\n            )", start)
-        notice = TELEGRAM_SOURCE[start:end]
+    def test_auto_on_notice_builds_market_specific_rules_for_selected_markets(self):
+        start = TELEGRAM_SOURCE.index("        def _auto_on_market_notice(selected_modes):")
+        end = TELEGRAM_SOURCE.index('        if arg in ("on", "true"', start)
+        builder = TELEGRAM_SOURCE[start:end]
 
         required = (
-            "SETTING 허용 시간",
-            "DAY/PREMARKET/REGULAR/AFTER",
-            "USA GAP: KST 07:00~10:00 자동주문 중단",
-            "세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음",
-            "확정 전략 청산 신호 및 손절·위험관리 조건에서 실행",
+            '"KOR" in selected',
+            '"USA" in selected',
+            "자동매매 대상:",
+            "[KOR] 자동주문: SETTING 허용 시간 + KRX 정규장 시간에서 실행",
+            "[KOR] 대상 종목: KODEX 200(069500) / KODEX 인버스(114800)",
+            "[KOR] 포지션: SETTING CLOSE 시각 + 10분 청산 규칙 적용",
+            "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
+            "[USA] GAP: KST 07:00~10:00 자동주문 중단",
+            "[USA] 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음",
+            "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
+            "선택된 시장 없음",
         )
         for phrase in required:
             with self.subTest(phrase=phrase):
-                self.assertIn(phrase, notice)
+                self.assertIn(phrase, builder)
 
-        obsolete = (
-            "Decision Engine 운영시간",
-            "18:00~익일 17:00",
-            "17:00~18:00",
-            "3분간 기존 포지션 손절 유예",
-            "BULLISH+레버리지",
-            "BEARISH+인버스",
-            "/auto on +",
-        )
-        for phrase in obsolete:
-            with self.subTest(phrase=phrase):
-                self.assertNotIn(phrase, notice)
-        self.assertIn("apply_direction_light=False", notice)
+        self.assertIn("_auto_on_market_notice(_auto_selected_modes)", TELEGRAM_SOURCE)
+        self.assertIn("_market_regime_mode_selected(_candidate)", TELEGRAM_SOURCE)
+        self.assertIn("apply_direction_light=False", TELEGRAM_SOURCE)
 
     def test_auto_robot_icon_uses_current_direction_only_while_auto_is_on(self):
         start = TELEGRAM_SOURCE.index("        def _auto_on_direction_light():")

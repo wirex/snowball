@@ -383,6 +383,38 @@ def handle_telegram_command(text, chat_id):
                 "NEUTRAL": "🟡",
             }.get(direction, "⚪")
 
+        def _auto_on_market_notice(selected_modes):
+            selected_set = {
+                str(candidate or "").upper().strip()
+                for candidate in (selected_modes or ())
+            }
+            selected = [
+                market for market in ("KOR", "USA")
+                if market in selected_set
+            ]
+            lines = [
+                "자동매매 대상: " + (" + ".join(selected) if selected else "선택된 시장 없음")
+            ]
+            if "KOR" in selected:
+                lines.extend([
+                    "[KOR] 자동주문: SETTING 허용 시간 + KRX 정규장 시간에서 실행",
+                    "[KOR] 대상 종목: KODEX 200(069500) / KODEX 인버스(114800)",
+                    "[KOR] 포지션: SETTING CLOSE 시각 + 10분 청산 규칙 적용",
+                ])
+            if "USA" in selected:
+                lines.extend([
+                    "[USA] 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서 실행",
+                    "[USA] GAP: KST 07:00~10:00 자동주문 중단",
+                    "[USA] 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음",
+                ])
+            if not selected:
+                lines.append("⚠️ SETTING의 CURRENT_MODE 및 DUAL_MARKET_MONITOR_ENABLED를 확인하세요.")
+            lines.extend([
+                "[공통] 기존 보유분: AUTO ON 후 첫 유효한 확정 방향과 반대이면 즉시 매도 우선",
+                "[공통] 모든 주문은 시장별 SETTING 허용 시간과 잔고·주문·위험관리 검증을 거쳐 실행",
+            ])
+            return "\n".join(lines)
+
         if arg in ("on", "true", "1", "auto", "자동"):
             # Do not enable live orders unless the explicit choice is durable.
             if not save_auto_mode_state(AUTO_MODE_STATE_PATH, True):
@@ -401,16 +433,18 @@ def handle_telegram_command(text, chat_id):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
 
-            # An explicit /auto on triggers an exit-only check on the next fresh,
-            # qualified market sample. If a held ETF conflicts with that direction,
-            # sell it immediately without waiting for the normal two-sample flip.
+            # Determine the actual worksheet/Telegram-selected markets once.
+            # The same selection drives position reconciliation and the AUTO ON notice.
+            _auto_selected_modes = []
+            _auto_reconcile_modes = []
             try:
-                _auto_reconcile_modes = [
+                _auto_selected_modes = [
                     _candidate
                     for _candidate in ("KOR", "USA")
                     if callable(_market_regime_mode_selected)
                     and _market_regime_mode_selected(_candidate)
                 ]
+                _auto_reconcile_modes = list(_auto_selected_modes)
                 if not _auto_reconcile_modes and str(CURRENT_MODE or "").upper() in ("KOR", "USA"):
                     _auto_reconcile_modes = [str(CURRENT_MODE).upper()]
                 _auto_reconcile_pending = LIVE_CONFIG.get(
@@ -551,11 +585,7 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(
                 f"🤖{_auto_on_direction_light()} 자동매매 ON\n"
                 + _auto_on_lock_notice
-                + "USA 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서만 실행\n"
-                "USA GAP: KST 07:00~10:00 자동주문 중단\n"
-                "USA 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음\n"
-                "기존 보유분: AUTO ON 후 현재 확정 방향과 반대이면 즉시 매도 우선\n"
-                "USA 청산: 확정 전략 청산 신호 및 손절·위험관리 조건에서 실행",
+                + _auto_on_market_notice(_auto_selected_modes),
                 apply_direction_light=False,
             )
         elif arg in ("off", "false", "0", "관망"):
