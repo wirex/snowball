@@ -5,7 +5,8 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.12
+# Version: 12.05.13
+# 12.05.13: Read KOR/USA Decision Engine allocation percentages from the SETTING worksheet.
 # 12.05.12: Remove the 180s emergency Hard Stop arming delay after /auto on.
 # 12.05.11: Show selected KOR/USA automatic-order rules in the /auto on confirmation.
 # 12.05.10: On explicit AUTO enable, immediately exit retained holdings opposite the first fresh qualified direction.
@@ -104,7 +105,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.12"
+VERSION = "12.05.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4066,6 +4067,19 @@ def read_setting_sheet_mapping(setting_ws):
     return mapping, "HORIZONTAL"
 
 
+def parse_allocation_pct_setting(raw_value):
+    """Parse a worksheet allocation percentage; return None for blank/invalid values."""
+    if raw_value is None or not str(raw_value).strip():
+        return None
+    try:
+        clean_value = str(raw_value).replace("%", "").replace(",", "").strip()
+        value = float(clean_value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(value) or not 0.0 <= value <= 100.0:
+        return None
+    return value
+
 
 def sync_sheet_settings():
     """구글 시트 SETTING 탭에서 실시간 파라미터 동기화"""
@@ -4185,6 +4199,30 @@ def sync_sheet_settings():
             if LIVE_CONFIG.get("MAX_DAILY_TRADES") != val:
                 LIVE_CONFIG["MAX_DAILY_TRADES"] = val
                 updated_keys.append(f"MaxTrades={val}")
+
+        # 12.05.13: AUTO BUY allocation is configurable in SETTING (0~100%).
+        # Blank values preserve the current runtime value; invalid values are rejected.
+        for _allocation_key in (
+            "DECISION_ENGINE_KOR_ALLOC_PCT",
+            "DECISION_ENGINE_USA_ALLOC_PCT",
+        ):
+            if _allocation_key not in row:
+                continue
+            _raw_allocation_pct = row.get(_allocation_key)
+            if _raw_allocation_pct is None or not str(_raw_allocation_pct).strip():
+                continue
+            _allocation_pct = parse_allocation_pct_setting(_raw_allocation_pct)
+            if _allocation_pct is None:
+                log_event_keepalive(
+                    f"SETTING_INVALID_{_allocation_key}",
+                    f"⚠️ [SETTING] {_allocation_key} 값 오류({_raw_allocation_pct!r}) "
+                    "— 0~100% 범위 필요, 마지막 정상값 유지",
+                    interval_sec=300,
+                )
+                continue
+            if float(LIVE_CONFIG.get(_allocation_key, 0.0) or 0.0) != _allocation_pct:
+                LIVE_CONFIG[_allocation_key] = _allocation_pct
+                updated_keys.append(f"{_allocation_key}={_allocation_pct:g}%")
 
         # RESERVE_CASH
         if "RESERVE_CASH" in row:
@@ -12243,7 +12281,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         pair = (KOR_LEV, KOR_INV)
         allocation_pct = min(
             100.0,
-            max(1.0, _safe_float(
+            max(0.0, _safe_float(
                 LIVE_CONFIG.get("DECISION_ENGINE_KOR_ALLOC_PCT",
                                 LIVE_CONFIG.get("KOR_VWAP_ALLOCATION_PCT", 95.0)),
                 95.0,
@@ -12269,7 +12307,7 @@ def _daily_single_trade_submit_buy(mode, ticker, signal_key, direction, reason, 
         pair = (USA_LEV, USA_INV)
         allocation_pct = min(
             100.0,
-            max(1.0, _safe_float(LIVE_CONFIG.get("DECISION_ENGINE_USA_ALLOC_PCT", 50.0), 50.0)),
+            max(0.0, _safe_float(LIVE_CONFIG.get("DECISION_ENGINE_USA_ALLOC_PCT", 50.0), 50.0)),
         )
         reserve_cash = max(0.0, _safe_float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0.0), 0.0))
 
