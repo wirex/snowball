@@ -680,15 +680,10 @@ def usa_adaptive_weight_thread():
             now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
             local_minute = now_kst.hour * 60 + now_kst.minute
             if local_minute >= 16 * 60 + 50 and now_ny.weekday() < 5:
-                day_check = globals().get("is_trading_day")
-                is_open_day = True
-                if callable(day_check):
-                    try:
-                        answer = day_check(mode="USA")
-                        is_open_day = bool(answer[0] if isinstance(answer, tuple) else answer)
-                    except Exception:
-                        is_open_day = False
-                if is_open_day:
+                market_date = now_ny.strftime("%Y-%m-%d")
+                holidays = globals().get("USA_HOLIDAYS")
+                holiday_dates = set(holidays) if isinstance(holidays, (set, list, tuple)) else set()
+                if market_date not in holiday_dates:
                     _adaptive_weights_run_daily(now_kst=now_kst)
             time.sleep(20.0)
         except Exception as exc:
