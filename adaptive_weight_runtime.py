@@ -707,6 +707,13 @@ def usa_adaptive_weight_thread():
 
 def install_adaptive_weight_runtime(namespace):
     """Bind adaptive functions into the shared server namespace."""
+    dependencies = {
+        "json": json,
+        "math": math,
+        "os": os,
+        "sqlite3": sqlite3,
+        "time": time,
+    }
     constants = {
         "USA_ADAPTIVE_WEIGHT_KEYS": USA_ADAPTIVE_WEIGHT_KEYS,
         "USA_ADAPTIVE_BASE_PROFILE": USA_ADAPTIVE_BASE_PROFILE,
@@ -716,7 +723,7 @@ def install_adaptive_weight_runtime(namespace):
     }
     names = (
         "_adaptive_weights_db_path", "_adaptive_weights_connect",
-        "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
+        "_adaptive_weights_json", "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
         "_adaptive_weights_profile_for_day", "_adaptive_weights_validate_profile",
         "_adaptive_weights_bar_metrics", "_adaptive_weights_float",
         "_adaptive_weights_collect_context", "_adaptive_weights_api_key",
@@ -726,6 +733,7 @@ def install_adaptive_weight_runtime(namespace):
         "_adaptive_weights_record_shadow", "usa_adaptive_weight_thread",
     )
     return {
+        **dependencies,
         **constants,
         **{
             name: bind_server_function(globals()[name], namespace)
