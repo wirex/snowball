@@ -86,6 +86,32 @@ class MarketRegimeStrategyTests(unittest.TestCase):
         self.assertNotIn("age_sec", result["factor_rows"]["SOXX"])
         self.assertNotIn("오래된 분봉", result["reason"])
 
+    def test_kor_runtime_passes_flow_and_fx_context_into_scoring_snapshot(self):
+        import market_regime_runtime as runtime
+
+        now = datetime(2026, 12, 5, 10, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+        flow = {
+            "timestamp": now.timestamp() - 60,
+            "futures_foreign_net_qty": 1200.0,
+            "spot_foreign_net_qty": 8000.0,
+        }
+        fx = {
+            "status": "READY", "age_sec": 30.0,
+            "trend_score": -20.0, "last": 1450.0,
+        }
+        with patch.object(runtime, "_market_regime_fetch_kor_bluechips", return_value={
+            "futures": None, "stocks": {},
+        }), patch.object(runtime, "_market_regime_fetch_kor_us_context", return_value={}), patch.object(
+            runtime, "get_usa_session", return_value="CLOSED"
+        ), patch.object(runtime, "DECISION_ENGINE") as engine:
+            engine.evaluate_minute.return_value = {"status": "DATA_WAIT"}
+            runtime._market_regime_kor_result(now, {
+                "flow_context": flow, "fx_context": fx,
+            })
+        passed = engine.evaluate_minute.call_args.kwargs["snapshot"]
+        self.assertEqual(passed["foreign_flow"], flow)
+        self.assertEqual(passed["usdkrw"], fx)
+
     def test_kor_us_context_scores_match_usa_engine_for_identical_etf_snapshot(self):
         from forecast_engine import score_kor_decision, score_usa_decision
 
