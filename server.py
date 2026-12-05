@@ -5,7 +5,7 @@ The Decision Engine is the single automatic market-direction authority.
 Market data, broker execution, position exits, and Telegram command handlers
 are installed from focused runtime modules.
 """
-# Version: 12.05.03
+# Version: 12.05.04
 # 12.04.19: Set session-aware KOR weights and fade stale domestic inputs during active U.S. sessions.
 # 12.04.18: Render KOR's embedded U.S. ETF detail rows in the same format/order as USA.
 # 12.04.17: Match KOR market-contribution legend order to the USA traffic-light format.
@@ -98,7 +98,7 @@ are installed from focused runtime modules.
 # 12.01.21: Extract versioned engine-state persistence and recovery runtime.
 
 # 12.05.01: Always start AUTO OFF; disable USA market-close liquidation and hold USA positions overnight.
-VERSION = "12.05.03"
+VERSION = "12.05.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4411,6 +4411,43 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     ):
         return False
 
+    # Resolve the event market before choosing B열. For trade lifecycle rows,
+    # the traded ticker outranks the active global mode; never borrow the other
+    # market's shared LIVE_CONFIG direction.
+    _sheet_event_market_match = re.search(
+        r"\[\s*(KOR|USA)\b[^\]]*\]",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
+    _sheet_event_ticker_market = ""
+    if (
+        is_confirmed_fill_row or is_order_request_row
+        or is_order_status_row or is_buy_attempt_row
+    ):
+        _sheet_event_text_upper = log_msg.upper()
+        for _market_tickers, _ticker_market in (
+            ((USA_LEV, USA_INV), "USA"),
+            ((KOR_LEV, KOR_INV), "KOR"),
+        ):
+            if any(
+                re.search(
+                    rf"(?<![A-Z0-9]){re.escape(str(_ticker).upper())}(?![A-Z0-9])",
+                    _sheet_event_text_upper,
+                )
+                for _ticker in _market_tickers
+            ):
+                _sheet_event_ticker_market = _ticker_market
+                break
+    _sheet_event_market_code = (
+        _sheet_event_market_match.group(1).upper()
+        if _sheet_event_market_match
+        else _sheet_event_ticker_market
+        or str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip()
+    )
+    if _sheet_event_market_code not in ("USA", "KOR"):
+        _sheet_event_market_code = ""
+
+
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
     # 기존 구현은 비동기 worker 안에서 LIVE_CONFIG를 읽어, worker 실행 전에 방향이 바뀌면
     # 요약 메시지와 B열 TREND_DIRECTION이 서로 다른 값으로 저장될 수 있었다.
@@ -4491,6 +4528,35 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 f"{sheet_trend_direction} → {_explicit_event_direction}"
             )
         sheet_trend_direction = _explicit_event_direction
+
+    elif (
+        _sheet_event_market_code in ("KOR", "USA")
+        and (
+            is_confirmed_fill_row or is_order_request_row
+            or is_order_status_row or is_buy_attempt_row
+        )
+    ):
+        # Order/fill history must use the latest cached Decision Engine result
+        # for the traded market, not LIVE_CONFIG's currently selected market.
+        _market_direction_result = DECISION_ENGINE.last_result(_sheet_event_market_code)
+        _market_direction = str(
+            (_market_direction_result or {}).get("direction") or ""
+        ).upper().strip()
+        if _market_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+            if sheet_trend_direction != _market_direction:
+                log_to_file(
+                    f"🧭 [TRADING_SHEET_DIRECTION] {_sheet_event_market_code} "
+                    f"market snapshot {sheet_trend_direction} → {_market_direction}"
+                )
+            sheet_trend_direction = _market_direction
+        else:
+            # No confirmed market-specific sample: do not write the other
+            # market's potentially stale global direction into this trade row.
+            sheet_trend_direction = "NEUTRAL"
+            log_to_file(
+                f"⚠️ [TRADING_SHEET_DIRECTION] {_sheet_event_market_code} "
+                "market result unavailable; recorded NEUTRAL"
+            )
 
     # 12.02.22: Store the shared KOR/USA Decision Engine under DIRECTION_ALGORITHM.
     def _sheet_direction_algorithm_for_message(message):
@@ -4764,47 +4830,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 new_row_data[4] = event_price if event_price > 0 else ""
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
-                # F열은 전역 손절률 설정이 아니라 이벤트 발생 시장만 기록한다.
-                _event_market_match = re.search(
-                    r"\[\s*(KOR|USA)\b[^\]]*\]",
-                    str(log_msg or ""),
-                    flags=re.IGNORECASE,
-                )
-                # A fill/order row must be classified by the traded instrument,
-                # not by CURRENT_MODE. The active analysis mode may be KOR while
-                # an independently routed USA order (e.g. SOXL) is being executed.
-                _event_ticker_market = ""
-                if (
-                    is_confirmed_fill_row or is_order_request_row
-                    or is_order_status_row or is_buy_attempt_row
-                ):
-                    _event_text_upper = str(log_msg or "").upper()
-                    for _market_tickers, _ticker_market in (
-                        ((USA_LEV, USA_INV), "USA"),
-                        ((KOR_LEV, KOR_INV), "KOR"),
-                    ):
-                        if any(
-                            re.search(
-                                rf"(?<![A-Z0-9]){re.escape(str(_ticker).upper())}(?![A-Z0-9])",
-                                _event_text_upper,
-                            )
-                            for _ticker in _market_tickers
-                        ):
-                            _event_ticker_market = _ticker_market
-                            break
-
-                event_market_code = (
-                    _event_market_match.group(1).upper()
-                    if _event_market_match
-                    else _event_ticker_market
-                    or str(event_market_mode or "").upper().strip()
-                )
-                if event_market_code not in ("USA", "KOR"):
-                    event_market_code = str(
-                        CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or ""
-                    ).upper().strip()
-                if event_market_code not in ("USA", "KOR"):
-                    event_market_code = ""
+                # Use the event-time market resolved before the async worker starts.
+                event_market_code = _sheet_event_market_code
                 new_row_data[5] = event_market_code
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
