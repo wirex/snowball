@@ -59,7 +59,7 @@ class TestDecisionEngineTradingSheetHistory(unittest.TestCase):
         self.assertIn("_event_ticker_market = \"\"", self.sheet_logger)
         self.assertIn("((USA_LEV, USA_INV), \"USA\")", self.sheet_logger)
         self.assertIn("((KOR_LEV, KOR_INV), \"KOR\")", self.sheet_logger)
-        self.assertIn("else _event_ticker_market", self.sheet_logger)
+        self.assertIn("else _sheet_event_ticker_market", self.sheet_logger)
         self.assertIn("not by CURRENT_MODE", self.sheet_logger)
 
     def test_trade_lifecycle_direction_uses_market_specific_cached_result(self):
