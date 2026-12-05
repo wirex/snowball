@@ -305,21 +305,39 @@ def _adaptive_weights_collect_context(now_ts):
     return context, ""
 
 
-def _adaptive_weights_api_key():
-    # server.py loads config.json into CONFIG before installing this runtime.
-    # Prefer that canonical secret source; environment variables are fallback.
+def _adaptive_weights_api_keys():
+    """Collect unique Gemini keys from config.json first, then environment fallback."""
+    key_names = (
+        "GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3",
+        "GOOGLE_API_KEY",
+    )
+    keys = []
+    seen = set()
     for source_name in ("CONFIG", "LIVE_CONFIG"):
         source = globals().get(source_name)
         if isinstance(source, dict):
-            for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-                value = source.get(key)
-                if value:
-                    return str(value).strip()
-    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        value = os.environ.get(key)
+            for key_name in key_names:
+                value = source.get(key_name)
+                if value is None:
+                    continue
+                candidate = str(value).strip()
+                if candidate and candidate not in seen:
+                    keys.append(candidate)
+                    seen.add(candidate)
+    for key_name in key_names:
+        value = os.environ.get(key_name)
         if value:
-            return str(value).strip()
-    return ""
+            candidate = str(value).strip()
+            if candidate and candidate not in seen:
+                keys.append(candidate)
+                seen.add(candidate)
+    return keys
+
+
+def _adaptive_weights_api_key():
+    """Backward-compatible accessor for the first configured Gemini API key."""
+    keys = _adaptive_weights_api_keys()
+    return keys[0] if keys else ""
 
 
 def _adaptive_weights_model():
@@ -467,6 +485,39 @@ def _adaptive_weights_call_gemini(api_key, model, context, validation):
     return parsed
 
 
+def _adaptive_weights_call_gemini_with_key_fallback(
+    api_keys, model, context, validation, *, start_index=0,
+):
+    """Try the daily-rotated keys; fail over on key-specific auth or quota errors."""
+    keys = []
+    seen = set()
+    for value in (api_keys or []):
+        candidate = str(value or "").strip()
+        if candidate and candidate not in seen:
+            keys.append(candidate)
+            seen.add(candidate)
+    if not keys:
+        raise ValueError("Gemini API 키가 없음")
+
+    offset = int(start_index or 0) % len(keys)
+    ordered_keys = keys[offset:] + keys[:offset]
+    last_error = None
+    for api_key in ordered_keys:
+        try:
+            return _adaptive_weights_call_gemini(api_key, model, context, validation)
+        except RuntimeError as exc:
+            message = str(exc)
+            # 401/403 can indicate a revoked or restricted key; 429 is
+            # commonly a per-key free-tier quota limit. Try the next key.
+            if not any(f"Gemini HTTP {code}" in message for code in (401, 403, 429)):
+                raise
+            last_error = exc
+    raise RuntimeError(
+        f"Gemini API 키 {len(ordered_keys)}개 모두 인증 또는 할당량 오류"
+        + (f": {last_error}" if last_error else "")
+    ) from None
+
+
 def _adaptive_weights_shadow_summary(days=20):
     connection = _adaptive_weights_connect()
     try:
@@ -537,19 +588,25 @@ def _adaptive_weights_run_daily(now_kst=None):
         log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} 후보 생성 보류 | {context_error}")
         return False
 
-    api_key = _adaptive_weights_api_key()
+    api_keys = _adaptive_weights_api_keys()
     model = _adaptive_weights_model()
-    if not api_key:
+    if not api_keys:
         _adaptive_weights_save_daily(
             market_date, "NO_API_KEY", model=model, context=context,
-            reason="GEMINI_API_KEY/GOOGLE_API_KEY 환경변수 또는 비밀 설정 없음",
+            reason="config.json의 GEMINI_API_KEY 계열 또는 환경변수에 API 키 없음",
         )
         log_to_file(f"🟡 [USA ADAPTIVE WEIGHTS] {market_date} AI 호출 생략 | API 키 미설정")
         return False
 
     validation = _adaptive_weights_shadow_summary(days=20)
     try:
-        response = _adaptive_weights_call_gemini(api_key, model, context, validation)
+        # Rotate the first key by market date so all configured free-tier keys
+        # share normal daily usage; quota/auth failures fall through to the next.
+        from datetime import date
+        key_rotation = date.fromisoformat(market_date).toordinal() % len(api_keys)
+        response = _adaptive_weights_call_gemini_with_key_fallback(
+            api_keys, model, context, validation, start_index=key_rotation,
+        )
         candidate, validation_error = _adaptive_weights_validate_profile(response)
         confidence = _adaptive_weights_float(response.get("confidence"), 0.0)
         if candidate is None:
@@ -753,8 +810,9 @@ def install_adaptive_weight_runtime(namespace):
         "_adaptive_weights_json", "_adaptive_weights_save_daily", "_adaptive_weights_daily_record",
         "_adaptive_weights_profile_for_day", "_adaptive_weights_validate_profile",
         "_adaptive_weights_bar_metrics", "_adaptive_weights_float",
-        "_adaptive_weights_collect_context", "_adaptive_weights_api_key",
-        "_adaptive_weights_model", "_adaptive_weights_call_gemini",
+        "_adaptive_weights_collect_context", "_adaptive_weights_api_keys",
+        "_adaptive_weights_api_key", "_adaptive_weights_model",
+        "_adaptive_weights_call_gemini", "_adaptive_weights_call_gemini_with_key_fallback",
         "_adaptive_weights_shadow_summary", "_adaptive_weights_run_daily",
         "_adaptive_weights_resolve_shadow_outcomes",
         "_adaptive_weights_record_shadow", "usa_adaptive_weight_thread",
