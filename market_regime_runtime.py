@@ -268,7 +268,11 @@ def _market_regime_confirmation_progress(mode, result, now_kst=None):
                     f"• 진입 확인: {direction} 당일 매매 기록 있음 "
                     "— 동일 방향 중복 재진입 없음"
                 )
-            phase = "최초 진입 확인"
+            phase = (
+                "방향 전환 재진입 확인"
+                if last_trade_direction in ("BULLISH", "BEARISH")
+                else "최초 진입 확인"
+            )
 
         required = max(1, int(MARKET_REGIME_REVERSAL_CONFIRM_MINUTES or 2))
         candidate = str(
