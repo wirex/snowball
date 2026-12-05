@@ -19,9 +19,11 @@ MARKET_DATA = (ROOT / "market_data_runtime.py").read_text(encoding="utf-8")
 
 
 def _install_market_regime_runtime(namespace):
-    """Mirror server.py by exposing every rebound runtime function in its namespace."""
+    """Install runtime functions while preserving explicit test dependency overrides."""
+    overrides = dict(namespace)
     installed = install_market_regime_runtime(namespace)
     namespace.update(installed)
+    namespace.update(overrides)
     return installed
 
 
