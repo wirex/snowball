@@ -85,6 +85,14 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
             {"score": -15.0, "direction": "BEARISH"},
             snapshot,
         ))
+        # A different ETF refresh must not duplicate the same SOXX 1m label.
+        self.assertTrue(record(
+            "2026-12-07",
+            "bar-2",
+            {"score": 20.0, "direction": "BULLISH"},
+            {"score": -10.0, "direction": "BEARISH"},
+            snapshot,
+        ))
         resolved = resolve([
             {"timestamp": 1000.0, "close": 100.0},
             {"timestamp": 1900.0, "close": 101.0},
