@@ -282,7 +282,7 @@ class SimpleDecisionEngineTests(unittest.TestCase):
         self.assertEqual(result["factor_weights"], SIMPLE_KOR_WEIGHTS)
         self.assertTrue(any(item.startswith("K200F ") for item in result["missing"]))
 
-    def test_kor_scores_all_six_primary_factor_groups(self):
+    def test_kor_scores_all_six_primary_factor_groups_with_macro_trend_fallbacks(self):
         result = score_kor_decision({
             "futures": snap(70, "KOSPI200"),
             "stocks": {
@@ -311,12 +311,21 @@ class SimpleDecisionEngineTests(unittest.TestCase):
                 "change_15m_pct": -0.05,
             },
         }, now_ts=NOW)
-        self.assertEqual(result["status"], "READY")
+        # KOR's six top-level factor groups are all scored. IEF/UUP are
+        # intentionally trend-only slow macro context, so the overall result
+        # remains PARTIAL and must disclose those two momentum fallbacks.
+        self.assertEqual(result["status"], "PARTIAL")
         self.assertGreater(result["score"], 18.0)
-        self.assertEqual(set(result["component_scores"]), {
-            "K200F", "SAMSUNG", "SK_HYNIX", "US_MARKET",
-            "FOREIGN_FLOW", "USDKRW",
-        })
+        self.assertEqual(set(result["component_scores"]), set(SIMPLE_KOR_WEIGHTS))
+        self.assertTrue(all(
+            value is not None for value in result["component_scores"].values()
+        ))
+        self.assertTrue(any(
+            item.startswith("US_IEF:") for item in result["momentum_fallbacks"]
+        ))
+        self.assertTrue(any(
+            item.startswith("US_UUP:") for item in result["momentum_fallbacks"]
+        ))
 
     def test_usa_risk_factor_directions_are_inverted_and_proxies_are_supported(self):
         result = score_usa_decision({
