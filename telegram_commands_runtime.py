@@ -401,6 +401,40 @@ def handle_telegram_command(text, chat_id):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
 
+            # An explicit /auto on triggers an exit-only check on the next fresh,
+            # qualified market sample. If a held ETF conflicts with that direction,
+            # sell it immediately without waiting for the normal two-sample flip.
+            try:
+                _auto_reconcile_modes = [
+                    _candidate
+                    for _candidate in ("KOR", "USA")
+                    if callable(_market_regime_mode_selected)
+                    and _market_regime_mode_selected(_candidate)
+                ]
+                if not _auto_reconcile_modes and str(CURRENT_MODE or "").upper() in ("KOR", "USA"):
+                    _auto_reconcile_modes = [str(CURRENT_MODE).upper()]
+                _auto_reconcile_pending = LIVE_CONFIG.get(
+                    "_AUTO_ON_POSITION_RECONCILE_PENDING"
+                )
+                if not isinstance(_auto_reconcile_pending, dict):
+                    _auto_reconcile_pending = {}
+                for _candidate in _auto_reconcile_modes:
+                    _auto_reconcile_pending[_candidate] = time.time()
+                if _auto_reconcile_pending:
+                    LIVE_CONFIG["_AUTO_ON_POSITION_RECONCILE_PENDING"] = (
+                        _auto_reconcile_pending
+                    )
+                    log_to_file(
+                        "🔎 [/auto on] 기존 보유분 방향 대조 예약 "
+                        f"| markets={','.join(_auto_reconcile_modes)} "
+                        "| 다음 유효한 새 방향 표본에서 반대 보유분 즉시 매도"
+                    )
+            except Exception as _auto_reconcile_error:
+                log_to_file(
+                    f"⚠️ [/auto on] 기존 보유분 방향 대조 예약 실패: "
+                    f"{type(_auto_reconcile_error).__name__}: {_auto_reconcile_error}"
+                )
+
             # If emergency liquidation left strategy shares behind, permit SELL/stop
             # protection but keep automated BUYs blocked until a fresh balance is flat.
             _whipsaw_pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
@@ -520,6 +554,7 @@ def handle_telegram_command(text, chat_id):
                 + "USA 자동주문: SETTING 허용 시간 + DAY/PREMARKET/REGULAR/AFTER 세션에서만 실행\n"
                 "USA GAP: KST 07:00~10:00 자동주문 중단\n"
                 "USA 포지션: 세션 종료·뉴욕 날짜 변경만으로 강제청산하지 않음\n"
+                "기존 보유분: AUTO ON 후 현재 확정 방향과 반대이면 즉시 매도 우선\n"
                 "USA 청산: 확정 전략 청산 신호 및 손절·위험관리 조건에서 실행",
                 apply_direction_light=False,
             )
