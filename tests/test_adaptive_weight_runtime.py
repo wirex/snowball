@@ -22,22 +22,61 @@ class AdaptiveWeightRuntimeTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def test_api_key_prefers_the_config_json_loaded_server_config(self):
+    def test_api_key_pool_reads_all_three_config_keys_before_environment_fallback(self):
         self.namespace["CONFIG"] = {
-            "GEMINI_API_KEY": "test-key-from-config-json",
+            "GEMINI_API_KEY": "config-key-1",
+            "GEMINI_API_KEY2": "config-key-2",
+            "GEMINI_API_KEY3": "config-key-3",
         }
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "env-key"}, clear=True):
+            self.assertEqual(
+                self.installed["_adaptive_weights_api_keys"](),
+                ["config-key-1", "config-key-2", "config-key-3", "env-key"],
+            )
             self.assertEqual(
                 self.installed["_adaptive_weights_api_key"](),
-                "test-key-from-config-json",
+                "config-key-1",
             )
 
     def test_api_key_uses_environment_only_as_a_fallback(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key-from-env"}, clear=True):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "test-key-from-env",
+            "GEMINI_API_KEY2": "test-key-from-env-2",
+        }, clear=True):
             self.assertEqual(
-                self.installed["_adaptive_weights_api_key"](),
-                "test-key-from-env",
+                self.installed["_adaptive_weights_api_keys"](),
+                ["test-key-from-env", "test-key-from-env-2"],
             )
+
+    def test_gemini_key_fallback_uses_next_key_after_quota_error(self):
+        attempted = []
+
+        def fake_call(api_key, model, context, validation):
+            attempted.append(api_key)
+            if api_key == "key-1":
+                raise RuntimeError("Gemini HTTP 429")
+            return {"used_key": api_key}
+
+        self.namespace["_adaptive_weights_call_gemini"] = fake_call
+        result = self.installed["_adaptive_weights_call_gemini_with_key_fallback"](
+            ["key-1", "key-2", "key-3"], "model", {}, {}, start_index=0,
+        )
+        self.assertEqual(attempted, ["key-1", "key-2"])
+        self.assertEqual(result, {"used_key": "key-2"})
+
+    def test_gemini_key_rotation_changes_first_key_for_daily_distribution(self):
+        attempted = []
+
+        def fake_call(api_key, model, context, validation):
+            attempted.append(api_key)
+            return {"used_key": api_key}
+
+        self.namespace["_adaptive_weights_call_gemini"] = fake_call
+        result = self.installed["_adaptive_weights_call_gemini_with_key_fallback"](
+            ["key-1", "key-2", "key-3"], "model", {}, {}, start_index=1,
+        )
+        self.assertEqual(attempted, ["key-2"])
+        self.assertEqual(result, {"used_key": "key-2"})
 
     def valid_candidate(self):
         return {
