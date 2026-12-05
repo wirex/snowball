@@ -1462,6 +1462,16 @@ def _market_regime_kor_result(now_kst, market):
         "futures": domestic.get("futures"),
         "stocks": domestic.get("stocks") if isinstance(domestic.get("stocks"), dict) else {},
         "us_market": us_market if isinstance(us_market, dict) else {},
+        "foreign_flow": (
+            dict(market.get("flow_context"))
+            if isinstance(market, dict) and isinstance(market.get("flow_context"), dict)
+            else None
+        ),
+        "usdkrw": (
+            dict(market.get("fx_context"))
+            if isinstance(market, dict) and isinstance(market.get("fx_context"), dict)
+            else None
+        ),
     }
     key_parts = []
     for item in (
@@ -1469,6 +1479,8 @@ def _market_regime_kor_result(now_kst, market):
         snapshot["stocks"].get("SAMSUNG"),
         snapshot["stocks"].get("SK_HYNIX"),
         *(snapshot["us_market"].get(key) for key in USA_ETF_INPUT_KEYS),
+        snapshot.get("foreign_flow"),
+        snapshot.get("usdkrw"),
     ):
         stamp = _safe_float((item or {}).get("timestamp"), 0.0)
         key_parts.append(str(int(stamp) // 60) if stamp > 0 else "NA")
