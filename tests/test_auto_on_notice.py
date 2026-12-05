@@ -47,7 +47,7 @@ class AutoOnNoticeTests(unittest.TestCase):
         self.assertIn('LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180', auto_on)
 
         stop_start = SERVER_SOURCE.index("def stop_loss_thread():")
-        stop_end = SERVER_SOURCE.find("\\ndef ", stop_start + 1)
+        stop_end = SERVER_SOURCE.find("\ndef ", stop_start + 1)
         stop_thread = SERVER_SOURCE[stop_start:] if stop_end < 0 else SERVER_SOURCE[stop_start:stop_end]
         self.assertNotIn("STOP_ARM_TS", stop_thread)
         self.assertNotIn("[STOP_ARM]", stop_thread)
