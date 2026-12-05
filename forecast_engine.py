@@ -1633,11 +1633,37 @@ def score_usa_decision(snapshot, now_ts=None, adaptive_profile=None):
                 key: float(candidate_horizons[key]) for key in ("1m", "5m", "15m")
             }
             all_values = list(parsed_etf.values()) + list(parsed_blend.values()) + list(parsed_horizons.values())
+            etf_limits = {
+                "QQQ": (22.0, 28.0), "SOXX": (32.0, 38.0),
+                "VIXY": (12.0, 18.0), "USO": (2.0, 8.0),
+                "IEF": (7.0, 13.0), "UUP": (7.0, 13.0),
+            }
+            horizon_limits = {
+                "1m": (15.0, 25.0), "5m": (45.0, 55.0), "15m": (25.0, 35.0),
+            }
+            within_bounds = (
+                all(
+                    abs(parsed_etf[key] - SIMPLE_US_WEIGHTS[key]) <= 3.0
+                    and low <= parsed_etf[key] <= high
+                    for key, (low, high) in etf_limits.items()
+                )
+                and 55.0 <= parsed_blend["trend"] <= 65.0
+                and 35.0 <= parsed_blend["momentum"] <= 45.0
+                and all(
+                    low <= parsed_horizons[key] <= high
+                    and abs(parsed_horizons[key] - base) <= 5.0
+                    for key, (low, high), base in (
+                        (key, horizon_limits[key], base)
+                        for key, base in (("1m", 20.0), ("5m", 50.0), ("15m", 30.0))
+                    )
+                )
+            )
             if (
                 all(math.isfinite(value) and value >= 0.0 for value in all_values)
                 and abs(sum(parsed_etf.values()) - 100.0) <= 0.05
                 and abs(sum(parsed_blend.values()) - 100.0) <= 0.05
                 and abs(sum(parsed_horizons.values()) - 100.0) <= 0.05
+                and within_bounds
             ):
                 usa_weights = parsed_etf
                 adaptive_used = True
