@@ -1,6 +1,6 @@
 import ast
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 
 from market_regime_runtime import install_market_regime_runtime
